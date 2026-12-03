@@ -1,0 +1,112 @@
+<app-side-panel title="Prepare">
+  <app-screen-nav
+    label="Prepare"
+    twoLevels
+    [entries]="entries()"
+    [selected]="open()?.id ?? ''"
+    (picked)="pickList($event)"
+  />
+  <app-stage-hint cards title="Started from the chat">
+    <p>Run <code>/jobs prepare</code> in Claude Code.</p>
+  </app-stage-hint>
+</app-side-panel>
+
+<app-sheet variant="split" [stackPane]="current() !== null" paneLabel="Selected vacancy">
+  <div list>
+    @if (open(); as list) {
+      <div class="screen-head">
+        <div>
+          <h2>{{ list.name }}</h2>
+          <p>
+            @if (list.id === 'todo') {
+              Shortlisted. Start with <code>/jobs prepare</code> in Claude Code; it asks which one.
+            } @else {
+              {{ list.rule }}
+            }
+          </p>
+        </div>
+      </div>
+      <div aria-live="polite">
+        @if (error(); as message) {
+          <p class="notice-error message" role="alert">{{ message }}</p>
+        }
+      </div>
+      @if (loadError(); as message) {
+        <p class="notice-error message" role="alert">{{ message }}</p>
+      }
+      @if (result(); as found) {
+        @if (rows().length > 0) {
+          <app-pick-list
+            [label]="list.name"
+            [items]="rows()"
+            [current]="current()"
+            (picked)="select($event)"
+          />
+          @if (found.total > found.size) {
+            <app-pager [(page)]="page" [size]="found.size" [total]="found.total" label="Pages" />
+          }
+        } @else {
+          <div class="list-empty">
+            <app-empty-state
+              kind="empty"
+              [title]="list.empty.title"
+              [text]="list.empty.text"
+              [actionLabel]="goLabel()"
+              (action)="goOn()"
+            />
+          </div>
+        }
+      } @else if (loading()) {
+        <p class="note" role="status">Loading…</p>
+      }
+    } @else {
+      <p class="note" role="status">Loading…</p>
+    }
+  </div>
+  <div pane>
+    @if (vacancy(); as selected) {
+      <app-prepare-pane
+        [vacancy]="selected"
+        [list]="open()?.id ?? 'todo'"
+        [outcome]="outcome()"
+        [rejecting]="rejecting()"
+        [reasons]="reasons()"
+        [company]="company()"
+        [version]="version()"
+        [sourceNames]="sourceNames()"
+        [placeLink]="placeLink"
+        (open)="openVacancy(selected.id)"
+        (openPlace)="openPlace($event)"
+        (markApplied)="markApplied()"
+        (reject)="startReject()"
+        (reason)="reject($event)"
+        (cancelled)="rejecting.set(false)"
+      >
+        <app-similar
+          similar
+          [vacancyId]="selected.id"
+          [related]="group()"
+          [sites]="sites()"
+          (opened)="openVacancy($event)"
+          (compared)="compareWith($event)"
+        />
+      </app-prepare-pane>
+    } @else if (current()) {
+      <p class="note" role="status">Loading…</p>
+    } @else {
+      <p class="pane-empty">Nothing selected</p>
+    }
+  </div>
+  <app-key-hints keys [hints]="keys()" [from]="1180" />
+</app-sheet>
+
+@if (compare(); as other) {
+  @if (compareBase() ?? current(); as base) {
+    <app-compare-host
+      [base]="base"
+      [other]="other"
+      (closed)="closeCompare()"
+      (changed)="reloadAfterCompare()"
+    />
+  }
+}

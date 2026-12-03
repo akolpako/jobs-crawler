@@ -1,0 +1,38 @@
+- heading /Software Architect \d+/ [level=3]
+- paragraph: Hasli Bank AG
+- note:
+  - text: "/Quiet No answer for \\d+ days\\. Time for a follow-up: send it yourself, then note it here\\./"
+  - button "Note a follow-up"
+- button "Add an event"
+- button "Edit details"
+- heading "Information" [level=4]
+- term: Status
+- definition: Interview since 2 Nov
+- term: Sent
+- definition: /\d+ Oct · \d+ days ago/
+- term: Channel
+- definition: not recorded
+- term: Salary
+- definition: not recorded
+- term: Posting
+- definition: no link
+- term: Recorded
+- definition: registered by you
+- heading "Events newest first" [level=4]
+- list:
+  - listitem:
+    - time: 2 Nov
+    - text: Interview
+    - paragraph: Recruiter call with Mia Keller.
+  - listitem:
+    - time: /\d+ Oct/
+    - text: sent
+    - paragraph: Sent.
+- heading "Files click a path to copy it" [level=4]
+- list:
+  - listitem:
+    - text: note
+    - button "/Users/me/Documents/applications/Hasli Bank/Hasli Bank.md"
+  - listitem:
+    - text: CV
+    - button "/Users/me/Documents/applications/Hasli Bank/CV_Andrea_Muster.pdf"

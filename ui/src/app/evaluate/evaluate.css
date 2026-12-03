@@ -1,0 +1,66 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.message {
+  margin-top: 12px;
+}
+.list-empty {
+  margin-top: 16px;
+}
+.pane-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+}
+.pane-head h3 {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.pane-head p {
+  margin: 0;
+  color: var(--muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+a.btn {
+  text-decoration: none;
+}
+section {
+  margin-top: 26px;
+  max-width: 720px;
+}
+h4 {
+  margin: 0 0 10px;
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+h4 small {
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: var(--t-meta);
+  font-weight: 400;
+}
+.screen-head + app-toolbar {
+  display: block;
+}
+.pane-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--faint);
+}
+.cell-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}

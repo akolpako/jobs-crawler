@@ -1,0 +1,152 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Application } from '../../api/application';
+import { flushProblem } from '../../api/problem-testing';
+import { application } from '../test-data';
+import { DetailsForm } from './details-form';
+
+const TODAY = '2026-12-01';
+
+const WITH_EVENTS = application({
+  status: 'interview',
+  events: [
+    { at: '2026-11-09', status: 'interview', note: null },
+    { at: '2026-11-19', status: null, note: 'Technical interview.' },
+  ],
+  salary: 'CHF 150k',
+  version: 3,
+});
+
+describe('DetailsForm', () => {
+  let fixture: ComponentFixture<DetailsForm>;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+  let saved: number;
+  let stale: number;
+  let cancelled: number;
+
+  async function render(shown: Application): Promise<void> {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(DetailsForm);
+    fixture.componentRef.setInput('application', shown);
+    fixture.componentRef.setInput('today', TODAY);
+    saved = 0;
+    stale = 0;
+    cancelled = 0;
+    fixture.componentInstance.saved.subscribe(() => saved++);
+    fixture.componentInstance.stale.subscribe(() => stale++);
+    fixture.componentInstance.cancelled.subscribe(() => cancelled++);
+    element = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+  }
+
+  function inputs(): HTMLInputElement[] {
+    return [...element.querySelectorAll('input')];
+  }
+
+  async function type(at: number, value: string): Promise<void> {
+    const field = inputs()[at];
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function save(): Promise<void> {
+    element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+  }
+
+  async function answered(): Promise<void> {
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+
+  function patch() {
+    return http.expectOne({ method: 'PATCH', url: `/api/applications/${WITH_EVENTS.id}` });
+  }
+
+  it('starts with the stored day sent, channel and salary', async () => {
+    await render(WITH_EVENTS);
+
+    expect(inputs().map((field) => field.value)).toEqual(['2026-11-06', 'jobs.ch', 'CHF 150k']);
+  });
+
+  it('ends the day sent at the first event', async () => {
+    await render(WITH_EVENTS);
+
+    expect(inputs()[0].max).toBe('2026-11-09');
+  });
+
+  it('ends the day sent today without events', async () => {
+    await render(application());
+
+    expect(inputs()[0].max).toBe(TODAY);
+  });
+
+  it('sends an emptied channel and salary as empty strings', async () => {
+    await render(WITH_EVENTS);
+    await type(0, '2026-11-05');
+    await type(1, '');
+    await type(2, '   ');
+
+    await save();
+    const request = patch();
+    expect(request.request.body).toEqual({
+      version: 3,
+      appliedAt: '2026-11-05',
+      channel: '',
+      salary: '',
+    });
+    request.flush(WITH_EVENTS);
+    await answered();
+
+    expect(saved).toBe(1);
+  });
+
+  it('shows a 400 in the form and keeps what was typed', async () => {
+    await render(WITH_EVENTS);
+    await type(1, 'A recruiter');
+    await save();
+
+    flushProblem(patch(), 400, 'The day sent cannot be after the first event.');
+    await answered();
+
+    expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
+      'The day sent cannot be after the first event.',
+    );
+    expect(inputs()[1].value).toBe('A recruiter');
+    expect(saved).toBe(0);
+    expect(stale).toBe(0);
+  });
+
+  it('shows a 409 and asks to read the application again', async () => {
+    await render(WITH_EVENTS);
+    await type(1, 'A recruiter');
+    await save();
+
+    flushProblem(patch(), 409, 'The application changed meanwhile.');
+    await answered();
+
+    expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
+      'The application changed meanwhile. The pane shows it as stored now; your note is kept.',
+    );
+    expect(inputs()[1].value).toBe('A recruiter');
+    expect(stale).toBe(1);
+  });
+
+  it('closes on Esc and on Cancel', async () => {
+    await render(WITH_EVENTS);
+
+    element
+      .querySelector('form')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    element.querySelector<HTMLButtonElement>('button[type=button]')!.click();
+
+    expect(cancelled).toBe(2);
+  });
+});

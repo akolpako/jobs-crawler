@@ -1,0 +1,21 @@
+- list "Rated vacancies":
+  - listitem:
+    - button /Staff Software Engineer, Payments Settlement and Instant Pay Helvetic Payments AG, Bern Score \d+ of \d+, green New \d+ Nov/ [pressed]:
+      - text: Staff Software Engineer, Payments Settlement and Instant Pay Helvetic Payments AG, Bern
+      - img /Score \d+ of \d+, green/: /\d+/
+      - text: /New \d+ Nov/
+  - listitem:
+    - button /Lead Java Engineer Mittelland Mobility AG, Bern Score \d+ of \d+, green New \d+ Nov/:
+      - text: Lead Java Engineer Mittelland Mobility AG, Bern
+      - img /Score \d+ of \d+, green/: /\d+/
+      - text: /New \d+ Nov/
+  - listitem:
+    - button /Senior Backend Engineer \(Java\) Aare Data AG, Bern Score \d+ of \d+, green New \d+ Nov/:
+      - text: Senior Backend Engineer (Java) Aare Data AG, Bern
+      - img /Score \d+ of \d+, green/: /\d+/
+      - text: /New \d+ Nov/
+  - listitem:
+    - button /Staff Software Engineer, Customer Data Aare Data AG, Bern Score \d+ of \d+, green Prepared \d+ Nov/:
+      - text: Staff Software Engineer, Customer Data Aare Data AG, Bern
+      - img /Score \d+ of \d+, green/: /\d+/
+      - text: /Prepared \d+ Nov/

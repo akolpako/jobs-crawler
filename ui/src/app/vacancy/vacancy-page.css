@@ -1,0 +1,138 @@
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: -4px 0 12px -4px;
+  padding: 2px 6px 2px 2px;
+  border-radius: var(--r-m);
+  color: var(--muted);
+  font-size: var(--t-body);
+  text-decoration: none;
+}
+.back:hover {
+  color: var(--text);
+  background: var(--panel-2);
+}
+.back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.back svg.i {
+  width: 16px;
+  height: 16px;
+}
+.pane-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: center;
+}
+h2 {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 500;
+  line-height: 1.25;
+}
+.pane-head p {
+  margin: 0;
+  color: var(--muted);
+}
+.head-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.merged-note {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+  max-width: 720px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--panel-2);
+  font-size: var(--t-body);
+}
+.merged-note svg.i {
+  color: var(--muted);
+}
+.merged-note .link {
+  color: var(--text);
+  font-weight: 500;
+}
+.merged-note .sub {
+  display: block;
+  color: var(--muted);
+}
+@media (max-width: 599px) {
+  .pane-head {
+    grid-template-columns: 48px minmax(0, 1fr);
+    row-gap: 12px;
+  }
+  .head-end {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .merged-note {
+    grid-template-columns: 18px minmax(0, 1fr);
+  }
+  .merged-note .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+.watch-badge {
+  margin-top: 6px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.message {
+  margin-top: 12px;
+}
+section {
+  margin-top: 26px;
+  max-width: 720px;
+}
+section.first {
+  margin-top: 0;
+}
+h4 {
+  margin: 0 0 10px;
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+h4 small {
+  margin-left: 6px;
+  color: var(--faint);
+  font-size: var(--t-meta);
+  font-weight: 400;
+}
+app-red-flag {
+  display: block;
+  margin-top: 16px;
+  max-width: 720px;
+}
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-body);
+}
+form {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+form .btn {
+  justify-self: start;
+}
+textarea {
+  resize: vertical;
+}

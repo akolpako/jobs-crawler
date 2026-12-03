@@ -1,0 +1,158 @@
+{
+  "threshold": 0.9,
+  "places": [
+    {
+      "id": "place-ch",
+      "kind": "country",
+      "name": "Switzerland",
+      "code": "CH",
+      "parentId": null
+    },
+    {
+      "id": "place-zurich",
+      "kind": "city",
+      "name": "Zürich",
+      "code": null,
+      "parentId": "place-ch"
+    },
+    {
+      "id": "place-bern",
+      "kind": "city",
+      "name": "Bern",
+      "code": null,
+      "parentId": "place-ch"
+    }
+  ],
+  "vacancies": [
+    {
+      "id": "6c0000000000000000000001",
+      "site": "jobsch",
+      "role": "Software Engineer",
+      "text": "Weissenstein Systems is a made-up manufacturer of measuring devices for the watch industry, based in Solothurn. For our small software department we are looking for a Software Engineer.\nWhat you will do\n- Develop the desktop software that controls our measuring machines, written in C# and .NET\n- Write drivers for cameras, sensors and motion controllers together with the electronics team\n- Analyse measurement data and turn it into reports for our customers\n- Test new releases on the machines in our laboratory before they are shipped\nWhat you bring\n- Studies in computer science, electrical engineering or physics\n- Several years of experience with C#, WPF and object-oriented design\n- Interest in hardware, optics and precise measurement\n- Fluent German, English for documentation\nWhat we offer\n- A permanent position in a family-owned company with flat hierarchies\n- Five weeks of holiday, a canteen and free parking\n- Training on our machines and room for your own ideas\nPlease send your application with CV and references through our career page.",
+      "city": "Solothurn",
+      "spelling": null,
+      "company": "Weissenstein Systems",
+      "posted": "2026-10-12"
+    },
+    {
+      "id": "6c0000000000000000000002",
+      "site": "swissdevjobs",
+      "role": "Software Engineer - Solothurn",
+      "text": "Juraweg Digital is a made-up web agency in Solothurn that builds online shops and portals for small and medium businesses. We are a team of twelve people and we are growing.\nResponsibilities\n- Build new features of our shop platform in TypeScript, Node.js and React\n- Connect payment providers, ERP systems and delivery services through their APIs\n- Look after the performance and accessibility of the pages we deliver\n- Talk to customers directly and estimate the effort of their wishes\nRequirements\n- Experience with modern JavaScript frameworks and REST or GraphQL interfaces\n- A good eye for design and usability\n- Knowledge of PHP or Magento is a plus\n- German at native level\nBenefits\n- Hybrid work, home office whenever it suits the project\n- Yearly retreat in the mountains with the whole team\n- Half-fare travelcard and a modern office next to the station\n- Part-time from 80 percent is possible\nExperience level: Regular\nEmployment type: Full-Time",
+      "city": "Solothurn",
+      "spelling": null,
+      "company": "Juraweg Digital",
+      "posted": "2026-10-14"
+    },
+    {
+      "id": "6c0000000000000000000003",
+      "site": "jobsch",
+      "role": "Java Software Engineer (a)",
+      "text": "Java Software Engineer (a)\nAarehof Consulting is a made-up software consultancy with offices in Bern and Basel. Our teams build and run business applications for public authorities, insurers and transport companies, mostly in Java.\nYour tasks\n- Design, build and test services with Java 21, Spring Boot and PostgreSQL\n- Work in a cross-functional Scrum team together with business analysts and testers\n- Take responsibility for the quality of the code through reviews, automated tests and clean architecture\n- Support the operation of the applications on Kubernetes and help to improve the delivery pipeline\n- Share your knowledge with junior colleagues and take part in our internal communities\nYour profile\n- A degree in computer science or a comparable education\n- At least three years of experience in the development of Java applications\n- Good knowledge of Spring, REST interfaces and relational databases\n- First experience with containers, CI/CD and cloud platforms is an advantage\n- Very good German and good English, spoken and written\nWhat we offer\n- Interesting projects for well-known clients in the region of Bern\n- Flexible working hours and up to two days a week from home\n- A personal budget for training, courses and conferences\n- Modern equipment of your own choice\n- Regular team events and a friendly working atmosphere\nContact: jobs@example.com",
+      "city": "Bern",
+      "spelling": null,
+      "company": "Aarehof Consulting",
+      "posted": "2026-10-10"
+    },
+    {
+      "id": "6c0000000000000000000004",
+      "site": "swissdevjobs",
+      "role": "Java Software Engineer (a) - Bern",
+      "text": "Aarehof Consulting is a made-up software consultancy with offices in Bern and Basel. Our teams build and run business applications for public authorities, insurers and transport companies, mostly in Java.\nYour tasks\n- Design, build and test services with Java 21, Spring Boot and PostgreSQL\n- Work in a cross-functional Scrum team together with business analysts and testers\n- Take responsibility for the quality of the code through reviews, automated tests and clean architecture\n- Support the operation of the applications on Kubernetes and help to improve the delivery pipeline\n- Share your knowledge with junior colleagues and take part in our internal communities\nYour profile\n- A degree in computer science or a comparable education\n- At least three years of experience in the development of Java applications\n- Good knowledge of Spring, REST interfaces and relational databases\n- First experience with containers, CI/CD and cloud platforms is an advantage\n- Very good German and good English, spoken and written\nWhat we offer\n- Interesting projects for well-known clients in the region of Bern\n- Flexible working hours and up to two days a week from home\n- A personal budget for training, courses and conferences\n- Modern equipment of your own choice\n- Regular team events and a friendly working atmosphere\nApply through our career page or write to jobs@example.com.\nExperience level: Regular\nEmployment type: Full-Time",
+      "city": "Bern",
+      "spelling": null,
+      "company": "Aarehof Consulting",
+      "posted": "2026-10-11"
+    }
+  ],
+  "pairs": [
+    {
+      "vacancy": {
+        "id": "linkedin-1",
+        "site": "linkedin",
+        "role": "Senior Java Engineer",
+        "text": "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90 w91 w92 w93 w94 w95 w96 w97 w98 w99 w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120 w121 w122 w123 w124 w125 w126 w127 w128 w129 w130 w131 w132 w133 w134 w135 w136 w137 w138 w139 w140 w141 w142 w143 w144 w145 w146 w147 w148 w149 w150 w151 w152 w153 w154 w155 w156 w157 w158 w159 w160 w161 w162 w163 w164 w165 w166 w167 w168 w169 w170 w171 w172 w173 w174 w175 w176 w177 w178 w179 w180 w181 w182 w183 w184 w185 w186 w187 w188 w189 w190 w191 w192 w193 w194 w195 w196 w197 w198 w199 w200\nSeniority level: Mid-Senior level",
+        "city": "Zurich, Zurich, Switzerland",
+        "spelling": {
+          "state": "pending",
+          "placeIds": []
+        }
+      },
+      "candidate": {
+        "id": "jobsch-1",
+        "site": "jobsch",
+        "role": "Senior Java Engineer (m/w/d) 80-100%",
+        "text": "Bank AG Zürich w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90 w91 w92 w93 w94 w95 w96 w97 w98 w99 w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120 w121 w122 w123 w124 w125 w126 w127 w128 w129 w130 w131 w132 w133 w134 w135 w136 w137 w138 w139 w140 w141 w142 w143 w144 w145 w146 w147 w148 w149 w150 w151 w152 w153 w154 w155 w156 w157 w158 w159 w160 w161 w162 w163 w164 w165 w166 w167 w168 w169 w170 w171 w172 w173 w174 w175 w176 w177 w178 w179 w180 w181 w182 w183 w184 w185 w186 w187 w188 w189 w190 w191 w192 w193 w194 w195 w196 w197 w198 w199 w200",
+        "city": "Zürich",
+        "spelling": {
+          "state": "resolved",
+          "placeIds": [
+            "place-zurich"
+          ]
+        }
+      },
+      "candidateSeen": true,
+      "candidateStatus": "new"
+    },
+    {
+      "vacancy": {
+        "id": "linkedin-2",
+        "site": "linkedin",
+        "role": "Java Engineer",
+        "text": "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90 w91 w92 w93 w94 w95 w96 w97 w98 w99 w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120",
+        "city": "Bern",
+        "spelling": {
+          "state": "resolved",
+          "placeIds": [
+            "place-bern"
+          ]
+        }
+      },
+      "candidate": {
+        "id": "jobsch-2",
+        "site": "jobsch",
+        "role": "Java Engineer",
+        "text": "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90 w91 w92 w93 w94 w95 w96 w97 w98 w99 w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120 w121 w122 w123 w124 w125 w126 w127 w128 w129 w130 w131 w132 w133 w134 w135 w136 w137 w138 w139 w140 w141 w142 w143 w144 w145 w146 w147 w148 w149 w150 w151 w152 w153 w154 w155 w156 w157 w158 w159 w160 w161 w162 w163 w164 w165 w166 w167 w168 w169 w170 w171 w172 w173 w174 w175 w176 w177 w178 w179 w180 w181 w182 w183 w184 w185 w186 w187 w188 w189 w190 w191 w192 w193 w194 w195 w196 w197 w198 w199 w200 w201 w202 w203 w204 w205 w206 w207 w208 w209 w210 w211 w212 w213 w214 w215 w216 w217 w218 w219 w220 w221 w222 w223 w224 w225 w226 w227 w228 w229 w230 w231 w232 w233 w234 w235 w236 w237 w238 w239 w240 w241 w242 w243 w244 w245 w246 w247 w248 w249 w250 w251 w252 w253 w254 w255 w256 w257 w258 w259 w260 w261 w262 w263 w264 w265 w266 w267 w268 w269 w270 w271 w272 w273 w274 w275 w276 w277 w278 w279 w280 w281 w282 w283 w284 w285 w286 w287 w288 w289 w290 w291 w292 w293 w294 w295 w296 w297 w298 w299 w300",
+        "city": "Zürich",
+        "spelling": {
+          "state": "resolved",
+          "placeIds": [
+            "place-zurich"
+          ]
+        }
+      },
+      "candidateSeen": true,
+      "candidateStatus": "new"
+    },
+    {
+      "vacancy": {
+        "id": "jobsch-3",
+        "site": "jobsch",
+        "role": "Junior Java Engineer",
+        "text": "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90 w91 w92 w93 w94 w95 w96 w97 w98 w99 w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120 w121 w122 w123 w124 w125 w126 w127 w128 w129 w130 w131 w132 w133 w134 w135 w136 w137 w138 w139 w140 w141 w142 w143 w144 w145 w146 w147 w148 w149 w150 w151 w152 w153 w154 w155 w156 w157 w158 w159 w160 w161 w162 w163 w164 w165 w166 w167 w168 w169 w170 w171 w172 w173 w174 w175 w176 w177 w178 w179 w180 w181 w182 w183 w184 w185 w186 w187 w188 w189 w190 w191 w192 w193 w194 w195 w196 w197 w198 w199 w200",
+        "city": "Zürich",
+        "spelling": {
+          "state": "resolved",
+          "placeIds": [
+            "place-zurich"
+          ]
+        }
+      },
+      "candidate": {
+        "id": "jobsch-4",
+        "site": "jobsch",
+        "role": "Senior Java Engineer",
+        "text": "w1 w2 w3 w4 w5 w6 w7 w8 w9 w10 w11 w12 w13 w14 w15 w16 w17 w18 w19 w20 w21 w22 w23 w24 w25 w26 w27 w28 w29 w30 w31 w32 w33 w34 w35 w36 w37 w38 w39 w40 w41 w42 w43 w44 w45 w46 w47 w48 w49 w50 w51 w52 w53 w54 w55 w56 w57 w58 w59 w60 w61 w62 w63 w64 w65 w66 w67 w68 w69 w70 w71 w72 w73 w74 w75 w76 w77 w78 w79 w80 w81 w82 w83 w84 w85 w86 w87 w88 w89 w90 w91 w92 w93 w94 w95 w96 w97 w98 w99 w100 w101 w102 w103 w104 w105 w106 w107 w108 w109 w110 w111 w112 w113 w114 w115 w116 w117 w118 w119 w120 w121 w122 w123 w124 w125 w126 w127 w128 w129 w130 w131 w132 w133 w134 w135 w136 w137 w138 w139 w140 w141 w142 w143 w144 w145 w146 w147 w148 w149 w150 w151 w152 w153 w154 w155 w156 w157 w158 w159 w160 w161 w162 w163 w164 w165 w166 w167 w168 w169 w170 w171 w172 w173 w174 w175 w176 w177 w178 w179 w180 w181 w182 w183 w184 w185 w186 w187 w188 w189 w190 w191 w192 w193 w194 w195 w196 w197 w198 w199 w200",
+        "city": "Zürich",
+        "spelling": {
+          "state": "resolved",
+          "placeIds": [
+            "place-zurich"
+          ]
+        }
+      },
+      "candidateSeen": true,
+      "candidateStatus": "new"
+    }
+  ]
+}

@@ -1,0 +1,101 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { computed, effect, inject, Service, signal } from '@angular/core';
+import { JobsApi } from '../api/jobs-api';
+import { problemMessage } from '../api/problem';
+import { collectQuestionNow } from '../collect/collect-question';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { EMPTY_STAGES, stageViews } from './stage-views';
+
+/** How often the strip reads the pipeline again while a stage works. */
+export const PIPELINE_RUNNING_POLL_MS = 2000;
+/** How often it reads it again otherwise, to see the agent's work in the chat. */
+export const PIPELINE_IDLE_POLL_MS = 30000;
+
+const LAST_RUN = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/**
+ * The pipeline for the strip, which every stage screen shows; and starting a collection from its play button.
+ * Screens that start a collection themselves call `refresh`; screens that list runs watch `started`.
+ */
+@Service()
+export class PipelineStore {
+  private readonly api = inject(JobsApi);
+  private readonly confirmation = inject(Confirmation);
+  private readonly resource = this.api.pipeline();
+
+  /** The pipeline as read; `null` until the first answer. */
+  readonly value = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
+
+  readonly stages = computed(() =>
+    this.resource.hasValue()
+      ? stageViews(this.resource.value(), (at) => LAST_RUN.format(new Date(at)))
+      : EMPTY_STAGES,
+  );
+  readonly working = computed(() => this.stages().some((stage) => stage.running));
+  /** The places that wait for the user in Settings: spellings the agent could not mark and look-alike places. */
+  readonly placesWaiting = computed(() => {
+    const places = this.value()?.attention.find((item) => item.kind === 'places_waiting');
+    return (places?.unrecognisedPlaces ?? 0) + (places?.duplicatePlaces ?? 0);
+  });
+
+  /** The proposals to change the rules that wait for the user's answer in Settings. */
+  readonly proposalsWaiting = computed(
+    () => this.value()?.attention.find((item) => item.kind === 'proposals_waiting')?.waiting ?? 0,
+  );
+
+  /** A start request from the strip is on its way. */
+  readonly starting = signal(false);
+  /** Why the last start from the strip did not happen; `null` after a good one. */
+  readonly startError = signal<string | null>(null);
+  /** Grows with every collection started from the UI. */
+  readonly started = signal(0);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.resource.isLoading()) return; // the next read is planned after each answer, good or bad
+      const timer = setTimeout(
+        () => this.resource.reload(),
+        this.working() ? PIPELINE_RUNNING_POLL_MS : PIPELINE_IDLE_POLL_MS,
+      );
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  /** Collects every enabled source once the user agreed to the requests it sends. */
+  async start(): Promise<void> {
+    this.starting.set(true);
+    this.startError.set(null);
+    try {
+      const ask = { source: null, dryRun: false };
+      if (!(await this.confirmation.ask(await collectQuestionNow(this.api, ask)))) return;
+      await this.collect();
+    } finally {
+      this.starting.set(false);
+    }
+  }
+
+  private async collect(): Promise<void> {
+    try {
+      await this.api.startCollection({ source: null, dryRun: false });
+    } catch (error) {
+      this.startError.set(
+        error instanceof HttpErrorResponse && error.status === 409
+          ? 'A collection is already running.'
+          : problemMessage(error),
+      );
+    } finally {
+      this.refresh();
+    }
+  }
+
+  /** Reads the pipeline again after the user changed a vacancy, so the counts of the strip follow. */
+  reload(): void {
+    this.resource.reload();
+  }
+
+  /** Reads the pipeline again after a collection started elsewhere. */
+  refresh(): void {
+    this.started.update((n) => n + 1);
+    this.resource.reload();
+  }
+}

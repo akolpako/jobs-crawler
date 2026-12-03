@@ -1,0 +1,23 @@
+{
+  "disableBundledSkills": true,
+  "disableClaudeAiConnectors": true,
+  "deniedMcpServers": [
+    { "serverName": "claude-in-chrome" }
+  ],
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/agent-checks.sh start" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/agent-checks.sh stop", "timeout": 600 }
+        ]
+      }
+    ]
+  }
+}

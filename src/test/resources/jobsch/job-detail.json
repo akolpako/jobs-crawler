@@ -1,0 +1,111 @@
+{
+  "publication_end_date": "2026-11-30",
+  "_links": {
+    "detail_de": {
+      "href": "https://www.jobs.ch/de/stellenangebote/detail/3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f/",
+      "templated": false,
+      "methods": [
+        "GET"
+      ]
+    },
+    "detail_fr": {
+      "href": "https://www.jobs.ch/fr/offres-emplois/detail/3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f/",
+      "templated": false,
+      "methods": [
+        "GET"
+      ]
+    },
+    "detail_en": {
+      "href": "https://www.jobs.ch/en/vacancies/detail/3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f/",
+      "templated": false,
+      "methods": [
+        "GET"
+      ]
+    }
+  },
+  "categories": [
+    {
+      "lvl_0": 106,
+      "path": "/98/106/176",
+      "lvl_1": 176
+    },
+    {
+      "lvl_0": 106,
+      "path": "/98/106/175",
+      "lvl_1": 175
+    }
+  ],
+  "company_visible": true,
+  "regions": [
+    {
+      "lvl_0": 2,
+      "lvl_1": 13,
+      "lvl_2": 0,
+      "path": "/2/13"
+    }
+  ],
+  "slug": "3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f-senior-java-engineer-80-100",
+  "company_slug": "10001-example-systems-ag",
+  "application_method": "application_url",
+  "job_source_type": "template",
+  "last_online_date": "2026-11-13",
+  "job_id": "3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f",
+  "datapool_id": "3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f",
+  "title": "Senior Java Engineer (80-100%)",
+  "company_name": "Example Systems AG",
+  "company_id": "10001",
+  "industry_id": "11",
+  "education_ids": [],
+  "language_skills": [
+    {
+      "level": 4,
+      "language": "de"
+    },
+    {
+      "level": 3,
+      "language": "en"
+    }
+  ],
+  "work_experience": [],
+  "publication_date": "2026-11-14T02:00:22+01:00",
+  "initial_publication_date": "2026-10-30T16:33:26+01:00",
+  "place": "Bern",
+  "street": "",
+  "application_questions": [],
+  "employment_position_ids": [
+    3
+  ],
+  "employment_grades": [
+    100
+  ],
+  "employment_type_ids": [
+    "5"
+  ],
+  "benefit_ids": [],
+  "external_url": "",
+  "application_url": "https://www.example.com/careers/apply/1234",
+  "application_email": "jobs@example.com",
+  "zipcode": "",
+  "synonym": "Softwareentwickler",
+  "template": "<!DOCTYPE html>\n<html lang=\"en\" data-template=\"jobs_standard_1\">\n<head>\n  <meta charset=\"utf-8\">\n  <base href=\"https://img.jobs.ch/www/job-ad-template/template/\" />\n  <link rel=\"stylesheet\" type=\"text/css\" href=\"https://img.jobs.ch/www/job-ad-template/template/css/two-col-left-new.css?t=20221220\">\n  <title>Senior Java Engineer (80-100%)</title>\n</head>\n<body>\n  <header class=\"header\">\n    <div class=\"container\">\n      <div class=\"header--grid\">\n        <div class=\"header--intro\"></div>\n        <h1>Senior Java Engineer (80-100%)</h1>\n    </div>\n  </header>\n  <main class=\"container container--main\">\n    <div class=\"main--grid\">\n      <div class=\"main--content\">\n        <p>Example Systems AG builds ticketing software for public transport. For our team in Bern we are looking for a</p> <h1>Senior Java Engineer (80-100%)</h1> <p> <strong>Your tasks</strong> </p> <ul>\n<li>Design and build services with Java&nbsp;21 and Spring&nbsp;Boot<br /> </li>\n<li>Own the delivery pipeline of your team<br /> </li>\n</ul> <p> <strong>Your profile</strong> </p> <ul>\n<li>5+ years with Java; C&#43;&#43; is a plus<br /> </li>\n<li>Fluent German and English<br /> </li>\n</ul> <p>              - Kafka</p> <p>              - PostgreSQL</p> <p>Questions? Call Jane Doe, +41 00 000 00 00.</p> <p> </p>\n      </div>\n      <div class=\"footer footer--lg\">\n        <div class=\"logo\">\n          <img src=\"https://media.jobs.ch/images/00000000-0000-0000-0000-000000000000\" width=\"320\" height=\"320\" alt=\"Example Systems AG\" />\n        </div>\n        <div class=\"company\">\n          <ul class=\"company--address\">\n            <li>Example Street 1 3000 Bern</li>\n          </ul>\n        </div>\n      </div>\n    </div>\n  </main>\n  <footer class=\"footer footer--sm\">\n    <div class=\"container container--footer\">\n      <div class=\"company\">\n        <ul class=\"company--address\">\n          <li>Example Street 1 3000 Bern</li>\n        </ul>\n      </div>\n    </div>\n  </footer>\n</body>\n</html>",
+  "template_profession": "Senior Java Engineer (80-100%)",
+  "template_text": "<p>Example Systems AG builds ticketing software for public transport. For our team in Bern we are looking for a</p> <h1>Senior Java Engineer (80-100%)</h1> <p> <strong>Your tasks</strong> </p> <ul> <li>Design and build services with Java 21 and Spring Boot</li> <li>Own the delivery pipeline of your team</li> </ul>",
+  "template_contact_address": "Example Street 1 3000 Bern",
+  "offer_id": 33,
+  "is_active": true,
+  "metadata": [],
+  "is_responsive": true,
+  "is_paid": true,
+  "headhunter_application_allowed": true,
+  "skills": [],
+  "contact_person": [],
+  "contacts": [],
+  "images": [],
+  "benefits": [],
+  "layout_type": "STANDARD",
+  "locations": [],
+  "listing_tags": [],
+  "email_canalization": "EMAIL_CANALIZATION_WITH_CUSTOMER_SUPPORT",
+  "videos": [],
+  "template_job_url": "https://www.example.com"
+}

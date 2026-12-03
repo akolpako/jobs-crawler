@@ -1,0 +1,252 @@
+<app-side-panel title="Companies">
+  <app-screen-nav
+    label="Companies"
+    [entries]="nav()"
+    [selected]="filter()"
+    (picked)="chooseFilter($event)"
+  />
+</app-side-panel>
+
+<app-sheet variant="split" [stackPane]="true" paneLabel="Selected company">
+  <div list>
+    <div class="screen-head">
+      <div>
+        <h2>Companies</h2>
+        <p>Every employer the sources named, by name. Block, watch and target marks are yours.</p>
+      </div>
+    </div>
+    <app-toolbar
+      [segments]="[]"
+      selected=""
+      [(search)]="search"
+      searchLabel="Search name or alias"
+    />
+    @if (loadError(); as error) {
+      <p class="notice-error message" role="alert">{{ error }}</p>
+    }
+    <app-data-table
+      caption="Companies"
+      emptyText="No companies."
+      [columns]="columns"
+      [rows]="rows()"
+      [selectable]="true"
+      [current]="current()"
+      [busy]="companies.isLoading()"
+      (picked)="choose($event)"
+    >
+      <ng-template appCell="name" let-row>
+        <span class="name">
+          <app-company-avatar [name]="row.name" [size]="28" [logo]="row.logo" />
+          <span>
+            <b>{{ row.name }}</b>
+            @if (row.aliases) {
+              <small>{{ row.aliases }}</small>
+            }
+          </span>
+        </span>
+      </ng-template>
+      <ng-template appCell="marks" let-row>
+        <span class="marks">
+          @for (mark of row.marks; track mark.text) {
+            <app-pill [text]="mark.text" [tone]="mark.tone" />
+          }
+        </span>
+      </ng-template>
+    </app-data-table>
+
+    <form class="add" (submit)="add($event)" aria-label="Add a company">
+      <label class="field-label" for="new-company">Add a company by hand</label>
+      <span class="row">
+        <input id="new-company" class="field" [formField]="addForm.name" placeholder="Name" />
+        <button
+          type="submit"
+          class="btn"
+          [disabled]="addForm().invalid() || addForm().submitting()"
+        >
+          Add
+        </button>
+      </span>
+    </form>
+  </div>
+
+  <div pane>
+    <div aria-live="polite">
+      @if (message(); as note) {
+        <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+      }
+    </div>
+    @if (selected(); as company) {
+      <div class="pane-head">
+        <app-company-avatar [name]="company.name" [size]="48" [logo]="logoOf(company)" />
+        <div>
+          <h3>{{ company.name }}</h3>
+          <p>
+            Interviews: {{ company.interviewStyle }}
+            @if (company.reapplyAfter) {
+              · do not apply again before {{ day(company.reapplyAfter) }}
+            }
+          </p>
+        </div>
+      </div>
+
+      <section>
+        <h4>
+          Brief
+          @if (company.shortBrief; as brief) {
+            <small
+              >checked {{ day(brief.checkedAt)
+              }}{{ brief.stale ? ', older than three months' : '' }}</small
+            >
+          }
+        </h4>
+        <app-company-card
+          [brief]="company.shortBrief?.text ?? null"
+          [reviews]="reviews()"
+          [interviewStyle]="company.interviewStyle === 'unknown' ? null : company.interviewStyle"
+        />
+        @if (company.fullBrief; as full) {
+          <details>
+            <summary>Full brief, checked {{ day(full.checkedAt) }}</summary>
+            <app-company-card class="full" [brief]="full.text" />
+          </details>
+        }
+        @for (flag of company.redFlags; track $index) {
+          <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
+        }
+      </section>
+
+      <section aria-label="Vacancies of the company">
+        <h4>
+          Vacancies
+          @if (vacancyCount(); as count) {
+            <small>{{ count }}</small>
+          }
+        </h4>
+        @if (vacancies.error()) {
+          <p class="notice-error" role="alert">The vacancies could not be read.</p>
+        } @else if (vacancies.hasValue()) {
+          <app-data-table
+            caption="Vacancies of the company, newest first"
+            emptyText="No vacancies of this company."
+            [columns]="vacancyColumns"
+            [rows]="vacancyRows()"
+            [busy]="vacancies.isLoading()"
+          >
+            <ng-template appCell="role" let-row>
+              <a class="link" [routerLink]="['/vacancy', row.id]">{{ row.role }}</a>
+            </ng-template>
+            <ng-template appCell="status" let-row>
+              <app-pill [text]="row.status" [tone]="row.tone" />
+            </ng-template>
+          </app-data-table>
+        } @else {
+          <p class="note" role="status">Loading…</p>
+        }
+      </section>
+
+      <form (submit)="save($event)" aria-label="Your marks of the company">
+        <section>
+          <h4>Name and aliases</h4>
+          <label class="field-group">
+            <span class="field-label">Name</span>
+            <input class="field" [formField]="editForm.name" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">Aliases, one per line</span>
+            <textarea class="field" rows="3" [formField]="editForm.aliases"></textarea>
+          </label>
+        </section>
+        <section>
+          <h4>Marks</h4>
+          <label class="check"
+            ><input type="checkbox" [formField]="editForm.blocked" /> Blocked: its vacancies are
+            filtered out</label
+          >
+          @if (edit().blocked) {
+            <label class="field-group indent">
+              <span class="field-label">Reason</span>
+              <input class="field" [formField]="editForm.blockReason" />
+            </label>
+          }
+          <label class="check"
+            ><input type="checkbox" [formField]="editForm.watched" /> Watch: its vacancies rated
+            from now on go to the watch list</label
+          >
+          <label class="check"
+            ><input type="checkbox" [formField]="editForm.target" /> Target: a company you want to
+            work for</label
+          >
+          @if (edit().target) {
+            <span class="indent pair">
+              <label class="field-group">
+                <span class="field-label">City</span>
+                <input class="field" [formField]="editForm.targetCity" />
+              </label>
+              <label class="field-group grow">
+                <span class="field-label">Careers page</span>
+                <input class="field" type="url" [formField]="editForm.careersUrl" />
+              </label>
+            </span>
+          }
+        </section>
+        <div class="actions">
+          <button
+            type="submit"
+            class="btn primary"
+            [disabled]="editForm().invalid() || editForm().submitting()"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+
+      <section aria-label="Merge">
+        <h4>Merge<small>another record of the same company moves here and is removed</small></h4>
+        <label class="field-group">
+          <span class="field-label">Find the other record by name or alias</span>
+          <input
+            #mergeField
+            type="search"
+            class="field"
+            [value]="mergeSearch()"
+            (input)="mergeSearch.set(mergeField.value)"
+          />
+        </label>
+        @if (mergeOptions().length > 0) {
+          <fieldset class="matches">
+            <legend class="sr-only">Company to merge in</legend>
+            @for (other of mergeOptions(); track other.id) {
+              <label class="check">
+                <input
+                  type="radio"
+                  name="merge-with"
+                  [value]="other.id"
+                  [checked]="other.id === mergeWith()"
+                  (change)="mergeWith.set(other.id)"
+                />
+                {{ other.name }}
+                @if (other.aliases.length > 0) {
+                  <small>{{ other.aliases.join(', ') }}</small>
+                }
+              </label>
+            }
+            @if (mergeMore() > 0) {
+              <p class="note">{{ mergeMore() }} more: type more of the name.</p>
+            }
+          </fieldset>
+        } @else if (mergeSearch().trim()) {
+          <p class="note">No other company “{{ mergeSearch().trim() }}”.</p>
+        }
+        <button type="button" class="btn" [disabled]="!mergeWith()" (click)="merge()">
+          @if (mergeName(); as name) {
+            Merge {{ name }} into {{ company.name }}
+          } @else {
+            Merge into {{ company.name }}
+          }
+        </button>
+      </section>
+    } @else {
+      <p class="pane-empty">Pick a company to see its brief and marks.</p>
+    }
+  </div>
+</app-sheet>

@@ -1,0 +1,5 @@
+CH.zip is the GeoNames dump of Switzerland (https://download.geonames.org/export/dump/CH.zip,
+downloaded on 24 Nov 2026), cut down to its populated places (feature class P) and to the columns
+the server reads: id, name, ASCII name, alternate names, feature class and code, country, first-level division
+and population; the other columns are empty. GeoNames data is licensed under the Creative Commons
+Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/.

@@ -1,0 +1,210 @@
+import { vacancyPlace } from '../api/place-testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Page } from '../api/page';
+import { VacancySummary } from '../api/vacancy';
+import { RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
+import { source } from './test-data';
+
+function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
+  return {
+    id: 'v1',
+    company: 'Alpenblick Software AG',
+    role: 'Senior Java Engineer',
+    city: 'Bern',
+    places: [vacancyPlace('bern', 'Bern', 'Bern')],
+    remoteSpelling: null,
+    status: 'title_rejected',
+    sources: [
+      {
+        source: 'jobsch',
+        externalId: 'a1',
+        url: 'https://www.jobs.ch/en/vacancies/detail/a1/',
+        postedAt: '2026-11-13',
+        lastSeenAt: '2026-11-14T08:00:00Z',
+      },
+    ],
+    attrs: {
+      salaryFrom: null,
+      salaryTo: null,
+      language: null,
+      workplace: null,
+      employmentType: null,
+    },
+    companyId: 'c1',
+    postedAt: '2026-11-13',
+    group: null,
+    score: null,
+    breakdown: null,
+    rules: [],
+    titleMatch: 'praktik*',
+    watched: false,
+    closedAt: null,
+    ...overrides,
+  };
+}
+
+function page(items: VacancySummary[], total = items.length): Page<VacancySummary> {
+  return { items, page: 0, size: 50, total };
+}
+
+describe('RawPage', () => {
+  let fixture: ComponentFixture<RawPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(RawPage);
+    element = fixture.nativeElement;
+  });
+
+  afterEach(() => {
+    http.match('/api/pipeline');
+    http.verify();
+  });
+
+  /** The strip's store reads the pipeline too; `whenStable` waits for that request. */
+  function answerPipeline(): void {
+    http
+      .match('/api/pipeline')
+      .forEach((request) => request.flush(null, { status: 503, statusText: 'Down' }));
+  }
+
+  async function start(run?: string): Promise<void> {
+    if (run) fixture.componentRef.setInput('run', run);
+    TestBed.tick();
+    http
+      .expectOne('/api/sources')
+      .flush([source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#000' } })]);
+  }
+
+  async function answer(
+    result: Page<VacancySummary>,
+    url = '/api/vacancies?page=0',
+  ): Promise<void> {
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne(url).flush(result);
+    });
+    answerPipeline();
+    await fixture.whenStable();
+  }
+
+  function cells(): (string | undefined)[] {
+    return [...element.querySelectorAll('tbody td')].map((cell) =>
+      cell.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+  }
+
+  it('shows a card with its site, the day it was posted, its status and the matched word after it', async () => {
+    await start();
+    await answer(page([vacancy()]));
+
+    expect(cells()).toEqual([
+      'ASSenior Java EngineerAlpenblick Software AG',
+      'Bern',
+      'jobs.ch',
+      '13 Nov',
+      'Dropped by titlepraktik*',
+    ]);
+    expect(element.querySelector('tbody .status app-pill')?.textContent?.trim()).toBe(
+      'Dropped by title',
+    );
+    expect(element.querySelector('tbody .status code')?.textContent).toBe('praktik*');
+    expect(element.querySelector('tbody app-site-badge .badge')?.getAttribute('data-letter')).toBe(
+      'J',
+    );
+    expect(element.querySelector('tbody a')?.getAttribute('href')).toBe(
+      'https://www.jobs.ch/en/vacancies/detail/a1/',
+    );
+  });
+
+  it('says a title without a fail word was dropped for having no pass word', async () => {
+    await start();
+    await answer(page([vacancy({ titleMatch: null })]));
+
+    expect(element.querySelector('tbody .status .why')?.textContent).toBe('no pass word');
+  });
+
+  it('names a hidden employer and a blocked company', async () => {
+    await start();
+    await answer(
+      page([
+        vacancy({
+          company: null,
+          status: 'filtered',
+          rules: ['company_blocked'],
+          titleMatch: null,
+        }),
+      ]),
+    );
+
+    expect(element.querySelector('app-who .where')?.textContent).toBe('Hidden employer');
+    expect(cells()[4]).toBe('Blocked company');
+  });
+
+  it('names a merged posting and says what it means', async () => {
+    await start();
+    await answer(page([vacancy({ status: 'merged', titleMatch: null })]));
+
+    const pill = element.querySelector('tbody .pill');
+    expect(pill?.textContent?.trim()).toBe('Merged');
+    expect(pill?.getAttribute('title')).toBe(
+      'Merged with an earlier posting: part of that vacancy, not evaluated on its own',
+    );
+  });
+
+  it('narrows the list by a segment', async () => {
+    await start();
+    await answer(page([vacancy()], 251));
+    expect(element.querySelector('app-toolbar button')?.textContent).toContain('251');
+
+    (element.querySelectorAll('app-toolbar .seg button')[3] as HTMLButtonElement).click();
+
+    await answer(page([]), '/api/vacancies?page=0&status=filtered&criterion=company_blocked');
+    expect(cells()).toEqual(['No vacancies.']);
+  });
+
+  it('lists the postings merged with an earlier one', async () => {
+    await start();
+    await answer(page([vacancy()]));
+
+    (element.querySelectorAll('app-toolbar .seg button')[4] as HTMLButtonElement).click();
+
+    await answer(page([vacancy({ status: 'merged' })]), '/api/vacancies?page=0&status=merged');
+    expect(element.querySelectorAll('app-toolbar .seg button')[4].textContent).toContain('Merged');
+  });
+
+  it('searches after the user stops typing', async () => {
+    await start();
+    await answer(page([vacancy()]));
+    const search = element.querySelector('input[type=search]') as HTMLInputElement;
+
+    search.value = 'java';
+    search.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS + 50));
+
+    await answer(page([]), '/api/vacancies?page=0&q=java');
+  });
+
+  it('shows what one run found and lets the user leave it', async () => {
+    await start('l7');
+
+    await answer(page([vacancy()]), '/api/vacancies?page=0&launchId=l7');
+    expect(element.querySelector('.run-filter')?.textContent).toContain('One run only');
+    expect(element.querySelector('app-toolbar .seg button')?.textContent?.trim()).toBe('All');
+  });
+
+  it('opens the next page', async () => {
+    await start();
+    await answer(page([vacancy()], 120));
+
+    (element.querySelector('app-pager button:last-of-type') as HTMLButtonElement).click();
+
+    await answer(page([vacancy({ id: 'v2' })], 120), '/api/vacancies?page=1');
+    expect(element.querySelector('app-pager nav')?.textContent).toContain('51–100 of 120');
+  });
+});

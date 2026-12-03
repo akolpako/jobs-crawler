@@ -1,0 +1,34 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.place;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Marks a spelling: with places, each a path of steps (a known place is a path of its id alone), or as remote work.
+ *
+ * @param remote {@code true} for remote work, without paths
+ */
+record ResolveRequest(
+        @Nullable String key,
+        @Nullable List<List<StepBody>> paths,
+        @Nullable Boolean remote) {
+
+    PlaceAnswer toAnswer() {
+        List<List<StepBody>> given = paths;
+        boolean hasPaths = given != null && !given.isEmpty();
+        if (Boolean.TRUE.equals(remote) && !hasPaths) {
+            return new PlaceAnswer.Remote();
+        }
+        if (Boolean.TRUE.equals(remote) || given == null || given.isEmpty()) {
+            throw new InvalidRequestException("Give either paths or remote");
+        }
+        return Requests.build(
+                "path",
+                () -> new PlaceAnswer.Located(given.stream()
+                        .map(path -> path.stream().map(StepBody::toStep).toList())
+                        .toList()));
+    }
+}

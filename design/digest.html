@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Digest mockup</title>
+<!--
+  Needs attention has a card per new queue that waits for you (a possible
+  duplicate in Review, places to mark, proposals); the large flow counts merged postings apart under Collect; the
+  rail shows on Settings what waits there (places and proposals). The strip marks only stages: a possible duplicate
+  counts in the violet number of Review.
+-->
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main" id="rail"></nav>
+  <div class="work no-side no-top">
+    <div class="main">
+      <div class="sheet one">
+        <div class="screen-head">
+          <div><h2>Digest</h2><p>Sunday 15 November · 251 open vacancies. Last collection today 06:00, next one tomorrow 06:00.</p></div>
+        </div>
+
+        <section class="block">
+          <div class="box" style="overflow-x:auto"><ol class="flow" id="flow"></ol></div>
+        </section>
+
+        <section class="block cols">
+          <div class="box">
+            <h3>Needs attention</h3>
+            <ul class="attn" id="attn"></ul>
+          </div>
+          <div class="box">
+            <h3>Funnel<small>vacancies found this week</small></h3>
+            <div id="funnel"></div>
+          </div>
+          <div class="box">
+            <h3>Why you reject<small>last 30 days</small></h3>
+            <div id="reasons"></div>
+            <p class="note">Three rejections for one reason: the agent proposes a change to the criteria.</p>
+          </div>
+        </section>
+
+        <section class="block">
+          <h3>Sources today</h3>
+          <div id="sources"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  App.shell('digest');
+  document.getElementById('flow').innerHTML = App.flow(true);
+
+  // The new queues that wait for the user have a card each; a card is there only while something waits.
+  const ATTN = [
+    ['warn', 'LinkedIn is blocked since 06:00.', 'Collect', 'collect.html'],
+    ['idle', '1 possible duplicate: Senior Software Engineer (Java), Brunnmatt Systems AG.', 'Review', 'review.html#dup'],
+    ['idle', '3 unrecognised places, 1 possible duplicate place.', 'Places', 'settings.html#places'],
+    ['idle', '2 proposals to change the criteria and the title rules.', 'Proposals', 'settings.html#proposals'],
+    ['fail', 'Lindwurm Privatbank AG closed a vacancy you shortlisted.', 'Prepare', 'prepare.html#closed'],
+    ['idle', '9 vacancies wait for the agent: run /jobs evaluate.', 'Evaluate', 'evaluate.html#waiting'],
+  ];
+  document.getElementById('attn').innerHTML = ATTN.map(([kind, text, to, href]) => `<li>${App.st(kind, kind === 'idle' ? 'Waiting' : undefined)}<span>${text}</span><a href="${href}">${to}</a></li>`).join('');
+
+  document.getElementById('funnel').innerHTML = App.bars([
+    ['Found', 86], ['Passed the title rules', 31], ['With text', 28], ['Passed the filters', 21], ['Shortlisted', 4], ['Applied', 1],
+  ]);
+  document.getElementById('reasons').innerHTML = App.bars([
+    ['Consulting', 4], ['Commute', 2], ['Stack does not fit', 2], ['Salary', 1],
+  ]);
+
+  const SOURCES = [
+    { name: 'jobs.ch', st: 'ok', result: 'ok', found: 251, fresh: 9, used: 212, limit: 400, next: 'any time' },
+    { name: 'swissdevjobs', st: 'ok', result: 'ok', found: 64, fresh: 2, used: 1, limit: 200, next: 'any time' },
+    { name: 'LinkedIn', st: 'warn', result: 'blocked on page 2', found: 20, fresh: 0, used: 38, limit: 150, next: 'after 12:00' },
+  ];
+  document.getElementById('sources').innerHTML = App.dt([
+    { h: 'Source', cell: (r) => `<span class="cell-st">${App.st(r.st)}<b>${r.name}</b></span>` },
+    { h: 'Last run', cell: (r) => r.result, cls: 'muted' },
+    { h: 'Found', cls: 'num', cell: (r) => r.found },
+    { h: 'New', cls: 'num', cell: (r) => r.fresh },
+    { h: 'Requests today', cell: (r) => App.use(r.used, r.limit) },
+    { h: 'Next run allowed', cell: (r) => r.next, cls: 'muted' },
+  ], SOURCES);
+</script>
+</body>
+</html>

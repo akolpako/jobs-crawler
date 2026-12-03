@@ -1,0 +1,69 @@
+package io.github.akolpako.jobscrawler.application.port.out.vacancy;
+
+import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.evaluation.Score;
+import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A stored vacancy without its text and history, as lists show it.
+ *
+ * @param company    {@code null} when the posting hides the employer
+ * @param companyId  {@code null} when the posting hides the employer
+ * @param city       {@code null} when the source does not give one
+ * @param placeIds   the places of the city; empty while its spelling is not recognised
+ * @param postedAt   the earliest date of its sources; {@code null} when no source gives one
+ * @param rating          the rating; {@code null} until the vacancy is rated
+ * @param criteriaVersion the criteria version of its last evaluation; {@code null} until the agent judged it
+ * @param rules      the hard rules that filtered it out, {@code company_blocked} included; empty otherwise
+ * @param titleMatch the fail word that rejected the title; {@code null} otherwise
+ * @param watched    the vacancy is on the watch list
+ * @param closedAt   when the vacancy was closed; {@code null} unless it is {@code closed}
+ */
+public record VacancySummary(
+        String id,
+        @Nullable String company,
+        @Nullable String companyId,
+        String role,
+        @Nullable String city,
+        List<String> placeIds,
+        VacancyStatus status,
+        List<SourceRef> sources,
+        Attrs attrs,
+        @Nullable LocalDate postedAt,
+        @Nullable Rating rating,
+        @Nullable Integer criteriaVersion,
+        List<String> rules,
+        @Nullable String titleMatch,
+        boolean watched,
+        @Nullable Instant closedAt) {
+
+    public VacancySummary {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(role, "role");
+        Objects.requireNonNull(status, "status");
+        placeIds = List.copyOf(placeIds);
+        sources = List.copyOf(sources);
+        rules = List.copyOf(rules);
+        Objects.requireNonNull(attrs, "attrs");
+    }
+
+    /** The band of the score; {@code null} until the vacancy is rated. */
+    public @Nullable String group() {
+        Rating rated = rating;
+        return rated == null ? null : rated.group();
+    }
+
+    /** The score from 0 to 100; {@code null} until the vacancy is rated, and for a rating stored before scores. */
+    public @Nullable Integer score() {
+        Rating rated = rating;
+        Score scored = rated == null ? null : rated.score();
+        return scored == null ? null : scored.value();
+    }
+}

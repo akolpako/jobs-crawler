@@ -1,0 +1,748 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Places, PlaceSearch } from '../api/place';
+import { MAGENWIL, place, TREE } from '../api/place-testing';
+import { SourceConfig } from '../api/source';
+import { source } from '../collect/test-data';
+import { SourcesPage } from './sources-page';
+import { flushProblem } from '../api/problem-testing';
+import { questionOnLeaving } from '../routing/unsaved-changes-testing';
+import { Confirmation } from '../shared/confirm/confirmation';
+
+const JOBSCH = source('jobsch', {
+  keywords: ['java', 'spring boot'],
+  locations: [],
+  badge: { name: 'jobs.ch', letter: 'J', color: '#1f4fd1' },
+  requestsToday: 212,
+  version: 4,
+});
+const COOLDOWN_UNTIL = '2026-11-19T18:00:00Z';
+const FAR_COOLDOWN_UNTIL = '2099-11-19T18:00:00Z';
+const LINKEDIN = source('linkedin', {
+  enabled: false,
+  keywords: ['Java'],
+  locations: [
+    { query: 'Switzerland', placeId: 'ch' },
+    { query: 'Zurich', placeId: 'zurich' },
+    { query: 'Basel', placeId: null },
+    { query: 'Genf', placeId: 'gone' },
+  ],
+  limits: { ...JOBSCH.limits, pagesPerQuery: 4, minIntervalMinutes: 360 },
+  badge: { name: 'LinkedIn', letter: 'L', color: '#0a66c2' },
+  nextRunAt: COOLDOWN_UNTIL,
+  nextRunReason: 'blocked',
+  blockedInARow: 2,
+  version: 1,
+});
+const SWISSDEVJOBS = source('swissdevjobs', {
+  keywords: ['java'],
+  adapter: false,
+  badge: null,
+  version: 0,
+});
+
+const PLACES: Places = { places: TREE };
+const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+const local = (at: string) => AT.format(new Date(at));
+const RESET_AT = '2026-12-02T13:05:00Z';
+
+describe('SourcesPage', () => {
+  let fixture: ComponentFixture<SourcesPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function open(sources: SourceConfig[] = [JOBSCH, LINKEDIN, SWISSDEVJOBS]): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SourcesPage);
+    element = fixture.nativeElement;
+    document.body.appendChild(element);
+    TestBed.tick();
+    http.expectOne('/api/sources').flush(sources);
+    http.expectOne('/api/places').flush(PLACES);
+    await settle();
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.match('/api/pipeline').forEach((r) => r.flush(null, { status: 503, statusText: 'Down' }));
+    await fixture.whenStable();
+  }
+
+  function card(name: string): HTMLElement {
+    const found = element.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+    if (!found) throw new Error(`No card ${name}`);
+    return found;
+  }
+
+  function list(name: string, title: string): HTMLElement {
+    if (title === 'Limits') return limits(name);
+    const found = [...card(name).querySelectorAll<HTMLElement>('.list')].find(
+      (l) => l.querySelector('h4 span')?.textContent === title,
+    );
+    if (!found) throw new Error(`No list ${title}`);
+    return found;
+  }
+
+  function limits(name: string): HTMLDetailsElement {
+    const found = card(name).querySelector<HTMLDetailsElement>('details.lim');
+    if (!found) throw new Error(`No limits of ${name}`);
+    return found;
+  }
+
+  const summary = (name: string) =>
+    limits(name).querySelector('summary')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  function lines(name: string, title: string): string[] {
+    return [...list(name, title).querySelectorAll('app-edit-line')].map(
+      (line) => line.querySelector('[line]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  function button(text: string, within: ParentNode = element): HTMLButtonElement {
+    const found = [...within.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  }
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await fixture.whenStable();
+  }
+
+  async function openLine(name: string, title: string, text: string): Promise<void> {
+    const line = [...list(name, title).querySelectorAll<HTMLElement>('app-edit-line')].find((l) =>
+      l.querySelector('[line]')?.textContent?.includes(text),
+    );
+    await click(line!.querySelector<HTMLButtonElement>('button.line')!);
+  }
+
+  function tool(label: string): HTMLButtonElement {
+    const found = element.querySelector<HTMLButtonElement>(
+      `app-icon-button button[aria-label="${label}"]`,
+    );
+    if (!found) throw new Error(`No button ${label}`);
+    return found;
+  }
+
+  function dialog(): HTMLDialogElement {
+    const found = element.querySelector('dialog');
+    if (!found) throw new Error('No dialog');
+    return found;
+  }
+
+  function option(text: string): HTMLButtonElement {
+    const found = [...dialog().querySelectorAll<HTMLButtonElement>('[role=option]')].find((item) =>
+      item.textContent?.replace(/\s+/g, ' ').trim().startsWith(text),
+    );
+    if (!found) throw new Error(`No option ${text}`);
+    return found;
+  }
+
+  /** Types into the search of the dialog and answers the search the page sends. */
+  async function search(text: string, found: PlaceSearch): Promise<void> {
+    const input = dialog().querySelector<HTMLInputElement>('input[type=search]')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne((r) => r.url === '/api/places/search').flush(found);
+    await fixture.whenStable();
+  }
+
+  async function type(text: string): Promise<void> {
+    const input = element.querySelector<HTMLInputElement>('.edit input')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function press(key: string): Promise<void> {
+    (document.activeElement ?? element).dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true }),
+    );
+    await fixture.whenStable();
+  }
+
+  const foot = (name: string) =>
+    card(name).querySelector('.foot')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  afterEach(() => {
+    element.remove();
+    http.match('/api/pipeline');
+    http.verify();
+  });
+
+  it('reads each source as a card with its lists, limits and what a run takes', async () => {
+    await open();
+
+    expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'spring boot']);
+    expect(list('jobs.ch', 'Locations').querySelector('.empty-list')?.textContent).toBe(
+      'No locations: each keyword is searched without one',
+    );
+    expect(lines('LinkedIn', 'Locations')).toEqual([
+      'Switzerland',
+      'Zürich',
+      'Basel not linked',
+      'Genf not linked',
+    ]);
+    const hinted = [...list('LinkedIn', 'Locations').querySelectorAll('[line] [title]')];
+    expect(hinted.map((span) => [span.textContent, span.getAttribute('title')])).toEqual([
+      ['Zürich', 'The site gets “Zurich”'],
+    ]);
+    expect(lines('LinkedIn', 'Limits')).toEqual([
+      'Pages per search 4',
+      'Texts per run 100',
+      'Pause between requests 1 s',
+      'Minimum time between runs 6 h',
+      'Requests a day 400',
+    ]);
+    expect(foot('jobs.ch')).toContain('2 searches a run (2 keywords, no location), up to 60 pages');
+    expect(foot('jobs.ch')).toContain('212 / 400');
+    expect(foot('jobs.ch')).toContain('Next run allowed: now');
+    expect(foot('LinkedIn')).toContain(
+      '4 searches a run (1 keyword × 4 locations), up to 16 pages',
+    );
+    expect(foot('LinkedIn')).not.toContain('now');
+    expect(foot('LinkedIn')).toContain('(blocked 2× in a row)');
+    expect(foot('jobs.ch')).not.toContain('blocked');
+    expect(card('LinkedIn').querySelector('app-pill')).toBeNull();
+    expect(element.querySelector('.edit')).toBeNull();
+  });
+
+  it('shows the limits as one line under the lists that opens into the five', async () => {
+    await open();
+
+    expect(summary('LinkedIn')).toBe(
+      'Limits 4 pages a search 100 texts a run 1 s pause 6 h between runs 400 requests a day',
+    );
+    expect(limits('LinkedIn').open).toBe(false);
+    expect(card('LinkedIn').querySelector('.lists details')).toBeNull();
+
+    await click(limits('LinkedIn').querySelector('summary')!);
+
+    expect(limits('LinkedIn').open).toBe(true);
+    expect(limits('jobs.ch').open).toBe(false);
+  });
+
+  it('marks a changed limit in its one line', async () => {
+    await open();
+    await openLine('LinkedIn', 'Limits', 'Pages per search');
+    await type('9');
+    await click(button('Done'));
+
+    expect(limits('LinkedIn').querySelector('summary .ch')?.textContent?.trim()).toBe(
+      '9 pages a search (changed)',
+    );
+    expect(limits('LinkedIn').querySelectorAll('summary .ch')).toHaveLength(1);
+  });
+
+  it('says why the places cannot be read instead of calling every location not linked', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SourcesPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/sources').flush([LINKEDIN]);
+    http.expectOne('/api/places').flush(null, { status: 503, statusText: 'Service Unavailable' });
+    await settle();
+
+    expect(element.querySelector('[role=alert]')).not.toBeNull();
+    expect(element.querySelector('.nolink')).toBeNull();
+  });
+
+  it('shows a source without an adapter read only, its switch off and disabled', async () => {
+    await open();
+    const swiss = card('swissdevjobs');
+
+    expect(swiss.querySelector('app-pill')?.textContent).toBe('No adapter');
+    const toggle = swiss.querySelector<HTMLInputElement>('input[role="switch"]')!;
+    expect([toggle.checked, toggle.disabled]).toEqual([false, true]);
+    expect(swiss.querySelector('button.line')).toBeNull();
+    expect(swiss.querySelector('app-icon-button')).toBeNull();
+    expect(swiss.querySelector('.add')).toBeNull();
+    expect(foot('swissdevjobs')).toContain(
+      'the collector skips it and writes no runs. Add an adapter or remove the source from the preset.',
+    );
+  });
+
+  it('edits a keyword in place by its pencil; Done keeps it, Save appears on that card only', async () => {
+    await open();
+    await click(tool('Change keyword spring boot'));
+    expect(document.activeElement?.tagName).toBe('INPUT');
+
+    await type('kotlin');
+    await click(button('Done'));
+
+    expect(lines('jobs.ch', 'Keywords')[1]).toBe('kotlin');
+    expect(list('jobs.ch', 'Keywords').querySelector('.tag .word')?.textContent).toBe('changed');
+    expect(() => button('Save', card('jobs.ch'))).not.toThrow();
+    expect(() => button('Save', card('LinkedIn'))).toThrow();
+  });
+
+  it('cancels the change on Esc', async () => {
+    await open();
+    await openLine('LinkedIn', 'Limits', 'Pages per search');
+    await type('9');
+    await press('Escape');
+
+    expect(lines('LinkedIn', 'Limits')[0]).toBe('Pages per search 4');
+    expect(() => button('Save', card('LinkedIn'))).toThrow();
+  });
+
+  it('adds a location chosen among the places, and the server names it', async () => {
+    await open();
+    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
+    expect(dialog().querySelector('h2')?.textContent).toContain('Add a location to jobs.ch');
+
+    await click(option('Bern'));
+    await click(button('Save', card('jobs.ch')));
+
+    expect(element.querySelector('dialog')).toBeNull();
+    expect(http.expectOne('/api/sources/jobsch').request.body.locations).toEqual([
+      { placeId: 'bern' },
+    ]);
+  });
+
+  it('shows a location just added as new and counts it', async () => {
+    await open();
+    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
+
+    await click(option('Bern'));
+
+    expect(lines('jobs.ch', 'Locations')).toEqual(['Bern']);
+    expect(list('jobs.ch', 'Locations').querySelector('.tag .word')?.textContent).toBe('new');
+    expect(foot('jobs.ch')).toContain('2 searches a run (2 keywords × 1 location)');
+  });
+
+  it('moves a location to another place by its pencil', async () => {
+    await open();
+    await click(tool('Change location Genf'));
+
+    await click(option('Bern'));
+    await click(button('Save', card('LinkedIn')));
+
+    expect(lines('LinkedIn', 'Locations')[3]).toBe('Bern');
+    expect(http.expectOne('/api/sources/linkedin').request.body.locations).toEqual([
+      { query: 'Switzerland', placeId: 'ch' },
+      { query: 'Zurich', placeId: 'zurich' },
+      { query: 'Basel', placeId: null },
+      { placeId: 'bern' },
+    ]);
+  });
+
+  it('stores a place the server knows and chooses it', async () => {
+    await open();
+    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
+    await search('Mägen', { known: [], found: [MAGENWIL], more: 0 });
+
+    await click(option('Mägenwil'));
+    const post = http.expectOne({ method: 'POST', url: '/api/places' });
+    expect(post.request.body).toEqual({ path: MAGENWIL.path });
+    post.flush(place('magenwil', 'Mägenwil', { parentId: 'ag' }));
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/places').flush({
+      places: [...TREE, { ...TREE[TREE.length - 1], place: place('magenwil', 'Mägenwil') }],
+    });
+    await settle();
+
+    expect(element.querySelector('dialog')).toBeNull();
+    expect(lines('jobs.ch', 'Locations')).toEqual(['Mägenwil']);
+  });
+
+  it('shows in the dialog why a place was not stored', async () => {
+    await open();
+    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
+    await search('Mägen', { known: [], found: [MAGENWIL], more: 0 });
+
+    await click(option('Mägenwil'));
+    flushProblem(http.expectOne({ method: 'POST', url: '/api/places' }), 400, 'No region CH-AG');
+    await settle();
+
+    expect(dialog().textContent).toContain('No region CH-AG');
+    expect(lines('jobs.ch', 'Locations')).toEqual([]);
+  });
+
+  it('removes a location with its bin and takes it back with Undo', async () => {
+    await open();
+
+    await click(tool('Remove location Basel'));
+
+    expect(list('LinkedIn', 'Locations').querySelector('.tag .word')?.textContent).toBe('removed');
+    await click(button('Undo', card('LinkedIn')));
+    expect(() => button('Save', card('LinkedIn'))).toThrow();
+  });
+
+  it('removes a saved keyword with its bin, with Undo until the save', async () => {
+    await open();
+    await click(tool('Remove keyword java'));
+
+    expect(list('jobs.ch', 'Keywords').querySelector('.tag .word')?.textContent).toBe('removed');
+    await click(button('Undo', card('jobs.ch')));
+    expect(() => button('Save', card('jobs.ch'))).toThrow();
+  });
+
+  it('saves the switch and the lists of one source with its version and says so', async () => {
+    await open();
+    await click(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!);
+    await click(tool('Remove location Basel'));
+    await click(button('Save', card('LinkedIn')));
+
+    const put = http.expectOne('/api/sources/linkedin');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({
+      enabled: true,
+      keywords: ['Java'],
+      locations: [
+        { query: 'Switzerland', placeId: 'ch' },
+        { query: 'Zurich', placeId: 'zurich' },
+        { query: 'Genf', placeId: 'gone' },
+      ],
+      limits: LINKEDIN.limits,
+      version: 1,
+    });
+    put.flush({
+      ...LINKEDIN,
+      enabled: true,
+      locations: [{ query: 'Switzerland', placeId: 'ch' }],
+      version: 2,
+    });
+    await settle();
+
+    expect(card('LinkedIn').querySelector('.msg')?.textContent).toBe(
+      'Saved. The next collection reads LinkedIn.',
+    );
+    expect(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')?.checked).toBe(
+      true,
+    );
+    expect(lines('LinkedIn', 'Locations')).toEqual(['Switzerland']);
+    expect(() => button('Save', card('LinkedIn'))).toThrow();
+  });
+
+  it('keeps the draft of another source when one saves', async () => {
+    await open();
+    await click(tool('Change keyword java'));
+    await type('kotlin');
+    await click(button('Done'));
+    await click(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!);
+    await click(button('Save', card('LinkedIn')));
+    http.expectOne('/api/sources/linkedin').flush({ ...LINKEDIN, enabled: true, version: 2 });
+    await settle();
+
+    expect(lines('jobs.ch', 'Keywords')[0]).toBe('kotlin');
+  });
+
+  it('reads the source again after a conflict and says so', async () => {
+    await open();
+    await click(card('jobs.ch').querySelector<HTMLInputElement>('input[role="switch"]')!);
+    await click(button('Save', card('jobs.ch')));
+    flushProblem(http.expectOne('/api/sources/jobsch'), 409, 'Source config jobsch changed');
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/sources').flush([{ ...JOBSCH, keywords: ['java'], version: 5 }, LINKEDIN]);
+    await settle();
+
+    expect(card('jobs.ch').querySelector('.msg')?.textContent).toBe(
+      'Someone saved jobs.ch while you edited it. The page shows the saved settings now; make your change again.',
+    );
+    expect(lines('jobs.ch', 'Keywords')).toEqual(['java']);
+    expect(card('jobs.ch').querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(
+      true,
+    );
+  });
+
+  it('shows the error of a refused save and keeps the draft', async () => {
+    await open();
+    await click(tool('Change keyword spring boot'));
+    await type('Java');
+    await click(button('Done'));
+    await click(button('Save', card('jobs.ch')));
+    flushProblem(
+      http.expectOne('/api/sources/jobsch'),
+      400,
+      "Invalid source config: keywords has 'Java' twice",
+    );
+    await settle();
+
+    expect(card('jobs.ch').querySelector('.msg')?.textContent).toContain('twice');
+    expect(lines('jobs.ch', 'Keywords')[1]).toBe('Java');
+  });
+
+  describe('resetting the limits', () => {
+    const resetOf = (name: string) =>
+      element.querySelector<HTMLButtonElement>(`button[aria-label="Reset limits of ${name}"]`);
+
+    const LINKEDIN_COOLING = { ...LINKEDIN, requestsToday: 3 };
+    const FRESH = [JOBSCH, LINKEDIN_COOLING, SWISSDEVJOBS];
+
+    async function clickReset(name: string, fresh: SourceConfig[]): Promise<void> {
+      resetOf(name)!.click();
+      http.expectOne({ method: 'GET', url: '/api/sources' }).flush(fresh);
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+    }
+
+    async function askReset(name: string, fresh = FRESH): Promise<Confirmation> {
+      const confirmation = TestBed.inject(Confirmation);
+      await clickReset(name, fresh);
+      return confirmation;
+    }
+
+    async function confirmReset(name: string): Promise<void> {
+      (await askReset(name)).answer(true);
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+
+    const focused = () => document.activeElement?.getAttribute('aria-label');
+
+    const message = (name: string) => card(name).querySelector('.msg')?.textContent;
+
+    it('has a button on a source with an adapter only', async () => {
+      await open();
+
+      expect(resetOf('jobs.ch')?.textContent?.trim()).toBe('');
+      expect(resetOf('jobs.ch')?.title).toBe('Reset limits');
+      expect(resetOf('jobs.ch')?.querySelector('svg.i[aria-hidden="true"]')).not.toBeNull();
+      expect(resetOf('LinkedIn')).not.toBeNull();
+      expect(resetOf('swissdevjobs')).toBeNull();
+    });
+
+    it('asks with the numbers of the source', async () => {
+      await open();
+
+      expect((await askReset('jobs.ch')).question()).toEqual({
+        title: 'Reset the limits of jobs.ch?',
+        text: 'Requests today go back from 212 to 0 of 400, and the next run no longer waits for the 1 h between runs.',
+        confirm: 'Reset limits',
+      });
+    });
+
+    it('says that a cooldown after blocks ends', async () => {
+      await open();
+
+      expect((await askReset('LinkedIn')).question()?.text).toBe(
+        `Requests today go back from 3 to 0 of 400, and the next run no longer waits for the 6 h between runs, and the cooldown after blocks until ${local(COOLDOWN_UNTIL)} ends.`,
+      );
+    });
+
+    it('asks when no requests were sent today but a cooldown still runs', async () => {
+      await open();
+
+      expect(
+        (
+          await askReset('LinkedIn', [
+            JOBSCH,
+            { ...LINKEDIN, requestsToday: 0, nextRunAt: FAR_COOLDOWN_UNTIL },
+          ])
+        ).question()?.text,
+      ).toBe(
+        `Requests today go back from 0 to 0 of 400, and the next run no longer waits for the 6 h between runs, and the cooldown after blocks until ${local(FAR_COOLDOWN_UNTIL)} ends.`,
+      );
+    });
+
+    it('sends nothing on Cancel', async () => {
+      await open();
+      (await askReset('jobs.ch')).answer(false);
+      await settle();
+
+      http.expectNone('/api/sources/jobsch/reset-limits');
+      expect(message('jobs.ch')).toBeUndefined();
+    });
+
+    it('shows the new numbers and the time of the reset and says so', async () => {
+      await open();
+      await confirmReset('jobs.ch');
+      const post = http.expectOne('/api/sources/jobsch/reset-limits');
+      expect(post.request.method).toBe('POST');
+      post.flush({ ...JOBSCH, requestsToday: 0, limitsResetAt: RESET_AT });
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+      http.expectOne('/api/pipeline').flush(null, { status: 503, statusText: 'Down' });
+      await settle();
+
+      expect(foot('jobs.ch')).toContain('Requests today 0 / 400');
+      expect(foot('jobs.ch')).toContain('Next run allowed: now');
+      expect(foot('jobs.ch')).toContain(`Limits reset ${local(RESET_AT)}`);
+      expect(message('jobs.ch')).toBe(
+        'Limits reset. jobs.ch may send 400 requests today and run now.',
+      );
+    });
+
+    it('says that a cooling down source may run now', async () => {
+      await open();
+      await confirmReset('LinkedIn');
+      http
+        .expectOne('/api/sources/linkedin/reset-limits')
+        .flush({ ...LINKEDIN_COOLING, requestsToday: 0, limitsResetAt: RESET_AT });
+      await settle();
+
+      expect(message('LinkedIn')).toBe(
+        'Limits reset. LinkedIn may send 400 requests today and run now.',
+      );
+    });
+
+    it('keeps an edit in the draft', async () => {
+      await open();
+      await click(tool('Change keyword java'));
+      await type('kotlin');
+      await click(button('Done'));
+      await confirmReset('jobs.ch');
+      http
+        .expectOne('/api/sources/jobsch/reset-limits')
+        .flush({ ...JOBSCH, requestsToday: 0, limitsResetAt: RESET_AT });
+      await settle();
+
+      expect(lines('jobs.ch', 'Keywords')[0]).toBe('kotlin');
+      expect(list('jobs.ch', 'Keywords').querySelector('app-edit-line')?.textContent).toContain(
+        'changed',
+      );
+      expect(foot('jobs.ch')).toContain('Requests today 0 / 400');
+      expect(button('Save', card('jobs.ch'))).toBeTruthy();
+    });
+
+    it('says to wait for a running collection', async () => {
+      await open();
+      await confirmReset('jobs.ch');
+      flushProblem(
+        http.expectOne('/api/sources/jobsch/reset-limits'),
+        409,
+        'A collection is running',
+      );
+      await settle();
+
+      http
+        .expectOne({ method: 'GET', url: '/api/sources' })
+        .flush([{ ...JOBSCH, requestsToday: 230, nextRunAt: COOLDOWN_UNTIL }, LINKEDIN]);
+      await settle();
+
+      expect(message('jobs.ch')).toBe(
+        'A collection is running. Reset the limits of jobs.ch when it ends.',
+      );
+      expect(foot('jobs.ch')).toContain('Requests today 230 / 400');
+      expect(foot('jobs.ch')).toContain(`Next run allowed: ${local(COOLDOWN_UNTIL)}`);
+      expect(focused()).toBe('Reset limits of jobs.ch');
+    });
+
+    it('asks with the numbers the server has now', async () => {
+      await open();
+
+      expect((await askReset('jobs.ch', [{ ...JOBSCH, requestsToday: 10 }])).question()?.text).toBe(
+        'Requests today go back from 10 to 0 of 400, and the next run no longer waits for the 1 h between runs.',
+      );
+      expect(foot('jobs.ch')).toContain('Requests today 10 / 400');
+    });
+
+    it('asks nothing and sends nothing when there is nothing to reset', async () => {
+      await open();
+      const confirmation = TestBed.inject(Confirmation);
+      await clickReset('jobs.ch', [{ ...JOBSCH, requestsToday: 0 }]);
+      await settle();
+
+      expect(confirmation.question()).toBeNull();
+      http.expectNone('/api/sources/jobsch/reset-limits');
+      expect(message('jobs.ch')).toBe(
+        'Nothing to reset: jobs.ch sent no requests today and may run now.',
+      );
+      expect(focused()).toBe('Reset limits of jobs.ch');
+    });
+
+    it('asks nothing when the sources cannot be read', async () => {
+      await open();
+      const confirmation = TestBed.inject(Confirmation);
+      resetOf('jobs.ch')!.click();
+      flushProblem(http.expectOne('/api/sources'), 404, 'Mongo is down');
+      await settle();
+
+      expect(confirmation.question()).toBeNull();
+      expect(message('jobs.ch')).toBe('Mongo is down');
+    });
+
+    it('is disabled while the sources are read', async () => {
+      await open();
+      resetOf('jobs.ch')!.click();
+      await fixture.whenStable();
+
+      expect(resetOf('jobs.ch')!.disabled).toBe(true);
+      http.expectOne('/api/sources').flush(FRESH);
+      await settle();
+      expect(TestBed.inject(Confirmation).question()).not.toBeNull();
+    });
+
+    it('gives the focus back to the button after a reset', async () => {
+      await open();
+      await confirmReset('jobs.ch');
+      http.expectOne('/api/sources/jobsch/reset-limits').flush(JOBSCH);
+      await settle();
+
+      expect(focused()).toBe('Reset limits of jobs.ch');
+    });
+
+    it('shows the text of a refused reset', async () => {
+      await open();
+      await confirmReset('jobs.ch');
+      flushProblem(
+        http.expectOne('/api/sources/jobsch/reset-limits'),
+        400,
+        'Source jobsch has no adapter',
+      );
+      await settle();
+
+      expect(message('jobs.ch')).toBe('Source jobsch has no adapter');
+      expect(focused()).toBe('Reset limits of jobs.ch');
+    });
+
+    it('is disabled while the reset runs', async () => {
+      await open();
+      await confirmReset('jobs.ch');
+      await fixture.whenStable();
+
+      expect(resetOf('jobs.ch')!.disabled).toBe(true);
+      expect(resetOf('LinkedIn')!.disabled).toBe(false);
+      http.expectOne('/api/sources/jobsch/reset-limits').flush(JOBSCH);
+      await settle();
+      expect(resetOf('jobs.ch')!.disabled).toBe(false);
+    });
+
+    it('is disabled while the card saves', async () => {
+      await open();
+      await click(card('jobs.ch').querySelector<HTMLInputElement>('input[role="switch"]')!);
+      await click(button('Save', card('jobs.ch')));
+
+      expect(resetOf('jobs.ch')!.disabled).toBe(true);
+      http.expectOne('/api/sources/jobsch').flush({ ...JOBSCH, version: 5 });
+      await settle();
+    });
+  });
+
+  describe('leaving the page', () => {
+    it('goes without a question when nothing is changed', async () => {
+      await open();
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
+    });
+
+    it('asks to discard the changes of every source', async () => {
+      await open();
+      await click(tool('Change keyword java'));
+      await type('kotlin');
+      await click(button('Done'));
+      await click(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!);
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBe('Discard 2 unsaved changes?');
+    });
+
+    it('goes without a question after the save', async () => {
+      await open();
+      await click(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!);
+      await click(button('Save', card('LinkedIn')));
+      http.expectOne('/api/sources/linkedin').flush({ ...LINKEDIN, enabled: true, version: 2 });
+      await settle();
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
+    });
+  });
+});

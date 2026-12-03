@@ -1,0 +1,197 @@
+<app-side-panel title="Review" [rowBelowWide]="true">
+  <app-list-nav
+    [items]="navItems()"
+    [selected]="selected()?.key ?? ''"
+    (picked)="selectList($event)"
+  />
+  <app-stage-hint cards title="Your turn">
+    <p>
+      Decide on every new vacancy. <kbd>s</kbd> shortlists it and sends it to Prepare,
+      <kbd>x</kbd> rejects it with a reason, <kbd>u</kbd> takes a decision back. A vacancy stays
+      here until you decide.
+    </p>
+  </app-stage-hint>
+</app-side-panel>
+
+<app-sheet variant="split" [early]="true" paneLabel="Selected vacancy">
+  <div list>
+    @if (selected(); as list) {
+      <div class="page-head">
+        <div>
+          <h2>{{ list.name }}</h2>
+          <p class="rule">{{ list.rule }}.</p>
+        </div>
+        @if (!onRejected()) {
+          <app-review-progress [left]="progress().left" [total]="progress().total" />
+        }
+      </div>
+    } @else {
+      <div class="page-head">
+        <h2>Review</h2>
+      </div>
+    }
+
+    <div aria-live="polite">
+      @if (error(); as message) {
+        <p class="notice-error message" role="alert">{{ message }}</p>
+      }
+    </div>
+    @if (loadError(); as message) {
+      <p class="notice-error message" role="alert">{{ message }}</p>
+    }
+
+    <section
+      id="review-panel"
+      role="tabpanel"
+      class="panel"
+      [attr.aria-labelledby]="selected() ? 'tab-' + selected()!.key : null"
+    >
+      @if (cleared(); as clear) {
+        <app-empty-state
+          [title]="clear.title"
+          [text]="clear.text"
+          [kind]="clear.kind"
+          [actionLabel]="
+            clear.next ? 'Go to ' + clear.next.name + ' (' + clear.nextLeft + ')' : undefined
+          "
+          [secondaryLabel]="undoLabel()"
+          (action)="goNext()"
+          (secondary)="back()"
+        />
+      } @else if (selected(); as list) {
+        <app-vacancy-list
+          [rows]="list.rows"
+          [current]="current()"
+          [outcomes]="outcomes()"
+          [expansion]="wide() ? null : compact"
+          [label]="list.name"
+          [logo]="logoOf"
+          (picked)="selectRow($event)"
+          (undone)="undoRow($event)"
+        />
+      } @else if (review.hasValue()) {
+        <app-empty-state
+          title="Nothing to review"
+          text="The lists appear once criteria are saved and the agent rated vacancies."
+        />
+      } @else if (review.isLoading()) {
+        <p class="note" role="status">Loading…</p>
+      }
+    </section>
+  </div>
+
+  <div pane>
+    @if (wide() && !cleared() && currentRow(); as row) {
+      @if (onDuplicates()) {
+        <app-duplicate-preview
+          [row]="row"
+          [logo]="logos.logo(row.companyId)"
+          [threshold]="dedupThreshold()"
+          [sourceNames]="sourceNames()"
+          [why]="pairWhy()"
+          [decisionsHref]="pairHref()"
+          (merge)="merge()"
+          (notDuplicate)="notDuplicate()"
+          (compare)="compareDuplicate()"
+          (decisionsOpened)="openDecisions()"
+        />
+      } @else {
+        <app-vacancy-preview
+          [row]="row"
+          [logo]="logos.logo(row.companyId)"
+          [list]="previewList()!"
+          [state]="previewState()"
+          [watchAction]="watchAction()"
+          [detail]="detail.hasValue() ? detail.value() : null"
+          [company]="company.hasValue() ? company.value() : null"
+          [reasons]="reasons()"
+          [rejecting]="rejecting()"
+          [sourceNames]="sourceNames()"
+          [placeLink]="placeLink"
+          (shortlist)="shortlist()"
+          (reject)="startReject()"
+          (watch)="watch()"
+          (unwatch)="unwatch()"
+          (open)="openVacancy()"
+          (openPlace)="openPlace($event)"
+          (reason)="reject($event)"
+          (cancelled)="rejecting.set(false)"
+          (back)="back()"
+        >
+          <app-similar
+            similar
+            [vacancyId]="row.id"
+            [related]="group()"
+            [sites]="sites()"
+            (opened)="openOther($event)"
+            (compared)="compareWith($event)"
+          />
+        </app-vacancy-preview>
+      }
+    } @else {
+      <p class="pane-empty">Nothing selected</p>
+    }
+  </div>
+
+  <app-key-hints keys [hints]="hints" />
+</app-sheet>
+
+<ng-template #compact let-row>
+  @if (onDuplicates()) {
+    <app-duplicate-preview
+      [row]="row"
+      [logo]="logos.logo(row.companyId)"
+      [threshold]="dedupThreshold()"
+      [sourceNames]="sourceNames()"
+      [compact]="true"
+      [why]="pairWhy()"
+      [decisionsHref]="pairHref()"
+      (merge)="merge()"
+      (notDuplicate)="notDuplicate()"
+      (compare)="compareDuplicate()"
+      (decisionsOpened)="openDecisions()"
+    />
+  } @else {
+    <app-vacancy-preview
+      [row]="row"
+      [logo]="logos.logo(row.companyId)"
+      [list]="previewList()!"
+      [state]="previewState()"
+      [watchAction]="watchAction()"
+      [compact]="true"
+      [reasons]="reasons()"
+      [rejecting]="rejecting()"
+      [sourceNames]="sourceNames()"
+      [placeLink]="placeLink"
+      (shortlist)="shortlist()"
+      (reject)="startReject()"
+      (watch)="watch()"
+      (unwatch)="unwatch()"
+      (open)="openVacancy()"
+      (openPlace)="openPlace($event)"
+      (reason)="reject($event)"
+      (cancelled)="rejecting.set(false)"
+      (back)="back()"
+    >
+      <app-similar
+        similar
+        [vacancyId]="row.id"
+        [related]="group()"
+        [sites]="sites()"
+        (opened)="openOther($event)"
+        (compared)="compareWith($event)"
+      />
+    </app-vacancy-preview>
+  }
+</ng-template>
+
+@if (compare(); as other) {
+  @if (compareBase() ?? currentRow()?.id; as base) {
+    <app-compare-host
+      [base]="base"
+      [other]="other"
+      (closed)="closeCompare()"
+      (changed)="reloadAfterCompare()"
+    />
+  }
+}

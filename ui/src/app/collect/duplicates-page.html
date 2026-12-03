@@ -1,0 +1,124 @@
+<app-sheet variant="split" [stackPane]="true" paneLabel="Selected pair">
+  <div list>
+    <div class="screen-head">
+      <div>
+        <h2>Duplicates</h2>
+        <p>Pairs of postings that looked alike, by their last decision</p>
+      </div>
+    </div>
+    <app-toolbar
+      [segments]="segments()"
+      [selected]="segment()"
+      (selectedChange)="chooseSegment($event)"
+      segmentsLabel="Verdict"
+    >
+      @if (segment() === 'all') {
+        <label class="show-none">
+          <input
+            #none
+            type="checkbox"
+            [checked]="withNone()"
+            (change)="withNone.set(none.checked)"
+          />
+          No duplicate
+        </label>
+      }
+    </app-toolbar>
+    @if (loadError(); as error) {
+      <p class="notice-error message" role="alert">{{ error }}</p>
+    }
+    @if (pairs.hasValue()) {
+      @let result = pairs.value();
+      @if (result.items.length > 0) {
+        <app-duplicate-list
+          label="Pairs of postings"
+          [rows]="rows()"
+          [current]="current()"
+          (picked)="pick($event)"
+        />
+        <app-pager
+          [(page)]="page"
+          [size]="result.size"
+          [total]="result.total"
+          label="Pages"
+          order="newest first"
+        />
+      } @else {
+        <div class="list-empty">
+          <app-empty-state
+            title="No pairs here"
+            text="Pairs show up once a collection finds postings that look alike."
+            kind="empty"
+          />
+        </div>
+      }
+    } @else if (pairs.isLoading()) {
+      <p class="note" role="status">Loading…</p>
+    }
+  </div>
+  <div pane>
+    @if (selected(); as pair) {
+      <div class="screen-head">
+        <div>
+          <h2>{{ heading()?.verdict }}</h2>
+          <p>{{ heading()?.line }}</p>
+        </div>
+      </div>
+      <div class="actions">
+        @for (action of actions(); track action; let first = $first) {
+          <button
+            type="button"
+            class="btn"
+            [class.primary]="first"
+            [disabled]="busy()"
+            (click)="act(action)"
+          >
+            @switch (action) {
+              @case ('split') {
+                Split
+              }
+              @case ('merge') {
+                Merge
+              }
+              @case ('keep') {
+                Not a duplicate
+              }
+            }
+          </button>
+        }
+        @if (pair.vacancy && pair.other) {
+          <button type="button" class="btn" (click)="openCompare()">Compare…</button>
+        }
+      </div>
+      <div aria-live="polite">
+        @if (message(); as note) {
+          <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+        }
+      </div>
+      <section>
+        <h4>Two postings</h4>
+        <div class="postings">
+          @for (posting of postings(); track posting.id) {
+            <app-posting-box [posting]="posting" (opened)="openVacancy($event)" />
+          }
+        </div>
+      </section>
+      <section>
+        <h4>Decisions<small>newest first</small></h4>
+        <app-timeline [events]="events()" />
+      </section>
+      @if (compare(); as other) {
+        @if (pair.vacancy) {
+          <app-compare-host
+            [base]="pair.vacancy.id === other ? pair.decision.otherId : pair.vacancy.id"
+            [other]="other"
+            (closed)="closeCompare()"
+            (changed)="reloadAll()"
+          />
+        }
+      }
+    } @else {
+      <p class="pane-empty">Pick a pair to see why it was decided so.</p>
+    }
+  </div>
+</app-sheet>

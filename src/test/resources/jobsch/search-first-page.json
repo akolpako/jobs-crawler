@@ -1,0 +1,269 @@
+{
+  "start": 0,
+  "rows": 20,
+  "num_pages": 13,
+  "current_page": 1,
+  "total_hits": 249,
+  "hash": "c1a61b55f769d24b2ab3697c655e7825",
+  "facets": {},
+  "aggregations": {},
+  "metadata": {
+    "search_geo_shapes": []
+  },
+  "documents": [
+    {
+      "_links": {
+        "detail_de": {
+          "href": "https://www.jobs.ch/de/stellenangebote/detail/3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        },
+        "detail_fr": {
+          "href": "https://www.jobs.ch/fr/offres-emplois/detail/3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        },
+        "detail_en": {
+          "href": "https://www.jobs.ch/en/vacancies/detail/3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        }
+      },
+      "categories": [
+        {
+          "lvl_0": 106,
+          "path": "/98/106/176",
+          "lvl_1": 176
+        },
+        {
+          "lvl_0": 106,
+          "path": "/98/106/175",
+          "lvl_1": 175
+        }
+      ],
+      "company_visible": true,
+      "age": 0,
+      "regions": [
+        {
+          "lvl_0": 2,
+          "lvl_1": 13,
+          "lvl_2": 0,
+          "path": "/2/13"
+        }
+      ],
+      "slug": "3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f-senior-java-engineer-(80-100%)",
+      "company_slug": "10001-example-systems-ag",
+      "tags": [],
+      "job_id": "3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f",
+      "datapool_id": "3f2b8c1e-7d4a-4e5b-9c6d-1a2b3c4d5e6f",
+      "title": "Senior Java Engineer (80-100%)",
+      "preview": "Example Systems AG builds software for public transport. For our team in Bern we are looking for ...",
+      "company_name": "Example Systems AG",
+      "company_id": "10001",
+      "education_ids": [],
+      "language_skills": [
+        {
+          "level": 4,
+          "language": "de"
+        },
+        {
+          "level": 3,
+          "language": "en"
+        }
+      ],
+      "work_experience": [],
+      "publication_date": "2026-11-14T02:00:22+01:00",
+      "initial_publication_date": "2026-10-30T16:33:26+01:00",
+      "place": "Bern",
+      "company_segmentation": "kmu",
+      "employment_position_ids": [
+        3
+      ],
+      "employment_grades": [
+        100
+      ],
+      "employment_type_ids": [
+        "5"
+      ],
+      "benefit_ids": [],
+      "offer_id": 33,
+      "is_active": true,
+      "metadata": [],
+      "is_paid": true,
+      "images": [],
+      "layout_type": "STANDARD",
+      "listing_tags": []
+    },
+    {
+      "_links": {
+        "detail_de": {
+          "href": "https://www.jobs.ch/de/stellenangebote/detail/8e7d6c5b-4a39-4281-b7f6-e5d4c3b2a190/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        },
+        "detail_fr": {
+          "href": "https://www.jobs.ch/fr/offres-emplois/detail/8e7d6c5b-4a39-4281-b7f6-e5d4c3b2a190/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        },
+        "detail_en": {
+          "href": "https://www.jobs.ch/en/vacancies/detail/8e7d6c5b-4a39-4281-b7f6-e5d4c3b2a190/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        }
+      },
+      "categories": [
+        {
+          "lvl_0": 106,
+          "path": "/98/106/176",
+          "lvl_1": 176
+        },
+        {
+          "lvl_0": 106,
+          "path": "/98/106/175",
+          "lvl_1": 175
+        }
+      ],
+      "company_visible": false,
+      "age": 0,
+      "regions": [
+        {
+          "lvl_0": 2,
+          "lvl_1": 13,
+          "lvl_2": 0,
+          "path": "/2/13"
+        }
+      ],
+      "slug": "8e7d6c5b-4a39-4281-b7f6-e5d4c3b2a190-backend-developer-java-/-spring",
+      "company_slug": "",
+      "tags": [],
+      "job_id": "8e7d6c5b-4a39-4281-b7f6-e5d4c3b2a190",
+      "datapool_id": "8e7d6c5b-4a39-4281-b7f6-e5d4c3b2a190",
+      "title": "Backend Developer Java / Spring",
+      "preview": "Our client, a bank in Zurich, is looking for a backend developer ...",
+      "company_name": "",
+      "company_id": "",
+      "education_ids": [],
+      "language_skills": [],
+      "work_experience": [],
+      "publication_date": "2026-11-12T23:30:00+00:00",
+      "initial_publication_date": "2026-11-12T23:30:00+00:00",
+      "place": "Zürich",
+      "company_segmentation": "kmu",
+      "employment_position_ids": [
+        3
+      ],
+      "employment_grades": [
+        100
+      ],
+      "employment_type_ids": [
+        "5"
+      ],
+      "benefit_ids": [],
+      "offer_id": 33,
+      "is_active": true,
+      "metadata": [],
+      "is_paid": true,
+      "images": [],
+      "layout_type": "STANDARD",
+      "listing_tags": []
+    },
+    {
+      "_links": {
+        "detail_de": {
+          "href": "https://www.jobs.ch/de/stellenangebote/detail/c0ffee00-1234-4abc-8def-0123456789ab/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        },
+        "detail_fr": {
+          "href": "https://www.jobs.ch/fr/offres-emplois/detail/c0ffee00-1234-4abc-8def-0123456789ab/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        },
+        "detail_en": {
+          "href": "https://www.jobs.ch/en/vacancies/detail/c0ffee00-1234-4abc-8def-0123456789ab/",
+          "templated": false,
+          "methods": [
+            "GET"
+          ]
+        }
+      },
+      "categories": [
+        {
+          "lvl_0": 106,
+          "path": "/98/106/176",
+          "lvl_1": 176
+        },
+        {
+          "lvl_0": 106,
+          "path": "/98/106/175",
+          "lvl_1": 175
+        }
+      ],
+      "company_visible": true,
+      "age": 0,
+      "regions": [
+        {
+          "lvl_0": 2,
+          "lvl_1": 13,
+          "lvl_2": 0,
+          "path": "/2/13"
+        }
+      ],
+      "slug": "c0ffee00-1234-4abc-8def-0123456789ab-tech-lead-payments",
+      "company_slug": "10001-sample-pay-sa",
+      "tags": [],
+      "job_id": "c0ffee00-1234-4abc-8def-0123456789ab",
+      "datapool_id": "c0ffee00-1234-4abc-8def-0123456789ab",
+      "title": "Tech Lead Payments",
+      "preview": "Sample Pay SA processes card payments for merchants in Switzerland ...",
+      "company_name": "Sample Pay SA",
+      "company_id": "10001",
+      "education_ids": [],
+      "language_skills": [
+        {
+          "level": 3,
+          "language": "en"
+        }
+      ],
+      "work_experience": [],
+      "publication_date": "2026-11-13T09:15:00+01:00",
+      "initial_publication_date": "2026-11-13T09:12:41+01:00",
+      "place": "1201 Genève",
+      "company_segmentation": "kmu",
+      "employment_position_ids": [
+        3
+      ],
+      "employment_grades": [
+        100
+      ],
+      "employment_type_ids": [
+        "5"
+      ],
+      "benefit_ids": [],
+      "offer_id": 33,
+      "is_active": true,
+      "metadata": [],
+      "is_paid": true,
+      "images": [],
+      "layout_type": "STANDARD",
+      "listing_tags": []
+    }
+  ]
+}

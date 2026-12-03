@@ -1,0 +1,53 @@
+import { Component, computed, input } from '@angular/core';
+
+/** Requests of a source today out of its daily limit; amber once the limit is reached. */
+@Component({
+  selector: 'app-usage',
+  template: `
+    <span class="use" [class.full]="full()" [title]="text()">
+      <span class="track" aria-hidden="true"
+        ><span class="fill" [style.width.%]="percent()"></span
+      ></span>
+      <span>{{ used() }} / {{ limit() }}<span class="sr-only"> requests today</span></span>
+    </span>
+  `,
+  styles: `
+    .use {
+      display: inline-grid;
+      grid-template-columns: 56px auto;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      font-size: var(--t-body);
+      font-variant-numeric: tabular-nums;
+    }
+    .track {
+      height: 6px;
+      border-radius: var(--r-s);
+      background: var(--panel-2);
+      box-shadow: inset 0 0 0 1px var(--line);
+    }
+    .fill {
+      display: block;
+      height: 100%;
+      border-radius: var(--r-s);
+      background: var(--accent);
+    }
+    .full .fill {
+      background: var(--minus);
+    }
+    .full {
+      color: var(--minus);
+    }
+  `,
+})
+export class Usage {
+  readonly used = input.required<number>();
+  readonly limit = input.required<number>();
+
+  protected readonly full = computed(() => this.used() >= this.limit());
+  protected readonly percent = computed(() =>
+    this.limit() <= 0 ? 100 : Math.min(100, (100 * this.used()) / this.limit()),
+  );
+  protected readonly text = computed(() => `${this.used()} of ${this.limit()} requests today`);
+}

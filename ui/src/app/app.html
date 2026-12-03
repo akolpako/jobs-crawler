@@ -1,0 +1,24 @@
+<div class="app">
+  <app-rail [items]="menu()" [current]="railItem()" home="/digest" />
+  <div class="work" [class.no-top]="!strip()">
+    @if (strip()) {
+      <header class="topbar">
+        <app-pipeline
+          [stages]="pipeline.stages()"
+          [current]="stage()"
+          [starting]="pipeline.starting()"
+          (start)="pipeline.start()"
+        />
+        <span class="start-error" aria-live="polite">
+          @if (pipeline.startError(); as error) {
+            <span class="notice-warn">{{ error }}</span>
+          }
+        </span>
+      </header>
+    }
+    <router-outlet />
+  </div>
+</div>
+@if (confirmation.question(); as question) {
+  <app-confirm [question]="question" (answered)="confirmation.answer($event)" />
+}

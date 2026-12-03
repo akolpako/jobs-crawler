@@ -1,0 +1,45 @@
+package io.github.akolpako.jobscrawler.application.collect;
+
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
+import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The sites this server has code for, by source id. A source config without an adapter is stored but never
+ * collected.
+ */
+public final class SourceAdapters {
+
+    private final Map<String, VacancySource> byId;
+
+    public SourceAdapters(List<VacancySource> adapters) {
+        this.byId = adapters.stream().collect(Collectors.toUnmodifiableMap(VacancySource::id, Function.identity()));
+    }
+
+    Optional<VacancySource> find(String source) {
+        return Optional.ofNullable(byId.get(source));
+    }
+
+    public boolean has(String source) {
+        return byId.containsKey(source);
+    }
+
+    /** {@code null} for a source without an adapter. */
+    public @Nullable SourceBadge badge(String source) {
+        VacancySource adapter = byId.get(source);
+        return adapter == null ? null : adapter.badge();
+    }
+
+    /** Ordered by source id. */
+    public List<VacancySource> all() {
+        return byId.values().stream()
+                .sorted(Comparator.comparing(VacancySource::id))
+                .toList();
+    }
+}

@@ -1,0 +1,145 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import java.time.Duration;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
+import org.bson.Document;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.data.domain.Sort.Direction;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.index.Index;
+import org.springframework.data.mongodb.core.index.IndexOperations;
+import org.springframework.data.mongodb.core.index.PartialIndexFilter;
+import org.springframework.stereotype.Component;
+
+/**
+ * Creates the indexes on every start, once every bean is built and so after the schema steps, which fill what an
+ * index needs (the name keys of companies), and before the web server takes requests. Creating an existing index is a
+ * no-op, also on several instances at once. The index of open runs comes later, see {@link OpenRunIndex}.
+ */
+@Component
+class MongoIndexes implements SmartInitializingSingleton {
+
+    static final String VACANCY_SOURCE_INDEX = "source_externalId";
+    static final String VACANCY_LEASE_INDEX = "lease_batchId";
+    static final String VACANCY_DUPLICATE_INDEX = "duplicateOf_vacancyId";
+    static final String RUN_SOURCE_INDEX = "source_startedAt";
+    static final String COMPANY_NAME_KEY_INDEX = "nameKey";
+    static final String PLACE_NAME_INDEX = "parentId_nameKey";
+    static final String PLACE_CODE_INDEX = "code";
+    /** The towns of a country by the beginning of a key of their names. */
+    static final String TOWN_KEYS_INDEX = "country_keys";
+    /** One application per vacancy; applications outside the pipeline have no vacancy. */
+    static final String APPLICATION_VACANCY_INDEX = "vacancyId";
+    /**
+     * No two applications share a registration key: one link, or one company, role and day, outside the pipeline.
+     * Applications of the pipeline and those stored before the keys have none and stay out.
+     */
+    static final String APPLICATION_REGISTRATION_INDEX = ApplicationDocument.REGISTRATION_KEYS;
+
+    static final String BUDGET_EXPIRY_INDEX = "expireAt";
+    /** The entries of the journal of duplicates on one pair, in time. */
+    static final String DECISION_PAIR_INDEX = "pairKey_at";
+    /** One waiting proposal per change. */
+    static final String PROPOSAL_PENDING_INDEX = "fingerprint_pending";
+
+    private final MongoOperations mongo;
+
+    MongoIndexes(MongoOperations mongo) {
+        this.mongo = mongo;
+    }
+
+    @Override
+    public void afterSingletonsInstantiated() {
+        create(UnaryOperator.identity());
+    }
+
+    /** Creates the indexes on the collections {@code collection} names instead, such as those an import stages. */
+    void create(UnaryOperator<String> collection) {
+        Function<String, IndexOperations> indexOps = name -> mongo.indexOps(collection.apply(name));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index()
+                        .on("sources.source", Direction.ASC)
+                        .on("sources.externalId", Direction.ASC)
+                        .unique()
+                        .named(VACANCY_SOURCE_INDEX));
+        indexOps.apply(VacancyDocument.COLLECTION).createIndex(new Index("status", Direction.ASC).named("status"));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index("lease.batchId", Direction.ASC).sparse().named(VACANCY_LEASE_INDEX));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index("companyId", Direction.ASC).sparse().named("companyId"));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index("duplicateOf.vacancyId", Direction.ASC)
+                        .sparse()
+                        .named(VACANCY_DUPLICATE_INDEX));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index(VacancyDocument.MERGED_INTO, Direction.ASC)
+                        .sparse()
+                        .named(VacancyDocument.MERGED_INTO));
+        indexOps.apply(RunDocument.COLLECTION).createIndex(new Index("status", Direction.ASC).named("status"));
+        indexOps.apply(RunDocument.COLLECTION)
+                .createIndex(new Index()
+                        .on("source", Direction.ASC)
+                        .on("startedAt", Direction.DESC)
+                        .named(RUN_SOURCE_INDEX));
+        indexOps.apply(CompanyDocument.COLLECTION)
+                .createIndex(new Index("nameKey", Direction.ASC).unique().named(COMPANY_NAME_KEY_INDEX));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index(VacancyDocument.PLACE_KEY, Direction.ASC)
+                        .sparse()
+                        .named(VacancyDocument.PLACE_KEY));
+        indexOps.apply(VacancyDocument.COLLECTION)
+                .createIndex(new Index(VacancyDocument.PLACE_IDS, Direction.ASC).named(VacancyDocument.PLACE_IDS));
+        indexOps.apply(PlaceDocument.COLLECTION)
+                .createIndex(new Index()
+                        .on("parentId", Direction.ASC)
+                        .on("nameKey", Direction.ASC)
+                        .unique()
+                        .named(PLACE_NAME_INDEX));
+        indexOps.apply(PlaceDocument.COLLECTION)
+                .createIndex(new Index("code", Direction.ASC)
+                        .unique()
+                        .partial(PartialIndexFilter.of(new Document("code", new Document("$type", "string"))))
+                        .named(PLACE_CODE_INDEX));
+        indexOps.apply(PlaceAliasDocument.COLLECTION)
+                .createIndex(new Index("placeIds", Direction.ASC).sparse().named("placeIds"));
+        indexOps.apply(TownDocument.COLLECTION)
+                .createIndex(new Index()
+                        .on("country", Direction.ASC)
+                        .on("keys", Direction.ASC)
+                        .named(TOWN_KEYS_INDEX));
+        indexOps.apply(ApplicationDocument.COLLECTION)
+                .createIndex(new Index("companyId", Direction.ASC).named("companyId"));
+        indexOps.apply(ApplicationDocument.COLLECTION).createIndex(new Index("link", Direction.ASC).named("link"));
+        indexOps.apply(ApplicationDocument.COLLECTION)
+                .createIndex(new Index("vacancyId", Direction.ASC)
+                        .unique()
+                        .partial(PartialIndexFilter.of(new Document("vacancyId", new Document("$type", "string"))))
+                        .named(APPLICATION_VACANCY_INDEX));
+        indexOps.apply(ApplicationDocument.COLLECTION)
+                .createIndex(new Index(ApplicationDocument.REGISTRATION_KEYS, Direction.ASC)
+                        .unique()
+                        .partial(PartialIndexFilter.of(
+                                new Document(ApplicationDocument.REGISTRATION_KEYS, new Document("$exists", true))))
+                        .named(APPLICATION_REGISTRATION_INDEX));
+        indexOps.apply(DuplicateDecisionDocument.COLLECTION)
+                .createIndex(new Index()
+                        .on("pairKey", Direction.ASC)
+                        .on("at", Direction.ASC)
+                        .named(DECISION_PAIR_INDEX));
+        indexOps.apply(DuplicateDecisionDocument.COLLECTION)
+                .createIndex(new Index("vacancyId", Direction.ASC).named("vacancyId"));
+        indexOps.apply(DuplicateDecisionDocument.COLLECTION)
+                .createIndex(new Index("otherId", Direction.ASC).named("otherId"));
+        indexOps.apply(DuplicateDecisionDocument.COLLECTION).createIndex(new Index("at", Direction.ASC).named("at"));
+        indexOps.apply(RuleProposalDocument.COLLECTION)
+                .createIndex(new Index(RuleProposalDocument.FINGERPRINT, Direction.ASC)
+                        .unique()
+                        .partial(PartialIndexFilter.of(new Document(RuleProposalDocument.STATUS, "pending")))
+                        .named(PROPOSAL_PENDING_INDEX));
+        indexOps.apply(MongoRequestBudget.COLLECTION)
+                .createIndex(new Index("expireAt", Direction.ASC)
+                        .expire(Duration.ZERO)
+                        .named(BUDGET_EXPIRY_INDEX));
+    }
+}

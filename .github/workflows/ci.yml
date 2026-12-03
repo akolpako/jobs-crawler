@@ -1,0 +1,140 @@
+name: CI
+
+# Mockups and Markdown are read by nobody in the build or the image: a commit of only those runs nothing,
+# a run costs about 13 of the free minutes.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['design/**', '**/*.md']
+  # Dependabot's PRs are checked before they are merged.
+  pull_request:
+    paths-ignore: ['design/**', '**/*.md']
+  workflow_dispatch:
+
+# A newer push makes the older run pointless; cancelling it saves the free minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Actions are pinned to a commit; Dependabot raises the SHA together with the version in the comment.
+# gitleaks is checked against the SHA-256 of its archive; raise both by hand.
+env:
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+
+jobs:
+  build:
+    # Server and UI in one job: the e2e tests start the server from the compiled test sources,
+    # a second job would compile it again.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - name: Cache embedded MongoDB
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.embedmongo
+          key: embedmongo-${{ runner.os }}-${{ hashFiles('pom.xml') }}
+          restore-keys: embedmongo-${{ runner.os }}-
+
+      # The tests of the LinkedIn transport download the pinned curl-impersonate archive here.
+      - name: Cache test binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/jobs-crawler
+          key: test-binaries-${{ runner.os }}-${{ hashFiles('src/test/**/CurlImpersonateBinary.java') }}
+          restore-keys: test-binaries-${{ runner.os }}-
+
+      - name: "Server: mvn verify"
+        run: mvn -B -ntp verify
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: "UI: install"
+        working-directory: ui
+        run: npm ci
+
+      - name: "UI: lint"
+        working-directory: ui
+        run: npx ng lint
+
+      - name: "UI: unit tests"
+        working-directory: ui
+        run: npx ng test --watch=false
+
+      - name: "UI: build"
+        working-directory: ui
+        run: npx ng build
+
+      # Chromium runs in the official Playwright image, where the screenshots in ui/e2e/screenshots are taken
+      # locally too (npm run e2e:docker), so they are compared here.
+      - name: "UI: e2e tests"
+        working-directory: ui
+        run: npm run e2e:docker
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            ui/e2e-report
+            ui/e2e-results
+          retention-days: 7
+
+  image:
+    # The image of docker-compose.yml builds, starts next to MongoDB and answers.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A fresh database counts as a day of downtime; with the schedule off the server collects nothing.
+      - name: Build the image and start it
+        env:
+          JOBS_SCHEDULE_ENABLED: "false"
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: "Smoke: GET /api/pipeline"
+        run: curl -sSf -o /dev/null http://127.0.0.1:8731/api/pipeline
+
+      - name: "Smoke: curl-impersonate in the image"
+        run: docker compose exec -T app curl-impersonate --version
+
+      - name: Logs of the containers
+        if: failure()
+        run: docker compose logs
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: gitleaks over the whole history
+        run: gitleaks git --no-banner --redact --verbose .

@@ -1,0 +1,845 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Places, PlaceSearch, SpellingCount } from '../api/place';
+import { FREE, MAGENWIL, place, spelling, TREE, waiting } from '../api/place-testing';
+import { flushProblem } from '../api/problem-testing';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { PlacesPage } from './places-page';
+
+const PLACES: Places = { places: TREE };
+const WAITING = [waiting('Zürich und/oder Mägenwil', 2), waiting('Buchs', 1, 'ambiguous')];
+const NOTHING: Places = { places: [] };
+const FOUND_MAGENWIL: PlaceSearch = { known: [], found: [MAGENWIL], more: 0 };
+
+describe('PlacesPage', () => {
+  let fixture: ComponentFixture<PlacesPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+  let shown: (string | null)[];
+
+  function start(): void {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    shown = [];
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation((_, extras) => {
+      const id = (extras?.queryParams?.['place'] ?? null) as string | null;
+      shown.push(id);
+      fixture.componentRef.setInput('place', id ?? undefined);
+      return Promise.resolve(true);
+    });
+    fixture = TestBed.createComponent(PlacesPage);
+    element = fixture.nativeElement;
+    document.body.appendChild(element);
+    TestBed.tick();
+  }
+
+  async function open(
+    places: Places = PLACES,
+    unresolved: SpellingCount[] = WAITING,
+  ): Promise<void> {
+    start();
+    http.expectOne('/api/places').flush(places);
+    http.expectOne('/api/places/unresolved').flush(unresolved);
+    await settle();
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.match('/api/pipeline').forEach((r) => r.flush(null, { status: 503, statusText: 'Down' }));
+    await fixture.whenStable();
+  }
+
+  /** Lets the page go on after an answer; with a request open it is not stable, so nothing waits for that. */
+  async function turn(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  /** Answers the read of the places that follows every change. */
+  async function reread(places: Places = PLACES): Promise<void> {
+    await turn();
+    http.expectOne('/api/places').flush(places);
+    await settle();
+  }
+
+  afterEach(() => {
+    http.verify();
+    element.remove();
+  });
+
+  function words(part: Element | null | undefined): string {
+    return part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  function sourceLinks(part: Element | null): (string | null)[][] {
+    return [...(part?.querySelectorAll('a') ?? [])].map((link) => [
+      words(link),
+      link.getAttribute('href'),
+      link.getAttribute('target'),
+      link.getAttribute('rel'),
+    ]);
+  }
+
+  function section(name: string): HTMLElement {
+    const found = element.querySelector<HTMLElement>(`section[aria-label="${name}"]`);
+    if (!found) throw new Error(`No section ${name}`);
+    return found;
+  }
+
+  function button(text: string, within: ParentNode = element): HTMLButtonElement {
+    const found = [...within.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => words(b) === text || b.getAttribute('aria-label') === text,
+    );
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  }
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await fixture.whenStable();
+  }
+
+  /** A click that sends a request. */
+  async function send(target: HTMLElement): Promise<void> {
+    target.click();
+    await turn();
+  }
+
+  async function type(label: string, text: string): Promise<void> {
+    const field = [...element.querySelectorAll('label')].find(
+      (l) => l.querySelector('span')?.textContent === label,
+    );
+    const input =
+      field?.querySelector<HTMLInputElement>('input') ??
+      element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+    if (!input) throw new Error(`No field ${label}`);
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  function dialog(): HTMLDialogElement {
+    const found = element.querySelector('dialog');
+    if (!found) throw new Error('No dialog');
+    return found;
+  }
+
+  function option(text: string): HTMLButtonElement {
+    const found = [...dialog().querySelectorAll<HTMLButtonElement>('[role=option]')].find((item) =>
+      words(item).startsWith(text),
+    );
+    if (!found) throw new Error(`No option ${text}`);
+    return found;
+  }
+
+  function counts(): string[][] {
+    return [...element.querySelectorAll('.sec-head')].map((head) => [
+      words(head.querySelector('h3')),
+      words(head.querySelector('small')),
+    ]);
+  }
+
+  function listNames(): string[] {
+    return [...element.querySelectorAll('.prow .open')].map(words);
+  }
+
+  /** Types into the search of the dialog and answers the search the page sends. */
+  async function search(text: string, found: PlaceSearch): Promise<void> {
+    const input = dialog().querySelector<HTMLInputElement>('input[type=search]')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await turn();
+    const request = http.expectOne((r) => r.url === '/api/places/search');
+    expect(request.request.params.get('q')).toBe(text);
+    request.flush(found);
+    await fixture.whenStable();
+  }
+
+  function rows(): string[][] {
+    return [...section('Unrecognised places').querySelectorAll('.uline')].map((row) => [
+      words(row.querySelector('.raw')),
+      words(row.querySelector('.uplaces')),
+      row.querySelector('button')?.getAttribute('aria-label') ?? '',
+    ]);
+  }
+
+  async function answer(yes: boolean): Promise<void> {
+    TestBed.inject(Confirmation).answer(yes);
+    await turn();
+  }
+
+  function question() {
+    return TestBed.inject(Confirmation).question();
+  }
+
+  async function show(id: string): Promise<HTMLElement> {
+    await click(element.querySelector<HTMLElement>(`.prow[data-place=${id}] .open`)!);
+    return element.querySelector<HTMLElement>('.pdetail')!;
+  }
+
+  describe('reading', () => {
+    it('shows the look-alikes, the spellings waiting for the user and all places, no counts of vacancies', async () => {
+      await open();
+
+      expect(counts()).toEqual([
+        ['Possible duplicate places', '1'],
+        ['Unrecognised places', '2'],
+        ['All places', '10'],
+      ]);
+      expect(
+        [...section('Possible duplicate places').querySelectorAll('.dupline > span')].map(words),
+      ).toEqual([
+        'Chamin Switzerland',
+        'looks like',
+        'Chamin Zug',
+        'Merge into Cham, Zug Different places',
+      ]);
+      expect(rows()).toEqual([
+        ['Zürich und/oder Mägenwil', 'not set', 'Set the place of Zürich und/oder Mägenwil'],
+        ['Buchs', 'not set', 'Set the place of Buchs'],
+      ]);
+      expect(element.textContent).not.toMatch(/vacanc/);
+      expect(element.querySelector('.pdetail')).toBeNull();
+    });
+
+    it('lists the places by country, flat and by name, with their kind and where they stand', async () => {
+      await open();
+
+      expect(
+        [...element.querySelectorAll('.prow')].map((row) => [
+          words(row.querySelector('.open')),
+          words(row.querySelector('.pkind')),
+          words(row.querySelector('code')),
+        ]),
+      ).toEqual([
+        ['Switzerland', 'country', 'CH'],
+        ['Bern', 'city', ''],
+        ['Cham', 'city', ''],
+        ['Cham', 'city · Zug', ''],
+        ['Lausanne', 'city · Vaud', ''],
+        ['Oerlikon', 'district · Zürich', ''],
+        ['Vaud', 'region', 'CH-VD'],
+        ['Winterthur', 'city · Zürich', ''],
+        ['Zug', 'city and region', 'CH-ZG'],
+        ['Zürich', 'city and region', 'CH-ZH'],
+      ]);
+    });
+
+    it('says under the country that its towns are downloaded', async () => {
+      await open();
+
+      expect(words(element.querySelector('[data-towns=ch] > span'))).toMatch(
+        /^13 200 towns · downloaded \d+ Nov Update$/,
+      );
+    });
+
+    it('gives an example vacancy of a spelling in its tooltip', async () => {
+      await open();
+
+      expect(section('Unrecognised places').querySelector('.raw')?.getAttribute('title')).toBe(
+        'For example: Senior Java Consultant, Tannwald IT Services AG',
+      );
+    });
+
+    it('leaves out the parts with nothing in them', async () => {
+      await open({ places: TREE.filter((entry) => entry.place.id !== 'cham2') }, []);
+
+      expect(element.querySelector('section[aria-label="Possible duplicate places"]')).toBeNull();
+      expect(element.querySelector('section[aria-label="Unrecognised places"]')).toBeNull();
+      expect(listNames()).toHaveLength(9);
+    });
+
+    it('says so when there are no places yet and offers to add one', async () => {
+      await open(NOTHING, []);
+
+      expect(words(element.querySelector('app-empty-state h3'))).toBe('No places yet');
+      expect(element.querySelector('section')).toBeNull();
+
+      await click(button('Add a place'));
+
+      expect(words(dialog().querySelector('h2'))).toBe('Add a place');
+    });
+
+    it('names the sources of the cities and the regions, each link in a new tab', async () => {
+      await open();
+
+      const credits = element.querySelector('.credits');
+      expect(words(credits)).toBe('Cities: GeoNames, CC BY 4.0. Regions: Unicode CLDR');
+      expect(sourceLinks(credits)).toEqual([
+        ['GeoNames', 'https://www.geonames.org', '_blank', 'noopener noreferrer'],
+        ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', '_blank', 'noopener noreferrer'],
+        ['Unicode CLDR', 'https://cldr.unicode.org', '_blank', 'noopener noreferrer'],
+      ]);
+    });
+
+    it('names the sources with no places yet', async () => {
+      await open(NOTHING, []);
+
+      expect(words(element.querySelector('.credits'))).toBe(
+        'Cities: GeoNames, CC BY 4.0. Regions: Unicode CLDR',
+      );
+    });
+
+    it('says why the places could not be read', async () => {
+      start();
+      flushProblem(http.expectOne('/api/places'), 404, 'No places here');
+      http.expectOne('/api/places/unresolved').flush([]);
+      await settle();
+
+      expect(words(element.querySelector('[role=alert]'))).toBe('No places here');
+      expect(element.querySelector('section')).toBeNull();
+    });
+
+    it('says the server is not reachable', async () => {
+      start();
+      http.expectOne('/api/places').error(new ProgressEvent('error'));
+      http.expectOne('/api/places/unresolved').flush([]);
+      await settle();
+
+      expect(words(element.querySelector('[role=alert]'))).toBe('The server is not reachable.');
+    });
+  });
+
+  describe('all places', () => {
+    it('opens the place of the query with its spellings', async () => {
+      start();
+      fixture.componentRef.setInput('place', 'zurich');
+      http.expectOne('/api/places').flush(PLACES);
+      http.expectOne('/api/places/unresolved').flush(WAITING);
+      await settle();
+
+      expect(words(element.querySelector('.prow.is-current .open'))).toBe('Zürich');
+      expect(element.querySelectorAll('.pdetail li')).toHaveLength(3);
+    });
+
+    it('opens the line of the city for a region shown with it', async () => {
+      start();
+      fixture.componentRef.setInput('place', 'zh');
+      http.expectOne('/api/places').flush(PLACES);
+      http.expectOne('/api/places/unresolved').flush(WAITING);
+      await settle();
+
+      expect(element.querySelector('.prow.is-current')?.getAttribute('data-place')).toBe('zurich');
+    });
+
+    it('puts the clicked place into the query and takes it out on the second click', async () => {
+      await open();
+
+      await show('winterthur');
+      await click(element.querySelector<HTMLElement>('.prow[data-place=winterthur] .open')!);
+
+      expect(shown).toEqual(['winterthur', null]);
+      expect(element.querySelector('.pdetail')).toBeNull();
+    });
+
+    it('finds places by name or spelling and keeps the line of their country', async () => {
+      await open();
+
+      await type('Find a place or spelling', 'kanton');
+
+      expect(listNames()).toEqual(['Switzerland', 'Zug']);
+      expect(words(section('All places').querySelector('.sec-head small'))).toBe('10');
+    });
+
+    it('says when the search finds nothing', async () => {
+      await open();
+
+      await type('Find a place or spelling', 'Paris');
+
+      expect(words(element.querySelector('.pnone'))).toBe('No place or spelling “Paris”.');
+    });
+  });
+
+  describe('a possible duplicate', () => {
+    it('is merged into the older place after a question that names both', async () => {
+      await open();
+
+      await click(button('Merge into Cham, Zug'));
+      const asked = question();
+      await answer(true);
+
+      expect(asked).toEqual({
+        title: 'Merge Cham into Cham, Zug?',
+        text: 'Cham in Switzerland will be removed. Its vacancies, its spellings, the source locations linked to it and the places in it move to Cham, Zug. This cannot be taken back.',
+        confirm: 'Merge',
+      });
+      const request = http.expectOne('/api/places/cham/merge');
+      expect(request.request.body).toEqual({ placeId: 'cham2' });
+      request.flush(place('cham', 'Cham'));
+      await reread({ ...PLACES, places: TREE.filter((entry) => entry.place.id !== 'cham2') });
+      expect(element.querySelector('section[aria-label="Possible duplicate places"]')).toBeNull();
+    });
+
+    it('stays when the question is answered with Cancel', async () => {
+      await open();
+
+      await click(button('Merge into Cham, Zug'));
+      await answer(false);
+
+      http.expectNone('/api/places/cham/merge');
+      expect(section('Possible duplicate places')).toBeTruthy();
+    });
+
+    it('is marked as a different place with the version read', async () => {
+      await open();
+
+      await send(button('Different places'));
+
+      const request = http.expectOne('/api/places/cham2');
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({ distinct: true, version: 7 });
+      request.flush(place('cham2', 'Cham'));
+      await reread();
+    });
+
+    it('says so when the place changed meanwhile and reads the places again', async () => {
+      await open();
+
+      await send(button('Different places'));
+      flushProblem(
+        http.expectOne('/api/places/cham2'),
+        409,
+        'Place cham2 changed since it was read',
+      );
+      await reread();
+
+      expect(words(section('Possible duplicate places').querySelector('[role=alert]'))).toBe(
+        'Place cham2 changed since it was read. The page shows the places as stored now; make your change again.',
+      );
+    });
+  });
+
+  describe('an unrecognised spelling', () => {
+    it('opens the place dialog with several places and Remote', async () => {
+      await open();
+
+      await click(button('Set the place of Buchs'));
+
+      expect(words(dialog().querySelector('h2'))).toBe('Place of “Buchs”');
+      expect(words(dialog().querySelector('[role=option]'))).toBe('Remote');
+      expect(button('Save', dialog()).disabled).toBe(true);
+    });
+
+    it('is marked with the ticked places at once and keeps its row with them', async () => {
+      await open();
+      await click(button('Set the place of Zürich und/oder Mägenwil'));
+      await click(option('Zürich'));
+      await click(option('Winterthur'));
+
+      await send(button('Save', dialog()));
+
+      const request = http.expectOne('/api/places/resolve');
+      expect(request.request.body).toEqual({
+        key: 'zürich und/oder mägenwil',
+        paths: [[{ id: 'zurich' }], [{ id: 'winterthur' }]],
+      });
+      request.flush(spelling('Zürich und/oder Mägenwil', ['zurich', 'winterthur'], { by: 'user' }));
+      await reread();
+      expect(element.querySelector('dialog')).toBeNull();
+      expect(rows()[0]).toEqual([
+        'Zürich und/oder Mägenwil',
+        'Zürich, Winterthur',
+        'Change the place of Zürich und/oder Mägenwil',
+      ]);
+      expect(words(section('Unrecognised places').querySelector('.sec-head small'))).toBe('1');
+    });
+
+    it('opens again with its places ticked', async () => {
+      await open();
+      await click(button('Set the place of Buchs'));
+      await click(option('Bern'));
+      await send(button('Save', dialog()));
+      http.expectOne('/api/places/resolve').flush(spelling('Buchs', ['bern'], { by: 'user' }));
+      await reread();
+
+      await click(button('Change the place of Buchs'));
+
+      expect(
+        [...dialog().querySelectorAll('[role=option][aria-selected=true] .name')].map(words),
+      ).toEqual(['Bern']);
+    });
+
+    it('is marked as remote work', async () => {
+      await open();
+      await click(button('Set the place of Buchs'));
+      await click(option('Remote'));
+
+      await send(button('Save', dialog()));
+
+      const request = http.expectOne('/api/places/resolve');
+      expect(request.request.body).toEqual({ key: 'buchs', remote: true });
+      request.flush(spelling('Buchs', [], { state: 'remote', by: 'user' }));
+      await reread();
+      expect(rows()[1][1]).toBe('Remote');
+    });
+
+    it('gets a place the server knows ticked once it is stored', async () => {
+      await open();
+      await click(button('Set the place of Zürich und/oder Mägenwil'));
+      await search('Mägenwil', FOUND_MAGENWIL);
+
+      await send(option('Mägenwil'));
+
+      const request = http.expectOne('/api/places');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({ path: MAGENWIL.path });
+      const created = place('magenwil', 'Mägenwil', { parentId: 'ag', by: 'user' });
+      request.flush(created);
+      await reread({
+        places: [...TREE, { place: created, spellings: [], heldBy: FREE, towns: null }],
+      });
+      expect(
+        [...dialog().querySelectorAll('[role=option][aria-selected=true] .name')].map(words),
+      ).toEqual(['Mägenwil']);
+      expect(button('Save', dialog()).disabled).toBe(false);
+    });
+
+    it('keeps the dialog and says why when the server refuses the mark', async () => {
+      await open();
+      await click(button('Set the place of Buchs'));
+      await click(option('Bern'));
+
+      await send(button('Save', dialog()));
+      flushProblem(http.expectOne('/api/places/resolve'), 400, 'No place bern');
+      await reread();
+
+      expect(words(dialog().querySelector('[role=alert]'))).toBe('No place bern');
+      expect(rows()[1][1]).toBe('not set');
+    });
+
+    it('changes nothing on Cancel', async () => {
+      await open();
+      await click(button('Set the place of Buchs'));
+      await click(option('Bern'));
+
+      await click(button('Cancel', dialog()));
+
+      expect(element.querySelector('dialog')).toBeNull();
+      expect(rows()[1][1]).toBe('not set');
+    });
+  });
+
+  describe('Add a place', () => {
+    it('stores a place the server knows, opens it in the list and says what was added', async () => {
+      await open();
+      await click(button('+ Add a place'));
+      await search('Mäg', FOUND_MAGENWIL);
+
+      await send(option('Mägenwil'));
+
+      const request = http.expectOne('/api/places');
+      expect(request.request.body).toEqual({ path: MAGENWIL.path });
+      const created = place('magenwil', 'Mägenwil', { parentId: 'ch', by: 'user' });
+      request.flush(created);
+      await reread({
+        places: [...TREE, { place: created, spellings: [], heldBy: FREE, towns: null }],
+      });
+      expect(element.querySelector('dialog')).toBeNull();
+      expect(shown).toEqual(['magenwil']);
+      expect(words(element.querySelector('.prow.is-current .open'))).toBe('Mägenwil');
+      expect(words(element.querySelector('.msg'))).toBe(
+        'Added Mägenwil and, above it, Aargau (CH-AG).',
+      );
+    });
+
+    it('opens the line of a place there is', async () => {
+      await open();
+      await click(button('+ Add a place'));
+      await search('Bern', { known: [], found: [], more: 0 });
+
+      await click(option('Bern'));
+
+      expect(element.querySelector('dialog')).toBeNull();
+      expect(shown).toEqual(['bern']);
+    });
+
+    it('creates a place of one’s own in a place there is', async () => {
+      await open();
+      await click(button('+ Add a place'));
+      await search('Baar', { known: [], found: [], more: 0 });
+      await click(option('+ Create'));
+      await click(option('Zug'));
+
+      await send(button('Create', dialog()));
+
+      const request = http.expectOne('/api/places');
+      expect(request.request.body).toEqual({
+        path: [{ id: 'zg' }, { kind: 'city', name: 'Baar' }],
+      });
+      request.flush(place('baar', 'Baar', { parentId: 'zg', by: 'user' }));
+      await reread();
+      expect(words(element.querySelector('.msg'))).toBe('Added Baar in Zug.');
+    });
+
+    it('keeps the dialog and says why when the server refuses the place', async () => {
+      await open();
+      await click(button('+ Add a place'));
+      await search('Mäg', FOUND_MAGENWIL);
+
+      await send(option('Mägenwil'));
+      flushProblem(
+        http.expectOne('/api/places'),
+        400,
+        'No region of ISO 3166-2 has the code CH-AG',
+      );
+      await reread();
+
+      expect(words(dialog().querySelector('[role=alert]'))).toBe(
+        'No region of ISO 3166-2 has the code CH-AG',
+      );
+    });
+  });
+
+  describe('the open place', () => {
+    it('is renamed with the version read', async () => {
+      await open();
+      await show('winterthur');
+      await click(button('Rename'));
+      await type('Name', 'Winterthur ZH');
+
+      await send(button('Save'));
+
+      const request = http.expectOne('/api/places/winterthur');
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({ name: 'Winterthur ZH', version: 0 });
+      request.flush(place('winterthur', 'Winterthur ZH', { version: 1 }));
+      await reread();
+      expect(element.querySelector('.edit')).toBeNull();
+    });
+
+    it('renames a city and its region with one request, the code shown and not edited', async () => {
+      await open();
+      await show('zurich');
+      await click(button('Rename'));
+      const code = words(element.querySelector('.rncode'));
+      await type('Name', 'Zurich');
+
+      await send(button('Save'));
+
+      const city = http.expectOne('/api/places/zurich');
+      expect(city.request.body).toEqual({ name: 'Zurich', version: 3 });
+      city.flush(place('zurich', 'Zurich', { version: 4 }));
+      await reread();
+      http.expectNone('/api/places/zh');
+      expect(code).toBe('Code CH-ZH is not edited');
+    });
+
+    it('says why the second of a city and its region could not be renamed', async () => {
+      await open();
+      await show('zug');
+      await click(button('Rename'));
+      await type('Name', 'Luzern');
+
+      await send(button('Save'));
+      flushProblem(
+        http.expectOne('/api/places/zug'),
+        409,
+        "A place like 'Luzern' is already stored",
+      );
+      await reread();
+
+      expect(words(element.querySelector('.pdetail [role=alert]'))).toBe(
+        "A place like 'Luzern' is already stored. The page shows the places as stored now; make your change again.",
+      );
+    });
+
+    it('keeps the fields, says why and reads the places again after a 409', async () => {
+      await open();
+      await show('winterthur');
+      await click(button('Rename'));
+      await type('Name', 'Zürich');
+
+      await send(button('Save'));
+      flushProblem(
+        http.expectOne('/api/places/winterthur'),
+        409,
+        "A place like 'Zürich' is already stored",
+      );
+      await reread();
+
+      expect(words(element.querySelector('.pdetail [role=alert]'))).toBe(
+        "A place like 'Zürich' is already stored. The page shows the places as stored now; make your change again.",
+      );
+      expect(element.querySelector<HTMLInputElement>('.edit input')?.value).toBe('Zürich');
+    });
+
+    it('moves into the place picked in the dialog', async () => {
+      await open();
+      await show('cham2');
+      await click(button('Move…'));
+      const offered = [
+        words(dialog().querySelector('h2')),
+        ...[...dialog().querySelectorAll('[role=option] .name')].map(words),
+      ];
+
+      await send(option('Zürich'));
+
+      const request = http.expectOne('/api/places/cham2');
+      expect(request.request.body).toEqual({ parentId: 'zh', version: 7 });
+      request.flush(place('cham2', 'Cham', { parentId: 'zh', version: 8 }));
+      await reread();
+      expect(offered).toEqual(['Move Cham into…', 'Vaud', 'Zug', 'Zürich']);
+      expect(element.querySelector('dialog')).toBeNull();
+    });
+
+    it('is merged into the place picked after a question, and that place opens', async () => {
+      await open();
+      await show('cham2');
+      await click(button('Merge into…'));
+      const title = words(dialog().querySelector('h2'));
+
+      await click(option('Cham'));
+      const asked = question();
+      await answer(true);
+
+      expect(title).toBe('Merge Cham into…');
+      expect(asked).toEqual({
+        title: 'Merge Cham into Cham?',
+        text: 'Cham will be removed. Its vacancies, its spellings, the source locations linked to it and the places in it move to Cham. This cannot be taken back.',
+        confirm: 'Merge',
+      });
+      const request = http.expectOne('/api/places/cham/merge');
+      expect(request.request.body).toEqual({ placeId: 'cham2' });
+      request.flush(place('cham', 'Cham'));
+      await reread({ ...PLACES, places: TREE.filter((entry) => entry.place.id !== 'cham2') });
+      expect(shown).toEqual(['cham2', 'cham']);
+    });
+
+    it('loses a spelling after a question that says what follows', async () => {
+      await open();
+      await show('zurich');
+
+      await click(button('Remove spelling 8005 Zürich'));
+      const asked = question();
+      await answer(true);
+
+      expect(asked).toEqual({
+        title: 'Remove the spelling “8005 Zürich”?',
+        text: 'Its vacancies become unrecognised again and the spelling waits for the agent, who marks it at the next evaluation.',
+        confirm: 'Remove',
+      });
+      const request = http.expectOne('/api/place-aliases/8005%20z%C3%BCrich');
+      expect(request.request.method).toBe('DELETE');
+      request.flush(spelling('8005 Zürich', [], { state: 'pending' }));
+      await reread();
+    });
+
+    it('keeps a spelling when the question is answered with Cancel', async () => {
+      await open();
+      await show('zurich');
+
+      await click(button('Remove spelling 8005 Zürich'));
+      await answer(false);
+
+      http.expectNone('/api/place-aliases/8005%20z%C3%BCrich');
+      expect(element.querySelectorAll('.pdetail li')).toHaveLength(3);
+    });
+
+    it('is deleted after a question when nothing holds it, and a line says so', async () => {
+      await open();
+      await show('winterthur');
+
+      await click(button('Delete'));
+      const asked = question();
+      await answer(true);
+
+      expect(asked).toEqual({
+        title: 'Delete Winterthur?',
+        text: 'Winterthur has no vacancies, no spellings and no places in it. Zürich and Switzerland stay. This cannot be taken back.',
+        confirm: 'Delete',
+      });
+      const request = http.expectOne((r) => r.url === '/api/places/winterthur');
+      expect([request.request.method, request.request.params.get('version')]).toEqual([
+        'DELETE',
+        '0',
+      ]);
+      request.flush(null);
+      await reread({ places: TREE.filter((entry) => entry.place.id !== 'winterthur') });
+      expect(words(element.querySelector('.msg'))).toBe('Deleted Winterthur.');
+      expect(listNames()).not.toContain('Winterthur');
+    });
+
+    it('says what holds it on Delete and asks nothing', async () => {
+      await open();
+      await show('ch');
+
+      const delete_ = button('Delete');
+      await click(delete_);
+
+      expect(delete_.getAttribute('aria-disabled')).toBe('true');
+      expect(delete_.getAttribute('title')).toBe(
+        'Switzerland cannot be deleted: it has places in it and is used by a location of LinkedIn',
+      );
+      expect(words(element.querySelector('.whynot'))).toBe(
+        'Switzerland cannot be deleted: it has places in it and is used by a location of LinkedIn.',
+      );
+      expect(question()).toBeNull();
+    });
+
+    it('of a country has Delete alone', async () => {
+      await open();
+
+      const detail = await show('ch');
+
+      expect([...detail.querySelectorAll('.bar button')].map(words)).toEqual(['Delete']);
+    });
+  });
+
+  describe('the towns of a country', () => {
+    it('are downloaded again on Update', async () => {
+      await open();
+
+      await send(button('Update the towns of Switzerland'));
+
+      const request = http.expectOne('/api/places/ch/towns');
+      expect(request.request.method).toBe('POST');
+      request.flush(null, { status: 202, statusText: 'Accepted' });
+      await reread();
+    });
+
+    it('are asked for every few seconds while they download, and no longer once they are in', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const loading: Places = {
+        places: TREE.map((entry) =>
+          entry.towns ? { ...entry, towns: { ...entry.towns, state: 'loading' as const } } : entry,
+        ),
+      };
+      await open(loading);
+      const said = words(element.querySelector('[data-towns=ch] > span'));
+
+      vi.advanceTimersByTime(3000);
+      await reread();
+      vi.advanceTimersByTime(3000);
+      await turn();
+      vi.useRealTimers();
+
+      expect(said).toBe('Downloading its towns… Until then only its larger cities are found.');
+      http.expectNone('/api/places');
+    });
+
+    it('say why they failed and offer Retry', async () => {
+      const failed: Places = {
+        places: TREE.map((entry) =>
+          entry.towns
+            ? {
+                ...entry,
+                towns: {
+                  state: 'failed' as const,
+                  at: '2026-11-24T09:12:00Z',
+                  count: null,
+                  reason: 'download.geonames.org did not answer',
+                },
+              }
+            : entry,
+        ),
+      };
+      await open(failed);
+
+      expect(words(element.querySelector('[data-towns=ch] > span'))).toBe(
+        'Its towns were not downloaded: download.geonames.org did not answer. Only its larger cities are found. Retry',
+      );
+    });
+  });
+});

@@ -1,0 +1,118 @@
+<app-sheet variant="wide" [stackPane]="selected() !== null" paneLabel="Selected application">
+  <div list>
+    <div class="screen-head">
+      <div>
+        <h2>Applied</h2>
+        <p>
+          What you sent and what happened since. Events are yours to add; nothing is read from mail.
+        </p>
+      </div>
+      <button type="button" class="btn" (click)="register()">Register an application</button>
+    </div>
+
+    @if (loadError(); as message) {
+      <div class="load-error" role="alert">
+        <h3>Could not read the applications</h3>
+        <p>{{ message }}</p>
+        <button type="button" class="btn" (click)="tryAgain()">Try again</button>
+      </div>
+    } @else if (nothingSent()) {
+      <div class="list-empty">
+        <app-empty-state
+          kind="empty"
+          title="Nothing sent yet"
+          text="An application comes here when you mark a vacancy as applied in Prepare, or when you register one you sent yourself."
+          actionLabel="Go to Prepare"
+          (action)="goToPrepare()"
+          secondaryLabel="Register an application"
+          (secondary)="register()"
+        />
+      </div>
+    } @else if (found(); as result) {
+      <div class="metrics"><app-metrics [metrics]="metrics()" /></div>
+      <app-toolbar
+        [segments]="segments()"
+        [selected]="segment()"
+        (selectedChange)="chooseSegment($event)"
+        [(search)]="search"
+        searchLabel="Search company or role"
+      />
+      @if (registered(); as text) {
+        <p class="line-msg" role="status"><b>Registered:</b> {{ text }}</p>
+      }
+      @if (rows().length > 0) {
+        <app-data-table
+          caption="Applications"
+          [columns]="columns"
+          [rows]="rows()"
+          [selectable]="true"
+          [current]="current()"
+          [busy]="read.isLoading()"
+          (picked)="select($event)"
+        >
+          <ng-template appCell="application" let-row>
+            <span class="who">
+              <app-company-avatar [name]="row.company" [size]="28" [logo]="row.logo" />
+              <span class="text">
+                <b class="role" [title]="row.role">{{ row.role }}</b>
+                <span class="company"
+                  >{{ row.company }}<span class="sent-narrow"> · sent {{ row.sent }}</span></span
+                >
+              </span>
+            </span>
+          </ng-template>
+          <ng-template appCell="status" let-row>
+            <span class="status">
+              <app-pill [text]="row.status.text" [tone]="row.status.tone" />
+              @if (row.reminder; as reminder) {
+                <app-pill [text]="reminder.text" [tone]="reminder.tone" />
+              }
+            </span>
+          </ng-template>
+          <ng-template appCell="last" let-row>
+            <span class="last">
+              <span class="what" [title]="row.what">{{ row.what }}</span>
+              <span class="when">{{ row.when }}</span>
+            </span>
+          </ng-template>
+        </app-data-table>
+        <app-pager
+          [page]="result.page"
+          (pageChange)="turnPage($event)"
+          [size]="result.size"
+          [total]="result.total"
+          label="Pages of applications"
+          order="newest sent first"
+        />
+      } @else {
+        <div class="list-empty">
+          <app-empty-state kind="empty" [title]="empty().title" [text]="empty().text" />
+        </div>
+      }
+    } @else {
+      <p class="note" role="status">Loading…</p>
+    }
+    @if (registering()) {
+      <app-register-dialog
+        [today]="today()"
+        (registered)="onRegistered($event)"
+        (shown)="showStored($event)"
+        (closed)="registering.set(false)"
+      />
+    }
+  </div>
+  <div pane>
+    @if (selected(); as application) {
+      <app-applied-pane
+        [application]="application"
+        [today]="today()"
+        [logo]="selectedLogo()"
+        (open)="openVacancy()"
+        (changed)="readAgain()"
+      />
+    } @else {
+      <p class="pane-empty">Nothing selected</p>
+    }
+  </div>
+  <app-key-hints keys [hints]="keys" [from]="1180" />
+</app-sheet>

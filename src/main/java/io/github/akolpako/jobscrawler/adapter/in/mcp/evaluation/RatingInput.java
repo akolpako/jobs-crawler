@@ -1,0 +1,79 @@
+package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
+
+import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * @param plus    numbers of the pluses the text shows
+ * @param minus   numbers of the minuses the text shows
+ * @param marks   keys of hard rules the text leaves unclear about
+ * @param other   the agent's words for an unclear point no hard rule fits
+ * @param summary one line: what the job is and why it fits or not; {@code null} with {@code reject}
+ * @param reject  the hard rule the vacancy fails after all; {@code null} for a rating
+ * @param minusQuotes the sentences of the text that show the minuses; {@code null} when none is quoted
+ */
+record RatingInput(
+        @JsonPropertyDescription("A vacancy of the batch") String vacancyId,
+
+        @JsonPropertyDescription("Numbers of the pluses the text shows") @Nullable
+        List<Integer> plus,
+
+        @JsonPropertyDescription("Numbers of the minuses the text shows") @Nullable
+        List<Integer> minus,
+
+        @JsonPropertyDescription("Keys of hard rules whose unclear fits the vacancy") @Nullable
+        List<String> marks,
+
+        @JsonPropertyDescription("Only when the text leaves something unclear that no hard rule covers: what, in "
+                + "your own words, at most 30 characters")
+        @Nullable
+        String other,
+
+        @JsonPropertyDescription(
+                "One line: what the job is and why it fits or not; required for a rating, " + "left out with reject")
+        @Nullable
+        String summary,
+
+        @JsonPropertyDescription(
+                "Only when the vacancy plainly fails a hard rule: then it is filtered out " + "instead of rated")
+        @Nullable
+        RejectInput reject,
+
+        @JsonPropertyDescription("One quote per minus in minus that the text shows: the minus number and one "
+                + "short sentence of the text, character for character. Left out for a minus the text shows by "
+                + "what it leaves out")
+        @Nullable
+        List<MinusQuoteInput> minusQuotes) {
+
+    RatingSubmission toSubmission() {
+        String id = Objects.requireNonNull(vacancyId, "vacancyId");
+        RejectInput rejection = reject;
+        if (rejection != null) {
+            return new RatingSubmission(id, rejection.toDomain());
+        }
+        List<Integer> givenPlus = plus;
+        List<Integer> givenMinus = minus;
+        String line = summary;
+        if (line == null) {
+            throw new InvalidValueException("Vacancy " + id + ": a rating needs a summary");
+        }
+        List<MinusQuoteInput> givenQuotes = minusQuotes;
+        return new RatingSubmission(
+                id,
+                new RatingVerdict(
+                        givenPlus == null ? List.of() : givenPlus,
+                        givenMinus == null ? List.of() : givenMinus,
+                        AgentMarks.of(marks, other),
+                        line,
+                        givenQuotes == null
+                                ? List.of()
+                                : givenQuotes.stream()
+                                        .map(MinusQuoteInput::toDomain)
+                                        .toList()));
+    }
+}

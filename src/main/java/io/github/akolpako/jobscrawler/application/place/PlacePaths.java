@@ -1,0 +1,193 @@
+package io.github.akolpako.jobscrawler.application.place;
+
+import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
+import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
+import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
+import io.github.akolpako.jobscrawler.domain.place.Cities;
+import io.github.akolpako.jobscrawler.domain.place.KnownRegion;
+import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
+import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
+import io.github.akolpako.jobscrawler.domain.place.Regions;
+import io.github.akolpako.jobscrawler.domain.place.Town;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.time.Clock;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Turns paths into stored places: finds the places a path names and makes only the missing ones. A region is known
+ * by its code, which must be one the server knows; a city also by any of its names the server knows ({@code Genève}
+ * finds the stored {@code Geneva}). A new region or city takes its name from what the server knows; a new region
+ * with a city of its name comes with that city. A new place like a stored one of its kind in its country is made,
+ * marked as possibly the same; the user merges them. A new city in a region of its name takes over the region's
+ * spellings: the region and the city of its name are one place. The first new place of a country starts the
+ * download of its towns.
+ */
+final class PlacePaths {
+
+    private final PlaceRepository places;
+    private final SpellingMarks marks;
+    private final TownFileService towns;
+    private final Clock clock;
+
+    PlacePaths(PlaceRepository places, SpellingMarks marks, TownFileService towns, Clock clock) {
+        this.places = places;
+        this.marks = marks;
+        this.towns = towns;
+        this.clock = clock;
+    }
+
+    /**
+     * The ids of the places of the paths, in order, each once.
+     *
+     * @throws InvalidValueException when a path is wrong; a region the server does not know is refused before
+     *                               anything is stored
+     */
+    List<String> placesOf(List<List<PlaceStep>> paths, Actor by) {
+        paths.forEach(PlacePaths::requireKnownRegions);
+        PlaceTree tree = new PlaceTree(places.findAll(), places.findAliasesByKind(Set.of(AliasKind.RESOLVED)));
+        Walk walk = new Walk(tree, new PlaceDirectory(towns.repository()), by, new LinkedHashSet<>());
+        List<String> ids = paths.stream()
+                .map(path ->
+                        Objects.requireNonNull(tree.settled(walk(path, walk)).id(), "a stored place has an id"))
+                .distinct()
+                .toList();
+        walk.countries().forEach(towns::requestIfDue);
+        return ids;
+    }
+
+    private static void requireKnownRegions(List<PlaceStep> path) {
+        path.stream()
+                .filter(step -> step.kind() == PlaceKind.REGION)
+                .forEach(step -> Place.requireKnownRegion(step.code()));
+    }
+
+    private Place walk(List<PlaceStep> path, Walk walk) {
+        Place current = null;
+        for (PlaceStep step : path) {
+            current = step(step, current, walk);
+        }
+        return Objects.requireNonNull(current, "a path has a step");
+    }
+
+    private Place step(PlaceStep step, @Nullable Place parent, Walk walk) {
+        PlaceTree tree = walk.tree();
+        String id = step.id();
+        if (id != null) {
+            Place known = tree.byId(id).orElseThrow(() -> new InvalidValueException("No place " + id));
+            if (parent != null) {
+                requireIn(known, parent);
+            }
+            return known;
+        }
+        PlaceKind kind = Objects.requireNonNull(step.kind(), "a step without an id has a kind");
+        if (kind == PlaceKind.COUNTRY) {
+            if (parent != null) {
+                throw new InvalidValueException("A country starts a path, it stands in no other place");
+            }
+            String code = Objects.requireNonNull(step.code(), "a country step has a code");
+            return tree.countryByCode(code)
+                    .orElseGet(() -> create(Place.country(code, walk.by(), clock.instant()), walk));
+        }
+        if (parent == null) {
+            throw new InvalidValueException("A path starts with a country or a known place, not a "
+                    + kind.name().toLowerCase(Locale.ROOT));
+        }
+        String name = Objects.requireNonNull(step.name(), "a step below a country has a name");
+        Place found = tree.find(kind, step.code(), name, parent).orElse(null);
+        if (found != null) {
+            requireIn(found, parent);
+            return found;
+        }
+        return switch (kind) {
+            case REGION -> region(Objects.requireNonNull(step.code(), "a region step has a code"), parent, walk);
+            case CITY -> city(name, parent, walk);
+            case COUNTRY, DISTRICT -> create(Place.under(parent, step, walk.by(), clock.instant()), walk);
+        };
+    }
+
+    /** A new region, named as the server knows it, with the city of its name when the server knows one. */
+    private Place region(String code, Place country, Walk walk) {
+        KnownRegion known = Regions.byCode(code).orElseThrow(() -> new InvalidValueException("No region " + code));
+        Place region = create(
+                Place.under(country, PlaceStep.region(code, PlaceDirectory.nameOf(known)), walk.by(), clock.instant()),
+                walk);
+        Cities.namesake(known)
+                .filter(city -> walk.tree()
+                        .find(PlaceKind.CITY, null, city.name(), region)
+                        .isEmpty())
+                .ifPresent(city ->
+                        create(Place.under(region, PlaceStep.city(city.name()), walk.by(), clock.instant()), walk));
+        return region;
+    }
+
+    /**
+     * A city by any of its names the server knows, stored under {@code parent} already or new under the name the
+     * server gives it; a city the server does not know keeps the name given.
+     */
+    private Place city(String name, Place parent, Walk walk) {
+        PlaceTree tree = walk.tree();
+        String country = Objects.requireNonNull(tree.path(parent).getLast().code(), "a country has a code");
+        String region = parent.kind() == PlaceKind.REGION ? parent.code() : null;
+        Optional<Town> town = PlaceKey.of(name).flatMap(key -> walk.directory().town(country, region, key));
+        if (town.isEmpty()) {
+            return create(Place.under(parent, PlaceStep.city(name), walk.by(), clock.instant()), walk);
+        }
+        Optional<Place> stored = town.get().names().stream()
+                .flatMap(other -> tree.find(PlaceKind.CITY, null, other, parent).stream())
+                .findFirst();
+        if (stored.isPresent()) {
+            return stored.get();
+        }
+        return create(Place.under(parent, PlaceStep.city(town.get().name()), walk.by(), clock.instant()), walk);
+    }
+
+    private Place create(Place candidate, Walk walk) {
+        PlaceTree tree = walk.tree();
+        Place stored;
+        try {
+            stored = places.insert(
+                    candidate.likely(tree.similarTo(candidate).map(Place::id).orElse(null)));
+        } catch (DuplicatePlaceException e) {
+            stored = places.findSame(candidate).orElseThrow(() -> e);
+        }
+        tree.add(stored);
+        takeOverRegion(stored, tree);
+        Optional.ofNullable(tree.path(stored).getLast().code()).ifPresent(walk.countries()::add);
+        return stored;
+    }
+
+    private void takeOverRegion(Place city, PlaceTree tree) {
+        String parentId = city.parentId();
+        if (city.kind() != PlaceKind.CITY || parentId == null) {
+            return;
+        }
+        tree.byId(parentId)
+                .filter(parent ->
+                        parent.kind() == PlaceKind.REGION && parent.nameKey().equals(city.nameKey()))
+                .ifPresent(region ->
+                        marks.replacePlace(Objects.requireNonNull(region.id()), Objects.requireNonNull(city.id())));
+    }
+
+    /**
+     * One call's walk through its paths.
+     *
+     * @param countries the countries a new place was stored in
+     */
+    private record Walk(PlaceTree tree, PlaceDirectory directory, Actor by, Set<String> countries) {}
+
+    private static void requireIn(Place place, Place parent) {
+        if (!Objects.equals(place.parentId(), parent.id())) {
+            throw new InvalidValueException(place.name() + " does not stand in " + parent.name());
+        }
+    }
+}

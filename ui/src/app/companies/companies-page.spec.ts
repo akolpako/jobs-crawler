@@ -1,0 +1,367 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { company, summary } from '../review/test-data';
+import { CompaniesPage } from './companies-page';
+import { flushProblem } from '../api/problem-testing';
+import { questionOnLeaving } from '../routing/unsaved-changes-testing';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { Question } from '../shared/confirm/question';
+
+const VACANCIES = {
+  items: [
+    summary({ id: 'v1', role: 'Tech Lead Payments', status: 'new', postedAt: '2026-11-20' }),
+    summary({ id: 'v2', role: 'Java Engineer', status: 'rejected', postedAt: null }),
+  ],
+  page: 0,
+  size: 50,
+  total: 2,
+};
+
+const COMPANIES = [
+  company(),
+  company({
+    id: 'c2',
+    name: 'Halden Payments',
+    shortBrief: null,
+    rating: null,
+    blocked: { reason: 'Body leasing' },
+    version: 0,
+  }),
+  company({
+    id: 'c3',
+    name: 'Rotsee Mobility',
+    target: { city: 'Bern', careersUrl: null },
+    logo: true,
+    version: 1,
+  }),
+];
+
+describe('CompaniesPage', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let element: HTMLElement;
+  let vacancies: object;
+
+  async function open(url: string, companyVacancies: object = VACANCIES): Promise<void> {
+    vacancies = companyVacancies;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter(
+          [{ path: 'companies', component: CompaniesPage }],
+          withComponentInputBinding(),
+        ),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+    void harness.navigateByUrl(url);
+    await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
+    await render();
+    element = harness.routeNativeElement as HTMLElement;
+  }
+
+  async function render(): Promise<void> {
+    TestBed.tick();
+    http
+      .match((request) => request.url === '/api/vacancies')
+      .forEach((request) => request.flush(vacancies));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  afterEach(() => {
+    http.match((request) => request.url === '/api/vacancies');
+    http.verify();
+  });
+
+  const names = () =>
+    [...element.querySelectorAll('app-data-table tbody b')].map((b) => b.textContent);
+
+  it('lists the companies with their marks and counts them by mark', async () => {
+    await open('/companies');
+
+    expect(names()).toEqual(['Halden Pay AG', 'Halden Payments', 'Rotsee Mobility']);
+    expect(element.querySelectorAll('app-data-table tbody tr')[1].textContent).toContain('Blocked');
+    const nav = [...element.querySelectorAll('app-screen-nav button')].map((b) =>
+      [b.querySelector('.name')?.textContent, b.querySelector('.n')?.textContent].join(' '),
+    );
+    expect(nav).toEqual(['All companies 3', 'Targets 1', 'Watch list 0', 'Blocked 1']);
+  });
+
+  it('opens the first company listed when the address names none', async () => {
+    await open('/companies');
+
+    expect(element.querySelector('h3')?.textContent).toBe('Halden Pay AG');
+    expect(element.querySelector('app-data-table tbody tr.is-current')?.textContent).toContain(
+      'Halden Pay AG',
+    );
+  });
+
+  it('lists the vacancies of the company with their status and a link to each', async () => {
+    await open('/companies?id=c1');
+
+    const table = element.querySelector('section[aria-label="Vacancies of the company"]')!;
+    const rows = [...table.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent?.trim()),
+    );
+    expect(rows).toEqual([
+      ['Tech Lead Payments', 'New', '20 Nov'],
+      ['Java Engineer', 'Rejected', '—'],
+    ]);
+    expect(table.querySelector('tbody a')?.getAttribute('href')).toBe('/vacancy/v1');
+    expect(table.querySelector('h4 small')?.textContent).toBe('2');
+  });
+
+  it('says how many of more vacancies than one page it shows', async () => {
+    await open('/companies?id=c1', { ...VACANCIES, total: 61 });
+
+    expect(
+      element.querySelector('section[aria-label="Vacancies of the company"] h4 small')?.textContent,
+    ).toBe('2 of 61, newest first');
+  });
+
+  it('filters by mark and searches names and aliases', async () => {
+    await open('/companies');
+
+    (element.querySelectorAll('app-screen-nav button')[3] as HTMLButtonElement).click();
+    await render();
+    expect(names()).toEqual(['Halden Payments']);
+
+    (element.querySelectorAll('app-screen-nav button')[0] as HTMLButtonElement).click();
+    const search = element.querySelector('input[type=search]') as HTMLInputElement;
+    search.value = 'rot';
+    search.dispatchEvent(new Event('input'));
+    await render();
+    expect(names()).toEqual(['Rotsee Mobility']);
+  });
+
+  it('shows the selected company with its brief and saves its marks', async () => {
+    await open('/companies?id=c1');
+
+    expect(element.querySelector('h3')?.textContent).toBe('Halden Pay AG');
+    expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
+
+    (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+    await render();
+    const reason = element.querySelector('.indent input') as HTMLInputElement;
+    reason.value = 'Consulting only';
+    reason.dispatchEvent(new Event('input'));
+    await render();
+    (
+      element.querySelector(
+        'form[aria-label="Your marks of the company"] button[type=submit]',
+      ) as HTMLButtonElement
+    ).click();
+
+    const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' }));
+    expect(put.request.body).toEqual({
+      name: 'Halden Pay AG',
+      aliases: [],
+      blocked: { reason: 'Consulting only' },
+      watch: false,
+      target: null,
+      version: 2,
+    });
+    put.flush(company({ blocked: { reason: 'Consulting only' }, version: 3 }));
+    await render();
+
+    expect(element.querySelector('.notice-ok')?.textContent).toContain('Saved.');
+    expect(element.querySelectorAll('app-data-table tbody tr')[0].textContent).toContain('Blocked');
+  });
+
+  it('reads the companies again when one changed in between', async () => {
+    await open('/companies?id=c1');
+
+    (
+      element.querySelector(
+        'form[aria-label="Your marks of the company"] button[type=submit]',
+      ) as HTMLButtonElement
+    ).click();
+    flushProblem(
+      await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' })),
+      409,
+      'Company c1 changed',
+    );
+    await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
+    await render();
+
+    expect(element.querySelector('.notice-error')?.textContent).toContain(
+      'changed since you opened it',
+    );
+  });
+
+  async function findToMerge(text: string): Promise<void> {
+    const search = element.querySelector('section[aria-label="Merge"] input') as HTMLInputElement;
+    search.value = text;
+    search.dispatchEvent(new Event('input'));
+    await render();
+  }
+
+  const mergeOptions = () =>
+    [...element.querySelectorAll('section[aria-label="Merge"] .matches label')].map((label) =>
+      label.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+
+  async function questionOnMerge(): Promise<Question | null> {
+    await findToMerge('payments');
+    (element.querySelector('input[name=merge-with][value=c2]') as HTMLInputElement).click();
+    await render();
+    [...element.querySelectorAll<HTMLButtonElement>('section[aria-label="Merge"] button')]
+      .find((b) => b.textContent?.trim() === 'Merge Halden Payments into Halden Pay AG')
+      ?.click();
+    const confirmation = TestBed.inject(Confirmation);
+    await vi.waitFor(() => expect(confirmation.question()).not.toBeNull());
+    return confirmation.question();
+  }
+
+  it('finds the other record by name or alias, never the company itself', async () => {
+    await open('/companies?id=c1');
+
+    await findToMerge('halden');
+
+    expect(mergeOptions()).toEqual(['Halden Payments']);
+  });
+
+  it('says when no other record matches', async () => {
+    await open('/companies?id=c1');
+
+    await findToMerge('zzz');
+
+    expect(element.querySelector('section[aria-label="Merge"] .note')?.textContent).toBe(
+      'No other company “zzz”.',
+    );
+    expect(
+      (element.querySelector('section[aria-label="Merge"] button') as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it('asks with both records named and merges nothing on Cancel', async () => {
+    await open('/companies?id=c1');
+
+    expect(await questionOnMerge()).toEqual({
+      title: 'Merge Halden Payments into Halden Pay AG?',
+      text: 'Halden Payments will be removed: its name becomes an alias, its vacancies and applications move to Halden Pay AG.',
+      confirm: 'Merge',
+    });
+    TestBed.inject(Confirmation).answer(false);
+    await render();
+
+    http.expectNone({ method: 'POST', url: '/api/companies/c1/merge' });
+  });
+
+  it('merges another record of the same company and reads its vacancies again', async () => {
+    await open('/companies?id=c1');
+    await questionOnMerge();
+    TestBed.inject(Confirmation).answer(true);
+
+    const post = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: '/api/companies/c1/merge' }),
+    );
+    expect(post.request.body).toEqual({ companyId: 'c2' });
+    post.flush(company({ aliases: ['Halden Payments'], version: 3 }));
+    const reread = await vi.waitFor(() => {
+      TestBed.tick();
+      return http.expectOne('/api/vacancies?companyId=c1&page=0');
+    });
+    reread.flush(VACANCIES);
+    await render();
+
+    expect(names()).toEqual(['Halden Pay AG', 'Rotsee Mobility']);
+    expect(element.querySelector('.notice-ok')?.textContent).toBe(
+      'Halden Payments is merged into Halden Pay AG.',
+    );
+  });
+
+  it('adds a company by hand and selects it', async () => {
+    await open('/companies');
+
+    const input = element.querySelector('#new-company') as HTMLInputElement;
+    input.value = 'Gurten Software';
+    input.dispatchEvent(new Event('input'));
+    await render();
+    (element.querySelector('form.add button') as HTMLButtonElement).click();
+
+    const post = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/companies' }));
+    expect(post.request.body).toEqual({
+      name: 'Gurten Software',
+      aliases: [],
+      blocked: null,
+      watch: false,
+      target: null,
+    });
+    post.flush(company({ id: 'c4', name: 'Gurten Software', shortBrief: null }));
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/companies?id=c4'));
+  });
+
+  describe('leaving the page', () => {
+    const page = () => harness.routeDebugElement!.componentInstance as CompaniesPage;
+
+    async function block(reason: string): Promise<void> {
+      (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
+      await render();
+      const input = element.querySelector('.indent input') as HTMLInputElement;
+      input.value = reason;
+      input.dispatchEvent(new Event('input'));
+      await render();
+    }
+
+    it('goes without a question when the form is as saved', async () => {
+      await open('/companies?id=c1');
+
+      expect(questionOnLeaving(page())).toBeNull();
+    });
+
+    it('asks to discard the changed fields of the company', async () => {
+      await open('/companies?id=c1');
+      await block('Consulting only');
+
+      expect(questionOnLeaving(page())).toBe('Discard 2 unsaved changes?');
+    });
+
+    it('keeps the first company and its draft while the list is searched', async () => {
+      await open('/companies');
+      await block('Consulting only');
+
+      const search = element.querySelector('app-toolbar input[type=search]') as HTMLInputElement;
+      search.value = 'rot';
+      search.dispatchEvent(new Event('input'));
+      await render();
+
+      expect(element.querySelector('h3')?.textContent).toBe('Halden Pay AG');
+      expect(questionOnLeaving(page())).toBe('Discard 2 unsaved changes?');
+    });
+
+    it('goes without a question after the save', async () => {
+      await open('/companies?id=c1');
+      await block('Consulting only');
+      (
+        element.querySelector(
+          'form[aria-label="Your marks of the company"] button[type=submit]',
+        ) as HTMLButtonElement
+      ).click();
+      const put = await vi.waitFor(() =>
+        http.expectOne({ method: 'PUT', url: '/api/companies/c1' }),
+      );
+      put.flush(company({ blocked: { reason: 'Consulting only' }, version: 3 }));
+      await render();
+
+      expect(questionOnLeaving(page())).toBeNull();
+    });
+  });
+
+  it('shows the logo of a company that has one, in the list and in its head', async () => {
+    await open('/companies?id=c3');
+
+    const avatars = [...element.querySelectorAll('[list] app-company-avatar .avatar')].map(
+      (avatar) => avatar.querySelector('img')?.getAttribute('src') ?? avatar.textContent,
+    );
+    expect(avatars).toEqual(['HP', 'HP', '/api/companies/c3/logo']);
+    expect(element.querySelector('[pane] .pane-head img')?.getAttribute('src')).toBe(
+      '/api/companies/c3/logo',
+    );
+  });
+});

@@ -1,0 +1,227 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepositoryContract;
+import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
+import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunCounters;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import java.time.Instant;
+import java.util.Date;
+import java.util.List;
+import org.bson.Document;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.index.IndexField;
+import org.springframework.data.mongodb.core.index.IndexInfo;
+
+@DataMongoTest
+@Import({
+    EmbeddedMongoConfiguration.class,
+    MongoIndexes.class,
+    OpenRunIndex.class,
+    MongoRunRepository.class,
+    StoredDocuments.class
+})
+class MongoRunRepositoryTest extends RunRepositoryContract {
+
+    private static final Instant STARTED_AT = Instant.parse("2026-11-14T08:00:00Z");
+    private static final Instant FINISHED_AT = Instant.parse("2026-11-14T08:10:00Z");
+
+    @Autowired
+    private MongoRunRepository repository;
+
+    @Autowired
+    private MongoOperations mongo;
+
+    @Autowired
+    private StoredDocuments documents;
+
+    @Override
+    protected RunRepository repository() {
+        return repository;
+    }
+
+    @Test
+    void insert_newRun_storesKeysAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .startedAt(STARTED_AT)
+                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 2, 0, 0))
+                .withMarks(RunMark.PAGE_CAP)
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("stage", "collect")
+                .hasField("status", "running")
+                .hasField("marks", List.of("page_cap"))
+                .hasField(
+                        "counters",
+                        new Document("found", 40)
+                                .append("new", 12)
+                                .append("titleRejected", 3)
+                                .append("saved", 9)
+                                .append("fetched", 7)
+                                .append("requests", 25)
+                                .append("closed", 2));
+    }
+
+    @Test
+    void findById_storedBeforeRequestsCounter_readsZeroRequests() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                new Document("_id", id)
+                        .append("stage", "collect")
+                        .append("source", "jobsch")
+                        .append("dryRun", false)
+                        .append("status", "ok")
+                        .append(
+                                "counters",
+                                new Document("found", 40)
+                                        .append("new", 12)
+                                        .append("titleRejected", 3)
+                                        .append("saved", 9)
+                                        .append("fetched", 7))
+                        .append("marks", List.of())
+                        .append("errors", List.of())
+                        .append("startedAt", STARTED_AT)
+                        .append("finishedAt", FINISHED_AT),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .map(Run::counters)
+                .contains(new RunCounters(40, 12, 3, 9, 7, 0, 0, 0, 0));
+    }
+
+    @Test
+    void findById_collectStoredBeforeLaunches_readsManualWithoutLaunch() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                new Document("_id", id)
+                        .append("stage", "collect")
+                        .append("source", "jobsch")
+                        .append("dryRun", false)
+                        .append("status", "ok")
+                        .append("counters", new Document())
+                        .append("marks", List.of())
+                        .append("errors", List.of())
+                        .append("startedAt", STARTED_AT)
+                        .append("finishedAt", FINISHED_AT),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get()
+                .extracting(Run::launchId, Run::trigger)
+                .containsExactly(null, RunTrigger.MANUAL);
+    }
+
+    @Test
+    void findById_storedBeforeRetryAfter_readsNone() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                new Document("_id", id)
+                        .append("stage", "collect")
+                        .append("source", "linkedin")
+                        .append("dryRun", false)
+                        .append("status", "ok")
+                        .append("counters", new Document("requests", 1))
+                        .append("marks", List.of("blocked"))
+                        .append("errors", List.of("LinkedIn search: HTTP 429, blocked"))
+                        .append("startedAt", STARTED_AT)
+                        .append("finishedAt", FINISHED_AT),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(RunAssert.RUN)
+                .hasMarks(RunMark.BLOCKED)
+                .hasRetryAfter(null)
+                .hasRefusal(null);
+    }
+
+    @Test
+    void insert_blockedRun_storesRefusalAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .blockedBy(new RunRefusal(3, 21, List.of("Retry-After", "Set-Cookie")))
+                .startedAt(STARTED_AT)
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("refusal.request", 3)
+                .hasField("refusal.secondsFromStart", 21L)
+                .hasField("refusal.headers", List.of("Retry-After", "Set-Cookie"));
+    }
+
+    @Test
+    void insert_blockedRun_storesRetryAfterAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .blockedWithRetryAfter(FINISHED_AT)
+                .startedAt(STARTED_AT)
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("marks", List.of("blocked"))
+                .hasField("retryAfter", Date.from(FINISHED_AT));
+    }
+
+    @Test
+    void insert_collectRunOfLaunch_storesLaunchAndTriggerAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .withTrigger(RunTrigger.AGENT)
+                .startedAt(STARTED_AT)
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("launchId", "launch-1")
+                .hasField("trigger", "agent");
+    }
+
+    @Test
+    void findById_evaluationRun_hasNoTrigger() {
+        Run stored = repository.insert(
+                RunFixture.evaluation(RunStage.RATING).startedAt(STARTED_AT).build());
+
+        assertThat(repository.findById(stored.id()))
+                .get()
+                .extracting(Run::trigger)
+                .isNull();
+    }
+
+    @Test
+    void insert_evaluationRun_storesOnlyItsCounters() {
+        Run stored = repository.insert(RunFixture.evaluation(RunStage.FILTER)
+                .startedAt(STARTED_AT)
+                .withCounters(RunCounters.evaluation(20, 18))
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("stage", "filter")
+                .hasField("counters", new Document("taken", 20).append("submitted", 18));
+    }
+
+    @Test
+    void indexes_onStart_coverLastAttemptOfSource() {
+        List<IndexInfo> indexes = mongo.indexOps(RunDocument.COLLECTION).getIndexInfo();
+
+        assertThat(indexes)
+                .filteredOn(index -> index.getName().equals(MongoIndexes.RUN_SOURCE_INDEX))
+                .singleElement()
+                .extracting(index ->
+                        index.getIndexFields().stream().map(IndexField::getKey).toList())
+                .isEqualTo(List.of("source", "startedAt"));
+    }
+}

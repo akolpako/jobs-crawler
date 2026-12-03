@@ -1,0 +1,179 @@
+package io.github.akolpako.jobscrawler.domain.fixture;
+
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunCounters;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * An unsaved run built by the domain's own transitions: started, then counted and marked, then finished when asked.
+ * It is still running unless {@link #succeeded}, {@link #succeededAt} or {@link #failedAt} finishes it.
+ */
+public final class RunFixture {
+
+    private final RunStage stage;
+    private @Nullable String source;
+    private @Nullable String launchId;
+    private @Nullable RunTrigger trigger;
+    private boolean dryRun;
+    private Instant startedAt = Instant.parse("2026-11-14T08:00:00Z");
+    private List<RunMark> marks = List.of();
+    private @Nullable RunCounters counters;
+    private @Nullable Instant finishedAt;
+    private boolean finishedAMinuteLater;
+    private @Nullable String error;
+    private @Nullable Instant retryAfter;
+    private @Nullable RunRefusal refusal;
+    private @Nullable String model;
+
+    private RunFixture(
+            RunStage stage, @Nullable String source, @Nullable String launchId, @Nullable RunTrigger trigger) {
+        this.stage = stage;
+        this.source = source;
+        this.launchId = launchId;
+        this.trigger = trigger;
+    }
+
+    /** The collect run of source {@code jobsch} in launch {@code launch-1}, started by hand. */
+    public static RunFixture collect() {
+        return new RunFixture(RunStage.COLLECT, "jobsch", "launch-1", RunTrigger.MANUAL);
+    }
+
+    /** A run of an evaluation stage: no source, no launch, no trigger. */
+    public static RunFixture evaluation(RunStage stage) {
+        return new RunFixture(stage, null, null, null);
+    }
+
+    public RunFixture withSource(String source) {
+        this.source = source;
+        return this;
+    }
+
+    public RunFixture withLaunchId(String launchId) {
+        this.launchId = launchId;
+        return this;
+    }
+
+    public RunFixture withTrigger(RunTrigger trigger) {
+        this.trigger = trigger;
+        return this;
+    }
+
+    /** A collect run as stored before launches existed: no launch and no trigger. */
+    public RunFixture withoutLaunch() {
+        this.launchId = null;
+        this.trigger = null;
+        return this;
+    }
+
+    public RunFixture dryRun() {
+        this.dryRun = true;
+        return this;
+    }
+
+    public RunFixture startedAt(Instant startedAt) {
+        this.startedAt = startedAt;
+        return this;
+    }
+
+    public RunFixture withMarks(RunMark... marks) {
+        this.marks = List.of(marks);
+        return this;
+    }
+
+    /** Marked blocked by the answer {@code refusal} describes, with the {@code Retry-After} given apart, if any. */
+    public RunFixture blockedBy(RunRefusal refusal) {
+        this.refusal = refusal;
+        return this;
+    }
+
+    /** Marked blocked by an answer whose {@code Retry-After} named {@code retryAfter}. */
+    public RunFixture blockedWithRetryAfter(Instant retryAfter) {
+        this.retryAfter = retryAfter;
+        return this;
+    }
+
+    /** Taken by an agent that named {@code model}. */
+    public RunFixture withModel(String model) {
+        this.model = model;
+        return this;
+    }
+
+    /** Counted as having sent {@code requests} requests and nothing else. */
+    public RunFixture withRequests(int requests) {
+        this.counters = new RunCounters(0, 0, 0, 0, 0, requests, 0, 0, 0);
+        return this;
+    }
+
+    /** A run whose searches returned {@code found} cards with one request. */
+    public RunFixture withFound(int found) {
+        this.counters = new RunCounters(found, 0, 0, 0, 0, 1, 0, 0, 0);
+        return this;
+    }
+
+    public RunFixture withCounters(RunCounters counters) {
+        this.counters = counters;
+        return this;
+    }
+
+    /** Finished OK a minute after its start. */
+    public RunFixture succeeded() {
+        this.finishedAMinuteLater = true;
+        this.finishedAt = null;
+        this.error = null;
+        return this;
+    }
+
+    public RunFixture succeededAt(Instant finishedAt) {
+        this.finishedAt = finishedAt;
+        this.finishedAMinuteLater = false;
+        this.error = null;
+        return this;
+    }
+
+    public RunFixture failedAt(Instant finishedAt, String error) {
+        this.finishedAt = finishedAt;
+        this.finishedAMinuteLater = false;
+        this.error = error;
+        return this;
+    }
+
+    public Run build() {
+        String launch = launchId;
+        RunTrigger startedBy = trigger;
+        String collected = source;
+        Run run = launch != null && startedBy != null && collected != null
+                ? Run.startCollect(collected, dryRun, launch, startedBy, startedAt)
+                : Run.start(stage, source, dryRun, startedAt);
+        RunCounters counted = counters;
+        if (counted != null) {
+            run.count(counted);
+        }
+        marks.forEach(run::mark);
+        String named = model;
+        if (named != null) {
+            run.takenBy(named);
+        }
+        Instant asked = retryAfter;
+        RunRefusal refused = refusal;
+        if (refused != null) {
+            run.blocked(asked, refused);
+        } else if (asked != null) {
+            run.blocked(asked);
+        }
+        Instant finished = finishedAMinuteLater ? startedAt.plus(Duration.ofMinutes(1)) : finishedAt;
+        String failure = error;
+        if (finished != null && failure != null) {
+            run.fail(failure, finished);
+        } else if (finished != null) {
+            run.succeed(finished);
+        }
+        return run;
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "start": 1960,
+  "rows": 20,
+  "num_pages": 13,
+  "current_page": 99,
+  "total_hits": 249,
+  "hash": "c1a61b55f769d24b2ab3697c655e7825",
+  "facets": {},
+  "aggregations": {},
+  "metadata": {
+    "search_geo_shapes": []
+  },
+  "documents": []
+}

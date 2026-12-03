@@ -1,0 +1,55 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.run;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A run of the journal.
+ *
+ * @param source     {@code null} for a stage that is not tied to one source
+ * @param launchId   the start of the collector a collect run belongs to; {@code null} for an evaluation run and a
+ *                   collect run stored before launches existed
+ * @param trigger    what started a collection; {@code null} for an evaluation run
+ * @param finishedAt {@code null} while the run is {@code running}
+ * @param refusal    the answer that blocked the run; {@code null} unless a site blocked it, and for a run
+ *                   blocked before refusals were recorded
+ * @param model      the model the evaluating agent named; {@code null} for a collect run and when it named none
+ */
+public record RunResponse(
+        String id,
+        String stage,
+        @Nullable String source,
+        boolean dryRun,
+        @Nullable String launchId,
+        @Nullable String trigger,
+        String status,
+        RunCountersBody counters,
+        List<String> marks,
+        List<String> errors,
+        Instant startedAt,
+        @Nullable Instant finishedAt,
+        @Nullable RunRefusalBody refusal,
+        @Nullable String model) {
+
+    public static RunResponse from(Run run) {
+        return new RunResponse(
+                Objects.requireNonNull(run.id(), "stored run has no id"),
+                ApiKeys.of(run.stage()),
+                run.source(),
+                run.dryRun(),
+                run.launchId(),
+                ApiKeys.ofNullable(run.trigger()),
+                ApiKeys.of(run.status()),
+                RunCountersBody.from(run.counters()),
+                run.marks().stream().map(ApiKeys::of).toList(),
+                run.errors(),
+                run.startedAt(),
+                run.finishedAt().orElse(null),
+                RunRefusalBody.from(run.refusal()),
+                run.model());
+    }
+}

@@ -1,0 +1,69 @@
+<app-sheet>
+  <div class="screen-head">
+    <div>
+      <h2>Digest</h2>
+      <p>{{ subtitle() }}</p>
+    </div>
+  </div>
+
+  <section class="block">
+    <div class="box flow">
+      <app-pipeline
+        [stages]="pipeline.stages()"
+        size="large"
+        [starting]="pipeline.starting()"
+        (start)="pipeline.start()"
+      />
+    </div>
+    <div aria-live="polite">
+      @if (pipeline.startError(); as message) {
+        <p class="notice-warn message">{{ message }}</p>
+      }
+    </div>
+  </section>
+
+  @if (error(); as message) {
+    <p class="notice-error message" role="alert">{{ message }}</p>
+  }
+
+  <section class="block cols">
+    <div class="box">
+      <h3>Needs attention</h3>
+      <app-attention [items]="attention()" />
+    </div>
+    <div class="box">
+      <h3>Funnel<small>vacancies found this week</small></h3>
+      <app-bar-list [bars]="funnel()" />
+    </div>
+    <div class="box">
+      <h3>Why you reject<small>last 30 days</small></h3>
+      @if (reasons().length > 0) {
+        <app-bar-list [bars]="reasons()" />
+      } @else {
+        <p class="note">No rejections in the last 30 days.</p>
+      }
+      <p class="note">
+        Three rejections for one reason: the agent proposes a change to the criteria.
+      </p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h3>Sources today</h3>
+    <app-data-table
+      caption="Sources today"
+      [columns]="sourceColumns"
+      [rows]="sourceRows()"
+      emptyText="No source is enabled."
+    >
+      <ng-template appCell="name" let-row>
+        <span class="cell-st"
+          ><app-status-icon [kind]="row.status" /><b>{{ row.name }}</b></span
+        >
+      </ng-template>
+      <ng-template appCell="usage" let-row>
+        <app-usage [used]="row.used" [limit]="row.limit" />
+      </ng-template>
+    </app-data-table>
+  </section>
+</app-sheet>

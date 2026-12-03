@@ -1,0 +1,42 @@
+import { TestBed } from '@angular/core/testing';
+import { CompanyCard } from './company-card';
+
+describe('CompanyCard', () => {
+  function render(brief: string | null): HTMLElement {
+    const fixture = TestBed.createComponent(CompanyCard);
+    fixture.componentRef.setInput('brief', brief);
+    fixture.componentRef.setInput('size', '300');
+    fixture.componentRef.setInput('interviewStyle', 'System design, no LeetCode');
+    fixture.detectChanges();
+    return fixture.nativeElement;
+  }
+
+  const texts = (element: HTMLElement, selector: string) =>
+    [...element.querySelectorAll(selector)].map((node) => node.textContent?.trim());
+
+  it('shows a brief without a list as its paragraphs, with the known details', () => {
+    const element = render('Payments for Swiss banks.\nProfitable since 2022.');
+
+    expect(texts(element, 'p')).toEqual(['Payments for Swiss banks.', 'Profitable since 2022.']);
+    expect(element.querySelector('ul')).toBeNull();
+    expect(texts(element, 'dt')).toEqual(['Size', 'Interviews']);
+  });
+
+  it('shows the lines of a brief that start with a dash as one list', () => {
+    const element = render(
+      'Swiss media group.\n- 2026-01: 25 FTE cut.\n- 2026-10: 34 FTE cut.\n\nReviews not checked.',
+    );
+
+    expect(texts(element, 'p')).toEqual(['Swiss media group.', 'Reviews not checked.']);
+    expect(element.querySelectorAll('ul')).toHaveLength(1);
+    expect(texts(element, 'li')).toEqual(['2026-01: 25 FTE cut.', '2026-10: 34 FTE cut.']);
+  });
+
+  it.each([null, '', ' \n '])('says there is no brief yet for %j', (brief) => {
+    const element = render(brief);
+
+    expect(element.querySelector('.none')?.textContent).toContain('No brief yet');
+    expect(element.querySelector('ul')).toBeNull();
+    expect(element.querySelector('dl')).toBeNull();
+  });
+});

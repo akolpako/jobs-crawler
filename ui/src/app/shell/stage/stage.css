@@ -1,0 +1,303 @@
+:host {
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+.pic {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.5;
+}
+
+/* Strip: a tab on the app background */
+:host(.strip) {
+  gap: 0;
+  padding-right: 6px;
+  border-radius: var(--r-m);
+}
+:host(.strip:hover) {
+  background: var(--nav-active);
+}
+:host(.strip.current) {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+:host(.strip) > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 10px;
+  color: var(--muted);
+  font-size: var(--t-body);
+  font-weight: 500;
+  white-space: nowrap;
+}
+:host(.strip:hover) > a,
+:host(.strip.current) > a {
+  color: var(--text);
+}
+:host(.strip.current) .pic,
+:host(.strip.running) .pic {
+  color: var(--accent);
+}
+.cnt {
+  display: inline-grid;
+  grid-auto-flow: column;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--r-s);
+  font-family: var(--font-num);
+  font-size: var(--t-meta);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.cnt.you {
+  background: var(--btn);
+  color: #fff;
+}
+.cnt.warn {
+  background: var(--minus-soft);
+  /* The bare amber falls just under 4.5:1 on its soft fill: mixed a little towards the text colour. */
+  color: color-mix(in srgb, var(--minus) 80%, var(--text));
+}
+/* Only what waits for the user is filled; the rest of the strip is quiet text. */
+.cnt.ai {
+  border-radius: var(--r-s);
+  font-family: var(--font-ui);
+  background: none;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  letter-spacing: 0.02em;
+}
+.cnt.ai.none {
+  color: var(--faint);
+  box-shadow: none;
+}
+.run {
+  display: grid;
+  place-items: center;
+  padding: 0 0 0 1px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ok);
+  cursor: pointer;
+}
+.run svg {
+  fill: var(--panel);
+}
+.run:hover {
+  filter: brightness(1.1);
+}
+.run:disabled {
+  background: var(--line-strong);
+  cursor: default;
+  filter: none;
+}
+:host(.strip) .run {
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+}
+:host(.strip) .run svg {
+  width: 8px;
+  height: 8px;
+}
+
+/* Phone and narrow window: a picture and its marks, the word only on the open stage; the others keep it for a screen
+   reader and in the tooltip. The open stage cuts its word before anything leaves the line. */
+@media (max-width: 899px) {
+  :host(.strip) {
+    padding-right: 0;
+  }
+  :host(.strip) > a {
+    gap: 2px;
+    padding: 6px 2px;
+  }
+  :host(.strip.current) {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-right: 4px;
+  }
+  :host(.strip.current) > a {
+    min-width: 0;
+    gap: 4px;
+    padding: 6px 4px 6px 6px;
+  }
+  :host(.strip:not(.current)) .word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  :host(.strip.current) .word {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :host(.strip) .pic,
+  :host(.strip) .cnt,
+  :host(.strip) .run {
+    flex: none;
+  }
+  :host(.strip) .cnt {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: var(--t-meta);
+    letter-spacing: 0;
+  }
+  :host(.strip) .run {
+    margin-left: 0;
+  }
+}
+
+/* Large: a tile with marks on its corners and the numbers under it */
+:host(.large) {
+  --tile: 84px;
+  position: relative;
+  width: 124px;
+  flex-direction: column;
+  text-align: center;
+}
+.tilewrap {
+  position: relative;
+}
+.tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--tile);
+  height: var(--tile);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-l);
+  background: var(--panel);
+  color: var(--text);
+}
+.tile:hover {
+  border-color: var(--accent-line);
+  background: var(--panel-2);
+}
+.tile .pic {
+  width: calc(var(--tile) * 0.62);
+  height: calc(var(--tile) * 0.62);
+  stroke-width: 1.75;
+}
+:host(.large.current) .tile {
+  border-color: var(--accent);
+}
+:host(.large.running) .tile {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.name {
+  margin-top: 8px;
+  font-weight: 500;
+}
+:host(.large.current) .name {
+  color: var(--accent-strong);
+}
+.bdg {
+  position: absolute;
+  display: grid;
+  grid-auto-flow: column;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 2px solid var(--panel);
+  border-radius: var(--r-l);
+  font-family: var(--font-num);
+  font-size: var(--t-meta);
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.bdg.you {
+  top: -9px;
+  right: -9px;
+  background: var(--btn);
+  color: #fff;
+}
+.bdg.warn {
+  top: -9px;
+  right: -9px;
+  background: var(--minus-soft);
+  /* The bare amber falls just under 4.5:1 on its soft fill: mixed a little towards the text colour. */
+  color: color-mix(in srgb, var(--minus) 80%, var(--text));
+}
+.bdg.ai {
+  top: -9px;
+  left: -9px;
+  border-radius: var(--r-s);
+  background: var(--panel-2);
+  font-family: var(--font-ui);
+  color: var(--faint);
+  letter-spacing: 0.02em;
+}
+.bdg.ai.has {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.bdg.ai b {
+  margin-left: 4px;
+  font-family: var(--font-num);
+  font-weight: 500;
+}
+:host(.large) .run {
+  position: absolute;
+  /* Centred on the corner of the tile, so the badge of the running source stays clear of it. */
+  left: calc(50% + var(--tile) / 2 - 15px);
+  top: calc(var(--tile) - 15px);
+  width: 30px;
+  height: 30px;
+  padding-left: 2px;
+  border: 3px solid var(--panel);
+}
+:host(.large) .run svg {
+  width: 11px;
+  height: 11px;
+}
+.stage-facts {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--t-meta);
+  line-height: 1.45;
+}
+.stage-facts b {
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.stage-facts .state {
+  color: var(--text);
+  font-weight: 500;
+}
+:host(.warned) .stage-facts .state {
+  color: var(--minus);
+}
+.drop {
+  position: relative;
+  margin-top: 22px;
+  color: var(--faint);
+  font-size: var(--t-meta);
+  line-height: 1.35;
+}
+.drop::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  height: 14px;
+  border-left: 1px dashed var(--line-strong);
+}

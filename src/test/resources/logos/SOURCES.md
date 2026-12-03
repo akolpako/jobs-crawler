@@ -1,0 +1,16 @@
+# Logo files
+
+Pictures for the tests of the logo of a company. All are made up, not taken from a site (drawn by a small Java
+program, the WebP converted from the PNG with `cwebp -lossless`):
+
+| File | What it stands for |
+|---|---|
+| `square-200.jpg` | a square logo as a progressive JPEG of 200 by 200 pixels: a green tile with a white circle |
+| `square-256.png` | a square logo: a violet tile with a white bar |
+| `square-256.webp` | the same as WebP |
+| `wide-400x100.png` | a wide logo of 400 by 100 pixels: a dark bar from an eighth to seven eighths of the width on a transparent ground |
+| `tiny-16.png` | a favicon of 16 pixels, too small |
+| `favicon-16-48.ico` | an icon file with a 16 and a 48 pixel picture, 32-bit BMP entries, as browsers and Windows write `favicon.ico` |
+| `not-an-image.html` | a page a server sends instead of a picture |
+| `logo.svg` | a vector logo |
+| `e2e-square-128.png`, `e2e-wide-128.png` | `square-256.png` and `wide-400x100.png` as the server stores them (PNG of 128 by 128): the logos of Helvetic Payments AG and Lakeside Consulting GmbH in the e2e data |

@@ -1,0 +1,40 @@
+package io.github.akolpako.jobscrawler.domain.place;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class PlaceHoldsTest {
+
+    @Test
+    void refusal_everythingHolds_namesItInWords() {
+        PlaceHolds holds = new PlaceHolds(true, true, true, List.of("LinkedIn"));
+
+        assertThat(holds.refusal("Zürich"))
+                .isEqualTo("Zürich cannot be deleted: it has vacancies, spellings and "
+                        + "places in it and is used by a location of LinkedIn.");
+    }
+
+    @Test
+    void refusal_onlyLocations_saysWhoUsesIt() {
+        PlaceHolds holds = new PlaceHolds(false, false, false, List.of("LinkedIn", "jobs.ch"));
+
+        assertThat(holds.refusal("Switzerland"))
+                .isEqualTo("Switzerland is used by a location of LinkedIn and jobs.ch.");
+    }
+
+    @Test
+    void and_cityAndItsRegion_holdWhatEitherHolds() {
+        PlaceHolds city = new PlaceHolds(true, false, false, List.of("LinkedIn"));
+
+        PlaceHolds both = city.and(new PlaceHolds(false, false, true, List.of("LinkedIn")));
+
+        assertThat(both).isEqualTo(new PlaceHolds(true, false, true, List.of("LinkedIn")));
+    }
+
+    @Test
+    void free_nothingHolds_isFree() {
+        assertThat(new PlaceHolds(false, false, false, List.of()).free()).isTrue();
+    }
+}

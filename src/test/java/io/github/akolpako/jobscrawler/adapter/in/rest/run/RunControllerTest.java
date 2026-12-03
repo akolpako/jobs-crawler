@@ -1,0 +1,289 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.run;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
+import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
+import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
+import io.github.akolpako.jobscrawler.application.port.in.run.QueryRunsUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunCounters;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
+import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunState;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+@WebMvcTest(RunController.class)
+class RunControllerTest {
+
+    private static final Instant STARTED_AT = Instant.parse("2026-11-14T08:00:00Z");
+    private static final Instant FINISHED_AT = Instant.parse("2026-11-14T08:10:00Z");
+    private static final Run FINISHED = Run.restore(new RunSnapshot(
+            "r1",
+            RunStage.COLLECT,
+            "jobsch",
+            false,
+            "launch-1",
+            RunTrigger.SCHEDULE,
+            new RunState.Finished(RunStatus.OK, FINISHED_AT),
+            new RunCounters(40, 12, 3, 9, 7, 25, 0, 0, 0),
+            Set.of(RunMark.LIMIT),
+            List.of("Text of a2: jobs.ch answered 503"),
+            STARTED_AT,
+            null,
+            null,
+            null,
+            null,
+            3L));
+    private static final String FINISHED_JSON = """
+            {"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
+             "trigger": "schedule", "status": "ok",
+             "counters": {"found": 40, "new": 12, "titleRejected": 3, "saved": 9, "fetched": 7, "requests": 25,
+                          "closed": 0, "taken": 0, "submitted": 0},
+             "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
+             "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
+             "refusal": null, "model": null}""";
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @MockitoBean
+    private QueryRunsUseCase runs;
+
+    @MockitoBean
+    private CollectUseCase collect;
+
+    @Test
+    void list_storedRuns_returnsPageOfRuns() {
+        Paging paging = new Paging(0, RunController.PAGE_SIZE);
+        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(FINISHED), paging, 1));
+
+        assertThat(mvc.get().uri("/api/runs"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("{\"items\": [" + FINISHED_JSON + "], \"page\": 0, \"size\": 50, \"total\": 1}");
+    }
+
+    @Test
+    void list_collectStage_returnsLaunchesWithTheirRuns() {
+        Paging paging = new Paging(0, RunController.PAGE_SIZE);
+        Run failed = Run.restore(new RunSnapshot(
+                "r3",
+                RunStage.COLLECT,
+                "linkedin",
+                false,
+                "launch-1",
+                RunTrigger.SCHEDULE,
+                new RunState.Finished(RunStatus.FAILED, FINISHED_AT.plusSeconds(60)),
+                RunCounters.ZERO,
+                Set.of(RunMark.BLOCKED),
+                List.of("blocked"),
+                STARTED_AT,
+                null,
+                null,
+                new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")),
+                null,
+                2L));
+        given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(FINISHED, failed)), paging, 1));
+
+        assertThat(mvc.get().uri("/api/runs?stage=collect"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                {"items": [{"launchId": "launch-1", "trigger": "schedule", "status": "failed", "dryRun": false,
+                            "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:11:00Z",
+                            "runs": [{"id": "r1", "refusal": null},
+                                     {"id": "r3", "status": "failed",
+                                      "refusal": {"request": 2, "secondsFromStart": 14,
+                                                  "headers": ["Retry-After", "X-Li-Uuid"]}}]}],
+                 "total": 1}""");
+    }
+
+    @Test
+    void list_collectStageOldRunStillRunning_isItsOwnManualLaunch() {
+        Paging paging = new Paging(0, RunController.PAGE_SIZE);
+        Run old = Run.restore(new RunSnapshot(
+                "r4",
+                RunStage.COLLECT,
+                "jobsch",
+                false,
+                null,
+                null,
+                RunState.RUNNING,
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                STARTED_AT,
+                null,
+                null,
+                null,
+                null,
+                0L));
+        given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(old)), paging, 1));
+
+        assertThat(mvc.get().uri("/api/runs?stage=collect"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                {"items": [{"launchId": "r4", "trigger": "manual", "status": "running", "finishedAt": null}]}""");
+    }
+
+    @Test
+    void list_filterStage_returnsEvaluationRunsWithTheirCounters() {
+        Paging paging = new Paging(0, RunController.PAGE_SIZE);
+        Run filter = Run.restore(new RunSnapshot(
+                "r5",
+                RunStage.FILTER,
+                null,
+                false,
+                null,
+                null,
+                new RunState.Finished(RunStatus.OK, FINISHED_AT),
+                RunCounters.evaluation(10, 8),
+                Set.of(),
+                List.of(),
+                STARTED_AT,
+                FINISHED_AT,
+                null,
+                null,
+                "claude-haiku-5-5",
+                4L));
+        given(runs.list(RunStage.FILTER, paging)).willReturn(new ResultPage<>(List.of(filter), paging, 1));
+
+        assertThat(mvc.get().uri("/api/runs?stage=filter"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                {"items": [{"id": "r5", "stage": "filter", "source": null, "launchId": null, "trigger": null,
+                            "counters": {"taken": 10, "submitted": 8}, "model": "claude-haiku-5-5"}]}""");
+    }
+
+    @Test
+    void list_unknownStage_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.get().uri("/api/runs?stage=apply"))
+                .isProblem(HttpStatus.BAD_REQUEST, "Unknown stage 'apply'");
+    }
+
+    @Test
+    void list_negativePage_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.get().uri("/api/runs?page=-1"))
+                .isProblem(HttpStatus.BAD_REQUEST, "page must not be negative");
+    }
+
+    @Test
+    void get_runningRun_hasNoFinishedAt() {
+        Run running = Run.restore(new RunSnapshot(
+                "r2",
+                RunStage.COLLECT,
+                "jobsch",
+                true,
+                "launch-2",
+                RunTrigger.MANUAL,
+                RunState.RUNNING,
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                STARTED_AT,
+                null,
+                null,
+                null,
+                null,
+                0L));
+        given(runs.find("r2")).willReturn(Optional.of(running));
+
+        assertThat(mvc.get().uri("/api/runs/r2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"id": "r2", "dryRun": true, "status": "running", "finishedAt": null}""");
+    }
+
+    @Test
+    void get_storedRun_returnsAllFields() {
+        given(runs.find("r1")).willReturn(Optional.of(FINISHED));
+
+        assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isStrictlyEqualTo(FINISHED_JSON);
+    }
+
+    @Test
+    void get_unknownId_returnsNotFound() {
+        given(runs.find("r9")).willReturn(Optional.empty());
+
+        ProblemAssert.assertThat(mvc.get().uri("/api/runs/r9")).isProblem(HttpStatus.NOT_FOUND, "No run r9");
+    }
+
+    @Test
+    void start_noBody_collectsEveryEnabledSource() {
+        given(collect.start(CollectCommand.ALL)).willReturn(List.of("r1", "r2"));
+
+        assertThat(mvc.post().uri("/api/runs"))
+                .hasStatus(HttpStatus.ACCEPTED)
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                {"runIds": ["r1", "r2"]}""");
+    }
+
+    @Test
+    void start_sourceAndDryRun_passesThemToCollection() {
+        mvc.post()
+                .uri("/api/runs")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                {"source": "jobsch", "dryRun": true}""")
+                .exchange();
+
+        verify(collect).start(new CollectCommand("jobsch", true));
+    }
+
+    @Test
+    void start_collectionInProgress_returnsConflictWithRunIds() {
+        given(collect.start(CollectCommand.ALL)).willThrow(new CollectionInProgressException(List.of("r1")));
+
+        MvcTestResult result = mvc.post().uri("/api/runs").exchange();
+
+        ProblemAssert.assertThat(result).isProblem(HttpStatus.CONFLICT, "A collection is already running: runs r1");
+        assertThat(result).bodyJson().isLenientlyEqualTo("""
+                {"runIds": ["r1"]}""");
+    }
+
+    @Test
+    void start_unknownSource_returnsBadRequest() {
+        given(collect.start(new CollectCommand("indeed", false))).willThrow(new UnknownSourceException("indeed"));
+
+        ProblemAssert.assertThat(mvc.post()
+                        .uri("/api/runs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {"source": "indeed"}"""))
+                .isProblem(HttpStatus.BAD_REQUEST, "Unknown source 'indeed'");
+    }
+
+    @Test
+    void start_settingsNotConfigured_returnsConflict() {
+        given(collect.start(CollectCommand.ALL)).willThrow(new SettingsNotConfiguredException());
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/runs"))
+                .isProblem(
+                        HttpStatus.CONFLICT,
+                        "Settings are not configured: load a preset or import a config archive first");
+    }
+}

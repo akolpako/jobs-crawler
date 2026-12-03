@@ -1,0 +1,28 @@
+target/
+.idea/
+*.iml
+/.vscode/
+.DS_Store
+.claude/settings.local.json
+.env
+skills-lock.json
+
+# SDD:BEGIN
+.sdd/*
+.claude/
+_docs/.backup/
+# SDD:END
+
+# Shared Claude Code settings (hooks of scripts/agent-checks.sh); the rest of .claude/ stays local.
+!.claude/
+.claude/*
+!.claude/settings.json
+
+# The specification in sdd-kit format stays local, like the rest of the kit's files.
+_docs/
+
+# Files of the owner that stay out of git (real data for local checks).
+local/
+
+# Local instructions for the agent, with the rules of live checks; never committed.
+CLAUDE.local.md

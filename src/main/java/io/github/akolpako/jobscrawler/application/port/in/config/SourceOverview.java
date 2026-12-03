@@ -1,0 +1,30 @@
+package io.github.akolpako.jobscrawler.application.port.in.config;
+
+import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
+import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
+import java.time.Instant;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A source's config with what the UI shows next to it.
+ *
+ * @param badge         name, letter and colour the adapter declares; {@code null} when the source has no adapter
+ * @param requestsToday requests reserved on the day of the pipeline ({@link PipelineCalendar}), which count as spent
+ * @param nextRun       when the next run may send requests and what holds it until then; {@code null} when it may
+ *                      run now
+ * @param limitsResetAt when the source's limits were last reset by hand; {@code null} when they never were
+ */
+public record SourceOverview(
+        SourceConfig config,
+        @Nullable SourceBadge badge,
+        int requestsToday,
+        @Nullable NextRun nextRun,
+        @Nullable Instant limitsResetAt) {
+
+    public SourceOverview {
+        Objects.requireNonNull(config, "config");
+    }
+}

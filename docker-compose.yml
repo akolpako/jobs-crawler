@@ -1,0 +1,43 @@
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27731:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8731:8731"
+    environment:
+      SPRING_MONGODB_URI: mongodb://mongo:27017/jobs
+      # The server listens on loopback by default; in the container the published port must reach it.
+      SERVER_ADDRESS: 0.0.0.0
+      JOBS_PRESET: /preset
+      # Collections on the schedule of the settings and after a day of downtime; the schedule itself is in the UI.
+      # CI sets JOBS_SCHEDULE_ENABLED=false, so its smoke test sends nothing to job sites.
+      JOBS_SCHEDULE_ENABLED: "${JOBS_SCHEDULE_ENABLED:-true}"
+    volumes:
+      # Read on every start; what the database lacks is added. Set JOBS_PRESET_DIR in .env to use your own preset.
+      - "${JOBS_PRESET_DIR:-./presets/example}:/preset:ro"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      # Up when the server answers and MongoDB answers its ping. The JRE image has busybox wget, not curl.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8731/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  mongo-data:

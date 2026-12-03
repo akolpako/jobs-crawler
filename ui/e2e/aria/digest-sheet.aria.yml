@@ -1,0 +1,54 @@
+- heading "Digest" [level=2]
+- paragraph: /Friday \d+ November · \d+ open vacancies\. Last collection \d+ Nov \d+, \d+:\d+\. Next one tomorrow \d+:\d+\./
+- list "Pipeline":
+  - listitem:
+    - 'link /Collect: 9 waiting for text; last run \d+ Nov \d+, \d+:\d+/':
+      - /url: /collect
+    - text: /9 waiting for text last run \d+ Nov \d+, \d+:\d+ 0 dropped by title, 1 merged with an earlier posting/
+    - button "Collect now"
+  - listitem:
+    - 'link "Evaluate: 0 waiting for the agent"':
+      - /url: /evaluate
+    - text: 0 waiting for the agent 1 filtered out
+  - listitem:
+    - 'link "Review: 6 new: green 3, yellow 2, red 1; 1 on the watch list"':
+      - /url: /review
+    - text: "6 new: green 3, yellow 2, red 1 1 on the watch list 1 rejected by you"
+  - listitem:
+    - 'link "Prepare: 0 not started; 0 in work; 1 ready to apply"':
+      - /url: /prepare
+    - text: 0 not started 0 in work 1 ready to apply 1 closed by the employer
+  - listitem:
+    - 'link "Applied: 0 sent; 0 this month"':
+      - /url: /applied
+    - text: 0 sent 0 this month
+- heading "Needs attention" [level=3]
+- list:
+  - listitem:
+    - text: Failed Mittelland Mobility AG took down Senior Backend Engineer, Ticketing you are preparing.
+    - link "Vacancy":
+      - /url: /vacancy/:id
+  - listitem:
+    - text: Waiting 2 unrecognised places, 1 possible duplicate place.
+    - link "Places":
+      - /url: /settings/places
+- heading "Funnelvacancies found this week" [level=3]
+- text: /Found \d+ Passed the title rules \d+ With text 0 Passed the filters 0 Shortlisted 2 Applied 0/
+- heading /Why you rejectlast \d+ days/ [level=3]
+- paragraph: /No rejections in the last \d+ days\./
+- paragraph: "Three rejections for one reason: the agent proposes a change to the criteria."
+- heading "Sources today" [level=3]
+- region "Sources today":
+  - table "Sources today":
+    - caption: Sources today
+    - rowgroup:
+      - row "Source Last run Found New Requests today Next run allowed":
+        - columnheader "Source"
+        - columnheader "Last run"
+        - columnheader "Found"
+        - columnheader "New"
+        - columnheader "Requests today"
+        - columnheader "Next run allowed"
+    - rowgroup:
+      - row "No source is enabled.":
+        - cell "No source is enabled."

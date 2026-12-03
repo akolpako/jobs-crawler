@@ -1,0 +1,262 @@
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Settings, TitleAudit } from '../api/settings';
+import { TitleRulesPage, toWords } from './title-rules-page';
+import { flushProblem } from '../api/problem-testing';
+import { questionOnLeaving } from '../routing/unsaved-changes-testing';
+
+const SETTINGS: Settings = {
+  titleRules: { pass: ['java', 'entwickler'], fail: ['junior', 'praktik*'], overrides: ['java'] },
+  companySuffixes: ['AG', 'GmbH'],
+  reevaluateDays: 60,
+  dedupThreshold: 0.9,
+  dedupLevelWords: ['senior'],
+  dedupReferenceLabels: ['Job ID'],
+  schedule: { enabled: true, cron: '0 0 7 * * *', zone: 'Europe/Zurich' },
+  version: 3,
+};
+
+const AUDIT: TitleAudit = {
+  titles: 3,
+  passing: 1,
+  pass: [
+    {
+      word: 'java',
+      passed: 1,
+      unique: 1,
+      outcomes: { green: 1, yellow: 0, red: 0, filtered: 0, unrated: 0 },
+    },
+  ],
+  fail: [{ word: 'junior', rejected: 1, sole: 1 }],
+  nearPasses: [
+    { id: 'vacancy-2', title: 'Junior Java Developer', passWords: ['java'], failWords: ['junior'] },
+  ],
+};
+
+describe('toWords', () => {
+  it('drops blank lines and surrounding spaces', () => {
+    expect(toWords('  java \n\n entwickler\n')).toEqual(['java', 'entwickler']);
+  });
+});
+
+describe('TitleRulesPage', () => {
+  let fixture: ComponentFixture<TitleRulesPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(TitleRulesPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+  });
+
+  afterEach(() => http.verify());
+
+  async function load(): Promise<void> {
+    http.expectOne('/api/settings').flush(SETTINGS);
+    http.expectOne('/api/title-rules/audit').flush(AUDIT);
+    await fixture.whenStable();
+  }
+
+  /** `whenStable` would wait for the request of the count, so the caller answers it first. */
+  function leave(area: HTMLTextAreaElement): void {
+    area.dispatchEvent(new Event('change'));
+    TestBed.tick();
+  }
+
+  function previewRequest(): Promise<TestRequest> {
+    return vi.waitFor(() => {
+      TestBed.tick();
+      return http.expectOne({ method: 'POST', url: '/api/title-rules/preview' });
+    });
+  }
+
+  async function answerAuditAgain(): Promise<void> {
+    const request = await vi.waitFor(() => {
+      TestBed.tick();
+      return http.expectOne('/api/title-rules/audit');
+    });
+    request.flush(AUDIT);
+    await fixture.whenStable();
+  }
+
+  function textareas(): HTMLTextAreaElement[] {
+    return [...element.querySelectorAll('textarea')];
+  }
+
+  async function type(area: HTMLTextAreaElement, text: string): Promise<void> {
+    area.value = text;
+    area.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  /** `whenStable` waits for open requests, so the caller answers the request first. */
+  function save(): Promise<TestRequest> {
+    (element.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    return vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' }));
+  }
+
+  it('shows one word per line', async () => {
+    await load();
+
+    expect(textareas().map((area) => area.value)).toEqual([
+      'java\nentwickler',
+      'junior\npraktik*',
+      'java',
+    ]);
+  });
+
+  it('saves the edited words with the other settings unchanged', async () => {
+    await load();
+    await type(textareas()[1], 'junior\n\n  intern \npraktik*');
+
+    const request = await save();
+
+    expect(request.request.body).toEqual({
+      titleRules: {
+        pass: ['java', 'entwickler'],
+        fail: ['junior', 'intern', 'praktik*'],
+        overrides: ['java'],
+      },
+      companySuffixes: ['AG', 'GmbH'],
+      reevaluateDays: 60,
+      dedupThreshold: 0.9,
+      dedupLevelWords: ['senior'],
+      dedupReferenceLabels: ['Job ID'],
+      schedule: { enabled: true, cron: '0 0 7 * * *', zone: 'Europe/Zurich' },
+      version: 3,
+    });
+    request.flush(request.request.body);
+    await answerAuditAgain();
+  });
+
+  it('shows why the server refused the words', async () => {
+    await load();
+    await type(textareas()[0], 'ja*va');
+    flushProblem(await save(), 400, "Invalid settings: Invalid word in pass: 'ja*va'.");
+    await fixture.whenStable();
+
+    expect(element.querySelector('[aria-live]')?.textContent).toContain(
+      "Invalid word in pass: 'ja*va'.",
+    );
+  });
+
+  it('reads the settings again when someone saved in between', async () => {
+    await load();
+    await type(textareas()[0], 'kotlin');
+    flushProblem(await save(), 409, 'Settings changed');
+    const reload = await vi.waitFor(() => {
+      TestBed.tick();
+      return http.expectOne({ method: 'GET', url: '/api/settings' });
+    });
+    reload.flush({ ...SETTINGS, version: 4 });
+    await fixture.whenStable();
+
+    expect(element.querySelector('[aria-live]')?.textContent).toContain(
+      'The settings changed since you opened them',
+    );
+  });
+
+  it('says when the database has no settings', async () => {
+    flushProblem(http.expectOne('/api/settings'), 404, 'Settings are not configured yet');
+    flushProblem(http.expectOne('/api/title-rules/audit'), 409, 'Settings are not configured');
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      'Settings are not configured yet',
+    );
+  });
+
+  describe('audit', () => {
+    it('shows what the saved words do', async () => {
+      await load();
+
+      expect(element.querySelector('app-title-audit')?.textContent).toContain(
+        'Junior Java Developer',
+      );
+    });
+
+    it('counts what the draft changes once a field is left', async () => {
+      await load();
+      await type(textareas()[1], 'praktik*');
+      leave(textareas()[1]);
+      const request = await previewRequest();
+
+      expect(request.request.body).toEqual({
+        pass: ['java', 'entwickler'],
+        fail: ['praktik*'],
+        overrides: ['java'],
+      });
+      request.flush({ returns: 1, rejects: 0 });
+      await fixture.whenStable();
+      expect(element.querySelector('[aria-live]')?.textContent).toContain(
+        'Saving lets through 1 stored title the saved words drop, and drops 0 stored titles',
+      );
+    });
+
+    it('drops the count once the draft changes again', async () => {
+      await load();
+      await type(textareas()[1], 'praktik*');
+      leave(textareas()[1]);
+      (await previewRequest()).flush({ returns: 1, rejects: 0 });
+      await fixture.whenStable();
+      await type(textareas()[1], 'praktik*\nintern');
+
+      expect(element.querySelector('[aria-live]')?.textContent?.trim()).toBe('');
+    });
+
+    it('asks nothing when the draft is as saved', async () => {
+      await load();
+      await type(textareas()[0], 'java\nentwickler\n');
+      leave(textareas()[0]);
+      await fixture.whenStable();
+
+      http.expectNone('/api/title-rules/preview');
+      expect(element.querySelector('[aria-live]')?.textContent?.trim()).toBe('');
+    });
+
+    it('shows why the server refused to count the draft', async () => {
+      await load();
+      await type(textareas()[0], 'ja*va');
+      leave(textareas()[0]);
+      flushProblem(await previewRequest(), 400, "Invalid word in pass: 'ja*va'.");
+      await fixture.whenStable();
+
+      expect(element.querySelector('[aria-live]')?.textContent).toContain(
+        "Invalid word in pass: 'ja*va'.",
+      );
+    });
+  });
+
+  describe('leaving the page', () => {
+    it('goes without a question when only blank lines are added', async () => {
+      await load();
+      await type(textareas()[0], 'java\n\n  entwickler \n');
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
+    });
+
+    it('asks to discard the changed lists', async () => {
+      await load();
+      await type(textareas()[0], 'kotlin');
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBe('Discard 1 unsaved change?');
+    });
+
+    it('goes without a question after the save', async () => {
+      await load();
+      await type(textareas()[0], 'kotlin');
+      const request = await save();
+      request.flush({ ...request.request.body, version: 4 });
+      await answerAuditAgain();
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
+    });
+  });
+});

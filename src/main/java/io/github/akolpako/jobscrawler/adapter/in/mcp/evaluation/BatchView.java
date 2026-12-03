@@ -1,0 +1,49 @@
+package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
+
+import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyView;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.place.PlaceView;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * A leased batch.
+ *
+ * @param criteria  the parts of the criteria the stage needs
+ * @param companies   the stored companies of a rating batch; empty for the filter stage
+ * @param places      spellings of places a filter batch marks besides its vacancies
+ * @param knownPlaces the stored places to look among before making a new one; empty without places
+ */
+record BatchView(
+        String batchId,
+        String stage,
+        Instant leasedUntil,
+        Object criteria,
+        List<BatchVacancyView> vacancies,
+        List<CompanyView> companies,
+        List<SpellingView> places,
+        List<PlaceView> knownPlaces) {
+
+    static BatchView from(Batch batch, LocalDate today) {
+        Criteria criteria = batch.criteria().criteria();
+        int version = batch.criteria().version();
+        Object stageCriteria = switch (batch.stage()) {
+            case FILTER -> FilterCriteriaView.from(version, criteria);
+            case RATING -> RatingCriteriaView.from(version, criteria);
+        };
+        return new BatchView(
+                batch.id(),
+                McpKeys.of(batch.stage()),
+                batch.leasedUntil(),
+                stageCriteria,
+                batch.vacancies().stream().map(BatchVacancyView::from).toList(),
+                batch.companies().stream()
+                        .map(company -> CompanyView.from(company, today))
+                        .toList(),
+                batch.places().spellings().stream().map(SpellingView::from).toList(),
+                batch.places().known().stream().map(PlaceView::from).toList());
+    }
+}

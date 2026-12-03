@@ -1,0 +1,104 @@
+@if (loadError(); as error) {
+  <div class="load-error">
+    <p class="notice-error" role="alert">{{ error }}</p>
+    <button type="button" class="btn" (click)="settings.reload()">Try again</button>
+  </div>
+} @else if (ready()) {
+  <div class="page">
+    <div class="screen-head">
+      <div>
+        <h2>Export / import</h2>
+        <p>The configuration or the whole database as one file.</p>
+      </div>
+    </div>
+
+    <section class="sec" aria-labelledby="export-head">
+      <div class="sec-head"><h3 id="export-head">Export</h3></div>
+      <div class="line">
+        <div>
+          <h4>Configuration</h4>
+          <p>
+            Sources, settings, the active criteria and the companies without their briefs. Unpacked,
+            it is a preset you can share.
+          </p>
+          @if (unconfigured()) {
+            <p id="no-config">
+              Nothing to export yet: there are no settings. Import a configuration below or start
+              the server with a preset.
+            </p>
+          } @else {
+            <span class="file">jobs-config-{{ day() }}.zip</span>
+          }
+        </div>
+        @if (unconfigured()) {
+          <button type="button" class="btn" disabled aria-describedby="no-config">Download</button>
+        } @else {
+          <a class="btn" [href]="configUrl" download>Download</a>
+        }
+      </div>
+      <div class="line">
+        <div>
+          <h4>Whole database</h4>
+          <p>
+            Every vacancy with its history, the runs, all versions of the criteria, the companies
+            with their briefs and logos, the places. It holds personal data: keep it to yourself.
+          </p>
+          <span class="file">jobs-full-{{ day() }}.zip</span>
+        </div>
+        <a class="btn" [href]="fullUrl" download>Download</a>
+      </div>
+    </section>
+
+    <section class="sec" aria-labelledby="import-head">
+      <div class="sec-head"><h3 id="import-head">Import</h3></div>
+      <div class="body">
+        @switch (step()) {
+          @case ('checking') {
+            <p class="note" role="status">Checking {{ file()?.name }}…</p>
+          }
+          @case ('importing') {}
+          @default {
+            <div class="pick">
+              <input
+                type="file"
+                id="archive-file"
+                accept=".zip,application/zip"
+                (change)="chosen($event)"
+              />
+              <label for="archive-file" class="btn">{{
+                file() ? 'Choose another file…' : 'Choose a file…'
+              }}</label>
+              <span class="chosen">{{
+                file()?.name ?? 'A .zip from Export. Nothing changes before you confirm.'
+              }}</span>
+            </div>
+          }
+        }
+        @if (checkFailure(); as failed) {
+          <p class="notice-error" role="alert">
+            {{ failed.text }}
+            @if (failed.retry) {
+              <button type="button" class="link" (click)="retry()">Try again</button>
+            }
+          </p>
+        }
+        @if (done(); as words) {
+          <p class="notice-ok" role="status">{{ words }}</p>
+        }
+      </div>
+      @if (preview(); as checked) {
+        @if (step() === 'preview' || step() === 'importing') {
+          <app-import-preview
+            [preview]="checked"
+            [busy]="step() === 'importing'"
+            [error]="importError()"
+            (cancelled)="cancel()"
+            (confirmed)="confirm()"
+          />
+        }
+      }
+    </section>
+  </div>
+} @else {
+  <p class="note" role="status">Loading…</p>
+}

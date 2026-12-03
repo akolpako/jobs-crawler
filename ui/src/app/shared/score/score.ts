@@ -1,0 +1,101 @@
+import { Component, computed, input } from '@angular/core';
+import { RuleText } from '../../api/criteria';
+
+/** The name of a rule in a breakdown: its label, or else its text up to the first colon, or all of it. */
+export function ruleName(rule: RuleText): string {
+  if (rule.label) return rule.label;
+  const colon = rule.text.indexOf(':');
+  return (colon > 0 ? rule.text.slice(0, colon) : rule.text).trim();
+}
+
+/** `+2`, `0`, `−1`: a weight with its sign, the minus as a typographic one. */
+export function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+}
+
+/**
+ * The score and its parts: `+2 Role scope, +3 Stack, −1 Commute = 4, 74/100`. Each plus and minus with its weight in
+ * the criteria version the vacancy was rated by.
+ */
+export function scoreBreakdown(
+  plus: readonly RuleText[],
+  minus: readonly RuleText[],
+  raw: number,
+  score: number,
+): string {
+  const parts = [...plus, ...minus].map((rule) => `${signed(rule.weight)} ${ruleName(rule)}`);
+  const sum = raw < 0 ? `−${-raw}` : `${raw}`;
+  return `${parts.length > 0 ? parts.join(', ') : 'nothing'} = ${sum}, ${score}/100`;
+}
+
+/**
+ * The score of a vacancy from 0 to 100 in the colour of its band; `title` spells out the breakdown. As a `tile` it is a
+ * 36px square that stands instead of the company avatar in a Review row.
+ */
+@Component({
+  selector: 'app-score',
+  template: `
+    <span
+      class="score"
+      [class]="band()"
+      [class.tile]="tile()"
+      [title]="title()"
+      role="img"
+      [attr.aria-label]="label()"
+    >
+      {{ score() }}
+    </span>
+  `,
+  styles: `
+    :host {
+      display: inline-flex;
+    }
+    .score {
+      min-width: 34px;
+      padding: 0 8px;
+      border-radius: var(--r-m);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-family: var(--font-num);
+      font-size: var(--t-meta);
+      font-weight: 500;
+      line-height: 22px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .tile {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: var(--r-m);
+      font-size: var(--t-body);
+      line-height: 1;
+    }
+    .green {
+      background: var(--plus-soft);
+      color: var(--plus);
+    }
+    .yellow {
+      background: var(--yellow-soft);
+      color: var(--yellow);
+    }
+    .red {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+  `,
+})
+export class Score {
+  /** From 0 to 100. */
+  readonly score = input.required<number>();
+  /** The band key: `green`, `yellow` or `red`. */
+  readonly band = input.required<string>();
+  /** The breakdown for the tooltip; the score alone without it. */
+  readonly breakdown = input<string | null>(null);
+  readonly tile = input(false);
+
+  protected readonly label = computed(() => `Score ${this.score()} of 100, ${this.band()}`);
+  protected readonly title = computed(() => this.breakdown() ?? this.label());
+}

@@ -1,0 +1,142 @@
+package io.github.akolpako.jobscrawler.application.place;
+
+import io.github.akolpako.jobscrawler.application.port.in.place.TownFilesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceException;
+import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
+import io.github.akolpako.jobscrawler.application.port.out.place.TownFileSource;
+import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
+import io.github.akolpako.jobscrawler.domain.place.GeoNamesTowns;
+import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.TownFile;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.stream.Collectors;
+
+/**
+ * Downloads the files of the stored countries' towns in the background. A download is claimed by writing the file
+ * as loading with its version: of two instances one wins and downloads, the other leaves it. The towns of the
+ * country are replaced and the file is marked ready, or failed with the reason.
+ */
+public final class TownFileService implements TownFilesUseCase {
+
+    private static final int BATCH = 1000;
+
+    private final PlaceRepository places;
+    private final TownRepository towns;
+    private final TownFileSource source;
+    private final Executor executor;
+    private final Clock clock;
+
+    public TownFileService(
+            PlaceRepository places, TownRepository towns, TownFileSource source, Executor executor, Clock clock) {
+        this.places = places;
+        this.towns = towns;
+        this.source = source;
+        this.executor = executor;
+        this.clock = clock;
+    }
+
+    @Override
+    public void download(String placeId) {
+        Place place = places.findById(placeId).orElseThrow(() -> new UnknownPlaceException(placeId));
+        if (place.kind() != PlaceKind.COUNTRY) {
+            throw new InvalidValueException(place.name() + " is no country: only a country has a file of towns");
+        }
+        String country = Objects.requireNonNull(place.code(), "a country has a code");
+        Instant now = clock.instant();
+        Optional<TownFile> file = towns.findFile(country);
+        if (file.isPresent() && file.get().loading(now)) {
+            throw new IllegalTransitionException("The towns of " + place.name() + " are downloading already");
+        }
+        claim(country, file, now).ifPresentOrElse(this::start, () -> {
+            throw new IllegalTransitionException("The towns of " + place.name() + " are downloading already");
+        });
+    }
+
+    @Override
+    public void requestMissing() {
+        Set<String> known = towns.findFiles().stream().map(TownFile::country).collect(Collectors.toSet());
+        places.findAll().stream()
+                .filter(place -> place.kind() == PlaceKind.COUNTRY)
+                .map(place -> Objects.requireNonNull(place.code(), "a country has a code"))
+                .filter(country -> !known.contains(country))
+                .forEach(this::requestIfDue);
+    }
+
+    /** Downloads the file of {@code country} when it has none, or it failed, stopped or is old. */
+    void requestIfDue(String country) {
+        Instant now = clock.instant();
+        Optional<TownFile> file = towns.findFile(country);
+        if (file.isPresent() && !file.get().due(now)) {
+            return;
+        }
+        claim(country, file, now).ifPresent(this::start);
+    }
+
+    TownRepository repository() {
+        return towns;
+    }
+
+    /** Removes the file of a country with its towns, with the country. */
+    void forget(String country) {
+        towns.deleteFile(country);
+    }
+
+    /** @return empty when another instance claimed it first */
+    private Optional<TownFile> claim(String country, Optional<TownFile> file, Instant now) {
+        try {
+            return Optional.of(
+                    file.isPresent()
+                            ? towns.updateFile(file.get().reloading(now))
+                            : towns.insertFile(TownFile.loading(country, now)));
+        } catch (ConcurrentUpdateException e) {
+            return Optional.empty();
+        }
+    }
+
+    private void start(TownFile claimed) {
+        try {
+            executor.execute(() -> load(claimed));
+        } catch (RejectedExecutionException e) {
+            end(claimed, claimed.failed(clock.instant(), "the server was too busy to download it"));
+        }
+    }
+
+    private void load(TownFile claimed) {
+        String country = claimed.country();
+        TownFile ended;
+        try (InputStream in = source.open(country)) {
+            towns.deleteTowns(country);
+            int count = GeoNamesTowns.read(in, BATCH, towns::insertTowns);
+            ended = claimed.ready(clock.instant(), count);
+        } catch (IOException | RuntimeException e) {
+            ended = claimed.failed(clock.instant(), reason(e));
+        }
+        end(claimed, ended);
+    }
+
+    /** Writes the end of a download, unless another one took the file over meanwhile. */
+    private void end(TownFile claimed, TownFile ended) {
+        OptimisticRetry.run(() -> towns.findFile(claimed.country())
+                .filter(stored -> stored.state().equals(claimed.state()))
+                .ifPresent(
+                        stored -> towns.updateFile(new TownFile(stored.country(), ended.state(), stored.version()))));
+    }
+
+    private static String reason(Exception e) {
+        String message = e.getMessage();
+        return message == null || message.isBlank() ? e.getClass().getSimpleName() : message;
+    }
+}

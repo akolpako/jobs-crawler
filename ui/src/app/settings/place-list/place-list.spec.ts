@@ -1,0 +1,188 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TREE } from '../../api/place-testing';
+import { CountryGroup, countryGroups, placeLines, SpellingLine } from '../places-view';
+import { PlaceList } from './place-list';
+
+@Component({
+  imports: [PlaceList],
+  template: `
+    <app-place-list
+      [groups]="groups()"
+      [openId]="openId()"
+      [busy]="busy()"
+      [problem]="problem()"
+      emptyText="No place or spelling “Paris”."
+      [(renaming)]="renaming"
+      (toggled)="toggled.push($event)"
+      (renamed)="renamed.push($event)"
+      (move)="moves = moves + 1"
+      (merge)="merges = merges + 1"
+      (remove)="removes = removes + 1"
+      (removeSpelling)="removed.push($event)"
+      (towns)="towns.push($event)"
+    />
+  `,
+})
+class Host {
+  readonly groups = signal<readonly CountryGroup[]>(countryGroups(placeLines(TREE), ''));
+  readonly openId = signal<string | null>(null);
+  readonly busy = signal(false);
+  readonly problem = signal<string | null>(null);
+  readonly renaming = signal(false);
+  readonly toggled: string[] = [];
+  readonly renamed: string[] = [];
+  readonly removed: SpellingLine[] = [];
+  readonly towns: string[] = [];
+  moves = 0;
+  merges = 0;
+  removes = 0;
+}
+
+describe('PlaceList', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    element = fixture.nativeElement;
+    await fixture.whenStable();
+  });
+
+  function words(part: Element | null): string {
+    return part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  function button(text: string): HTMLButtonElement {
+    const found = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => words(b) === text || b.getAttribute('aria-label') === text,
+    );
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  }
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await fixture.whenStable();
+  }
+
+  async function opened(id: string): Promise<HTMLElement> {
+    host.openId.set(id);
+    await fixture.whenStable();
+    return element.querySelector<HTMLElement>('.pdetail')!;
+  }
+
+  it('heads the places of a country with its line, code and towns', () => {
+    const country = element.querySelector('.prow.country')!;
+
+    expect(words(country.querySelector('.open'))).toBe('Switzerland');
+    expect(words(country.querySelector('code'))).toBe('CH');
+    expect(words(country.querySelector('.cstate > span'))).toMatch(/^13 200 towns · downloaded/);
+    expect(element.querySelectorAll('.prow:not(.country)')).toHaveLength(9);
+  });
+
+  it('asks to open a line on a click', async () => {
+    await click(element.querySelector<HTMLElement>('[data-place=bern] .open')!);
+
+    expect(host.toggled).toEqual(['bern']);
+  });
+
+  it('asks for the towns of a country again without opening it', async () => {
+    await click(button('Update the towns of Switzerland'));
+
+    expect([host.towns, host.toggled]).toEqual([['ch'], []]);
+  });
+
+  it('marks a possible duplicate', () => {
+    expect(element.querySelector('[data-place=cham2] .flag')?.getAttribute('title')).toBe(
+      'Looks like Cham in Zug',
+    );
+  });
+
+  it('says when nothing is listed', async () => {
+    host.groups.set([]);
+    await fixture.whenStable();
+
+    expect(words(element.querySelector('.pnone'))).toBe('No place or spelling “Paris”.');
+  });
+
+  describe('the open place', () => {
+    it('shows what it stands in, who created it, its spellings and its actions', async () => {
+      const detail = await opened('zurich');
+
+      expect(words(detail.querySelector('.bar .meta'))).toMatch(
+        /^city in ZH · CH, created by the agent on/,
+      );
+      expect(detail.querySelectorAll('li')).toHaveLength(3);
+      expect([...detail.querySelectorAll('.bar button')].map(words)).toEqual([
+        'Rename',
+        'Move…',
+        'Merge into…',
+        'Delete',
+      ]);
+    });
+
+    it('asks to move, merge and remove a spelling', async () => {
+      await opened('cham');
+
+      await click(button('Move…'));
+      await click(button('Merge into…'));
+      await click(button('Remove spelling Cham'));
+
+      expect([host.moves, host.merges, host.removed.map((it) => it.raw)]).toEqual([1, 1, ['Cham']]);
+    });
+
+    it('asks to delete a place nothing holds', async () => {
+      await opened('winterthur');
+
+      await click(button('Delete'));
+
+      expect(host.removes).toBe(1);
+    });
+
+    it('says what holds a place on Delete instead of asking', async () => {
+      await opened('bern');
+
+      await click(button('Delete'));
+
+      expect(host.removes).toBe(0);
+      expect(words(element.querySelector('.whynot'))).toBe(
+        'Bern cannot be deleted: it has vacancies.',
+      );
+    });
+
+    it('renames in a field in place, the code shown and not edited', async () => {
+      await opened('zug');
+      await click(button('Rename'));
+      const field = element.querySelector<HTMLInputElement>('.edit input')!;
+      field.value = 'Zoug';
+      field.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      await click(button('Save'));
+
+      expect(words(element.querySelector('.rncode'))).toBe('Code CH-ZG is not edited');
+      expect(host.renamed).toEqual(['Zoug']);
+    });
+
+    it('does not save a name that did not change', async () => {
+      await opened('zug');
+
+      await click(button('Rename'));
+
+      expect(button('Save').disabled).toBe(true);
+    });
+
+    it('shows why the last action failed', async () => {
+      host.problem.set('Place cham changed since it was read');
+
+      const detail = await opened('cham');
+
+      expect(words(detail.querySelector('[role=alert]'))).toBe(
+        'Place cham changed since it was read',
+      );
+    });
+  });
+});

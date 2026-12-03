@@ -1,0 +1,172 @@
+@if (loadError(); as error) {
+  <p class="notice-error" role="alert">{{ error }}</p>
+} @else if (places.hasValue()) {
+  <div class="page">
+    <div class="screen-head">
+      <div>
+        <h2>Places</h2>
+        <p>The agent recognises each new spelling once. Correct it here.</p>
+      </div>
+    </div>
+
+    @if (empty()) {
+      <div class="nothing">
+        <app-empty-state
+          kind="empty"
+          title="No places yet"
+          text="The agent recognises the places of new vacancies at the next evaluation, and they appear here. You can add one yourself."
+          actionLabel="Add a place"
+          (action)="add()"
+        />
+      </div>
+    } @else {
+      @if (pairs().length > 0) {
+        <section class="sec" aria-label="Possible duplicate places">
+          <div class="sec-head">
+            <h3>Possible duplicate places</h3>
+            <small>{{ pairs().length }}</small>
+          </div>
+          <div class="sec-body">
+            @if (pairError(); as message) {
+              <p class="notice-error" role="alert">{{ message }}</p>
+            }
+            @for (pair of pairs(); track pair.fresh.place.id) {
+              <div class="dupline">
+                <span
+                  ><b>{{ pair.fresh.place.name }}</b>
+                  <span class="where">{{ pair.freshWords }}</span></span
+                >
+                <span class="vs">looks like</span>
+                <span
+                  ><b>{{ pair.old.place.name }}</b>
+                  <span class="where">{{ pair.oldWords }}</span></span
+                >
+                <span class="actions">
+                  <button
+                    type="button"
+                    class="btn small primary"
+                    [disabled]="busy()"
+                    (click)="mergePair(pair)"
+                  >
+                    Merge into {{ pair.oldName }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn small"
+                    [disabled]="busy()"
+                    (click)="different(pair)"
+                  >
+                    Different places
+                  </button>
+                </span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      @if (rows().length > 0) {
+        <section class="sec" aria-label="Unrecognised places">
+          <div class="sec-head">
+            <h3>Unrecognised places</h3>
+            <small>{{ notSet() }}</small>
+          </div>
+          <div class="items">
+            @for (row of rows(); track row.key) {
+              <div class="uline">
+                <span class="raw" [class.with-example]="row.example" [title]="row.example">{{
+                  row.raw
+                }}</span>
+                <span class="uplaces">
+                  @if (row.places.length > 0) {
+                    {{ row.places.join(', ') }}
+                  } @else {
+                    <span class="nolink">not set</span>
+                  }
+                </span>
+                <app-icon-button
+                  icon="edit"
+                  [label]="(row.places.length > 0 ? 'Change' : 'Set') + ' the place of ' + row.raw"
+                  (click)="mark(row)"
+                />
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <section class="sec" aria-label="All places">
+        <div class="sec-head">
+          <h3>All places</h3>
+          <small>{{ total() }}</small>
+          <span class="grow"></span>
+          <label class="search">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              type="search"
+              placeholder="Find a place or spelling"
+              aria-label="Find a place or spelling"
+              [value]="search()"
+              (input)="setSearch($event)"
+            />
+          </label>
+          <button type="button" class="add" (click)="add()">+ Add a place</button>
+        </div>
+        @if (message(); as text) {
+          <p class="msg notice-ok" role="status">{{ text }}</p>
+        }
+        <app-place-list
+          [groups]="groups()"
+          [openId]="open()?.id ?? null"
+          [busy]="busy()"
+          [problem]="placeError()"
+          [emptyText]="
+            total() === 0 ? 'No places yet.' : 'No place or spelling “' + search().trim() + '”.'
+          "
+          [(renaming)]="renaming"
+          (toggled)="toggle($event)"
+          (renamed)="rename($event)"
+          (move)="move()"
+          (merge)="mergeInto()"
+          (remove)="remove()"
+          (removeSpelling)="removeSpelling($event)"
+          (towns)="downloadTowns($event)"
+        />
+      </section>
+    }
+
+    <p class="credits">
+      Cities:
+      <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer"
+        >CC BY 4.0</a
+      >. Regions:
+      <a href="https://cldr.unicode.org" target="_blank" rel="noopener noreferrer">Unicode CLDR</a>
+    </p>
+  </div>
+
+  @if (dialog(); as current) {
+    <app-place-dialog
+      [title]="dialogTitle()"
+      [options]="dialogOptions()"
+      [multi]="current.kind === 'mark'"
+      [remote]="current.kind === 'mark'"
+      [add]="current.kind === 'add'"
+      [beyond]="current.kind === 'mark' || current.kind === 'add'"
+      [found]="foundValue()"
+      [busy]="busy()"
+      [error]="dialogError()"
+      [(chosen)]="chosen"
+      [(query)]="query"
+      (picked)="pick($event)"
+      (saved)="saveMark($event)"
+      (create)="store($event)"
+      (closed)="closeDialog()"
+    />
+  }
+} @else {
+  <p class="note" role="status">Loading…</p>
+}

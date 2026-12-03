@@ -1,0 +1,121 @@
+<app-sheet variant="split" [stackPane]="true" paneLabel="Selected run">
+  <div list>
+    <div class="screen-head">
+      <div>
+        <h2>Runs</h2>
+        <p>Every start of the collector, newest first</p>
+      </div>
+    </div>
+
+    <form class="collect" (submit)="start($event)" aria-label="Collect now">
+      <label class="field-group">
+        <span class="field-label">Source</span>
+        <select class="field" [formField]="collectForm.source">
+          <option value="">All enabled</option>
+          @for (source of sources.value(); track source.id) {
+            <option [value]="source.id">
+              {{ source.id }}{{ source.enabled ? '' : ' (disabled)' }}
+            </option>
+          }
+        </select>
+      </label>
+      <label class="check">
+        <input type="checkbox" [formField]="collectForm.dryRun" />
+        Dry run
+      </label>
+      <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
+        Collect now
+      </button>
+    </form>
+    <p class="hint">
+      A dry run only searches and counts: it saves nothing. A source run too soon after its previous
+      run, or out of its daily request budget, is skipped.
+    </p>
+    <div aria-live="polite">
+      @if (collectMessage(); as message) {
+        <div class="message" [class]="'notice-' + message.kind">
+          <p>{{ message.text }}</p>
+          @if (message.skipped.length > 0) {
+            <ul>
+              @for (skip of message.skipped; track $index) {
+                <li>{{ skip.source }}: {{ skip.reason }}</li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    </div>
+
+    @if (loadError(); as message) {
+      <p class="notice-error message" role="alert">{{ message }}</p>
+    }
+
+    @if (launches.hasValue()) {
+      @let result = launches.value();
+      <div class="list">
+        @if (result.items.length > 0) {
+          <app-run-list [days]="days()" [current]="current()" (picked)="current.set($event)" />
+        } @else {
+          <app-empty-state title="No runs yet" text="Start a collection to see its runs here." />
+        }
+      </div>
+      <app-pager [(page)]="page" [size]="result.size" [total]="result.total" label="Run pages" />
+    } @else if (launches.isLoading()) {
+      <p class="note" role="status">Loading…</p>
+    }
+  </div>
+
+  <div pane>
+    @if (detail(); as run) {
+      <div class="screen-head">
+        <div>
+          <h2>{{ run.title }}</h2>
+          <p>Started by {{ run.startedBy }}{{ run.launch.dryRun ? ', dry run' : '' }}</p>
+        </div>
+        <app-pill [text]="run.status" [tone]="run.tone" />
+      </div>
+      <section class="section">
+        <app-kv [pairs]="run.facts" />
+      </section>
+      <section class="section">
+        <h4>By source</h4>
+        <app-data-table
+          caption="Runs of this start by source"
+          [columns]="sourceColumns"
+          [rows]="run.sources"
+        >
+          <ng-template appCell="source" let-row>
+            <span class="cell-st"
+              ><app-status-icon [kind]="row.status" [label]="row.result" /><b>{{
+                row.source
+              }}</b></span
+            >
+          </ng-template>
+        </app-data-table>
+      </section>
+      @if (run.marks.length > 0) {
+        <section class="section">
+          <h4>Marks</h4>
+          <app-kv [pairs]="run.marks" />
+        </section>
+      }
+      @if (run.errors.length > 0) {
+        <section class="section">
+          <h4>Errors</h4>
+          @for (error of run.errors; track $index) {
+            <p class="notice-error message">{{ error }}</p>
+          }
+        </section>
+      }
+      @if (!run.launch.dryRun) {
+        <p class="note">
+          <a routerLink="/collect/raw" [queryParams]="{ run: run.launch.launchId }"
+            >Raw vacancies of this run</a
+          >
+        </p>
+      }
+    } @else {
+      <p class="pane-empty">Pick a run to see it here.</p>
+    }
+  </div>
+</app-sheet>

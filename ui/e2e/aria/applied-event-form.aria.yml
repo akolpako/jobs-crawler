@@ -1,0 +1,18 @@
+- form "New event":
+  - heading "New event" [level=4]
+  - text: Status
+  - combobox "Status":
+    - option "Note only" [selected]
+    - option "Interview"
+    - option "Offer"
+    - option "Rejected"
+    - option "Withdrawn"
+    - option "No response"
+  - text: Day
+  - textbox "Day": /\d+-\d+-\d+/
+  - text: Note
+  - textbox "Note":
+    - /placeholder: Who, which round, what was said
+  - text: Events cannot be removed. A planned interview is a note of today.
+  - button "Cancel Esc"
+  - button "Add the event" [disabled]

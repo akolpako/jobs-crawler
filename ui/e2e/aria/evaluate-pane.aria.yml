@@ -1,0 +1,27 @@
+- heading "Staff Software Engineer, Payments Settlement and Instant Pay" [level=3]
+- paragraph: Helvetic Payments AG, Bern
+- link "Open o":
+  - /url: /vacancy/:id
+- heading /Why Green Score \d+ to \d+/ [level=4]
+- paragraph:
+  - img /Score \d+ of \d+, green/: /\d+/
+  - text: /\+2 Role scope, \+3 Stack, \+1 Domain, \+1 Product company = 7, \d+\/\d+/
+- text: "+ Plus: Role scope: ownership of services, design or mentoring in the description + Plus: Stack: Java or Kotlin, Spring + Plus: Domain: software products used by many customers + Plus: Product company"
+- heading "Summaryby the agent" [level=4]
+- paragraph: Staff scope on the settlement platform; Java, Spring and Kafka.
+- term: Now
+- definition: New
+- term: Rated
+- definition: /\d+ Nov \d+, \d+:\d+/
+- term: Criteria
+- definition: version 1
+- term: Source
+- definition: jobs.ch
+- heading "Vacancy text" [level=4]
+- paragraph: Helvetic Payments runs the card and instant payment platform for Swiss banks.
+- paragraph: "What you will do:"
+- list:
+  - listitem: /Own the architecture of the settlement services in Java \d+ and Spring Boot/
+  - listitem: Lead design reviews and mentor four engineers
+  - listitem: Run Kafka pipelines that move millions of payments a day
+- paragraph: English is our working language; German is a plus. Two office days a week in Bern.

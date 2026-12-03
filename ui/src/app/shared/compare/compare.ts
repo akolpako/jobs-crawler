@@ -1,0 +1,216 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { ComparedSide, Comparison } from '../../api/duplicate';
+import { Pill } from '../pill/pill';
+import { PlaceName } from '../place/place';
+import { SiteBadge } from '../site-badge/site-badge';
+import { statusPill } from '../status-words';
+
+/** A site by its id, as its adapter declares it. */
+export type SiteMarks = Readonly<
+  Record<
+    string,
+    { readonly name: string; readonly letter: string | null; readonly color: string | null }
+  >
+>;
+
+/** What the user can do with the pair: Split a merged one, Merge (and Not a duplicate when the two are linked). */
+export type CompareActions = 'split' | 'merge' | 'merge-or-keep';
+
+/** A run of a text: in both texts, only in this one, or a line our adapter adds and that is not compared. */
+interface Part {
+  readonly text: string;
+  readonly kind: 'common' | 'own' | 'skipped' | 'plain';
+}
+
+/** The text of a side cut into its parts; what lies between chunks of different kinds is plain. */
+export function textParts(side: ComparedSide): Part[] {
+  const text = side.text ?? '';
+  const parts: Part[] = [];
+  let at = 0;
+  for (const chunk of side.chunks) {
+    if (chunk.start > at) parts.push({ text: text.slice(at, chunk.start), kind: 'plain' });
+    parts.push({ text: text.slice(chunk.start, chunk.end), kind: chunk.kind });
+    at = Math.max(at, chunk.end);
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), kind: 'plain' });
+  return parts;
+}
+
+/**
+ * Compare: two postings side by side over the whole window, a modal dialog. The text both have is quiet, what only
+ * one has is marked, the lines our adapters add are struck (not compared); the server cut both texts the way it
+ * compares them. Under 900px tabs show one text at a time. Split on a merged pair, else Merge and, for a linked pair,
+ * Not a duplicate; `done` replaces them with what happened. Esc and Close end it (`closed`).
+ */
+@Component({
+  selector: 'app-compare',
+  imports: [Pill, PlaceName, SiteBadge],
+  template: `
+    <dialog #dialog class="cmp" aria-labelledby="cmp-title" (close)="closed.emit()">
+      <div class="cmp-head">
+        <div>
+          <h2 id="cmp-title">Compare</h2>
+          <p class="cmp-sig">{{ line() }}</p>
+        </div>
+        <button type="button" class="btn" (click)="close()">Close <kbd>Esc</kbd></button>
+      </div>
+      <div class="cmp-actions" aria-live="polite">
+        @if (done(); as text) {
+          <p class="cmp-done" role="status">{{ text }}</p>
+        } @else {
+          @switch (actions()) {
+            @case ('split') {
+              <button
+                type="button"
+                class="btn primary"
+                [disabled]="busy()"
+                (click)="splitted.emit()"
+              >
+                Split
+              </button>
+              <span class="cmp-note"
+                >Two vacancies again; the merged one goes back to the agent.</span
+              >
+            }
+            @case ('merge-or-keep') {
+              <button type="button" class="btn primary" [disabled]="busy()" (click)="merged.emit()">
+                Merge
+              </button>
+              <button type="button" class="btn" [disabled]="busy()" (click)="kept.emit()">
+                Not a duplicate
+              </button>
+              <span class="cmp-note">Split undoes a merge.</span>
+            }
+            @case ('merge') {
+              <button type="button" class="btn primary" [disabled]="busy()" (click)="merged.emit()">
+                Merge
+              </button>
+              <span class="cmp-note">Split undoes a merge.</span>
+            }
+          }
+        }
+      </div>
+      <div class="cmp-legend">
+        <span><span class="own">marked</span> only here</span>
+        <span><span class="common">grey</span> in both</span>
+        <span><span class="skipped">struck</span> not compared</span>
+      </div>
+      <div class="cmp-tabs" role="tablist" aria-label="Posting">
+        @for (side of sides(); track side.key) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="tab() === side.key"
+            (click)="tab.set(side.key)"
+          >
+            {{ side.site.name }}, {{ side.date }}
+          </button>
+        }
+      </div>
+      <div class="cmp-body" [attr.data-show]="tab()">
+        @for (side of sides(); track side.key) {
+          <div class="cmp-col" [attr.data-col]="side.key">
+            <div class="cmp-side">
+              <app-site-badge
+                [name]="side.site.name"
+                [letter]="side.site.letter"
+                [color]="side.site.color"
+              />
+              <div>
+                <b class="cmp-role">{{ side.vacancy.role }}</b>
+                <span class="cmp-where"
+                  >{{ side.vacancy.company ?? 'Hidden employer' }} ·
+                  <app-place [location]="side.vacancy" /> · {{ side.site.name }},
+                  {{ side.date }}</span
+                >
+                <span class="cmp-st"
+                  ><app-pill [text]="side.status.text" [tone]="side.status.tone"
+                /></span>
+              </div>
+            </div>
+            @if (side.parts.length > 0) {
+              <div class="cmp-text">
+                @for (part of side.parts; track $index) {
+                  <span
+                    [class]="part.kind"
+                    [attr.title]="
+                      part.kind === 'skipped' ? 'Added by our adapter; not compared' : null
+                    "
+                    >{{ part.text }}</span
+                  >
+                }
+              </div>
+            } @else {
+              <p class="note">No text downloaded yet.</p>
+            }
+          </div>
+        }
+      </div>
+    </dialog>
+  `,
+  styleUrl: './compare.css',
+})
+export class Compare {
+  readonly comparison = input.required<Comparison>();
+  /** The sites by id, for the badges. */
+  readonly sites = input<SiteMarks>({});
+  /** Who decided last and the main numbers. */
+  readonly line = input('');
+  readonly actions = input<CompareActions>('merge');
+  readonly busy = input(false);
+  /** What the last action did; replaces the actions. */
+  readonly done = input<string | null>(null);
+  readonly merged = output();
+  readonly kept = output();
+  readonly splitted = output();
+  readonly closed = output();
+
+  protected readonly tab = signal<'a' | 'b'>('a');
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  protected readonly sides = computed(() => {
+    const comparison = this.comparison();
+    return [
+      { key: 'a' as const, side: comparison.vacancy },
+      { key: 'b' as const, side: comparison.other },
+    ].map(({ key, side }) => {
+      const source = side.vacancy.sources[0]?.source ?? '';
+      return {
+        key,
+        vacancy: side.vacancy,
+        site: this.sites()[source] ?? { name: source || 'Unknown site', letter: null, color: null },
+        date: day(side.vacancy.postedAt ?? side.vacancy.discoveredAt),
+        status: statusPill(side.vacancy.status),
+        parts: textParts(side),
+      };
+    });
+  });
+
+  constructor() {
+    afterNextRender(() => {
+      const dialog = this.dialog().nativeElement;
+      if (!dialog.open) dialog.showModal?.();
+    });
+  }
+
+  protected close(): void {
+    const dialog = this.dialog().nativeElement;
+    if (dialog.open && dialog.close) dialog.close();
+    else this.closed.emit();
+  }
+}
+
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+
+function day(iso: string): string {
+  return DAY.format(new Date(iso.length === 10 ? iso + 'T12:00' : iso));
+}

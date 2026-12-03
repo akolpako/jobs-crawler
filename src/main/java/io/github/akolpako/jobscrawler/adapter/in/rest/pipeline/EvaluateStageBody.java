@@ -1,0 +1,26 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
+
+import java.time.Instant;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * @param leased              of the waiting ones, those in a batch the agent holds now
+ * @param lastSubmittedAt     the agent's last submission; {@code null} when there was none
+ * @param filteredByCriterion filtered out by a hard filter, by its key, most first
+ * @param ratedByGroup        rated vacancies, new or decided since, by band and {@code watch} for the watch list
+ */
+record EvaluateStageBody(
+        String key,
+        boolean running,
+        boolean problem,
+        int waitingForUser,
+        @Nullable Integer waitingForAgent,
+        int waitingForFilter,
+        int waitingForRating,
+        int leased,
+        @Nullable Instant lastSubmittedAt,
+        int filtered,
+        Map<String, Integer> filteredByCriterion,
+        int rated,
+        Map<String, Integer> ratedByGroup) {}

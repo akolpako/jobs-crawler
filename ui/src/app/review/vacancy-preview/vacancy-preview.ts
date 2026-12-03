@@ -1,0 +1,407 @@
+import { Component, computed, input, output, TemplateRef, viewChild } from '@angular/core';
+import { Company } from '../../api/company';
+import { FlagText, Rejection, RejectReason, ReviewRow } from '../../api/review';
+import { Pill } from '../../shared/pill/pill';
+import { VacancyDetail } from '../../api/vacancy';
+import { Chip, ChipText } from '../../shared/chip/chip';
+import { markHint, SYSTEM_FLAG_HINT } from '../../shared/mark-words';
+import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
+import { CompanyCard } from '../../shared/company-card/company-card';
+import { FactGrid } from '../../shared/fact-grid/fact-grid';
+import { PlaceName } from '../../shared/place/place';
+import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
+import { RedFlag } from '../../shared/red-flag/red-flag';
+import { Score, scoreBreakdown } from '../../shared/score/score';
+import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
+import { shortDay, vacancyFacts } from '../review-view';
+
+/** The list a previewed row belongs to. */
+export interface PreviewList {
+  readonly key: string;
+  readonly name: string;
+  readonly rule: string;
+}
+
+/**
+ * What the pane offers for its row: `open` to decide it, `decided` for a row decided in this visit (`undo` when the
+ * decision can be taken back), `rejected` for a row of the list of rejected vacancies.
+ */
+export type PreviewState =
+  | { readonly kind: 'open' }
+  | { readonly kind: 'decided'; readonly text: string; readonly undo: boolean }
+  | { readonly kind: 'rejected'; readonly rejection: Rejection };
+
+/** What the watch button of an open row does; `null` when the row has none. */
+export type WatchAction = 'watch' | 'unwatch' | null;
+
+/**
+ * `4.1 of 5, 86 reviews on kununu`; `null` without a rating, when the brief itself says the reviews were not checked.
+ */
+export function reviewsText(company: Company | null): string | null {
+  const rating = company?.rating;
+  if (!rating) return null;
+  const reviews = rating.reviews === null ? '' : `, ${rating.reviews} reviews`;
+  return `${rating.value} of 5${reviews} on ${rating.source}`;
+}
+
+/**
+ * The selected vacancy of a Review list: actions, facts, why it is in its band (score and its parts), company and text. `compact` is the
+ * short version inside an expanded row: actions, facts and why, without the head, company and text. The menu of
+ * similar postings is projected into the head (`[similar]`), and above the actions when compact.
+ */
+@Component({
+  selector: 'app-vacancy-preview',
+  imports: [
+    CompanyAvatar,
+    FactGrid,
+    Chip,
+    RedFlag,
+    CompanyCard,
+    VacancyText,
+    ReasonPicker,
+    Score,
+    PlaceName,
+    Pill,
+  ],
+  template: `
+    <div class="top" [class.compact]="compact()">
+      @if (!compact()) {
+        <div class="pane-head">
+          <app-company-avatar [name]="row().company" [size]="48" [logo]="logo()" />
+          <div>
+            <h3>{{ row().role }}</h3>
+            <p>{{ companyName() }}<app-place [location]="row()" lead=", " /></p>
+            @if (companyWatched()) {
+              <app-pill class="watch-badge" text="Company watched" tone="neutral" />
+            }
+          </div>
+        </div>
+      }
+      <ng-content select="[similar]" />
+    </div>
+    @if (rejecting()) {
+      <app-reason-picker
+        [reasons]="reasons()"
+        (chosen)="reason.emit($event)"
+        (cancelled)="cancelled.emit()"
+      />
+    } @else {
+      @switch (state().kind) {
+        @case ('decided') {
+          <p class="decided">{{ decidedText() }}</p>
+          <div class="actions">
+            @if (undoable()) {
+              <button type="button" class="btn primary" (click)="back.emit()">
+                Undo <kbd>u</kbd>
+              </button>
+            }
+            <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+          </div>
+        }
+        @case ('rejected') {
+          <p class="decided">{{ rejectedText() }}</p>
+          <div class="actions">
+            @if (!prepared()) {
+              <button type="button" class="btn primary" (click)="back.emit()">
+                Back to Review <kbd>u</kbd>
+              </button>
+            }
+            <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+          </div>
+        }
+        @default {
+          <div class="actions">
+            <button type="button" class="btn primary" (click)="shortlist.emit()">
+              Shortlist <kbd>s</kbd>
+            </button>
+            <button type="button" class="btn" (click)="reject.emit()">Reject <kbd>x</kbd></button>
+            @switch (watchAction()) {
+              @case ('watch') {
+                <button type="button" class="btn" (click)="watch.emit()">Watch <kbd>w</kbd></button>
+              }
+              @case ('unwatch') {
+                <button type="button" class="btn" (click)="unwatch.emit()">
+                  Unwatch <kbd>w</kbd>
+                </button>
+              }
+            }
+            <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+          </div>
+        }
+      }
+    }
+
+    <ng-template #placeFact>
+      <app-place
+        [location]="row()"
+        mode="fact"
+        [link]="placeLink()"
+        (opened)="openPlace.emit($event)"
+      />
+    </ng-template>
+    <section>
+      <app-fact-grid [facts]="facts()" />
+    </section>
+
+    <section>
+      <h4>
+        Why {{ list().name }}<small>{{ list().rule }}</small>
+      </h4>
+      @if (row().score !== null && row().group) {
+        <p class="breakdown">
+          <app-score [score]="row().score!" [band]="row().group!" />
+          <span>{{ breakdown() }}</span>
+        </p>
+      }
+      @if (row().plus.length + row().minus.length > 0) {
+        <div class="chips">
+          @for (rule of row().plus; track rule.n) {
+            <app-chip kind="plus" [text]="rule.text" />
+          }
+          @for (rule of row().minus; track rule.n) {
+            <app-chip
+              kind="minus"
+              [text]="rule.text"
+              [action]="quoted().has(rule.n) ? 'Show in the text' : null"
+              (pressed)="text()?.reveal(rule.n)"
+            />
+          }
+        </div>
+      }
+      @if (flags().length > 0) {
+        <div class="chips">
+          @for (flag of flags(); track $index) {
+            <app-chip [kind]="flag.kind" [text]="flag.text" [hint]="flag.hint" />
+          }
+        </div>
+      }
+      @if (row().summary; as summary) {
+        <p class="summary">{{ summary }}</p>
+      }
+      @for (flag of row().redFlags; track $index) {
+        <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
+      }
+    </section>
+
+    @if (!compact()) {
+      <section>
+        <h4>Company<small>brief from the rating step</small></h4>
+        <app-company-card
+          [brief]="company()?.shortBrief?.text ?? null"
+          [reviews]="reviews()"
+          [interviewStyle]="interview()"
+        />
+      </section>
+      <section>
+        <h4>Vacancy text</h4>
+        @if (detail(); as vacancy) {
+          <app-vacancy-text
+            [text]="vacancy.text"
+            [minuses]="minuses()"
+            [translation]="vacancy.translation"
+          />
+        } @else {
+          <p class="note" role="status">Loading…</p>
+        }
+      </section>
+    }
+  `,
+  styles: `
+    :host {
+      display: block;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .top > .pane-head {
+      flex: 1;
+      min-width: 0;
+    }
+    .pane-head {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr);
+      column-gap: 14px;
+      align-items: center;
+    }
+    h3 {
+      margin: 0;
+      font-size: var(--t-title);
+      font-weight: 500;
+      line-height: 1.25;
+    }
+    .pane-head p {
+      margin: 0;
+      color: var(--muted);
+    }
+    .watch-badge {
+      margin-top: 6px;
+    }
+    .decided {
+      margin: 18px 0 0;
+      padding: 10px 12px;
+      border-radius: var(--r-m);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: var(--t-body);
+    }
+    :host(.compact) .decided {
+      margin-top: 4px;
+    }
+    .decided + .actions {
+      margin-top: 12px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    :host(.compact) .actions {
+      margin-top: 4px;
+    }
+    section {
+      margin-top: 32px;
+      max-width: 720px;
+    }
+    :host(.compact) section {
+      margin-top: 14px;
+    }
+    h4 {
+      margin: 0 0 8px;
+      font-size: var(--t-head);
+      font-weight: 500;
+    }
+    h4 small {
+      margin-left: 6px;
+      color: var(--faint);
+      font-size: var(--t-meta);
+      font-weight: 400;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chips + .chips {
+      margin-top: 8px;
+    }
+    .breakdown {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: var(--t-body);
+      font-variant-numeric: tabular-nums;
+    }
+    .summary {
+      margin: 10px 0 0;
+      max-width: 68ch;
+    }
+    app-red-flag {
+      display: block;
+      margin-top: 12px;
+    }
+    .note {
+      margin: 0;
+      color: var(--muted);
+      font-size: var(--t-body);
+    }
+  `,
+  host: { '[class.compact]': 'compact()' },
+})
+export class VacancyPreview {
+  readonly row = input.required<ReviewRow>();
+  /** The company's logo; `null` for the initials. */
+  readonly logo = input<string | null>(null);
+  readonly list = input.required<PreviewList>();
+  /** The vacancy with its text; `null` while it is read. */
+  readonly detail = input<VacancyDetail | null>(null);
+  /** The company with its brief; `null` while it is read or for a hidden employer. */
+  readonly company = input<Company | null>(null);
+  readonly reasons = input.required<readonly RejectReason[]>();
+  /** The reason picker replaces the actions. */
+  readonly rejecting = input(false);
+  readonly state = input<PreviewState>({ kind: 'open' });
+  /** The watch button of an open row. */
+  readonly watchAction = input<WatchAction>(null);
+  readonly compact = input(false);
+  /** Source names by id. */
+  readonly sourceNames = input<Readonly<Record<string, string>>>({});
+  /** The address of a place in Settings → Places; the Location fact names its places as text without it. */
+  readonly placeLink = input<((placeId: string) => string) | null>(null);
+
+  readonly shortlist = output();
+  readonly reject = output();
+  readonly watch = output();
+  readonly unwatch = output();
+  readonly open = output();
+  /** The key of the chosen reason. */
+  readonly reason = output<string>();
+  readonly cancelled = output();
+  /** Takes the decision of this visit back, or sends a rejected vacancy back to Review. */
+  readonly back = output();
+  /** A place of the Location fact was clicked: the page opens it in Settings → Places. */
+  readonly openPlace = output<string>();
+
+  /** The badge of a vacancy on the watch list whose company is watched too; none on a vacancy of a band. */
+  protected readonly companyName = computed(() => this.row().company ?? 'Hidden employer');
+  protected readonly companyWatched = computed(
+    () => this.row().watched && this.row().companyWatched,
+  );
+  protected readonly decidedText = computed(() => {
+    const state = this.state();
+    return state.kind === 'decided' ? state.text : '';
+  });
+  protected readonly undoable = computed(() => {
+    const state = this.state();
+    return state.kind === 'decided' && state.undo;
+  });
+  protected readonly prepared = computed(() => {
+    const state = this.state();
+    return state.kind === 'rejected' && state.rejection.prepared;
+  });
+  protected readonly rejectedText = computed(() => {
+    const state = this.state();
+    if (state.kind !== 'rejected') return '';
+    const said = `Rejected: ${state.rejection.label.toLowerCase()}, ${shortDay(state.rejection.at)}.`;
+    return state.rejection.prepared
+      ? `${said} The application was prepared before, so it does not go back to Review.`
+      : `${said} Back to Review puts it into its list again and forgets the reason.`;
+  });
+  protected readonly text = viewChild(VacancyText);
+
+  /** The quotes of the row's minuses, with the texts of their rules; none in the compact version. */
+  protected readonly minuses = computed((): MinusMark[] => {
+    const detail = this.detail();
+    if (this.compact() || detail?.id !== this.row().id) return [];
+    return minusMarks(detail.rating?.minusQuotes ?? [], this.row().minus);
+  });
+  protected readonly quoted = computed(() => new Set(this.minuses().map((mark) => mark.n)));
+  /** The agent's marks (a hard rule's label, or its own words for `other`), then the server's flags. */
+  protected readonly flags = computed(() => this.row().flags.map(flagChip));
+
+  private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
+  protected readonly facts = computed(() =>
+    vacancyFacts(this.row(), (id) => this.sourceNames()[id] ?? id, this.placeFact()),
+  );
+  protected readonly reviews = computed(() => reviewsText(this.company()));
+  protected readonly breakdown = computed(() => {
+    const row = this.row();
+    return row.raw === null || row.score === null
+      ? ''
+      : scoreBreakdown(row.plus, row.minus, row.raw, row.score);
+  });
+  protected readonly interview = computed(() => {
+    const style = this.company()?.interviewStyle;
+    return style && style !== 'unknown' ? style : null;
+  });
+}
+
+/** A mark as `? <rule>` explained by the rule's `unclear` text, a server flag as a grey note. */
+function flagChip(flag: FlagText): ChipText {
+  if (flag.system) return { kind: 'system', text: flag.label, hint: SYSTEM_FLAG_HINT };
+  return { kind: 'mark', text: flag.label, hint: markHint(flag.key, flag.unclear) };
+}

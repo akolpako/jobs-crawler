@@ -1,0 +1,104 @@
+.page {
+  max-width: 760px;
+  padding-bottom: 32px;
+}
+.load-error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.sec {
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow: hidden;
+  background: var(--panel);
+}
+.sec-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.sec-head h3 {
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 14px;
+}
+.line + .line {
+  border-top: 1px solid var(--line);
+}
+.line h4 {
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.line p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t-body);
+  line-height: 1.5;
+}
+.file {
+  color: var(--faint);
+  font: var(--t-meta) / 1.5 var(--font-num);
+}
+a.btn {
+  color: inherit;
+  text-decoration: none;
+}
+.body {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.body > p {
+  margin: 0;
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.pick input:focus-visible + .btn {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.chosen {
+  color: var(--muted);
+  font-size: var(--t-body);
+  overflow-wrap: anywhere;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  cursor: pointer;
+}
+app-import-preview {
+  display: block;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 599px) {
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .line .btn {
+    justify-self: start;
+  }
+}

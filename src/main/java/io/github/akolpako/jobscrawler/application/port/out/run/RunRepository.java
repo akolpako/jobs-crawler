@@ -1,0 +1,87 @@
+package io.github.akolpako.jobscrawler.application.port.out.run;
+
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Journal of pipeline runs. At most one run of a stage and source is running at a time. Every write raises the
+ * version; a write of an older version is refused.
+ */
+public interface RunRepository {
+
+    /**
+     * Stores a new run and assigns its id.
+     *
+     * @return the stored run with its id and first version
+     * @throws IllegalArgumentException when the run already has an id
+     * @throws DuplicateRunException    when the run is running and a running run of its stage and source is stored
+     */
+    Run insert(Run run);
+
+    /**
+     * Replaces a stored run.
+     *
+     * @return the run as stored, with its new version
+     * @throws IllegalArgumentException  when the run has no id or no version
+     * @throws ConcurrentUpdateException when the stored run has another version or is gone
+     */
+    Run update(Run run);
+
+    Optional<Run> findById(String id);
+
+    /** Ordered by start, oldest first. */
+    List<Run> findByStatus(RunStatus status);
+
+    /** The run of the stage that started last, of any source and in any status. */
+    Optional<Run> findLatest(RunStage stage);
+
+    /** Every run, latest start first. */
+    ResultPage<Run> findRecent(Paging paging);
+
+    /**
+     * The latest collect run of the source that sent requests to it, in any status and dry runs included: every
+     * collect run of the source except those marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED}.
+     */
+    Optional<Run> findLastAttempt(String source);
+
+    /**
+     * The latest collect runs of the source that sent it requests, latest start first, at most {@code limit}: not
+     * marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED}, in any status and dry runs included, with
+     * {@code counters.requests} above zero or marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED}.
+     */
+    List<Run> findRecentAttempts(String source, int limit);
+
+    /**
+     * The latest collect runs of the source that read their search results to the end, latest start first, at most
+     * {@code limit}: not a dry run, ended {@code ok} and not marked
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED},
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BUDGET},
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED} or
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#EMPTY}.
+     */
+    List<Run> findRecentSearched(String source, int limit);
+
+    /**
+     * The latest collect run of any source that collected: not a dry run, ended {@code ok} and sent requests (not
+     * marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED}).
+     */
+    Optional<Run> findLatestCollected();
+
+    /** The run of the stage that started last among those the agent submitted to; for evaluation stages. */
+    Optional<Run> findLatestSubmitted(RunStage stage);
+
+    /** The runs of one stage, latest start first. */
+    ResultPage<Run> findRecent(RunStage stage, Paging paging);
+
+    /**
+     * Collect runs by launch, latest launch first; {@code total} counts launches. The runs of a launch share its
+     * {@link Run#launchId()} and are ordered by source; a run stored before launches existed is a launch of its own.
+     */
+    ResultPage<List<Run>> findLaunches(Paging paging);
+}

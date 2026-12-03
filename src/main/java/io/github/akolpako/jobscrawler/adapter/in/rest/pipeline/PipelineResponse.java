@@ -1,0 +1,95 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.config.SourceBadgeBody;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The five stages for the strip and the Digest, in pipeline order, and the list
+ * of what needs the user's attention. Every stage has the common fields {@code key}, {@code running},
+ * {@code problem}, {@code waitingForUser} and {@code waitingForAgent} ({@code null} at a stage the agent has no part
+ * in), then its own numbers. {@code openVacancies} counts the vacancies still on their way to an application.
+ */
+public record PipelineResponse(
+        CollectStageBody collect,
+        EvaluateStageBody evaluate,
+        ReviewStageBody review,
+        PrepareStageBody prepare,
+        AppliedStageBody applied,
+        List<AttentionBody> attention,
+        int openVacancies) {
+
+    public static PipelineResponse from(Pipeline pipeline) {
+        Pipeline.Collect collect = pipeline.collect();
+        Pipeline.Evaluate evaluate = pipeline.evaluate();
+        Pipeline.ReviewStage review = pipeline.review();
+        Pipeline.Prepare prepare = pipeline.prepare();
+        Pipeline.Applied applied = pipeline.applied();
+        return new PipelineResponse(
+                new CollectStageBody(
+                        collect.key(),
+                        collect.running(),
+                        collect.problem(),
+                        collect.waitingForUser(),
+                        collect.waitingForAgent(),
+                        collect.sources().stream()
+                                .map(source -> new CollectingSourceBody(source.source(), badge(source.badge())))
+                                .toList(),
+                        collect.waitingForText(),
+                        collect.lastRunAt(),
+                        collect.titleRejected(),
+                        collect.companyBlocked(),
+                        collect.merged()),
+                new EvaluateStageBody(
+                        evaluate.key(),
+                        evaluate.running(),
+                        evaluate.problem(),
+                        evaluate.waitingForUser(),
+                        evaluate.waitingForAgent(),
+                        evaluate.waitingForFilter(),
+                        evaluate.waitingForRating(),
+                        evaluate.leased(),
+                        evaluate.lastSubmittedAt(),
+                        evaluate.filtered(),
+                        evaluate.filteredByCriterion(),
+                        evaluate.rated(),
+                        evaluate.ratedByGroup()),
+                new ReviewStageBody(
+                        review.key(),
+                        review.running(),
+                        review.problem(),
+                        review.waitingForUser(),
+                        review.waitingForAgent(),
+                        review.byGroup(),
+                        review.watched(),
+                        review.rejected(),
+                        review.closed(),
+                        review.duplicates()),
+                new PrepareStageBody(
+                        prepare.key(),
+                        prepare.running(),
+                        prepare.problem(),
+                        prepare.waitingForUser(),
+                        prepare.waitingForAgent(),
+                        prepare.notStarted(),
+                        prepare.inWork(),
+                        prepare.ready(),
+                        prepare.closed()),
+                new AppliedStageBody(
+                        applied.key(),
+                        applied.running(),
+                        applied.problem(),
+                        applied.waitingForUser(),
+                        applied.waitingForAgent(),
+                        applied.total(),
+                        applied.thisMonth()),
+                pipeline.attention().stream().map(AttentionBody::from).toList(),
+                pipeline.openVacancies());
+    }
+
+    private static @Nullable SourceBadgeBody badge(@Nullable SourceBadge badge) {
+        return badge == null ? null : new SourceBadgeBody(badge.name(), badge.letter(), badge.color());
+    }
+}

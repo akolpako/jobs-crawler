@@ -1,0 +1,266 @@
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { DuplicatePair, DuplicateVacancy, JournalVerdict } from '../api/duplicate';
+import { JobsApi } from '../api/jobs-api';
+import { problemMessage } from '../api/problem';
+import { CompareHost } from '../duplicates/compare-host';
+import {
+  decidedBy,
+  decisionDay,
+  decisionSentence,
+  decisionTime,
+  percent,
+  verdictPill,
+} from '../duplicates/duplicate-words';
+import { PAIR_DONE, PairAction, pairActions, pairRequest, pairTie } from '../duplicates/pair-tie';
+import { siteMarks } from '../duplicates/similar';
+import { siteOf } from '../duplicates/similar-items';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { shortDay } from '../review/review-view';
+import { injectCompareRoute } from '../routing/compare-route';
+import { SiteMarks } from '../shared/compare/compare';
+import { EmptyState } from '../shared/empty-state/empty-state';
+import { Pager } from '../shared/pager/pager';
+import { Sheet } from '../shared/sheet/sheet';
+import { statusPill } from '../shared/status-words';
+import { Timeline, TimelineEvent } from '../shared/timeline/timeline';
+import { Segment, Toolbar } from '../shared/toolbar/toolbar';
+import { DuplicateList, DuplicateRow } from './duplicate-list/duplicate-list';
+import { PostingBox, PostingView } from './posting-box/posting-box';
+
+type SegmentId =
+  'all' | 'merged' | 'doubtful' | 'parallel' | 'reposted' | 'not_duplicate' | 'split';
+
+const SEGMENTS: readonly { readonly id: SegmentId; readonly label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'merged', label: 'Merged' },
+  { id: 'doubtful', label: 'Possible' },
+  { id: 'parallel', label: 'Parallel' },
+  { id: 'reposted', label: 'Reposted' },
+  { id: 'not_duplicate', label: 'Not a duplicate' },
+  { id: 'split', label: 'Split' },
+];
+
+/** Every verdict but `none`: the checks that found no duplicate are shown only on demand. */
+const FOUND: readonly JournalVerdict[] = [
+  'merged',
+  'merged_hidden',
+  'parallel',
+  'reposted',
+  'doubtful',
+  'not_duplicate',
+  'split',
+];
+
+/** The verdicts of the latest decision a segment lists. */
+export function segmentVerdicts(segment: SegmentId, withNone: boolean): JournalVerdict[] {
+  if (segment === 'all') return withNone ? [] : [...FOUND];
+  return segment === 'merged' ? ['merged', 'merged_hidden'] : [segment];
+}
+
+/** A pair as a row of the list. */
+export function duplicateRow(pair: DuplicatePair, sites: SiteMarks): DuplicateRow {
+  const [first, second] = ordered(pair);
+  const signals = pair.checked?.signals ?? pair.decision.signals;
+  const placeOf = (vacancy: DuplicateVacancy | null) =>
+    vacancy?.places.map((place) => place.id).join() || (vacancy?.city ?? '');
+  const pill = verdictPill(pair.decision.verdict);
+  const you = pair.decision.by === 'system' ? '' : 'you, ';
+  return {
+    key: pair.decision.pairKey,
+    sites: [siteOf(sites, first?.sources[0]?.source), siteOf(sites, second?.sources[0]?.source)],
+    role: first?.role ?? 'A vacancy no longer stored',
+    otherRole: second && second.role !== first?.role ? second.role : null,
+    company: first?.company ?? second?.company ?? 'Hidden employer',
+    location: first ?? { city: null, places: [], remoteSpelling: null },
+    otherLocation: second && placeOf(second) !== placeOf(first) ? second : null,
+    verdict: pill.text,
+    tone: pill.tone,
+    numbers: signals ? `${percent(signals.containment)} contained` : 'decided by you',
+    when: `${you}${decisionDay(pair.decision.at)}`,
+  };
+}
+
+/** The two vacancies of a pair, the earlier found first; a vacancy no longer stored last. */
+function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacancy | null] {
+  const { vacancy, other } = pair;
+  if (vacancy === null || other === null) return [vacancy ?? other, null];
+  return vacancy.discoveredAt <= other.discoveredAt ? [vacancy, other] : [other, vacancy];
+}
+
+/**
+ * Collect → Duplicates: the last decision on every pair of the journal, filtered by its verdict only; the checks
+ * that found no duplicate are hidden unless asked for. The pane shows the two postings, the earlier first, what the
+ * user can do with them and every decision on the pair in words, newest first. The pair is in the query
+ * (`?pair=`), Compare's other vacancy too (`?compare=`).
+ */
+@Component({
+  selector: 'app-duplicates-page',
+  imports: [Sheet, Toolbar, DuplicateList, Pager, EmptyState, PostingBox, Timeline, CompareHost],
+  templateUrl: './duplicates-page.html',
+  styleUrls: ['../evaluate/evaluate.css', './duplicates-page.css'],
+})
+export class DuplicatesPage {
+  private readonly api = inject(JobsApi);
+  private readonly router = inject(Router);
+  private readonly pipeline = inject(PipelineStore);
+  private readonly compareRoute = injectCompareRoute();
+
+  /** The pair key from the query; the first row when absent or not on this page. */
+  readonly pair = input<string>();
+  /** The other vacancy of Compare from the query. */
+  readonly compare = input<string>();
+
+  protected readonly segment = signal<SegmentId>('all');
+  protected readonly withNone = signal(false);
+  protected readonly page = linkedSignal({
+    source: () => [this.segment(), this.withNone()],
+    computation: () => 0,
+  });
+  protected readonly pairs = this.api.duplicates(() => ({
+    verdicts: segmentVerdicts(this.segment(), this.withNone()),
+    page: this.page(),
+  }));
+  private readonly sources = this.api.sources();
+  private readonly sites = computed(() => siteMarks(this.sources.value()));
+
+  private readonly items = computed(() => (this.pairs.hasValue() ? this.pairs.value().items : []));
+  protected readonly rows = computed(() =>
+    this.items().map((pair) => duplicateRow(pair, this.sites())),
+  );
+  protected readonly selected = computed(() => {
+    const items = this.items();
+    return items.find((pair) => pair.decision.pairKey === this.pair()) ?? items[0] ?? null;
+  });
+  protected readonly current = computed(() => this.selected()?.decision.pairKey ?? null);
+
+  /** Counts only on the segment shown: the server counts the pages of one filter. */
+  protected readonly segments = computed<Segment[]>(() =>
+    SEGMENTS.map((segment) => ({
+      ...segment,
+      count:
+        segment.id === this.segment() && this.pairs.hasValue() ? this.pairs.value().total : null,
+    })),
+  );
+
+  private readonly group = this.api.related(() => this.selected()?.vacancy?.id ?? null);
+  private readonly log = this.api.duplicateDecisions(() => {
+    const pair = this.selected();
+    return pair ? { vacancyId: pair.decision.vacancyId, otherId: pair.decision.otherId } : null;
+  });
+  /** The entries as read; none while they load or failed to load. */
+  private readonly logEntries = computed(() => (this.log.hasValue() ? this.log.value() : []));
+
+  protected readonly busy = signal(false);
+  protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  private readonly tie = computed(() => {
+    const pair = this.selected();
+    if (!pair?.vacancy || !pair.other) return null;
+    const group = this.group.hasValue() ? this.group.value() : null;
+    if (group?.id === pair.vacancy.id) return pairTie(pair.vacancy, pair.other, group.members);
+    // Until the group answers, the tie is not known: a merged pair would offer Merge.
+    return this.group.error() ? pairTie(pair.vacancy, pair.other, []) : null;
+  });
+  protected readonly actions = computed<PairAction[]>(() => {
+    const tie = this.tie();
+    return tie ? pairActions(tie) : [];
+  });
+
+  protected readonly heading = computed(() => {
+    const pair = this.selected();
+    if (!pair) return null;
+    const who = pair.decision.by === 'system' ? 'the system' : 'you';
+    return {
+      verdict: verdictPill(pair.decision.verdict).text,
+      line: `Last decided by ${who}, ${decisionTime(pair.decision.at)}.`,
+    };
+  });
+
+  protected readonly postings = computed<PostingView[]>(() => {
+    const pair = this.selected();
+    if (!pair) return [];
+    const [first, second] = ordered(pair);
+    const merged = pair.decision.verdict === 'merged' || pair.decision.verdict === 'merged_hidden';
+    return [
+      first && this.posting(first, 'earlier'),
+      second && this.posting(second, merged ? 'merged into the earlier' : 'later'),
+    ].filter((posting): posting is PostingView => posting !== null);
+  });
+
+  protected readonly events = computed<TimelineEvent[]>(() =>
+    this.logEntries().map((decision) => ({
+      date: decision.at,
+      status: `${decidedBy(decision)}: ${verdictPill(decision.verdict).text.toLowerCase()}`,
+      text: decisionSentence(decision),
+    })),
+  );
+
+  protected readonly loadError = computed(() => {
+    const error = this.pairs.error();
+    return error ? problemMessage(error) : null;
+  });
+
+  protected chooseSegment(id: string): void {
+    this.segment.set(id as SegmentId);
+  }
+
+  protected pick(key: string): void {
+    this.message.set(null);
+    void this.router.navigate([], { queryParams: { pair: key }, queryParamsHandling: 'merge' });
+  }
+
+  protected openVacancy(id: string): void {
+    void this.router.navigate(['/vacancy', id]);
+  }
+
+  protected openCompare(): void {
+    const pair = this.selected();
+    if (pair?.vacancy && pair.other) this.compareRoute.open(pair.other.id);
+  }
+
+  protected closeCompare(): void {
+    if (this.compare()) this.compareRoute.close();
+  }
+
+  /** After Compare changed the pair: the list and the pane read again. */
+  protected reloadAll(): void {
+    this.pairs.reload();
+    this.group.reload();
+    this.log.reload();
+  }
+
+  protected act(action: PairAction): void {
+    const tie = this.tie();
+    const request = tie ? pairRequest(this.api, tie, action) : null;
+    if (!request) return;
+    this.busy.set(true);
+    this.message.set(null);
+    request
+      .then(
+        () => {
+          this.message.set({ kind: 'ok', text: PAIR_DONE[action] });
+          this.pipeline.reload();
+          this.reloadAll();
+        },
+        (error: unknown) => this.message.set({ kind: 'error', text: problemMessage(error) }),
+      )
+      .finally(() => this.busy.set(false));
+  }
+
+  private posting(vacancy: DuplicateVacancy, label: string): PostingView {
+    const status = statusPill(vacancy.status);
+    return {
+      id: vacancy.id,
+      site: siteOf(this.sites(), vacancy.sources[0]?.source),
+      date: shortDay(vacancy.postedAt ?? vacancy.discoveredAt.slice(0, 10)),
+      label,
+      role: vacancy.role,
+      company: vacancy.company ?? 'Hidden employer',
+      location: vacancy,
+      status: status.text,
+      tone: status.tone,
+      href: `/vacancy/${encodeURIComponent(vacancy.id)}`,
+    };
+  }
+}

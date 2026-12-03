@@ -1,0 +1,583 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+} from '@angular/core';
+import { JobsApi } from '../api/jobs-api';
+import { blockedWords } from '../collect/cooldown-words';
+import { SourceConfig } from '../api/source';
+import { problemMessage } from '../api/problem';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
+import { PlaceQuery } from '../api/place';
+import { EditLine, EditLineTools } from '../shared/edit-line/edit-line';
+import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
+import { placeOptions } from '../shared/place-dialog/place-options';
+import { Usage } from '../shared/usage/usage';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { Question } from '../shared/confirm/question';
+import { ItemState, newId, totalOf } from './criteria-draft';
+import { CardMessage, SourceCard } from './source-card/source-card';
+import {
+  changesOf,
+  isDirty,
+  LimitKey,
+  limitChanged,
+  LIMITS,
+  LocationItem,
+  locationState,
+  moveLocation,
+  newLocation,
+  reachOf,
+  reachWords,
+  SourceDraft,
+  toDraft,
+  toEdit,
+  WordItem,
+  WordList,
+  wordState,
+} from './sources-draft';
+
+const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The keyword open in its fields or the limit, and its value when it opened, for `Esc`. */
+type Editing =
+  | {
+      readonly source: string;
+      readonly list: 'keywords';
+      readonly id: number;
+      readonly before: string;
+      readonly isNew: boolean;
+    }
+  | {
+      readonly source: string;
+      readonly list: 'limits';
+      readonly key: LimitKey;
+      readonly before: number;
+    };
+
+/** The place dialog of a location: a new one, or one to change. */
+interface LocationDialog {
+  readonly source: string;
+  readonly item: LocationItem | null;
+  readonly title: string;
+}
+
+/** How a location reads: the name of its place, or its text when it has none the page knows. */
+export interface LocationLine {
+  readonly name: string;
+  /** "The site gets “Zurich”" when the site gets another text than the name; `null` otherwise. */
+  readonly hint: string | null;
+  readonly linked: boolean;
+  readonly tools: EditLineTools;
+}
+
+const NOTHING: PlaceChoice = { placeIds: [], remote: false };
+const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
+
+/**
+ * The sources: a card per source with its switch, keywords, locations and limits in read mode. A keyword is edited in
+ * place by its pencil; a location is chosen as a place in the place dialog, which can also store a place the server
+ * knows. Each source saves on its own with its version; a 409 reads the source again and says so. A source without
+ * an adapter is read only.
+ */
+@Component({
+  selector: 'app-sources-page',
+  imports: [SourceCard, EditLine, Usage, PlaceDialog],
+  templateUrl: './sources-page.html',
+  styleUrl: './sources-page.css',
+})
+export class SourcesPage implements HasUnsavedChanges {
+  private readonly api = inject(JobsApi);
+  private readonly pipeline = inject(PipelineStore);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly confirmation = inject(Confirmation);
+
+  protected readonly sources = this.api.sources();
+  protected readonly limits = LIMITS;
+  protected readonly places = this.api.places();
+  private readonly entries = computed(() =>
+    this.places.hasValue() ? this.places.value().places : [],
+  );
+  private readonly placeNames = computed(
+    () => new Map(this.entries().map((entry) => [entry.place.id, entry.place.name])),
+  );
+  protected readonly options = computed(() => placeOptions(this.entries()));
+  protected readonly dialog = signal<LocationDialog | null>(null);
+  protected readonly chosen = signal<PlaceChoice>(NOTHING);
+  protected readonly query = signal<PlaceQuery>(NO_QUERY);
+  protected readonly found = this.api.searchPlaces(() => this.query());
+  protected readonly foundValue = computed(() =>
+    this.found.hasValue() ? this.found.value() : null,
+  );
+  protected readonly dialogBusy = signal(false);
+  protected readonly dialogError = signal<string | null>(null);
+
+  protected readonly loadError = computed(() => {
+    const error = this.sources.error() ?? this.places.error();
+    return error ? problemMessage(error) : null;
+  });
+
+  /**
+   * A draft per source; a source read again with a new version starts a new draft. One with the same version keeps
+   * its edits and takes the new saved state, which a reset of the limits changes without a new version.
+   */
+  protected readonly drafts = linkedSignal<readonly SourceConfig[], readonly SourceDraft[]>({
+    source: () => (this.sources.hasValue() ? this.sources.value() : []),
+    computation: (sources, previous) =>
+      sources.map((source) => {
+        const kept = previous?.value.find((draft) => draft.id === source.id);
+        return kept && kept.saved.version === source.version
+          ? { ...kept, saved: source }
+          : toDraft(source);
+      }),
+  });
+  protected readonly editing = signal<Editing | null>(null);
+  /** The sources whose limits are open from their one line into the list. */
+  protected readonly openLimits = signal<ReadonlySet<string>>(new Set());
+  readonly unsavedChanges = unsavedChanges(() =>
+    this.drafts().reduce((total, draft) => total + totalOf(changesOf(draft)), 0),
+  );
+  protected readonly saving = signal<string | null>(null);
+  protected readonly resetting = signal<string | null>(null);
+  protected readonly messages = signal<Readonly<Record<string, CardMessage>>>({});
+
+  protected name(draft: SourceDraft): string {
+    return draft.saved.badge?.name ?? draft.id;
+  }
+
+  protected dirty(draft: SourceDraft): boolean {
+    return isDirty(draft);
+  }
+
+  protected wordState(item: WordItem): ItemState {
+    return wordState(item);
+  }
+
+  protected locationState(item: LocationItem): ItemState {
+    return locationState(item);
+  }
+
+  protected wordTools(item: WordItem): EditLineTools {
+    return { change: `Change keyword ${item.value}`, remove: `Remove keyword ${item.value}` };
+  }
+
+  /** A location linked to a place the page knows reads as the place; any other as its text, "not linked". */
+  protected locationLine(item: LocationItem): LocationLine {
+    const place = item.placeId === null ? undefined : this.placeNames().get(item.placeId);
+    const name = place ?? item.query ?? '';
+    return {
+      name,
+      hint: place && item.query && item.query !== place ? `The site gets “${item.query}”` : null,
+      linked: place !== undefined,
+      tools: { change: `Change location ${name}`, remove: `Remove location ${name}` },
+    };
+  }
+
+  protected limitState(draft: SourceDraft, key: LimitKey): ItemState {
+    return limitChanged(draft, key) ? 'changed' : '';
+  }
+
+  protected reachLine(draft: SourceDraft) {
+    const reach = reachOf(draft);
+    return { words: reachWords(reach), pages: reach.pages };
+  }
+
+  protected nextRun(draft: SourceDraft): string {
+    const at = draft.saved.nextRunAt;
+    return at ? AT.format(new Date(at)) : 'now';
+  }
+
+  protected limitsReset(draft: SourceDraft): string | null {
+    const at = draft.saved.limitsResetAt;
+    return at ? AT.format(new Date(at)) : null;
+  }
+
+  protected blocked(draft: SourceDraft): string | null {
+    return blockedWords(draft.saved);
+  }
+
+  protected isEditingWord(source: string, item: WordItem): boolean {
+    const editing = this.editing();
+    return (
+      editing !== null &&
+      editing.source === source &&
+      editing.list === 'keywords' &&
+      editing.id === item.id
+    );
+  }
+
+  protected isEditingLimit(source: string, key: LimitKey): boolean {
+    const editing = this.editing();
+    return (
+      editing !== null &&
+      editing.source === source &&
+      editing.list === 'limits' &&
+      editing.key === key
+    );
+  }
+
+  /** The value of the open item when it opened: the input starts from it and does not follow the typing. */
+  protected before(): string | number {
+    return this.editing()?.before ?? '';
+  }
+
+  private draftOf(id: string): SourceDraft | undefined {
+    return this.drafts().find((draft) => draft.id === id);
+  }
+
+  private change(id: string, change: (draft: SourceDraft) => SourceDraft): void {
+    this.drafts.update((drafts) =>
+      drafts.map((draft) => (draft.id === id ? change(draft) : draft)),
+    );
+    this.messages.update(({ [id]: _, ...rest }) => rest);
+  }
+
+  private changeWords(
+    id: string,
+    change: (items: readonly WordItem[]) => readonly WordItem[],
+  ): void {
+    this.change(id, (draft) => ({ ...draft, keywords: change(draft.keywords) }));
+  }
+
+  private changeLocations(
+    id: string,
+    change: (items: readonly LocationItem[]) => readonly LocationItem[],
+  ): void {
+    this.change(id, (draft) => ({ ...draft, locations: change(draft.locations) }));
+  }
+
+  protected open(source: string, item: WordItem): void {
+    if (this.isEditingWord(source, item)) return;
+    this.closeCurrent(false);
+    this.editing.set({
+      source,
+      list: 'keywords',
+      id: item.id,
+      before: item.value,
+      isNew: item.orig === null,
+    });
+  }
+
+  protected openLimit(source: string, key: LimitKey): void {
+    if (this.isEditingLimit(source, key)) return;
+    const draft = this.draftOf(source);
+    if (!draft) return;
+    this.closeCurrent(false);
+    this.editing.set({ source, list: 'limits', key, before: draft.limits[key] });
+  }
+
+  protected add(source: string): void {
+    this.closeCurrent(false);
+    const item: WordItem = { id: newId(), value: '', orig: null, removed: false };
+    this.changeWords(source, (items) => [...items, item]);
+    this.editing.set({ source, list: 'keywords', id: item.id, before: '', isNew: true });
+  }
+
+  protected close(focusBack: boolean): void {
+    this.closeCurrent(focusBack);
+  }
+
+  /** Closes the open item, keeping its change; a new word left blank is dropped. */
+  private closeCurrent(focusBack: boolean): void {
+    const editing = this.editing();
+    this.editing.set(null);
+    if (!editing || editing.list === 'limits') return;
+    const item = this.draftOf(editing.source)?.keywords.find((it) => it.id === editing.id);
+    if (item && item.orig === null && !item.value.trim()) {
+      this.drop(editing.source, 'keywords', item.id, focusBack);
+    }
+  }
+
+  /** Takes a new item out of the draft; Add of its list gets the focus when the user's action had it. */
+  private drop(source: string, list: WordList, id: number, focusBack: boolean): void {
+    if (list === 'keywords') {
+      this.changeWords(source, (items) => items.filter((item) => item.id !== id));
+    } else {
+      this.changeLocations(source, (items) => items.filter((item) => item.id !== id));
+    }
+    if (focusBack) {
+      afterNextRender(
+        () =>
+          this.host.nativeElement
+            .querySelector<HTMLButtonElement>(`[data-add="${source}:${list}"]`)
+            ?.focus(),
+        { injector: this.injector },
+      );
+    }
+  }
+
+  /** `Esc`: the item gets back its value from when it opened; a new word left blank then is dropped. */
+  protected cancel(): void {
+    const editing = this.editing();
+    if (!editing) return;
+    this.editing.set(null);
+    if (editing.list === 'limits') {
+      this.change(editing.source, (draft) => ({
+        ...draft,
+        limits: { ...draft.limits, [editing.key]: editing.before },
+      }));
+      return;
+    }
+    if (editing.isNew && !editing.before.trim()) {
+      this.drop(editing.source, 'keywords', editing.id, true);
+      return;
+    }
+    this.changeWords(editing.source, (items) =>
+      items.map((item) => (item.id === editing.id ? { ...item, value: editing.before } : item)),
+    );
+  }
+
+  /** The bin, or Remove in the fields: a saved word stays struck through until the save, a new one is gone. */
+  protected removeWord(source: string, item: WordItem): void {
+    if (this.isEditingWord(source, item)) this.editing.set(null);
+    if (item.orig === null) {
+      this.drop(source, 'keywords', item.id, true);
+      return;
+    }
+    this.changeWords(source, (items) =>
+      items.map((it) => (it.id === item.id ? { ...it, removed: true } : it)),
+    );
+  }
+
+  protected undoWord(source: string, item: WordItem): void {
+    this.changeWords(source, (items) =>
+      items.map((it) => (it.id === item.id ? { ...it, removed: false } : it)),
+    );
+  }
+
+  /** The bin of a location: a saved one stays struck through until the save, a new one is gone. */
+  protected removeLocation(source: string, item: LocationItem): void {
+    if (item.orig === null) {
+      this.drop(source, 'locations', item.id, true);
+      return;
+    }
+    this.changeLocations(source, (items) =>
+      items.map((it) => (it.id === item.id ? { ...it, removed: true } : it)),
+    );
+  }
+
+  protected undoLocation(source: string, item: LocationItem): void {
+    this.changeLocations(source, (items) =>
+      items.map((it) => (it.id === item.id ? { ...it, removed: false } : it)),
+    );
+  }
+
+  /** The pencil of a location or Add a location: the place dialog with one place to choose. */
+  protected pickLocation(source: string, item: LocationItem | null): void {
+    const draft = this.draftOf(source);
+    if (!draft) return;
+    this.closeCurrent(false);
+    const name = item ? this.locationLine(item).name : '';
+    this.chosen.set({ placeIds: item?.placeId ? [item.placeId] : [], remote: false });
+    this.query.set(NO_QUERY);
+    this.dialogError.set(null);
+    this.dialog.set({
+      source,
+      item,
+      title: item ? `Change location ${name}` : `Add a location to ${this.name(draft)}`,
+    });
+  }
+
+  /** A place chosen in the dialog: the location moves to it, or a new one stands in it. */
+  protected choose(placeId: string): void {
+    const dialog = this.dialog();
+    this.dialog.set(null);
+    if (!dialog) return;
+    const item = dialog.item;
+    if (item === null) {
+      this.changeLocations(dialog.source, (items) => [...items, newLocation(placeId)]);
+      return;
+    }
+    this.changeLocations(dialog.source, (items) =>
+      items.map((it) => (it.id === item.id ? moveLocation(it, placeId) : it)),
+    );
+  }
+
+  /** A place the server knows, stored with what stands above it, then chosen. */
+  protected async store(place: PlaceToStore): Promise<void> {
+    this.dialogBusy.set(true);
+    this.dialogError.set(null);
+    try {
+      const created = await this.api.createPlace(place.path);
+      this.places.reload();
+      this.pipeline.reload();
+      this.choose(created.id);
+    } catch (error) {
+      this.dialogError.set(problemMessage(error));
+    } finally {
+      this.dialogBusy.set(false);
+    }
+  }
+
+  /** Sets the open item from its input. */
+  protected set(event: Event): void {
+    const editing = this.editing();
+    if (!editing) return;
+    const text = (event.target as HTMLInputElement).value;
+    if (editing.list === 'limits') {
+      this.change(editing.source, (draft) => ({
+        ...draft,
+        limits: { ...draft.limits, [editing.key]: text === '' ? NaN : Number(text) },
+      }));
+      return;
+    }
+    this.changeWords(editing.source, (items) =>
+      items.map((item) => (item.id === editing.id ? { ...item, value: text } : item)),
+    );
+  }
+
+  protected limitsToggled(source: string, event: Event): void {
+    const open = (event.target as HTMLDetailsElement).open;
+    if (open === this.openLimits().has(source)) return;
+    this.openLimits.update((ids) =>
+      open ? new Set([...ids, source]) : new Set([...ids].filter((id) => id !== source)),
+    );
+  }
+
+  protected toggle(source: string, enabled: boolean): void {
+    this.change(source, (draft) => ({ ...draft, enabled }));
+  }
+
+  protected discard(source: string): void {
+    const draft = this.draftOf(source);
+    if (!draft) return;
+    if (this.editing()?.source === source) this.editing.set(null);
+    this.change(source, () => toDraft(draft.saved));
+  }
+
+  protected async save(source: string): Promise<void> {
+    if (this.editing()?.source === source) this.closeCurrent(false);
+    const draft = this.draftOf(source);
+    if (!draft) return;
+    const name = this.name(draft);
+    this.saving.set(source);
+    try {
+      const saved = await this.api.saveSource(source, toEdit(draft));
+      this.sources.value.update((list) => list.map((it) => (it.id === source ? saved : it)));
+      this.pipeline.reload();
+      this.say(source, {
+        kind: 'ok',
+        text: saved.enabled
+          ? `Saved. The next collection reads ${name}.`
+          : `Saved. ${name} is off: the next collection skips it.`,
+      });
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        this.sources.reload();
+        this.say(source, {
+          kind: 'error',
+          text: `Someone saved ${name} while you edited it. The page shows the saved settings now; make your change again.`,
+        });
+      } else {
+        this.say(source, { kind: 'error', text: problemMessage(error) });
+      }
+    } finally {
+      this.saving.set(null);
+    }
+  }
+
+  /**
+   * Reads the sources first, as the card's numbers may be stale; asks with the fresh ones, or says there is nothing to
+   * reset. The focus goes back to the button whatever the answer.
+   */
+  protected async resetLimits(source: string): Promise<void> {
+    const fresh = await this.readFresh(source);
+    if (!fresh) return;
+    const name = this.name(fresh);
+    if (nothingToReset(fresh.saved)) {
+      this.say(source, {
+        kind: 'ok',
+        text: `Nothing to reset: ${name} sent no requests today and may run now.`,
+      });
+      this.focusReset(source);
+      return;
+    }
+    if (!(await this.confirmation.ask(resetQuestion(fresh.saved, name)))) return;
+    this.resetting.set(source);
+    try {
+      const reset = await this.api.resetSourceLimits(source);
+      this.sources.value.update((list) => list.map((it) => (it.id === source ? reset : it)));
+      this.pipeline.reload();
+      this.say(source, { kind: 'ok', text: resetWords(reset, name) });
+    } catch (error) {
+      const running = error instanceof HttpErrorResponse && error.status === 409;
+      if (running) await this.readFresh(source, false);
+      this.say(source, {
+        kind: 'error',
+        text: running
+          ? `A collection is running. Reset the limits of ${name} when it ends.`
+          : problemMessage(error),
+      });
+    } finally {
+      this.resetting.set(null);
+      this.focusReset(source);
+    }
+  }
+
+  /** Puts the sources the server has now into the page; a failed read is said in the card when {@code sayFailure}. */
+  private async readFresh(source: string, sayFailure = true): Promise<SourceDraft | undefined> {
+    const busy = this.resetting() === source;
+    this.resetting.set(source);
+    try {
+      this.sources.value.set(await this.api.readSources());
+      return this.draftOf(source);
+    } catch (error) {
+      if (sayFailure) {
+        this.say(source, { kind: 'error', text: problemMessage(error) });
+        this.focusReset(source);
+      }
+      return undefined;
+    } finally {
+      if (!busy) this.resetting.set(null);
+    }
+  }
+
+  private focusReset(source: string): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLButtonElement>(`[data-reset="${source}"]`)
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  private say(source: string, message: CardMessage): void {
+    this.messages.update((messages) => ({ ...messages, [source]: message }));
+  }
+}
+
+function cooldownEnd(source: SourceConfig): string | null {
+  const at = source.nextRunAt;
+  return source.nextRunReason === 'blocked' && at ? AT.format(new Date(at)) : null;
+}
+
+function nothingToReset(source: SourceConfig): boolean {
+  const at = source.nextRunAt;
+  return source.requestsToday === 0 && (!at || new Date(at).getTime() <= Date.now());
+}
+
+function resetQuestion(source: SourceConfig, name: string): Question {
+  const interval = LIMITS.find((limit) => limit.key === 'minIntervalMinutes')!;
+  const until = cooldownEnd(source);
+  return {
+    title: `Reset the limits of ${name}?`,
+    text:
+      `Requests today go back from ${source.requestsToday} to 0 of ${source.limits.requestsPerDay}, ` +
+      `and the next run no longer waits for the ${interval.show(source.limits.minIntervalMinutes)} between runs` +
+      (until ? `, and the cooldown after blocks until ${until} ends.` : '.'),
+    confirm: 'Reset limits',
+  };
+}
+
+function resetWords(source: SourceConfig, name: string): string {
+  return `Limits reset. ${name} may send ${source.limits.requestsPerDay} requests today and run now.`;
+}

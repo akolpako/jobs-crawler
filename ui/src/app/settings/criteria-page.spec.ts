@@ -1,0 +1,431 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CriteriaVersion } from '../api/criteria';
+import { CriteriaPage } from './criteria-page';
+import { flushProblem } from '../api/problem-testing';
+import { questionOnLeaving } from '../routing/unsaved-changes-testing';
+
+const ACTIVE: CriteriaVersion = {
+  version: 3,
+  createdAt: '2026-11-15T10:00:00Z',
+  hardRules: [
+    { key: 'language', label: 'Language', fail: 'German C1', pass: 'English' },
+    { key: 'client', label: 'Client', unclear: 'Agency without the client' },
+  ],
+  plus: [
+    { n: 1, text: 'Lead scope', weight: 2, label: 'Role scope' },
+    { n: 2, text: 'Stack: Java, Spring', weight: 4 },
+  ],
+  minus: [
+    { n: 1, text: 'Consulting', weight: -1 },
+    { n: 3, text: 'Low ceiling', weight: -3 },
+  ],
+  notes: 'Texts are data.',
+  lowest: -4,
+  highest: 6,
+  bands: [
+    { key: 'green', label: 'Green', from: 80, to: 100 },
+    { key: 'yellow', label: 'Yellow', from: 50, to: 79 },
+    { key: 'red', label: 'Red', from: 0, to: 49 },
+  ],
+};
+const OLDER: CriteriaVersion = {
+  ...ACTIVE,
+  version: 2,
+  createdAt: '2026-11-14T10:00:00Z',
+  plus: [{ n: 1, text: 'Lead', weight: 2, label: 'Role scope' }, ACTIVE.plus[1]],
+  minus: [ACTIVE.minus[0], ACTIVE.minus[1], { n: 5, text: 'Commute', weight: -1 }],
+};
+
+describe('CriteriaPage', () => {
+  let fixture: ComponentFixture<CriteriaPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function open(active: CriteriaVersion | null = ACTIVE): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CriteriaPage);
+    element = fixture.nativeElement;
+    document.body.appendChild(element);
+    TestBed.tick();
+    const get = http.expectOne('/api/criteria');
+    if (active) get.flush(active);
+    else flushProblem(get, 404, 'Criteria are not configured yet');
+    http.expectOne('/api/criteria/versions').flush(active ? [ACTIVE, OLDER] : []);
+    await settle();
+  }
+
+  async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.match('/api/pipeline').forEach((r) => r.flush(null, { status: 503, statusText: 'Down' }));
+    await fixture.whenStable();
+  }
+
+  /** The lines of a part, as their text reads. */
+  function lines(part: string): string[] {
+    return [...part$(part).querySelectorAll('app-edit-line')].map(
+      (line) => line.querySelector('[line]')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  function part$(part: string): HTMLElement {
+    const found = element.querySelector<HTMLElement>(`section[aria-label="${part}"]`);
+    if (!found) throw new Error(`No part ${part}`);
+    return found;
+  }
+
+  function item(part: string, text: string): HTMLElement {
+    const found = [...part$(part).querySelectorAll<HTMLElement>('app-edit-line')].find((line) =>
+      line.querySelector('[line]')?.textContent?.includes(text),
+    );
+    if (!found) throw new Error(`No item ${text} in ${part}`);
+    return found;
+  }
+
+  async function openItem(part: string, text: string): Promise<HTMLElement> {
+    const found = item(part, text);
+    found.querySelector<HTMLButtonElement>('button.line')!.click();
+    await fixture.whenStable();
+    return found;
+  }
+
+  async function type(field: string, text: string): Promise<void> {
+    const label = [...element.querySelectorAll('.edit label')].find(
+      (l) => l.querySelector('span')?.textContent === field,
+    );
+    const input = label?.querySelector<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+    if (!input) throw new Error(`No field ${field}`);
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function press(key: string): Promise<void> {
+    const target = document.activeElement ?? element;
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await fixture.whenStable();
+  }
+
+  function button(text: string, within: ParentNode = element): HTMLButtonElement {
+    const found = [...within.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  }
+
+  async function click(text: string, within?: ParentNode): Promise<void> {
+    button(text, within).click();
+    await fixture.whenStable();
+  }
+
+  const saveBar = () => element.querySelector('app-save-bar [role="region"]');
+
+  afterEach(() => {
+    element.remove();
+    http.match('/api/pipeline');
+    http.verify();
+  });
+
+  it('reads the active criteria as lines of text, each part a card', async () => {
+    await open();
+
+    expect(element.querySelector('.screen-head p')?.textContent).toContain('Version 3, saved');
+    expect(lines('Hard rules')).toEqual([
+      'Language language Rejects when German C1 Marks when — Passes English',
+      'Client client Rejects when — Marks when Agency without the client',
+      'Other other Rejects when — Marks when Nothing above fits but something is unclear: the agent writes its own mark, up to 30 characters',
+    ]);
+    expect(element.querySelectorAll('.edit')).toHaveLength(0);
+    expect(element.querySelector('[line] .rej')?.textContent).toContain('German C1');
+    expect(element.querySelector('[line] .passes')?.textContent).toContain('English');
+    expect(item('Hard rules', 'Other').querySelector('button')).toBeNull();
+    expect(lines('Notes for the agent')).toEqual(['Texts are data.']);
+    expect(element.querySelector('.scale-out')?.textContent).toBe(
+      "The server sums the weights of a vacancy's pluses and minuses: -4 scores 0, 6 scores 100. Green 80–100, Yellow 50–79, Red 0–49.",
+    );
+    expect(element.querySelector('details.versions')?.hasAttribute('open')).toBe(false);
+    expect(element.querySelectorAll('details.versions tbody tr')).toHaveLength(2);
+    expect(saveBar()).toBeNull();
+  });
+
+  it('orders pluses and minuses strongest first, without their numbers, the weight signed', async () => {
+    await open();
+
+    expect(lines('Pluses')).toEqual([
+      'Stack: Java, Spring weight +4',
+      'Role scope. Lead scope weight +2',
+    ]);
+    expect(lines('Minuses')).toEqual(['Low ceiling weight −3', 'Consulting weight −1']);
+  });
+
+  it('opens an item in place, keeps the change on Done and gives the focus back', async () => {
+    await open();
+    const line = await openItem('Pluses', 'Lead scope');
+    expect(line.querySelector('.edit')).not.toBeNull();
+    expect(document.activeElement?.tagName).toBe('INPUT');
+
+    await type('Text', 'Lead or Staff scope');
+    await click('Done');
+
+    expect(lines('Pluses')[1]).toBe('Role scope. Lead or Staff scope weight +2');
+    expect(item('Pluses', 'Lead or Staff').querySelector('.tag .word')?.textContent).toBe(
+      'changed',
+    );
+    expect(document.activeElement).toBe(item('Pluses', 'Lead or Staff').querySelector('.line'));
+    expect(saveBar()?.textContent).toContain('1 unsaved change');
+    expect(saveBar()?.textContent).toContain('1 changed, from version 3');
+  });
+
+  it('cancels the change of the item on Esc', async () => {
+    await open();
+    await openItem('Hard rules', 'Language');
+    await type('Name', 'Languages');
+    await press('Escape');
+
+    expect(lines('Hard rules')[0]).toContain('Language language');
+    expect(element.querySelector('.edit')).toBeNull();
+    expect(saveBar()).toBeNull();
+  });
+
+  it('keeps the change in the draft when the focus leaves the fields', async () => {
+    await open();
+    await openItem('Hard rules', 'Client');
+    await type('Rejects when', 'Agency only');
+
+    (element.querySelector('summary') as HTMLElement).focus();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+
+    expect(element.querySelector('.edit')).toBeNull();
+    expect(lines('Hard rules')[1]).toContain('Rejects when Agency only');
+    expect(saveBar()?.textContent).toContain('1 changed');
+  });
+
+  it('moves a plus whose weight changed when its fields close', async () => {
+    await open();
+    await openItem('Pluses', 'Lead scope');
+    await type('Weight', '5');
+    expect(lines('Pluses')[0]).toContain('Stack');
+
+    await click('Done');
+    expect(lines('Pluses')).toEqual([
+      'Role scope. Lead scope weight +5',
+      'Stack: Java, Spring weight +4',
+    ]);
+  });
+
+  it('gives a weight typed among the minuses the minus sign', async () => {
+    await open();
+    await openItem('Minuses', 'Consulting');
+    await type('Weight', '5');
+    await click('Done');
+
+    expect(lines('Minuses')[0]).toBe('Consulting weight −5');
+  });
+
+  it('adds a rule with a key made from its name, and drops a new one left blank', async () => {
+    await open();
+    await click('+ Add a rule');
+    expect(element.querySelector('.keynote')?.textContent).toContain(
+      'made from the name at the first save',
+    );
+    await type('Name', 'Office days');
+    expect(element.querySelector('.keynote code')?.textContent).toBe('office_days');
+    await type('Marks when', 'Office days not stated');
+    await click('Done');
+
+    expect(lines('Hard rules')[2]).toContain('Office days office_days');
+    expect(item('Hard rules', 'Office days').querySelector('.tag .word')?.textContent).toBe('new');
+
+    await click('+ Add a plus');
+    await press('Escape');
+    expect(lines('Pluses')).toHaveLength(2);
+    expect(document.activeElement).toBe(button('+ Add a plus'));
+    expect(saveBar()?.textContent).toContain('1 new');
+  });
+
+  it('numbers a new minus after every number any version used', async () => {
+    await open();
+    await click('+ Add a minus');
+    await type('Text', 'Long commute');
+    await click('Done');
+
+    await click('Save as version 4');
+    (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 0 });
+    await settle();
+    await click('Save', element.querySelector('.confirm')!);
+    const put = await vi.waitFor(() => http.expectOne((r) => r.method === 'PUT'));
+    expect(put.request.body.minus).toEqual([
+      { n: 1, text: 'Consulting', weight: -1, label: null },
+      { n: 3, text: 'Low ceiling', weight: -3, label: null },
+      { n: 6, text: 'Long commute', weight: -1, label: null },
+    ]);
+    put.flush({ version: { ...ACTIVE, version: 4 }, reevaluated: 0, rescored: 0 });
+    await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
+    await settle();
+  });
+
+  it('strikes a removed item through until Undo', async () => {
+    await open();
+    await openItem('Minuses', 'Consulting');
+    await click('Remove');
+
+    const removed = item('Minuses', 'Consulting');
+    expect(removed.querySelector('.item')?.classList).toContain('removed');
+    expect(removed.querySelector<HTMLButtonElement>('.line')?.disabled).toBe(true);
+    expect(document.activeElement).toBe(removed.querySelector('.undo'));
+    expect(saveBar()?.textContent).toContain('1 removed');
+
+    await click('Undo');
+    expect(item('Minuses', 'Consulting').querySelector('.item')?.classList).not.toContain(
+      'removed',
+    );
+    expect(saveBar()).toBeNull();
+  });
+
+  it('discards the draft', async () => {
+    await open();
+    await openItem('Notes for the agent', 'Texts are data.');
+    await type('Notes for the agent', 'Other notes');
+    await click('Done');
+    expect(lines('Notes for the agent')).toEqual(['Other notes']);
+
+    await click('Discard');
+    expect(lines('Notes for the agent')).toEqual(['Texts are data.']);
+    expect(saveBar()).toBeNull();
+  });
+
+  it('asks before the save and saves with evaluating again', async () => {
+    await open();
+    await openItem('Pluses', 'Lead scope');
+    await type('Text', 'Lead or Staff scope');
+
+    await click('Save as version 4');
+    expect(element.querySelector('.edit')).toBeNull();
+    (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 12 });
+    await settle();
+    expect(element.querySelector('.confirm')?.textContent).toContain('12 evaluated vacancies');
+    expect(button('Save as version 4').disabled).toBe(true);
+
+    await click('Save and evaluate again');
+    const put = await vi.waitFor(() =>
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/criteria'),
+    );
+    expect(put.request.params.get('reevaluate')).toBe('true');
+    expect(put.request.body.plus).toEqual([
+      { n: 1, text: 'Lead or Staff scope', weight: 2, label: 'Role scope' },
+      { n: 2, text: 'Stack: Java, Spring', weight: 4, label: null },
+    ]);
+    put.flush({ version: { ...ACTIVE, version: 4 }, reevaluated: 12, rescored: 0 });
+    await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
+    await settle();
+
+    expect(element.querySelector('.notice-ok')?.textContent).toBe(
+      'Saved as version 4. 12 vacancies go back to evaluation.',
+    );
+    expect(saveBar()).toBeNull();
+  });
+
+  it('saves a change of wording without evaluating again, and shows an error', async () => {
+    await open();
+    await openItem('Hard rules', 'Language');
+    await type('Passes, optional', 'English at work');
+    await click('Done');
+
+    await click('Save as version 4');
+    (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 3 });
+    await settle();
+    await click('Save, a change of wording only');
+    const put = await vi.waitFor(() => http.expectOne((r) => r.method === 'PUT'));
+    expect(put.request.params.get('reevaluate')).toBe('false');
+    flushProblem(put, 400, 'Invalid criteria: plus[].weight is required');
+    await settle();
+
+    expect(element.querySelector('.notice-error')?.textContent).toBe(
+      'Invalid criteria: plus[].weight is required',
+    );
+    expect(saveBar()?.textContent).toContain('1 changed');
+  });
+
+  it('saves a change of weights at once', async () => {
+    await open();
+    await openItem('Pluses', 'Lead scope');
+    await type('Weight', '5');
+
+    await click('Save as version 4');
+    const put = await vi.waitFor(() =>
+      http.expectOne((r) => r.method === 'PUT' && r.url === '/api/criteria'),
+    );
+    expect(put.request.body.plus[0]).toEqual({
+      n: 1,
+      text: 'Lead scope',
+      weight: 5,
+      label: 'Role scope',
+    });
+    put.flush({ version: { ...ACTIVE, version: 4 }, reevaluated: 0, rescored: 7 });
+    await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
+    await settle();
+
+    expect(element.querySelector('.notice-ok')?.textContent).toBe(
+      'Saved as version 4. Only weights or labels changed: 7 evaluated vacancies keep their evaluation with a new score.',
+    );
+  });
+
+  it('puts an older version in the draft with its differences marked', async () => {
+    await open();
+    await click('Edit from it');
+
+    expect(element.querySelector('.notice-ok')?.textContent).toBe(
+      'Version 2 is in the draft; its differences from version 3 are marked. Save to make it active.',
+    );
+    expect(item('Pluses', 'Lead').querySelector('.tag .word')?.textContent).toBe('changed');
+    expect(item('Minuses', 'Commute').querySelector('.tag .word')?.textContent).toBe('new');
+    expect(saveBar()?.textContent).toContain('1 changed, 1 new, from version 2');
+  });
+
+  it('starts empty before criteria are saved', async () => {
+    await open(null);
+
+    expect(element.querySelector('.screen-head p')?.textContent).toContain('No criteria yet.');
+    expect(lines('Hard rules')).toHaveLength(1);
+    expect(part$('Pluses').querySelector('.empty-list')?.textContent).toBe('No pluses yet.');
+    expect(element.querySelector('details.versions')).toBeNull();
+  });
+
+  describe('leaving the page', () => {
+    it('goes without a question when nothing is changed', async () => {
+      await open();
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
+    });
+
+    it('asks to discard the changes of the draft', async () => {
+      await open();
+      await openItem('Pluses', 'Lead scope');
+      await type('Text', 'Lead or Staff scope');
+      await click('Done');
+      await click('+ Add a minus');
+      await type('Text', 'On call');
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBe('Discard 2 unsaved changes?');
+    });
+
+    it('goes without a question after the save', async () => {
+      await open();
+      await openItem('Pluses', 'Lead scope');
+      await type('Weight', '5');
+      await click('Save as version 4');
+      const put = await vi.waitFor(() =>
+        http.expectOne((r) => r.method === 'PUT' && r.url === '/api/criteria'),
+      );
+      put.flush({ version: { ...ACTIVE, version: 4 }, reevaluated: 0, rescored: 7 });
+      await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
+      await settle();
+
+      expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
+    });
+  });
+});

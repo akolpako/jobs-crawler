@@ -1,0 +1,436 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
+import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationActivity;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.vacancy.Waiting;
+import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
+import io.github.akolpako.jobscrawler.application.vacancy.VacancyChanges;
+import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunCounters;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.vacancy.Lease;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Hands out batches of vacancies to the agent and takes its verdicts. A lease is a field of the vacancy, written
+ * with the vacancy's version: of two instances taking one vacancy only one succeeds, and leases outlive a restart.
+ * A lease that ran out is not cleared, the vacancy is simply free again.
+ */
+public class EvaluationService implements EvaluateUseCase {
+
+    static final Duration LEASE = Duration.ofMinutes(LEASE_MINUTES);
+
+    /**
+     * The most characters of vacancy texts in one batch. A larger tool answer is put in a file by Claude Code, and the
+     * filter agent cannot read files: ten long texts came to about 55 KB.
+     */
+    static final int MAX_BATCH_TEXT = 30_000;
+
+    /** About how many characters a known place takes in a batch besides its name. */
+    private static final int PLACE_CHARACTERS = 80;
+
+    /** About how many characters a spelling takes in a batch besides its own and its example's role. */
+    private static final int SPELLING_CHARACTERS = 160;
+
+    /** How many times a batch reads the queue when other batches took every vacancy it read. */
+    private static final int READS = 3;
+
+    private final VacancyRepository vacancies;
+    private final CriteriaRepository criteria;
+    private final CompanyFacts companies;
+    private final RunRepository runs;
+    private final Clock clock;
+    private final StageQueue queue;
+    private final StageJournal journal;
+    private final SpellingQueue spellings;
+
+    /** @param spellings the spellings of places a filter batch hands out besides its vacancies */
+    public EvaluationService(EvaluationStores stores, CompanyFacts companies, SpellingQueue spellings, Clock clock) {
+        this.vacancies = stores.vacancies();
+        this.criteria = stores.criteria();
+        this.companies = companies;
+        this.runs = stores.runs();
+        this.clock = clock;
+        this.spellings = spellings;
+        this.queue = new StageQueue(vacancies);
+        this.journal = new StageJournal(runs, vacancies, queue);
+    }
+
+    @Override
+    public Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model) {
+        if (size < 1 || size > MAX_BATCH) {
+            throw new InvalidValueException("Batch size must be from 1 to " + MAX_BATCH + ", not " + size);
+        }
+        String named = model == null ? null : Run.checkModel(model);
+        Instant now = clock.instant();
+        CriteriaVersion active = criteria.findActive().orElseThrow(CriteriaNotConfiguredException::new);
+        journal.settle(stage, active, now);
+        String id = UUID.randomUUID().toString();
+        Instant until = now.plus(LEASE);
+        Lease lease = new Lease(id, stage.queue(), active.version(), until);
+        SpellingBatch places = stage == EvaluationStage.FILTER
+                ? spellings.lease(new SpellingLease(id, until), SPELLINGS)
+                : SpellingBatch.NONE;
+        List<Vacancy> taken =
+                takeFromQueue(stage, active, new Room(size, MAX_BATCH_TEXT - charactersOf(places)), lease);
+        if (taken.isEmpty() && places.spellings().isEmpty()) {
+            journal.settle(stage, active, now);
+            return Optional.empty();
+        }
+        if (taken.isEmpty()) {
+            return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places));
+        }
+        journal.change(stage, now, run -> {
+            run.count(RunCounters.evaluation(
+                    run.counters().taken() + taken.size(), run.counters().submitted()));
+            if (named != null) {
+                run.takenBy(named);
+            }
+            return run;
+        });
+        return Optional.of(new Batch(id, stage, until, active, taken, companies.of(taken), places));
+    }
+
+    @Override
+    public List<EvaluationActivity> activity() {
+        Optional<CriteriaVersion> active = criteria.findActive();
+        Instant now = clock.instant();
+        List<EvaluationActivity> stages = new ArrayList<>();
+        for (EvaluationStage stage : EvaluationStage.values()) {
+            active.ifPresent(version -> journal.settle(stage, version, now));
+            int waiting = (int) vacancies.countByStatus(stage.queue());
+            int leased = active.map(
+                            version -> (int) vacancies.countLeased(new Waiting(stage.queue(), version.version(), now)))
+                    .orElse(0);
+            Optional<Run> latest = runs.findLatest(stage.runStage());
+            Run open = latest.filter(run -> run.status() == RunStatus.RUNNING).orElse(null);
+            Instant lastSubmittedAt = runs.findLatestSubmitted(stage.runStage())
+                    .map(Run::lastSubmittedAt)
+                    .orElse(null);
+            stages.add(
+                    new EvaluationActivity(stage, waiting, leased, lastSubmittedAt, open == null ? null : open.id()));
+        }
+        return stages;
+    }
+
+    @Override
+    public Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
+        if (verdicts.isEmpty() && places.isEmpty()) {
+            throw new InvalidValueException(
+                    "Give verdicts on the vacancies of the batch, answers on its places, " + "or both");
+        }
+        Submitted submitted = verdicts.isEmpty()
+                ? placesOnly(batchId)
+                : submit(
+                        batchId,
+                        verdicts,
+                        new Verdicts<>(
+                                EvaluationStage.FILTER,
+                                FilterSubmission::vacancyId,
+                                (vacancy, submission, active, now) ->
+                                        vacancy.acceptFilter(submission.verdict(), active, now)));
+        if (places.isEmpty()) {
+            return submitted;
+        }
+        return new Submitted(
+                submitted.accepted(), submitted.skipped(), submitted.pending(), spellings.answer(batchId, places));
+    }
+
+    /** A call with answers on places alone; the batch is known while it holds a vacancy or a spelling. */
+    private Submitted placesOnly(String batchId) {
+        Instant now = clock.instant();
+        List<Vacancy> members = vacancies.findByLeaseBatchId(batchId);
+        boolean live = members.stream()
+                .anyMatch(vacancy -> Objects.requireNonNull(vacancy.lease()).unexpired(now));
+        if (!live && !spellings.holds(batchId)) {
+            throw new UnknownBatchException(batchId);
+        }
+        return new Submitted(List.of(), List.of(), members.size());
+    }
+
+    /**
+     * About how many characters the spellings and the known places add to the agent's answer, which the texts of
+     * the vacancies make room for: ids, kinds and the names of the fields come to some 80 characters a place.
+     */
+    private static int charactersOf(SpellingBatch places) {
+        int known = places.known().stream()
+                .mapToInt(place -> place.name().length() + PLACE_CHARACTERS)
+                .sum();
+        int spelled = places.spellings().stream()
+                .mapToInt(task ->
+                        task.spelling().raw().length() + task.example().role().length() + SPELLING_CHARACTERS)
+                .sum();
+        return known + spelled;
+    }
+
+    @Override
+    public Submitted submitRating(String batchId, List<RatingSubmission> ratings) {
+        return submit(
+                batchId,
+                ratings,
+                new Verdicts<>(EvaluationStage.RATING, RatingSubmission::vacancyId, this::applyRating));
+    }
+
+    private void applyRating(Vacancy vacancy, RatingSubmission submission, CriteriaVersion active, Instant now) {
+        RatingRejection rejection = submission.rejection();
+        if (rejection != null) {
+            vacancy.rejectAtRating(rejection, active, now);
+            return;
+        }
+        RatingVerdict verdict = Objects.requireNonNull(submission.verdict(), "a rating without rejection");
+        Company company = companies.of(vacancy);
+        vacancy.rate(verdict, active, companies.flags(company), now);
+        if (company != null && company.watched()) {
+            vacancy.watchWithCompany();
+        }
+    }
+
+    private <S> Submitted submit(String batchId, List<S> submissions, Verdicts<S> verdicts) {
+        Instant now = clock.instant();
+        EvaluationStage stage = verdicts.stage();
+        List<Vacancy> members = liveMembers(batchId, stage, now);
+        CriteriaVersion active = criteriaOf(batchId, stage, members, now);
+        requireInBatch(submissions.stream().map(verdicts.vacancyId()).toList(), idsOf(members));
+        checkAll(submissions, verdicts, active, now);
+
+        List<Vacancy> accepted = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        for (S submission : submissions) {
+            Vacancy stored = store(batchId, submission, verdicts, active, now);
+            if (stored == null) {
+                skipped.add(verdicts.vacancyId().apply(submission));
+            } else {
+                accepted.add(stored);
+            }
+        }
+        int pending = vacancies.findByLeaseBatchId(batchId).size();
+        if (!accepted.isEmpty()) {
+            journal.change(stage, now, run -> {
+                run.submitted(accepted.size(), now);
+                return run;
+            });
+        }
+        journal.settle(stage, active, now);
+        return new Submitted(accepted, skipped, pending);
+    }
+
+    private List<Vacancy> liveMembers(String batchId, EvaluationStage stage, Instant now) {
+        List<Vacancy> members = vacancies.findByLeaseBatchId(batchId).stream()
+                .filter(vacancy -> {
+                    Lease lease = Objects.requireNonNull(vacancy.lease());
+                    return lease.queue() == stage.queue() && lease.unexpired(now);
+                })
+                .toList();
+        if (members.isEmpty()) {
+            throw new UnknownBatchException(batchId);
+        }
+        return members;
+    }
+
+    /** The active criteria, when the batch was leased with them; otherwise the batch is released. */
+    private CriteriaVersion criteriaOf(String batchId, EvaluationStage stage, List<Vacancy> members, Instant now) {
+        CriteriaVersion active = criteria.findActive().orElseThrow(CriteriaNotConfiguredException::new);
+        int leasedWith = Objects.requireNonNull(members.getFirst().lease()).criteriaVersion();
+        if (leasedWith == active.version()) {
+            return active;
+        }
+        members.forEach(member -> release(member, batchId));
+        journal.settle(stage, active, now);
+        throw new CriteriaChangedException(batchId, leasedWith, active.version());
+    }
+
+    private static Set<String> idsOf(List<Vacancy> members) {
+        Set<String> ids = new HashSet<>();
+        members.forEach(member -> ids.add(idOf(member)));
+        return ids;
+    }
+
+    private static void requireInBatch(List<String> ids, Set<String> batch) {
+        Set<String> seen = new HashSet<>();
+        List<String> repeated =
+                ids.stream().filter(id -> !seen.add(id)).distinct().toList();
+        if (!repeated.isEmpty()) {
+            throw new InvalidValueException("Vacancies appear more than once: " + repeated);
+        }
+        List<String> foreign = ids.stream().filter(id -> !batch.contains(id)).toList();
+        if (!foreign.isEmpty()) {
+            throw new InvalidValueException(
+                    "Vacancies not in the batch or already submitted: " + foreign + "; nothing was stored. The batch "
+                            + "still waits for: " + batch.stream().sorted().toList());
+        }
+    }
+
+    /** Applies every verdict to a copy, so that an invalid one fails the call before the first one is stored. */
+    private <S> void checkAll(List<S> submissions, Verdicts<S> verdicts, CriteriaVersion active, Instant now) {
+        for (S submission : submissions) {
+            String id = verdicts.vacancyId().apply(submission);
+            Vacancy copy = vacancies.findById(id).orElse(null);
+            if (copy == null || copy.status() != verdicts.stage().queue()) {
+                continue;
+            }
+            try {
+                verdicts.verdict().apply(copy, submission, active, now);
+            } catch (InvalidValueException e) {
+                throw new InvalidValueException("Vacancy " + id + ": " + e.getMessage(), e);
+            }
+        }
+    }
+
+    /**
+     * Releases the vacancy's lease and stores the verdict with it.
+     *
+     * @return {@code null} when the vacancy is gone, no longer leased to the batch or left the stage's queue
+     */
+    private <S> @Nullable Vacancy store(
+            String batchId, S submission, Verdicts<S> verdicts, CriteriaVersion active, Instant now) {
+        String id = verdicts.vacancyId().apply(submission);
+        return OptimisticRetry.call(() -> {
+            Vacancy vacancy = vacancies.findById(id).orElse(null);
+            if (vacancy == null || !vacancy.leasedTo(batchId)) {
+                return null;
+            }
+            vacancy.releaseLease();
+            if (vacancy.status() != verdicts.stage().queue()) {
+                vacancies.update(vacancy);
+                return null;
+            }
+            verdicts.verdict().apply(vacancy, submission, active, now);
+            return vacancies.update(vacancy);
+        });
+    }
+
+    /**
+     * Leases the next waiting vacancies. When other batches took every vacancy read, the queue is read again, up to
+     * {@value #READS} times, so that an empty batch means an empty queue rather than a lost race.
+     */
+    private List<Vacancy> takeFromQueue(EvaluationStage stage, CriteriaVersion active, Room room, Lease lease) {
+        for (int read = 1; read <= READS; read++) {
+            List<Vacancy> window = queue.takeable(stage, active, clock.instant(), window(room.size()));
+            if (window.isEmpty()) {
+                return List.of();
+            }
+            List<Vacancy> taken = take(groups(stage, window), room, lease);
+            if (!taken.isEmpty()) {
+                return taken;
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * How many waiting vacancies to read for a batch of {@code size}: twice as many and one more, so that vacancies
+     * another instance takes meanwhile still leave a full batch, and the group after the last that fits is known.
+     */
+    private static int window(int size) {
+        return 2 * size + 1;
+    }
+
+    /** A filter batch takes vacancies one by one, a rating batch whole companies. */
+    private static List<List<Vacancy>> groups(EvaluationStage stage, List<Vacancy> queue) {
+        if (stage == EvaluationStage.FILTER) {
+            return queue.stream().map(List::of).toList();
+        }
+        Map<String, List<Vacancy>> byCompany = new LinkedHashMap<>();
+        for (Vacancy vacancy : queue) {
+            String companyId = vacancy.companyId();
+            String key = companyId == null ? "vacancy:" + idOf(vacancy) : companyId;
+            byCompany.computeIfAbsent(key, k -> new ArrayList<>()).add(vacancy);
+        }
+        return List.copyOf(byCompany.values());
+    }
+
+    /**
+     * Leases whole groups in queue order while they fit in the room, the first one even when it does not. A vacancy
+     * another batch took meanwhile is passed over.
+     */
+    private List<Vacancy> take(List<List<Vacancy>> groups, Room room, Lease lease) {
+        List<Vacancy> taken = new ArrayList<>();
+        int characters = 0;
+        for (List<Vacancy> group : groups) {
+            int groupCharacters =
+                    group.stream().mapToInt(EvaluationService::textLength).sum();
+            if (!taken.isEmpty()
+                    && (taken.size() + group.size() > room.size()
+                            || characters + groupCharacters > room.characters())) {
+                break;
+            }
+            for (Vacancy vacancy : group) {
+                vacancy.lease(lease);
+                try {
+                    Vacancy leased = vacancies.update(vacancy);
+                    taken.add(leased);
+                    characters += textLength(leased);
+                } catch (ConcurrentUpdateException e) {
+                    // Another batch took it, or it changed: not this batch's.
+                }
+            }
+        }
+        return taken;
+    }
+
+    private static int textLength(Vacancy vacancy) {
+        String text = vacancy.text();
+        return text == null ? 0 : text.length();
+    }
+
+    private void release(Vacancy found, String batchId) {
+        VacancyChanges.change(vacancies, found, vacancy -> vacancy.leasedTo(batchId), Vacancy::releaseLease);
+    }
+
+    private static String idOf(Vacancy vacancy) {
+        return Objects.requireNonNull(vacancy.id(), "stored vacancy has no id");
+    }
+
+    /**
+     * How much a batch may hold.
+     *
+     * @param size       vacancies
+     * @param characters of their texts, {@link #MAX_BATCH_TEXT} less what the spellings of places take
+     */
+    private record Room(int size, int characters) {}
+
+    /** What one stage does with a submission: whose vacancy it is and how it changes the vacancy. */
+    private record Verdicts<S>(EvaluationStage stage, Function<S, String> vacancyId, Verdict<S> verdict) {}
+
+    @FunctionalInterface
+    private interface Verdict<S> {
+
+        void apply(Vacancy vacancy, S submission, CriteriaVersion active, Instant now);
+    }
+}

@@ -1,0 +1,244 @@
+@if (loadError(); as error) {
+  <p class="notice-error" role="alert">{{ error }}</p>
+} @else if (sources.hasValue() && places.hasValue()) {
+  <div class="page">
+    <div class="screen-head">
+      <div>
+        <h2>Sources</h2>
+        <p>
+          Which sites the collector reads and what it searches: each keyword in each location. Every
+          site is an adapter in the server; a new one shows up here switched off. Each source saves
+          on its own
+        </p>
+      </div>
+    </div>
+
+    <div class="srcs">
+      @for (draft of drafts(); track draft.id) {
+        @let adapter = draft.saved.adapter;
+        <app-source-card
+          [id]="draft.id"
+          [name]="name(draft)"
+          [badge]="draft.saved.badge"
+          [adapter]="adapter"
+          [enabled]="draft.enabled"
+          [dirty]="dirty(draft)"
+          [busy]="saving() === draft.id"
+          [message]="messages()[draft.id] ?? null"
+          (toggled)="toggle(draft.id, $event)"
+          (save)="save(draft.id)"
+          (discard)="discard(draft.id)"
+        >
+          <div class="lists">
+            <div class="list">
+              <h4>
+                <span>Keywords</span>
+                <span class="grow"></span>
+                @if (adapter) {
+                  <button
+                    type="button"
+                    class="add"
+                    data-edit-handoff
+                    [attr.data-add]="draft.id + ':keywords'"
+                    [attr.aria-label]="'Add keywords to ' + name(draft)"
+                    (click)="add(draft.id)"
+                  >
+                    + Add keywords
+                  </button>
+                }
+              </h4>
+              <div class="items">
+                @for (item of draft.keywords; track item.id) {
+                  <app-edit-line
+                    [name]="'Keywords ' + (item.value || 'new')"
+                    [state]="wordState(item)"
+                    [editing]="isEditingWord(draft.id, item)"
+                    [readonly]="!adapter"
+                    [tools]="adapter ? wordTools(item) : null"
+                    (edit)="open(draft.id, item)"
+                    (closed)="close($event)"
+                    (cancelled)="cancel()"
+                    (remove)="removeWord(draft.id, item)"
+                    (undo)="undoWord(draft.id, item)"
+                  >
+                    <span line class="word">{{ item.value }}</span>
+                    @if (isEditingWord(draft.id, item)) {
+                      <label fields class="fg"
+                        ><span>Keywords</span
+                        ><input
+                          class="f"
+                          spellcheck="false"
+                          [value]="before()"
+                          (input)="set($event)"
+                      /></label>
+                    }
+                  </app-edit-line>
+                } @empty {
+                  <p class="empty-list">No keywords: a run searches nothing</p>
+                }
+              </div>
+            </div>
+            <div class="list">
+              <h4>
+                <span>Locations</span>
+                <span class="grow"></span>
+                @if (adapter) {
+                  <button
+                    type="button"
+                    class="add"
+                    data-edit-handoff
+                    [attr.data-add]="draft.id + ':locations'"
+                    [attr.aria-label]="'Add a location to ' + name(draft)"
+                    (click)="pickLocation(draft.id, null)"
+                  >
+                    + Add a location
+                  </button>
+                }
+              </h4>
+              <div class="items">
+                @for (item of draft.locations; track item.id) {
+                  @let line = locationLine(item);
+                  <app-edit-line
+                    [name]="'Location ' + line.name"
+                    [state]="locationState(item)"
+                    [readonly]="!adapter"
+                    [tools]="adapter ? line.tools : null"
+                    (edit)="pickLocation(draft.id, item)"
+                    (remove)="removeLocation(draft.id, item)"
+                    (undo)="undoLocation(draft.id, item)"
+                  >
+                    <span line class="word"
+                      ><span [attr.title]="line.hint">{{ line.name }}</span>
+                      @if (!line.linked) {
+                        &ngsp;<span class="nolink">not linked</span>
+                      }
+                    </span>
+                  </app-edit-line>
+                } @empty {
+                  <p class="empty-list">No locations: each keyword is searched without one</p>
+                }
+              </div>
+            </div>
+          </div>
+          <details
+            limits
+            class="lim"
+            [open]="openLimits().has(draft.id)"
+            (toggle)="limitsToggled(draft.id, $event)"
+          >
+            <summary>
+              <span class="lab">Limits</span>&ngsp;
+              @for (limit of limits; track limit.key) {
+                @let changed = limitState(draft, limit.key) === 'changed';
+                <span [class.ch]="changed"
+                  >{{ limit.show(draft.limits[limit.key]) }} {{ limit.short }}
+                  @if (changed) {
+                    <span class="sr-only">(changed)</span>
+                  }
+                </span>
+              }
+              <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+            <div class="items">
+              @for (limit of limits; track limit.key) {
+                <app-edit-line
+                  [name]="limit.label"
+                  [state]="limitState(draft, limit.key)"
+                  [editing]="isEditingLimit(draft.id, limit.key)"
+                  [readonly]="!adapter"
+                  [removable]="false"
+                  hint="cancels; leaving keeps the change in the draft"
+                  (edit)="openLimit(draft.id, limit.key)"
+                  (closed)="close($event)"
+                  (cancelled)="cancel()"
+                >
+                  <span line class="limit"
+                    ><span>{{ limit.label }}</span
+                    >&ngsp;<b>{{ limit.show(draft.limits[limit.key]) }}</b></span
+                  >
+                  @if (isEditingLimit(draft.id, limit.key)) {
+                    <label fields class="fg"
+                      ><span>{{ limit.label }}{{ limit.unit ? ', ' + limit.unit : '' }}</span
+                      ><input
+                        class="f num"
+                        type="number"
+                        [min]="limit.min"
+                        [value]="before()"
+                        (input)="set($event)"
+                    /></label>
+                  }
+                </app-edit-line>
+              }
+            </div>
+          </details>
+          <p foot class="foot">
+            @if (adapter) {
+              @let reach = reachLine(draft);
+              <span class="reach"
+                >{{ reach.words }}, up to <b>{{ reach.pages }}</b>
+                {{ reach.pages === 1 ? 'page' : 'pages' }}</span
+              >
+              <span class="today"
+                >Requests today
+                <app-usage
+                  [used]="draft.saved.requestsToday"
+                  [limit]="draft.saved.limits.requestsPerDay"
+              /></span>
+              <span
+                >Next run allowed: <b>{{ nextRun(draft) }}</b>
+                @if (blocked(draft); as blocked) {
+                  <span class="blocked">({{ blocked }})</span>
+                }
+              </span>
+              @if (limitsReset(draft); as resetAt) {
+                <span class="reset-at">Limits reset {{ resetAt }}</span>
+              }
+              <button
+                type="button"
+                class="btn small reset"
+                title="Reset limits"
+                [attr.data-reset]="draft.id"
+                [attr.aria-label]="'Reset limits of ' + name(draft)"
+                [disabled]="resetting() === draft.id || saving() === draft.id"
+                (click)="resetLimits(draft.id)"
+              >
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
+                </svg>
+              </button>
+            } @else {
+              <span
+                >No adapter for this source in this server: the collector skips it and writes no
+                runs. Add an adapter or remove the source from the preset.</span
+              >
+            }
+          </p>
+        </app-source-card>
+      } @empty {
+        <p class="note">No sources. The server adds one for each adapter when it starts.</p>
+      }
+    </div>
+  </div>
+  @if (dialog(); as current) {
+    <app-place-dialog
+      [title]="current.title"
+      [options]="options()"
+      [multi]="false"
+      [remote]="false"
+      [add]="false"
+      [beyond]="true"
+      [found]="foundValue()"
+      [busy]="dialogBusy()"
+      [error]="dialogError()"
+      [(chosen)]="chosen"
+      [(query)]="query"
+      (picked)="choose($event)"
+      (create)="store($event)"
+      (closed)="dialog.set(null)"
+    />
+  }
+} @else {
+  <p class="note" role="status">Loading…</p>
+}

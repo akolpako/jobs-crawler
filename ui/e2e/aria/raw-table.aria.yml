@@ -1,0 +1,200 @@
+- region "Raw vacancies, newest first":
+  - table "Raw vacancies, newest first":
+    - caption: Raw vacancies, newest first
+    - rowgroup:
+      - row "Vacancy Place Source Posted Status":
+        - columnheader "Vacancy"
+        - columnheader "Place"
+        - columnheader "Source"
+        - columnheader "Posted"
+        - columnheader "Status"
+    - rowgroup:
+      - row /Cloud Engineer Rheintal Mechatronik AG Wabern bei Bern jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Cloud Engineer Rheintal Mechatronik AG":
+          - link "Cloud Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p9/
+          - text: ""
+        - cell "Wabern bei Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Java Engineer Rheintal Mechatronik AG Remote jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Java Engineer Rheintal Mechatronik AG":
+          - link "Java Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p8/
+          - text: ""
+        - cell "Remote"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /DevOps Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Oerlikon jobs\.ch \d+ Nov Waiting for text/:
+        - cell "DevOps Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
+          - link "DevOps Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p7/
+          - text: ""
+        - cell "Oerlikon"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Software Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Software Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
+          - link "Software Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p6/
+          - text: ""
+        - cell "Zürich"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Platform Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Cham jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Platform Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
+          - link "Platform Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p5/
+          - text: ""
+        - cell "Cham"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Backend Developer Rheintal Mechatronik AG Cham jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Backend Developer Rheintal Mechatronik AG":
+          - link "Backend Developer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p4/
+          - text: ""
+        - cell "Cham"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Java Developer Rheintal Mechatronik AG Buchs jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Java Developer Rheintal Mechatronik AG":
+          - link "Java Developer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p3/
+          - text: ""
+        - cell "Buchs"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich und\/oder Mägenwil jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
+          - link "Java Consultant":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p2/
+          - text: ""
+        - cell "Zürich und/oder Mägenwil"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Senior Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich und\/oder Mägenwil jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Senior Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
+          - link "Senior Java Consultant":
+            - /url: https://www.jobs.ch/en/vacancies/detail/p1/
+          - text: ""
+        - cell "Zürich und/oder Mägenwil"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Waiting for text"
+      - row /Staff Software Engineer, Payments Settlement Helvetic Payments AG Bern LinkedIn \d+ Nov Merged/:
+        - cell "Staff Software Engineer, Payments Settlement Helvetic Payments AG":
+          - link "Staff Software Engineer, Payments Settlement":
+            - /url: https://www.jobs.ch/en/vacancies/detail/m1/
+          - text: ""
+        - cell "Bern"
+        - cell "LinkedIn"
+        - cell /\d+ Nov/
+        - cell "Merged"
+      - row /Software Engineer, Infrastructure Bigtech Inc Bern jobs\.ch \d+ Nov New/:
+        - cell "Software Engineer, Infrastructure Bigtech Inc":
+          - link "Software Engineer, Infrastructure":
+            - /url: https://www.jobs.ch/en/vacancies/detail/w1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Staff Software Engineer, Payments Settlement and Instant Pay Helvetic Payments AG Bern jobs\.ch \d+ Nov New/:
+        - cell "Staff Software Engineer, Payments Settlement and Instant Pay Helvetic Payments AG":
+          - link "Staff Software Engineer, Payments Settlement and Instant Pay":
+            - /url: https://www.jobs.ch/en/vacancies/detail/a1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Senior Java Developer Alpine Rail Systems AG Bern jobs\.ch \d+ Nov New/:
+        - cell "Senior Java Developer Alpine Rail Systems AG":
+          - link "Senior Java Developer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/b1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Lead Java Engineer Mittelland Mobility AG Bern jobs\.ch \d+ Nov New/:
+        - cell "Lead Java Engineer Mittelland Mobility AG":
+          - link "Lead Java Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/a2/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Junior Java Developer Aare Data AG Bern jobs\.ch \d+ Nov Filtered/:
+        - cell "Junior Java Developer Aare Data AG":
+          - link "Junior Java Developer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/f1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Filtered"
+      - row /Senior Backend Engineer \(Java\) Aare Data AG Bern jobs\.ch \d+ Nov New/:
+        - cell "Senior Backend Engineer (Java) Aare Data AG":
+          - link "Senior Backend Engineer (Java)":
+            - /url: https://www.jobs.ch/en/vacancies/detail/a3/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Full-stack Engineer Lakeside Consulting GmbH Bern jobs\.ch \d+ Nov New/:
+        - cell "Full-stack Engineer Lakeside Consulting GmbH":
+          - link "Full-stack Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/c1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Staff Software Engineer, Customer Data Aare Data AG Bern jobs\.ch \d+ Nov Prepared/:
+        - cell "Staff Software Engineer, Customer Data Aare Data AG":
+          - link "Staff Software Engineer, Customer Data":
+            - /url: https://www.jobs.ch/en/vacancies/detail/s1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Prepared"
+      - row /Java Engineer Mittelland Mobility AG Bern jobs\.ch \d+ Nov New/:
+        - cell "Java Engineer Mittelland Mobility AG":
+          - link "Java Engineer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/b2/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "New"
+      - row /Java Consultant, Banking Lakeside Consulting GmbH Bern jobs\.ch \d+ Nov Rejected/:
+        - cell "Java Consultant, Banking Lakeside Consulting GmbH":
+          - link "Java Consultant, Banking":
+            - /url: https://www.jobs.ch/en/vacancies/detail/r1/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Rejected"
+      - row /Senior Backend Engineer, Ticketing Mittelland Mobility AG Bern jobs\.ch \d+ Nov Closed/:
+        - cell "Senior Backend Engineer, Ticketing Mittelland Mobility AG":
+          - link "Senior Backend Engineer, Ticketing":
+            - /url: https://www.jobs.ch/en/vacancies/detail/s2/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Closed"

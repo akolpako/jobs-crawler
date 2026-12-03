@@ -1,0 +1,6 @@
+- group "Show":
+  - button /Open \d+/ [pressed]
+  - button /Follow up \d+/
+  - button "Closed 1"
+  - button /All \d+/
+- searchbox "Search company or role"

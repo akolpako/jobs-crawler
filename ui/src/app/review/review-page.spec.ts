@@ -1,0 +1,823 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Review } from '../api/review';
+import { source } from '../collect/test-data';
+import { ReviewPage } from './review-page';
+import { DuplicateDecision, RelatedMember } from '../api/duplicate';
+import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
+import { company, detail, list, review, row } from './test-data';
+import { flushProblem } from '../api/problem-testing';
+
+const REASONS = [
+  { key: 'minus_2', label: 'Consulting' },
+  { key: 'other', label: 'Other' },
+];
+
+const REJECTED_BEFORE = {
+  reason: 'minus_2',
+  label: 'Consulting',
+  at: '2026-11-20T09:00:00Z',
+  prepared: false,
+};
+
+const REVIEW = review([
+  list('A', [row(), row({ id: 'v2', role: 'Staff Engineer', companyId: null })]),
+  list('B', [row({ id: 'v3', role: 'Senior Engineer', group: 'B', companyId: null })]),
+  list('watch', [
+    row({
+      id: 'v4',
+      role: 'Infra Engineer',
+      companyId: null,
+      watched: true,
+      companyWatched: true,
+    }),
+  ]),
+]);
+
+describe('ReviewPage', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let element: HTMLElement;
+  /** The group and the journal the server answers. */
+  let group: RelatedMember[] = [];
+  let journal: DuplicateDecision[] = [];
+
+  async function open(url = '/review', answer: Review = REVIEW): Promise<void> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter(
+          [
+            { path: 'review', component: ReviewPage },
+            { path: 'vacancy/:id', children: [] },
+            { path: 'settings/places', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+    void harness.navigateByUrl(url);
+    await vi.waitFor(() => http.expectOne('/api/review').flush(answer));
+    http.expectOne('/api/reject-reasons').flush(REASONS);
+    http
+      .expectOne('/api/sources')
+      .flush([source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#e30613' } })]);
+    await settle();
+    element = harness.routeNativeElement as HTMLElement;
+  }
+
+  /** Answers what the pane and the strip read until nothing more is asked, then lets the page render. */
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 10; round++) {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+      const reads = http.match((r) => r.method === 'GET' && r.url !== '/api/review');
+      for (const read of reads.filter((r) => !r.cancelled)) {
+        const url = read.request.url;
+        if (url.endsWith('/related')) read.flush({ id: url.split('/')[3], members: group });
+        else if (url === '/api/duplicates/decisions') read.flush(journal);
+        else if (url.startsWith('/api/vacancies/'))
+          read.flush(detail({ id: url.split('/').at(-1) }));
+        else if (url.startsWith('/api/companies/')) read.flush(company());
+        else read.flush(null, { status: 503, statusText: 'Down' });
+      }
+      if (reads.length === 0 && round > 0) break;
+    }
+    harness.detectChanges();
+  }
+
+  async function press(key: string, target: EventTarget = document.body): Promise<void> {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  /** A decision leaves its request open, which `whenStable` would wait for; the test answers it. */
+  function decide(key: string): void {
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    TestBed.tick();
+  }
+
+  function patch(id: string) {
+    return vi.waitFor(() =>
+      http.expectOne({ method: 'PATCH', url: `/api/vacancies/${id}/status` }),
+    );
+  }
+
+  afterEach(() => {
+    http.match('/api/pipeline');
+    http.verify();
+    group = [];
+    journal = [];
+  });
+
+  const currentId = () =>
+    (element.querySelector('li.is-current') as HTMLElement | null)?.dataset['id'];
+  const title = () => element.querySelector('.page-head h2')?.textContent;
+  const counts = () =>
+    [...element.querySelectorAll('app-list-nav [role=tab] .n')].map((n) => n.textContent?.trim());
+
+  it('opens the first list with its first row in the pane', async () => {
+    await open();
+
+    expect(title()).toBe('Group A');
+    expect(element.querySelector('.page-head .rule')?.textContent).toBe('Scores of A.');
+    expect(counts()).toEqual(['2', '1', '1']);
+    expect(currentId()).toBe('v1');
+    expect(element.querySelector('app-vacancy-preview h3')?.textContent).toBe('Tech Lead Payments');
+    expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
+    expect(
+      element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
+    ).toBe('3 of 3 left');
+  });
+
+  it('opens the list named in the query', async () => {
+    await open('/review?list=watch');
+
+    expect(title()).toBe('Watch list');
+    expect(currentId()).toBe('v4');
+  });
+
+  it('moves between the rows with j and k', async () => {
+    await open();
+
+    await press('j');
+    expect(currentId()).toBe('v2');
+    await press('j');
+    expect(currentId()).toBe('v2');
+    await press('k');
+    expect(currentId()).toBe('v1');
+  });
+
+  it('shortlists with s: the row stays dimmed with the outcome and the cursor moves on', async () => {
+    await open();
+
+    decide('s');
+    const request = await patch('v1');
+    expect(request.request.body).toEqual({ status: 'shortlisted' });
+    request.flush(detail({ status: 'shortlisted' }));
+    await settle();
+
+    const decided = element.querySelector('li[data-id=v1]');
+    expect(decided?.classList).toContain('is-decided');
+    expect(decided?.querySelector('.outcome .text')?.textContent).toBe(
+      'Shortlisted. Prepare it with /jobs prepare.',
+    );
+    expect(currentId()).toBe('v2');
+    expect(counts()).toEqual(['1', '1', '1']);
+    expect(element.querySelector('app-review-progress')?.textContent).toContain('2');
+  });
+
+  it('rejects with x and a reason number, ignoring the list keys while the picker is open', async () => {
+    await open();
+
+    await press('x');
+    expect(element.querySelector('app-reason-picker')).not.toBeNull();
+    decide('1');
+
+    const request = await patch('v1');
+    expect(request.request.body).toEqual({ status: 'rejected', reason: 'minus_2' });
+    request.flush(detail({ status: 'rejected' }));
+    await settle();
+    expect(title()).toBe('Group A');
+    expect(element.querySelector('li[data-id=v1] .outcome .text')?.textContent).toBe(
+      'Rejected: consulting.',
+    );
+    expect(element.querySelector('app-reason-picker')).toBeNull();
+  });
+
+  it('closes the reason picker with Esc', async () => {
+    await open();
+
+    await press('x');
+    await press('Escape');
+
+    expect(element.querySelector('app-reason-picker')).toBeNull();
+    expect(element.querySelector('app-vacancy-preview .actions')).not.toBeNull();
+  });
+
+  it('closes the reason picker with an Esc typed before the picker is drawn', async () => {
+    await open();
+
+    for (const key of ['x', 'Escape']) {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    }
+    await settle();
+
+    expect(element.querySelector('app-reason-picker')).toBeNull();
+    expect(element.querySelector('app-vacancy-preview .actions')).not.toBeNull();
+  });
+
+  it('rolls a decision back with a notice when the server refuses it', async () => {
+    await open();
+
+    decide('s');
+    flushProblem(await patch('v1'), 409, 'Status new does not allow it');
+    await settle();
+
+    expect(element.querySelector('li[data-id=v1]')?.classList).not.toContain('is-decided');
+    expect(currentId()).toBe('v1');
+    expect(counts()).toEqual(['2', '1', '1']);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      'Tech Lead Payments: Status new does not allow it',
+    );
+  });
+
+  it('shows a cleared list with a way to the next list that has rows, also with l', async () => {
+    await open('/review?list=B');
+
+    decide('s');
+    (await patch('v3')).flush(detail());
+    await settle();
+
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Group B is clear');
+    expect(element.querySelector('app-empty-state button')?.textContent).toBe(
+      'Go to Watch list (1)',
+    );
+
+    await press('l');
+    expect(TestBed.inject(Router).url).toBe('/review?list=watch');
+  });
+
+  it('switches lists with h, l and numbers, and drops the decided rows of a list left', async () => {
+    await open();
+    decide('s');
+    (await patch('v1')).flush(detail());
+    await settle();
+
+    await press('l');
+    expect(title()).toBe('Group B');
+    await press('3');
+    expect(title()).toBe('Watch list');
+    await press('1');
+    expect(title()).toBe('Group A');
+    expect(element.querySelector('li[data-id=v1]')).toBeNull();
+    await press('h');
+    expect(TestBed.inject(Router).url).toBe('/review?list=A');
+  });
+
+  it('opens the vacancy with o', async () => {
+    await open();
+
+    await press('o');
+
+    expect(TestBed.inject(Router).url).toBe('/vacancy/v1');
+  });
+
+  it('opens the place of the Location fact in Settings → Places', async () => {
+    await open();
+
+    element.querySelector<HTMLAnchorElement>('app-fact-grid app-place a')!.click();
+
+    await vi.waitFor(() =>
+      expect(TestBed.inject(Router).url).toBe('/settings/places?place=zurich'),
+    );
+  });
+
+  it('ignores keys inside inputs and with modifiers', async () => {
+    await open();
+    const input = document.createElement('input');
+    document.body.append(input);
+
+    await press('j', input);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', metaKey: true }));
+    await settle();
+
+    expect(currentId()).toBe('v1');
+    input.remove();
+  });
+
+  it('says when there is nothing to review', async () => {
+    await open('/review', review([]));
+
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing to review');
+  });
+
+  it('opens the first list with rows to decide, and says a list empty from the start has nothing yet', async () => {
+    await open(
+      '/review',
+      review([list('A', []), list('B', [row({ id: 'v3', group: 'B', companyId: null })])]),
+    );
+
+    expect(title()).toBe('Group B');
+    await press('h');
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing here yet');
+    expect(element.querySelector('app-empty-state p')?.textContent).toContain(
+      'No vacancy is in Group A yet',
+    );
+  });
+
+  it('takes a shortlisting back with u on the selected decided row', async () => {
+    await open();
+    decide('s');
+    (await patch('v1')).flush(detail({ status: 'shortlisted' }));
+    await settle();
+
+    (element.querySelector('li[data-id=v1] .head') as HTMLElement).click();
+    await settle();
+    expect(element.querySelector('app-vacancy-preview .decided')?.textContent).toContain(
+      'Shortlisted.',
+    );
+    decide('u');
+    const request = await patch('v1');
+    expect(request.request.body).toEqual({ status: 'new' });
+    request.flush(detail());
+    await settle();
+
+    expect(element.querySelector('li[data-id=v1]')?.classList).not.toContain('is-decided');
+    expect(currentId()).toBe('v1');
+    expect(counts()).toEqual(['2', '1', '1']);
+  });
+
+  it('takes a rejection back with Undo in its row', async () => {
+    await open();
+    await press('x');
+    decide('1');
+    (await patch('v1')).flush(detail({ status: 'rejected' }));
+    await settle();
+
+    element.querySelector<HTMLButtonElement>('li[data-id=v1] .outcome button')!.click();
+    TestBed.tick();
+    const request = await patch('v1');
+    expect(request.request.body).toEqual({ status: 'new' });
+    request.flush(detail());
+    await settle();
+
+    expect(element.querySelector('li[data-id=v1]')?.classList).not.toContain('is-decided');
+    expect(currentId()).toBe('v1');
+  });
+
+  it('takes the last rejection back from the cleared list', async () => {
+    await open('/review?list=B');
+    await press('x');
+    decide('1');
+    (await patch('v3')).flush(detail({ status: 'rejected' }));
+    await settle();
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Group B is clear');
+
+    element.querySelector<HTMLButtonElement>('app-empty-state button.secondary')!.click();
+    TestBed.tick();
+    const request = await patch('v3');
+    expect(request.request.body).toEqual({ status: 'new' });
+    request.flush(detail({ id: 'v3' }));
+    await settle();
+
+    expect(element.querySelector('app-empty-state')).toBeNull();
+    expect(currentId()).toBe('v3');
+  });
+
+  it('decides again with a notice when the server refuses to take a decision back', async () => {
+    await open();
+    decide('s');
+    (await patch('v1')).flush(detail({ status: 'shortlisted' }));
+    await settle();
+    (element.querySelector('li[data-id=v1] .head') as HTMLElement).click();
+    await settle();
+
+    decide('u');
+    flushProblem(await patch('v1'), 409, 'Vacancy v1 is PREPARING');
+    await settle();
+
+    expect(element.querySelector('li[data-id=v1]')?.classList).toContain('is-decided');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('Vacancy v1 is PREPARING');
+  });
+
+  describe('watch list', () => {
+    const ids = () =>
+      [...element.querySelectorAll('li[app-vacancy-row]')].map(
+        (li) => (li as HTMLElement).dataset['id'],
+      );
+
+    function watchRequest(id: string, method: 'PUT' | 'DELETE') {
+      return vi.waitFor(() => http.expectOne({ method, url: `/api/vacancies/${id}/watch` }));
+    }
+
+    it('watches a row of a band with w and shows it in the watch list once the band is left', async () => {
+      await open();
+
+      decide('w');
+      (await watchRequest('v1', 'PUT')).flush(detail({ watched: true }));
+      await settle();
+      expect(element.querySelector('li[data-id=v1] .outcome .text')?.textContent).toBe(
+        'Watched. It moves to the Watch list.',
+      );
+      await press('3');
+
+      expect(ids()).toEqual(['v4', 'v1']);
+    });
+
+    it('takes a watch back with u', async () => {
+      await open();
+      decide('w');
+      (await watchRequest('v1', 'PUT')).flush(detail({ watched: true }));
+      await settle();
+      (element.querySelector('li[data-id=v1] .head') as HTMLElement).click();
+      await settle();
+
+      decide('u');
+      (await watchRequest('v1', 'DELETE')).flush(detail());
+      await settle();
+
+      expect(element.querySelector('li[data-id=v1]')?.classList).not.toContain('is-decided');
+    });
+
+    it('unwatches a row the user watches and shows it in its band once the watch list is left', async () => {
+      await open(
+        '/review?list=watch',
+        review([
+          list('A', []),
+          list('watch', [
+            row({ id: 'v5', group: 'A', watched: true }),
+            row({ id: 'v6', watched: true, companyWatched: true }),
+          ]),
+        ]),
+      );
+
+      decide('w');
+      (await watchRequest('v5', 'DELETE')).flush(detail({ id: 'v5' }));
+      await settle();
+      expect(element.querySelector('li[data-id=v5] .outcome .text')?.textContent).toBe(
+        'Unwatched. Back in Group A.',
+      );
+      await press('1');
+
+      expect(ids()).toEqual(['v5']);
+    });
+
+    it('unwatches a row of a watched company and says the company stays watched', async () => {
+      await open(
+        '/review?list=watch',
+        review([
+          list('A', [], { name: 'Group A' }),
+          list('watch', [
+            row({ id: 'v6', group: 'A', watched: true, companyWatched: true }),
+            row({ id: 'v7', watched: true }),
+          ]),
+        ]),
+      );
+
+      decide('w');
+      (await watchRequest('v6', 'DELETE')).flush(detail({ id: 'v6' }));
+      await settle();
+      expect(element.querySelector('li[data-id=v6] .outcome .text')?.textContent).toBe(
+        'Unwatched. Back in Group A; Halden Pay AG stays watched.',
+      );
+      await press('1');
+
+      expect(ids()).toEqual(['v6']);
+    });
+
+    it('sends a row watched in this visit and then rejected back to the watch list', async () => {
+      await open(
+        '/review',
+        review([
+          list('A', [row({ id: 'v1', group: 'A' })], { name: 'Group A' }),
+          list('watch', [], { name: 'Watch list' }),
+          list('rejected', [row({ id: 'v9', group: 'A', rejection: REJECTED_BEFORE })], {
+            name: 'Rejected',
+          }),
+        ]),
+      );
+      decide('w');
+      (await watchRequest('v1', 'PUT')).flush(detail({ watched: true }));
+      await settle();
+      await press('2');
+      await press('x');
+      decide('1');
+      (await patch('v1')).flush(detail({ status: 'rejected', watched: true }));
+      await settle();
+      await press('3');
+
+      decide('u');
+      (await patch('v1')).flush(detail({ watched: true }));
+      await settle();
+      await press('2');
+
+      expect(ids()).toEqual(['v1']);
+    });
+
+    it('offers Watch on a row of a band whose company is watched', async () => {
+      await open(
+        '/review?list=A',
+        review([
+          list('A', [row({ id: 'v6', companyWatched: true }), row({ id: 'v7' })]),
+          list('watch', []),
+        ]),
+      );
+
+      decide('w');
+      (await watchRequest('v6', 'PUT')).flush(detail({ id: 'v6', watched: true }));
+      await settle();
+
+      expect(element.querySelector('li[data-id=v6] .outcome .text')?.textContent).toBe(
+        'Watched. It moves to the Watch list.',
+      );
+    });
+
+    it('explains a row of the watch list by the band of its score', async () => {
+      await open(
+        '/review?list=watch',
+        review([
+          list('A', [], { name: 'Group A' }),
+          list('watch', [row({ id: 'v6', group: 'A', watched: true })], { name: 'Watch list' }),
+        ]),
+      );
+
+      expect(element.querySelector('app-vacancy-preview h4')?.textContent).toContain('Why Group A');
+    });
+  });
+
+  describe('rejected lately', () => {
+    const REJECTION = {
+      reason: 'minus_2',
+      label: 'Consulting',
+      at: '2026-11-21T09:00:00Z',
+      prepared: false,
+    };
+    const WITH_REJECTED = review([
+      list('A', [row()]),
+      list('B', []),
+      list(
+        'rejected',
+        [row({ id: 'v7', role: 'Lead Java Developer', group: 'B', rejection: REJECTION })],
+        {
+          name: 'Rejected',
+        },
+      ),
+    ]);
+
+    it('lists them with a grey count that is no work left, and does not open them first', async () => {
+      await open('/review', WITH_REJECTED);
+
+      expect(title()).toBe('Group A');
+      expect(
+        element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe('1 of 1 left');
+      await press('3');
+      expect(title()).toBe('Rejected');
+      expect(element.querySelector('app-review-progress')).toBeNull();
+      expect(element.querySelector('li.is-current app-pill')?.textContent).toContain('Consulting');
+      expect(element.querySelector('app-vacancy-preview h4')?.textContent).toContain('Why Group B');
+    });
+
+    it('sends one back to its band with u', async () => {
+      await open('/review?list=rejected', WITH_REJECTED);
+
+      decide('u');
+      const request = await patch('v7');
+      expect(request.request.body).toEqual({ status: 'new' });
+      request.flush(detail({ id: 'v7' }));
+      await settle();
+      expect(element.querySelector('app-empty-state button.secondary')?.textContent?.trim()).toBe(
+        'Undo: Lead Java Developer',
+      );
+
+      await press('2');
+      expect(currentId()).toBe('v7');
+      expect(
+        element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe('2 of 2 left');
+    });
+
+    it('shows a vacancy rejected in this visit on top of Rejected, once its list is left', async () => {
+      await open('/review', WITH_REJECTED);
+      await press('x');
+      decide('1');
+      (await patch('v1')).flush(detail({ status: 'rejected' }));
+      await settle();
+
+      await press('3');
+
+      expect(
+        [...element.querySelectorAll('li[app-vacancy-row]')].map(
+          (li) => (li as HTMLElement).dataset['id'],
+        ),
+      ).toEqual(['v1', 'v7']);
+      expect(currentId()).toBe('v1');
+    });
+
+    it('says a rejected row of a watched company is back in the watch list', async () => {
+      await open(
+        '/review?list=rejected',
+        review([
+          list('A', []),
+          list('watch', [], { name: 'Watch list' }),
+          list(
+            'rejected',
+            [
+              row({
+                id: 'v8',
+                rejection: REJECTION,
+                watched: true,
+                companyWatched: true,
+              }),
+              row({ id: 'v7', group: 'B', rejection: REJECTION }),
+            ],
+            { name: 'Rejected' },
+          ),
+        ]),
+      );
+
+      decide('u');
+      (await patch('v8')).flush(detail({ id: 'v8' }));
+      await settle();
+
+      expect(element.querySelector('li[data-id="v8"] .outcome .text')?.textContent).toBe(
+        'Back in Watch list.',
+      );
+    });
+
+    it('keeps one rejected after its preparation out of Review', async () => {
+      await open(
+        '/review?list=rejected',
+        review([
+          list('rejected', [row({ id: 'v7', rejection: { ...REJECTION, prepared: true } })], {
+            name: 'Rejected',
+          }),
+        ]),
+      );
+
+      await press('u');
+
+      http.expectNone({ method: 'PATCH' });
+      expect(element.querySelector('app-vacancy-preview .actions')?.textContent).not.toContain(
+        'Back to Review',
+      );
+    });
+  });
+
+  describe('similar postings', () => {
+    function inGroup(): void {
+      group = [
+        relatedMember(duplicateVacancy({ id: 'v1' })),
+        relatedMember(duplicateVacancy({ id: 'v9', role: 'Tech Lead, Payments' }), {
+          mergedInto: 'v1',
+          decision: systemDecision({ vacancyId: 'v9', otherId: 'v1' }),
+        }),
+      ];
+    }
+
+    it('offers them in the head of the pane', async () => {
+      inGroup();
+      await open('/review?list=A');
+
+      expect(element.querySelector('app-vacancy-preview .rel-btn')?.textContent).toContain(
+        '1 similar',
+      );
+      expect(element.querySelector('[aria-label="Similar postings"]')?.textContent).toContain(
+        'Text 95% contained, same title',
+      );
+    });
+
+    it('shows no menu without similar postings', async () => {
+      await open('/review?list=A');
+
+      expect(element.querySelector('app-vacancy-preview .rel-btn')).toBeNull();
+    });
+  });
+
+  describe('possible duplicates', () => {
+    const ORIGINAL = {
+      id: 'v1',
+      role: 'Tech Lead Payments',
+      company: 'Halden Pay AG',
+      city: 'Zurich',
+      places: row().places,
+      remoteSpelling: null,
+      status: 'new',
+      postedAt: '2026-11-11',
+      sources: row().sources,
+      similarity: 0.74,
+    };
+    const WITH_PAIR = review([
+      list('A', [row()]),
+      list(
+        'duplicates',
+        [
+          row({ id: 'v5', companyId: null, group: null, duplicate: ORIGINAL }),
+          row({ id: 'v6', companyId: null, group: null, duplicate: ORIGINAL }),
+        ],
+        { name: 'Possible duplicates' },
+      ),
+    ]);
+
+    it('shows the pair with its similarity in the pane and on the row', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+
+      expect(element.querySelector('app-duplicate-preview .pair')).not.toBeNull();
+      expect(element.querySelector('app-vacancy-preview')).toBeNull();
+      expect(element.querySelector('li.is-current app-pill')?.textContent?.trim()).toBe(
+        '74% contained',
+      );
+    });
+
+    const primary = () =>
+      element.querySelector<HTMLButtonElement>('app-duplicate-preview .actions .btn.primary')!;
+
+    it('merges the pair at once, without a question, and offers Split on the row', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+
+      primary().click();
+      TestBed.tick();
+      http.expectOne({ method: 'POST', url: '/api/vacancies/v5/merge' }).flush(detail());
+      await settle();
+
+      const decided = element.querySelector('li[data-id="v5"]');
+      expect(decided?.textContent).toContain('Merged into one vacancy.');
+      expect(decided?.querySelector('.outcome button')?.textContent?.trim()).toBe('Split');
+    });
+
+    it('takes a merge back with Split, leaving the row decided as split', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+      primary().click();
+      TestBed.tick();
+      http.expectOne({ method: 'POST', url: '/api/vacancies/v5/merge' }).flush(detail());
+      await settle();
+
+      element.querySelector<HTMLButtonElement>('li[data-id="v5"] .outcome button')!.click();
+      TestBed.tick();
+      http
+        .expectOne({ method: 'POST', url: '/api/vacancies/v5/split' })
+        .flush(detail({ id: 'v5', status: 'fetched' }));
+      await settle();
+
+      const split = element.querySelector('li[data-id="v5"]');
+      expect(split?.textContent).toContain('Split: two vacancies again, no link left.');
+      expect(split?.querySelector('.outcome button')).toBeNull();
+    });
+
+    it('says why the server found the pair alike and links to its decisions', async () => {
+      journal = [systemDecision({ vacancyId: 'v5', otherId: 'v1', verdict: 'doubtful' })];
+      await open('/review?list=duplicates', WITH_PAIR);
+
+      const why = element.querySelector('app-duplicate-pair .why-line');
+      expect(why?.textContent).toContain('Text 95% contained');
+      expect(why?.querySelector('a')?.getAttribute('href')).toBe(
+        '/collect/duplicates?pair=v1%3Av5',
+      );
+    });
+
+    it('says a link made before the log by its similarity, with no link to an empty journal', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+
+      const why = element.querySelector('app-duplicate-pair .why-line');
+      expect(why?.textContent?.trim()).toBe('Decided before the log: 74% similar.');
+      expect(why?.querySelector('a')).toBeNull();
+    });
+
+    it('opens Compare with the earlier posting in the query', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      [...element.querySelectorAll<HTMLButtonElement>('app-duplicate-preview .actions .btn')]
+        .at(-1)!
+        .click();
+
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { compare: 'v1' },
+        queryParamsHandling: 'merge',
+      });
+    });
+
+    it('keeps the two apart with Not a duplicate', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+
+      element.querySelectorAll<HTMLButtonElement>('app-duplicate-preview .actions .btn')[1].click();
+      TestBed.tick();
+      const unlink = await vi.waitFor(() =>
+        http.expectOne({ method: 'DELETE', url: '/api/vacancies/v5/duplicate' }),
+      );
+      unlink.flush(detail({ id: 'v5' }));
+      await settle();
+
+      expect(element.querySelector('li[data-id="v5"]')?.textContent).toContain(
+        'Kept as two vacancies.',
+      );
+    });
+
+    it('ignores s and x: duplicates have buttons only', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+
+      await press('s');
+      await press('x');
+
+      http.expectNone({ method: 'PATCH' });
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+    });
+
+    it('does not count the pairs in the progress of the bands', async () => {
+      await open('/review', WITH_PAIR);
+
+      expect(
+        element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe('1 of 1 left');
+    });
+  });
+});

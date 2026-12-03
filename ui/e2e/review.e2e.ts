@@ -1,0 +1,504 @@
+import {
+  dayMasks,
+  expect,
+  expectAccessible,
+  expectCutAfterTwoLines,
+  expectCutInOneLine,
+  expectOneRow,
+  expectReadsInFull,
+  expectStructure,
+  expectWithin,
+  LONG_REASON,
+  LONG_ROLE,
+  ReviewScreen,
+  stored,
+  test,
+} from './fixtures';
+
+test.describe('Review', () => {
+  let review: ReviewScreen;
+
+  test.beforeEach(async ({ page }) => {
+    review = new ReviewScreen(page);
+  });
+
+  test('opens on the first band, highest score first, with the current row in the pane', async () => {
+    await review.open();
+
+    await expect(review.tab('Green')).toHaveAttribute('aria-selected', 'true');
+    await expect(review.rows.locator('.role')).toHaveText([
+      LONG_ROLE,
+      'Lead Java Engineer',
+      'Senior Backend Engineer (Java)',
+    ]);
+    await expect(review.current).toContainText(LONG_ROLE);
+    await expect(review.pane.locator('h3')).toHaveText(LONG_ROLE);
+    await expect(review.pane).toContainText('Role scope: ownership of services');
+    await expect(review.pane).toContainText('Card and instant payment processor');
+    await expect(review.pane).toContainText('Own the architecture of the settlement services');
+  });
+
+  test('at 1440px five facts of the pane stand in one row', async () => {
+    await review.open('green');
+    const facts = review.pane.locator('app-fact-grid dl');
+    await expect(facts.locator(':scope > div')).toHaveCount(3);
+
+    await facts.evaluate((grid) =>
+      grid.append(grid.children[0].cloneNode(true), grid.children[1].cloneNode(true)),
+    );
+
+    await expect(facts.locator(':scope > div')).toHaveCount(5);
+    await expectOneRow(facts, ':scope > div');
+  });
+
+  test('walks a band with j and k', async () => {
+    await review.open('green');
+
+    await review.press('j', 'j');
+    await expect(review.current).toContainText('Senior Backend Engineer (Java)');
+    await expect(review.pane.locator('h3')).toHaveText('Senior Backend Engineer (Java)');
+
+    await review.press('j');
+    await expect(review.current).toContainText('Senior Backend Engineer (Java)');
+
+    await review.press('k');
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await expect(review.pane.locator('h3')).toHaveText('Lead Java Engineer');
+  });
+
+  test('shortlists with s: the row stays dimmed, the cursor moves on, the server has it', async ({
+    request,
+  }) => {
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+
+    await review.press('s');
+
+    const decided = review.row(LONG_ROLE);
+    await expect(decided).toHaveClass(/is-decided/);
+    await expect(decided).toContainText('Shortlisted.');
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await expect(review.count('Green')).toHaveText('2');
+    await expect.poll(async () => (await stored(request, id)).status).toBe('shortlisted');
+
+    await review.press('k');
+    await expect(review.current).toContainText('Lead Java Engineer');
+  });
+
+  test('rejects with x and a reason number', async ({ request }) => {
+    await review.open('yellow');
+    const id = await review.idOf('Senior Java Developer');
+
+    await review.press('x');
+    await expect(review.reasons).toBeVisible();
+    await expect(review.reasons.getByRole('button')).toHaveText([
+      '1 Role',
+      '2 Level',
+      '3 Country',
+      '4 Office',
+      '5 Language',
+      '6 Employment',
+      '7 Domain',
+      '8 Salary below minimum',
+      '9 Consulting or body leasing',
+      'Commute',
+      'Frontend share',
+      'Company red flag',
+      'Other',
+      'Esc Cancel',
+    ]);
+
+    await review.press('9');
+
+    await expect(review.reasons).toBeHidden();
+    await expect(review.row('Senior Java Developer')).toContainText(
+      'Rejected: consulting or body leasing.',
+    );
+    await expect(review.current).toContainText('Java Engineer');
+    await expect(review.count('Yellow')).toHaveText('1');
+    await expect
+      .poll(async () => stored(request, id))
+      .toMatchObject({ status: 'rejected', rejectReason: 'minus_2' });
+  });
+
+  test('Esc closes the reasons without a decision', async ({ request }) => {
+    await review.open('yellow');
+    const id = await review.idOf('Senior Java Developer');
+
+    await review.press('x');
+    await expect(review.reasons).toBeVisible();
+    await review.press('Escape');
+
+    await expect(review.reasons).toBeHidden();
+    await expect(review.current).toContainText('Senior Java Developer');
+    await expect(review.count('Yellow')).toHaveText('2');
+    expect((await stored(request, id)).status).toBe('new');
+  });
+
+  test('w puts a vacancy of a band on the watch list, which shows it once the band is left', async ({
+    page,
+    request,
+  }) => {
+    await review.open('yellow');
+    const id = await review.idOf('Senior Java Developer');
+
+    await review.press('w');
+
+    await expect(review.row('Senior Java Developer')).toContainText(
+      'Watched. It moves to the Watch list.',
+    );
+    await expect.poll(async () => stored(request, id)).toMatchObject({ watched: true });
+    await review.press('4');
+    await expect(page).toHaveURL(/list=watch/);
+    await expect(review.row('Senior Java Developer')).toBeVisible();
+  });
+
+  test('w takes a vacancy of a watched company back to its band, the company stays watched', async ({
+    page,
+    request,
+  }) => {
+    await review.open('watch');
+    const id = await review.idOf('Software Engineer, Infrastructure');
+    await expect(review.pane).toContainText('Company watched');
+    await expect(review.pane).toContainText('Why Green');
+
+    await review.press('w');
+
+    await expect(page.getByRole('heading', { name: 'Watch list is clear' })).toBeVisible();
+    await expect.poll(async () => stored(request, id)).toMatchObject({ watched: false });
+    await review.press('1');
+    await expect(page).toHaveURL(/list=green/);
+    await expect(review.row('Software Engineer, Infrastructure')).toBeVisible();
+  });
+
+  test('a cleared list offers the next list with open rows', async ({ page }) => {
+    await review.open('red');
+
+    await review.press('s');
+
+    await expect(page.getByRole('heading', { name: 'Red is clear' })).toBeVisible();
+    const next = page.getByRole('button', { name: 'Go to Watch list (1)' });
+    await expect(next).toBeVisible();
+    await expect(review.pane).toHaveCount(0);
+
+    await next.click();
+
+    await expect(page).toHaveURL(/list=watch/);
+    await expect(review.current).toContainText('Software Engineer, Infrastructure');
+    await expect(review.pane).toContainText('Company watched');
+  });
+
+  test('switches lists with h, l, numbers and clicks, keeping the decided rows away', async ({
+    page,
+  }) => {
+    await review.open('green');
+    await review.press('s');
+
+    await review.press('l');
+    await expect(page).toHaveURL(/list=yellow/);
+    await expect(review.tab('Yellow')).toHaveAttribute('aria-selected', 'true');
+    await expect(review.current).toContainText('Senior Java Developer');
+
+    await review.press('4');
+    await expect(page).toHaveURL(/list=watch/);
+
+    await review.press('h');
+    await expect(page).toHaveURL(/list=red/);
+
+    await review.tab('Green').click();
+    await expect(page).toHaveURL(/list=green/);
+    await expect(review.rows).toHaveCount(2);
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await expect(page.locator('app-review-progress')).toContainText('5');
+  });
+
+  test('marks the quotes of minuses in the text, and a minus chip moves to its quote', async ({
+    page,
+  }) => {
+    await review.open('red');
+    const quote = review.pane.locator('mark.minus', { hasText: 'Half of the work is Angular' });
+    await expect(quote).toHaveAttribute('data-label', /Full-stack/);
+    await expect(review.pane.locator('mark.minus')).toHaveCount(2);
+
+    await review.pane.getByRole('button', { name: /Minus: Full-stack.*Show in the text/ }).click();
+    await expect(quote).toBeFocused();
+
+    await review.press('o');
+    await expect(page).toHaveURL(/\/vacancy\//);
+    await expect(page.locator('app-vacancy-text mark.minus')).toHaveCount(2);
+  });
+
+  test('a click anywhere on a row selects it in the pane; only Open opens the vacancy', async ({
+    page,
+  }) => {
+    await review.open('green');
+    const second = review.rows.nth(1);
+    const role = (await second.locator('.role').textContent())!;
+
+    await second.locator('.role').click();
+    await expect(page).toHaveURL(/\/review/);
+    await expect(second).toHaveAttribute('aria-current', 'true');
+    await expect(review.pane.locator('h3')).toHaveText(role);
+
+    await review.rows.nth(0).locator('app-row-counts').click();
+    await expect(review.rows.nth(0)).toHaveAttribute('aria-current', 'true');
+
+    await review.pane.getByRole('button', { name: /Open/ }).click();
+    await expect(page).toHaveURL(/\/vacancy\//);
+  });
+
+  test('takes a decision back with u on the selected decided row', async ({ request }) => {
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+    await review.press('s');
+    await expect.poll(async () => (await stored(request, id)).status).toBe('shortlisted');
+
+    await review.row(LONG_ROLE).click();
+    await expect(review.pane).toContainText('Shortlisted.');
+    await review.press('u');
+
+    await expect(review.row(LONG_ROLE)).not.toHaveClass(/is-decided/);
+    await expect(review.current).toContainText(LONG_ROLE);
+    await expect(review.count('Green')).toHaveText('3');
+    await expect.poll(async () => (await stored(request, id)).status).toBe('new');
+  });
+
+  test('Rejected lists the vacancies turned down lately and sends one back to Review', async ({
+    page,
+    request,
+  }) => {
+    await review.open('rejected');
+    const id = await review.idOf('Java Consultant, Banking');
+    await expect(review.current.locator('app-pill')).toContainText(LONG_REASON);
+    await expect(review.pane).toContainText(`Rejected: ${LONG_REASON.toLowerCase()}`);
+    await expect(page.locator('app-review-progress')).toHaveCount(0);
+    await expectAccessible(page, 'app-review-page');
+
+    await review.press('u');
+
+    await expect.poll(async () => (await stored(request, id)).status).toBe('new');
+    await expect(page.getByRole('heading', { name: 'Nothing rejected lately' })).toBeVisible();
+  });
+
+  for (const width of [1440, 1024, 390]) {
+    test(`at ${width}px a long reason in Rejected is cut and leaves the role whole`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await review.open('rejected');
+      const rejected = review.row('Java Consultant, Banking');
+
+      await expectReadsInFull(rejected.locator('.role'));
+      await expectCutInOneLine(rejected.locator('app-pill .text'), `Rejected: ${LONG_REASON}`);
+      await expect(rejected.locator('.date')).toHaveText(/^\d{1,2} [A-Z][a-z]{2}$/);
+      await expectWithin(rejected.locator('.head'), '.title, app-pill, .date');
+    });
+  }
+
+  test('a vacancy rejected here is on top of Rejected once its list is left', async () => {
+    await review.open('yellow');
+    await review.press('x');
+    await expect(review.reasons).toBeVisible();
+    await review.press('9');
+    await expect(review.row('Senior Java Developer')).toContainText('Rejected:');
+
+    await review.tab('Rejected').click();
+
+    await expect(review.rows.locator('.role')).toHaveText([
+      'Senior Java Developer',
+      'Java Consultant, Banking',
+    ]);
+  });
+
+  test('the Vacancy screen sends a shortlisted vacancy back to Review', async ({
+    page,
+    request,
+  }) => {
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+    await review.press('s');
+    await expect.poll(async () => (await stored(request, id)).status).toBe('shortlisted');
+
+    await page.goto(`/vacancy/${id}`);
+    await page.getByRole('button', { name: 'Back to Review' }).click();
+
+    await expect(page.getByText('Back in Review')).toBeVisible();
+    expect((await stored(request, id)).status).toBe('new');
+  });
+
+  test('o opens the vacancy', async ({ page }) => {
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+
+    await review.press('o');
+
+    await expect(page).toHaveURL(new RegExp(`/vacancy/${id}$`));
+  });
+});
+
+test.describe('Review, narrow', () => {
+  test('at 1024px the lists are one row of tabs and a long role ends after two lines', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const review = new ReviewScreen(page);
+    await review.open('green');
+    await expect(review.pane).toContainText('Own the architecture of the settlement services');
+
+    await expectOneRow(review.lists, '[role=tab], .other-btn');
+    await expectCutAfterTwoLines(review.row(LONG_ROLE).locator('.role'), LONG_ROLE);
+    await expect(page).toHaveScreenshot('review-1024.png');
+  });
+
+  test('at 900px the other lists open from a menu above the sheet', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 800 });
+    const review = new ReviewScreen(page);
+    await review.open('green');
+    await expectOneRow(review.lists, '[role=tab], .other-btn');
+
+    await review.other.click();
+    await expect(review.menu).toBeVisible();
+    await expect(review.menu.getByRole('menuitemradio', { name: /Watch list/ })).toBeFocused();
+    await expectAccessible(page, 'app-list-nav');
+    await review.press('Escape');
+    await expect(review.menu).toBeHidden();
+    await expect(review.other).toBeFocused();
+
+    await review.other.click();
+    await review.menu.getByRole('menuitemradio', { name: /Watch list/ }).click();
+    await expect(review.menu).toBeHidden();
+    await expect(review.other).toContainText('Watch list');
+    await expect(review.current).toContainText('Software Engineer, Infrastructure');
+
+    await review.current.click();
+    await review.press('h');
+    await expect(review.tab('Red')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('at 1000px a click on a row shows it in the pane, three columns stay', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 800 });
+    const review = new ReviewScreen(page);
+    await review.open('green');
+
+    await review.row('Lead Java Engineer').click();
+
+    await expect(review.pane).toContainText('Lead Java Engineer');
+    await expect(review.current.locator('app-vacancy-preview.compact')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      1000,
+    );
+  });
+
+  test('under 900px the current row expands in place instead of the pane', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 800 });
+    const review = new ReviewScreen(page);
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+
+    await expect(review.pane).toHaveCount(0);
+    await expect(review.current.locator('app-vacancy-preview.compact')).toBeVisible();
+    await expect(review.current).toContainText('Role scope: ownership of services');
+
+    await review.current.getByRole('button', { name: /Reject/ }).click();
+    await review.reasons.getByRole('button', { name: 'Frontend share' }).click();
+
+    await expect(review.row(LONG_ROLE)).toContainText('Rejected: frontend share.');
+    await expect(review.current.locator('app-vacancy-preview.compact')).toBeVisible();
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await expect.poll(async () => (await stored(request, id)).status).toBe('rejected');
+  });
+
+  test('on a phone the lists are one row of compact tabs, the other lists in a menu', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const review = new ReviewScreen(page);
+    await review.open('green');
+
+    await expectOneRow(review.lists, '[role=tab], .other-btn');
+    await expect(review.tab('Green').locator('.name')).toBeVisible();
+    await expect(review.tab('Yellow')).toHaveAccessibleName(/Yellow/);
+    await expect(review.tab('Yellow').locator('.name')).toHaveCSS('width', '1px');
+    await review.other.click();
+    await review.menu.getByRole('menuitemradio', { name: /Watch list/ }).click();
+    await expectOneRow(review.lists, '[role=tab], .other-btn');
+    await review.tab('Yellow').click();
+    await expect(review.current).toContainText('Senior Java Developer');
+    // The red flag's date follows today's date.
+    await expect(page).toHaveScreenshot('review-phone.png', {
+      mask: [page.locator('app-red-flag')],
+    });
+  });
+});
+
+test.describe('Review, structure', () => {
+  test('keeps the parts of the lists, the rows and the pane', async ({ page }) => {
+    const review = new ReviewScreen(page);
+    await review.open('green');
+    await expect(review.pane).toContainText('Own the architecture of the settlement services');
+
+    await expectStructure(review.lists, 'review-lists.aria.yml');
+    await expectStructure(page.locator('app-vacancy-list'), 'review-rows.aria.yml');
+    await expectStructure(review.pane, 'review-pane.aria.yml');
+  });
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`Review, ${theme} theme`, () => {
+    test.use({ colorScheme: theme });
+
+    test('looks as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('green');
+      await expect(review.pane).toContainText('Own the architecture of the settlement services');
+
+      await expectReadsInFull(review.row(LONG_ROLE).locator('.role'));
+      await expect(page).toHaveScreenshot(`review-${theme}.png`);
+      await expectAccessible(page, 'app-review-page');
+    });
+
+    test('shows Rejected as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('yellow');
+      await review.press('x');
+      await expect(review.reasons).toBeVisible();
+      await review.press('9');
+      await review.tab('Rejected').click();
+      await expect(review.rows).toHaveCount(2);
+
+      const dates = await dayMasks(page, { 'li[app-vacancy-row] .date': 56 });
+      await expect(page).toHaveScreenshot(`review-rejected-${theme}.png`, {
+        mask: [...dates, review.pane.locator('.decided'), page.locator('app-red-flag')],
+      });
+      await expectAccessible(page, 'app-review-page');
+    });
+
+    test('explains a mark of the criteria in a bubble as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('yellow');
+      await review.row('Java Engineer').click();
+      const marks = review.pane.locator('app-chip .mark');
+      await expect(marks).toHaveCount(2);
+      await marks.first().hover();
+      await expect(marks.first().locator('.tip')).toBeVisible();
+      await expect(marks.first().locator('.tip')).toHaveText('The office mode is not stated');
+
+      await expect(page).toHaveScreenshot(`review-mark-${theme}.png`, {
+        mask: [page.locator('app-red-flag')],
+      });
+      await expectAccessible(page, 'app-review-page');
+    });
+
+    test('marks the quotes of minuses as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('red');
+      await review.pane.locator('mark.minus').nth(1).hover();
+
+      await expect(page).toHaveScreenshot(`review-minus-quotes-${theme}.png`);
+      await expectAccessible(page, 'app-review-page');
+    });
+  });
+}

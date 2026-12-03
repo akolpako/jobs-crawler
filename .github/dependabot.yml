@@ -1,0 +1,44 @@
+# Version updates once a week; minor and patch updates of one ecosystem come as one PR, a major update alone.
+# Security alerts and security updates are switched on in the repository settings, not here.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /ui
+    schedule:
+      interval: weekly
+    # A major TypeScript must be a peer of @angular/build; it comes with the Angular update (ng update).
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    # The JDK in the images follows java.version in pom.xml and setup-java in CI; it is raised by hand,
+    # together with them. The tags float within one JDK, so nothing else is left to update here.
+    ignore:
+      - dependency-name: maven
+      - dependency-name: eclipse-temurin
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]

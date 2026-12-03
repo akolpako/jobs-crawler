@@ -1,0 +1,465 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { Page } from '../api/page';
+import { run } from '../collect/test-data';
+import { PIPELINE } from '../pipeline/test-data';
+import { company, detail, summary } from '../review/test-data';
+import { EvaluatePage } from './evaluate-page';
+import { evaluationDays } from './runs-view';
+
+function page<T>(items: T[]): Page<T> {
+  return { items, page: 0, size: 50, total: items.length };
+}
+
+const CRITERIA = {
+  version: 3,
+  createdAt: '2026-11-15T10:00:00Z',
+  hardRules: [{ key: 'language', label: 'Language', fail: 'German C1', pass: 'English' }],
+  plus: [],
+  minus: [],
+  lowest: 0,
+  highest: 0,
+  bands: [],
+  notes: '',
+};
+
+const VERSION_2 = {
+  ...CRITERIA,
+  version: 2,
+  hardRules: [{ key: 'office', label: 'Office', unclear: 'The office mode is not stated' }],
+};
+
+describe('EvaluatePage', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let element: HTMLElement;
+
+  async function open(url: string): Promise<void> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter(
+          [
+            { path: 'evaluate', component: EvaluatePage },
+            { path: 'vacancy/:id', children: [] },
+          ],
+          withComponentInputBinding(),
+        ),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+    void harness.navigateByUrl(url);
+    await vi.waitFor(() => http.expectOne('/api/criteria').flush(CRITERIA));
+    http.expectOne('/api/pipeline').flush(PIPELINE);
+    element = harness.routeNativeElement as HTMLElement;
+  }
+
+  async function answer(url: string, body: object): Promise<void> {
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne(url).flush(body);
+    });
+  }
+
+  function phoneNav(row: '.segments' | '.chips'): string[] {
+    return [...element.querySelectorAll(`app-screen-nav ${row} button`)].map(
+      (button) => button.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  async function render(): Promise<void> {
+    TestBed.tick();
+    http.match('/api/pipeline').forEach((request) => request.flush(PIPELINE));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  afterEach(() => {
+    http.match('/api/pipeline');
+    http.verify();
+  });
+
+  it('counts all filtered vacancies once, though one may count under several rules', async () => {
+    await open('/evaluate');
+    await answer('/api/vacancies?page=0&status=filtered', page([]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await render();
+
+    expect(phoneNav('.chips')).toEqual(['All 31', 'Language 20', 'Level 13']);
+  });
+
+  it('names every rule of a filtered vacancy in its row, its facts and a quote of each', async () => {
+    await open('/evaluate?view=filtered');
+    await answer(
+      '/api/vacancies?page=0&status=filtered',
+      page([
+        summary({ rules: ['level', 'language'] }),
+        summary({ id: 'v2', rules: ['contract', 'level', 'language'] }),
+      ]),
+    );
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        filter: {
+          verdict: 'reject',
+          rules: [
+            { criterion: 'level', quote: 'Junior' },
+            { criterion: 'language', quote: 'Deutsch zwingend' },
+          ],
+          unconfirmed: [],
+          step: 'filter',
+        },
+        text: 'Junior Entwickler\n- Deutsch zwingend erforderlich',
+      }),
+    );
+    await render();
+
+    expect(
+      [...element.querySelectorAll('app-pick-list li app-pill')].map((pill) =>
+        pill.textContent?.trim(),
+      ),
+    ).toEqual(['Level, Language', 'Contract +2']);
+    expect(
+      [...element.querySelectorAll('app-quote')].map((quote) => [
+        quote.querySelector('blockquote')?.firstChild?.textContent?.trim(),
+        quote.querySelector('cite')?.textContent,
+      ]),
+    ).toEqual([
+      ['Junior', 'Level · filter step'],
+      ['Deutsch zwingend', 'Language · filter step'],
+    ]);
+    expect(element.querySelector('app-kv')?.textContent).toContain(' Rules Level, Language ');
+    expect(
+      [...element.querySelectorAll('app-vacancy-text mark')].map((mark) => mark.textContent),
+    ).toEqual(['Junior', 'Deutsch zwingend']);
+  });
+
+  it('lists filtered out by criterion, rated by band, waiting and runs in the side panel', async () => {
+    await open('/evaluate');
+    await answer('/api/vacancies?page=0&status=filtered', page([]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await render();
+
+    const items = [...element.querySelectorAll('app-screen-nav .rows button')].map((b) =>
+      [b.querySelector('.name')?.textContent, b.querySelector('.n')?.textContent].join(' ').trim(),
+    );
+    expect(items).toEqual([
+      'Filtered out 31',
+      'Language 20',
+      'Level 13',
+      'Rated 42',
+      'Green 6',
+      'Yellow 18',
+      'Red 15',
+      'Watch list 3',
+      'Waiting for the agent 9',
+      'Runs',
+    ]);
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing filtered out');
+    expect(phoneNav('.segments')).toEqual(['Filtered 31', 'Rated 42', 'Waiting 9', 'Runs']);
+    expect(phoneNav('.chips')).toEqual(['All 31', 'Language 20', 'Level 13']);
+  });
+
+  it('puts the bands under Rated on a phone, each with the dot of its colour', async () => {
+    await open('/evaluate?view=rated&key=green');
+    await answer(
+      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed&group=green',
+      page([]),
+    );
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await render();
+
+    expect(phoneNav('.chips')).toEqual([
+      'All 42',
+      'Green 6',
+      'Yellow 18',
+      'Red 15',
+      'Watch list 3',
+    ]);
+    expect(element.querySelector('.chips [aria-current="page"]')?.textContent).toContain('Green');
+    expect(
+      [...element.querySelectorAll('.chips .dot')].map(
+        (dot) => (dot as HTMLElement).style.background,
+      ),
+    ).toEqual(['var(--plus)', 'var(--yellow-fill)', 'var(--red)', 'var(--faint)']);
+  });
+
+  it('shows the quote of a filtered vacancy marked in its text, its marks as badges, and returns it to the queue', async () => {
+    await open('/evaluate?view=filtered&key=language');
+    await answer('/api/vacancies?page=0&status=filtered&criterion=language', page([summary()]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', [VERSION_2]);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        criteriaVersion: 2,
+        filter: {
+          verdict: 'reject',
+          rules: [{ criterion: 'language', quote: 'Deutsch zwingend' }],
+          unconfirmed: [],
+          step: 'filter',
+        },
+        marks: [{ key: 'office' }, { key: 'other', text: 'Client name not given' }],
+        text: 'Profil\n- Deutsch zwingend erforderlich',
+      }),
+    );
+    await render();
+
+    expect(
+      [...element.querySelectorAll('app-kv app-chip .mark')].map((chip) => [
+        chip.querySelector('.sr-only')?.nextSibling?.textContent,
+        chip.querySelector('.tip')?.textContent,
+      ]),
+    ).toEqual([
+      ['Office', 'The office mode is not stated'],
+      ['Client name not given', "The agent's own words: no hard rule fit."],
+    ]);
+    expect(element.querySelector('.screen-head h2')?.textContent).toBe('Language');
+    expect(element.querySelector('app-quote')?.textContent).toContain('Deutsch zwingend');
+    expect(element.querySelector('app-vacancy-text mark')?.textContent).toBe('Deutsch zwingend');
+    expect(element.querySelector('app-kv')?.textContent).toContain(
+      'version 2, older than the current one',
+    );
+    expect(element.querySelector('app-kv')?.textContent).toContain('agent, filter step');
+
+    (element.querySelector('.actions button') as HTMLButtonElement).click();
+    const patch = await vi.waitFor(() =>
+      http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }),
+    );
+    expect(patch.request.body).toEqual({ status: 'fetched' });
+    patch.flush(detail({ status: 'fetched' }));
+    await answer('/api/vacancies?page=0&status=filtered&criterion=language', page([]));
+    await render();
+
+    expect(element.querySelector('[aria-live]')?.textContent).toContain(
+      'Tech Lead Payments is back in the queue of the filters.',
+    );
+  });
+
+  it('tells a vacancy the rating filtered out by a quote from its city', async () => {
+    await open('/evaluate?view=filtered&key=country');
+    await answer('/api/vacancies?page=0&status=filtered&criterion=country', page([summary()]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        city: 'Bangalore',
+        filter: {
+          verdict: 'reject',
+          rules: [{ criterion: 'country', quote: 'Bangalore' }],
+          unconfirmed: [],
+          step: 'rating',
+        },
+      }),
+    );
+    await render();
+
+    expect(element.querySelector('app-quote cite')?.textContent).toBe('Country · rating step');
+    expect(element.querySelector('app-kv')?.textContent).toContain('agent, rating step');
+  });
+
+  it('shows rated vacancies of a band with their score and why the selected one is in it', async () => {
+    await open('/evaluate?view=rated&key=yellow&id=v2');
+    await answer(
+      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed&group=yellow',
+      page([
+        summary({ status: 'new', group: 'yellow', score: 66, rules: [] }),
+        summary({ id: 'v2', status: 'shortlisted', group: 'yellow', score: 58, rules: [] }),
+      ]),
+    );
+    await answer('/api/criteria/versions', [
+      {
+        ...CRITERIA,
+        plus: [{ n: 1, text: 'Stack', weight: 3 }],
+        minus: [{ n: 2, text: 'Commute', weight: -2 }],
+        bands: [{ key: 'yellow', label: 'Yellow', from: 50, to: 79 }],
+      },
+    ]);
+    await answer('/api/sources', []);
+    await answer(
+      '/api/vacancies/v2',
+      detail({
+        id: 'v2',
+        status: 'shortlisted',
+        text: 'Office\n- three days a week in Lausanne',
+        rating: {
+          group: 'yellow',
+          plus: [1],
+          minus: [2],
+          summary: 'Customer data platform.',
+          raw: 1,
+          score: 58,
+          minusQuotes: [{ n: 2, quote: 'three days a week in Lausanne' }],
+        },
+      }),
+    );
+    await answer('/api/companies/c1', company());
+    await render();
+
+    expect(element.querySelector('.screen-head h2')?.textContent).toBe('Yellow');
+    expect(element.querySelector('.screen-head p')?.textContent).toBe(
+      'Score 50 to 79. Highest score first.',
+    );
+    const rows = [...element.querySelectorAll('app-pick-list li')];
+    expect(rows.map((li) => li.querySelector('app-score')?.textContent?.trim())).toEqual([
+      '66',
+      '58',
+    ]);
+    expect(rows[1].classList).toContain('is-current');
+    expect(rows[1].querySelector('app-pill')?.textContent).toContain('Shortlisted');
+    const why = element.querySelector('app-rating-why') as HTMLElement;
+    expect(why.querySelector('h4')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Why Yellow Score 50 to 79',
+    );
+    expect(why.querySelector('.breakdown > span')?.textContent).toBe(
+      '+3 Stack, −2 Commute = 1, 58/100',
+    );
+    expect(why.querySelector('app-chip button')?.textContent).toContain('Commute');
+    expect(element.querySelector('.summary')?.textContent).toBe('Customer data platform.');
+    expect(element.querySelector('app-vacancy-text mark')?.textContent).toBe(
+      'three days a week in Lausanne (minus: Commute)',
+    );
+    expect(element.querySelector('app-kv')?.textContent).toContain('Shortlisted');
+  });
+
+  it('moves the current row with j and k in the query and opens it with o', async () => {
+    await open('/evaluate?view=rated');
+    await answer(
+      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed',
+      page([
+        summary({ status: 'new', group: 'green', score: 90, rules: [] }),
+        summary({ id: 'v2', status: 'new', group: 'red', score: 20, rules: [] }),
+      ]),
+    );
+    await answer('/api/criteria/versions', []);
+    await answer('/api/sources', []);
+    await answer('/api/vacancies/v1', detail());
+    await answer('/api/companies/c1', company());
+    await render();
+    const router = TestBed.inject(Router);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
+    await vi.waitFor(() => expect(router.url).toBe('/evaluate?view=rated&id=v2'));
+    await answer('/api/vacancies/v2', detail({ id: 'v2', companyId: null }));
+    await render();
+    expect(element.querySelectorAll('app-pick-list li')[1].classList).toContain('is-current');
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o' }));
+    await vi.waitFor(() => expect(router.url).toBe('/vacancy/v2'));
+  });
+
+  it('shows what waits for the agent with the step, its batch and the beginning of the text', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-19T06:30:00Z') });
+    await open('/evaluate?view=waiting');
+    await answer(
+      '/api/vacancies?page=0&status=fetched&status=passed',
+      page([summary({ status: 'passed' })]),
+    );
+    await answer('/api/sources', []);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'passed',
+        rating: null,
+        text: 'About us\n- We build ' + 'payments '.repeat(100),
+        lease: { batchId: 'b1', step: 'rating', expiresAt: '2026-11-19T06:42:00Z' },
+      }),
+    );
+    await render();
+    vi.useRealTimers();
+
+    expect(element.querySelector('app-toolbar')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Filter 6',
+    );
+    expect(element.querySelector('app-pick-list app-pill')?.textContent).toContain('Rating');
+    const facts = element.querySelector('app-kv')?.textContent ?? '';
+    expect(facts).toContain('Passed the filters');
+    expect(facts).toMatch(/In a batch until \d\d:42/);
+    const start = element.querySelector('.text-start')?.textContent ?? '';
+    expect(start.startsWith('About us We build payments')).toBe(true);
+    expect(start.endsWith('…')).toBe(true);
+    expect(start.length).toBeLessThanOrEqual(601);
+  });
+
+  it('shows the runs of both steps by day and the selected one in the pane', async () => {
+    await open('/evaluate?view=runs');
+    await answer(
+      '/api/runs?stage=filter&page=0',
+      page([
+        run({
+          id: 'f1',
+          stage: 'filter',
+          counters: { ...run().counters, taken: 9, submitted: 6 },
+          marks: ['limit'],
+          errors: ['Lease expired'],
+        }),
+      ]),
+    );
+    await answer('/api/runs?stage=rating&page=0', page([]));
+    await render();
+
+    expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('6 of 9 returned');
+    expect(element.querySelector('[pane] app-pill')?.textContent).toContain(
+      'Finished with a problem',
+    );
+    expect(element.querySelector('[pane] app-kv')?.textContent).toContain('Not returned');
+    expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('Lease expired');
+    const mark = element.querySelectorAll('[pane] app-kv')[1];
+    expect(mark.querySelector('dt')?.textContent?.trim()).toBe('Text budget ran out');
+    expect(mark.querySelector('dt [title]')?.getAttribute('title')).toBe('limit');
+  });
+});
+
+describe('evaluationDays', () => {
+  it('puts the runs of both steps newest first under their day, and warns when batches came back short', () => {
+    const now = new Date(2026, 10, 16, 20);
+    const days = evaluationDays(
+      [
+        run({
+          id: 'f1',
+          stage: 'filter',
+          startedAt: new Date(2026, 10, 16, 18, 32).toISOString(),
+          finishedAt: new Date(2026, 10, 16, 18, 34).toISOString(),
+          counters: { ...run().counters, taken: 12, submitted: 12 },
+        }),
+        run({
+          id: 'r1',
+          stage: 'rating',
+          startedAt: new Date(2026, 10, 16, 18, 40).toISOString(),
+          finishedAt: null,
+          status: 'running',
+          counters: { ...run().counters, taken: 9, submitted: 6 },
+        }),
+        run({
+          id: 'r0',
+          stage: 'rating',
+          startedAt: new Date(2026, 10, 15, 6, 10).toISOString(),
+          finishedAt: new Date(2026, 10, 15, 6, 44).toISOString(),
+          counters: { ...run().counters, taken: 9, submitted: 6 },
+        }),
+      ],
+      now,
+    );
+
+    expect(
+      days.map((day) => [day.day, ...day.rows.map((r) => `${r.title} ${r.status} ${r.took}`)]),
+    ).toEqual([
+      ['Today', '18:40, Rating run running', '18:32, Filter ok 2 min'],
+      ['Yesterday', '06:10, Rating warn 34 min'],
+    ]);
+    expect(days[1].rows[0].summary).toBe('6 of 9 returned');
+  });
+});

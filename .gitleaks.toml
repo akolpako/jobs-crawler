@@ -1,0 +1,4 @@
+# gitleaks: default rules. CI scans the whole history, scripts/agent-checks.sh the files a Claude Code turn changed.
+# A false positive goes into an allowlist here with the reason next to it; none so far.
+[extend]
+useDefault = true

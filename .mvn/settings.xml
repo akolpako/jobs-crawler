@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Project Maven settings: Maven Central only, no mirrors, servers or profiles.
+  Picked up through .mvn/maven.config, so machine-wide ~/.m2/settings.xml
+  (corporate mirrors, credentials) does not affect this build.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+</settings>

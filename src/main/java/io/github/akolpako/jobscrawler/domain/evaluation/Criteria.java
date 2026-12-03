@@ -1,0 +1,422 @@
+package io.github.akolpako.jobscrawler.domain.evaluation;
+
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.Texts;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The rules the agent evaluates vacancies by. Versions are kept by {@link CriteriaVersion}.
+ *
+ * @param hardRules the hard rules: a vacancy that fails one is filtered out, one the text leaves unclear about
+ *                  passes with a mark; when no rule fits an unclear point, the agent marks the built-in
+ *                  {@value #OTHER} in its own words. A mark is for the user and does not change the score
+ * @param plus      for the rating, numbered
+ * @param minus     for the rating, numbered
+ * @param notes     free text for the agent; empty when there is none
+ */
+public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> minus, String notes) {
+
+    /** The key of the built-in mark the agent sets, in its own words, when no hard rule fits an unclear point. */
+    public static final String OTHER = RejectReason.OTHER;
+
+    /**
+     * The longest text the agent may give an {@value #OTHER} mark: it is shown as a badge. Marks stored under the
+     * earlier limit of 60 keep their longer text.
+     */
+    public static final int OTHER_MAX_LENGTH = 30;
+
+    public Criteria {
+        hardRules = List.copyOf(hardRules);
+        plus = List.copyOf(plus);
+        minus = List.copyOf(minus);
+        Objects.requireNonNull(notes, "notes");
+        requireUnique(hardRules, HardRule::key, "hard rule");
+        requireUnique(plus, Rule::n, "plus");
+        requireUnique(minus, Rule::n, "minus");
+        for (Rule rule : plus) {
+            if (rule.weight() < 0) {
+                throw new InvalidValueException("Plus " + rule.n() + " has a negative weight " + rule.weight());
+            }
+        }
+        for (Rule rule : minus) {
+            if (rule.weight() > 0) {
+                throw new InvalidValueException("Minus " + rule.n() + " has a positive weight " + rule.weight());
+            }
+        }
+        if (plus.stream().allMatch(rule -> rule.weight() == 0) && minus.stream().allMatch(rule -> rule.weight() == 0)) {
+            throw new InvalidValueException("At least one plus or minus needs a weight other than 0 for a score");
+        }
+    }
+
+    /**
+     * Turns the agent's verdict into a rating: keeps its pluses and minuses and scores the sum of their weights
+     * ({@link #score}). Marks give no minus. Without a text to check quotes against, see
+     * {@link #rate(RatingVerdict, String)}.
+     *
+     * @throws InvalidValueException when the verdict names a plus, minus or mark the criteria do not have
+     */
+    public Rating rate(RatingVerdict verdict) {
+        return rate(verdict, null);
+    }
+
+    /**
+     * Turns the agent's verdict into a rating as {@link #rate(RatingVerdict)} does and checks the quotes of its minuses
+     * against the vacancy text, normalised as the filter's quote is ({@link Quotes}): a quote the text has is
+     * kept to be marked, one it does not have is kept apart as missed; neither refuses the rating.
+     *
+     * @param text the vacancy text; {@code null} when the vacancy has none, then every quote is missed
+     * @throws InvalidValueException when the verdict names a plus, minus or mark the criteria do not have, or quotes
+     *                                  a minus it does not mark or one minus twice
+     */
+    public Rating rate(RatingVerdict verdict, @Nullable String text) {
+        requireKnown(verdict.plus(), numbers(plus), "plus");
+        requireKnown(verdict.minus(), numbers(minus), "minus");
+        requireMarks(verdict.marks());
+
+        Set<Integer> ratedPlus = new TreeSet<>(verdict.plus());
+        Set<Integer> ratedMinus = new TreeSet<>(verdict.minus());
+        List<MinusQuote> found = new ArrayList<>();
+        List<MinusQuote> missed = new ArrayList<>();
+        for (MinusQuote quote : quotesOf(verdict)) {
+            if (text != null && Quotes.foundIn(quote.quote(), text)) {
+                found.add(quote);
+            } else {
+                missed.add(quote);
+            }
+        }
+        Score scored = score(ratedPlus, ratedMinus);
+        return new Rating(
+                scored.band().key(),
+                List.copyOf(ratedPlus),
+                List.copyOf(ratedMinus),
+                verdict.summary(),
+                scored,
+                found,
+                missed);
+    }
+
+    /** The verdict's quotes in the order of their minuses, checked to quote each marked minus at most once. */
+    private static List<MinusQuote> quotesOf(RatingVerdict verdict) {
+        Set<Integer> quoted = new TreeSet<>();
+        for (MinusQuote quote : verdict.minusQuotes()) {
+            if (!verdict.minus().contains(quote.n())) {
+                throw new InvalidValueException("A quote of minus " + quote.n() + ", which the rating does not "
+                        + "mark: quote only the minuses in minus");
+            }
+            if (!quoted.add(quote.n())) {
+                throw new InvalidValueException("Minus " + quote.n() + " is quoted twice: give one quote per minus");
+            }
+        }
+        return verdict.minusQuotes().stream()
+                .sorted(Comparator.comparingInt(MinusQuote::n))
+                .toList();
+    }
+
+    /**
+     * Scores a rating again with the weights of these criteria, keeping its pluses and minuses. A number these
+     * criteria do not have weighs 0. A rating of the {@value Rating#LEGACY_WATCH} group stays as it is.
+     */
+    public Rating rescore(Rating rating) {
+        if (rating.legacyWatch()) {
+            return rating;
+        }
+        return rating.withScore(rating.minus(), score(rating.plus(), rating.minus()));
+    }
+
+    /**
+     * The score of these pluses and minuses: the sum of their weights, scaled to 0 to 100 between {@link #lowest()}
+     * and {@link #highest()} ({@link Score}). A number these criteria do not have weighs 0.
+     */
+    public Score score(Collection<Integer> plusNumbers, Collection<Integer> minusNumbers) {
+        int raw = weigh(plus, plusNumbers) + weigh(minus, minusNumbers);
+        return Score.of(raw, lowest(), highest());
+    }
+
+    /** The highest raw score: the sum of the positive weights. */
+    public int highest() {
+        return Stream.concat(plus.stream(), minus.stream())
+                .mapToInt(Rule::weight)
+                .filter(w -> w > 0)
+                .sum();
+    }
+
+    /** The lowest raw score: the sum of the negative weights. */
+    public int lowest() {
+        return Stream.concat(plus.stream(), minus.stream())
+                .mapToInt(Rule::weight)
+                .filter(w -> w < 0)
+                .sum();
+    }
+
+    /**
+     * Whether {@code other} judges vacancies the same way and differs at most in the weights and the labels: a vacancy
+     * evaluated with one needs only a new score under the other, no new evaluation.
+     */
+    public boolean sameRulesAs(Criteria other) {
+        return unlabelled(hardRules).equals(unlabelled(other.hardRules))
+                && unweighted(plus).equals(unweighted(other.plus))
+                && unweighted(minus).equals(unweighted(other.minus))
+                && notes.equals(other.notes);
+    }
+
+    /**
+     * Why the user may reject a vacancy under these criteria: each hard rule that rejects, in its order, then each
+     * minus in its order, then {@value RejectReason#OTHER}.
+     */
+    public List<RejectReason> rejectReasons() {
+        List<RejectReason> reasons = new ArrayList<>();
+        for (HardRule rule : hardRules) {
+            if (rule.rejects()) {
+                reasons.add(new RejectReason(rule.key(), rule.label()));
+            }
+        }
+        for (Rule rule : minus) {
+            reasons.add(new RejectReason(RejectReason.minusKey(rule.n()), rule.name()));
+        }
+        reasons.add(RejectReason.other());
+        return List.copyOf(reasons);
+    }
+
+    /** The hard rule with this key; empty when there is none. */
+    public Optional<HardRule> hardRule(String key) {
+        return hardRules.stream().filter(rule -> rule.key().equals(key)).findFirst();
+    }
+
+    /**
+     * Checks the marks an agent set: each one names a hard rule that marks (it has {@code unclear}), or is the
+     * built-in {@value #OTHER} with the agent's text.
+     *
+     * @throws InvalidValueException naming the unknown keys
+     */
+    public void requireMarks(Collection<Mark> marks) {
+        List<String> unknown = marks.stream()
+                .map(Mark::key)
+                .filter(key -> !OTHER.equals(key)
+                        && hardRule(key).filter(HardRule::marks).isEmpty())
+                .distinct()
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new InvalidValueException("Unknown marks: " + unknown + ". Mark a hard rule that has 'unclear', "
+                    + "or '" + OTHER + "' with your own text when none fits");
+        }
+    }
+
+    /** @throws InvalidValueException when no hard rule with the key rejects (has {@code fail}) */
+    public void requireRejecting(String key) {
+        if (hardRule(key).filter(HardRule::rejects).isEmpty()) {
+            throw new InvalidValueException(
+                    "Unknown hard rule: " + key + ". Reject only by a hard rule that has " + "'fail'");
+        }
+    }
+
+    /** Labels name rules for people; the agent judges by the rest. */
+    private static List<HardRule> unlabelled(List<HardRule> rules) {
+        return rules.stream()
+                .map(rule -> new HardRule(rule.key(), rule.key(), rule.fail(), rule.unclear(), rule.pass()))
+                .toList();
+    }
+
+    private static List<Rule> unweighted(List<Rule> rules) {
+        return rules.stream().map(rule -> new Rule(rule.n(), rule.text(), 0)).toList();
+    }
+
+    private static int weigh(List<Rule> rules, Collection<Integer> numbers) {
+        Set<Integer> distinct = new HashSet<>(numbers);
+        return rules.stream()
+                .filter(rule -> distinct.contains(rule.n()))
+                .mapToInt(Rule::weight)
+                .sum();
+    }
+
+    private static <T, K> void requireUnique(List<T> items, Function<T, K> key, String kind) {
+        Set<K> seen = new HashSet<>();
+        for (T item : items) {
+            if (!seen.add(key.apply(item))) {
+                throw new InvalidValueException("Duplicate " + kind + ": " + key.apply(item));
+            }
+        }
+    }
+
+    private static void requireKnown(List<Integer> numbers, Set<Integer> known, String kind) {
+        List<Integer> unknown =
+                numbers.stream().filter(n -> !known.contains(n)).distinct().toList();
+        if (!unknown.isEmpty()) {
+            throw new InvalidValueException("Unknown " + kind + " numbers: " + unknown);
+        }
+    }
+
+    private static Set<Integer> numbers(List<Rule> rules) {
+        return new HashSet<>(rules.stream().map(Rule::n).toList());
+    }
+
+    /**
+     * A hard rule: when a vacancy is filtered out, when it passes with a mark, and what passes. A vacancy that
+     * fails it gets {@code filter.criterion} = {@code key}; one the rule marks gets the key in its marks.
+     *
+     * @param key     made of the label on the first save ({@link #keyFor}) and never changed after, since evaluated
+     *                vacancies refer to it; {@value #COMPANY_BLOCKED}, {@value RejectReason#OTHER},
+     *                {@code minus_<n>} and the keys of {@link SystemFlag}s are reserved
+     * @param label   the name people see, such as {@code Language}
+     * @param fail    when the vacancy is filtered out; the agent rejects only on an explicit phrase in the text;
+     *                {@code null} when the rule only marks
+     * @param unclear when the vacancy passes with this rule's mark; {@code null} when the rule never marks
+     * @param pass    what passes, a hint for the agent; {@code null} when the rule gives none
+     */
+    public record HardRule(
+            String key,
+            String label,
+            @Nullable String fail,
+            @Nullable String unclear,
+            @Nullable String pass) {
+
+        /** The criterion of a vacancy filtered out because its company is blocked. */
+        public static final String COMPANY_BLOCKED = "company_blocked";
+
+        private static final Pattern KEY = Pattern.compile("[a-z0-9]+(_[a-z0-9]+)*");
+        private static final Pattern NOT_KEY = Pattern.compile("[^a-z0-9]+");
+        private static final Pattern MARKS = Pattern.compile("\\p{M}+");
+
+        public HardRule {
+            Texts.requireNonBlank(key, "key");
+            if (!KEY.matcher(key).matches()) {
+                throw new InvalidValueException("Hard rule key '" + key + "' is not lower case words joined by _");
+            }
+            if (reserved(key)) {
+                throw new InvalidValueException("Hard rule key '" + key + "' is reserved");
+            }
+            label = Texts.requireNonBlank(label, "label").strip();
+            fail = Texts.blankToNull(fail);
+            unclear = Texts.blankToNull(unclear);
+            pass = Texts.blankToNull(pass);
+            if (fail == null && unclear == null) {
+                throw new InvalidValueException("Hard rule '" + label + "' needs 'fail', 'unclear' or both");
+            }
+        }
+
+        /** Whether a vacancy can be filtered out by this rule. */
+        public boolean rejects() {
+            return fail != null;
+        }
+
+        /** Whether a vacancy can pass with this rule's mark. */
+        public boolean marks() {
+            return unclear != null;
+        }
+
+        /**
+         * A key made of a label, for a rule saved the first time: lower case letters and digits joined by {@code _},
+         * accents dropped ({@code Office days} gives {@code office_days}). A key already taken or reserved gets a
+         * number ({@code language_2}); a label without a Latin letter or digit gives {@code rule}.
+         *
+         * @param taken the keys of the other rules
+         */
+        public static String keyFor(String label, Set<String> taken) {
+            String plain = MARKS.matcher(Normalizer.normalize(label, Normalizer.Form.NFKD))
+                    .replaceAll("");
+            String base = NOT_KEY.matcher(plain.toLowerCase(Locale.ROOT))
+                    .replaceAll("_")
+                    .replaceAll("^_+|_+$", "");
+            if (base.isEmpty()) {
+                base = "rule";
+            }
+            String key = base;
+            for (int n = 2; taken.contains(key) || reserved(key); n++) {
+                key = base + "_" + n;
+            }
+            return key;
+        }
+
+        private static boolean reserved(String key) {
+            return COMPANY_BLOCKED.equals(key) || RejectReason.reserved(key) || SystemFlag.isSystem(key);
+        }
+    }
+
+    /**
+     * A mark the agent set on a vacancy: the key of a hard rule that marks, or {@value #OTHER} with the agent's own
+     * text.
+     *
+     * @param text the agent's words for an {@value #OTHER} mark ({@link #other} bounds their length, a stored one
+     *             may be longer); {@code null} for a mark of a hard rule
+     */
+    public record Mark(String key, @Nullable String text) {
+
+        public Mark {
+            Texts.requireNonBlank(key, "key");
+            text = Texts.blankToNull(text);
+            if (OTHER.equals(key) && text == null) {
+                throw new InvalidValueException("The mark '" + OTHER + "' needs a text: what is unclear, "
+                        + "in at most " + OTHER_MAX_LENGTH + " characters");
+            }
+            if (!OTHER.equals(key) && text != null) {
+                throw new InvalidValueException("Only the mark '" + OTHER + "' has a text, not '" + key + "'");
+            }
+        }
+
+        /** The mark of a hard rule. */
+        public static Mark of(String key) {
+            return new Mark(key, null);
+        }
+
+        /** The built-in {@value #OTHER} mark with the agent's text of at most {@value #OTHER_MAX_LENGTH} characters. */
+        public static Mark other(String text) {
+            Mark mark = new Mark(OTHER, text);
+            String given = Objects.requireNonNull(mark.text());
+            if (given.length() > OTHER_MAX_LENGTH) {
+                throw new InvalidValueException("The text of the mark '" + OTHER + "' has " + given.length()
+                        + " characters, at most " + OTHER_MAX_LENGTH + " are allowed: \"" + given + "\"");
+            }
+            return mark;
+        }
+    }
+
+    /**
+     * A numbered plus or minus rule.
+     *
+     * @param weight what the rule adds to the raw score: 0 or more for a plus, 0 or less for a minus
+     * @param label  a short name for people, such as {@code Frontend share}; {@code null} when the start of the text
+     *               serves, see {@link #name()}
+     */
+    public record Rule(
+            int n, String text, int weight, @Nullable String label) {
+
+        public Rule {
+            if (n < 1) {
+                throw new InvalidValueException("Rule numbers start at 1");
+            }
+            Texts.requireNonBlank(text, "text");
+            label = Texts.blankToNull(label);
+        }
+
+        /** A rule without a label. */
+        public Rule(int n, String text, int weight) {
+            this(n, text, weight, null);
+        }
+
+        /**
+         * A short name for a breakdown of the score and a reject reason: the label, or else the text up to its first
+         * colon, or all of it.
+         */
+        public String name() {
+            String given = label;
+            if (given != null) {
+                return given;
+            }
+            int colon = text.indexOf(':');
+            return (colon > 0 ? text.substring(0, colon) : text).strip();
+        }
+    }
+}

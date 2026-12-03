@@ -1,0 +1,73 @@
+import { TestBed } from '@angular/core/testing';
+import { ruleName, Score, scoreBreakdown, signed } from './score';
+
+describe('Score', () => {
+  function render(
+    score: number,
+    band: string,
+    breakdown: string | null = null,
+    tile = false,
+  ): HTMLElement {
+    const fixture = TestBed.createComponent(Score);
+    fixture.componentRef.setInput('score', score);
+    fixture.componentRef.setInput('band', band);
+    fixture.componentRef.setInput('breakdown', breakdown);
+    fixture.componentRef.setInput('tile', tile);
+    fixture.detectChanges();
+    return fixture.nativeElement.querySelector('.score');
+  }
+
+  it('shows the score in the colour of its band and says it in words', () => {
+    const score = render(84, 'green');
+
+    expect(score.textContent?.trim()).toBe('84');
+    expect(score.classList).toContain('green');
+    expect(score.getAttribute('aria-label')).toBe('Score 84 of 100, green');
+    expect(score.title).toBe('Score 84 of 100, green');
+  });
+
+  it('spells out the breakdown in the title', () => {
+    const score = render(42, 'red', '−2 Ceiling = −2, 42/100');
+
+    expect(score.classList).toContain('red');
+    expect(score.title).toBe('−2 Ceiling = −2, 42/100');
+  });
+
+  it('is a chip by default and a square tile on request', () => {
+    expect(render(58, 'yellow').classList).not.toContain('tile');
+    expect(render(58, 'yellow', null, true).classList).toContain('tile');
+  });
+});
+
+describe('scoreBreakdown', () => {
+  it('lists every plus and minus with its weight and the name of its rule', () => {
+    const text = scoreBreakdown(
+      [
+        { n: 1, text: 'Role scope: Lead or Staff', weight: 2 },
+        { n: 2, text: 'Stack: Java, Spring, Kafka', weight: 3 },
+      ],
+      [{ n: 3, text: 'Commute: 3 office days', weight: -1 }],
+      4,
+      74,
+    );
+
+    expect(text).toBe('+2 Role scope, +3 Stack, −1 Commute = 4, 74/100');
+  });
+
+  it('says nothing applied without pluses and minuses', () => {
+    expect(scoreBreakdown([], [], 0, 53)).toBe('nothing = 0, 53/100');
+  });
+
+  it('signs weights', () => {
+    expect([signed(3), signed(0), signed(-2)]).toEqual(['+3', '0', '−2']);
+  });
+});
+
+describe('ruleName', () => {
+  it('is the label, or else the text up to the first colon', () => {
+    expect(ruleName({ n: 1, text: 'Commute: 3 days', weight: -1 })).toBe('Commute');
+    expect(ruleName({ n: 1, text: 'Commute: 3 days', weight: -1, label: 'Office days' })).toBe(
+      'Office days',
+    );
+  });
+});

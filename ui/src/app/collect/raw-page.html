@@ -1,0 +1,88 @@
+<app-sheet>
+  <div class="screen-head">
+    <div>
+      <h2>Raw vacancies</h2>
+      <p>Every card the sources returned, newest posting first. The title rules are in Settings</p>
+    </div>
+  </div>
+
+  <app-toolbar
+    [segments]="segments()"
+    [selected]="segment()"
+    (selectedChange)="chooseSegment($event)"
+    [(search)]="search"
+    searchLabel="Search role or company"
+  >
+    <label class="sr-only" for="raw-source">Source</label>
+    <select
+      #sourceField
+      id="raw-source"
+      class="field"
+      [value]="source()"
+      (change)="source.set(sourceField.value)"
+    >
+      <option value="">All sources</option>
+      @for (option of sources.value(); track option.id) {
+        <option [value]="option.id">{{ option.badge?.name ?? option.id }}</option>
+      }
+    </select>
+    @if (run()) {
+      <span class="run-filter">
+        <span class="field-label">One run only</span>
+        <button type="button" class="btn" (click)="clearRun()">Show all runs</button>
+      </span>
+    }
+  </app-toolbar>
+
+  @if (error(); as message) {
+    <p class="notice-error message" role="alert">{{ message }}</p>
+  }
+
+  @if (vacancies.hasValue()) {
+    @let result = vacancies.value();
+    <app-data-table
+      caption="Raw vacancies, newest first"
+      emptyText="No vacancies."
+      [columns]="columns"
+      [rows]="rows()"
+      [busy]="vacancies.isLoading()"
+    >
+      <ng-template appCell="vacancy" let-row>
+        <app-who [role]="row.role" [company]="row.company" [logo]="row.logo" [href]="row.url" />
+      </ng-template>
+      <ng-template appCell="place" let-row>
+        @if (row.location.city) {
+          <span class="place" [title]="row.place"><app-place [location]="row.location" /></span>
+        } @else {
+          —
+        }
+      </ng-template>
+      <ng-template appCell="sites" let-row>
+        <span class="sites">
+          @for (site of row.sites; track site.name) {
+            <app-site-badge [name]="site.name" [letter]="site.letter" [color]="site.color" />
+          }
+        </span>
+      </ng-template>
+      <ng-template appCell="status" let-row>
+        <span class="status">
+          <app-pill [text]="row.status" [tone]="row.tone" [hint]="row.hint ?? undefined" />
+          @if (row.word) {
+            <code title="The word of the title rules that matched">{{ row.word }}</code>
+          } @else if (row.why) {
+            <span class="why" title="The title has none of the pass words">{{ row.why }}</span>
+          }
+        </span>
+      </ng-template>
+    </app-data-table>
+    <app-pager
+      [(page)]="page"
+      [size]="result.size"
+      [total]="result.total"
+      label="Vacancy pages"
+      order="newest first"
+    />
+  } @else if (vacancies.isLoading()) {
+    <p class="note" role="status">Loading…</p>
+  }
+</app-sheet>

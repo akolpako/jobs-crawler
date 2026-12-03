@@ -1,0 +1,68 @@
+import { TestBed } from '@angular/core/testing';
+import { RunDay, RunList } from './run-list';
+
+const DAYS: RunDay[] = [
+  {
+    day: 'Today',
+    rows: [
+      {
+        id: 'a',
+        status: 'warn',
+        statusText: 'Finished with a problem',
+        title: '06:00, schedule',
+        summary: '11 new, LinkedIn blocked',
+        took: '4 min',
+      },
+    ],
+  },
+  {
+    day: 'Yesterday',
+    rows: [
+      {
+        id: 'b',
+        status: 'idle',
+        statusText: 'Skipped',
+        title: '18:42, Collect now',
+        summary: 'skipped',
+        took: '0 s',
+      },
+      {
+        id: 'c',
+        status: 'ok',
+        statusText: 'Succeeded',
+        title: '06:00, schedule',
+        summary: '23 new',
+        took: '6 min',
+      },
+    ],
+  },
+];
+
+describe('RunList', () => {
+  it('groups the starts by day and marks the current one', () => {
+    const fixture = TestBed.createComponent(RunList);
+    fixture.componentRef.setInput('days', DAYS);
+    fixture.componentRef.setInput('current', 'c');
+    const selected: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect([...element.querySelectorAll('h3')].map((h) => h.textContent)).toEqual([
+      'Today',
+      'Yesterday',
+    ]);
+    const rows = [...element.querySelectorAll('li')];
+    expect(rows.map((row) => row.querySelector('b')?.textContent)).toEqual([
+      '06:00, schedule',
+      '18:42, Collect now',
+      '06:00, schedule',
+    ]);
+    expect(rows[0].querySelector('.st')?.getAttribute('title')).toBe('Finished with a problem');
+    expect(rows[0].querySelector('.sub')?.textContent).toBe('11 new, LinkedIn blocked');
+    expect(rows[2].classList).toContain('is-current');
+
+    rows[1].querySelector('button')?.click();
+    expect(selected).toEqual(['b']);
+  });
+});

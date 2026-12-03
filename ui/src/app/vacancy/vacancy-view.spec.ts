@@ -1,0 +1,193 @@
+import { CriteriaVersion } from '../api/criteria';
+import { detail } from '../review/test-data';
+import { GONE_RULE_HINT, OTHER_MARK_HINT, SYSTEM_FLAG_HINT } from '../shared/mark-words';
+import {
+  historyEvents,
+  ratingBreakdown,
+  ratingChips,
+  recentRedFlags,
+  statusActions,
+} from './vacancy-view';
+
+const VERSION: CriteriaVersion = {
+  version: 3,
+  createdAt: '2026-11-15T10:00:00Z',
+  hardRules: [{ key: 'language', label: 'Language', fail: 'German B2+', unclear: 'German text' }],
+  plus: [
+    { n: 1, text: 'Lead scope', weight: 2 },
+    { n: 2, text: 'Java, Spring, Kafka', weight: 3 },
+  ],
+  minus: [{ n: 2, text: 'Consulting: body leasing', weight: -3 }],
+  notes: '',
+  lowest: -3,
+  highest: 5,
+  bands: [],
+};
+
+describe('ratingChips', () => {
+  it('reads the numbers and the marks by the version the vacancy was rated by, each mark with its unclear text', () => {
+    const vacancy = detail({
+      rating: {
+        group: 'yellow',
+        plus: [1, 7],
+        minus: [2],
+        summary: '',
+        raw: -1,
+        score: 25,
+        minusQuotes: [],
+      },
+      marks: [{ key: 'language' }, { key: 'other', text: 'Start date unclear' }, { key: 'office' }],
+      flags: ['quote_not_found'],
+    });
+
+    expect(ratingChips(vacancy, VERSION)).toEqual([
+      { kind: 'plus', text: 'Lead scope' },
+      { kind: 'plus', text: 'Plus 7' },
+      { kind: 'minus', text: 'Consulting: body leasing', n: 2 },
+      { kind: 'mark', text: 'Language', hint: 'German text' },
+      { kind: 'mark', text: 'Start date unclear', hint: OTHER_MARK_HINT },
+      { kind: 'mark', text: 'Office', hint: GONE_RULE_HINT },
+      { kind: 'system', text: 'Quote not found', hint: SYSTEM_FLAG_HINT },
+    ]);
+  });
+});
+
+describe('recentRedFlags', () => {
+  it('keeps the red flags of the last 12 months', () => {
+    const flags = [
+      { fact: 'New', source: 's', date: '2026-03' },
+      { fact: 'Old', source: 's', date: '2025-10' },
+    ];
+
+    expect(recentRedFlags(flags, new Date('2026-11-19T10:00:00Z'))).toEqual([flags[0]]);
+  });
+});
+
+describe('ratingBreakdown', () => {
+  it('weighs the numbers by the version the vacancy was rated by', () => {
+    const vacancy = detail({
+      rating: {
+        group: 'red',
+        plus: [1, 7],
+        minus: [2],
+        summary: '',
+        raw: -1,
+        score: 25,
+        minusQuotes: [],
+      },
+    });
+
+    expect(ratingBreakdown(vacancy, VERSION)).toBe(
+      '+2 Lead scope, 0 Plus 7, −3 Consulting = −1, 25/100',
+    );
+  });
+
+  it('is null in the watch group', () => {
+    const vacancy = detail({
+      rating: {
+        group: 'watch',
+        plus: [],
+        minus: [],
+        summary: '',
+        raw: null,
+        score: null,
+        minusQuotes: [],
+      },
+    });
+
+    expect(ratingBreakdown(vacancy, VERSION)).toBeNull();
+  });
+});
+
+describe('historyEvents', () => {
+  const change = (from: string | null, to: string, by = 'system', rules: string[] = []) => ({
+    at: '2026-11-16T06:00:00Z',
+    from,
+    to,
+    by,
+    rules,
+  });
+
+  it('names the rules of a move to filtered', () => {
+    expect(historyEvents([change('fetched', 'filtered', 'agent', ['level', 'language'])])).toEqual([
+      { date: '2026-11-16T06:00:00Z', status: 'Filtered out: Level, Language', text: 'agent' },
+    ]);
+  });
+
+  it('says what happened and who did it', () => {
+    expect(
+      historyEvents([change(null, 'discovered'), change('new', 'shortlisted', 'user')]),
+    ).toEqual([
+      { date: '2026-11-16T06:00:00Z', status: 'Found', text: 'system' },
+      { date: '2026-11-16T06:00:00Z', status: 'Shortlisted', text: 'you' },
+    ]);
+  });
+
+  it.each([
+    [null, 'title_rejected', 'Dropped by the title filter'],
+    ['discovered', 'fetched', 'Text downloaded'],
+    ['title_rejected', 'discovered', 'Let through by the title filter'],
+    ['fetched', 'passed', 'Passed the filter'],
+    ['fetched', 'filtered', 'Filtered out'],
+    ['passed', 'filtered', 'Filtered out at the rating step'],
+    ['filtered', 'fetched', 'Back in the queue of the filters'],
+    ['new', 'fetched', 'Back in the queue of the filters'],
+    ['passed', 'new', 'Rated'],
+    ['rejected', 'new', 'Returned to Review'],
+    ['new', 'closed', 'Taken down by the employer'],
+    ['fetched', 'merged', 'Merged into an earlier posting'],
+    ['merged', 'fetched', 'Split from the posting it was merged into'],
+    ['new', 'archived', 'Archived'],
+  ])('reads a move from %s to %s as %j', (from, to, words) => {
+    expect(historyEvents([change(from, to, 'agent')])[0]).toEqual({
+      date: '2026-11-16T06:00:00Z',
+      status: words,
+      text: 'agent',
+    });
+  });
+});
+
+describe('statusActions', () => {
+  it('offers what the status allows', () => {
+    expect(statusActions('new')).toEqual({
+      shortlist: true,
+      reject: true,
+      applied: false,
+      backToReview: false,
+      returnToQueue: false,
+    });
+    expect(statusActions('prepared')).toEqual({
+      shortlist: false,
+      reject: true,
+      applied: true,
+      backToReview: false,
+      returnToQueue: false,
+    });
+    expect(statusActions('filtered')).toEqual({
+      shortlist: false,
+      reject: false,
+      applied: false,
+      backToReview: false,
+      returnToQueue: true,
+    });
+    expect(statusActions('applied')).toEqual({
+      shortlist: false,
+      reject: false,
+      applied: false,
+      backToReview: false,
+      returnToQueue: false,
+    });
+  });
+
+  it('takes a shortlisted or rejected vacancy back to Review, unless it was prepared', () => {
+    expect(statusActions('shortlisted').backToReview).toBe(true);
+    expect(statusActions('rejected')).toEqual({
+      shortlist: false,
+      reject: false,
+      applied: false,
+      backToReview: true,
+      returnToQueue: false,
+    });
+    expect(statusActions('rejected', true).backToReview).toBe(false);
+  });
+});

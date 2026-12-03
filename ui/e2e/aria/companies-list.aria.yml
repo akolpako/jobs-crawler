@@ -1,0 +1,32 @@
+- region "Companies":
+  - table "Companies":
+    - caption: Companies
+    - rowgroup:
+      - row "Company Marks":
+        - columnheader "Company"
+        - columnheader "Marks"
+    - rowgroup:
+      - row "Aare Data AG":
+        - cell "Aare Data AG"
+        - cell
+      - row "Alpine Rail Systems AG":
+        - cell "Alpine Rail Systems AG"
+        - cell
+      - row "Bigtech Inc Watch":
+        - cell "Bigtech Inc"
+        - cell "Watch"
+      - row "Helvetic Payments AG" [selected]:
+        - cell "Helvetic Payments AG"
+        - cell
+      - row "Lakeside Consulting GmbH":
+        - cell "Lakeside Consulting GmbH"
+        - cell
+      - row "Mittelland Mobility AG":
+        - cell "Mittelland Mobility AG"
+        - cell
+      - row "Rheintal Mechatronik AG":
+        - cell "Rheintal Mechatronik AG"
+        - cell
+      - row "Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
+        - cell "Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG"
+        - cell

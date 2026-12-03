@@ -1,0 +1,96 @@
+@if (notConfigured()) {
+  <p class="notice-error" role="alert">
+    Settings are not configured yet. Start the server with a preset (<code>JOBS_PRESET</code>) to
+    load them.
+  </p>
+} @else if (loadError(); as message) {
+  <p class="notice-error" role="alert">{{ message }}</p>
+} @else if (settings.hasValue()) {
+  <form class="max-w-4xl" (submit)="save($event)">
+    <div class="screen-head">
+      <div>
+        <h2>Title filter</h2>
+        <p>Applied by the collector before any text is downloaded.</p>
+      </div>
+    </div>
+    <p class="note">
+      A title passes when it has a word from <em>Pass</em> and none from <em>Fail</em>; a word from
+      <em>Overrides</em> lifts the fail. Case is ignored. One word or phrase per line.
+    </p>
+
+    <div class="mt-4 grid gap-6 md:grid-cols-3">
+      <label class="flex flex-col gap-1">
+        <span class="field-label">Pass</span>
+        <span id="pass-hint" class="text-xs text-muted"
+          >Found inside a word: <code>entwickler</code> matches Softwareentwickler.</span
+        >
+        <textarea
+          class="field h-80 font-mono"
+          aria-describedby="pass-hint"
+          spellcheck="false"
+          (change)="countChange()"
+          [formField]="rulesForm.pass"
+        ></textarea>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="field-label">Fail</span>
+        <span id="fail-hint" class="text-xs text-muted"
+          >Whole word: <code>intern</code> leaves International. A trailing <code>*</code> matches a
+          word start: <code>praktik*</code>.</span
+        >
+        <textarea
+          class="field h-80 font-mono"
+          aria-describedby="fail-hint"
+          spellcheck="false"
+          (change)="countChange()"
+          [formField]="rulesForm.fail"
+        ></textarea>
+      </label>
+      <label class="flex flex-col gap-1">
+        <span class="field-label">Overrides</span>
+        <span id="overrides-hint" class="text-xs text-muted"
+          >Whole word: <code>java</code> saves Senior Java DevOps Engineer, not JavaScript
+          Developer.</span
+        >
+        <textarea
+          class="field h-80 font-mono"
+          aria-describedby="overrides-hint"
+          spellcheck="false"
+          (change)="countChange()"
+          [formField]="rulesForm.overrides"
+        ></textarea>
+      </label>
+    </div>
+
+    <div class="mt-4 flex items-center gap-4">
+      <button
+        type="submit"
+        class="btn primary"
+        [disabled]="!rulesForm().dirty() || rulesForm().submitting()"
+      >
+        Save
+      </button>
+    </div>
+    <div aria-live="polite">
+      @if (previewError(); as message) {
+        <p class="mt-3 notice-error">{{ message }}</p>
+      } @else if (previewText(); as text) {
+        <p class="mt-3 note">{{ text }}</p>
+      }
+      @if (saveMessage(); as message) {
+        <p class="mt-3" [class]="message.kind === 'ok' ? 'notice-ok' : 'notice-error'">
+          {{ message.text }}
+        </p>
+      }
+    </div>
+  </form>
+  @if (auditError(); as message) {
+    <p class="mt-6 notice-error" role="alert">{{ message }}</p>
+  } @else if (audit.hasValue()) {
+    <div class="max-w-4xl">
+      <app-title-audit [audit]="audit.value()" />
+    </div>
+  }
+} @else if (settings.isLoading()) {
+  <p class="text-sm text-muted" role="status">Loading…</p>
+}

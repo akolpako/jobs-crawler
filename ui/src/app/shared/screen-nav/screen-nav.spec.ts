@@ -1,0 +1,114 @@
+import { TestBed } from '@angular/core/testing';
+import { ScreenNav } from './screen-nav';
+
+describe('ScreenNav', () => {
+  it('shows items with counts, labels and indented items, the selected one current', () => {
+    const fixture = TestBed.createComponent(ScreenNav);
+    fixture.componentRef.setInput('entries', [
+      { id: 'runs', name: 'Runs', count: 6 },
+      { label: 'Filtered out' },
+      { id: 'language', name: 'Language', count: 0, level: 2 },
+      { id: 'raw', name: 'Raw vacancies' },
+    ]);
+    fixture.componentRef.setInput('selected', 'raw');
+    const selected: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const buttons = [...element.querySelectorAll('button')];
+
+    expect(
+      buttons.map((b) => [
+        b.querySelector('.name')?.textContent,
+        b.querySelector('.n')?.textContent,
+      ]),
+    ).toEqual([
+      ['Runs', '6'],
+      ['Language', '0'],
+      ['Raw vacancies', ''],
+    ]);
+    expect(element.querySelector('.label')?.textContent).toBe('Filtered out');
+    expect(buttons[1].classList).toContain('sub-item');
+    expect(buttons[1].querySelector('.n')?.classList).toContain('zero');
+    expect(buttons[2].getAttribute('aria-current')).toBe('page');
+    expect(buttons[0].hasAttribute('aria-current')).toBe(false);
+
+    buttons[0].click();
+    expect(selected).toEqual(['runs']);
+  });
+
+  describe('in two levels', () => {
+    const ENTRIES = [
+      { id: 'filtered', name: 'Filtered out', short: 'Filtered', count: 31 },
+      { id: 'filtered:language', name: 'Language', count: 12, level: 2 as const },
+      { id: 'rated', name: 'Rated', count: 14 },
+      { id: 'rated:green', name: 'Green', count: 5, level: 2 as const, dot: 'var(--plus)' },
+      { id: 'waiting', name: 'Waiting for the agent', short: 'Waiting', count: 9 },
+      { label: 'History' },
+      { id: 'runs', name: 'Runs', count: null },
+    ];
+
+    function render(selected: string) {
+      const fixture = TestBed.createComponent(ScreenNav);
+      fixture.componentRef.setInput('entries', ENTRIES);
+      fixture.componentRef.setInput('selected', selected);
+      fixture.componentRef.setInput('twoLevels', true);
+      const picked: string[] = [];
+      fixture.componentInstance.picked.subscribe((id) => picked.push(id));
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      return { element, picked };
+    }
+
+    function texts(buttons: NodeListOf<Element>): string[] {
+      return [...buttons].map((b) => b.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    }
+
+    it('shows the first level as segments with short names, the open one current', () => {
+      const { element } = render('rated');
+      const segments = element.querySelectorAll('.segments button');
+
+      expect(texts(segments)).toEqual(['Filtered 31', 'Rated 14', 'Waiting 9', 'Runs']);
+      expect(segments[1].getAttribute('aria-current')).toBe('page');
+      expect(segments[0].hasAttribute('aria-current')).toBe(false);
+      expect(element.querySelector('.rows')?.classList).toContain('wide-only');
+    });
+
+    it('shows All and the items under the open segment as chips, with the dot of a band', () => {
+      const { element } = render('rated:green');
+      const chips = element.querySelectorAll('.chips button');
+
+      expect(texts(chips)).toEqual(['All 14', 'Green 5']);
+      expect(chips[1].getAttribute('aria-current')).toBe('page');
+      expect(chips[0].hasAttribute('aria-current')).toBe(false);
+      expect(element.querySelector('.segments [aria-current]')?.getAttribute('aria-current')).toBe(
+        'true',
+      );
+      expect((chips[1].querySelector('.dot') as HTMLElement).style.background).toBe('var(--plus)');
+    });
+
+    it('has no chips under a segment without items', () => {
+      expect(render('waiting').element.querySelector('.chips')).toBeNull();
+    });
+
+    it('sends the id of a segment and of a chip', () => {
+      const { element, picked } = render('filtered');
+
+      (element.querySelectorAll('.segments button')[3] as HTMLButtonElement).click();
+      (element.querySelectorAll('.chips button')[1] as HTMLButtonElement).click();
+
+      expect(picked).toEqual(['runs', 'filtered:language']);
+    });
+  });
+
+  it('draws no second navigation without two levels', () => {
+    const fixture = TestBed.createComponent(ScreenNav);
+    fixture.componentRef.setInput('entries', [{ id: 'runs', name: 'Runs' }]);
+    fixture.componentRef.setInput('selected', 'runs');
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.levels')).toBeNull();
+    expect(element.querySelector('.rows')?.classList).not.toContain('wide-only');
+  });
+});

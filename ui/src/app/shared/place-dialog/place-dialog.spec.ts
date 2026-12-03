@@ -1,0 +1,449 @@
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PlaceQuery, PlaceSearch } from '../../api/place';
+import { GERMANY, MAGENWIL, TREE } from '../../api/place-testing';
+import { PlaceChoice, PlaceDialog, PlaceToStore } from './place-dialog';
+import { placeOptions } from './place-options';
+
+@Component({
+  imports: [PlaceDialog],
+  template: `
+    <button id="opener" type="button">Open</button>
+    @if (open()) {
+      <app-place-dialog
+        title="Place of “Zürich und/oder Mägenwil”"
+        [options]="options"
+        [multi]="multi()"
+        [remote]="multi()"
+        [add]="add()"
+        [beyond]="beyond()"
+        [found]="found()"
+        [busy]="busy()"
+        [error]="error()"
+        [(chosen)]="chosen"
+        [(query)]="query"
+        (picked)="picked.push($event)"
+        (saved)="saved.push($event)"
+        (create)="stored.push($event)"
+        (closed)="closed = closed + 1"
+      />
+    }
+  `,
+})
+class Host {
+  readonly options = placeOptions(TREE);
+  readonly open = signal(false);
+  readonly multi = signal(true);
+  readonly add = signal(false);
+  readonly beyond = signal(true);
+  readonly found = signal<PlaceSearch | null>(null);
+  readonly busy = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly chosen = signal<PlaceChoice>({ placeIds: [], remote: false });
+  readonly query = signal<PlaceQuery>({ text: '', kinds: [] });
+  readonly picked: string[] = [];
+  readonly saved: PlaceChoice[] = [];
+  readonly stored: PlaceToStore[] = [];
+  closed = 0;
+}
+
+describe('PlaceDialog', () => {
+  let fixture: ComponentFixture<Host>;
+  let host: Host;
+  let element: HTMLElement;
+
+  beforeEach(async () => {
+    fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    element = fixture.nativeElement;
+    document.body.appendChild(element);
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('#opener')!.focus();
+  });
+
+  afterEach(() => element.remove());
+
+  async function show(): Promise<HTMLDialogElement> {
+    host.open.set(true);
+    await fixture.whenStable();
+    return element.querySelector('dialog')!;
+  }
+
+  function words(part: Element | null): string {
+    return part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  /** The lines of the list as read: the name, the other name it was found by and where it stands. */
+  function items(): string[] {
+    return [...element.querySelectorAll('[role=option]')].map((option) => {
+      const copy = option.cloneNode(true) as HTMLElement;
+      copy.querySelectorAll('.aka, .hint').forEach((part) => part.before(' '));
+      return words(copy);
+    });
+  }
+
+  function ticked(): string[] {
+    return [...element.querySelectorAll('[role=option][aria-selected=true] .name')].map(words);
+  }
+
+  function hint(): string {
+    return words(element.querySelector('.dhint'));
+  }
+
+  function option(text: string): HTMLButtonElement {
+    const found = [...element.querySelectorAll<HTMLButtonElement>('[role=option]')].find((item) =>
+      words(item).startsWith(text),
+    );
+    if (!found) throw new Error(`No option ${text}`);
+    return found;
+  }
+
+  function button(text: string): HTMLButtonElement {
+    const found = [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  }
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await fixture.whenStable();
+  }
+
+  async function type(text: string, found: PlaceSearch | null = null): Promise<void> {
+    const input = element.querySelector<HTMLInputElement>('input[type=search]')!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    host.found.set(found);
+    await fixture.whenStable();
+  }
+
+  async function press(key: string): Promise<void> {
+    element
+      .querySelector('input[type=search]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await fixture.whenStable();
+  }
+
+  describe('with several places', () => {
+    it('opens as a modal dialog named by its title, the focus in the search', async () => {
+      const dialog = await show();
+
+      expect(dialog.hasAttribute('open')).toBe(true);
+      expect(dialog.querySelector('#place-dialog-title')?.textContent).toBe(
+        'Place of “Zürich und/oder Mägenwil”',
+      );
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Find a place');
+    });
+
+    it('lists Remote first, then the places by name with the parent of a shared name, no counts', async () => {
+      await show();
+
+      expect(items().slice(0, 4)).toEqual(['Remote', 'Bern', 'Cham Switzerland', 'Cham Zug']);
+      expect(element.querySelector('[role=listbox]')?.getAttribute('aria-multiselectable')).toBe(
+        'true',
+      );
+    });
+
+    it('lists the ticked places first', async () => {
+      host.chosen.set({ placeIds: ['zurich'], remote: false });
+      await show();
+
+      expect(items().slice(0, 2)).toEqual(['Remote', 'Zürich']);
+    });
+
+    it('ticks a place on a click and unticks it on the next', async () => {
+      await show();
+
+      await click(option('Zürich'));
+      await click(option('Bern'));
+      await click(option('Zürich'));
+
+      expect(ticked()).toEqual(['Bern']);
+      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false });
+    });
+
+    it('takes Remote instead of places and a place instead of Remote', async () => {
+      host.chosen.set({ placeIds: ['zurich'], remote: false });
+      await show();
+
+      await click(option('Remote'));
+      const remote = host.chosen();
+      await click(option('Bern'));
+
+      expect(remote).toEqual({ placeIds: [], remote: true });
+      expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false });
+    });
+
+    it('saves what is ticked, not while nothing is', async () => {
+      await show();
+      const nothing = button('Save').disabled;
+
+      await click(option('Winterthur'));
+      await click(button('Save'));
+
+      expect(nothing).toBe(true);
+      expect(host.saved).toEqual([{ placeIds: ['winterthur'], remote: false }]);
+    });
+
+    it('says with nothing typed that any place can be added', async () => {
+      await show();
+
+      expect(hint()).toBe('Not here? Type its name: any country, region or city can be added.');
+    });
+  });
+
+  describe('with a text typed', () => {
+    const answer: PlaceSearch = {
+      known: [{ id: 'zurich', matched: 'Zurich' }],
+      found: [MAGENWIL, GERMANY],
+      more: 3,
+    };
+
+    it('asks the server for the text', async () => {
+      await show();
+
+      await type('Mäg');
+
+      expect(host.query()).toEqual({ text: 'Mäg', kinds: [] });
+    });
+
+    it('lists the places there are found by another name, then what the server knows beyond them', async () => {
+      await show();
+
+      await type('zurich', answer);
+
+      expect(items()).toEqual([
+        'Zürich',
+        'Mägenwil city · Aargau · CH',
+        'Germany (Deutschland) country',
+        '+ Create “zurich” as a new place…',
+      ]);
+      expect(words(element.querySelector('.cap'))).toBe('Not in your places yet');
+      expect(words(element.querySelector('.none-hit'))).toBe('3 more: type another letter');
+    });
+
+    it('makes the first place the server knows active and says what a click on it does', async () => {
+      host.chosen.set({ placeIds: ['zurich'], remote: false });
+      await show();
+
+      await type('Mäg', { known: [], found: [MAGENWIL], more: 0 });
+
+      expect(option('Mägenwil').classList).toContain('is-active');
+      expect(hint()).toBe('Adds Mägenwil and, above it, Aargau (CH-AG) and ticks it.');
+    });
+
+    it('says that the towns of a new country are downloaded', async () => {
+      await show();
+
+      await type('Deu', { known: [], found: [GERMANY], more: 0 });
+
+      expect(hint()).toBe(
+        'Adds Germany (DE) and ticks it. The towns of Germany are then downloaded, so its smaller ones are found too.',
+      );
+    });
+
+    it('moves the active line with the arrows and takes it with Enter', async () => {
+      await show();
+      await type('x', { known: [], found: [MAGENWIL, GERMANY], more: 0 });
+
+      await press('ArrowDown');
+      await press('Enter');
+
+      expect(host.stored).toEqual([{ path: GERMANY.path, added: 'Added Germany (DE).' }]);
+    });
+
+    it('asks to store a place the server knows with what stands above it', async () => {
+      await show();
+      await type('Mäg', { known: [], found: [MAGENWIL], more: 0 });
+
+      await click(option('Mägenwil'));
+
+      expect(host.stored).toEqual([
+        { path: MAGENWIL.path, added: 'Added Mägenwil and, above it, Aargau (CH-AG).' },
+      ]);
+      expect(host.query().text).toBe('');
+    });
+
+    it('says when nothing is found that a small town needs its country', async () => {
+      await show();
+
+      await type('Xyz', { known: [], found: [], more: 0 });
+
+      expect(words(element.querySelector('.none-hit'))).toBe(
+        'No place “Xyz” found. A small town is found once its country is among your places.',
+      );
+    });
+
+    it('ignores an answer for another text', async () => {
+      await show();
+      await type('Mäg');
+
+      host.query.set({ text: 'Lu', kinds: [] });
+      host.found.set({ known: [], found: [MAGENWIL], more: 0 });
+      await fixture.whenStable();
+
+      expect(items()).toEqual(['+ Create “Mäg” as a new place…']);
+    });
+  });
+
+  describe('to add a place', () => {
+    beforeEach(() => {
+      host.multi.set(false);
+      host.add.set(true);
+    });
+
+    it('lists nothing until a text is typed, and says how to find a place', async () => {
+      await show();
+
+      expect(items()).toEqual([]);
+      expect(hint()).toBe(
+        'Type a few letters of a country, a region or a city. Any of its names finds it: Zurich or Zürich, Geneva, Genève or Genf.',
+      );
+    });
+
+    it('picks a place there is and says it opens its line', async () => {
+      await show();
+      await type('Bern', { known: [], found: [], more: 0 });
+
+      const said = hint();
+      await click(option('Bern'));
+
+      expect(said).toBe('Bern is in your places already: choosing it opens its line.');
+      expect(host.picked).toEqual(['bern']);
+    });
+
+    it('says that a click stores a place the server knows', async () => {
+      await show();
+
+      await type('Mäg', { known: [], found: [MAGENWIL], more: 0 });
+
+      expect(hint()).toBe('Adds Mägenwil and, above it, Aargau (CH-AG).');
+    });
+  });
+
+  describe('with one place', () => {
+    beforeEach(() => {
+      host.multi.set(false);
+      host.beyond.set(false);
+    });
+
+    it('picks a place on a click, without ticks or Save', async () => {
+      await show();
+
+      await click(option('Bern'));
+
+      expect(host.picked).toEqual(['bern']);
+      expect(element.querySelector('.tickbox')).toBeNull();
+      expect(element.textContent).not.toContain('Save');
+    });
+
+    it('finds nothing beyond the places there are', async () => {
+      await show();
+
+      await type('Paris');
+
+      expect(items()).toEqual([]);
+      expect(words(element.querySelector('.none-hit'))).toBe('No known place “Paris”');
+    });
+  });
+
+  describe('a place of one’s own', () => {
+    async function startForm(): Promise<void> {
+      await show();
+      await type('Suurstoffi', { known: [], found: [], more: 0 });
+      await click(option('+ Create'));
+    }
+
+    it('opens the form with the name typed, a city that stands in a region or a country', async () => {
+      await startForm();
+
+      expect(element.querySelector<HTMLInputElement>('.ownplace input')?.value).toBe('Suurstoffi');
+      expect(button('City').getAttribute('aria-pressed')).toBe('true');
+      expect(host.query()).toEqual({ text: '', kinds: ['country', 'region'] });
+      expect(items()).toEqual([
+        'Switzerland country',
+        'Vaud region · Switzerland',
+        'Zug region · Switzerland',
+        'Zürich region · Switzerland',
+      ]);
+    });
+
+    it('offers a district the cities', async () => {
+      await startForm();
+
+      await click(button('District'));
+
+      expect(host.query().kinds).toEqual(['city']);
+      expect(items()).toContain('Winterthur city · Zürich');
+    });
+
+    it('creates a city in the region of a city and region line', async () => {
+      await startForm();
+
+      await click(option('Zug'));
+      const said = hint();
+      await click(button('Create'));
+
+      expect(said).toBe('Adds Suurstoffi in Zug.');
+      expect(host.stored).toEqual([
+        {
+          path: [{ id: 'zg' }, { kind: 'city', name: 'Suurstoffi' }],
+          added: 'Added Suurstoffi in Zug.',
+        },
+      ]);
+    });
+
+    it('creates a district in a city the server knows, with what stands above it', async () => {
+      await startForm();
+      await click(button('District'));
+      await type('Mäg', { known: [], found: [MAGENWIL], more: 0 });
+
+      await click(option('Mägenwil'));
+      await click(button('Create'));
+
+      expect(host.stored).toEqual([
+        {
+          path: [...MAGENWIL.path, { kind: 'district', name: 'Suurstoffi' }],
+          added: 'Added Suurstoffi and, above it, Mägenwil and Aargau (CH-AG).',
+        },
+      ]);
+    });
+
+    it('waits for a name and a place to stand in', async () => {
+      await startForm();
+
+      expect(button('Create').disabled).toBe(true);
+    });
+
+    it('goes back to the list', async () => {
+      await startForm();
+
+      await click(button('Back'));
+
+      expect(element.querySelector('.ownplace')).toBeNull();
+    });
+  });
+
+  it('closes on Cancel and gives the focus back', async () => {
+    await show();
+
+    await click(button('Cancel'));
+    host.open.set(false);
+    await fixture.whenStable();
+
+    expect(host.closed).toBe(1);
+    expect(document.activeElement?.id).toBe('opener');
+  });
+
+  it('shows why the last request failed', async () => {
+    host.error.set('A place like Cham is already stored');
+
+    await show();
+
+    expect(words(element.querySelector('[role=alert]'))).toBe(
+      'A place like Cham is already stored',
+    );
+  });
+});

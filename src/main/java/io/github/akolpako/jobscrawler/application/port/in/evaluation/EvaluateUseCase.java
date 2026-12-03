@@ -1,0 +1,85 @@
+package io.github.akolpako.jobscrawler.application.port.in.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.util.List;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Hands vacancies to the evaluating agent in leased batches and takes its verdicts. The server does not
+ * know when an evaluation starts or ends: the journal gets a run per stage that the first batch opens and that ends
+ * when the queue is empty and every batch is submitted, or fails when the last lease runs out with vacancies still
+ * waiting, or ends when the agent stopped: no lease was live for {@value #LEASE_MINUTES} minutes after the last
+ * submission.
+ */
+public interface EvaluateUseCase {
+
+    /**
+     * Leases the next waiting vacancies of the stage for {@value #LEASE_MINUTES} minutes. A rating batch keeps the
+     * vacancies of one company together, so it may hold more than {@code size}. A batch holds fewer vacancies when their texts together would
+     * be too long for the agent to read in one answer; the first vacancy or company is taken whatever its length.
+     *
+     * @param size  how many vacancies the agent wants, from 1 to {@value #MAX_BATCH}
+     * @param model the model the agent runs on, recorded in the stage's run; {@code null} when it does not say
+     * <p>A filter batch also takes up to {@value #SPELLINGS} spellings of places waiting for the agent, the most
+     * named first, under the same lease; it is handed out with spellings alone when no vacancy waits.
+     *
+     * @return empty when nothing waits for the stage
+     * @throws CriteriaNotConfiguredException when no criteria are saved
+     * @throws InvalidValueException       when {@code size} is out of range or {@code model} is blank or too long
+     */
+    Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model);
+
+    /**
+     * Records verdicts of the hard filters for vacancies of a {@link EvaluationStage#FILTER} batch. Every verdict
+     * is checked before the first one is stored: an invalid one stores nothing.
+     *
+     * @throws UnknownBatchException     when the batch is unknown, of the other stage or its lease ran out
+     * @throws CriteriaChangedException  when the criteria changed since the batch was taken
+     * @throws InvalidValueException  when a vacancy is not in the batch, already has a verdict or appears twice,
+     *                                   or a verdict names a hard filter or flag the criteria do not have
+     */
+    default Submitted submitFilter(String batchId, List<FilterSubmission> verdicts) {
+        return submitFilter(batchId, verdicts, List.of());
+    }
+
+    /**
+     * Records verdicts as {@link #submitFilter(String, List)} does, then the answers on spellings of the batch. An
+     * answer on a spelling not held by the batch, or with a wrong path, is dropped with the reason in
+     * {@link Submitted#places()}; the verdicts stand. A call may carry answers alone.
+     *
+     * @throws UnknownBatchException when the call carries answers alone and the batch holds neither vacancies nor
+     *                               spellings
+     * @throws InvalidValueException when the call carries neither verdicts nor answers
+     */
+    Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places);
+
+    /**
+     * Records ratings for vacancies of a {@link EvaluationStage#RATING} batch, as {@link #submitFilter} does. A
+     * submission may instead reject the vacancy on a hard filter the rating found failing: it is filtered out with
+     * the rating as the deciding step.
+     *
+     * @throws InvalidValueException as in {@link #submitFilter}, or when a rating names a plus or minus the
+     *                                  criteria do not have, or a rejection's quote is not in the vacancy
+     */
+    Submitted submitRating(String batchId, List<RatingSubmission> ratings);
+
+    /**
+     * What the agent does at each stage now, filter first. Closes the stage records that are over on the way, as
+     * every call of this use case does: when nothing waits, when the last lease ran out, or when no lease was live
+     * for {@value #LEASE_MINUTES} minutes since the last submission. It changes no vacancy: those to filter
+     * again go back only when a batch is taken. Without criteria nothing can be leased:
+     * every stage reads as idle.
+     */
+    List<EvaluationActivity> activity();
+
+    /** How long a batch is leased. */
+    int LEASE_MINUTES = 30;
+
+    /** The most spellings of places in one filter batch. */
+    int SPELLINGS = 10;
+
+    /** The largest batch an agent can ask for. */
+    int MAX_BATCH = 50;
+}

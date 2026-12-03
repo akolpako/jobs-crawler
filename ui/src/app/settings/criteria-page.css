@@ -1,0 +1,281 @@
+.crit {
+  max-width: 980px;
+}
+.part,
+.pm {
+  display: block;
+  margin-top: 20px;
+}
+.pm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.pm > app-criteria-part {
+  margin-top: 0;
+}
+
+/* Hard rules: name and key, then Rejects when and Marks when; Passes under them. Colour says what a part does:
+   passes green, rejects red, marks in the text colour. */
+.colhead,
+.read.hard {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 16px;
+}
+.colhead {
+  padding: 6px 76px 6px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-meta);
+  font-weight: 500;
+}
+.read > * {
+  min-width: 0;
+}
+.colhead .rej,
+.read .rej {
+  color: var(--red);
+}
+.read .mrk {
+  color: var(--text);
+}
+.read .empty {
+  color: var(--muted);
+}
+.read .name {
+  grid-row: span 2;
+}
+.read .name b,
+.lab {
+  font-weight: 500;
+}
+.read .k {
+  display: block;
+  color: var(--muted);
+  font: var(--t-meta) / 1.4 var(--font-num);
+}
+.read .passes {
+  grid-column: 2 / -1;
+  color: var(--plus);
+  font-size: var(--t-meta);
+}
+.read .passes .pl {
+  font-weight: 500;
+}
+/* The names of the columns, read on a phone where the columns stack; hidden but read out on a wide screen. */
+.inl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Pluses and minuses: the text and the weight on the right */
+.read.weighted {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+}
+.w {
+  align-self: start;
+  min-width: 30px;
+  margin-top: 1px;
+  padding: 0 6px;
+  border-radius: var(--r-m);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: var(--t-meta);
+  font-weight: 500;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* The text is mixed a little towards the text colour: on the soft fill the bare tokens fall just under 4.5:1. */
+.w.p {
+  background: var(--plus-soft);
+  color: color-mix(in srgb, var(--plus) 80%, var(--text));
+}
+.w.m {
+  background: var(--minus-soft);
+  color: color-mix(in srgb, var(--minus) 80%, var(--text));
+}
+.empty-list {
+  margin: 0;
+  padding: 8px 14px;
+  color: var(--muted);
+  font-size: var(--t-body);
+}
+.read.notes {
+  display: block;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.muted {
+  color: var(--muted);
+}
+.scale-out {
+  margin: 10px 2px 0;
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
+
+/* Fields of the open item */
+.fields {
+  display: grid;
+  gap: 10px;
+}
+.frow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.frow.name-row {
+  grid-template-columns: minmax(160px, 260px) minmax(0, 1fr);
+}
+.frow.weight-row {
+  grid-template-columns: 90px minmax(160px, 1fr);
+}
+.fg {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.fg > span {
+  color: var(--muted);
+  font-size: var(--t-meta);
+  font-weight: 500;
+}
+.f {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-m);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--t-body);
+  line-height: 1.45;
+}
+.f:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+textarea.f {
+  min-height: 54px;
+  resize: vertical;
+}
+.keynote {
+  align-self: end;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
+
+/* Versions, closed at the bottom */
+details.versions {
+  margin-top: 20px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--panel-2);
+}
+details.versions[open] {
+  padding-bottom: 14px;
+}
+details.versions summary {
+  font-size: var(--t-body);
+  font-weight: 500;
+  cursor: pointer;
+}
+details.versions summary small {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: var(--t-meta);
+  font-weight: 400;
+}
+details.versions app-data-table {
+  display: block;
+  margin-top: 10px;
+}
+.btn.small {
+  padding: 4px 10px;
+  font-size: var(--t-meta);
+}
+
+/* The save: messages above the bar, the bar stuck to the bottom of the sheet across its padding */
+.message {
+  margin: 14px 0 0;
+}
+.savebar {
+  margin: 24px -28px 0;
+}
+.confirm {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-l);
+  background: var(--accent-soft);
+  font-size: var(--t-body);
+}
+.confirm p {
+  margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.spacer-bottom {
+  height: 32px;
+}
+
+@media (max-width: 899px) {
+  .savebar {
+    margin: 24px -16px 0;
+  }
+  .colhead {
+    display: none;
+  }
+  .read.hard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .read .name {
+    grid-row: auto;
+  }
+  .read .passes {
+    grid-column: 1;
+  }
+  .read.hard .empty {
+    display: none;
+  }
+  .inl {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    margin-right: 6px;
+    color: var(--muted);
+    font-size: var(--t-meta);
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .rej .inl {
+    color: var(--red);
+  }
+  .pm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .frow.name-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

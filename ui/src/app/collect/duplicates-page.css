@@ -1,0 +1,17 @@
+.show-none {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
+.postings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+@media (max-width: 599px) {
+  .postings {
+    grid-template-columns: 1fr;
+  }
+}

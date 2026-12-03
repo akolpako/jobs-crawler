@@ -1,0 +1,41 @@
+package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
+
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpViews;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.AttrsView;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.DuplicateLinkView;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.MarkView;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.time.LocalDate;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * @param marks       the marks of the filter stage, for the rating to see
+ * @param duplicateOf the earlier vacancy it may repeat, for the rating's check of duplicates by meaning
+ */
+record BatchVacancyView(
+        String id,
+        @Nullable String company,
+        @Nullable String companyId,
+        String role,
+        @Nullable String city,
+        @Nullable LocalDate postedAt,
+        AttrsView attrs,
+        List<MarkView> marks,
+        @Nullable String text,
+        @Nullable DuplicateLinkView duplicateOf) {
+
+    static BatchVacancyView from(Vacancy vacancy) {
+        return new BatchVacancyView(
+                McpViews.idOf(vacancy),
+                vacancy.company(),
+                vacancy.companyId(),
+                vacancy.role(),
+                vacancy.city(),
+                vacancy.postedAt(),
+                AttrsView.from(vacancy.attrs()),
+                vacancy.evaluation().marks().stream().map(MarkView::from).toList(),
+                vacancy.text(),
+                DuplicateLinkView.from(vacancy.duplicateOf()));
+    }
+}

@@ -1,0 +1,48 @@
+package io.github.akolpako.jobscrawler.domain.run;
+
+/**
+ * What a run did. A collection run counts the first seven, an evaluation run ({@code filter}, {@code rating}) only
+ * {@code taken} and {@code submitted}.
+ *
+ * @param found         cards returned by the searches
+ * @param unseen        cards not seen before
+ * @param titleRejected unseen cards rejected by the title rules
+ * @param saved         vacancies stored
+ * @param fetched       vacancy texts downloaded
+ * @param requests      requests sent to the source, retries included
+ * @param closed        vacancies found taken down by the employer
+ * @param taken         vacancies handed out in batches
+ * @param submitted     vacancies whose verdict was accepted
+ */
+public record RunCounters(
+        int found,
+        int unseen,
+        int titleRejected,
+        int saved,
+        int fetched,
+        int requests,
+        int closed,
+        int taken,
+        int submitted) {
+
+    public static final RunCounters ZERO = new RunCounters(0, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    public RunCounters {
+        if (found < 0
+                || unseen < 0
+                || titleRejected < 0
+                || saved < 0
+                || fetched < 0
+                || requests < 0
+                || closed < 0
+                || taken < 0
+                || submitted < 0) {
+            throw new IllegalArgumentException("Counters must not be negative");
+        }
+    }
+
+    /** The counters of an evaluation run. */
+    public static RunCounters evaluation(int taken, int submitted) {
+        return new RunCounters(0, 0, 0, 0, 0, 0, 0, taken, submitted);
+    }
+}

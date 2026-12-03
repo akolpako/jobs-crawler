@@ -1,0 +1,300 @@
+@if (loadError(); as error) {
+  <p class="notice-error" role="alert">{{ error }}</p>
+} @else if (criteria.hasValue() || notConfigured()) {
+  <div class="crit">
+    <div class="screen-head">
+      <div>
+        <h2>Criteria</h2>
+        <p>
+          @if (active(); as version) {
+            Version {{ version.version }}, saved {{ savedAt() }}. Click a line to change it; a save
+            makes a new version.
+          } @else {
+            No criteria yet. Add rules; a save makes the first version.
+          }
+        </p>
+      </div>
+    </div>
+
+    <app-criteria-part
+      #hardPart
+      class="part hard"
+      title="Hard rules"
+      hint='the agent rejects on "Rejects when" and marks on "Marks when", one or both; a mark is a note for you and does not change the score'
+      addLabel="Add a rule"
+      (added)="add('hardRules')"
+    >
+      <div head-extra class="colhead" aria-hidden="true">
+        <span>Rule</span><span class="rej">Rejects when</span><span>Marks when</span>
+      </div>
+      @for (item of draft().hardRules; track item.id) {
+        <app-edit-line
+          [name]="item.value.label || 'new rule'"
+          [state]="stateOf('hardRules', item)"
+          [editing]="isEditing('hardRules', item)"
+          [reserveTag]="true"
+          (edit)="open('hardRules', item)"
+          (closed)="close($event)"
+          (cancelled)="cancel()"
+          (remove)="remove()"
+          (undo)="undo('hardRules', item)"
+        >
+          <span line class="read hard">
+            <span class="name"
+              ><b>{{ item.value.label || 'New rule' }}</b
+              >&ngsp;<span class="k">{{
+                item.value.key || keyPreview(item.value.label) || '…'
+              }}</span></span
+            >&ngsp;<span class="rej" [class.empty]="!item.value.fail"
+              ><span class="inl">Rejects when </span>{{ item.value.fail || '—' }}</span
+            >&ngsp;<span class="mrk" [class.empty]="!item.value.unclear"
+              ><span class="inl">Marks when </span>{{ item.value.unclear || '—' }}</span
+            >
+            @if (item.value.pass) {
+              &ngsp;<span class="passes"><span class="pl">Passes</span> {{ item.value.pass }}</span>
+            }
+          </span>
+          @if (isEditing('hardRules', item)) {
+            <div fields class="fields">
+              <div class="frow name-row">
+                <label class="fg"
+                  ><span>Name</span
+                  ><input class="f" [value]="beforeRule().label" (input)="set('label', $event)"
+                /></label>
+                <p class="keynote">
+                  @if (item.value.key) {
+                    Key <code>{{ item.value.key }}</code>, fixed: evaluated vacancies refer to it
+                  } @else {
+                    Key <code>{{ keyPreview(item.value.label) || '…' }}</code>, made from the name
+                    at the first save
+                  }
+                </p>
+              </div>
+              <div class="frow">
+                <label class="fg"
+                  ><span>Rejects when</span
+                  ><textarea
+                    class="f"
+                    rows="2"
+                    placeholder="Empty: this rule never rejects"
+                    [value]="beforeRule().fail"
+                    (input)="set('fail', $event)"
+                  ></textarea>
+                </label>
+                <label class="fg"
+                  ><span>Marks when</span
+                  ><textarea
+                    class="f"
+                    rows="2"
+                    placeholder="Empty: this rule never marks"
+                    [value]="beforeRule().unclear"
+                    (input)="set('unclear', $event)"
+                  ></textarea>
+                </label>
+              </div>
+              <label class="fg"
+                ><span>Passes, optional</span
+                ><textarea
+                  class="f"
+                  rows="1"
+                  placeholder="What passes, to help the agent"
+                  [value]="beforeRule().pass"
+                  (input)="set('pass', $event)"
+                ></textarea>
+              </label>
+            </div>
+          }
+        </app-edit-line>
+      }
+      <app-edit-line name="Other, built in" [readonly]="true" fixedTag="built in">
+        <span line class="read hard">
+          <span class="name"><b>Other</b>&ngsp;<span class="k">other</span></span
+          >&ngsp;<span class="rej empty"><span class="inl">Rejects when </span>—</span>&ngsp;<span
+            class="mrk"
+            ><span class="inl">Marks when </span>Nothing above fits but something is unclear: the
+            agent writes its own mark, up to {{ otherMax }} characters</span
+          >
+        </span>
+      </app-edit-line>
+    </app-criteria-part>
+
+    <div class="pm">
+      @for (side of sides; track side.list) {
+        <app-criteria-part
+          [title]="side.title"
+          hint="strongest first"
+          [addLabel]="side.add"
+          (added)="add(side.list)"
+          #weightedPart
+        >
+          @for (item of ordered()[side.list]; track item.id) {
+            <app-edit-line
+              [name]="weightedName(item.value) || 'new ' + side.one"
+              [state]="stateOf(side.list, item)"
+              [editing]="isEditing(side.list, item)"
+              (edit)="open(side.list, item)"
+              (closed)="close($event)"
+              (cancelled)="cancel()"
+              (remove)="remove()"
+              (undo)="undo(side.list, item)"
+            >
+              <span line class="read weighted">
+                <span>
+                  @if (item.value.label) {
+                    <span class="lab">{{ item.value.label }}.</span>
+                  }
+                  {{ item.value.text }}</span
+                >&ngsp;<span
+                  class="w"
+                  [class.p]="item.value.weight > 0"
+                  [class.m]="item.value.weight < 0"
+                  ><span class="sr-only">weight </span>{{ signed(item.value.weight) }}</span
+                >
+              </span>
+              @if (isEditing(side.list, item)) {
+                <div fields class="fields">
+                  <div class="frow weight-row">
+                    <label class="fg"
+                      ><span>Weight</span
+                      ><input
+                        class="f"
+                        type="number"
+                        [attr.min]="side.list === 'plus' ? 0 : null"
+                        [attr.max]="side.list === 'minus' ? 0 : null"
+                        [value]="beforeWeighted().weight"
+                        (input)="set('weight', $event)"
+                    /></label>
+                    <label class="fg"
+                      ><span>Short label</span
+                      ><input
+                        class="f"
+                        placeholder="Shown on chips and as a reason"
+                        [value]="beforeWeighted().label"
+                        (input)="set('label', $event)"
+                    /></label>
+                  </div>
+                  <label class="fg"
+                    ><span>Text</span
+                    ><textarea
+                      class="f"
+                      rows="2"
+                      [value]="beforeWeighted().text"
+                      (input)="set('text', $event)"
+                    ></textarea>
+                  </label>
+                </div>
+              }
+            </app-edit-line>
+          } @empty {
+            <p class="empty-list">No {{ side.title.toLowerCase() }} yet.</p>
+          }
+        </app-criteria-part>
+      }
+    </div>
+    <p class="scale-out">{{ scale() }}</p>
+
+    <app-criteria-part class="part" title="Notes for the agent" hint="sent with every batch">
+      <app-edit-line
+        name="notes for the agent"
+        [state]="draft().notes === draft().savedNotes ? '' : 'changed'"
+        [editing]="editing()?.list === 'notes'"
+        [removable]="false"
+        hint="cancels; leaving keeps the change in the draft"
+        (edit)="openNotes()"
+        (closed)="close($event)"
+        (cancelled)="cancel()"
+      >
+        <span line class="read notes">
+          @if (draft().notes) {
+            {{ draft().notes }}
+          } @else {
+            <span class="muted">No notes. Click to add.</span>
+          }
+        </span>
+        @if (editing()?.list === 'notes') {
+          <label fields class="fg"
+            ><span>Notes for the agent</span
+            ><textarea
+              class="f"
+              rows="4"
+              [value]="notesBefore()"
+              (input)="set('notes', $event)"
+            ></textarea>
+          </label>
+        }
+      </app-edit-line>
+    </app-criteria-part>
+
+    @if (versionRows().length > 0) {
+      <details class="versions">
+        <summary>
+          Versions<small>{{ versionRows().length }}, newest first</small>
+        </summary>
+        <app-data-table
+          caption="Versions of the criteria"
+          [columns]="versionColumns"
+          [rows]="versionRows()"
+        >
+          <ng-template appCell="action" let-row>
+            @if (row.current) {
+              <span class="muted">active</span>
+            } @else {
+              <button type="button" class="btn small" (click)="useVersion(row.version)">
+                Edit from it
+              </button>
+            }
+          </ng-template>
+        </app-data-table>
+      </details>
+    }
+
+    <div class="messages" aria-live="polite">
+      @if (message(); as note) {
+        <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+      }
+    </div>
+
+    <app-save-bar
+      class="savebar"
+      label="Unsaved changes of the criteria"
+      [changes]="changes()"
+      [context]="base() ? 'from version ' + base() : ''"
+      [saveLabel]="'Save as version ' + nextVersion()"
+      [busy]="saving()"
+      [holdSave]="confirming() !== null"
+      (save)="prepareSave()"
+      (discard)="discard()"
+    >
+      @if (confirming(); as count) {
+        <div class="confirm" role="group" aria-label="Save the criteria">
+          <p>
+            {{ count }} evaluated {{ count === 1 ? 'vacancy' : 'vacancies' }} of an older version
+            would go back to the filters. Evaluate them again by the new criteria?
+          </p>
+          <div class="actions">
+            <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">
+              Save and evaluate again
+            </button>
+            <button type="button" class="btn" [disabled]="saving()" (click)="save(false)">
+              Save, a change of wording only
+            </button>
+            <button type="button" class="btn" (click)="confirming.set(null)">Cancel</button>
+          </div>
+        </div>
+      } @else if (confirming() === 0) {
+        <div class="confirm" role="group" aria-label="Save the criteria">
+          <p>No evaluated vacancy would go back to the filters.</p>
+          <div class="actions">
+            <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">
+              Save
+            </button>
+            <button type="button" class="btn" (click)="confirming.set(null)">Cancel</button>
+          </div>
+        </div>
+      }
+    </app-save-bar>
+    <div class="spacer-bottom"></div>
+  </div>
+} @else {
+  <p class="note" role="status">Loading…</p>
+}

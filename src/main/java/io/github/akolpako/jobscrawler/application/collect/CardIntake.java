@@ -1,0 +1,177 @@
+package io.github.akolpako.jobscrawler.application.collect;
+
+import io.github.akolpako.jobscrawler.application.company.CompanyRegistry;
+import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
+import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
+import io.github.akolpako.jobscrawler.domain.config.Settings;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Searches every query of the source page by page and stores the cards not seen before. A card seen before gets
+ * its {@code lastSeenAt}, which the check for taken-down vacancies relies on, and the logo it shows when its stored
+ * posting has none. A card whose address is the link of an
+ * application counts as seen. A stored card gets its company from the {@link CompanyRegistry}; a card of a blocked
+ * company is stored {@code filtered}. A stored card gets the places of its city from the {@link PlaceLocator}; when looking them up fails, the cards are stored without places and the error
+ * goes to the run. A dry run stores nothing and creates no company or spelling. Searches that found no card where the source's recent ones found some mark the
+ * run {@code empty}.
+ */
+final class CardIntake {
+
+    private final SourceRun run;
+    private final Settings settings;
+    private final Set<String> appliedLinks;
+    private final VacancyRepository vacancies;
+    private final CompanyRegistry companies;
+    private final PlaceLocator places;
+    private final Set<String> handledIds = new HashSet<>();
+    private int found;
+
+    CardIntake(
+            SourceRun run,
+            Settings settings,
+            Set<String> appliedLinks,
+            VacancyRepository vacancies,
+            Registries registries) {
+        this.run = run;
+        this.settings = settings;
+        this.appliedLinks = appliedLinks;
+        this.vacancies = vacancies;
+        this.companies = registries.companies();
+        this.places = registries.places();
+    }
+
+    void run() {
+        List<SearchQuery> searches = run.config().searches();
+        for (SearchQuery query : searches) {
+            search(query);
+        }
+        if (!searches.isEmpty() && run.cardsExpected().isEmptyAnswer(found)) {
+            run.progress().mark(RunMark.EMPTY);
+        }
+    }
+
+    /** Pages through one query; reaching {@code limits.pagesPerQuery} marks the run {@code page_cap}. */
+    private void search(SearchQuery query) {
+        for (int page = 0; ; page++) {
+            int number = page;
+            SearchPage result = run.caller().call(() -> run.source().search(query, run.period(), number));
+            accept(result.cards());
+            run.progress().progress();
+            if (result.last() || result.cards().isEmpty()) {
+                return;
+            }
+            if (page + 1 == run.config().limits().pagesPerQuery()) {
+                run.progress().mark(RunMark.PAGE_CAP);
+                return;
+            }
+        }
+    }
+
+    private void accept(List<VacancyCard> cards) {
+        CollectProgress progress = run.progress();
+        progress.found(cards.size());
+        found += cards.size();
+        List<VacancyCard> fresh =
+                cards.stream().filter(card -> handledIds.add(card.externalId())).toList();
+        List<String> ids = fresh.stream().map(VacancyCard::externalId).toList();
+        Set<String> known = vacancies.findKnownExternalIds(run.sourceId(), ids);
+        Instant now = run.clock().instant();
+        if (!progress.dryRun()) {
+            vacancies.markSeen(run.sourceId(), known, now);
+            vacancies.addLogoLinks(run.sourceId(), logos(fresh, known));
+            vacancies.shortenRoles(run.sourceId(), roles(fresh, known));
+        }
+        List<VacancyCard> unseenCards = fresh.stream()
+                .filter(card -> !known.contains(card.externalId()) && !appliedLinks.contains(card.url()))
+                .toList();
+        Map<String, Company> employers = employers(unseenCards);
+        Map<String, List<String>> located = places(unseenCards);
+        for (VacancyCard card : unseenCards) {
+            store(card, employers, located, now);
+        }
+    }
+
+    /** The logos the cards seen before show, which their stored postings may not have yet. */
+    private static Map<String, String> logos(List<VacancyCard> cards, Set<String> known) {
+        Map<String, String> logos = new HashMap<>();
+        for (VacancyCard card : cards) {
+            String logo = card.logoUrl();
+            if (logo != null && known.contains(card.externalId())) {
+                logos.put(card.externalId(), logo);
+            }
+        }
+        return logos;
+    }
+
+    /** The titles the cards seen before show, which may be shorter than the stored ones now. */
+    private static Map<String, String> roles(List<VacancyCard> cards, Set<String> known) {
+        Map<String, String> roles = new HashMap<>();
+        cards.stream()
+                .filter(card -> known.contains(card.externalId()))
+                .forEach(card -> roles.put(card.externalId(), card.role()));
+        return roles;
+    }
+
+    private Map<String, Company> employers(List<VacancyCard> cards) {
+        if (run.progress().dryRun()) {
+            return Map.of();
+        }
+        return companies.resolve(
+                cards.stream()
+                        .map(VacancyCard::company)
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .toList(),
+                settings.companyNames());
+    }
+
+    private Map<String, List<String>> places(List<VacancyCard> cards) {
+        if (run.progress().dryRun()) {
+            return Map.of();
+        }
+        try {
+            return places.locate(cards.stream()
+                    .map(VacancyCard::city)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .toList());
+        } catch (RuntimeException e) {
+            run.progress().addError("Places of the cards not looked up: " + e);
+            return Map.of();
+        }
+    }
+
+    private void store(
+            VacancyCard card, Map<String, Company> employers, Map<String, List<String>> located, Instant now) {
+        CollectProgress progress = run.progress();
+        progress.unseen();
+        String name = card.company();
+        Company company = name == null ? null : employers.get(name);
+        Vacancy vacancy = Vacancy.discover(
+                card, settings.titleRules(), company == null ? null : company.id(), progress.launchId(), now);
+        if (vacancy.status() == VacancyStatus.TITLE_REJECTED) {
+            progress.titleRejected();
+        } else if (company != null && company.blocked() != null) {
+            vacancy.filterOutBlocked(now);
+        }
+        PlaceKey.of(vacancy.city()).map(located::get).ifPresent(vacancy::locate);
+        if (!progress.dryRun()) {
+            vacancies.insert(vacancy);
+            progress.saved();
+        }
+    }
+}

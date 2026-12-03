@@ -1,0 +1,332 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { CriteriaVersion } from '../api/criteria';
+import { flushProblem } from '../api/problem-testing';
+import { RuleProposal } from '../api/proposal';
+import { PIPELINE } from '../pipeline/test-data';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { HEAVIER_COMMUTE, STRICTER_LANGUAGE, WAITING } from './proposal-testing';
+import { ProposalsPage } from './proposals-page';
+
+const CRITERIA = { version: 7 } as CriteriaVersion;
+const LANGUAGE: RuleProposal = {
+  ...WAITING,
+  id: 'p3',
+  source: 'reject_reasons',
+  evidence: 'You rejected 3 vacancies for Language in 30 days.',
+  evidenceCount: 3,
+  change: STRICTER_LANGUAGE,
+};
+const COMMUTE: RuleProposal = { ...LANGUAGE, id: 'p4', change: HEAVIER_COMMUTE };
+const REJECTED: RuleProposal = {
+  ...WAITING,
+  id: 'p1',
+  status: 'rejected',
+  decidedVia: 'chat',
+  decidedAt: '2026-11-20T17:09:00Z',
+  reason: 'Not yet',
+};
+const PROPOSALS = [LANGUAGE, WAITING, REJECTED];
+
+describe('ProposalsPage', () => {
+  let fixture: ComponentFixture<ProposalsPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function open(proposals: RuleProposal[] = PROPOSALS): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ProposalsPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/criteria/reevaluation').flush({ count: 86 });
+    http.expectOne('/api/rule-proposals').flush(proposals);
+    http.expectOne('/api/criteria').flush(CRITERIA);
+    http.expectOne('/api/pipeline').flush(PIPELINE);
+    await fixture.whenStable();
+  }
+
+  afterEach(() => http.verify());
+
+  async function turn(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  function words(part: Element | null | undefined): string {
+    return part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+  /** The texts of the parts of `part`, one space apart, as the page shows them side by side. */
+  function parts(part: Element | null | undefined): string {
+    return [...(part?.children ?? [])]
+      .map((child) => child.textContent?.replace(/\s+/g, ' ').trim() ?? '')
+      .join(' ');
+  }
+
+  function card(title: string): HTMLElement {
+    const found = [...element.querySelectorAll<HTMLElement>('app-proposal-card')].find(
+      (one) => words(one.querySelector('h3')) === title,
+    );
+    if (!found) throw new Error(`No card ${title}`);
+    return found;
+  }
+
+  function button(text: string, within: ParentNode = element): HTMLButtonElement {
+    const found = [...within.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => words(b) === text,
+    );
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  }
+
+  function titles(): string[] {
+    return [...element.querySelectorAll('app-proposal-card h3')].map(words);
+  }
+
+  /** Answers the decision and the read of the pipeline that follows it. */
+  async function decided(id: string, body: unknown, stored: RuleProposal): Promise<void> {
+    await turn();
+    const request = http.expectOne({ method: 'POST', url: `/api/rule-proposals/${id}/decision` });
+    expect(request.request.body).toEqual(body);
+    request.flush(stored);
+    await turn();
+    http.match('/api/pipeline').forEach((read) => read.flush(PIPELINE));
+    http.match('/api/criteria').forEach((read) => read.flush({ version: 8 }));
+    await fixture.whenStable();
+  }
+
+  it('opens on the waiting ones, every status counted', async () => {
+    await open();
+
+    expect([...element.querySelectorAll('.seg button')].map(words)).toEqual([
+      'Waiting 2',
+      'Accepted 0',
+      'Rejected 1',
+      'Outdated 0',
+      'All 3',
+    ]);
+    expect(titles()).toEqual([
+      'Change the hard rule Language',
+      'Remove “fullstack” from the pass words',
+    ]);
+    expect(words(card('Change the hard rule Language').querySelector('.foot .what'))).toBe(
+      'Accepting saves criteria version 8: 86 evaluated vacancies go back to the checks and are evaluated again by the next /jobs evaluate.',
+    );
+  });
+
+  it('shows the answered ones under their status', async () => {
+    await open();
+
+    button('Rejected 1').click();
+    await fixture.whenStable();
+
+    expect(titles()).toEqual(['Remove “fullstack” from the pass words']);
+    expect(parts(element.querySelector('.foot'))).toMatch(
+      /^Rejected Rejected in the chat on .+: Not yet$/,
+    );
+  });
+
+  it('accepts a title word at once and keeps the card with its line', async () => {
+    await open();
+
+    button('Accept', card('Remove “fullstack” from the pass words')).click();
+    await decided(
+      'p2',
+      { decision: 'accepted', reason: null },
+      {
+        ...WAITING,
+        status: 'accepted',
+        decidedVia: 'ui',
+        decidedAt: '2026-11-26T08:00:00Z',
+        appliedTo: 4,
+      },
+    );
+
+    expect(TestBed.inject(Confirmation).question()).toBeNull();
+    const accepted = card('Remove “fullstack” from the pass words');
+    expect(words(accepted.querySelector('.notice-ok'))).toBe(
+      'Accepted. Title filter saved as settings version 4.',
+    );
+    expect(words(accepted.querySelector('.foot'))).toMatch(/saved as settings version 4\.$/);
+    expect(words(element.querySelector('.seg button'))).toBe('Waiting 1');
+  });
+
+  it('asks before a change of the criteria with how many vacancies go back', async () => {
+    await open();
+
+    button('Accept', card('Change the hard rule Language')).click();
+    await turn();
+    http.expectOne('/api/criteria/reevaluation').flush({ count: 12 });
+    await turn();
+
+    expect(TestBed.inject(Confirmation).question()).toEqual({
+      title: 'Accept: change the hard rule Language?',
+      text: 'Criteria version 8 is saved with this change. 12 evaluated vacancies go back to the checks and are evaluated again by the next /jobs evaluate.',
+      confirm: 'Accept and evaluate again',
+    });
+    TestBed.inject(Confirmation).answer(true);
+    await decided(
+      'p3',
+      { decision: 'accepted', reason: null },
+      {
+        ...LANGUAGE,
+        status: 'accepted',
+        decidedVia: 'ui',
+        decidedAt: '2026-11-26T08:00:00Z',
+        appliedTo: 8,
+      },
+    );
+
+    expect(words(card('Change the hard rule Language').querySelector('.notice-ok'))).toBe(
+      'Accepted. Criteria version 8 is saved. 12 vacancies went back to the checks.',
+    );
+  });
+
+  it('sends nothing when the question is answered with Cancel', async () => {
+    await open();
+
+    button('Accept', card('Change the hard rule Language')).click();
+    await turn();
+    http.expectOne('/api/criteria/reevaluation').flush({ count: 12 });
+    await turn();
+    TestBed.inject(Confirmation).answer(false);
+    await turn();
+
+    http.expectNone({ method: 'POST' });
+    expect(card('Change the hard rule Language').querySelector('.notice-ok')).toBeNull();
+  });
+
+  it('accepts a weight at once, as it only rescores', async () => {
+    await open([COMMUTE]);
+
+    expect(words(element.querySelector('.foot .what'))).toBe(
+      'Accepting saves criteria version 8. Only a weight or a label changes: scores are counted again, nothing goes back to the checks.',
+    );
+    button('Accept').click();
+    await decided(
+      'p4',
+      { decision: 'accepted', reason: null },
+      {
+        ...COMMUTE,
+        status: 'accepted',
+        decidedVia: 'ui',
+        decidedAt: '2026-11-26T08:00:00Z',
+        appliedTo: 8,
+      },
+    );
+
+    expect(words(element.querySelector('.notice-ok'))).toBe(
+      'Accepted. Criteria version 8 is saved. Only a weight or a label changed: scores are counted again.',
+    );
+  });
+
+  it('says a rule changed since the proposal in a red line, the foot short', async () => {
+    await open([COMMUTE]);
+
+    button('Accept').click();
+    await decided(
+      'p4',
+      { decision: 'accepted', reason: null },
+      {
+        ...COMMUTE,
+        status: 'outdated',
+        decidedVia: 'ui',
+        decidedAt: '2026-11-26T08:00:00Z',
+      },
+    );
+
+    expect(words(element.querySelector('.notice-error'))).toBe(
+      'Not applied: the minus changed since the proposal. Make the change in Criteria if you still want it.',
+    );
+    expect(parts(element.querySelector('.foot'))).toMatch(/^Outdated \d\d? Nov, \d\d:\d\d$/);
+  });
+
+  it('says when the rules held the change already', async () => {
+    await open();
+
+    button('Accept', card('Remove “fullstack” from the pass words')).click();
+    await decided(
+      'p2',
+      { decision: 'accepted', reason: null },
+      {
+        ...WAITING,
+        status: 'accepted',
+        alreadyInPlace: true,
+        decidedVia: 'ui',
+        decidedAt: '2026-11-26T08:00:00Z',
+      },
+    );
+
+    expect(words(element.querySelector('.notice-ok'))).toBe(
+      'Accepted. The rules were like this already: nothing was saved.',
+    );
+  });
+
+  it('rejects with the reason typed', async () => {
+    await open();
+    const waiting = card('Remove “fullstack” from the pass words');
+
+    button('Reject…', waiting).click();
+    await fixture.whenStable();
+    const field = waiting.querySelector('textarea')!;
+    field.value = 'Not yet: the next 20 titles first';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    button('Reject', waiting).click();
+    await decided(
+      'p2',
+      { decision: 'rejected', reason: 'Not yet: the next 20 titles first' },
+      {
+        ...WAITING,
+        status: 'rejected',
+        decidedVia: 'ui',
+        decidedAt: '2026-11-26T08:00:00Z',
+        reason: 'Not yet: the next 20 titles first',
+      },
+    );
+
+    expect(words(waiting.querySelector('.notice-ok'))).toBe(
+      'Rejected. The agent proposes it again only when the evidence has doubled.',
+    );
+  });
+
+  it('reads the proposals again when the chat answered first', async () => {
+    await open();
+
+    button('Accept', card('Remove “fullstack” from the pass words')).click();
+    await turn();
+    flushProblem(
+      http.expectOne({ method: 'POST', url: '/api/rule-proposals/p2/decision' }),
+      409,
+      'Proposal p2 is accepted already',
+    );
+    await turn();
+    http.expectOne('/api/rule-proposals').flush([
+      LANGUAGE,
+      {
+        ...WAITING,
+        status: 'accepted',
+        decidedVia: 'chat',
+        decidedAt: '2026-11-26T07:59:00Z',
+        appliedTo: 4,
+      },
+      REJECTED,
+    ]);
+    http.match('/api/pipeline').forEach((read) => read.flush(PIPELINE));
+    await fixture.whenStable();
+
+    expect(
+      words(card('Remove “fullstack” from the pass words').querySelector('.notice-error')),
+    ).toBe('This proposal was answered in the chat meanwhile. The page shows it as stored now.');
+  });
+
+  it('says when no proposal waits and shows all on request', async () => {
+    await open([REJECTED]);
+
+    expect(words(element.querySelector('app-empty-state h3'))).toBe('No proposals wait');
+    button('Show all').click();
+    await fixture.whenStable();
+
+    expect(titles()).toEqual(['Remove “fullstack” from the pass words']);
+  });
+});

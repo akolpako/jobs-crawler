@@ -1,0 +1,14 @@
+- form "Details":
+  - heading "Details" [level=4]
+  - text: Sent
+  - textbox "Sent": /\d+-\d+-\d+/
+  - text: Channel
+  - textbox "Channel":
+    - /placeholder: Employer site, LinkedIn, a recruiter…
+    - text: jobs.ch
+  - text: Salary
+  - textbox "Salary":
+    - /placeholder: What you asked or were offered
+  - text: An empty field erases it. Paths change in Claude Code.
+  - button "Cancel Esc"
+  - button "Save"

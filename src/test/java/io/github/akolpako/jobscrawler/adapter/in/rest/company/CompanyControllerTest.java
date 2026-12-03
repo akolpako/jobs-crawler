@@ -1,0 +1,258 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.company;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
+import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompanyException;
+import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
+import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateCompanyException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.company.CompanyEdit;
+import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+@WebMvcTest(CompanyController.class)
+@Import(CompanyControllerTest.FixedCalendarConfiguration.class)
+class CompanyControllerTest {
+
+    private static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
+    private static final Company POST = CompanyFixture.create()
+            .withId("c1")
+            .withName("Example Post")
+            .withAliases("Muster Post")
+            .withTarget("Bern", null)
+            .withWatch()
+            .withBrief(new Company.Briefs(new Company.Brief("## Summary", LocalDate.of(2026, 7, 1)), null))
+            .withVersion(4L)
+            .build();
+
+    @TestConfiguration
+    static class FixedCalendarConfiguration {
+
+        @Bean
+        PipelineCalendar calendar() {
+            return new FixedCalendar(NOW, FixedCalendar.ZURICH);
+        }
+    }
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @MockitoBean
+    private QueryCompaniesUseCase query;
+
+    @MockitoBean
+    private ManageCompaniesUseCase manage;
+
+    @MockitoBean
+    private CompanyLogoUseCase logos;
+
+    @Test
+    void list_storedCompanies_returnsThemWithBriefsAndVersion() {
+        given(query.list()).willReturn(List.of(POST));
+
+        assertThat(mvc.get().uri("/api/companies")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
+                [{"id": "c1", "name": "Example Post", "aliases": ["Muster Post"], "blocked": null,
+                  "watch": true,
+                  "target": {"city": "Bern", "careersUrl": null}, "interviewStyle": "unknown", "redFlags": [],
+                  "rating": null,
+                  "shortBrief": {"text": "## Summary", "checkedAt": "2026-07-01", "stale": true},
+                  "fullBrief": null, "reapplyAfter": null, "logo": false, "version": 4}]""");
+    }
+
+    @Test
+    void logos_companiesWithLogo_listsTheirIds() {
+        given(logos.companiesWithLogo()).willReturn(List.of("c1", "c7"));
+
+        assertThat(mvc.get().uri("/api/companies/logos"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                ["c1", "c7"]""");
+    }
+
+    @Test
+    void recheckLogos_siteRefusalsForgotten_answersTheCompaniesListedAgain() {
+        given(logos.recheckSiteRefusals()).willReturn(List.of("Brienz Banking", "Arvenholz"));
+
+        assertThat(mvc.post().uri("/api/companies/logos/recheck"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                {"listedAgain": 2, "companies": ["Brienz Banking", "Arvenholz"]}""");
+    }
+
+    @Test
+    void logo_stored_returnsThePngToKeepForAWeek() {
+        given(logos.logo("c1")).willReturn(Optional.of(PNG));
+
+        assertThat(mvc.get().uri("/api/companies/c1/logo"))
+                .hasStatusOk()
+                .hasContentType(MediaType.IMAGE_PNG)
+                .hasHeader("Cache-Control", "max-age=604800, private")
+                .body()
+                .isEqualTo(PNG);
+    }
+
+    @Test
+    void logo_none_returnsNotFound() {
+        given(logos.logo("c1")).willReturn(Optional.empty());
+
+        ProblemAssert.assertThat(mvc.get().uri("/api/companies/c1/logo"))
+                .isProblem(HttpStatus.NOT_FOUND, "Company c1 has no logo");
+    }
+
+    @Test
+    void logo_unknownCompany_returnsNotFound() {
+        given(logos.logo("c9")).willThrow(new UnknownCompanyException("c9"));
+
+        ProblemAssert.assertThat(mvc.get().uri("/api/companies/c9/logo"))
+                .isProblem(HttpStatus.NOT_FOUND, "Unknown company 'c9'");
+    }
+
+    @Test
+    void get_unknownId_returnsNotFound() {
+        given(query.find("c9")).willReturn(Optional.empty());
+
+        ProblemAssert.assertThat(mvc.get().uri("/api/companies/c9")).isProblem(HttpStatus.NOT_FOUND, "No company c9");
+    }
+
+    @Test
+    void create_userFields_returnsCreated() {
+        CompanyEdit edit =
+                new CompanyEdit("Example Post", List.of("Muster Post"), null, false, new Company.Target("Bern", null));
+        given(manage.create(edit)).willReturn(POST);
+
+        assertThat(mvc.post()
+                        .uri("/api/companies")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                {"name": " Example Post ", "aliases": ["Muster Post"], "target": {"city": "Bern"}}"""))
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id": "c1", "version": 4}""");
+    }
+
+    @Test
+    void create_sameName_returnsConflict() {
+        given(manage.create(any())).willThrow(new DuplicateCompanyException("Example Post", new RuntimeException()));
+
+        ProblemAssert.assertThat(mvc.post()
+                        .uri("/api/companies")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Example Post\"}"))
+                .isProblem(HttpStatus.CONFLICT, "A company named like 'Example Post' is already stored");
+    }
+
+    @Test
+    void create_blockWithoutReason_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.post()
+                        .uri("/api/companies")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Example Post\", \"blocked\": {}}"))
+                .isProblem(HttpStatus.BAD_REQUEST, "blocked.reason is required");
+        verifyNoInteractions(manage);
+    }
+
+    @Test
+    void put_blockAndWatch_editsWithVersion() {
+        given(manage.edit(eq("c1"), any(), anyLong())).willReturn(POST);
+
+        mvc.put()
+                .uri("/api/companies/c1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                {"name": "Example Post", "aliases": [], "blocked": {"reason": "Consulting"},
+                 "watch": true, "version": 4}""")
+                .exchange();
+
+        verify(manage)
+                .edit(
+                        "c1",
+                        new CompanyEdit("Example Post", List.of(), new Company.Block("Consulting"), true, null),
+                        4L);
+    }
+
+    @Test
+    void put_noVersion_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/companies/c1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Example Post\"}"))
+                .isProblem(HttpStatus.BAD_REQUEST, "version is required");
+    }
+
+    @Test
+    void put_staleVersion_returnsConflict() {
+        given(manage.edit(eq("c1"), any(), anyLong())).willThrow(new ConcurrentUpdateException("Company c1 changed"));
+
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/companies/c1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Example Post\", \"version\": 3}"))
+                .isProblem(HttpStatus.CONFLICT, "Company c1 changed");
+    }
+
+    @Test
+    void put_unknownCompany_returnsNotFound() {
+        given(manage.edit(eq("c9"), any(), anyLong())).willThrow(new UnknownCompanyException("c9"));
+
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/companies/c9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Example Post\", \"version\": 3}"))
+                .isProblem(HttpStatus.NOT_FOUND, "Unknown company 'c9'");
+    }
+
+    @Test
+    void merge_otherCompany_returnsKeptOne() {
+        given(manage.merge("c1", "c2")).willReturn(POST);
+
+        assertThat(mvc.post()
+                        .uri("/api/companies/c1/merge")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"companyId\": \"c2\"}"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id": "c1", "aliases": ["Muster Post"]}""");
+    }
+
+    @Test
+    void merge_itself_returnsBadRequest() {
+        given(manage.merge("c1", "c1")).willThrow(new InvalidValueException("A company cannot be merged into itself"));
+
+        ProblemAssert.assertThat(mvc.post()
+                        .uri("/api/companies/c1/merge")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"companyId\": \"c1\"}"))
+                .isProblem(HttpStatus.BAD_REQUEST, "A company cannot be merged into itself");
+    }
+}

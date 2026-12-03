@@ -1,0 +1,72 @@
+package io.github.akolpako.jobscrawler.application.port.out.collect;
+
+import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
+import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
+import java.time.Duration;
+
+/**
+ * One job site. Each call is a single request to the site: pauses between requests, retries and budgets are
+ * the caller's job. The one exception is {@link #fetchText}, which may also ask the employer's site for the posting
+ * when the source has no text of its own: that host is not the source's, so it costs the source no budget.
+ *
+ * <p>A site is added by an adapter alone: a Spring bean implementing this port in its own package under
+ * {@code adapter/out/source}. The collector, the settings and the UI find it through the beans; on startup the
+ * server stores its {@link #defaultConfig()} when the database has no config for it.
+ */
+public interface VacancySource {
+
+    /** Source id, the same as {@link io.github.akolpako.jobscrawler.domain.config.SourceConfig#id()}. */
+    String id();
+
+    /** Name, letter and colour of the source in the UI. */
+    SourceBadge badge();
+
+    /**
+     * What the server stores for this source when the database has no config for it: switched off, with searches
+     * and limits the user starts from.
+     *
+     * @return a config with this source's {@link #id()}, {@code enabled} false and no version
+     */
+    SourceConfig defaultConfig();
+
+    /**
+     * The source for the requests of one collection run. A site that sets cookies for a guest keeps them in the
+     * session it returns, for that run only; the next run starts a new session. By default nothing is kept.
+     */
+    default VacancySource session() {
+        return this;
+    }
+
+    /**
+     * Reads one page of search results, newest first.
+     *
+     * @param period how far back the search looks; a site that lists every open posting ignores it
+     * @param page   zero-based page number
+     * @throws SourceBlockedException     when the site refuses automated access
+     * @throws SourceUnavailableException when the site fails or does not answer in time; worth a retry
+     * @throws SourceException            when the request or the response is invalid
+     */
+    SearchPage search(SearchQuery query, Duration period, int page);
+
+    /**
+     * Downloads the posting's plain text, without markup, and the facts that the site gives only with the text.
+     *
+     * @param externalId {@link io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard#externalId()}
+     * @throws VacancyNotFoundException   when the site no longer has the vacancy or marks it taken down
+     * @throws SourceBlockedException     when the site refuses automated access
+     * @throws SourceUnavailableException when the site fails or does not answer in time; worth a retry
+     * @throws SourceException            when the request or the response is invalid
+     */
+    PostingText fetchText(String externalId);
+
+    /**
+     * Asks the site whether the posting is still open.
+     *
+     * @param externalId {@link io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard#externalId()}
+     * @return {@code false} when the employer took it down
+     * @throws SourceBlockedException     when the site refuses automated access
+     * @throws SourceUnavailableException when the site fails or does not answer in time; worth a retry
+     * @throws SourceException            when the request or the response is invalid
+     */
+    boolean isOpen(String externalId);
+}

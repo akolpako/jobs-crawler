@@ -1,0 +1,54 @@
+package io.github.akolpako.jobscrawler.application.port.out.config;
+
+/** Fills fields that documents stored by an older server lack and that the store needs, not the domain. */
+public interface LegacyDocuments {
+
+    /**
+     * Gives version 0 to the documents of the versioned collections stored before optimistic locking; without it a
+     * write would take them for new and insert them again.
+     *
+     * @return how many documents got a version
+     */
+    int addVersions();
+
+    /**
+     * Gives the companies stored before name keys their name key, which the unique index of companies needs.
+     *
+     * @return how many companies got a name key
+     * @throws IllegalStateException when two companies end up with one key: the user merges them before the start
+     */
+    int addNameKeys();
+
+    /**
+     * Gives the vacancies stored before places the key of their city, by which the vacancies of one spelling are
+     * found.
+     *
+     * @return how many vacancies got a key
+     */
+    int addPlaceKeys();
+
+    /**
+     * Sends the {@code new} vacancies that an older server put in the watch group without a rating back to
+     * {@code passed}, so that the next rating rates them as any other; their filter stays. Vacancies the user
+     * decided on keep that group.
+     *
+     * @return how many vacancies went back
+     */
+    int returnWatchedToRating();
+
+    /**
+     * Gives version 0 to the applications stored before they carried one; without it a write would take them for new
+     * and insert them again.
+     *
+     * @return how many applications got a version
+     */
+    int addApplicationVersions();
+
+    /**
+     * Turns the one criterion and quote of the filter of vacancies stored before filters kept several rules into a
+     * list: of {@code rules} for a rejection, of {@code unconfirmed} for a pass whose rejection did not count.
+     *
+     * @return how many vacancies changed
+     */
+    int listFilterRules();
+}

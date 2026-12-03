@@ -1,0 +1,5 @@
+# Tests download nothing: the towns of a country come from the saved files of src/test/resources/places/towns
+# (CH.zip); any other country fails as if GeoNames did not answer.
+jobs:
+  places:
+    towns: classpath:places/towns/{country}.zip

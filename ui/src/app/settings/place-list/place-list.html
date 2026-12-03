@@ -1,0 +1,192 @@
+<div class="plist">
+  @for (group of groups(); track group.country.id) {
+    @let country = group.country;
+    <div
+      class="prow country"
+      [class.is-current]="country.id === openId()"
+      [attr.data-place]="country.id"
+    >
+      <button
+        type="button"
+        class="open"
+        [attr.aria-expanded]="country.id === openId()"
+        (click)="toggle(country.id)"
+      >
+        {{ country.place.name }}
+      </button>
+      <span class="pkind">country</span>
+      @if (country.code) {
+        <code>{{ country.code }}</code>
+      }
+      @if (country.towns; as towns) {
+        <span class="cstate" [attr.data-towns]="country.id">
+          <app-status-icon [kind]="towns.icon" />
+          <span [title]="towns.title"
+            >{{ towns.text }}
+            @if (towns.action === 'Update') {
+              <button
+                type="button"
+                class="add"
+                [disabled]="busy()"
+                [attr.aria-label]="'Update the towns of ' + country.place.name"
+                (click)="updateTowns(country.id)"
+              >
+                Update
+              </button>
+            } @else if (towns.action === 'Retry') {
+              <button
+                type="button"
+                class="btn small"
+                [disabled]="busy()"
+                (click)="updateTowns(country.id)"
+              >
+                Retry
+              </button>
+            }
+          </span>
+        </span>
+      }
+    </div>
+    @if (country.id === openId()) {
+      <ng-container
+        [ngTemplateOutlet]="detail"
+        [ngTemplateOutletContext]="{ $implicit: country }"
+      />
+    }
+    @for (line of group.lines; track line.id) {
+      <div class="prow" [class.is-current]="line.id === openId()" [attr.data-place]="line.id">
+        <span
+          ><button
+            type="button"
+            class="open"
+            [attr.aria-expanded]="line.id === openId()"
+            (click)="toggle(line.id)"
+          >
+            {{ line.place.name }}
+          </button>
+          @if (line.looksLike) {
+            <span class="flag" [title]="line.looksLike">possible duplicate</span>
+          }
+        </span>
+        <span class="pkind">{{ line.what }}</span>
+        @if (line.code) {
+          <code>{{ line.code }}</code>
+        }
+      </div>
+      @if (line.id === openId()) {
+        <ng-container [ngTemplateOutlet]="detail" [ngTemplateOutletContext]="{ $implicit: line }" />
+      }
+    }
+  } @empty {
+    <p class="pnone">{{ emptyText() }}</p>
+  }
+</div>
+
+<ng-template #detail let-line>
+  <div class="pdetail">
+    <div class="aliases">
+      @if (renaming()) {
+        <div
+          class="edit bar rnbar"
+          role="group"
+          [attr.aria-label]="'Rename ' + line.place.name"
+          (keydown.escape)="renaming.set(false)"
+        >
+          <label class="fg rn"
+            ><span>Name</span
+            ><input
+              #nameField
+              class="f"
+              spellcheck="false"
+              [value]="name()"
+              (input)="name.set(nameField.value)"
+          /></label>
+          @if (line.code) {
+            <span class="meta rncode"
+              >Code <code>{{ line.code }}</code> is not edited</span
+            >
+          }
+          <span class="grow"></span>
+          <button
+            type="button"
+            class="btn small primary"
+            [disabled]="busy() || !name().trim() || name().trim() === line.place.name"
+            (click)="rename(line)"
+          >
+            Save
+          </button>
+          <button type="button" class="btn small" (click)="renaming.set(false)">Cancel</button>
+        </div>
+      } @else {
+        <div class="bar">
+          <b>{{ line.place.name }}</b>
+          <span class="meta"
+            >{{ line.place.kind }}{{ line.path ? ' in ' + line.path : '' }},
+            {{ line.created }}</span
+          >
+          <span class="grow"></span>
+          @if (line.place.kind !== 'country') {
+            <button
+              type="button"
+              class="btn small"
+              [disabled]="busy()"
+              (click)="startRenaming(line)"
+            >
+              Rename
+            </button>
+            <button type="button" class="btn small" [disabled]="busy()" (click)="move.emit()">
+              Move…
+            </button>
+            <button type="button" class="btn small" [disabled]="busy()" (click)="merge.emit()">
+              Merge into…
+            </button>
+          }
+          <button
+            type="button"
+            class="btn small danger"
+            [class.is-off]="line.holds"
+            [disabled]="busy()"
+            [attr.aria-disabled]="line.holds ? 'true' : null"
+            [title]="line.holds ? line.place.name + ' ' + line.holds : 'Delete this place'"
+            (click)="askToDelete(line)"
+          >
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+            </svg>
+            Delete
+          </button>
+        </div>
+        @if (whyNot() === line.id) {
+          <p class="whynot" role="status">{{ line.place.name }} {{ line.holds }}.</p>
+        }
+      }
+      @if (problem(); as message) {
+        <p class="notice-error" role="alert">{{ message }}</p>
+      }
+      @if (line.spellings.length > 0) {
+        <h4>Spellings</h4>
+        <ul>
+          @for (spelling of line.spellings; track spelling.key) {
+            <li>
+              <span class="what"
+                ><span class="raw">{{ spelling.raw }}</span>
+                @if (spelling.note) {
+                  <span class="meta">{{ spelling.note }}</span>
+                }
+              </span>
+              <span class="tools"
+                ><span class="meta when">{{ spelling.marked }}</span>
+                <app-icon-button
+                  icon="remove"
+                  [label]="'Remove spelling ' + spelling.raw"
+                  hint="Remove: its vacancies become unrecognised again"
+                  [disabled]="busy()"
+                  (click)="removeSpelling.emit(spelling)"
+              /></span>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+  </div>
+</ng-template>

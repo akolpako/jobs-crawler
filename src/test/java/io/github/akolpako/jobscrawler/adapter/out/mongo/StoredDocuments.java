@@ -1,0 +1,28 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import org.assertj.core.api.Assertions;
+import org.bson.Document;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.MongoOperations;
+
+/** Documents as Mongo stores them, read past the adapter's mapping. Import it into the test context. */
+final class StoredDocuments {
+
+    private final MongoOperations mongo;
+
+    StoredDocuments(MongoOperations mongo) {
+        this.mongo = mongo;
+    }
+
+    /** A string id that is a valid {@link ObjectId} is read as one. */
+    Document of(String collection, Object id) {
+        Object key = id instanceof String hex && ObjectId.isValid(hex) ? new ObjectId(hex) : id;
+        Document document = mongo.findById(key, Document.class, collection);
+        Assertions.assertThat(document).as("document %s in %s", id, collection).isNotNull();
+        return document;
+    }
+
+    StoredDocumentAssert assertThat(String collection, Object id) {
+        return StoredDocumentAssert.assertThat(of(collection, id)).as(collection);
+    }
+}

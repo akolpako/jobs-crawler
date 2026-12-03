@@ -1,0 +1,60 @@
+import { TestBed } from '@angular/core/testing';
+import { RuleText } from '../../api/criteria';
+import { RowCounts } from './row-counts';
+
+const LEAD: RuleText = { n: 1, text: 'Lead scope: Lead or Staff', weight: 2 };
+const STACK: RuleText = { n: 2, text: 'Stack', weight: 3 };
+const COMMUTE: RuleText = { n: 3, text: 'Commute: 3 office days', weight: -1 };
+
+describe('RowCounts', () => {
+  function render(
+    plus: RuleText[],
+    minus: RuleText[],
+    marks: string[],
+    redFlag: boolean,
+  ): HTMLElement {
+    const fixture = TestBed.createComponent(RowCounts);
+    fixture.componentRef.setInput('plus', plus);
+    fixture.componentRef.setInput('minus', minus);
+    fixture.componentRef.setInput('marks', marks);
+    fixture.componentRef.setInput('redFlag', redFlag);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function cells(element: HTMLElement) {
+    return [...element.querySelectorAll('.cell')].map((cell) => ({
+      text: cell.textContent?.trim(),
+      title: cell.getAttribute('title'),
+      none: cell.classList.contains('none'),
+    }));
+  }
+
+  it('shows pluses, minuses, marks and the red flag from top to bottom, the rules in the tooltips', () => {
+    const element = render([LEAD, STACK], [COMMUTE], ['Language', 'Office'], true);
+
+    expect(cells(element)).toEqual([
+      { text: '+2', title: 'Lead scope, Stack', none: false },
+      { text: '−1', title: 'Commute', none: false },
+      { text: '?2', title: 'Unclear: Language, Office', none: false },
+      { text: '', title: 'Company red flag', none: false },
+    ]);
+    expect(element.querySelector('.sr-only')?.textContent).toBe(
+      '2 pluses, 1 minus, 2 marks (Language, Office), company red flag',
+    );
+  });
+
+  it('greys out zeros and a company without a red flag', () => {
+    const element = render([], [], [], false);
+
+    expect(cells(element)).toEqual([
+      { text: '+0', title: 'No pluses', none: true },
+      { text: '−0', title: 'No minuses', none: true },
+      { text: '?0', title: 'Nothing unclear', none: true },
+      { text: '', title: 'No red flag', none: true },
+    ]);
+    expect(element.querySelector('.sr-only')?.textContent).toBe(
+      '0 pluses, 0 minuses, 0 marks, no red flag',
+    );
+  });
+});

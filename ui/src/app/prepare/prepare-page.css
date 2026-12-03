@@ -1,0 +1,16 @@
+.message {
+  margin-top: 12px;
+}
+.list-empty {
+  margin-top: 16px;
+}
+.pane-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--faint);
+}
+.screen-head code {
+  white-space: nowrap;
+}

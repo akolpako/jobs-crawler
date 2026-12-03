@@ -1,0 +1,10 @@
+- list "Green":
+  - listitem:
+    - img /Score \d+ of \d+, green/: /\d+/
+    - text: /Staff Software Engineer, Payments Settlement and Instant Pay Helvetic Payments AG, Bern · \d+ Nov 4 pluses, 0 minuses, 0 marks, no red flag/
+  - listitem:
+    - img /Score \d+ of \d+, green/: /\d+/
+    - text: /Lead Java Engineer Mittelland Mobility AG, Bern · \d+ Nov 3 pluses, 0 minuses, 0 marks, no red flag/
+  - listitem:
+    - img /Score \d+ of \d+, green/: /\d+/
+    - text: /Senior Backend Engineer \(Java\) Aare Data AG, Bern · \d+ Nov 3 pluses, 0 minuses, 0 marks, no red flag/

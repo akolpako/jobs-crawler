@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evaluate mockup</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  /* The score and the minus quotes, as the UI draws them. */
+  .band { display: inline-block; min-width: 34px; padding: 0 8px; border-radius: var(--r-m); font-size: var(--t-meta); font-weight: 500; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .band.green { background: var(--plus-soft); color: var(--plus); }
+  .band.yellow { background: var(--yellow-soft); color: var(--yellow); }
+  .band.red { background: var(--red-soft); color: var(--red); }
+  .band.watch { background: var(--panel-2); color: var(--muted); }
+  .right .line { display: inline-flex; gap: 6px; align-items: center; }
+  .chip.m.q { border: 0; cursor: pointer; font: inherit; font-size: var(--t-meta); font-weight: 500; text-decoration: underline 1px var(--red-line); text-underline-offset: 3px; }
+  mark.mq { background: var(--red-soft); box-shadow: none; text-decoration: underline 2px var(--red-line); text-underline-offset: 3px; }
+  .chips.inkv { margin-top: 0; }
+  .breakdown { margin: 0 0 10px; color: var(--muted); font-size: var(--t-body); }
+  .breakdown .band { margin-right: 8px; }
+  .text.start { color: var(--muted); }
+  .listcol .toolbar { margin-top: 14px; }
+  .listcol .search { flex: 1; min-width: 160px; }
+  .sheet .keys { display: none; }
+  @media (min-width: 1180px) and (hover: hover) { .sheet .keys { display: flex; } }
+  /* Phone and narrow window: two levels instead of ten tabs. The view on top, then its criterion or band. */
+  .evnav { display: none; }
+  @media (max-width: 899px) {
+    .side #nav { display: none; }
+    .evnav { display: grid; gap: 8px; }
+    .evnav .views { display: flex; width: min(100%, 460px); overflow: visible; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel-2); }
+    .evnav .views button { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); font: inherit; font-size: var(--t-body); white-space: nowrap; cursor: pointer; }
+    .evnav .views button[aria-selected="true"] { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .evnav .views .n, .evnav .subs .n { color: var(--faint); font-size: var(--t-meta); font-variant-numeric: tabular-nums; }
+    .evnav .subs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .evnav .subs:empty { display: none; }
+    .evnav .subs button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--text); font: inherit; font-size: var(--t-body); white-space: nowrap; cursor: pointer; }
+    .evnav .subs button[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-strong); font-weight: 500; }
+    .evnav .subs button[aria-pressed="true"] .n { color: var(--accent-strong); }
+    .evnav .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .evnav .dot.green { background: var(--plus); } .evnav .dot.yellow { background: var(--yellow-fill); } .evnav .dot.red { background: var(--red); } .evnav .dot.watch { background: var(--faint); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main" id="rail"></nav>
+  <div class="work">
+    <header class="topbar"><ol class="strip" id="strip"></ol></header>
+    <aside class="side">
+      <h1>Evaluate</h1>
+      <div id="nav"></div>
+      <div class="evnav" id="evnav"></div>
+      <div class="grow"></div>
+      <section class="card collect" aria-label="How it starts">
+        <div class="top"><h2>Started from the chat</h2></div>
+        <p class="hint" style="margin:8px 0 0">Run <code class="mono">/jobs evaluate</code> in Claude Code.</p>
+      </section>
+    </aside>
+    <div class="main"><div class="sheet" id="sheet"></div></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script>
+  App.shell('evaluate');
+  const sheet = document.getElementById('sheet');
+
+  // Every view is the same sheet: a list of 430px on the left with one current row, the reading pane on the right.
+  // The view, its key and the current row are in the query (?view=rated&key=green&id=…); here only the hash.
+  // j / k move the current row in all four views.
+  const KEYS = '<div class="keys" aria-hidden="true"><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>o</kbd> open</span></div>';
+
+  function sheetView({ title, rule, toolbar = '', list, pane, label }) {
+    sheet.className = 'sheet';
+    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>${title}</h2><p class="rule">${rule}</p></div></div>
+        ${toolbar}<div class="panel">${list}</div></div><aside class="pane" id="pane" aria-label="${label}"></aside>${KEYS}`;
+    const rows = [...sheet.querySelectorAll('.row')];
+    const pick = (i) => {
+      rows.forEach((li, n) => li.classList.toggle('is-current', n === i));
+      document.getElementById('pane').innerHTML = pane(i);
+      current = i;
+    };
+    let current = 0;
+    sheet.querySelector('.listcol').addEventListener('click', (e) => { const li = e.target.closest('.row'); if (li) pick(rows.indexOf(li)); });
+    sheet.onkey = (step) => pick(Math.max(0, Math.min(rows.length - 1, current + step)));
+    if (rows.length) pick(0);
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('input') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'j') sheet.onkey?.(1);
+    if (e.key === 'k') sheet.onkey?.(-1);
+  });
+
+  const row = (r, right) => `<li class="row" tabindex="-1"><div class="head">${App.avatar(r.company)}
+      <span class="title"><span class="role">${r.role}</span><span class="where">${r.company}, ${r.city}</span></span>
+      <span class="right">${right}</span></div></li>`;
+  const list = (rows, right, foot) => `<div class="table"><ol>${rows.map((r) => row(r, right(r))).join('')}</ol></div><div class="dt-foot"><span>${foot}</span></div>`;
+  const head = (r) => `<div class="pane-head">${App.avatar(r.company)}<div><h3>${r.role}</h3><p>${r.company}, ${r.city}</p></div></div>`;
+  const TEXT = (r, inner) => `<div class="text"><p>${r.company} is looking for a ${r.role} in ${r.city}.</p>
+      <p><b>What you bring</b></p><ul><li>Several years of backend development on the JVM</li>${inner}<li>Experience with Spring Boot and relational databases</li></ul>
+      <p><b>What we offer</b></p><ul><li>Permanent contract, 80–100%</li><li>Five weeks of holiday</li></ul></div>`;
+
+  // Marks of the criteria as "? <rule>" badges with the rule's `unclear` text (or that `other` is the agent's words) on hover and focus.
+  const markChips = (marks) => marks.map(([t, k, tip]) => `<span class="chip ${k === 'system' ? 'note' : 'mk'}" tabindex="0" data-tip="${tip}"><span class="sr-only">${k === 'system' ? 'Note: ' : 'Unclear: '}</span>${t}</span>`).join('');
+  // ---------- Filtered out ----------
+  const FILTERED = [
+    { role: 'Senior Java Entwickler (m/w/d)', company: 'Thunersee Versicherung AG', city: 'Thun', date: '14 Nov', criterion: 'Language', key: 'language',
+      quote: 'Verhandlungssichere Deutschkenntnisse in Wort und Schrift sind zwingend erforderlich.', source: 'jobs.ch', version: 3 ,
+      marks: [['Office', 'flag', 'The office mode is not stated'], ['Client name not given', 'flag', "The agent's own words: no hard rule fit"]] },
+    { role: 'Java Developer', company: 'Kessler Consulting Partners', city: 'Zurich', date: '14 Nov', criterion: 'Level', key: 'level',
+      quote: 'You have 1–3 years of professional experience in software development.', source: 'jobs.ch', version: 3 },
+    { role: 'Senior Backend Engineer', company: 'Morgenhorn Trading AG', city: 'Geneva', date: '13 Nov', criterion: 'Office', key: 'office',
+      quote: 'This role is based in our Geneva office five days a week.', source: 'LinkedIn', version: 3 },
+    { role: 'Lead Engineer Core Banking', company: 'Lindwurm Privatbank AG', city: 'Zurich', date: '13 Nov', criterion: 'Contract', key: 'contract',
+      quote: 'Temporary assignment for 6 months via our staffing partner.', source: 'jobs.ch', version: 3 },
+    { role: 'Software Engineer Java', company: 'Aareblick Health AG', city: 'Bern', date: '12 Nov', criterion: 'Language', key: 'language',
+      quote: 'Sie sprechen fliessend Deutsch und Französisch.', source: 'jobs.ch', version: 2 },
+  ];
+  function filteredView(key) {
+    const rows = key ? FILTERED.filter((r) => r.key === key) : FILTERED;
+    sheetView({
+      title: key ? CRITERIA.find(([id]) => id === key)[1] : 'Filtered out',
+      rule: 'Taken out by a hard rule.',
+      label: 'Selected vacancy',
+      list: list(rows, (r) => `${App.pill(r.criterion, 'warn')}<span class="date">${r.date}</span>`, `${rows.length} of ${key ? rows.length : 31}, newest first`),
+      pane: (i) => {
+        const r = rows[i];
+        return `${head(r)}
+          <div class="actions"><button class="btn primary" type="button">Return to the queue</button><button class="btn" type="button">Open <kbd>o</kbd></button></div>
+          <section><h4>Why it was filtered out</h4><blockquote class="quote">${r.quote}<cite>Quote found in the vacancy text</cite></blockquote></section>
+          <section>${App.kv([['Criterion', r.criterion], ...(r.marks ? [['Marks', '<div class="chips inkv">' + markChips(r.marks) + '</div>']] : []), ['Evaluated', r.date + ', 06:12'], ['Criteria', 'version ' + r.version + (r.version < 3 ? ', older than the current one' : '')], ['Source', `<a href="#">${r.source}</a>`]])}</section>
+          <section><h4>Vacancy text</h4>${TEXT(r, `<li><mark>${r.quote}</mark></li>`)}</section>`;
+      },
+    });
+  }
+
+  // ---------- Rated ----------
+  const BANDS = { green: ['Green', 'Score 80 to 100'], yellow: ['Yellow', 'Score 50 to 79'], red: ['Red', 'Score 0 to 49'], watch: ['Watch list', 'Companies and vacancies on hold'] };
+  const RATED = [
+    { role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', city: 'Zurich', band: 'green', score: 92, at: '14 Nov', now: ['New', 'violet'],
+      plus: [['Role scope', 3], ['Stack', 3], ['Domain', 2], ['Product company', 1]], minus: [], marks: [], raw: 9,
+      summary: 'Leads six engineers on the card acquiring backend; owns the architecture of the settlement services.' },
+    { role: 'Staff Engineer, Ticketing Backend', company: 'Rotsee Mobility AG', city: 'Bern', band: 'green', score: 84, at: '13 Nov', now: ['Shortlisted', 'ok'],
+      plus: [['Role scope', 3], ['Stack', 3], ['Domain', 2]], minus: [], marks: [], raw: 8,
+      summary: 'Technical owner of fare calculation and ticket validation for regional transport.' },
+    { role: 'Senior Software Engineer (Java)', company: 'Brunnmatt Systems AG', city: 'Bern', band: 'yellow', score: 66, at: '12 Nov', now: ['New', 'violet'],
+      plus: [['Role scope', 3], ['Stack', 3]], minus: [['Company red flag', -3, '']], marks: [], raw: 3,
+      redflag: { fact: 'Cut 60 engineering jobs after losing a public tender.', src: 'bern-news.example', date: 'March 2026' },
+      summary: 'Backend for cantonal tax filing. Team of five, owns the integration with federal registers.' },
+    { role: 'Senior Java Engineer, Client Data', company: 'Ferrovia Assurances SA', city: 'Lausanne', band: 'yellow', score: 58, at: '11 Nov', now: ['New', 'violet'],
+      plus: [['Stack', 3], ['Domain', 2]], minus: [['Commute', -2, 'three days a week in our Lausanne office']], marks: [['Language', 'flag', 'The text is in German or French and states no language requirement'], ['Mission may mean contracting', 'flag', "The agent's own words: no hard rule fit"]], raw: 3,
+      summary: 'Customer master data platform of an insurer. Senior IC role without architecture in the description.' },
+    { role: 'Lead Java Developer', company: 'Kessler Consulting Partners', city: 'Zurich', band: 'red', score: 21, at: '7 Nov', now: ['Rejected: consulting', ''],
+      plus: [['Role scope', 3]], minus: [['Consulting', -4, 'placed at one of our banking clients'], ['Commute', -2, 'on site in Zurich three days a week']], marks: [['Filter quote not found', 'system', 'Set by the server: the quote of the filter was not found in the text, so the vacancy passed']], raw: -3,
+      summary: 'Placed at a bank client for 12 months, extension likely.' },
+  ];
+  const signed = (n) => n > 0 ? `+${n}` : `−${-n}`;
+  function ratedView(band) {
+    const rows = band ? RATED.filter((r) => r.band === band) : RATED;
+    const still = rows.filter((r) => r.now[0] === 'New').length;
+    sheetView({
+      title: band ? BANDS[band][0] : 'Rated',
+      rule: band ? BANDS[band][1] + '. Highest score first.' : 'Passed the filters. Highest score first.',
+      label: 'Selected vacancy',
+      toolbar: `<div class="toolbar">${App.seg([['All', rows.length], ['Still new', still], ['Decided', rows.length - still]], 0)}${App.search('Search role or company')}</div>`,
+      list: list(rows, (r) => `<span class="line"><span class="band ${r.band}" title="${r.plus.concat(r.minus).map(([n, w]) => signed(w) + ' ' + n).join(', ')} = ${r.raw}, ${r.score}/100">${r.score}</span>${App.pill(...r.now)}</span><span class="date">${r.at}</span>`,
+        `${rows.length} of ${band ? rows.length : 14}, ${band ? 'highest score first' : 'newest first'}`),
+      pane: (i) => {
+        const r = rows[i];
+        const quoted = r.minus.filter((m) => m[2]);
+        const chips = r.plus.map(([n]) => `<span class="chip p">${n}</span>`).join('')
+          + r.minus.map(([n, , q]) => q ? `<button type="button" class="chip m q" title="Show in the text">${n}</button>` : `<span class="chip m">${n}</span>`).join('');
+        const marks = r.marks.length ? '<div class="chips">' + markChips(r.marks) + '</div>' : '';
+        const red = r.redflag ? `<div class="redflag" role="note"><span class="ico"></span><div><b>Red flag.</b> ${r.redflag.fact}<br><span class="src"><a href="#">${r.redflag.src}</a>, ${r.redflag.date}</span></div></div>` : '';
+        return `${head(r)}
+          <div class="actions"><button class="btn" type="button">Open <kbd>o</kbd></button></div>
+          <section><h4>Why ${BANDS[r.band][0]}<small>${BANDS[r.band][1]}</small></h4>
+            <p class="breakdown"><span class="band ${r.band}">${r.score}</span>${r.plus.concat(r.minus).map(([n, w]) => signed(w) + ' ' + n).join(', ')} = ${r.raw}</p>
+            <div class="chips">${chips}</div>${marks}${red}</section>
+          <section><h4>Summary<small>by the agent</small></h4><p>${r.summary}</p></section>
+          <section>${App.kv([['Now', App.pill(...r.now)], ['Rated', r.at + ', 18:34'], ['Criteria', 'version 3'], ['Source', '<a href="#">jobs.ch</a>']])}</section>
+          <section><h4>Vacancy text</h4>${TEXT(r, quoted.map(([n, , q]) => `<li>We expect <mark class="mq" tabindex="0" title="${n}">${q}</mark></li>`).join(''))}</section>`;
+      },
+    });
+  }
+
+  // ---------- Waiting ----------
+  const WAITING = [
+    { role: 'Java Engineer', company: 'Sihltal Logistics AG', city: 'Zurich', source: 'LinkedIn', step: 'Filter', date: '19 Nov', lease: '' },
+    { role: 'Senior Developer Java / Spring', company: 'Emmental Energie AG', city: 'Burgdorf', source: 'LinkedIn', step: 'Filter', date: '19 Nov', lease: 'In a batch until 06:42' },
+    { role: 'Principal Engineer Payments', company: 'Halden Pay AG', city: 'Zurich', source: 'jobs.ch', step: 'Rating', date: '18 Nov', lease: '' },
+    { role: 'Senior Engineer Fare Engine', company: 'Rotsee Mobility AG', city: 'Bern', source: 'jobs.ch', step: 'Rating', date: '18 Nov', lease: 'A batch ran out at 18:31; free again' },
+    { role: 'Backend Engineer Kotlin', company: 'Nordhang Software GmbH', city: 'Basel', source: 'swissdevjobs', step: 'Filter', date: '18 Nov', lease: '' },
+  ];
+  function waitingView() {
+    sheetView({
+      title: 'Waiting for the agent',
+      rule: 'With text, not evaluated yet.',
+      label: 'Selected vacancy',
+      toolbar: `<div class="toolbar">${App.seg([['All', 9], ['Filter', 6], ['Rating', 3]], 0)}</div>`,
+      list: list(WAITING, (r) => `${App.pill(r.step, r.step === 'Rating' ? 'violet' : '')}<span class="date">${r.date}</span>`, '5 of 9, newest first'),
+      pane: (i) => {
+        const r = WAITING[i];
+        return `${head(r)}
+          <div class="actions"><button class="btn" type="button">Open <kbd>o</kbd></button></div>
+          <section>${App.kv([['Status', r.step === 'Rating' ? 'Passed the filters' : 'Text downloaded'], ['Waits for', App.pill(r.step, r.step === 'Rating' ? 'violet' : '')], ['Batch', r.lease || 'Not taken'], ['Posted', r.date], ['Source', `<a href="#">${r.source}</a>`]])}</section>
+          <section><h4>Beginning of the text</h4><div class="text start"><p>${r.company} is looking for a ${r.role} in ${r.city}. You build and run the backend services of our platform together with a small product team, from design to operation…</p></div></section>`;
+      },
+    });
+  }
+
+  // ---------- Runs ----------
+  const ERUNS = [
+    { day: 'Yesterday', st: 'ok', at: '18:34', stage: 'Rating', taken: 8, done: 8, took: '11 min', marks: [], errors: [] },
+    { day: 'Yesterday', st: 'ok', at: '18:32', stage: 'Filter', taken: 12, done: 12, took: '2 min', marks: [], errors: [] },
+    { day: 'Yesterday', st: 'warn', at: '06:10', stage: 'Rating', taken: 9, done: 6, took: '34 min', marks: [], errors: ['A batch of 3 was not returned in 30 minutes; its vacancies went back to the queue.'] },
+    { day: 'Yesterday', st: 'ok', at: '06:07', stage: 'Filter', taken: 23, done: 23, took: '3 min', marks: [], errors: [] },
+    { day: 'Friday 13 November', st: 'ok', at: '19:02', stage: 'Rating', taken: 5, done: 5, took: '8 min', marks: [], errors: [] },
+    { day: 'Friday 13 November', st: 'ok', at: '19:00', stage: 'Filter', taken: 10, done: 10, took: '2 min', marks: [], errors: [] },
+  ];
+  function runsView() {
+    let day = '';
+    const html = ERUNS.map((r) => {
+      const open = r.day !== day ? `${day ? '</ol></div>' : ''}<p class="daylabel">${r.day}</p><div class="table"><ol>` : '';
+      day = r.day;
+      return open + `<li class="row" tabindex="-1"><div class="runrow">${App.st(r.st)}<span><b>${r.at}, ${r.stage}</b><span class="sub">${r.done} of ${r.taken} returned</span></span><span class="date">${r.took}</span></div></li>`;
+    }).join('') + '</ol></div>';
+    sheetView({
+      title: 'Runs',
+      rule: 'One run per step of the agent.',
+      label: 'Selected run',
+      list: html,
+      pane: (i) => {
+        const r = ERUNS[i];
+        const tone = { ok: 'ok', warn: 'warn', fail: 'red' }[r.st];
+        const word = { ok: 'Succeeded', warn: 'Finished with a problem', fail: 'Failed' }[r.st];
+        return `<div class="screen-head"><div><h2>${r.day} ${r.at}</h2><p>${r.stage} step, started by the agent.</p></div>${App.pill(word, tone)}</div>
+          <section>${App.kv([['Step', App.pill(r.stage, r.stage === 'Rating' ? 'violet' : '')], ['Duration', r.took], ['Taken', r.taken], ['Returned', r.done], ['Not returned', r.taken - r.done]])}</section>
+          ${r.errors.length ? `<section><h4>Errors</h4>${r.errors.map((e) => `<div class="redflag" role="note" style="grid-template-columns:1fr">${e}</div>`).join('')}</section>` : ''}`;
+      },
+    });
+  }
+
+  // The filter criteria come from the database; ?state=many shows a longer list of them.
+  const MANY = new URLSearchParams(location.search).get('state') === 'many';
+  const CRITERIA = [['language', 'Language', 12], ['level', 'Level', 9], ['office', 'Office', 6], ['contract', 'Contract', 4],
+    ...(MANY ? [['salary', 'Salary', 3], ['sector', 'Sector', 2], ['travel', 'Travel', 1], ['permit', 'Work permit', 0]] : [])];
+  // Under 900px: the four views as one segmented row, the criteria or bands of the open view as chips under it.
+  const VIEWS = [
+    { id: 'filtered', name: 'Filtered', n: 31, subs: CRITERIA.map(([id, name, n]) => ({ id, name, n })) },
+    { id: 'rated', name: 'Rated', n: 14, subs: ['green', 'yellow', 'red', 'watch'].map((id) => ({ id, name: id === 'watch' ? 'Watch list' : id[0].toUpperCase() + id.slice(1), dot: id })) },
+    { id: 'waiting', name: 'Waiting', n: 9, subs: [] },
+    { id: 'runs', name: 'Runs', subs: [] },
+  ];
+  const evnav = document.getElementById('evnav');
+  let pick = () => {};
+  function phoneNav(id) {
+    const view = VIEWS.find((v) => v.id === id || v.subs.some((x) => x.id === id));
+    const n = (x) => x.n === undefined ? '' : `<span class="n">${x.n}</span>`;
+    evnav.innerHTML = `<div class="views" role="tablist" aria-label="View">${VIEWS.map((v) => `<button type="button" role="tab" aria-selected="${v === view}" data-go="${v.id}">${v.name}${n(v)}</button>`).join('')}</div>
+      <div class="subs" role="group" aria-label="${view.id === 'rated' ? 'Band' : 'Criterion'}">${view.subs.length ? `<button type="button" aria-pressed="${id === view.id}" data-go="${view.id}">All${n(view)}</button>` : ''}${view.subs.map((x) => `<button type="button" aria-pressed="${x.id === id}" data-go="${x.id}">${x.dot ? `<span class="dot ${x.dot}"></span>` : ''}${x.name}${n(x)}</button>`).join('')}</div>`;
+  }
+  evnav.addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) pick(b.dataset.go); });
+
+  pick = App.sideNav(document.getElementById('nav'), [
+    { id: 'filtered', name: 'Filtered out', n: 31 },
+    { id: 'language', name: 'Language', n: 12, sub: true },
+    { id: 'level', name: 'Level', n: 9, sub: true },
+    { id: 'office', name: 'Office', n: 6, sub: true },
+    { id: 'contract', name: 'Contract', n: 4, sub: true },
+    ...CRITERIA.slice(4).map(([id, name, n]) => ({ id, name, n, sub: true })),
+    { id: 'rated', name: 'Rated', n: 14 },
+    { id: 'green', name: 'Green', sub: true },
+    { id: 'yellow', name: 'Yellow', sub: true },
+    { id: 'red', name: 'Red', sub: true },
+    { id: 'watch', name: 'Watch list', sub: true },
+    { id: 'waiting', name: 'Waiting for the agent', n: 9 },
+    { label: 'History' },
+    { id: 'runs', name: 'Runs' },
+  ], (it) => {
+    phoneNav(it.id);
+    if (it.id === 'filtered') filteredView();
+    else if (CRITERIA.some(([id]) => id === it.id)) filteredView(it.id);
+    else if (it.id === 'rated') ratedView();
+    else if (['green', 'yellow', 'red', 'watch'].includes(it.id)) ratedView(RATED.some((r) => r.band === it.id) ? it.id : undefined);
+    else if (it.id === 'waiting') waitingView();
+    else runsView();
+  });
+</script>
+</body>
+</html>

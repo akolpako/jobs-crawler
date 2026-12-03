@@ -1,0 +1,35 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.domain.config.Settings;
+import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class MongoSettingsRepository implements SettingsRepository {
+
+    private final MongoOperations mongo;
+
+    MongoSettingsRepository(MongoOperations mongo) {
+        this.mongo = mongo;
+    }
+
+    @Override
+    public Optional<Settings> find() {
+        return Optional.ofNullable(mongo.findById(SettingsDocument.ID, SettingsDocument.class))
+                .map(SettingsDocument::toDomain);
+    }
+
+    @Override
+    public Settings save(Settings settings) {
+        try {
+            return Versioned.replace(mongo, SettingsDocument.from(settings), "Settings")
+                    .toDomain();
+        } catch (DuplicateKeyException e) {
+            throw new ConcurrentUpdateException("Settings are stored already", e);
+        }
+    }
+}

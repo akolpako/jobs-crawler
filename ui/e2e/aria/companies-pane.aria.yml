@@ -1,0 +1,54 @@
+- heading "Helvetic Payments AG" [level=3]
+- paragraph: "Interviews: practical"
+- heading /Brief checked \d+ Jul \d+, older than three months/ [level=4]
+- paragraph: /Card and instant payment processor owned by Swiss banks, about \d+ people\./
+- list:
+  - listitem: /Runs the clearing of instant payments for \d+ banks/
+  - listitem: Engineering in Bern and Zürich, English as the working language
+  - listitem: "Interviews: a call, a take-home task and a day on site"
+- term: Reviews
+- definition: /4\.1 of 5, \d+ reviews on kununu/
+- term: Interviews
+- definition: practical
+- region "Vacancies of the company":
+  - heading "Vacancies 2" [level=4]
+  - region "Vacancies of the company, newest first":
+    - table "Vacancies of the company, newest first":
+      - caption: Vacancies of the company, newest first
+      - rowgroup:
+        - row "Vacancy Status Posted":
+          - columnheader "Vacancy"
+          - columnheader "Status"
+          - columnheader "Posted"
+      - rowgroup:
+        - row /Staff Software Engineer, Payments Settlement Merged \d+ Nov/:
+          - cell "Staff Software Engineer, Payments Settlement":
+            - link "Staff Software Engineer, Payments Settlement":
+              - /url: /vacancy/:id
+          - cell "Merged"
+          - cell /\d+ Nov/
+        - row /Staff Software Engineer, Payments Settlement and Instant Pay New \d+ Nov/:
+          - cell "Staff Software Engineer, Payments Settlement and Instant Pay":
+            - link "Staff Software Engineer, Payments Settlement and Instant Pay":
+              - /url: /vacancy/:id
+          - cell "New"
+          - cell /\d+ Nov/
+- form "Your marks of the company":
+  - heading "Name and aliases" [level=4]
+  - text: Name
+  - textbox "Name": Helvetic Payments AG
+  - text: Aliases, one per line
+  - textbox "Aliases, one per line"
+  - heading "Marks" [level=4]
+  - 'checkbox "Blocked: its vacancies are filtered out"'
+  - text: "Blocked: its vacancies are filtered out"
+  - 'checkbox "Watch: its vacancies rated from now on go to the watch list"'
+  - text: "Watch: its vacancies rated from now on go to the watch list"
+  - 'checkbox "Target: a company you want to work for"'
+  - text: "Target: a company you want to work for"
+  - button "Save"
+- region "Merge":
+  - heading "Mergeanother record of the same company moves here and is removed" [level=4]
+  - text: Find the other record by name or alias
+  - searchbox "Find the other record by name or alias"
+  - button "Merge into Helvetic Payments AG" [disabled]

@@ -1,0 +1,66 @@
+/* A form of the pane: a wide pane does not stretch short values; the note takes the line. */
+.pane-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: var(--r-m);
+  background: var(--panel-2);
+}
+h4 {
+  margin: 0;
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+.row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) 180px;
+  gap: 12px;
+}
+@media (max-width: 599px) {
+  .row2 {
+    grid-template-columns: 1fr;
+  }
+}
+.field-group {
+  display: grid;
+  gap: 4px;
+}
+.field {
+  width: 100%;
+  min-width: 0;
+}
+input.field {
+  max-width: 420px;
+}
+input.field[type='date'] {
+  max-width: 180px;
+}
+textarea.field {
+  min-height: 72px;
+  resize: vertical;
+  line-height: 1.45;
+}
+.count {
+  float: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.hint {
+  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
+.foot .btn:first-of-type {
+  margin-left: auto;
+}
+.notice-error {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

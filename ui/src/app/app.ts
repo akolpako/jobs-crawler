@@ -1,0 +1,65 @@
+import { Component, computed, inject } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { CompanyLogos } from './api/company-logos';
+import { PipelineStore } from './pipeline/pipeline-store';
+import { STAGE_KEYS } from './pipeline/stage-views';
+import { injectPath } from './routing/current-url';
+import { Confirm } from './shared/confirm/confirm';
+import { Confirmation } from './shared/confirm/confirmation';
+import { Pipeline } from './shell/pipeline/pipeline';
+import { Rail, RailItem } from './shell/rail/rail';
+
+/** The shell: the rail, the strip of stages on every screen but Digest, the screen and the open question. */
+@Component({
+  imports: [RouterOutlet, Rail, Pipeline, Confirm],
+  selector: 'app-root',
+  templateUrl: './app.html',
+})
+export class App {
+  protected readonly pipeline = inject(PipelineStore);
+  protected readonly confirmation = inject(Confirmation);
+  private readonly path = injectPath();
+
+  constructor() {
+    inject(CompanyLogos).load();
+  }
+
+  /** Settings carries what waits for the user there: the places to mark or merge and the proposals to answer. */
+  protected readonly menu = computed<readonly RailItem[]>(() => {
+    const places = this.pipeline.placesWaiting();
+    const proposals = this.pipeline.proposalsWaiting();
+    return [
+      { id: 'digest', label: 'Digest', link: '/digest', icon: 'digest' },
+      { id: 'companies', label: 'Companies', link: '/companies', icon: 'companies' },
+      {
+        id: 'settings',
+        label: 'Settings',
+        link: '/settings',
+        icon: 'settings',
+        bottom: true,
+        count: places + proposals,
+        countWords: waitingWords(places, proposals),
+      },
+    ];
+  });
+
+  private readonly screen = computed(() => this.path()[0] ?? '');
+  protected readonly stage = computed(() =>
+    (STAGE_KEYS as string[]).includes(this.screen()) ? this.screen() : null,
+  );
+  protected readonly railItem = computed(() =>
+    this.menu().some((item) => item.id === this.screen()) ? this.screen() : null,
+  );
+  /** Digest shows the same flow large and has no strip. */
+  protected readonly strip = computed(() => this.screen() !== 'digest');
+}
+
+/** "6 wait for you: 4 places, 2 proposals": only the parts that wait. */
+export function waitingWords(places: number, proposals: number): string {
+  const total = places + proposals;
+  const parts = [
+    ...(places > 0 ? [`${places} ${places === 1 ? 'place' : 'places'}`] : []),
+    ...(proposals > 0 ? [`${proposals} ${proposals === 1 ? 'proposal' : 'proposals'}`] : []),
+  ];
+  return `${total} ${total === 1 ? 'waits' : 'wait'} for you: ${parts.join(', ')}`;
+}

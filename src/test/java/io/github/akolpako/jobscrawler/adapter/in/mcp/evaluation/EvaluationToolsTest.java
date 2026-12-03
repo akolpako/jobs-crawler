@@ -1,0 +1,668 @@
+package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpSliceTest;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingTask;
+import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.evaluation.Band;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
+import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
+import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
+import io.github.akolpako.jobscrawler.domain.evaluation.Score;
+import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import tools.jackson.databind.JsonNode;
+
+@McpSliceTest
+class EvaluationToolsTest {
+
+    private static final CriteriaVersion CRITERIA = new CriteriaVersion(
+            3, Instant.parse("2026-11-10T08:00:00Z"), CriteriaFixture.create().build());
+    private static final Instant LEASED_UNTIL = McpSliceTest.NOW.plusSeconds(1800);
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @Autowired
+    private EvaluateUseCase evaluate;
+
+    @Autowired
+    private ManageCriteriaUseCase criteria;
+
+    private static final RuleBreach EMPLOYMENT = FilterResultFixture.rule("employment", "Contract for 6 months");
+    private static final RuleBreach LANGUAGE = FilterResultFixture.rule("language", "German C1");
+
+    private McpCalls mcp;
+
+    @BeforeEach
+    void setUp() {
+        mcp = new McpCalls(mvc);
+    }
+
+    @Test
+    void nextBatch_filterStage_returnsTextsAndHardRules() {
+        Batch batch = new Batch(
+                "b1",
+                EvaluationStage.FILTER,
+                LEASED_UNTIL,
+                CRITERIA,
+                List.of(VacancyFixture.create().fetched().build()),
+                List.of(),
+                SpellingBatch.NONE);
+        given(evaluate.nextBatch(EvaluationStage.FILTER, 5, null)).willReturn(Optional.of(batch));
+
+        ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5)))
+                .containsJson("""
+                {"batchId": "b1", "stage": "filter", "leasedUntil": "2026-11-15T09:30:00Z",
+                 "criteria": {"version": 3,
+                              "hardRules": [{"key": "role", "label": "Role"}, {"key": "level"},
+                                            {"key": "language", "fail": "German or French B2+ required",
+                                             "unclear": "German or French text, no language requirement"},
+                                            {"key": "office", "unclear": "Office days not stated"},
+                                            {"key": "client"}],
+                              "notes": ""},
+                 "vacancies": [{"id": "v1", "company": "Example AG", "companyId": "company-1",
+                                "role": "Senior Software Engineer", "city": "Bern", "postedAt": "2026-11-13",
+                                "marks": [], "text": "%s"}],
+                 "companies": []}""".formatted(VacancyFixture.TEXT));
+        assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5))
+                        .json()
+                        .get("criteria")
+                        .has("plus"))
+                .isFalse();
+    }
+
+    @Test
+    void nextBatch_noSize_asksForTen() {
+        given(evaluate.nextBatch(any(), eq(EvaluationTools.DEFAULT_BATCH), isNull()))
+                .willReturn(Optional.empty());
+
+        mcp.call("evaluation_next_batch", Map.of("stage", "rating"));
+
+        verify(evaluate).nextBatch(EvaluationStage.RATING, EvaluationTools.DEFAULT_BATCH, null);
+    }
+
+    @Test
+    void nextBatch_model_passesItOn() {
+        given(evaluate.nextBatch(EvaluationStage.FILTER, 10, "claude-haiku-5-5"))
+                .willReturn(Optional.empty());
+
+        mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 10, "model", "claude-haiku-5-5"));
+
+        verify(evaluate).nextBatch(EvaluationStage.FILTER, 10, "claude-haiku-5-5");
+    }
+
+    @Test
+    void nextBatch_ratingStage_returnsWeightedRulesScoringAndCompanies() {
+        Company company = CompanyFixture.create()
+                .withBrief(new Company.Briefs(new Company.Brief("## Summary", LocalDate.of(2026, 7, 1)), null))
+                .build();
+        Batch batch = new Batch(
+                "b2",
+                EvaluationStage.RATING,
+                LEASED_UNTIL,
+                CRITERIA,
+                List.of(VacancyFixture.create()
+                        .passed(3)
+                        .withMarks(Mark.of("office"), Mark.other("Start date unclear"))
+                        .build()),
+                List.of(company),
+                SpellingBatch.NONE);
+        given(evaluate.nextBatch(EvaluationStage.RATING, 10, null)).willReturn(Optional.of(batch));
+
+        McpCalls.ToolCall call = mcp.call("evaluation_next_batch", Map.of("stage", "rating"));
+
+        JsonNode criteria = call.json().get("criteria");
+        assertThat(criteria.get("plus")).hasSize(5);
+        assertThat(criteria.get("plus").get(0).toString())
+                .isEqualTo("{\"n\":1,\"text\":\"Lead, Staff or Principal scope\",\"weight\":2}");
+        assertThat(criteria.get("minus")).hasSize(5);
+        assertThat(criteria.get("hardRules")).hasSize(5);
+        assertThat(criteria.has("flagMinus")).isFalse();
+        ToolCallAssert.assertThat(call).containsJson("""
+                {"stage": "rating",
+                 "criteria": {"version": 3,
+                              "scoring": {"lowest": -10, "highest": 9,
+                                          "bands": [{"key": "green", "from": 80, "to": 100},
+                                                    {"key": "yellow", "from": 50, "to": 79},
+                                                    {"key": "red", "from": 0, "to": 49}]}},
+                 "vacancies": [{"id": "v1", "marks": [{"key": "office"},
+                                                      {"key": "other", "text": "Start date unclear"}]}],
+                 "companies": [{"id": "company-1", "name": "Example Post AG", "interviewStyle": "unknown",
+                                "shortBrief": {"text": "## Summary", "checkedAt": "2026-07-01", "stale": true}}]}""");
+    }
+
+    @Test
+    void nextBatch_emptyQueue_saysTheStageIsDone() {
+        given(evaluate.nextBatch(EvaluationStage.FILTER, 10, null)).willReturn(Optional.empty());
+
+        McpCalls.ToolCall call = mcp.call("evaluation_next_batch", Map.of("stage", "filter"));
+
+        assertThat(call.error()).isFalse();
+        assertThat(call.text()).isEqualTo("No vacancy waits for the filter stage.");
+    }
+
+    @Test
+    void nextBatch_unknownStage_answersErrorWithTheStages() {
+        ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "rate")))
+                .isError("Unknown stage 'rate', expected one of [filter, rating]");
+        verify(evaluate, never()).nextBatch(any(), any(int.class), any());
+    }
+
+    @Test
+    void submitFilter_verdicts_areSubmittedAndAnswered() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create()
+                                .filteredBy("language", "German C1", 3)
+                                .build()),
+                        List.of("v2"),
+                        1));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(
+                                        Map.of(
+                                                "vacancyId",
+                                                "v1",
+                                                "verdict",
+                                                "reject",
+                                                "rules",
+                                                List.of(Map.of("criterion", "language", "quote", "German C1"))),
+                                        Map.of(
+                                                "vacancyId",
+                                                "v2",
+                                                "verdict",
+                                                "pass",
+                                                "marks",
+                                                List.of("office"),
+                                                "other",
+                                                "Start date unclear")))))
+                .isJson("""
+                        {"accepted": [{"id": "v1", "status": "filtered",
+                                       "filter": {"verdict": "reject", "step": "filter", "unconfirmed": [],
+                                                  "rules": [{"criterion": "language", "quote": "German C1"}]},
+                                       "plus": [], "minus": [], "marks": [], "flags": [], "quotesNotFound": []}],
+                         "skipped": ["v2"], "pending": 1, "places": []}""");
+
+        verify(evaluate)
+                .submitFilter(
+                        eq("b1"),
+                        eq(List.of(
+                                new FilterSubmission(
+                                        "v1",
+                                        new FilterVerdict(
+                                                Verdict.REJECT,
+                                                List.of(FilterResultFixture.rule("language", "German C1")),
+                                                List.of())),
+                                new FilterSubmission(
+                                        "v2",
+                                        new FilterVerdict(
+                                                Verdict.PASS,
+                                                List.of(),
+                                                List.of(Mark.of("office"), Mark.other("Start date unclear")))))),
+                        eq(List.of()));
+    }
+
+    @Test
+    void nextBatch_filterWithPlaces_returnsSpellingsAndKnownPlaces() {
+        Place switzerland = PlaceFixture.country().build();
+        SpellingTask cham = new SpellingTask(
+                PlaceAliasFixture.create()
+                        .withRaw("Cham")
+                        .leased("b1", LEASED_UNTIL)
+                        .build(),
+                2,
+                VacancyFixture.create().withCity("Cham").passed(3).build());
+        Batch batch = new Batch(
+                "b1",
+                EvaluationStage.FILTER,
+                LEASED_UNTIL,
+                CRITERIA,
+                List.of(),
+                List.of(),
+                new SpellingBatch(List.of(cham), List.of(switzerland)));
+        given(evaluate.nextBatch(EvaluationStage.FILTER, 10, null)).willReturn(Optional.of(batch));
+
+        ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter")))
+                .containsJson("""
+                {"batchId": "b1", "vacancies": [],
+                 "places": [{"key": "cham", "raw": "Cham", "vacancies": 2,
+                             "example": {"id": "v1", "role": "Senior Software Engineer", "company": "Example AG",
+                                         "source": "jobsch", "city": "Cham"}}],
+                 "knownPlaces": [{"id": "place-ch", "kind": "country", "name": "Switzerland", "code": "CH"}]}""");
+    }
+
+    @Test
+    void submitFilter_placesAlone_areSubmittedAndAnswered() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList()))
+                .willReturn(new Submitted(
+                        List.of(),
+                        List.of(),
+                        0,
+                        List.of(
+                                new SpellingOutcome.Marked(PlaceAliasFixture.create()
+                                        .withRaw("Cham")
+                                        .resolved("p1")
+                                        .build()),
+                                new SpellingOutcome.Refused(
+                                        "zug", "Not a spelling of this batch, or its lease ran out"))));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "places",
+                                List.of(
+                                        Map.of(
+                                                "key",
+                                                "cham",
+                                                "paths",
+                                                List.of(List.of(
+                                                        Map.of("kind", "country", "code", "CH"),
+                                                        Map.of("kind", "city", "name", "Cham")))),
+                                        Map.of("key", "zug", "unsure", true)))))
+                .isJson("""
+                        {"accepted": [], "skipped": [], "pending": 0,
+                         "places": [{"key": "cham", "state": "resolved", "placeIds": ["p1"]},
+                                    {"key": "zug", "placeIds": [],
+                                     "refused": "Not a spelling of this batch, or its lease ran out"}]}""");
+
+        verify(evaluate)
+                .submitFilter(
+                        "b1",
+                        List.of(),
+                        List.of(
+                                new SpellingAnswer(
+                                        "cham",
+                                        new PlaceAnswer.Located(
+                                                List.of(List.of(PlaceStep.country("CH"), PlaceStep.city("Cham"))))),
+                                new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
+    }
+
+    @Test
+    void submitFilter_placeAnsweredTwoWays_isRefusedWithoutCall() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "places",
+                                List.of(Map.of("key", "zug", "unsure", true, "remote", true)))))
+                .isJson("""
+                        {"accepted": [], "skipped": [], "pending": 0,
+                         "places": [{"key": "zug", "placeIds": [],
+                                     "refused": "Give exactly one of paths, remote, unsure or ambiguous"}]}""");
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+    }
+
+    @Test
+    void submitFilter_otherAsKeyWithoutText_answersError() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of("vacancyId", "v1", "verdict", "pass", "marks", List.of("other"))))))
+                .isError("Vacancy v1: The mark 'other' goes in other, with your own words of at most 30 characters");
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+    }
+
+    @Test
+    void submitFilter_otherLongerThanThirty_answersError() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of("vacancyId", "v1", "verdict", "pass", "other", "x".repeat(31))))))
+                .isError("Vacancy v1: The text of the mark 'other' has 31 characters, at most 30 are allowed: \""
+                        + "x".repeat(31) + "\"");
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+    }
+
+    @Test
+    void submitFilter_twoRules_areSubmittedAndAnsweredWithBoth() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create()
+                                .filteredBy(List.of(EMPLOYMENT, LANGUAGE), 3)
+                                .build()),
+                        List.of(),
+                        0));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "verdict",
+                                        "reject",
+                                        "rules",
+                                        List.of(
+                                                Map.of("criterion", "employment", "quote", "Contract for 6 months"),
+                                                Map.of("criterion", "language", "quote", "German C1")))))))
+                .containsJson("""
+                        {"accepted": [{"id": "v1", "status": "filtered",
+                                       "filter": {"verdict": "reject", "step": "filter", "unconfirmed": [],
+                                                  "rules": [{"criterion": "employment",
+                                                             "quote": "Contract for 6 months"},
+                                                            {"criterion": "language", "quote": "German C1"}]}}]}""");
+
+        verify(evaluate)
+                .submitFilter(
+                        "b1",
+                        List.of(new FilterSubmission(
+                                "v1", new FilterVerdict(Verdict.REJECT, List.of(EMPLOYMENT, LANGUAGE), List.of()))),
+                        List.of());
+    }
+
+    static Stream<Arguments> malformedVerdicts() {
+        return Stream.of(
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "reject"),
+                        "Vacancy v1: A rejection names every hard rule that fails in rules"),
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of()),
+                        "Vacancy v1: A rejection names every hard rule that fails in rules"),
+                Arguments.of(
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "verdict",
+                                "pass",
+                                "rules",
+                                List.of(Map.of("criterion", "language", "quote", "German C1"))),
+                        "Vacancy v1: A pass names no rule; unclear rules go to marks"),
+                Arguments.of(
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(Map.of("criterion", "language"))),
+                        "Vacancy v1: Rule 'language' has no quote: copy the sentence that shows it"),
+                Arguments.of(
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(Map.of("criterion", "language", "quote", ""))),
+                        "Vacancy v1: Rule 'language' has no quote: copy the sentence that shows it"),
+                Arguments.of(
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(
+                                        Map.of("criterion", "language", "quote", "German C1"),
+                                        Map.of("criterion", "language", "quote", "Deutsch"))),
+                        "Vacancy v1: Rule 'language' is named twice"),
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of(Map.of("quote", "German C1"))),
+                        "Vacancy v1: A rule of rules names its hard rule in criterion"),
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", Arrays.asList((Object) null)),
+                        "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema "
+                                + "validation errors: [/verdicts/1/rules/0: null found, object expected]"),
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of(ruleWithNulls())),
+                        "Vacancy v1: A rule of rules names its hard rule in criterion"),
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "reject", "criterion", "language", "quote", "German C1"),
+                        "Vacancy v1: A rejection names every hard rule that fails in rules"));
+    }
+
+    private static Map<String, @Nullable Object> ruleWithNulls() {
+        Map<String, @Nullable Object> rule = new HashMap<>();
+        rule.put("criterion", null);
+        rule.put("quote", null);
+        return rule;
+    }
+
+    @Test
+    void toolsList_filterVerdict_hasNoOneRuleForm() {
+        JsonNode tools = mcp.request("tools/list", Map.of()).get("tools");
+        JsonNode verdict = StreamSupport.stream(tools.spliterator(), false)
+                .filter(tool -> tool.get("name").asString().equals("evaluation_submit_filter"))
+                .findFirst()
+                .orElseThrow()
+                .get("inputSchema")
+                .get("properties")
+                .get("verdicts")
+                .get("items");
+
+        assertThat(verdict.get("properties").propertyNames())
+                .containsExactlyInAnyOrder("vacancyId", "verdict", "rules", "marks", "other");
+    }
+
+    @ParameterizedTest
+    @MethodSource("malformedVerdicts")
+    void submitFilter_malformedVerdict_answersErrorWithoutCall(Map<String, Object> verdict, String error) {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of("vacancyId", "v0", "verdict", "pass"), verdict))))
+                .isError(error);
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+    }
+
+    @Test
+    void submitFilter_unknownBatch_answersError() {
+        given(evaluate.submitFilter(eq("gone"), anyList(), anyList())).willThrow(new UnknownBatchException("gone"));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of("batchId", "gone", "verdicts", List.of(Map.of("vacancyId", "v1", "verdict", "pass")))))
+                .isError("Batch 'gone' is unknown, of the other stage or its lease ran out: take a new batch");
+    }
+
+    @Test
+    void submitRating_ratings_areSubmittedAndAnswerTheScore() {
+        given(evaluate.submitRating(eq("b2"), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create().rated(Band.GREEN, 3).build()), List.of(), 0));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of("vacancyId", "v1", "plus", List.of(1, 2), "summary", "Lead scope.")))))
+                .isJson("""
+                        {"accepted": [{"id": "v1", "status": "new", "group": "green", "score": 85,
+                                       "filter": {"verdict": "pass", "rules": [], "unconfirmed": [], "step": "filter"},
+                                       "plus": [1], "minus": [], "marks": [], "flags": [], "quotesNotFound": []}],
+                         "skipped": [], "pending": 0, "places": []}""");
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1", new RatingVerdict(List.of(1, 2), List.of(), List.of(), "Lead scope."))));
+    }
+
+    @Test
+    void submitRating_minusQuotes_areSubmittedAndMissedOnesAnswered() {
+        Rating stored = new Rating(
+                "yellow",
+                List.of(1),
+                List.of(2, 3),
+                "Consultancy.",
+                new Score(-2, 50),
+                List.of(new MinusQuote(2, "We are a consulting firm.")),
+                List.of(new MinusQuote(3, "Not in text")));
+        given(evaluate.submitRating(eq("b2"), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create().ratedAs(stored, 3).build()), List.of(), 0));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "plus",
+                                        List.of(1),
+                                        "minus",
+                                        List.of(2, 3),
+                                        "summary",
+                                        "Consultancy.",
+                                        "minusQuotes",
+                                        List.of(
+                                                Map.of("n", 2, "quote", "We are a consulting firm."),
+                                                Map.of("n", 3, "quote", "Not in text")))))))
+                .containsJson("""
+                        {"accepted": [{"id": "v1", "minus": [2, 3], "quotesNotFound": [3]}]}""");
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1",
+                                new RatingVerdict(
+                                        List.of(1),
+                                        List.of(2, 3),
+                                        List.of(),
+                                        "Consultancy.",
+                                        List.of(
+                                                new MinusQuote(2, "We are a consulting firm."),
+                                                new MinusQuote(3, "Not in text"))))));
+    }
+
+    @Test
+    void submitRating_reject_isSubmittedAsRejection() {
+        given(evaluate.submitRating(eq("b2"), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create()
+                                .filteredBy("role", "Stack: Django.", 3)
+                                .build()),
+                        List.of(),
+                        0));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "reject",
+                                        Map.of("criterion", "role", "quote", "Stack: Django."))))))
+                .containsJson("""
+                        {"accepted": [{"id": "v1", "status": "filtered"}]}""");
+
+        verify(evaluate)
+                .submitRating("b2", List.of(new RatingSubmission("v1", new RatingRejection("role", "Stack: Django."))));
+    }
+
+    @Test
+    void submitRating_ratingWithoutSummary_answersError() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1", "plus", List.of(1))))))
+                .isError("Vacancy v1: a rating needs a summary");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @Test
+    void criteriaGet_activeVersion_returnsAllRules() {
+        given(criteria.active()).willReturn(Optional.of(CRITERIA));
+
+        McpCalls.ToolCall call = mcp.call("criteria_get");
+
+        ToolCallAssert.assertThat(call).containsJson("""
+                {"version": 3, "createdAt": "2026-11-10T08:00:00Z",
+                 "scoring": {"lowest": -10, "highest": 9}, "notes": ""}""");
+        JsonNode json = call.json();
+        assertThat(json.get("hardRules")).hasSize(5);
+        assertThat(json.get("hardRules").get(3).toString())
+                .isEqualTo("{\"key\":\"office\",\"label\":\"Office\",\"unclear\":\"Office days not stated\"}");
+        assertThat(json.get("plus")).hasSize(5);
+        assertThat(json.get("minus")).hasSize(5);
+    }
+
+    @Test
+    void criteriaGet_noCriteria_answersError() {
+        given(criteria.active()).willReturn(Optional.empty());
+
+        ToolCallAssert.assertThat(mcp.call("criteria_get"))
+                .isError("Criteria are not configured: load a preset with criteria or save them first");
+    }
+}

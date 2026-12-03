@@ -1,0 +1,19 @@
+- dialog "Register an application":
+  - heading "Register an application" [level=2]
+  - paragraph: One you sent outside the pipeline. A vacancy marked as applied in Prepare is here already.
+  - text: Company (required)
+  - textbox "Company (required)"
+  - text: Role (required)
+  - textbox "Role (required)"
+  - text: Posting link
+  - textbox "Posting link":
+    - /placeholder: https://
+  - text: Sent
+  - textbox "Sent": /\d+-\d+-\d+/
+  - text: Channel
+  - textbox "Channel"
+  - text: Salary
+  - textbox "Salary"
+  - group: Note and filesfull paths on this computer; optional
+  - button "Cancel"
+  - button "Register" [disabled]

@@ -1,0 +1,152 @@
+package io.github.akolpako.jobscrawler.application.collect;
+
+import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
+import io.github.akolpako.jobscrawler.application.company.CompanyRegistry;
+import io.github.akolpako.jobscrawler.application.company.LogoStores;
+import io.github.akolpako.jobscrawler.application.duplicate.DuplicateChecks;
+import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
+import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
+import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeDuplicateDecisionRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
+import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
+import io.github.akolpako.jobscrawler.application.fake.FakeLogoDownloader;
+import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeRequestBudget;
+import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
+import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
+import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
+import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
+import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
+import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.application.shared.Sleeper;
+import io.github.akolpako.jobscrawler.domain.config.TitleRules;
+import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.random.RandomGenerator;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeEach;
+
+abstract class CollectHarness {
+
+    static final Instant NOW = Instant.parse("2026-11-14T08:00:00Z");
+    static final Instant LATER = Instant.parse("2026-11-15T08:00:00Z");
+    static final TitleRules RULES = VacancyCardFixture.RULES;
+    static final RandomGenerator NO_JITTER = () -> 0L;
+    static final Executor DIRECT = Runnable::run;
+    static final CollectCommand DRY_RUN = new CollectCommand(null, true);
+
+    final FakeSourceConfigRepository sourceConfigs = new FakeSourceConfigRepository();
+    final FakeSettingsRepository settings = new FakeSettingsRepository();
+    final FakeVacancyRepository vacancies = new FakeVacancyRepository();
+    final FakeRunRepository runs = new FakeRunRepository();
+    final FakeRequestBudget budget = new FakeRequestBudget();
+    final FakeLimitResets resets = new FakeLimitResets();
+    final FakeCompanyRepository companies = new FakeCompanyRepository();
+    final CompanyRegistry registry = new CompanyRegistry(companies);
+    final FakePlaceRepository places = new FakePlaceRepository();
+    final FakeDuplicateDecisionRepository decisions = new FakeDuplicateDecisionRepository();
+    final FakeApplicationRepository applications = new FakeApplicationRepository();
+    final FakeCompanyLogoStore logos = new FakeCompanyLogoStore();
+    final FakeLogoDownloader logoDownloader = new FakeLogoDownloader();
+    final FakeCollectLock collectLock = new FakeCollectLock();
+    final List<Duration> sleeps = new ArrayList<>();
+    final FakeVacancySource jobsch = new FakeVacancySource("jobsch");
+    final FakeVacancySource swissdevjobs = new FakeVacancySource("swissdevjobs");
+    final MutableClock clock = new MutableClock(NOW);
+    SettingsRepository settingsInUse = settings;
+    PlaceRepository placesInUse = places;
+    DuplicateDecisionRepository decisionsInUse = decisions;
+    RunRepository journal = runs;
+    Executor executor = DIRECT;
+    Sleeper sleeper = sleeps::add;
+    RandomGenerator random = NO_JITTER;
+
+    @BeforeEach
+    void configure() {
+        settings.replace(SettingsFixture.create().withTitleRules(RULES).build());
+        sourceConfigs.replace(SourceConfigFixture.create().withId("jobsch").build());
+    }
+
+    CollectService service() {
+        CollectJournal collectJournal = new CollectJournal(journal, resets, clock);
+        SourceCollections collections = new SourceCollections(
+                vacancies,
+                journal,
+                new Registries(
+                        registry,
+                        new PlaceLocator(placesInUse, vacancies, clock),
+                        new DuplicateChecks(vacancies, placesInUse, decisionsInUse)),
+                new SourcePacing(budget, sleeper, random, new PipelineClock(settingsInUse, clock)),
+                clock);
+        CollectPreparation preparation = new CollectPreparation(
+                settingsInUse,
+                new SourceSelection(sourceConfigs, new SourceAdapters(List.of(jobsch, swissdevjobs))),
+                vacancies,
+                applications,
+                new LaunchRuns(
+                        collectJournal,
+                        collections,
+                        new CompanyLogoService(
+                                new LogoStores(companies, vacancies, logos),
+                                logoDownloader,
+                                new FakeHomePageReader(),
+                                new PipelineClock(settingsInUse, clock),
+                                sleeper)));
+        return new CollectService(collectLock, collectJournal, preparation, executor, clock);
+    }
+
+    CollectService serviceAt(Instant now) {
+        clock.set(now);
+        return service();
+    }
+
+    List<Run> runsOf(List<String> runIds) {
+        return runIds.stream().map(runs::get).toList();
+    }
+
+    static VacancyCard card(String externalId) {
+        return VacancyCardFixture.create().withExternalId(externalId).build();
+    }
+
+    void oneCardPerPage(int pages) {
+        jobsch.withResultPages(
+                "java",
+                IntStream.range(0, pages)
+                        .mapToObj(page -> List.of(card("p" + page)))
+                        .toList());
+    }
+
+    void twoEngineersAndAJunior() {
+        jobsch.withPages(
+                        "java",
+                        List.of(card("a1"), card("a2")),
+                        List.of(VacancyCardFixture.create()
+                                .withExternalId("a3")
+                                .withRole("Junior Engineer")
+                                .build()))
+                .withText("a1", "Java and Spring.")
+                .withText("a2", "Kotlin and Java.");
+    }
+
+    static SourceUnavailableException unavailable() {
+        return new SourceUnavailableException("jobs.ch answered 503");
+    }
+}

@@ -1,0 +1,672 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
+import { provideRouter, Router } from '@angular/router';
+import { vacancyPlace } from '../api/place-testing';
+import { VacancyDetail } from '../api/vacancy';
+import { company, detail } from '../review/test-data';
+import { VacancyPage } from './vacancy-page';
+import { flushProblem } from '../api/problem-testing';
+import { DuplicateDecision, Related } from '../api/duplicate';
+import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
+
+describe('VacancyPage', () => {
+  let fixture: ComponentFixture<VacancyPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+  /** The company of the vacancy is on the watch list. */
+  let companyWatched = false;
+  /** The group and the journal the server answers for the vacancy shown. */
+  let group: Related['members'] = [];
+  let journal: DuplicateDecision[] = [];
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(VacancyPage);
+    fixture.componentRef.setInput('id', 'v1');
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/vacancies/v1').flush(
+      detail({
+        rating: {
+          group: 'yellow',
+          plus: [1],
+          minus: [2],
+          summary: 'Leads six engineers.',
+          raw: 1,
+          score: 50,
+          minusQuotes: [{ n: 2, quote: 'Java 21' }],
+        },
+        decisions: [{ at: '2026-11-16T08:00:00Z', text: 'Ask about on-call.' }],
+      }),
+    );
+    http.expectOne('/api/criteria/versions').flush([
+      {
+        version: 3,
+        createdAt: '2026-11-15T10:00:00Z',
+        hardRules: [],
+        plus: [{ n: 1, text: 'Lead scope', weight: 2 }],
+        minus: [{ n: 2, text: 'Consulting', weight: -1 }],
+        notes: '',
+        lowest: -1,
+        highest: 2,
+        bands: [],
+      },
+    ]);
+    http.expectOne('/api/reject-reasons').flush([
+      { key: 'minus_2', label: 'Consulting' },
+      { key: 'other', label: 'Other' },
+    ]);
+    http.expectOne('/api/sources').flush([]);
+    await settle();
+  });
+
+  /** Answers the company and the strip until nothing more is asked. */
+  async function settle(): Promise<void> {
+    for (let round = 0; round < 10; round++) {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+      const companies = http.match('/api/companies/c1');
+      companies.forEach((r) =>
+        r.flush(
+          company({
+            redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
+            watch: companyWatched,
+          }),
+        ),
+      );
+      const strip = http.match('/api/pipeline');
+      strip.forEach((r) => r.flush(null, { status: 503, statusText: 'Down' }));
+      const related = http.match((request) => request.url.endsWith('/related'));
+      related.forEach((r) =>
+        r.flush({ id: r.request.url.split('/')[3], members: group } satisfies Related),
+      );
+      const decisions = http.match((request) => request.url === '/api/duplicates/decisions');
+      decisions.forEach((r) => r.flush(journal));
+      const answered = companies.length + strip.length + related.length + decisions.length;
+      if (answered === 0 && round > 0) break;
+    }
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    http.match('/api/pipeline');
+    http.verify();
+    group = [];
+    journal = [];
+  });
+
+  it('shows the vacancy with its score in rule texts, the company, notes, history and text', () => {
+    expect(element.querySelector('h2')?.textContent).toBe('Tech Lead Payments');
+    expect(element.querySelector('.pane-head a')?.getAttribute('href')).toBe('/companies?id=c1');
+    expect(element.querySelector('app-pill')?.textContent).toContain('New');
+    expect(element.querySelector('h4')?.textContent).toContain('Yellow band');
+    expect(element.querySelector('.breakdown')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '50 +2 Lead scope, −1 Consulting = 1, 50/100',
+    );
+    expect(element.querySelector('app-chip')?.textContent).toBe('Plus: Lead scope');
+    expect(element.querySelector('app-red-flag')?.textContent).toContain('Cut 60 jobs.');
+    expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
+    expect(element.querySelector('[pane] app-timeline')?.textContent).toContain(
+      'Ask about on-call.',
+    );
+    expect(element.querySelectorAll('app-timeline')[1].textContent).toContain('Found');
+    expect(element.querySelector('app-vacancy-text li')?.textContent?.trim()).toBe(
+      'Java 21 (minus: Consulting)',
+    );
+  });
+
+  it('marks the quote of a minus in the text, and its chip shows it there', () => {
+    const mark = element.querySelector<HTMLElement>('app-vacancy-text li mark.minus');
+    expect(mark?.textContent).toContain('Java 21');
+    expect(mark?.dataset['label']).toBe('Consulting');
+
+    const chip = element.querySelector<HTMLButtonElement>('app-chip button.minus');
+    expect(chip?.title).toBe('Show in the text');
+    chip?.click();
+
+    expect(document.activeElement).toBe(mark);
+  });
+
+  it('rejects with a reason and shows the new status', async () => {
+    const reject = [...element.querySelectorAll<HTMLButtonElement>('.actions button')].find(
+      (candidate) => label(candidate) === 'Reject',
+    );
+    reject?.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('app-reason-picker button')?.click();
+
+    const patch = await vi.waitFor(() =>
+      http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }),
+    );
+    expect(patch.request.body).toEqual({ status: 'rejected', reason: 'minus_2' });
+    patch.flush(detail({ status: 'rejected', rejectReason: 'minus_2', rejectLabel: 'Consulting' }));
+    await settle();
+
+    expect(element.querySelector('app-pill')?.textContent).toContain('Rejected');
+    expect(element.textContent).toContain('Rejected by you: Consulting.');
+    expect(element.querySelector('.actions')?.textContent).toContain('Back to Review');
+    expect(element.querySelector('.actions')?.textContent).not.toContain('Shortlist');
+  });
+
+  it('takes a rejection back to Review', async () => {
+    await rejectForTheFirstReason();
+
+    button('Back to Review')?.click();
+    const patch = await vi.waitFor(() =>
+      http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }),
+    );
+    expect(patch.request.body).toEqual({ status: 'new' });
+    patch.flush(detail());
+    await settle();
+
+    expect(element.querySelector('.notice-ok')?.textContent).toContain('Back in Review');
+    expect(button('Shortlist')).toBeDefined();
+  });
+
+  /** The words of a button without its key. */
+  function label(button: HTMLButtonElement): string | undefined {
+    return button.childNodes[0]?.textContent?.trim();
+  }
+
+  function button(text: string): HTMLButtonElement | undefined {
+    return [...element.querySelectorAll<HTMLButtonElement>('.actions button')].find(
+      (b) => label(b) === text,
+    );
+  }
+
+  async function rejectForTheFirstReason(): Promise<void> {
+    button('Reject')?.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('app-reason-picker button')?.click();
+    (
+      await vi.waitFor(() => http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }))
+    ).flush(detail({ status: 'rejected', rejectReason: 'minus_2', rejectLabel: 'Consulting' }));
+    await settle();
+  }
+
+  describe('watch', () => {
+    function watchRequest(method: 'PUT' | 'DELETE') {
+      return vi.waitFor(() => http.expectOne({ method, url: '/api/vacancies/v1/watch' }));
+    }
+
+    it('watches a rated new vacancy, then offers Unwatch', async () => {
+      button('Watch')?.click();
+      (await watchRequest('PUT')).flush(detail({ watched: true }));
+      await settle();
+
+      expect(element.querySelector('.notice-ok')?.textContent).toContain('Watch list');
+      expect(button('Watch')).toBeUndefined();
+      expect(button('Unwatch')).toBeDefined();
+    });
+
+    it('unwatches a vacancy the user watches', async () => {
+      button('Watch')?.click();
+      (await watchRequest('PUT')).flush(detail({ watched: true }));
+      await settle();
+
+      button('Unwatch')?.click();
+      (await watchRequest('DELETE')).flush(detail());
+      await settle();
+
+      expect(element.querySelector('.notice-ok')?.textContent).toContain('back in its band');
+      expect(button('Watch')).toBeDefined();
+    });
+
+    it('offers no watch once the vacancy is decided', async () => {
+      await rejectForTheFirstReason();
+
+      expect(button('Watch')).toBeUndefined();
+      expect(button('Unwatch')).toBeUndefined();
+    });
+
+    it('shows no company badge for a company that is not watched', () => {
+      expect(element.querySelector('.pane-head app-pill.watch-badge')).toBeNull();
+    });
+
+    describe('of a watched company', () => {
+      beforeAll(() => {
+        companyWatched = true;
+      });
+
+      afterAll(() => {
+        companyWatched = false;
+      });
+
+      it('offers Watch and shows no badge while the vacancy is off the watch list', () => {
+        expect(element.querySelector('.pane-head app-pill.watch-badge')).toBeNull();
+        expect(button('Watch')).toBeDefined();
+      });
+
+      it('shows the badge and Unwatch once the vacancy is on the watch list', async () => {
+        button('Watch')?.click();
+        (await watchRequest('PUT')).flush(detail({ watched: true }));
+        await settle();
+
+        expect(element.querySelector('.pane-head app-pill.watch-badge')?.textContent).toContain(
+          'Company watched',
+        );
+        expect(button('Unwatch')).toBeDefined();
+      });
+    });
+  });
+
+  it('says why a change was refused', async () => {
+    element.querySelector<HTMLButtonElement>('.actions .btn.primary')?.click();
+    flushProblem(
+      await vi.waitFor(() => http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' })),
+      409,
+      'Not allowed now',
+    );
+    await settle();
+
+    expect(element.querySelector('.notice-error')?.textContent).toBe('Not allowed now');
+  });
+
+  it('adds a note', async () => {
+    const textarea = element.querySelector('textarea') as HTMLTextAreaElement;
+    textarea.value = 'Call the recruiter';
+    textarea.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>('form button')?.click();
+
+    const post = await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: '/api/vacancies/v1/decisions' }),
+    );
+    expect(post.request.body).toEqual({ text: 'Call the recruiter' });
+    post.flush(detail({ decisions: [{ at: '2026-11-18T10:00:00Z', text: 'Call the recruiter' }] }));
+    await settle();
+
+    expect(element.querySelector('app-timeline')?.textContent).toContain('Call the recruiter');
+    expect(textarea.value).toBe('');
+  });
+
+  describe('linked to an earlier vacancy', () => {
+    async function linked(kind: 'doubtful' | 'parallel' | 'reposted'): Promise<void> {
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http
+        .expectOne('/api/vacancies/v2')
+        .flush(detail({ id: 'v2', duplicateOf: { vacancyId: 'v1', similarity: 0.74, kind } }));
+      await settle();
+    }
+
+    const block = () => element.querySelector('section.duplicate');
+
+    it('says how it relates to the earlier one and links to it', async () => {
+      await linked('doubtful');
+
+      expect(block()?.textContent).toContain(
+        'Maybe the same vacancy on another site, texts 74% alike',
+      );
+      expect(block()?.querySelector('a')?.getAttribute('href')).toBe('/vacancy/v1');
+    });
+
+    it('calls a parallel posting a second hire', async () => {
+      await linked('parallel');
+
+      expect(block()?.textContent).toContain('probably a second hire');
+    });
+
+    it('keeps the two apart with Not a duplicate', async () => {
+      await linked('doubtful');
+
+      block()!.querySelectorAll<HTMLButtonElement>('button')[1].click();
+      http
+        .expectOne({ method: 'DELETE', url: '/api/vacancies/v2/duplicate' })
+        .flush(detail({ id: 'v2' }));
+      await settle();
+
+      expect(block()).toBeNull();
+      expect(element.textContent).toContain('Kept as two vacancies.');
+    });
+
+    it('merges into it at once, without a question', async () => {
+      await linked('doubtful');
+
+      block()!.querySelector<HTMLButtonElement>('button')!.click();
+      http
+        .expectOne({ method: 'POST', url: '/api/vacancies/v2/merge' })
+        .flush(detail({ id: 'v1' }));
+      await vi
+        .waitFor(() => http.expectOne('/api/vacancies/v2'))
+        .then((r) => r.flush(detail({ id: 'v2', status: 'merged', mergedInto: 'v1' })));
+      await settle();
+      http.match('/api/vacancies/v1').forEach((r) => r.flush(detail({ id: 'v1' })));
+      await settle();
+
+      expect(element.textContent).toContain('Merged. Split takes it back.');
+      expect(element.querySelector('.merged-note')?.textContent).toContain('Merged into');
+    });
+
+    it('shows why a merge was refused', async () => {
+      await linked('doubtful');
+
+      block()!.querySelector<HTMLButtonElement>('button')!.click();
+      flushProblem(
+        http.expectOne({ method: 'POST', url: '/api/vacancies/v2/merge' }),
+        409,
+        'Vacancy v2 is SHORTLISTED: the user works on it, so it is not merged away; reject it instead',
+      );
+      await settle();
+
+      expect(element.querySelector('.notice-error')?.textContent).toContain('reject it instead');
+    });
+
+    it('opens Compare with the earlier one in the query', async () => {
+      await linked('doubtful');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      [...block()!.querySelectorAll<HTMLButtonElement>('button')].at(-1)!.click();
+
+      expect(navigate).toHaveBeenCalledWith([], {
+        queryParams: { compare: 'v1' },
+        queryParamsHandling: 'merge',
+      });
+    });
+  });
+
+  describe('merged', () => {
+    async function merged(): Promise<void> {
+      journal = [systemDecision({ vacancyId: 'v2', otherId: 'v1', verdict: 'merged' })];
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http
+        .expectOne('/api/vacancies/v2')
+        .flush(detail({ id: 'v2', status: 'merged', mergedInto: 'v1' }));
+      await settle();
+      http
+        .expectOne('/api/vacancies/v1')
+        .flush(detail({ id: 'v1', role: 'Tech Lead Payments (80%)', postedAt: '2026-11-13' }));
+      await settle();
+    }
+
+    const note = () => element.querySelector<HTMLElement>('.merged-note');
+
+    it('says what it is merged into, who merged it and why', async () => {
+      await merged();
+
+      expect(note()?.textContent).toContain(
+        'Merged into Tech Lead Payments (80%) · jobsch, 13 Nov',
+      );
+      expect(note()?.querySelector('a')?.getAttribute('href')).toBe('/vacancy/v1');
+      expect(note()?.querySelector('.sub')?.textContent).toBe(
+        'By the system, 13 Nov: Text 95% contained, from 90% it merges. Same title, same place, other site.',
+      );
+    });
+
+    it('takes it out of the group with Split', async () => {
+      await merged();
+
+      note()!.querySelector('button')!.click();
+      http
+        .expectOne({ method: 'POST', url: '/api/vacancies/v2/split' })
+        .flush(detail({ id: 'v2', status: 'fetched' }));
+      await settle();
+
+      expect(note()).toBeNull();
+      expect(element.textContent).toContain('Split: no link is left');
+    });
+  });
+
+  describe('group', () => {
+    async function inGroup(): Promise<void> {
+      group = [
+        relatedMember(duplicateVacancy({ id: 'v2' })),
+        relatedMember(duplicateVacancy({ id: 'v3', role: 'Tech Lead, Payments' }), {
+          mergedInto: 'v2',
+        }),
+      ];
+      journal = [systemDecision({ vacancyId: 'v3', otherId: 'v2', verdict: 'merged' })];
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http.expectOne('/api/vacancies/v2').flush(detail({ id: 'v2' }));
+      await settle();
+    }
+
+    it('offers the similar postings in the head', async () => {
+      await inGroup();
+
+      expect(element.querySelector('.pane-head .rel-btn')?.textContent).toContain('1 similar');
+    });
+
+    it('lists the decisions on its duplicates with the other vacancy named', async () => {
+      await inGroup();
+
+      const decisions = [...element.querySelectorAll('section h4')].find(
+        (h) => h.textContent === 'Duplicate decisions',
+      )?.parentElement;
+      expect(decisions?.textContent).toContain('System: merged with Tech Lead, Payments (jobsch)');
+      expect(decisions?.textContent).toContain('Text 95% contained');
+    });
+  });
+
+  describe('place', () => {
+    async function located(shown: Partial<VacancyDetail>): Promise<void> {
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http.expectOne('/api/vacancies/v2').flush(detail({ id: 'v2', ...shown }));
+      await settle();
+    }
+
+    const fact = () =>
+      [...element.querySelectorAll('app-fact-grid dt')].find((dt) => dt.textContent === 'Location')
+        ?.nextElementSibling as HTMLElement | undefined;
+
+    it('names the place in the head and links it from the Location fact', async () => {
+      await located({ city: '6330 Cham', places: [vacancyPlace('cham', 'Cham', 'Zug')] });
+
+      expect(element.querySelector('.pane-head p')?.textContent?.trim()).toBe(
+        'Halden Pay AG, Cham',
+      );
+      expect(fact()?.querySelector('a')?.getAttribute('href')).toBe('/settings/places?place=cham');
+    });
+
+    it('opens the place in Settings → Places', async () => {
+      await located({ city: '6330 Cham', places: [vacancyPlace('cham', 'Cham', 'Zug')] });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fact()!.querySelector('a')!.click();
+
+      expect(navigate).toHaveBeenCalledWith(['/settings/places'], {
+        queryParams: { place: 'cham' },
+      });
+    });
+
+    it('tags a spelling not recognised yet', async () => {
+      await located({ city: 'Région lémanique', places: [] });
+
+      expect(fact()?.querySelector('.unrec')?.textContent).toBe('Région lémanique');
+      expect(fact()?.querySelector('.tag')?.textContent).toBe('unrecognized');
+    });
+
+    it('says Remote with nothing to click', async () => {
+      await located({ city: 'Remote', places: [], remoteSpelling: 'remote' });
+
+      expect(fact()?.textContent?.trim()).toBe('Remote');
+      expect(fact()?.querySelector('a, button')).toBeNull();
+    });
+  });
+
+  describe('head', () => {
+    async function shown(overrides: Partial<VacancyDetail>): Promise<void> {
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http.expectOne('/api/vacancies/v2').flush(detail({ id: 'v2', ...overrides }));
+      await settle();
+    }
+
+    it('names the vacancy in the title of the tab', () => {
+      expect(TestBed.inject(Title).getTitle()).toBe('Tech Lead Payments · Vacancy · jobs-crawler');
+    });
+
+    it('leads back to Review when the app opened on it', () => {
+      const back = element.querySelector<HTMLAnchorElement>('a.back');
+
+      expect(back?.getAttribute('href')).toBe('/review');
+      expect(back?.textContent?.trim()).toBe('Review');
+    });
+
+    it('puts the comma right after a hidden employer', async () => {
+      await shown({
+        company: null,
+        companyId: null,
+        city: '6330 Cham',
+        places: [vacancyPlace('cham', 'Cham', 'Zug')],
+      });
+
+      expect(element.querySelector('.pane-head p')?.textContent?.trim()).toBe(
+        'Hidden employer, Cham',
+      );
+    });
+  });
+
+  it('tells the history in words with the time and who acted', async () => {
+    fixture.componentRef.setInput('id', 'v2');
+    TestBed.tick();
+    http.expectOne('/api/vacancies/v2').flush(
+      detail({
+        id: 'v2',
+        history: [
+          {
+            at: new Date(2026, 10, 20, 9, 5).toISOString(),
+            from: null,
+            to: 'discovered',
+            by: 'system',
+            rules: [],
+          },
+          {
+            at: new Date(2026, 10, 20, 13, 24).toISOString(),
+            from: 'fetched',
+            to: 'passed',
+            by: 'agent',
+            rules: [],
+          },
+        ],
+      }),
+    );
+    await settle();
+
+    const history = [...element.querySelectorAll('[pane] section')].find(
+      (section) => section.querySelector('h4')?.textContent === 'History',
+    );
+    const lines = [...(history?.querySelectorAll('li') ?? [])].map((li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual([
+      'Passed the filter, 20 Nov 13:24, agent',
+      'Found, 20 Nov 09:05, system',
+    ]);
+  });
+
+  it('shows a quote of every rule it was filtered out by and names them in the history', async () => {
+    fixture.componentRef.setInput('id', 'v2');
+    TestBed.tick();
+    http.expectOne('/api/vacancies/v2').flush(
+      detail({
+        id: 'v2',
+        status: 'filtered',
+        text: 'Junior Entwickler\n- Deutsch zwingend erforderlich',
+        filter: {
+          verdict: 'reject',
+          rules: [
+            { criterion: 'level', quote: 'Junior' },
+            { criterion: 'language', quote: 'Deutsch zwingend' },
+          ],
+          unconfirmed: [{ criterion: 'office', quote: 'Remote' }],
+          step: 'filter',
+        },
+        history: [
+          {
+            at: new Date(2026, 10, 20, 13, 24).toISOString(),
+            from: 'fetched',
+            to: 'filtered',
+            by: 'agent',
+            rules: ['level', 'language'],
+          },
+        ],
+      }),
+    );
+    await settle();
+
+    const why = [...element.querySelectorAll('section')].find((section) =>
+      section.querySelector('h4')?.textContent?.trim().startsWith('Why it was filtered out'),
+    );
+    expect(why?.querySelector('h4 small')?.textContent).toBe('Level, Language');
+    expect(
+      [...(why?.querySelectorAll('app-quote cite') ?? [])].map((cite) => cite.textContent),
+    ).toEqual(['Level · filter step', 'Language · filter step']);
+    expect(
+      [...element.querySelectorAll('app-vacancy-text mark')].map((mark) => mark.textContent),
+    ).toEqual(['Junior', 'Deutsch zwingend']);
+    const history = [...element.querySelectorAll('[pane] section')].find(
+      (section) => section.querySelector('h4')?.textContent === 'History',
+    );
+    expect(history?.querySelector('li')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Filtered out: Level, Language, 20 Nov 13:24, agent',
+    );
+  });
+
+  describe('keys', () => {
+    function press(key: string, target: EventTarget = document.body): void {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      fixture.detectChanges();
+    }
+
+    it('shortlists with s', async () => {
+      press('s');
+
+      const patch = await vi.waitFor(() =>
+        http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }),
+      );
+      expect(patch.request.body).toEqual({ status: 'shortlisted' });
+      patch.flush(detail({ status: 'shortlisted' }));
+      await settle();
+    });
+
+    it('opens the reasons with x and closes them with Esc', () => {
+      press('x');
+      expect(element.querySelector('app-reason-picker')).not.toBeNull();
+
+      press('Escape');
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+      expect(button('Reject')).toBeDefined();
+    });
+
+    it('rejects for the first reason with x and 1', async () => {
+      press('x');
+      await fixture.whenStable();
+      press('1');
+
+      const patch = await vi.waitFor(() =>
+        http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }),
+      );
+      expect(patch.request.body).toEqual({ status: 'rejected', reason: 'minus_2' });
+      patch.flush(
+        detail({ status: 'rejected', rejectReason: 'minus_2', rejectLabel: 'Consulting' }),
+      );
+      await settle();
+    });
+
+    it('leaves keys typed into the note alone', () => {
+      press('s', element.querySelector('textarea')!);
+      press('x', element.querySelector('textarea')!);
+
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+    });
+
+    it('does nothing with s and x once the status allows neither', async () => {
+      await rejectForTheFirstReason();
+
+      press('s');
+      press('x');
+
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+    });
+  });
+
+  it('shows no duplicate block without a link', () => {
+    expect(element.querySelector('section.duplicate')).toBeNull();
+  });
+});

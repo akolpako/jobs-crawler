@@ -1,0 +1,416 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
+import { JobsApi } from '../api/jobs-api';
+import { CriteriaVersion } from '../api/criteria';
+import { problemMessage } from '../api/problem';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
+import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
+import { EditLine } from '../shared/edit-line/edit-line';
+import { SaveBar } from '../shared/save-bar/save-bar';
+import { signed } from '../shared/score/score';
+import {
+  changesOf,
+  CriteriaDraft,
+  DraftItem,
+  HardRuleFields,
+  isBlank,
+  ItemState,
+  keyPreview,
+  ListKey,
+  newId,
+  nextNumber,
+  onlyWeightsChanged,
+  signedWeight,
+  stateOf,
+  strongestFirst,
+  toBody,
+  toDraft,
+  totalOf,
+  WeightedFields,
+  weightedName,
+} from './criteria-draft';
+import { CriteriaPart } from './criteria-part/criteria-part';
+
+const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The built-in mark: the agent's own words when no hard rule fits, up to this many characters. */
+const OTHER_MAX = 30;
+
+type Fields = HardRuleFields | WeightedFields;
+
+/** The item open in its fields and its fields when it opened, for `Esc`; `notes` for the notes. */
+type Editing =
+  | {
+      readonly list: ListKey;
+      readonly id: number;
+      readonly before: Fields;
+      readonly isNew: boolean;
+    }
+  | { readonly list: 'notes'; readonly before: string };
+
+interface VersionRow {
+  readonly version: number;
+  readonly created: string;
+  readonly current: boolean;
+}
+
+/**
+ * The criteria in read mode, each item edited in place, and one save for the page. A save makes a new
+ * version; before it the page says how many evaluated vacancies would go back to the filters, and the user saves
+ * with or without evaluating them again. A change of weights and labels only is saved at once.
+ */
+@Component({
+  selector: 'app-criteria-page',
+  imports: [DataTable, CellTemplate, EditLine, SaveBar, CriteriaPart],
+  templateUrl: './criteria-page.html',
+  styleUrl: './criteria-page.css',
+})
+export class CriteriaPage implements HasUnsavedChanges {
+  private readonly api = inject(JobsApi);
+  private readonly pipeline = inject(PipelineStore);
+  private readonly injector = inject(Injector);
+
+  protected readonly criteria = this.api.criteria();
+  protected readonly versions = this.api.criteriaVersions();
+  protected readonly otherMax = OTHER_MAX;
+  protected readonly signed = signed;
+  protected readonly keyPreview = keyPreview;
+  protected readonly weightedName = weightedName;
+
+  protected readonly sides = [
+    { list: 'plus', title: 'Pluses', add: 'Add a plus', one: 'plus' },
+    { list: 'minus', title: 'Minuses', add: 'Add a minus', one: 'minus' },
+  ] as const;
+  private readonly hardPart = viewChild.required<CriteriaPart>('hardPart');
+  /** The parts of the pluses and the minuses, in the order of `sides`. */
+  private readonly weightedParts = viewChildren<CriteriaPart>('weightedPart');
+
+  protected readonly notConfigured = computed(() => {
+    const error = this.criteria.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
+  protected readonly loadError = computed(() => {
+    const error = this.criteria.error();
+    return error && !this.notConfigured() ? problemMessage(error) : null;
+  });
+  protected readonly active = computed(() =>
+    this.criteria.hasValue() ? this.criteria.value() : null,
+  );
+  protected readonly savedAt = computed(() => {
+    const active = this.active();
+    return active ? AT.format(new Date(active.createdAt)) : '';
+  });
+
+  /** The criteria being edited, item by item against the active version. */
+  protected readonly draft = linkedSignal<CriteriaVersion | null, CriteriaDraft>({
+    source: this.active,
+    computation: (active) => toDraft(active),
+  });
+  /** The version the draft started from. */
+  protected readonly base = linkedSignal(() => this.active()?.version ?? null);
+  protected readonly editing = signal<Editing | null>(null);
+  /** How many vacancies a save sends back; set while the user confirms the save. */
+  protected readonly confirming = signal<number | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  protected readonly changes = computed(() => changesOf(this.draft()));
+  readonly unsavedChanges = unsavedChanges(() => totalOf(this.changes()));
+  /** The number the server gives the next version. */
+  protected readonly nextVersion = computed(
+    () =>
+      Math.max(
+        this.active()?.version ?? 0,
+        ...this.versions.value().map((version) => version.version),
+      ) + 1,
+  );
+  /** The highest number of a plus and of a minus in any version: a removed number is not given again. */
+  private readonly usedNumbers = computed(() => {
+    const highest = (side: 'plus' | 'minus') =>
+      Math.max(0, ...this.versions.value().flatMap((version) => version[side].map((r) => r.n)));
+    return { plus: highest('plus'), minus: highest('minus') };
+  });
+
+  /** Pluses and minuses strongest first; the item open in its fields keeps its place until it closes. */
+  protected readonly ordered = computed(() => {
+    const editing = this.editing();
+    const weightOf = (item: DraftItem<WeightedFields>) =>
+      editing && editing.list !== 'notes' && editing.id === item.id
+        ? (editing.before as WeightedFields).weight
+        : item.value.weight;
+    return {
+      plus: strongestFirst(this.draft().plus, weightOf),
+      minus: strongestFirst(this.draft().minus, weightOf),
+    };
+  });
+
+  /** The scale of the score by the draft: the raw sums that score 0 and 100, and the bands. */
+  protected readonly scale = computed(() => {
+    const sum = (items: readonly DraftItem<WeightedFields>[]) =>
+      items
+        .filter((item) => !item.removed)
+        .reduce((total, item) => total + (Number(item.value.weight) || 0), 0);
+    const draft = this.draft();
+    const bands = this.active()
+      ?.bands.map((band) => `${band.label} ${band.from}–${band.to}`)
+      .join(', ');
+    return `The server sums the weights of a vacancy's pluses and minuses: ${sum(draft.minus)} scores 0, ${sum(draft.plus)} scores 100.${bands ? ` ${bands}.` : ''}`;
+  });
+
+  protected readonly versionColumns: readonly Column[] = [
+    { key: 'version', header: 'Version', num: true },
+    { key: 'created', header: 'Saved', muted: true, nowrap: true },
+    { key: 'action', header: 'Action' },
+  ];
+  protected readonly versionRows = computed<TableRow<VersionRow>[]>(() =>
+    this.versions.value().map((version) => ({
+      key: String(version.version),
+      data: {
+        version: version.version,
+        created: AT.format(new Date(version.createdAt)),
+        current: version.version === this.active()?.version,
+      },
+    })),
+  );
+
+  protected stateOf(list: ListKey, item: DraftItem<Fields>): ItemState {
+    return stateOf(list, item);
+  }
+
+  protected isEditing(list: ListKey, item: DraftItem<Fields>): boolean {
+    const editing = this.editing();
+    return editing !== null && editing.list === list && editing.id === item.id;
+  }
+
+  /** The fields of the open item when it opened: the inputs start from them and do not follow the typing. */
+  protected beforeRule(): HardRuleFields {
+    return this.before() as HardRuleFields;
+  }
+
+  protected beforeWeighted(): WeightedFields {
+    return this.before() as WeightedFields;
+  }
+
+  private before(): Fields {
+    const editing = this.editing();
+    if (!editing || editing.list === 'notes') throw new Error('No item is open');
+    return editing.before;
+  }
+
+  protected notesBefore(): string {
+    const editing = this.editing();
+    return editing?.list === 'notes' ? editing.before : '';
+  }
+
+  private items(draft: CriteriaDraft, list: ListKey): readonly DraftItem<Fields>[] {
+    return draft[list] as readonly DraftItem<Fields>[];
+  }
+
+  private setItems(list: ListKey, change: (items: DraftItem<Fields>[]) => DraftItem<Fields>[]) {
+    this.draft.update((draft) => ({ ...draft, [list]: change([...this.items(draft, list)]) }));
+    this.confirming.set(null);
+  }
+
+  private find(list: ListKey, id: number): DraftItem<Fields> | undefined {
+    return this.items(this.draft(), list).find((item) => item.id === id);
+  }
+
+  /** Closes the open item, keeping its change; a new item left blank is dropped. */
+  private closeCurrent(focusBack: boolean): void {
+    const editing = this.editing();
+    this.editing.set(null);
+    if (!editing || editing.list === 'notes') return;
+    const item = this.find(editing.list, editing.id);
+    if (item && item.orig === null && isBlank(editing.list, item.value)) {
+      this.drop(editing.list, item.id, focusBack);
+    }
+  }
+
+  /** Takes a new item out of the draft; Add of its part gets the focus when the user's action had it. */
+  private drop(list: ListKey, id: number, focusBack: boolean): void {
+    this.setItems(list, (items) => items.filter((item) => item.id !== id));
+    if (focusBack) {
+      afterNextRender(
+        () => {
+          const part =
+            list === 'hardRules' ? this.hardPart() : this.weightedParts()[list === 'plus' ? 0 : 1];
+          part?.focusAdd();
+        },
+        { injector: this.injector },
+      );
+    }
+  }
+
+  protected open(list: ListKey, item: DraftItem<Fields>): void {
+    if (this.isEditing(list, item)) return;
+    this.closeCurrent(false);
+    this.editing.set({ list, id: item.id, before: item.value, isNew: item.orig === null });
+    this.message.set(null);
+    this.confirming.set(null);
+  }
+
+  protected openNotes(): void {
+    if (this.editing()?.list === 'notes') return;
+    this.closeCurrent(false);
+    this.editing.set({ list: 'notes', before: this.draft().notes });
+    this.message.set(null);
+    this.confirming.set(null);
+  }
+
+  protected close(focusBack: boolean): void {
+    this.closeCurrent(focusBack);
+  }
+
+  /** `Esc`: the item gets back its fields from when it opened; a new item left blank then is dropped. */
+  protected cancel(): void {
+    const editing = this.editing();
+    if (!editing) return;
+    this.editing.set(null);
+    if (editing.list === 'notes') {
+      this.draft.update((draft) => ({ ...draft, notes: editing.before }));
+      return;
+    }
+    if (editing.isNew && isBlank(editing.list, editing.before)) {
+      this.drop(editing.list, editing.id, true);
+      return;
+    }
+    this.setItems(editing.list, (items) =>
+      items.map((item) => (item.id === editing.id ? { ...item, value: editing.before } : item)),
+    );
+  }
+
+  /** Remove in the fields: a saved item stays struck through until the save, a new one is gone. */
+  protected remove(): void {
+    const editing = this.editing();
+    if (!editing || editing.list === 'notes') return;
+    this.editing.set(null);
+    const item = this.find(editing.list, editing.id);
+    if (!item) return;
+    if (item.orig === null) {
+      this.drop(editing.list, item.id, true);
+      return;
+    }
+    this.setItems(editing.list, (items) =>
+      items.map((it) => (it.id === item.id ? { ...it, removed: true } : it)),
+    );
+  }
+
+  protected undo(list: ListKey, item: DraftItem<Fields>): void {
+    this.setItems(list, (items) =>
+      items.map((it) => (it.id === item.id ? { ...it, removed: false } : it)),
+    );
+  }
+
+  /** Sets a field of the open item from its input; a weight takes the sign of its list. */
+  protected set(field: string, event: Event): void {
+    const editing = this.editing();
+    if (!editing) return;
+    const text = (event.target as HTMLInputElement | HTMLTextAreaElement).value;
+    if (editing.list === 'notes') {
+      this.draft.update((draft) => ({ ...draft, notes: text }));
+      return;
+    }
+    const list = editing.list;
+    const value =
+      field === 'weight' && list !== 'hardRules' ? signedWeight(list, Number(text)) : text;
+    this.setItems(list, (items) =>
+      items.map((item) =>
+        item.id === editing.id ? { ...item, value: { ...item.value, [field]: value } } : item,
+      ),
+    );
+  }
+
+  protected add(list: ListKey): void {
+    this.closeCurrent(false);
+    const draft = this.draft();
+    const value: Fields =
+      list === 'hardRules'
+        ? { key: '', label: '', fail: '', unclear: '', pass: '' }
+        : {
+            n: nextNumber(draft[list], this.usedNumbers()[list]),
+            text: '',
+            weight: list === 'plus' ? 1 : -1,
+            label: '',
+          };
+    const item: DraftItem<Fields> = { id: newId(), value, orig: null, removed: false };
+    this.setItems(list, (items) => [...items, item]);
+    this.editing.set({ list, id: item.id, before: value, isNew: true });
+    this.message.set(null);
+  }
+
+  protected useVersion(number: number): void {
+    const version = this.versions.value().find((v) => v.version === number);
+    if (!version) return;
+    const active = this.active();
+    this.editing.set(null);
+    this.draft.set(toDraft(version, active));
+    this.base.set(version.version);
+    this.confirming.set(null);
+    this.message.set({
+      kind: 'ok',
+      text: active
+        ? `Version ${version.version} is in the draft; its differences from version ${active.version} are marked. Save to make it active.`
+        : `Version ${version.version} is in the draft. Save to make it active.`,
+    });
+  }
+
+  protected discard(): void {
+    this.editing.set(null);
+    this.draft.set(toDraft(this.active()));
+    this.base.set(this.active()?.version ?? null);
+    this.confirming.set(null);
+    this.message.set(null);
+  }
+
+  /**
+   * Asks the server how many vacancies would go back, then waits for the user's choice. A change of weights and
+   * labels only is saved at once: nothing goes back, the server scores the evaluated vacancies again.
+   */
+  protected async prepareSave(): Promise<void> {
+    this.closeCurrent(false);
+    this.message.set(null);
+    if (onlyWeightsChanged(this.draft(), this.active())) {
+      await this.save(true);
+      return;
+    }
+    try {
+      this.confirming.set((await this.api.reevaluation()).count);
+    } catch (error) {
+      this.message.set({ kind: 'error', text: problemMessage(error) });
+    }
+  }
+
+  protected async save(reevaluate: boolean): Promise<void> {
+    this.saving.set(true);
+    const weightsOnly = onlyWeightsChanged(this.draft(), this.active());
+    try {
+      const saved = await this.api.saveCriteria(toBody(this.draft()), reevaluate);
+      this.confirming.set(null);
+      this.criteria.value.set(saved.version);
+      this.versions.reload();
+      this.pipeline.reload();
+      const back = weightsOnly
+        ? ` Only weights or labels changed: ${saved.rescored} evaluated ${saved.rescored === 1 ? 'vacancy keeps its' : 'vacancies keep their'} evaluation with a new score.`
+        : reevaluate
+          ? ` ${saved.reevaluated} ${saved.reevaluated === 1 ? 'vacancy goes' : 'vacancies go'} back to evaluation.`
+          : ' Evaluated vacancies stay as they are.';
+      this.message.set({ kind: 'ok', text: `Saved as version ${saved.version.version}.${back}` });
+    } catch (error) {
+      this.confirming.set(null);
+      this.message.set({ kind: 'error', text: problemMessage(error) });
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}

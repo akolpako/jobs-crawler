@@ -1,0 +1,46 @@
+/* Under 1180px the lists are a row of tabs above the sheet, which takes the whole width. */
+@media (min-width: 900px) and (max-width: 1179px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+    /* The row of tabs: a 38px tab, 2px around the tablist and 8px under it. */
+    --above-sheet: 50px;
+  }
+  app-sheet {
+    padding-left: 8px;
+  }
+}
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 0 4px;
+}
+.page-head h2 {
+  margin: 0;
+  font-size: var(--t-title);
+  font-weight: 500;
+  line-height: 1.2;
+}
+.page-head .rule {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--t-body);
+}
+.panel {
+  margin-top: 16px;
+}
+.message {
+  margin-top: 12px;
+}
+.pane-empty {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: var(--faint);
+}
+p {
+  margin: 0;
+}

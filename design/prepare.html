@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prepare mockup</title>
+<!--
+  The whole Prepare screen. Static, invented data.
+  Lists: Ready to apply (prepared), In work (preparing), Not started (shortlisted) and, under Other, Closed by the
+  employer (closed while it was shortlisted, in work or ready). The list is in the hash: #ready, #work, #todo, #closed;
+  without one the first list with rows opens.
+  The pane: head with "N similar ▾", the actions, Application (the steps by status and what comes next), Files (full
+  paths, a click copies one), then what the Review pane shows: facts, why this band, company, text.
+  Everything drawn comes from the vacancy as the server gives it today (status, history, preparation {startedAt,
+  notePath, files}) but the list Closed: GET /api/vacancies has no filter for "closed while in preparation", and a
+  row of a list carries no day of closing.
+
+  States, all by the address alone (several with a comma, `?state=early,empty`):
+  - ?state=early        the screen without the application part: three lists and the reading pane without steps, files and
+                        actions; Open leads to the Vacancy screen; the hint /jobs prepare, without an argument;
+  - ?state=confirm      the question before Mark applied (#ready);
+  - ?state=applied      after Mark applied: the row stays, dimmed, with what happened, until the list is left (#ready);
+  - ?state=reject       the reasons open (#ready, #work, #todo); ?state=rejected after a reason was picked;
+  - ?state=related      "2 similar ▾" open (#todo); ?state=compare the two postings side by side;
+  - ?state=nofiles      a vacancy in work with no note and no files recorded yet (#work);
+  - ?state=empty        nothing in any list; ?state=empty-list only the open list is empty;
+  - ?state=many         long lists with counts of two digits;
+  The check of the CV file (preparation.cvCheck) under Files. By default Ready to apply holds a check by
+  Resume-Matcher that read the PDF in full and left three words of the vacancy out of the CV, In work a check by
+  words only (Resume-Matcher off: the PDF is not parsed). One state sets the check of every row:
+  - ?state=cv-clean     read in full, no word missing;     ?state=cv-gaps  read in full, words missing;
+  - ?state=cv-partial   read in part, what the parser lost; ?state=cv-unread no text read, no gap;
+  - ?state=cv-own       words only, no parse;               ?state=cv-none  no check recorded (old preparations);
+  Closed shows no check: there is nothing to send.
+  Under 900px the lists are one row of segments with short names, as the first row of Evaluate.
+  Keys: j / k move, x reject (then 1-9, Esc cancels), r similar, o open. Mark applied has no key.
+-->
+<link rel="stylesheet" href="app.css">
+<style>
+  /* The score in the colour of its band, as in Evaluate. */
+  .band { display: inline-block; min-width: 34px; padding: 0 8px; border-radius: var(--r-m); font-size: var(--t-meta); font-weight: 500; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .band.green { background: var(--plus-soft); color: var(--plus); }
+  .band.yellow { background: var(--yellow-soft); color: var(--yellow); }
+  .band.red { background: var(--red-soft); color: var(--red); }
+  .right .line { display: inline-flex; gap: 6px; align-items: center; }
+  .breakdown { margin: 0 0 10px; color: var(--muted); font-size: var(--t-body); }
+  .breakdown .band { margin-right: 8px; }
+  .page-head .rule .mono { white-space: nowrap; }
+  .sheet .keys { display: none; }
+  @media (min-width: 1180px) and (hover: hover) { .sheet .keys { display: flex; } }
+
+  /* Under 1180px the pane stands under the list, as in Evaluate: the steps, files and actions live in it. */
+  @media (max-width: 1179px) {
+    .sheet .pane { display: block; margin: 4px 16px 0; padding: 22px 4px 28px; border-top: 1px solid var(--line); }
+    .sheet .pane:has(.pane-empty) { display: none; }
+  }
+
+  /* Pane */
+  .pane-head .rel { margin-left: auto; }
+  .pane-head:has(.rel) { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  @media (max-width: 599px) {
+    .pane-head:has(.rel) { grid-template-columns: 48px minmax(0, 1fr); row-gap: 12px; }
+    .pane-head .rel { grid-column: 1 / -1; margin-left: 0; }
+  }
+  .steps { flex-wrap: wrap; row-gap: 8px; }
+  /* A phone has no room for the lines between the steps. */
+  @media (max-width: 599px) { .steps { gap: 4px 8px; font-size: var(--t-meta); } .steps li { gap: 4px; } .steps li + li::before { display: none; } }
+  .next { margin-top: 12px; max-width: 68ch; color: var(--muted); font-size: var(--t-body); }
+  .next b { color: var(--text); font-weight: 500; }
+  .next .mono { white-space: nowrap; }
+  /* What happened to the vacancy instead of the actions: applied, rejected, closed. */
+  .state-note { display: flex; gap: 10px; align-items: flex-start; flex-basis: 100%; padding: 10px 12px; border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); }
+  .state-note .st { margin-top: 1px; }
+  .state-note b { color: var(--text); font-weight: 500; }
+  .state-note a { color: var(--text); font-weight: 500; }
+  section > .state-note { max-width: 720px; }
+  .no-files { color: var(--muted); font-size: var(--t-body); }
+
+  /* The check of the CV file: what a parser reads of it and which words of the vacancy it lacks. */
+  .cv-line { display: flex; gap: 10px; align-items: flex-start; max-width: 68ch; color: var(--muted); font-size: var(--t-body); }
+  .cv-line .st { margin-top: 1px; }
+  .cv-line b { color: var(--text); font-weight: 500; }
+  .cv-line > div, .cv-line > span { min-width: 0; overflow-wrap: anywhere; }
+  .cv-line + .cv-line { margin-top: 10px; }
+  .cv-issues { margin: 6px 0 0 18px; padding: 0; list-style: disc; }
+  .cv-issues li + li { margin-top: 2px; }
+  .cv-gaps { margin-top: 14px; }
+  .cv-gaps p { margin-bottom: 8px; color: var(--muted); font-size: var(--t-body); }
+  .cv-gaps p b { color: var(--text); font-weight: 500; }
+  .chip.gap { max-width: 100%; overflow-wrap: anywhere; background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .mock-ctx { margin-top: 14px; padding: 8px 10px; border: 1px dashed var(--line-strong); border-radius: var(--r-m); color: var(--muted); font-size: var(--t-meta); }
+  .mock-ctx[hidden] { display: none; }
+  /* The stage hint of the side panel is hidden under 900px; on the early screen nothing else names the command. */
+  .phone-hint { display: none; margin: 12px 4px 0; }
+  .phone-hint .mono { white-space: nowrap; }
+  @media (max-width: 899px) { .phone-hint:not([hidden]) { display: block; } }
+  .clear.is-empty .tick { background: var(--panel-2); color: var(--muted); }
+  .clear a.btn { text-decoration: none; }
+  .clear .btn[hidden] { display: none; }
+
+  /* The question before what cannot be taken back (app-confirm). */
+  dialog.ask { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 20px 24px; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); color: var(--text); box-shadow: var(--float); }
+  dialog.ask::backdrop { background: rgba(27, 26, 34, 0.35); }
+  dialog.ask h2 { font-size: var(--t-head); font-weight: 500; }
+  dialog.ask p { margin-top: 8px; color: var(--muted); line-height: 1.45; }
+  dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+  /* Phone and narrow window: the lists in one row of segments with short names. */
+  .pnav { display: none; }
+  @media (max-width: 899px) {
+    .side #nav { display: none; }
+    .pnav { display: flex; width: min(100%, 460px); gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel-2); }
+    .pnav button { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); font: inherit; font-size: var(--t-body); white-space: nowrap; cursor: pointer; }
+    .pnav button[aria-current] { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .pnav .n { color: var(--faint); font-size: var(--t-meta); font-variant-numeric: tabular-nums; }
+    /* The short name is for the eye; a screen reader hears the whole name. */
+    .pnav .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main" id="rail"></nav>
+  <div class="work">
+    <header class="topbar"><ol class="strip" id="strip"></ol></header>
+    <aside class="side">
+      <h1>Prepare</h1>
+      <div id="nav"></div>
+      <nav class="pnav" id="pnav" aria-label="Lists"></nav>
+      <div class="grow"></div>
+      <section class="card collect" aria-label="How it starts">
+        <div class="top"><h2>Started from the chat</h2></div>
+        <p class="hint" style="margin:8px 0 0">Run <code class="mono">/jobs prepare</code> in Claude Code.</p>
+      </section>
+    </aside>
+    <div class="main">
+      <div class="sheet">
+        <div class="listcol">
+          <div class="page-head"><div><h2 id="title"></h2><p class="rule" id="rule"></p></div></div>
+          <p class="mock-ctx" id="ctx" hidden>Mockup: the screen without the application part. Three lists and the reading pane of Review; no steps, no files, no actions. Open leads to the Vacancy screen.</p>
+          <section class="panel" id="list"></section>
+          <p class="note phone-hint" id="hint" hidden>Start in Claude Code: <code class="mono">/jobs prepare</code></p>
+        </div>
+        <aside class="pane" id="pane" aria-label="Selected vacancy"></aside>
+        <div class="keys" aria-hidden="true" id="keys"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="sr-only" role="status" aria-live="polite" id="live"></p>
+
+<script src="app.js"></script>
+<script>
+  App.shell('prepare');
+
+  const QUERY = new URLSearchParams(location.search);
+  const STATES = new Set((QUERY.get('state') ?? '').split(',').filter(Boolean));
+  // The screen without the application part: the lists and the reading pane, nothing to do but Open.
+  const EARLY = STATES.has('early');
+
+  // ---------- Invented data ----------
+  const ICON = {
+    inbox: '<path d="M3 13 6 5h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+  };
+  const svg = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+
+  const PL = {
+    zurich: { name: 'Zürich' }, winterthur: { name: 'Winterthur' }, bern: { name: 'Bern' },
+    luzern: { name: 'Luzern' }, basel: { name: 'Basel' }, lausanne: { name: 'Lausanne' },
+  };
+  const at = (raw, ...keys) => ({ raw, at: keys.map((k) => PL[k]) });
+  const unrec = (raw) => ({ raw });
+
+  // The group of a vacancy (GET /api/vacancies/{id}/related), as on the Review pane.
+  const HALDEN = {
+    current: { self: true, site: 'jobs.ch', place: at('Zurich', 'zurich'), date: '13 Nov', role: 'Tech Lead Payments Platform (80–100%)', status: 'Shortlisted' },
+    items: [
+      { site: 'LinkedIn', kind: 'merged', place: at('Zurich, Zurich, Switzerland', 'zurich'), date: '13 Nov', role: 'Tech Lead, Payments Platform', status: 'Merged',
+        why: 'Text 95% contained, same title' },
+      { site: 'jobs.ch', kind: 'parallel', place: at('Winterthur', 'winterthur'), date: '12 Nov', role: 'Tech Lead Payments Platform (80–100%)', status: 'New',
+        why: 'Same text, another city' },
+    ],
+  };
+  const HALDEN_PAIR = {
+    verdict: 'merged',
+    signals: 'Merged by the system, 13 Nov · 95% contained · same title · other site',
+    a: { site: 'jobs.ch', role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', place: at('Zurich', 'zurich'), date: '13 Nov', status: ['Shortlisted', 'violet'] },
+    b: { site: 'LinkedIn', role: 'Tech Lead, Payments Platform', company: 'Halden Pay AG', place: at('Zurich, Zurich, Switzerland', 'zurich'), date: '13 Nov', status: ['Merged into the jobs.ch posting', ''] },
+    chunks: [
+      { side: 'a', t: 'Halden Pay AG · Hardturmstrasse 161, 8005 Zürich · Festanstellung · 80–100%' },
+      { side: 'both', br: true, t: 'Halden Pay is the card acquirer behind more than 40,000 Swiss merchants. We are looking for a Tech Lead to guide the team that builds our payments platform.' },
+      { side: 'both', br: true, t: 'What you bring: seven or more years of backend development on the JVM; Java 21, Spring Boot and Kafka in production;' },
+      { side: 'b', t: 'experience with Flink or another stream processor;' },
+      { side: 'both', t: 'fluent English, German is a plus.' },
+      { side: 'skip', of: 'b', br: true, t: 'Seniority level: Mid-Senior level. Employment type: Full-time.' },
+    ],
+  };
+  const WINTERTHUR_PAIR = {
+    ...HALDEN_PAIR, verdict: 'parallel',
+    signals: 'Parallel by the system, 13 Nov · 96% contained · same region, other city · same site',
+    b: { site: 'jobs.ch', role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', place: at('Winterthur', 'winterthur'), date: '12 Nov', status: ['New', 'violet'] },
+    chunks: HALDEN_PAIR.chunks.filter((c) => c.side !== 'skip').map((c) => (c.side === 'b' ? { ...c, side: 'both' } : c)),
+  };
+
+  const DIR = '/Users/me/Documents/applications';
+  // `preparation.cvCheck`: the last check of the CV file the agent recorded. `resume_matcher` parsed the
+  // file (`extractability` full, partial or none, and what the parser lost, in the agent's words); `keywords` is the
+  // skill's own check without Resume-Matcher, words only, no parse. `gaps`: words of the vacancy the CV as built does
+  // not use. `file` is a `cv` file of the preparation; here it is the CV PDF of the row. No score, no share, no count of
+  // the words that are there.
+  const CV = {
+    clean: { method: 'resume_matcher', at: '21 Nov', extractability: 'full', issues: [], gaps: [] },
+    gaps: { method: 'resume_matcher', at: '21 Nov', extractability: 'full', issues: ['The photo is skipped.'], gaps: ['Kafka Streams', 'Terraform', 'On-call'] },
+    partial: { method: 'resume_matcher', at: '21 Nov', extractability: 'partial',
+      issues: ['Two columns on page 1: the right one is read after the left one.', 'The photo is skipped.'], gaps: ['Terraform'] },
+    unread: { method: 'resume_matcher', at: '21 Nov', extractability: 'none',
+      issues: ['No text layer: the pages are images.'], gaps: [] },
+    own: { method: 'keywords', at: '21 Nov', extractability: null, issues: [], gaps: ['Kotlin', 'Azure'] },
+  };
+  // `days`: the days of the status changes, from the history of the vacancy. `prep`: its `preparation`; none before
+  // the agent starts. `note` is `notePath`, `files` are `files[] {kind, path}` with the kinds cv, letter and other.
+  // The letter is always Motivationsschreiben_<Name>.pdf in the folder of the application, the
+  // CV PDF is named as the PDF of the plain build, cv-variant.yaml is of the kind other, a second application to the
+  // same company lies in <Company>/<Position>/, and the set of a watched company has no letter.
+  const ROWS = {
+    ready: [
+      { role: 'Staff Software Engineer', company: 'Aareblick Health AG', place: at('3011 Bern', 'bern'), posted: '12 Nov', score: 86, raw: 9,
+        plus: [['Staff scope', 4], ['Java, Spring, Kafka', 3], ['Regulated systems', 2]], minus: [], sources: ['jobs.ch'],
+        facts: [['Office', 'Hybrid, 2 days'], ['Language', 'English']],
+        summary: 'Technical owner of the patient record platform of a hospital group. Java 21, Kafka, team of eight.',
+        days: { shortlisted: '18 Nov', work: '19 Nov', ready: '21 Nov' },
+        prep: { note: `${DIR}/Aareblick Health/Aareblick Health.md`, files: [['cv', `${DIR}/Aareblick Health/CV_Andrea_Muster.pdf`], ['letter', `${DIR}/Aareblick Health/Motivationsschreiben_Andrea_Muster.pdf`], ['other', `${DIR}/Aareblick Health/cv-variant.yaml`]], cv: CV.gaps } },
+    ],
+    work: [
+      { role: 'Staff Engineer, Ticketing Backend for Regional Transport Operators', company: 'Rotsee Mobility AG', place: at('Bern', 'bern'), posted: '13 Nov', score: 84, raw: 8,
+        plus: [['Lead scope', 4], ['Java, Spring', 3], ['Transport', 1]], minus: [], sources: ['jobs.ch'],
+        flags: [{ label: 'Office', title: 'The office mode is not stated' }],
+        facts: [['Office', 'not stated'], ['Language', 'English, German a plus']],
+        summary: 'Technical owner of fare calculation and ticket validation for regional transport. Spring Boot services, PostgreSQL.',
+        days: { shortlisted: '19 Nov', work: '21 Nov' },
+        // Rotsee Mobility is watched (watch: true): its set has no letter.
+        prep: { note: `${DIR}/Rotsee Mobility/Rotsee Mobility.md`, files: [['cv', `${DIR}/Rotsee Mobility/CV_Andrea_Muster.pdf`], ['other', `${DIR}/Rotsee Mobility/cv-variant.yaml`]], cv: CV.own } },
+    ],
+    todo: [
+      { role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', place: at('Zurich', 'zurich'), posted: '13 Nov', score: 88, raw: 10,
+        plus: [['Lead scope', 4], ['Java, Spring, Kafka', 3], ['Payments', 2], ['Product company', 1]], minus: [], sources: ['jobs.ch'], group: HALDEN,
+        facts: [['Office', 'Hybrid, 2 days'], ['Language', 'English']],
+        summary: 'Leads six engineers on the card acquiring backend. Owns architecture of the settlement services, Java 21 and Kafka.',
+        days: { shortlisted: '20 Nov' } },
+      { role: 'Senior Java Engineer', company: 'Sihltal Logistics AG', place: at('Bern, Luzern und Zürich', 'bern', 'luzern', 'zurich'), posted: '11 Nov', score: 64, raw: 3,
+        plus: [['Java, Spring', 3], ['Product company', 1]], minus: [['Office 4 days', -1]], sources: ['LinkedIn'],
+        facts: [['Office', '4 days'], ['Language', 'German']],
+        summary: 'Route planning for parcel logistics. Three sites, one team; four office days a week.',
+        days: { shortlisted: '21 Nov' } },
+    ],
+    closed: [
+      { role: 'Senior Backend Engineer', company: 'Lindwurm Privatbank AG', place: unrec('Zürich-Flughafen'), posted: '5 Nov', score: 71, raw: 5,
+        plus: [['Java, Spring, Kafka', 3], ['Regulated systems', 2]], minus: [], sources: ['jobs.ch'],
+        facts: [['Office', '3 days'], ['Language', 'German, English']],
+        summary: 'Core banking interfaces of a private bank. Java 17, Oracle, a team of four.',
+        days: { shortlisted: '10 Nov', work: '12 Nov', closed: '14 Nov' }, from: 'work',
+        // The second application to Lindwurm Privatbank: its files go into a folder of the position.
+        prep: { note: `${DIR}/Lindwurm Privatbank/Senior Backend Engineer/Lindwurm Privatbank.md`, files: [['cv', `${DIR}/Lindwurm Privatbank/Senior Backend Engineer/CV_Andrea_Muster.pdf`], ['letter', `${DIR}/Lindwurm Privatbank/Senior Backend Engineer/Motivationsschreiben_Andrea_Muster.pdf`], ['other', `${DIR}/Lindwurm Privatbank/Senior Backend Engineer/cv-variant.yaml`]], cv: CV.clean } },
+    ],
+  };
+  if (STATES.has('nofiles')) ROWS.work[0].prep = { note: null, files: [] };
+  // One state sets the check of every row that has a preparation: ?state=cv-clean, cv-gaps, cv-partial, cv-unread,
+  // cv-own, cv-none.
+  const CV_STATE = [...STATES].find((s) => s.startsWith('cv-'))?.slice(3);
+  if (CV_STATE) for (const r of Object.values(ROWS).flat()) if (r.prep) r.prep = { ...r.prep, cv: CV[CV_STATE] ?? null };
+  if (STATES.has('many')) {
+    const NAMES = ['Brunnmatt Systems AG', 'Ferrovia Assurances SA', 'Nordhang Software GmbH', 'Quellwerk Labs', 'Glarus Data AG', 'Quellbach Fintech AG', 'Emmental Energie AG', 'Kessler Consulting Partners', 'Limmat Securities AG', 'Morgenhorn Trading AG', 'Thunersee Versicherung AG'];
+    const ROLES = ['Senior Software Engineer (Java)', 'Staff Engineer, Payments Ledger', 'Backend Engineer Java / Kotlin', 'Principal Engineer, Data Platform', 'Senior Java Engineer, Client Data Platform for Life Insurers'];
+    const CITIES = ['zurich', 'bern', 'basel', 'lausanne', 'luzern'];
+    for (const [id, n] of [['ready', 11], ['work', 9], ['todo', 9], ['closed', 9]]) {
+      for (let i = 0; i < n; i++) ROWS[id].push({ ...ROWS[id][0], group: undefined, role: ROLES[i % ROLES.length], company: NAMES[i % NAMES.length], place: at('', CITIES[i % CITIES.length]), score: 83 - 3 * i, posted: `${10 - (i % 9)} Nov` });
+    }
+  }
+  if (STATES.has('empty')) for (const id of Object.keys(ROWS)) ROWS[id] = [];
+  for (const id of Object.keys(ROWS)) ROWS[id].forEach((r, i) => { r.id = `${id}-${i}`; });
+
+  // Company briefs come from the company (GET /api/companies/{id}); invented here.
+  const BRIEFS = {
+    'Aareblick Health AG': ['Hospital group of the canton with its own software unit. Stable, public owner.', [['Size', '2 400 people'], ['Reviews', '3.9 of 5, 140 on kununu'], ['Interviews', 'practical']]],
+    'Rotsee Mobility AG': ['Ticketing and fare software for regional transport operators.', [['Size', '120 people'], ['Interviews', 'unknown']]],
+    'Halden Pay AG': ['Card acquirer for Swiss merchants, owned by two cantonal banks. Profitable, hiring in engineering.', [['Size', '350 people'], ['Reviews', '4.1 of 5, 86 on kununu'], ['Interviews', 'practical']]],
+    'Lindwurm Privatbank AG': ['Private bank with 600 people, most of them in Zürich.', [['Size', '600 people'], ['Interviews', 'unknown']]],
+  };
+  // Reject reasons come from GET /api/reject-reasons; Other is always last.
+  const REASONS = [['consulting', 'Consulting'], ['commute', 'Commute'], ['stack', 'Stack does not fit'], ['level', 'Level too low'], ['salary', 'Salary'], ['other', 'Other']];
+
+  // The steps follow the status alone: the server keeps no checklist of the preparation.
+  const STEPS = ['Shortlisted', 'In work', 'Ready', 'Applied'];
+  const LISTS = [
+    { id: 'ready', name: 'Ready to apply', short: 'Ready', step: 2, rule: 'Send the files yourself, then mark it as applied.',
+      early: 'The agent has finished these applications.',
+      empty: ['Nothing ready yet', 'An application comes here when the agent has finished its files.'] },
+    { id: 'work', name: 'In work', short: 'In work', step: 1, rule: 'The agent prepares these and asks you in Claude Code.',
+      early: 'The agent prepares these and asks you in Claude Code.',
+      empty: ['Nothing in work', 'A vacancy is here while the agent prepares its application.'] },
+    { id: 'todo', name: 'Not started', short: 'Not started', step: 0, rule: 'Shortlisted. Start with <code class="mono">/jobs prepare</code> in Claude Code; it asks which one.',
+      empty: ['Nothing waits to be started', 'A vacancy you shortlist in Review comes here.'] },
+    { id: 'closed', name: 'Closed by the employer', short: 'Closed', other: true, rule: 'Taken down in the last 30 days while you were preparing.',
+      empty: ['Nothing closed lately', 'A vacancy the employer takes down while you prepare it shows here for 30 days.'] },
+  ].filter((l) => !(EARLY && l.other));
+  const listOf = (id) => LISTS.find((l) => l.id === id);
+  const EMPTY_LIST = STATES.has('empty-list') ? (listOf(location.hash.slice(1)) ?? LISTS[0]).id : null;
+  if (EMPTY_LIST) ROWS[EMPTY_LIST] = [];
+
+  // ---------- Rendering ----------
+  const band = (score) => (score >= 80 ? 'green' : score >= 50 ? 'yellow' : 'red');
+  const BAND = { green: ['Green', 'Score 80 to 100'], yellow: ['Yellow', 'Score 50 to 79'], red: ['Red', 'Score 0 to 49'] };
+  const signed = (w) => (w > 0 ? '+' + w : '−' + -w);
+  const breakdown = (r) => `${r.plus.concat(r.minus).map(([n, w]) => signed(w) + ' ' + n).join(', ')} = ${r.raw}, ${r.score}/100`;
+  const btn = (label, act, k, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}">${label}${k ? ` <kbd>${k}</kbd>` : ''}</button>`;
+  // The command takes no argument and copies nothing: the skill asks which vacancy to prepare.
+  const CMD = '<code class="mono">/jobs prepare</code>';
+  const filesOf = (r) => (r.prep ? [...(r.prep.note ? [['note', r.prep.note]] : []), ...r.prep.files] : []);
+  const countWord = (n, word) => `${['no', 'one', 'two', 'three', 'four', 'five'][n] ?? n} ${word}${n === 1 ? '' : 's'}`;
+
+  // What this visit decided, by row id: the row stays in place, dimmed, until the list is left.
+  const decided = new Map();
+  const open = (r) => !decided.has(r.id);
+  const count = (id) => ROWS[id].filter(open).length;
+  let list = null, current = -1, rejecting = false;
+  const rows = () => ROWS[list.id];
+  const live = document.getElementById('live');
+  const pane = document.getElementById('pane');
+
+  function rowHtml(r, l) {
+    // A list is one status, so a row needs no status pill: the score and a day, the day posted or, in Closed, the
+    // day the employer took it down.
+    const day = l.id === 'closed' ? `<span class="date" title="Posted ${r.posted}">closed ${r.days.closed}</span>` : `<span class="date" title="Posted ${r.posted}">${r.posted}</span>`;
+    const right = `<span class="line"><span class="band ${band(r.score)}" title="${breakdown(r)}">${r.score}</span></span>${day}`;
+    return `<li class="row" tabindex="-1" data-id="${r.id}"><div class="head">${App.avatar(r.company)}
+        <span class="title"><span class="role" title="${r.role}">${r.role}</span><span class="where">${r.company}, ${App.placeRow(r.place)}</span></span>
+        <span class="right">${right}</span></div>
+      <p class="outcome"><span class="text"></span></p></li>`;
+  }
+
+  function actionsHtml(r, l) {
+    if (EARLY || l.id === 'closed') return btn('Open', 'o', 'o');
+    return (l.id === 'ready' ? btn('Mark applied', 'applied', '', 'primary') : '') + btn('Reject', 'x', 'x') + btn('Open', 'o', 'o');
+  }
+
+  function applicationHtml(r, l) {
+    // Decided in this visit: an applied one has all its steps done, a rejected one has no next step.
+    const done = decided.get(r.id);
+    if (done) return done.ok ? `<section><h4>Application</h4>${App.steps(STEPS, STEPS.length)}</section>` : '';
+    if (l.id === 'closed') {
+      const was = { todo: 'not started yet', work: 'in work', ready: 'ready to apply' }[r.from];
+      return `<section><p class="state-note" role="note">${App.st('warn', 'Closed')}<span><b>Closed by the employer</b> · ${r.days.closed}. It was ${was}; there is nothing to send.${filesOf(r).length ? ' Its files stay where they are.' : ''}</span></p></section>`;
+    }
+    const next = {
+      todo: `Shortlisted ${r.days.shortlisted}. Next: run ${CMD} in Claude Code; it asks which vacancy to prepare.`,
+      work: `In work since ${r.days.work}. The agent asks you in Claude Code as it goes; continue with ${CMD}.`,
+      ready: `Ready since ${r.days.ready}. <b>Send the files yourself</b>, then mark it as applied.`,
+    }[l.id];
+    return `<section><h4>Application</h4>${App.steps(STEPS, l.step)}<p class="next">${next}</p></section>`;
+  }
+
+  function filesHtml(r, l) {
+    if (!r.prep) return '';
+    const files = filesOf(r);
+    return `<section><h4>Files${files.length ? '<small>click a path to copy it</small>' : ''}</h4>${files.length ? App.files(files) : '<p class="no-files">No files recorded yet. The agent records the note and the files as it writes them.</p>'}</section>`;
+  }
+
+  // ---------- The check of the CV ----------
+  const cvFile = (r) => r.prep?.files.find(([kind]) => kind === 'cv')?.[1] ?? null;
+  const fileName = (path) => `<span class="mono">${path.split('/').pop()}</span>`;
+  // What a parser makes of the file, by `extractability`; a check by words only parses nothing.
+  const PARSE = {
+    full: ['ok', 'Read in full', 'Reads in full.', (f, more) => `A parser gets all the text of ${f}${more ? '. Worth a look:' : '.'}`],
+    partial: ['warn', 'Read in part', 'Reads in part.', (f, more) => `A parser loses some of ${f}${more ? ':' : '.'}`],
+    none: ['fail', 'Not read', 'Does not read.', (f, more) => `A parser gets no text from ${f}; an ATS sees an empty file${more ? ':' : '.'}`],
+    keywords: ['idle', 'Not parsed', 'Not parsed.', (f) => `Resume-Matcher is off, so the agent compared the words of the vacancy with the text of ${f} only.`],
+  };
+  const parseOf = (c) => PARSE[c.method === 'keywords' ? 'keywords' : c.extractability];
+
+  // Its own part under Files, once the preparation has a CV file. Not in Closed: nothing is sent there.
+  function cvCheckHtml(r, l) {
+    const file = cvFile(r);
+    if (!file || l.id === 'closed') return '';
+    const c = r.prep.cv;
+    if (!c) return '<section><h4>CV check</h4><p class="no-files">No check of the CV recorded yet.</p></section>';
+    const [kind, label, head, text] = parseOf(c);
+    const issues = c.issues.length ? `<ul class="cv-issues">${c.issues.map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
+    const gaps = c.gaps.length
+      ? `<div class="cv-gaps"><p><b>Not in the CV:</b> words of the vacancy the CV as built does not use.</p><div class="chips">${c.gaps.map((g) => `<span class="chip gap">${g}</span>`).join('')}</div></div>`
+      : c.extractability === 'none'
+        ? `<p class="cv-line">${App.st('idle', 'No word missing in the text')}<span><b>No word missing in the text.</b> The agent compared the words of the vacancy with the text of the CV variant, not with the PDF.</span></p>`
+        : `<p class="cv-line">${App.st('ok', 'No word missing')}<span><b>No word missing.</b> Every keyword the agent took from the vacancy is in the CV.</span></p>`;
+    const how = c.method === 'keywords' ? 'words only' : 'Resume-Matcher';
+    return `<section><h4>CV check<small>${how} · ${c.at}</small></h4>
+      <div class="cv-line">${App.st(kind, label)}<div><b>${head}</b> ${text(fileName(file), c.issues.length > 0)}${issues}</div></div>${gaps}</section>`;
+  }
+
+  function readingHtml(r) {
+    const b = band(r.score);
+    const facts = [['Posted', r.posted], ['Location', App.placeFact(r.place)], ...r.facts, ['Source', r.sources.map((s) => `<a href="#">${s}</a>`).join(', ')]];
+    const brief = BRIEFS[r.company] ?? ['Software company.', [['Size', 'unknown']]];
+    return `<section><dl class="grid-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
+      <section><h4>Why ${BAND[b][0]}<small>${BAND[b][1]}</small></h4><p class="breakdown"><span class="band ${b}">${r.score}</span>${breakdown(r)}</p>
+        <div class="chips">${r.plus.map(([t]) => `<span class="chip p">${t}</span>`).join('')}${r.minus.map(([t]) => `<span class="chip m">${t}</span>`).join('')}</div>
+        ${r.flags ? `<div class="chips">${r.flags.map((f) => `<span class="chip mk" tabindex="0" data-tip="${f.title}"><span class="sr-only">Unclear: </span>${f.label}</span>`).join('')}</div>` : ''}</section>
+      <section><h4>Company</h4><div class="company-card"><p>${brief[0]}</p><dl>${brief[1].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></section>
+      <section><h4>Vacancy text</h4><div class="text"><p>${r.summary}</p>
+        <p><b>What you will do</b></p><ul><li>Design and build backend services together with the product team</li><li>Review code and mentor other engineers</li><li>Take part in the on-call rotation, about one week in six</li></ul>
+        <p><b>What you bring</b></p><ul><li>Seven or more years of backend development on the JVM</li><li>Java 21, Spring Boot, a message broker in production</li><li>Fluent English; German is an advantage</li></ul></div></section>`;
+  }
+
+  function paneHtml(r, l) {
+    const similar = r.group && !EARLY ? `<span class="rel">${App.relatedButton(r.group.items.length)}</span>` : '';
+    const reasons = '<div class="reasons"><p>Why reject it? <span>Press a number, Esc cancels.</span></p><ul>' +
+      REASONS.map(([k, label], i) => `<li><button type="button" class="btn" data-reason="${k}">${label} <kbd>${i + 1}</kbd></button></li>`).join('') + '</ul></div>';
+    const done = decided.get(r.id);
+    const actions = done
+      ? `<p class="state-note" role="note">${App.st(done.ok ? 'ok' : 'idle', done.ok ? 'Applied' : 'Rejected')}<span>${done.html}</span></p>${btn('Open', 'o', 'o')}`
+      : actionsHtml(r, l);
+    return `<div class="pane-head">${App.avatar(r.company)}<div><h3>${r.role}</h3><p>${r.company}, ${App.placeRow(r.place)}</p></div>${similar}</div>
+      <div class="actions">${actions}</div>${done || EARLY ? '' : reasons}
+      ${EARLY ? '' : applicationHtml(r, l) + filesHtml(r, l) + cvCheckHtml(r, l)}
+      ${readingHtml(r)}`;
+  }
+
+  function renderPane() {
+    const r = rows()[current];
+    pane.classList.toggle('is-rejecting', rejecting);
+    if (!r) { pane.innerHTML = '<div class="pane-empty">Nothing selected</div>'; return; }
+    pane.innerHTML = paneHtml(r, list);
+    pane.scrollTop = 0;
+  }
+
+  function select(i, focus = false) {
+    if (i < 0 || i >= rows().length) return;
+    current = i; rejecting = false;
+    const els = [...document.querySelectorAll('#list .row')];
+    els.forEach((li, n) => li.classList.toggle('is-current', n === i));
+    renderPane();
+    if (focus) els[i].focus({ preventScroll: true });
+  }
+
+  function renderCounts() {
+    for (const l of LISTS) {
+      const n = count(l.id), el = document.querySelector(`#nav [data-view="${l.id}"] .n`);
+      el.textContent = n; el.classList.toggle('zero', n === 0);
+    }
+    document.getElementById('pnav').innerHTML = LISTS.map((l) => `<button type="button" data-view="${l.id}" title="${l.name}" ${l === list ? 'aria-current="page"' : ''}>
+        <span class="short" aria-hidden="true">${l.short}</span><span class="long">${l.name}</span><span class="n">${count(l.id)}</span></button>`).join('');
+  }
+
+  // The empty state names the next list with rows; with nothing to prepare at all it leads to Review.
+  function emptyHtml(l) {
+    const next = LISTS.find((x) => x !== l && !x.other && count(x.id) > 0);
+    const action = next ? `<button type="button" class="btn primary" data-list="${next.id}">Go to ${next.name} (${count(next.id)})</button>`
+      : l.other ? '' : '<a class="btn primary" href="review.html">Go to Review</a>';
+    return `<div class="clear is-empty"><span class="tick">${svg('inbox')}</span><h3>${l.empty[0]}</h3><p>${l.empty[1]}</p>${action}</div>`;
+  }
+
+  // Leaving a list: what was applied or rejected in it is gone from Prepare.
+  function leave() {
+    if (!list) return;
+    ROWS[list.id] = rows().filter(open);
+  }
+
+  function view(id) {
+    leave();
+    list = listOf(id); current = -1; rejecting = false;
+    document.getElementById('title').textContent = list.name;
+    document.getElementById('rule').innerHTML = EARLY ? list.early ?? list.rule : list.rule;
+    document.getElementById('hint').hidden = !EARLY || list.id === 'todo';
+    document.getElementById('ctx').hidden = !EARLY;
+    const el = document.getElementById('list');
+    el.classList.toggle('is-clear', rows().length === 0);
+    el.innerHTML = `<div class="table"><ol>${rows().map((r) => rowHtml(r, list)).join('')}</ol></div>${emptyHtml(list)}`;
+    document.getElementById('keys').innerHTML = '<span><kbd>j</kbd><kbd>k</kbd> move</span>' + (EARLY || list.id === 'closed' ? '' : '<span><kbd>x</kbd> reject</span>') + (EARLY ? '' : '<span><kbd>r</kbd> similar</span>') + '<span><kbd>o</kbd> open</span>';
+    renderCounts();
+    if (rows().length) select(0); else renderPane();
+  }
+
+  // ---------- Behaviour ----------
+  // The question before what cannot be taken back: the focus starts on Cancel, Esc cancels.
+  const ask = (() => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask'; dlg.setAttribute('role', 'alertdialog');
+    document.body.append(dlg);
+    let go = null;
+    dlg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; dlg.close(); if ('yes' in b.dataset) go(); });
+    return (title, text, label, then) => {
+      go = then;
+      dlg.setAttribute('aria-label', title);
+      dlg.innerHTML = `<h2>${title}</h2><p>${text}</p><div class="foot"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn primary" data-yes>${label}</button></div>`;
+      dlg.showModal(); dlg.querySelector('[data-no]').focus();
+    };
+  })();
+
+  function finish(r, ok, text, html = text) {
+    decided.set(r.id, { ok, html });
+    rejecting = false;
+    const li = document.querySelector(`#list [data-id="${r.id}"]`);
+    li.classList.add('is-decided');
+    const out = li.querySelector('.outcome');
+    out.className = 'outcome ' + (ok ? 'ok' : 'no'); out.querySelector('.text').textContent = text;
+    live.textContent = text;
+    renderCounts();
+    renderPane();
+  }
+
+  function act(action, reason) {
+    const r = rows()[current];
+    if (!r) return;
+    if (action === 'o') { live.textContent = 'Opens the Vacancy screen.'; return; }
+    if (EARLY || !open(r) || list.id === 'closed') return;
+    if (action === 'applied' && list.id === 'ready') {
+      const n = filesOf(r).length;
+      return ask('Mark as applied?', `${r.role} at ${r.company} moves to Applied with today as the day it was sent${n ? ` and its ${countWord(n, 'file')}` : ''}. This cannot be taken back.`, 'Mark applied',
+        // The outcome leads to the Vacancy screen.
+        () => finish(r, true, 'Applied today.', `<b>Applied today.</b> <a href="#" data-act="o">Its vacancy</a> shows the application${n ? ` with its ${countWord(n, 'file')}` : ''}.`));
+    }
+    if (action === 'x') {
+      rejecting = true; renderPane();
+      pane.querySelector('[data-reason]').focus();
+      return;
+    }
+    if (action === 'reason') {
+      const label = REASONS.find(([k]) => k === reason)[1].toLowerCase();
+      // A vacancy rejected before the agent started goes back from Review → Rejected; one rejected later does not.
+      const after = r.prep ? 'It does not come back: its application was started.' : 'Review → Rejected keeps it for 30 days; from there it can go back to Review.';
+      return finish(r, false, `Rejected: ${label}.`, `<b>Rejected: ${label}.</b> ${after}`);
+    }
+  }
+
+  // j and k skip the rows decided in this visit; a click still selects one.
+  function move(step) {
+    let i = current;
+    do { i += step; } while (i >= 0 && i < rows().length && !open(rows()[i]));
+    if (i >= 0 && i < rows().length) select(i, true);
+  }
+  function openRelated() { const b = pane.querySelector('[data-related]'); if (b) App.related.open(b); }
+
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-list], .pnav [data-view]');
+    if (go) return selectList(go.dataset.list ?? go.dataset.view);
+    const b = e.target.closest('button, a[data-act]');
+    if (e.target.closest('#pane')) {
+      if (b?.matches('a')) e.preventDefault();
+      if (b?.dataset.reason) act('reason', b.dataset.reason); else if (b?.dataset.act) act(b.dataset.act);
+      return;
+    }
+    const li = e.target.closest('#list .row');
+    if (li) select(rows().findIndex((r) => r.id === li.dataset.id));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target.closest('input, textarea, select, .rel-menu, dialog')) return;
+    if (rejecting) {
+      if (e.key === 'Escape') { rejecting = false; renderPane(); e.preventDefault(); return; }
+      const n = Number(e.key);
+      if (n >= 1 && n <= REASONS.length) { act('reason', REASONS[n - 1][0]); e.preventDefault(); }
+      return;
+    }
+    switch (e.key) {
+      case 'j': move(1); break;
+      case 'k': move(-1); break;
+      case 'x': act('x'); break;
+      case 'o': act('o'); break;
+      case 'r': openRelated(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  App.related.set({
+    group: () => rows()[current].group,
+    pick: (it) => { live.textContent = `Opens the Vacancy screen of the ${it.site} posting in ${it.place.at[0].name}.`; },
+    compare: (it) => App.compare.open(it.kind === 'parallel' ? WINTERTHUR_PAIR : HALDEN_PAIR),
+  });
+
+  // Without a list in the address, the first list with rows.
+  if (!listOf(location.hash.slice(1))) history.replaceState(null, '', '#' + (LISTS.find((l) => !l.other && count(l.id) > 0) ?? LISTS[0]).id);
+  const selectList = App.sideNav(document.getElementById('nav'), LISTS.flatMap((l) => [...(l.other ? [{ label: 'Other' }] : []), { id: l.id, name: l.name, n: count(l.id) }]), (it) => view(it.id));
+
+  // With nothing to prepare the strip shows no marks on Prepare.
+  if (STATES.has('empty')) {
+    const stage = document.querySelector('.strip [data-stage="prepare"]');
+    stage.querySelector('.cnt.you')?.remove();
+    const ai = stage.querySelector('.cnt.ai');
+    ai.textContent = 'AI'; ai.classList.add('none'); ai.title = 'The agent works here, nothing waits';
+  }
+
+  if (STATES.has('confirm')) act('applied');
+  if (STATES.has('applied')) { act('applied'); document.querySelector('dialog.ask [data-yes]')?.click(); }
+  if (STATES.has('reject')) act('x');
+  if (STATES.has('rejected')) { act('x'); act('reason', 'commute'); }
+  if (STATES.has('related')) setTimeout(openRelated, 50);
+  if (STATES.has('compare')) App.compare.open(HALDEN_PAIR);
+</script>
+</body>
+</html>

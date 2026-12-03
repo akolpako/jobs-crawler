@@ -1,0 +1,55 @@
+- heading "Staff Software Engineer, Customer Data" [level=3]
+- paragraph: Aare Data AG, Bern
+- button "Mark applied"
+- button "Reject x"
+- button "Open o"
+- heading "Application" [level=4]
+- list:
+  - listitem: Shortlisted (done)
+  - listitem: In work (done)
+  - listitem: Ready
+  - listitem: Applied
+- paragraph: /Ready since \d+ Nov\. Send the files yourself, then mark it as applied\./
+- heading "Files click a path to copy it" [level=4]
+- list:
+  - listitem:
+    - text: Note
+    - button "/Users/me/Documents/applications/Aare Data/Aare Data.md"
+  - listitem:
+    - text: Cv
+    - button "/Users/me/Documents/applications/Aare Data/CV_Andrea_Muster.pdf"
+  - listitem:
+    - text: Letter
+    - button "/Users/me/Documents/applications/Aare Data/Motivationsschreiben_Andrea_Muster.pdf"
+  - listitem:
+    - text: Other
+    - button "/Users/me/Documents/applications/Aare Data/cv-variant.yaml"
+- heading /CV check Resume-Matcher · \d+ Nov/ [level=4]
+- text: "Reads in full. A parser gets all the text of CV_Andrea_Muster.pdf. Worth a look:"
+- list:
+  - listitem: The photo is skipped.
+- paragraph: "Not in the CV: words of the vacancy the CV as built does not use."
+- list "Words not in the CV":
+  - listitem: Kafka Streams
+  - listitem: Terraform
+  - listitem: On-call
+- term: Posted
+- definition: /\d+ Nov/
+- term: Location
+- definition:
+  - link "Bern":
+    - /url: /settings/places?place=:id
+- term: Source
+- definition:
+  - link "jobs.ch":
+    - /url: https://www.jobs.ch/en/vacancies/detail/s1/
+- heading /Why Green Score \d+ to \d+/ [level=4]
+- paragraph:
+  - img /Score \d+ of \d+, green/: /\d+/
+  - text: /\+2 Role scope, \+3 Stack, \+1 Domain = 6, \d+\/\d+/
+- text: "+ Plus: Role scope: ownership of services, design or mentoring in the description + Plus: Stack: Java or Kotlin, Spring + Plus: Domain: software products used by many customers"
+- paragraph: Technical owner of the customer data platform.
+- heading "Companybrief from the rating step" [level=4]
+- paragraph: No brief yet. The agent writes one when it rates a vacancy that can reach a better group.
+- heading "Vacancy text" [level=4]
+- paragraph: We build payment systems in Java and Spring. German is a plus.

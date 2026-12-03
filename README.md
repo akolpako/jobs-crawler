@@ -1,0 +1,279 @@
+# jobs-crawler
+
+Collects job vacancies from Swiss job sites, filters out the ones that do not fit, and ranks the rest.
+An agent connects over MCP to evaluate vacancies; a web UI shows the results and holds all settings.
+Each user runs their own copy: nothing in the code is specific to one person's search.
+
+> **Disclaimer.** jobs-crawler is an independent open-source project, built for one person's own job search. It is not affiliated with, authorized or endorsed by LinkedIn, JobCloud (jobs.ch) or SwissDevJobs; their names are trademarks of their owners. Every source is off until you switch it on. Some sites forbid automated access in their terms of use: read them first. Complying with them and with the law of your country is your sole responsibility. What the tool collects stays on your machine and is not meant to be republished or resold. The software comes with no warranty (see LICENSE). If you operate one of these sites and want it removed, open an issue.
+
+## Run
+
+```sh
+docker compose up -d --build
+```
+
+Opens on <http://localhost:8731>. Both ports (`8731` app, `27731` MongoDB; inside the compose network MongoDB stays on `27017`) are bound to localhost only. The server itself listens on `127.0.0.1` (`server.address`), so a jar started from the IDE is not reachable from the network either; the container sets `SERVER_ADDRESS=0.0.0.0` behind its localhost-only port.
+
+`GET /actuator/health` answers `UP` with the one component `mongo` while MongoDB answers a ping, and `503` `DOWN` when it does not; the `healthcheck` of `app` in `docker-compose.yml` calls it, so `docker compose ps` shows `healthy`. No other actuator endpoint is exposed. Without MongoDB at start the server stops after 30 seconds and compose restarts it; when MongoDB goes away while it runs, the REST API answers `500` until it is back. At the end of each run of a source the log has one `INFO` line with its status, counters and marks.
+
+### Backup
+
+```sh
+scripts/backup.sh ~/backups/jobs                # writes ~/backups/jobs/jobs-<date>-<time>.archive.gz
+scripts/restore.sh <archive> jobs_copy          # the archive into database jobs_copy
+```
+
+`backup.sh` dumps the database `jobs` of the compose MongoDB (another one as the second argument) into one gzipped `mongodump` archive; `restore.sh` drops the collections the archive holds in the named database, and always its `schema` collection, so the schema number comes only from the archive (an archive without one goes through every schema step on the next start), and writes them back, renaming the database on the way, so a copy can be checked by a second server (`SPRING_MONGODB_URI=mongodb://localhost:27731/jobs_copy java -jar target/jobs-crawler.jar --server.port=8732`). Restoring into `jobs` asks first. Take a backup before rebuilding the app and before an upgrade that changes stored documents. The archive is a copy of the database for this server, not the export of the UI.
+
+### Preset
+
+On every start the server reads the preset directory named by the `JOBS_PRESET` environment variable (search queries, limits, title rules, criteria and companies) and adds what the database lacks: the settings when there are none, each source whose id is not stored, the criteria when no version is stored, and each company the database knows by none of its names or aliases. What the database has is never replaced. Without the variable nothing is loaded. A preset that cannot be read stops the server with a message naming the file and line.
+
+`docker compose` mounts [`presets/example`](presets/example) by default. To use your own preset, copy that directory outside the repository, edit it and point to it in `.env`:
+
+```sh
+JOBS_PRESET_DIR="/path/to/my-preset"
+```
+
+Which sites the collector reads is the user's choice in Settings → Sources, not code. On every start, after the preset, the server stores a switched off config for each source adapter the database has none for, so a new adapter shows up in Settings on its own. A config without an adapter (a preset naming a site this server cannot read) is shown read only and never collected: it gets no runs.
+
+Changes to stored settings, sources, criteria and companies go through the UI: editing them in the preset has no effect once they are in the database. Adding a source or a company to the preset adds it on the next start. The format is described in [`presets/example/README.md`](presets/example/README.md).
+
+`GET /api/export?scope=config` downloads what the database holds in the same format, as a zip: the sources, the settings, the active criteria and the companies without their briefs. Unpacked, it is a preset; loaded into an empty database, it gives the same configuration.
+
+`GET /api/export?scope=full` downloads the whole database as a zip in the same layout: every collection of data as its documents are stored (canonical Extended JSON, one per line, without `_class`), including all criteria versions, briefs, logos, runs, places and the journal of duplicates. Only the locks (`shedLock`) and the `schema` document stay out; the schema number is the manifest's `schemaVersion`. The archive is streamed as the collections are read, the manifest last, so a download cut off on the way has no manifest. It holds personal data: keep it out of the repository.
+
+`POST /api/import/preview` and `POST /api/import` take such a zip as the `application/zip` body; the scope comes from its manifest. The preview reads and checks the whole archive and answers, for each collection of its scope, how many documents the archive holds and the database holds now, and for a `config` archive how many evaluated vacancies its criteria would send back to the checks (counted with the archive's `reevaluateDays`; none when its rules are those of the active version); it writes nothing, so the import sends the zip again. Settings → Export / import in the UI does both, with a question before the import. A `full` archive replaces the whole database: with the `collect` lock held (`409` while a collection runs) its files go into collections of their own (`import_<collection>`) and are counted against the manifest, an archive of this server's schema gets the indexes there, and only then is each renamed over the stored collection; a collection the archive leaves out ends up empty. The schema number becomes the archive's, the schema steps from it run as at start, the collect runs the archive holds `running` are failed and the indexes are created. A `config` archive replaces the settings and the sources it holds (other sources stay), saves its criteria as a new version with reevaluation, as `PUT /api/criteria` does, and adds the companies the database knows by none of their names; vacancies and the rest stay. An archive that does not match its manifest, has files in folders or unpacks to more than 1 GB is refused with `400` before anything is replaced.
+
+### Places data
+
+The server knows the first-level regions of every country (ISO 3166-2) with their names from Unicode CLDR, release 49 (`src/main/resources/places/cldr/`, Unicode License V3 next to them), and the cities of the world from 5000 people up from GeoNames `cities5000` (`src/main/resources/places/geonames/`). When a country first appears among the places, the server downloads the file of its towns from `https://download.geonames.org/export/dump/<country>.zip` (besides the job sites, employer pages and company logos, the only host it asks), keeps its populated places in MongoDB (`towns`, `town_files`) and downloads it again on the next place of the country after a failure or 90 days, or on Update in Settings → Places. `jobs.places.towns` changes the address; the tests read saved files instead. GeoNames data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), by [GeoNames](https://www.geonames.org).
+
+### Company logos
+
+A posting keeps the employer's logo the site shows with it (`sources[].logoUrl`: LinkedIn and swissdevjobs in the search, jobs.ch and LinkedIn in the text). After a collection that is not a dry run, the server downloads the logo once for each company that has none, at most 20 a collection with a second between them, from the site's image store (`media.licdn.com`, `media.jobs.ch`, `static.swissdevjobs.ch`). A company no posting gives a logo is listed by `company_logos_missing` for the logo agent of the `/jobs` skill, which finds the company's official site and passes it to `company_save_logo` (with a square picture only when a search result shows its direct address). The server tries that picture, then reads the home page itself, after redirects and up to 1 MB, for the icon its `<head>` declares (the largest `apple-touch-icon` or `apple-touch-icon-precomposed`, otherwise the largest `icon` with `sizes` of 32 pixels or more, never an SVG), and downloads it; when the page declares none, cannot be read or its icon is refused, `/apple-touch-icon.png` at the root of the site: three requests at most, the page and the pictures behind the same checks (web addresses only, nothing on this machine or its network, three redirects). A link that does not answer in time or answers 408, 429 or 5xx is tried again at the next collection, three times in all; any other refusal is final. PNG, JPEG, GIF, WebP and ICO are taken (ICO and WebP through the TwelveMonkeys ImageIO readers, BSD-3-Clause), SVG, files over 1 MB and pictures under 32 pixels are not. The logo is stored as a PNG of 128 by 128, fitted whole on a transparent ground, in `company_logos`; the company keeps only what was tried (`logo`), so a refused link is not downloaded again.
+
+### API
+
+The UI talks to the server over REST under `/api`; errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details.
+
+| Request | Does |
+|---|---|
+| `GET /api/review` | the Review screen: new vacancies by band of the score (green, yellow, red), the highest score first, then the watch list (the rated vacancies on it, `watched`: rated for the first time while their company was watched, or put there by the user, in none of the bands; `companyWatched` says whether the company is watched now), the possible duplicates and the vacancies rejected in the last 30 days (latest rejection first, with reason and time); last collect run per source, applications this month and in total |
+| `GET /api/pipeline` | the five stages (collect, evaluate, review, prepare, applied) with what waits for the user and the agent, and the list of what needs attention; `places_waiting` among it counts the spellings the agent could not mark and the places that look like another one, `proposals_waiting` (`waiting`) the proposals to change the rules that wait for the user's answer |
+| `GET /api/stats?from=&to=` | numbers of a period (ISO days in the zone `schedule.zone`, default the last seven): found, passed filters, shortlisted, applied, funnel, reject reasons |
+| `GET /api/runs?stage=&page=`, `GET /api/runs/{id}` | run journal, latest first; `stage=collect` gives starts of the collector with the runs of their sources, `filter` and `rating` the evaluation records |
+| `POST /api/runs` | starts a collection, `202` with the run ids; `409` while one is running. Optional body `{"source": "jobsch", "dryRun": true}` |
+| `GET /api/vacancies?status=&group=&companyId=&source=&criterion=&launchId=&q=&page=` | vacancies in every status, newest posting first. A vacancy here, in `GET /api/vacancies/{id}` and in `GET /api/review` carries `places[]` (`id`, `name`, `code`, `path` from the country down) its city stands for, and `remoteSpelling`, the key of the spelling of its city when it means remote work (`null` otherwise); a city not recognised yet has neither. A row of the list also carries `breakdown`, the score and its parts by the criteria version it was rated by as in `GET /api/review` (`null` without a score), and `closedAt` (`null` unless `closed`) |
+| `GET /api/vacancies/closed?page=` | the vacancies the employer closed in the last 30 days while they were shortlisted, in work or ready (the list Closed by the employer of Prepare), latest closed first, as rows of `GET /api/vacancies` |
+| `GET /api/vacancies/{id}` | the vacancy with text, evaluation, notes and history |
+| `GET /api/reject-reasons` | the reasons to reject a vacancy, built from the active criteria (hard rules with `fail`, minuses, `other`), the most used in the last 30 days first, each with its count of those days (`recent`) |
+| `PATCH /api/vacancies/{id}/status` | the user's decision: `{"status": "shortlisted"}`, `{"status": "rejected", "reason": "<reject reason key>"}`, `applied`, `new` to take back a decision (a shortlisted vacancy, or one rejected before its application was prepared, waits in Review again; the reason goes, the history keeps both moves, the statistics leave the decision out), or `fetched` to return a filtered one to the hard rules; `409` when the status does not allow it |
+| `PUT /api/vacancies/{id}/watch`, `DELETE /api/vacancies/{id}/watch` | put a rated `new` vacancy on the watch list or take it back to its band, without a new rating, a vacancy of a watched company too; 409 for any other status |
+| `POST /api/vacancies/{id}/decisions` | a note `{"text": "…"}` |
+| `POST /api/vacancies/{id}/merge`, `DELETE /api/vacancies/{id}/duplicate`, `POST /api/vacancies/{id}/split` | merge a vacancy into another one, `{"into": "…"}` or without a body into the one it is linked to: it stays, `merged` into the primary of that one, out of the review and the evaluation; say it is not the duplicate it is linked to; split a merged vacancy off, back to the evaluation with no link left. Each call is written to the journal of duplicates (`duplicate_decisions`) |
+| `GET /api/duplicates?verdict=&page=` | the pairs of the journal of duplicates by their latest decision, newest first, 50 per page, with both vacancies and the latest decision of the server (`checked`, its signals); `verdict` (repeated: `merged`, `merged_hidden`, `parallel`, `reposted`, `doubtful`, `none`, `not_duplicate`, `split`) keeps the pairs whose latest decision has one of them |
+| `GET /api/duplicates/decisions?vacancyId=&otherId=` | the entries of the journal with the vacancy, oldest first; with `otherId` those of one pair |
+| `POST /api/duplicates/recheck` | compares the vacancies in Review once more with the vacancies of their company by today's rules of duplicates and answers the counts by verdict; `409` while a collection runs; no request to a site |
+| `GET /api/vacancies/{id}/related` | the group of similar vacancies, the vacancy included, earliest found first: every vacancy reached through merges and `duplicateOf` links in either direction, each with its tie and the latest entry of the journal on it (`null` for a link made before the journal) |
+| `GET /api/vacancies/{id}/compare/{otherId}` | both texts cut into chunks by character index, `common`, `own` or `skipped` (a line our adapters append), by the same words and shingles as the check for duplicates, with the containment |
+| `GET /api/companies`, `GET /api/companies/{id}` | companies with briefs |
+| `GET /api/companies/logos` | the ids of the companies with a logo |
+| `POST /api/companies/logos/recheck` | lists the companies whose site alone was refused for want of `/apple-touch-icon.png`, before the server read home pages, in `company_logos_missing` again and answers how many and which; a refusal of a picture stays, a second call lists none; no request to a site |
+| `GET /api/companies/{id}/logo` | the company's logo, a PNG of 128 by 128 pixels; `404` when it has none (`logo: false` in the company), and the UI shows the letters of its name |
+| `POST /api/companies`, `PUT /api/companies/{id}` | name, aliases, `blocked{reason}`, `watch` (true or false), `target{city, careersUrl}`; a block carries over to the company's vacancies; a watch puts a vacancy on the watch list at its first rating and moves none already rated |
+| `POST /api/companies/{id}/merge` | merges another record of the same company, `{"companyId": "…"}`: its names become aliases, its vacancies and applications move over |
+| `GET /api/criteria`, `PUT /api/criteria?reevaluate=` | active criteria with the weights of the pluses and minuses and the bands of the score; saving makes a new version and, unless `reevaluate=false`, sends evaluated vacancies back to the hard rules. Hard rules are `hardRules[{key, label, fail, unclear, pass}]`; a rule sent without `key` gets one made of its label, which never changes after. A save that changes only weights or labels sends nothing back: the evaluated vacancies move to the new version and get a new score |
+| `GET /api/criteria/versions`, `GET /api/criteria/reevaluation` | every version, newest first; how many vacancies a save would send back |
+| `GET /api/title-rules/audit`, `POST /api/title-rules/preview` | the audit of the title rules on the stored titles, as `title_rules_audit`; how many stored titles rules not saved yet would let through and drop that the saved ones do not |
+| `GET /api/rule-proposals?status=`, `POST /api/rule-proposals/{id}/decision` | the agent's proposals to change the rules, newest first, as `rule_proposals_list` (`status` repeated keeps those, `previous` names the rejected one a proposal repeats); the user's answer from the UI, `{"decision": "accepted"}` or `{"decision": "rejected", "reason": "…"}`, as `rule_proposal_decide` with `decidedVia: ui`: `400` for a rejection without a reason, `404` for an unknown proposal, `409` when it was answered already |
+| `GET /api/settings`, `PUT /api/settings` | title filter words, company suffixes, re-evaluation age, collection schedule, the threshold and words of the duplicates (`dedupThreshold`, `dedupLevelWords`, `dedupReferenceLabels`); `PUT` takes every field but these three: without `dedupThreshold` it saves 0.9, without either list it keeps the stored one |
+| `GET /api/sources`, `PUT /api/sources/{id}` | a source: on or off, `keywords[]`, `locations[]` (`{query, placeId}`) and limits; the collector searches each keyword in each location, or each keyword alone without locations, and `pagesPerQuery` holds for each such search. Reading adds `adapter` (whether the server can read the site), its badge, the requests spent today and when it may run next. A source without an adapter cannot be changed (`400`). A location sent with a `placeId` and no `query` gets the name of the place (a country's in English) as its query, once: renaming or merging the place moves only `placeId`, so the site gets the same search. An unknown new `placeId` is `400` |
+| `GET /api/places`, `GET /api/places/unresolved` | the tree of places, flat, each with its spellings, what holds it (`heldBy`: `vacancies`, `spellings`, `places` in it, the `sources` whose locations it is) and, for a country, where the file of its towns stands (`towns`: `ready` with `at` and `count`, `loading`, or `failed` with `reason`); the spellings the agent was unsure about or found ambiguous (those waiting for the agent are not listed) |
+| `GET /api/places/search?q=&kinds=` | places by the beginning of any of their names, case and diacritics aside: the stored ones (`known`, with the other name that `matched`) and the countries, regions and cities the server knows beyond them (`found`: `kind` `country`, `region`, `city` or `city_and_region`, `name`, `code`, `matched`, where it stands, the `path` that stores it and what it `adds` above), at most 8 and how many `more`; `kinds` (`country,region` or `city`) limits them to where a new place can stand |
+| `POST /api/places` | the place a path names, `{"path": [{"id": "…"}, {"kind": "city", "name": "Baar"}]}`: the stored one, or a new one made by the user with the missing places above it; a wrong path `400` |
+| `POST /api/places/resolve`, `DELETE /api/place-aliases/{key}` | marks a spelling with places (`{key, paths}`) or as remote work (`{key, remote: true}`), and its vacancies get the places at once; takes the marking off, so the spelling waits for the agent again |
+| `PATCH /api/places/{id}`, `POST /api/places/{id}/merge` | renames or moves a place, or says it differs from the one it looks like (`distinct`), with the `version` read (`409` when it changed or the name is taken); a city and the region of its name are renamed together; a code is never changed. Merges another place into it, `{"placeId": "…"}` |
+| `DELETE /api/places/{id}?version=`, `POST /api/places/{id}/towns` | deletes a place nothing holds (`204`; `409` saying what holds it, or when it changed), a city with the region of its name, a country with the file of its towns; downloads the file of a country's towns again (`202`; `409` while it downloads) |
+| `GET /api/applications`, `POST /api/applications`, `PATCH /api/applications/{id}` | applications, newest first, each with its `status`, timeline (`events` `{at, status, note}`, a note alone has no status), `channel`, `salary`, paths and `version`; registering one sent outside the pipeline (`company`, `role`, `link`, `appliedAt`, `channel`, `salary`, `notePath`, `files`): 201 with the new one, or 200 with the stored one of the same link or the same company, role and day, unchanged; a change with the `version` read (409 when it changed): an `event` `{at, status, note}` (`at` today when absent), `appliedAt`, `channel`, `salary` (an empty string erases them), `notePath`, `files`; an absent field stays, new paths of an application of the pipeline move the preparation of its vacancy too |
+| `GET /api/export?scope=config` | the configuration as a zip in the preset format (`manifest.json` and one `.jsonl` per collection); `400` for a scope other than `config` and `full`, `409` while the database has no settings |
+| `GET /api/export?scope=full` | the whole database as a zip, `manifest.json` last; works on an empty database |
+| `POST /api/import/preview` | body an exported zip (`application/zip`): `{scope, schemaVersion, exportedAt, collections: [{collection, archive, stored}], reevaluation}`, nothing written; `reevaluation` counts the evaluated vacancies a `config` import sends back to the checks by the archive's criteria and `reevaluateDays` (0 when its rules are the active ones, and for `full`); `400` for an archive the import would refuse |
+| `POST /api/import` | body an exported zip: a `full` archive replaces the database, a `config` one the configuration; `{scope, schemaVersion, written}`; `400` for an invalid archive, `409` while a collection runs (`full`) |
+
+`settings`, `sources` and `companies` carry a `version`. A `PUT` sends back the version it read; when someone saved in between, the server answers `409` and the UI reads again.
+
+A source whose previous run started less than `limits.minIntervalMinutes` ago (default 60) is skipped: its run is recorded as `failed` with the mark `skipped` and sends no request to the site. Failed, interrupted and dry runs count too, so neither repeated clicks nor a server restarting in a loop flood a job site. Set the interval to `0` to turn the check off. A run less than 30 seconds short of the interval is allowed, so a schedule firing exactly once per interval is not skipped every other time.
+
+A source that blocked its last attempt cools down before it is asked again: 6 hours after one block, 12 after two in a row, 24 after three, 48 after four or more, counted from the end of the last blocked run. An attempt is a collect run that sent requests; any answer other than a block ends the streak, a skipped run or one that failed before its first request does not. A `Retry-After` of the blocking answer lengthens the pause, up to 7 days after the block, and never shortens it. The cooldown holds together with the interval, even at `0`, and nothing gets around it: neither a run by hand, nor a dry run, nor the schedule. `GET /api/sources` gives `nextRunReason` (`interval` or `blocked`) and `blockedInARow` next to `nextRunAt`; the `source_blocked` attention item gives `coolingUntil`.
+
+A run whose searches all came back without a card while the source's last two complete searches found some gets the mark `empty` and the `source_empty` attention item: an answer the adapter no longer reads looks the same as no vacancies. The run ends ok but does not count as a complete search, so the next one still looks back to the last search that found cards.
+
+Collections also start on their own when the `JOBS_SCHEDULE_ENABLED` environment variable (`jobs.schedule.enabled`) is `true`, as `docker-compose.yml` sets it, and `settings.schedule.enabled` is on:
+
+- on the schedule's `cron`, a Spring cron expression with six fields, seconds first, in the time zone `schedule.zone` (`0 0 7 * * *` is every day at 07:00). Settings → Schedule builds it for every day, Monday to Friday or every 1–12 hours and takes any other cron as written. Every instance checks it once a minute; one of them collects, the others see its runs and start nothing;
+- on startup, when the last collection that collected started more than a day ago. A database that never collected waits for the schedule or the user.
+
+Without the variable the server collects only on request, so tests and `mvn spring-boot:run` never send requests to job sites on their own. Settings stored before the schedule existed read it as switched off.
+
+The same `schedule.zone` sets the days of the whole pipeline, whether the schedule is on or not: the daily request budget, the periods of the stats and the Digest, the dates of company briefs and applications, the age of vacancies sent back after a change of the criteria. Without settings it is `Europe/Zurich`. A change applies at once; a run already going keeps the budget day it started with, and the day of the new zone starts its own budget.
+
+Each collection also checks the vacancies that wait for the user (`new`, `shortlisted`, `preparing`, `prepared`) and that its searches did not return: those the site no longer has become `closed` (counter `closed` of the run). It asks about at most `limits.textsPerRun` of them per run, seen longest ago first, and marks the run `limit` when more wait; one still open counts as seen. A vacancy whose text the site no longer gives is closed too.
+
+### MCP
+
+The agent evaluates vacancies through MCP tools at `/mcp` (Streamable HTTP without server sessions, so the calls of one agent may reach any instance). The server's `instructions` describe the order of work. Connect Claude Code with a `.mcp.json`:
+
+```json
+{"mcpServers": {"jobs": {"type": "http", "url": "http://localhost:8731/mcp"}}}
+```
+
+| Tools | Do |
+|---|---|
+| `collect_run`, `runs_last` | start a collection; the latest runs of the journal |
+| `evaluation_next_batch`, `evaluation_submit_filter`, `evaluation_submit_rating` | leased batches of vacancies with their texts and criteria (fewer when the texts are long); verdicts of the hard rules and ratings. The agent marks pluses and minuses, the server scores them by their weights (0–100) and puts the vacancy in a band; what the text leaves unclear becomes a mark of a hard rule, or `other` in the agent's words (at most 30 characters, shown as a badge), and does not change the score. A rejection quotes the vacancy word for word, from the text, role, city or company; the rating may still reject a vacancy on a hard rule instead of rating it. `evaluation_next_batch` takes the agent's `model`, which the run of the stage records (`runs_last`, `GET /api/runs`). A filter batch also carries up to 10 spellings of places waiting for the agent, with the known places to pick from; the agent answers them in `places` of `evaluation_submit_filter` (a known place, a path from the country down, remote, unsure or ambiguous), and `vacancies_search` counts them in `placesWaiting` |
+| `criteria_get` | the active criteria, read only |
+| `vacancies_search`, `vacancy_get`, `review_get` | vacancies without text, one with everything, the review by band with scores, the reject reasons and the frequent texts of `other` marks |
+| `vacancy_set_status`, `vacancy_add_decision` | the user's decisions and notes said in the chat |
+| `vacancy_merge`, `vacancy_split` | merge two vacancies the user calls one, split a merged one off, only on the user's word |
+| `duplicates_list` | the pairs of the journal of duplicates by their latest decision, with signals and both vacancies in short, read only; `vacancy_get` gives the group of a vacancy |
+| `title_rules_audit` | what the title rules do to the stored titles: per pass word the titles it lets through, those no other pass word would, and how their vacancies ended; per fail word the titles it drops and those only it drops; the titles only fail words drop. Read only |
+| `rule_proposals_list`, `rule_proposal_create`, `rule_proposal_decide` | the agent's proposals to change one rule of the criteria or the title rules from the statistics, with the user's answers; a change is structured (target, op, key, the rule before and after) and an accepted one is saved as the user's edit would be: new criteria version with reevaluation, or the title rules in the settings. The server refuses a repeat while one of the same change waits, and after a rejection until the evidence has doubled; when the rules hold the change already, a yes accepts it with `alreadyInPlace` and writes nothing; a change whose rule changed otherwise is `outdated` and applies nothing. Only the user's explicit yes accepts |
+| `vacancy_set_preparation` | the preparation of an application: status, full paths of its files and the last check of the CV file (how a parser reads it, the words of the vacancy it lacks; no score) |
+| `vacancy_save_translation` | the English translation of a vacancy's text, one call per vacancy; `en` without a text for a text in English |
+| `company_get`, `company_save_brief`, `company_set_reapply_after` | a company with its briefs and `logo: stored` when the server holds its logo; the brief with red flags, rating and interview style; the wait before applying again |
+| `company_logos_missing`, `company_save_logo` | for the logo agent: up to 20 companies whose logo the server could not get itself (no logo, no link refused for good, no posting that showed one); the official site (`website`) the agent found, whose home page the server reads for its icon, and a square picture (`logoUrl`) when a search result showed one, answered with `logo: stored` or `logoRefused` and the reasons, or `notFound: true` when it found neither, and the company is not listed again |
+| `applications_list`, `application_register`, `application_update` | applications with their status, timeline, channel, salary and paths; registering one sent outside the pipeline (a repeat answers the stored one, unchanged, with `alreadyRegistered`); recording an event (`interview`, `offer`, `rejected`, `withdrawn`, `no_response` or a note) and changing `appliedAt`, `channel`, `salary` and the paths, which for an application of the pipeline move the preparation of its vacancy too; blank values keep the stored ones and the server tries again when another write came first |
+
+The evaluation suits subagents: one for the hard rules on a small model, one for the rating with web search. Give each agent the exact tool names it needs in its `tools` field, for example `mcp__jobs__evaluation_next_batch, mcp__jobs__evaluation_submit_filter`; `mcp__jobs__*` would hand it every tool of the server. Several agents may work a stage at once: a batch is leased to one of them.
+
+A tool that fails answers an error result with the reason. Criteria, settings, sources and a company's aliases, block, watch and target have no tools: the user changes them in the UI. The one way round it is a proposal the user accepted in the chat.
+
+There is no authentication. Instead, a request that carries an `Origin` header is refused with `403` unless the origin is the server's own on `localhost`, `127.0.0.1` or `[::1]`: a page of another site open in the browser cannot call the API. Requests without `Origin` (curl, the agent) pass. If you open the server by another name, list that origin in `JOBS_WEB_ALLOWED_ORIGINS`; to reach it from another machine at all, also set `SERVER_ADDRESS` (and publish the port beyond localhost), knowing that anyone on that network can then use it.
+
+## Develop
+
+Requirements: Java 25, Maven 3.9+, Node 26, Docker (MongoDB for the local server).
+
+Maven runs with the project settings in `.mvn/settings.xml` (Maven Central only), so a machine-wide `~/.m2/settings.xml` with company mirrors does not affect the build. Run `mvn` from the repository root.
+
+Code style, including the nullness rules the build enforces: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+```sh
+docker compose up -d mongo    # database
+JOBS_PRESET=presets/example mvn spring-boot:run   # server on :8731
+cd ui && npm ci && npm start  # UI on :4200, /api proxied to :8731
+```
+
+Tests:
+
+```sh
+mvn test                      # server, including architecture rules
+cd ui && npm test             # UI
+```
+
+The regression of the duplicate rules runs on labelled pairs of real vacancies, which stay out of git; with the file at `local/dedup/pairs.json`: `mvn test -Dtest=DuplicateRegressionTest -Ddedup.pairs=local/dedup/pairs.json`. Without the property the test is skipped.
+
+`mvn test` needs no Docker: Mongo tests share one embedded MongoDB that is emptied before each test (`EmbeddedMongo`). The first run downloads the MongoDB binaries to `~/.embedmongo`.
+
+End-to-end tests of the UI (Playwright, `ui/e2e`):
+
+```sh
+cd ui && npm run e2e:docker   # Chromium in the official Playwright image, screenshots compared
+cd ui && npx playwright install chromium && npm run e2e   # Chromium on this machine, screenshots left out
+```
+
+The tests run in parallel workers, `E2E_WORKERS` of them (4 by default, 2 on CI). Playwright builds the UI once (`ng build --configuration development` into `ui/e2e-dist`) and starts `E2eWorkers` from the server's test sources (`mvn spring-boot:test-run`): one JVM holding one `E2eServer` per worker, worker `i` on port `8101 + i` with its own database `e2e_i` on the embedded MongoDB, the example preset and fixed vacancies (`E2eData`), each serving that build of the UI itself, so no UI dev server runs. Before each test `POST /e2e/reset` restores the data of its worker's database only; the sources of the test data are switched off, and the server cannot reach outside the machine anyway (see [Test stand](#test-stand)), so no request reaches a job site. The fonts are files of the build (`ui/public`), and `fonts.e2e.ts` checks that no screen asks a host other than the one it came from. Digest, Collect, Evaluate, Review, Prepare, Vacancy, Companies and Settings → Criteria, Sources, Places and Proposals are checked by axe (WCAG 2.1 AA, colour contrast included); the screenshots of the screens in both themes and on a phone are in `ui/e2e/screenshots`; the browser's clock of those shots stands on a day of the test data, so "today" and "this week" read the same on any day. A screenshot fails at 100 differing pixels, not at a share of the page: one word changed in a row is about 300. ARIA snapshots (`ui/e2e/aria`) keep the structure of the lists and panes of Review, Evaluate, Collect, Prepare, Companies, Vacancy and Digest: every element on every level, regardless of fonts. They are Linux baselines taken by `npm run e2e:docker`: it starts `mcr.microsoft.com/playwright` in the version of `@playwright/test` (as `linux/amd64`, the platform of CI, emulated on an Apple chip) and connects the tests on this machine to its browser, which reaches the UI and the server on the loopback. Fonts render differently in a browser on macOS, so `npm run e2e` leaves the screenshots out, and with them the ARIA snapshots (`ignoreSnapshots` covers both). After an intended change of the look or the structure, `npm run e2e:docker -- --update-snapshots=changed` writes the ones that differ again; look at each before committing it. Outside CI servers already running on those ports are reused. The test stand below (8091, 4300) is a separate thing and is not used by the tests.
+
+### Test stand
+
+The server and the UI of the end-to-end tests, started by hand to look at the UI in a browser on invented data, without Docker and without the database of the local server. `E2eServer` cannot reach anything outside the machine, however it is started: every connection to a host other than `localhost` or a loopback address goes to a refused port on the loopback (`LoopbackOnlyProxySelector`), so a collection started from the UI fails instead of reaching a job site. The curl-impersonate process of LinkedIn takes its proxy from the same selector, so it ends at that port too. The embedded MongoDB starts before the block, so its first download still works.
+
+Check that both ports are free; each command must print nothing:
+
+```sh
+lsof -iTCP:8091 -sTCP:LISTEN
+lsof -iTCP:4300 -sTCP:LISTEN
+```
+
+Start the server in one terminal (from the repository root) and the UI in another:
+
+```sh
+mvn -q spring-boot:test-run -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.E2eServer \
+  -Dspring-boot.run.arguments="--server.port=8091 --jobs.preset=presets/example"
+cd ui && npx ng serve --port 4300 --proxy-config e2e/proxy.conf.json
+```
+
+The server is up when `curl -sS http://127.0.0.1:8091/api/settings` answers with JSON. It starts with the example preset only; `curl -sS -X POST http://127.0.0.1:8091/e2e/reset` loads the vacancies of the tests (`E2eData`) and restores them later. None of them waits for the filter stage; to try it, `curl -sS -X POST http://127.0.0.1:8091/e2e/filter-batch` adds four downloaded vacancies with invented texts (`E2eFilterBatch`): on the example preset one fails Language and Employment, one Level, one passes and one fails Country. A repeated call before the next reset adds nothing; the reset removes them. The page is <http://localhost:4300>.
+
+Stop each with Ctrl+C in its terminal. A process left in the background is stopped by the port it listens on:
+
+```sh
+kill $(lsof -tiTCP:8091 -sTCP:LISTEN) $(lsof -tiTCP:4300 -sTCP:LISTEN)
+```
+
+Then check the ports again. The e2e tests do not use the stand's ports (their servers listen on 8101 and up), so a stand left running does not affect them.
+
+`mvn package` after `cd ui && npx ng build` bundles the UI into the jar.
+
+In a Claude Code session the hooks of `.claude/settings.json` run `scripts/agent-checks.sh` before the agent ends its turn: `mvn test-compile pmd:check` (Error Prone, NullAway, PMD) when the turn changed the server, ESLint on the changed files of `ui/src`, and gitleaks on every changed file when it is installed (`brew install gitleaks`). Changes are counted from the commit the turn started on, so a commit made during the turn is checked too. A turn that made a commit runs the tests too: `mvn -o verify` instead of the compile when the server changed, `ng test --watch=false` when `ui/` changed; a turn without a commit does not, so it ends as fast as before. A failure goes back to the agent with the PMD, compiler, ESLint or test message; if its next try still fails, the turn ends and the message is shown to the user.
+
+CI (`.github/workflows/ci.yml`) runs on every push to `main` and on pull requests: `mvn verify`, then in `ui/` `ng lint`, `ng test`, `ng build` and `npm run e2e:docker` with the screenshots (report uploaded as an artifact when they fail); the image of `docker-compose.yml` built and started with MongoDB, schedule off, answering `GET /api/pipeline` and running `curl-impersonate --version` inside; and gitleaks over the whole history, its archive checked against the SHA-256 in the workflow. Actions are pinned to a commit SHA with the version in a comment, which Dependabot raises; the version and SHA-256 of gitleaks are raised by hand. False positives of gitleaks go into `.gitleaks.toml` with the reason. Dependabot (`.github/dependabot.yml`) proposes updates of Maven, npm, GitHub Actions and Docker images weekly, minor and patch updates of one ecosystem in one PR.
+
+LinkedIn requests go through [curl-impersonate](https://github.com/lexiforest/curl-impersonate) (MIT), which gives them the TLS and HTTP/2 fingerprint of Chrome. Each LinkedIn request is one curl-impersonate process with the `chrome152_macos` profile (`jobs.linkedin.curl.path`, `target`, `ca-bundle`; the image's binary by default) and the headers of a Chrome fetch from the search page in Chrome's order; the other sources keep the JDK client. A machine without the binary at that path still starts: LinkedIn fails with the path in the run's errors. The `Dockerfile` downloads the static Linux build of its architecture, checks it against the SHA-256 in `ARG CURL_IMPERSONATE_SHA256_*` (the release publishes no checksums of its own), and puts it in `/usr/local/bin/curl-impersonate` with its licence texts in `/usr/local/share/licenses/curl-impersonate/`. The tests take the same version through `CurlImpersonateBinary` (`src/test`, next to the LinkedIn tests): it downloads the archive of the machine (macOS arm64, Linux x86_64 or aarch64; any other fails the test) into `~/.cache/jobs-crawler/curl-impersonate/<version>/` and checks its SHA-256; CI caches that folder. Dependabot does not see the archive, so the version is raised by hand when a release brings a new Chrome profile or a security fix of curl or BoringSSL: change `CURL_IMPERSONATE_VERSION` and both sums in the `Dockerfile` and `VERSION` and the three sums in `CurlImpersonateBinary` (a test checks the two versions are equal), the sums taken with `shasum -a 256` over the downloaded archives. Licences: the image carries the licence texts of curl-impersonate (MIT) and of its statically linked LGPL-3.0+/GPL-2.0+ components (libidn2). The project publishes neither the image nor the jar: each user builds them on their own machine.
+
+## Structure
+
+Hexagonal, one Maven module:
+
+| Package | Contents |
+|---|---|
+| `domain` | model and rules, plain Java |
+| `application` | use cases and ports (`port.in`, `port.out`), plain Java |
+| `adapter.in.rest` | REST API for the UI |
+| `adapter.in.mcp` | MCP tools for the agent |
+| `adapter.in.scheduler` | scheduled runs |
+| `adapter.in.startup` | work done on every start: the schema steps, loading the preset, closing interrupted runs |
+| `adapter.out.mongo` | MongoDB repositories, archive and preset reader |
+| `adapter.out.source` | one adapter per job site |
+
+`domain`, `application`, `port.in`, `port.out`, `rest` and `mcp` split into one package per resource, with the same names in each layer:
+
+| Resource | What |
+|---|---|
+| `collect` | the collection from the sources: searches, texts, pauses, the request budget |
+| `evaluation` | the filter and rating stages and the criteria they read |
+| `vacancy` | a vacancy, its decisions, notes, translation and search |
+| `company` | companies, their briefs, blocks and watches |
+| `config` | settings, the sources' settings, the preset, the export and the import, the audit of the title rules |
+| `run` | the run journal |
+| `review` | the Review lists |
+| `pipeline` | the stage strip and the statistics of the Digest |
+| `tracker` | applications |
+| `duplicate` | duplicate vacancies, their merge and the journal of decisions |
+| `proposal` | the agent's proposals to change the criteria or the title rules, the user's answers and applying an accepted one |
+| `place` | places (country, region, city, district), the spellings of the sites that name them, their marking (by the filter agent in its batches, or by the user), merge and delete; what the server knows of places (regions of Unicode CLDR, cities of GeoNames) and the files of the towns of the stored countries |
+| `shared` | what several resources of the layer use |
+
+The beans of the use cases are declared per resource as well (`CollectUseCaseConfiguration`…), next to `JobsCrawlerApplication`.
+
+### Changing the stored documents
+
+A field that a stored document may lack and that reads with a default needs nothing more. When old documents cannot be read otherwise, the change is a schema step: a new `SchemaStep` at the end of `SchemaSteps` with the next number, `SchemaSteps.LATEST` moved to it, and the change itself behind a port (raw documents in `adapter.out.mongo`, domain rules through a use case). A step must be safe to run again: one interrupted halfway runs again on the next start. On every start, before the indexes and before the web server takes requests, the server runs the steps the database has not gone through (`schema` collection, `{_id: "schema", schemaVersion: 9}`; a database without it goes through all), one instance under the lock `schema` while the others wait. A database newer than the server stops the start. Exports carry the database's number in `schemaVersion`; an archive newer than the server is refused.
+
+### Adding a site
+
+A job site is one adapter and nothing else:
+
+1. A package `adapter/out/source/<site>/` with a `package-info.java` marked `@NullMarked` and a Spring `@Component` that implements `VacancySource`: its `id()`, its `badge()` (name, letter and colour in the UI), its `defaultConfig()` (switched off, the limits the site tolerates, no keywords: what to search is the user's choice), `search`, `fetchText` and `isOpen`. Facts the site gives with the search card (salary, language, workplace, employment type) go into the card's `Attrs`; facts it gives only with the text come back with the text in `PostingText` and fill the vacancy's empty facts, never replacing the card's. Each call is one request; pauses, retries, budgets and the order of work are the collector's. When the site has no text of a posting, only a link to the employer's page, `fetchText` may read that page through the shared `EmployerPage` (one more request, to another host; whatever fails there is a `SourceException`, never a block of the source). Map the site's refusal (429, 403, a captcha page) to `SourceBlockedException`, with the moment its `Retry-After` names (`RetryAfter.of`), a 5xx or a timeout to `SourceUnavailableException`, a taken down vacancy to `VacancyNotFoundException` in `fetchText` and `false` in `isOpen`. `search` gets the period the search looks back over (from the start of the source's last complete search, a day to 30 days, a week before the first); a site that lists every open posting ignores it. An answer to the first page that is not a search result the adapter knows (another layout, a body without the field that tells an empty result, not a list) is a `SourceException`, not an empty page: the contract test checks it. When the site's answer does not tell whether a posting is open, `isOpen` throws `SourceException` rather than guess: the vacancy is not closed.
+2. Its test in the same package of `src/test` extends `VacancySourceContract` and answers its `given…` methods with made-up responses that keep the structure of the site's answers, in `src/test/resources/<site>/` (what each file stands for is in its `SOURCES.md`) (`MockRestServiceServer`, no network). The contract checks the default config, the cards of a search, the text, a taken down vacancy, a block and the `Accept` and `User-Agent` sent (recorded by `SentRequests` on the adapter's `RestClient.Builder`); the test adds what is particular to the site.
+
+On the next start the server stores the default config and the source shows up in Settings → Sources switched off; the user adds keywords and locations and switches it on. No other code changes: the collector, the REST API and the UI find adapters through the beans.
+
+`ArchitectureTest` keeps `domain` and `application` free of Spring and MongoDB, checks the layer dependencies, that the resources of a layer have no cycles, that inbound adapters have no public nested types and that beans keep no state: instances can share one database (see `CONTRIBUTING.md`).
+
+The UI (`ui/`) is Angular with Tailwind; the built files are served by the same server. Every screen but Digest has the strip of the five stages on top (from `GET /api/pipeline`, with the play button of Collect); the rail links Digest, Companies and Settings. Its screens so far: **Collect** with **Runs** (every start of the collector with its runs by source, *Collect now* for one source or dry) and **Raw vacancies** (every card with its status and the matched title word, segments, source, search), and **Settings** with **Criteria**, **Sources** (a card per source: switch, keywords, locations, limits, saved on its own), **Title filter**, **Schedule**, **Places** (the places that look like another one, the spellings the agent could not mark, and all places by country with the file of each country's towns and the spellings of each place; a place is added from what the server knows, renamed, moved, merged and deleted there, and the count on the Settings icon of the rail says how many wait) and **Export / import** (downloads of the configuration and of the whole database; a file chosen there is checked and counted against the database, and imported after a question). **Prepare** lists the vacancies shortlisted, in work and ready to apply, one list per status, the selected one read as in Review with Open alone; the agent prepares them with `/jobs prepare` in Claude Code. Applied shows a placeholder until its step. Shared widgets live in `ui/src/app/shared/`, one folder and test each (`design/README.md`); they take their data through inputs and import neither `@angular/common/http` nor `@angular/router` (ESLint). The rail and the stage strip, which link to routes, live in `ui/src/app/shell/`. The server answers the UI's `index.html` for UI addresses such as `/collect/runs`, so a reload stays on the page. Under `npm start` the dev server proxies `/api` keeping the `Host` header, so the origin check passes without `JOBS_WEB_ALLOWED_ORIGINS`.
+
+## License
+
+Apache-2.0: see `LICENSE` and `NOTICE`. The places data and the fonts keep their own licences, named in `NOTICE`.

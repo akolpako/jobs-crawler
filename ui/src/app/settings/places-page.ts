@@ -35,7 +35,9 @@ import {
   spellingRemovalQuestion,
   UnrecognisedRow,
   unrecognisedRows,
+  PlaceWords,
 } from './places-view';
+import { I18n } from '../i18n/i18n';
 
 /** The open place dialog and what its answer is for. */
 type Dialog =
@@ -70,6 +72,14 @@ export class PlacesPage {
   private readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly formats = this.i18n.formats;
+  protected readonly w = computed(() => this.t().settings.places);
+  private readonly words = computed<PlaceWords>(() => ({
+    w: this.w(),
+    formats: this.i18n.formats(),
+  }));
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The open place from the query. */
@@ -82,22 +92,22 @@ export class PlacesPage {
 
   protected readonly loadError = computed(() => {
     const error = this.places.error() ?? this.waiting.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
   private readonly entries = computed(() =>
     this.places.hasValue() ? this.places.value().places : [],
   );
 
-  protected readonly pairs = computed(() => duplicatePairs(this.entries()));
+  protected readonly pairs = computed(() => duplicatePairs(this.w(), this.entries()));
   protected readonly rows = computed(() =>
-    unrecognisedRows(this.waiting.value(), this.marked(), this.entries()),
+    unrecognisedRows(this.w(), this.waiting.value(), this.marked(), this.entries()),
   );
   protected readonly notSet = computed(
     () => this.rows().filter((row) => row.places.length === 0).length,
   );
 
   protected readonly search = signal('');
-  private readonly allLines = computed(() => placeLines(this.entries()));
+  private readonly allLines = computed(() => placeLines(this.words(), this.entries()));
   protected readonly groups = computed(() => countryGroups(this.allLines(), this.search()));
   protected readonly total = computed(() => this.allLines().length);
   protected readonly open = computed(() => lineOf(this.allLines(), this.place()));
@@ -121,13 +131,13 @@ export class PlacesPage {
     const dialog = this.dialog();
     switch (dialog?.kind) {
       case 'mark':
-        return `Place of “${dialog.row.raw}”`;
+        return this.w().dialog.mark(dialog.row.raw);
       case 'move':
-        return `Move ${dialog.line.place.name} into…`;
+        return this.w().dialog.move(dialog.line.place.name);
       case 'merge':
-        return `Merge ${dialog.line.place.name} into…`;
+        return this.w().dialog.merge(dialog.line.place.name);
       default:
-        return 'Add a place';
+        return this.w().addPlace;
     }
   });
   protected readonly dialogOptions = computed(() => {
@@ -277,9 +287,9 @@ export class PlacesPage {
 
   private async mergeLine(line: PlaceLine, into: Place): Promise<void> {
     const agreed = await this.confirmation.ask({
-      title: `Merge ${line.place.name} into ${into.name}?`,
-      text: `${line.place.name} will be removed. Its vacancies, its spellings, the source locations linked to it and the places in it move to ${into.name}. This cannot be taken back.`,
-      confirm: 'Merge',
+      title: this.w().merge.title(line.place.name, into.name),
+      text: this.w().merge.text(line.place.name, into.name),
+      confirm: this.w().merge.confirm,
     });
     if (!agreed) return;
     await this.onPlace(async () => {
@@ -303,14 +313,14 @@ export class PlacesPage {
     const line = this.open();
     if (!line) return;
     const agreed = await this.confirmation.ask({
-      ...deleteQuestion(line, this.entries()),
-      confirm: 'Delete',
+      ...deleteQuestion(this.words(), line, this.entries()),
+      confirm: this.w().delete.confirm,
     });
     if (!agreed) return;
     await this.onPlace(async () => {
       await this.api.deletePlace(line.id, line.place.version);
       this.show(null);
-      this.message.set(`Deleted ${line.place.name}.`);
+      this.message.set(this.w().deleted(line.place.name));
     });
   }
 
@@ -320,16 +330,19 @@ export class PlacesPage {
   }
 
   protected async removeSpelling(spelling: SpellingLine): Promise<void> {
-    const agreed = await this.confirmation.ask(spellingRemovalQuestion(spelling.raw));
+    const agreed = await this.confirmation.ask(spellingRemovalQuestion(this.w(), spelling.raw));
     if (!agreed) return;
     await this.onPlace(() => this.api.unmarkSpelling(spelling.key));
   }
 
   protected async mergePair(pair: DuplicatePair): Promise<void> {
     const agreed = await this.confirmation.ask({
-      title: `Merge ${pair.fresh.place.name} into ${pair.oldName}?`,
-      text: `${pair.fresh.place.name}${pair.freshWords ? ` ${pair.freshWords}` : ''} will be removed. Its vacancies, its spellings, the source locations linked to it and the places in it move to ${pair.oldName}. This cannot be taken back.`,
-      confirm: 'Merge',
+      title: this.w().merge.title(pair.fresh.place.name, pair.oldName),
+      text: this.w().merge.text(
+        pair.freshWords ? `${pair.fresh.place.name} ${pair.freshWords}` : pair.fresh.place.name,
+        pair.oldName,
+      ),
+      confirm: this.w().merge.confirm,
     });
     if (!agreed) return;
     await this.act(this.pairError, () =>
@@ -368,8 +381,8 @@ export class PlacesPage {
       const stale = error instanceof HttpErrorResponse && error.status === 409;
       problem.set(
         stale
-          ? `${problemMessage(error)}. The page shows the places as stored now; make your change again.`
-          : problemMessage(error),
+          ? this.w().stale(problemMessage(error, this.t().problem))
+          : problemMessage(error, this.t().problem),
       );
     } finally {
       this.busy.set(false);

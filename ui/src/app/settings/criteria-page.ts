@@ -10,6 +10,7 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
+import { I18n } from '../i18n/i18n';
 import { JobsApi } from '../api/jobs-api';
 import { CriteriaVersion } from '../api/criteria';
 import { problemMessage } from '../api/problem';
@@ -41,8 +42,6 @@ import {
   weightedName,
 } from './criteria-draft';
 import { CriteriaPart } from './criteria-part/criteria-part';
-
-const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** The built-in mark: the agent's own words when no hard rule fits, up to this many characters. */
 const OTHER_MAX = 30;
@@ -80,6 +79,9 @@ export class CriteriaPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
   private readonly pipeline = inject(PipelineStore);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().settings.criteria);
 
   protected readonly criteria = this.api.criteria();
   protected readonly versions = this.api.criteriaVersions();
@@ -88,10 +90,13 @@ export class CriteriaPage implements HasUnsavedChanges {
   protected readonly keyPreview = keyPreview;
   protected readonly weightedName = weightedName;
 
-  protected readonly sides = [
-    { list: 'plus', title: 'Pluses', add: 'Add a plus', one: 'plus' },
-    { list: 'minus', title: 'Minuses', add: 'Add a minus', one: 'minus' },
-  ] as const;
+  protected readonly sides = computed(() => {
+    const w = this.w();
+    return [
+      { list: 'plus', title: w.pluses, add: w.addPlus, one: w.newPlus, empty: w.noPluses },
+      { list: 'minus', title: w.minuses, add: w.addMinus, one: w.newMinus, empty: w.noMinuses },
+    ] as const;
+  });
   private readonly hardPart = viewChild.required<CriteriaPart>('hardPart');
   /** The parts of the pluses and the minuses, in the order of `sides`. */
   private readonly weightedParts = viewChildren<CriteriaPart>('weightedPart');
@@ -102,14 +107,14 @@ export class CriteriaPage implements HasUnsavedChanges {
   });
   protected readonly loadError = computed(() => {
     const error = this.criteria.error();
-    return error && !this.notConfigured() ? problemMessage(error) : null;
+    return error && !this.notConfigured() ? problemMessage(error, this.t().problem) : null;
   });
   protected readonly active = computed(() =>
     this.criteria.hasValue() ? this.criteria.value() : null,
   );
   protected readonly savedAt = computed(() => {
     const active = this.active();
-    return active ? AT.format(new Date(active.createdAt)) : '';
+    return active ? this.i18n.formats().dateTime(active.createdAt) : '';
   });
 
   /** The criteria being edited, item by item against the active version. */
@@ -165,20 +170,23 @@ export class CriteriaPage implements HasUnsavedChanges {
     const bands = this.active()
       ?.bands.map((band) => `${band.label} ${band.from}–${band.to}`)
       .join(', ');
-    return `The server sums the weights of a vacancy's pluses and minuses: ${sum(draft.minus)} scores 0, ${sum(draft.plus)} scores 100.${bands ? ` ${bands}.` : ''}`;
+    return this.w().scale(sum(draft.minus), sum(draft.plus), bands ?? '');
   });
 
-  protected readonly versionColumns: readonly Column[] = [
-    { key: 'version', header: 'Version', num: true },
-    { key: 'created', header: 'Saved', muted: true, nowrap: true },
-    { key: 'action', header: 'Action' },
-  ];
+  protected readonly versionColumns = computed<readonly Column[]>(() => {
+    const c = this.w().columns;
+    return [
+      { key: 'version', header: c.version, num: true },
+      { key: 'created', header: c.created, muted: true, nowrap: true },
+      { key: 'action', header: c.action },
+    ];
+  });
   protected readonly versionRows = computed<TableRow<VersionRow>[]>(() =>
     this.versions.value().map((version) => ({
       key: String(version.version),
       data: {
         version: version.version,
-        created: AT.format(new Date(version.createdAt)),
+        created: this.i18n.formats().dateTime(version.createdAt),
         current: version.version === this.active()?.version,
       },
     })),
@@ -360,8 +368,8 @@ export class CriteriaPage implements HasUnsavedChanges {
     this.message.set({
       kind: 'ok',
       text: active
-        ? `Version ${version.version} is in the draft; its differences from version ${active.version} are marked. Save to make it active.`
-        : `Version ${version.version} is in the draft. Save to make it active.`,
+        ? this.w().inDraftAgainst(version.version, active.version)
+        : this.w().inDraft(version.version),
     });
   }
 
@@ -387,7 +395,7 @@ export class CriteriaPage implements HasUnsavedChanges {
     try {
       this.confirming.set((await this.api.reevaluation()).count);
     } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error) });
+      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     }
   }
 
@@ -400,15 +408,16 @@ export class CriteriaPage implements HasUnsavedChanges {
       this.criteria.value.set(saved.version);
       this.versions.reload();
       this.pipeline.reload();
+      const w = this.w();
       const back = weightsOnly
-        ? ` Only weights or labels changed: ${saved.rescored} evaluated ${saved.rescored === 1 ? 'vacancy keeps its' : 'vacancies keep their'} evaluation with a new score.`
+        ? w.rescored(saved.rescored)
         : reevaluate
-          ? ` ${saved.reevaluated} ${saved.reevaluated === 1 ? 'vacancy goes' : 'vacancies go'} back to evaluation.`
-          : ' Evaluated vacancies stay as they are.';
-      this.message.set({ kind: 'ok', text: `Saved as version ${saved.version.version}.${back}` });
+          ? w.reevaluated(saved.reevaluated)
+          : w.stay;
+      this.message.set({ kind: 'ok', text: `${w.savedAs(saved.version.version)}${back}` });
     } catch (error) {
       this.confirming.set(null);
-      this.message.set({ kind: 'error', text: problemMessage(error) });
+      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {
       this.saving.set(false);
     }

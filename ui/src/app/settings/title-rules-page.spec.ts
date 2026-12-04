@@ -6,6 +6,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Settings, TitleAudit } from '../api/settings';
 import { TitleRulesPage, toWords } from './title-rules-page';
+import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 
@@ -57,7 +58,10 @@ describe('TitleRulesPage', () => {
     TestBed.tick();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
+    http.verify();
+  });
 
   async function load(): Promise<void> {
     http.expectOne('/api/settings').flush(SETTINGS);
@@ -111,6 +115,24 @@ describe('TitleRulesPage', () => {
       'junior\npraktik*',
       'java',
     ]);
+  });
+
+  it('reads in Russian when the interface is Russian', async () => {
+    await load();
+
+    await TestBed.inject(I18n).use('ru');
+    await fixture.whenStable();
+
+    expect(element.querySelector('h2')?.textContent).toBe('Фильтр заголовков');
+    expect([...element.querySelectorAll('.field-label')].map((l) => l.textContent)).toEqual([
+      'Пропуск',
+      'Отказ',
+      'Исключения',
+    ]);
+    expect(element.querySelector('app-title-audit h3')?.textContent).toBe('Что делают слова');
+    expect(element.querySelector('app-title-audit .sum')?.textContent?.trim()).toBe(
+      'Сохранённые слова сейчас судят 3 сохранённых заголовка, проходят: 1. Заголовок засчитывается слову отказа, только если в нём есть слово пропуска.',
+    );
   });
 
   it('saves the edited words with the other settings unchanged', async () => {

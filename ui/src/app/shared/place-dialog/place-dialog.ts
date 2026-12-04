@@ -408,10 +408,17 @@ export class PlaceDialog {
     return lines;
   }
 
+  /** Whether the text is the start of a word for Remote: in English or in the language of the interface. */
+  private namesRemote(typed: string): boolean {
+    return ['remote', ...this.t().shared.place.remoteWords].some((word) =>
+      fold(word).includes(typed),
+    );
+  }
+
   /** Remote, first, while the text could be it or it is ticked. */
   private remoteLine(typed: string): Line[] {
     const chosen = this.chosen().remote;
-    if (!this.multi() || !this.remote() || (typed && !'remote'.includes(typed) && !chosen)) {
+    if (!this.multi() || !this.remote() || (typed && !this.namesRemote(typed) && !chosen)) {
       return [];
     }
     return [

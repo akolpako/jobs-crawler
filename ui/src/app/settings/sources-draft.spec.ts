@@ -1,13 +1,14 @@
 import { source } from '../collect/test-data';
+import { CATALOGS } from '../i18n/i18n-testing';
 import {
   changesOf,
   isDirty,
-  LIMITS,
   locationState,
   moveLocation,
   newLocation,
   reachOf,
   reachWords,
+  showLimit,
   SourceDraft,
   toDraft,
   toEdit,
@@ -23,6 +24,8 @@ const SAVED = source('linkedin', {
   ],
   version: 4,
 });
+
+const WORDS = CATALOGS.en.settings.sources;
 
 describe('sources draft', () => {
   it('starts as saved, with nothing to save', () => {
@@ -56,13 +59,13 @@ describe('sources draft', () => {
     const draft = toDraft(SAVED);
     const reach = reachOf(draft);
     expect(reach).toEqual({ keywords: 2, locations: 2, searches: 4, pages: 120 });
-    expect(reachWords(reach)).toBe('4 searches a run (2 keywords × 2 locations)');
+    expect(reachWords(WORDS, reach)).toBe('4 searches a run (2 keywords × 2 locations)');
 
     const noPlace = reachOf({ ...draft, locations: [] });
     expect(noPlace.searches).toBe(2);
-    expect(reachWords(noPlace)).toBe('2 searches a run (2 keywords, no location)');
+    expect(reachWords(WORDS, noPlace)).toBe('2 searches a run (2 keywords, no location)');
     expect(
-      reachWords(reachOf({ ...draft, keywords: draft.keywords.slice(1), locations: [] })),
+      reachWords(WORDS, reachOf({ ...draft, keywords: draft.keywords.slice(1), locations: [] })),
     ).toBe('1 search a run (1 keyword, no location)');
   });
 
@@ -132,11 +135,9 @@ describe('sources draft', () => {
   });
 
   it('reads limits as people say them', () => {
-    const show = Object.fromEntries(LIMITS.map((limit) => [limit.key, limit.show]));
-
-    expect(show['pauseMs'](2000)).toBe('2 s');
-    expect(show['minIntervalMinutes'](360)).toBe('6 h');
-    expect(show['minIntervalMinutes'](45)).toBe('45 min');
-    expect(show['minIntervalMinutes'](0)).toBe('off');
+    expect(showLimit(WORDS, 'pauseMs', 2000)).toBe('2 s');
+    expect(showLimit(WORDS, 'minIntervalMinutes', 360)).toBe('6 h');
+    expect(showLimit(WORDS, 'minIntervalMinutes', 45)).toBe('45 min');
+    expect(showLimit(WORDS, 'minIntervalMinutes', 0)).toBe('off');
   });
 });

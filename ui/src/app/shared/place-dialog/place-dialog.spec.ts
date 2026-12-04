@@ -4,6 +4,8 @@ import { PlaceQuery, PlaceSearch } from '../../api/place';
 import { GERMANY, MAGENWIL, TREE } from '../../api/place-testing';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from './place-dialog';
 import { placeOptions } from './place-options';
+import { I18n } from '../../i18n/i18n';
+import { Language } from '../../i18n/language';
 
 @Component({
   imports: [PlaceDialog],
@@ -285,6 +287,32 @@ describe('PlaceDialog', () => {
       await fixture.whenStable();
 
       expect(items()).toEqual(['+ Create “Mäg” as a new place…']);
+    });
+  });
+
+  describe('in the language of the interface', () => {
+    it.each<[Language, string, string]>([
+      ['en', 'remo', 'Remote'],
+      ['ru', 'удал', 'Удалённо'],
+      ['ru', 'remo', 'Удалённо'],
+      ['de', 'Fern', 'Remote'],
+      ['de', 'home', 'Remote'],
+    ])('in %s finds Remote by “%s”', async (language, typed, remote) => {
+      await TestBed.inject(I18n).use(language);
+      await show();
+
+      await type(typed, { known: [], found: [], more: 0 });
+
+      expect(items()[0]).toBe(remote);
+    });
+
+    it('does not offer Remote for a word of another language', async () => {
+      await TestBed.inject(I18n).use('de');
+      await show();
+
+      await type('удал', { known: [], found: [], more: 0 });
+
+      expect(items()).not.toContain('Remote');
     });
   });
 

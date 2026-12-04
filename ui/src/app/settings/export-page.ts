@@ -8,7 +8,8 @@ import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { Confirmation } from '../shared/confirm/confirmation';
-import { importedWords, importQuestion } from './archive-words';
+import type { Catalog } from '../i18n/en';
+import { ArchiveWords, importedWords, importQuestion } from './archive-words';
 import { ImportPreview } from './import-preview/import-preview';
 
 /** How long the line of a whole database imported stays before the app loads anew. */
@@ -28,29 +29,22 @@ function sentence(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-function failure(error: unknown): Failure {
+function failure(t: Catalog, error: unknown): Failure {
+  const w = t.settings.archive.failure;
+  const problem = sentence(problemMessage(error, t.problem));
   if (!(error instanceof HttpErrorResponse)) {
-    return { text: `${sentence(problemMessage(error))} Nothing was changed.`, retry: false };
+    return { text: w.unchanged(problem), retry: false };
   }
   if (error.status === 400) {
-    return {
-      text: `This file cannot be imported: ${sentence(problemMessage(error))} Nothing was changed.`,
-      retry: false,
-    };
+    return { text: w.cannotImport(problem), retry: false };
   }
   if (error.status === 409) {
-    return {
-      text: `${sentence(problemMessage(error))} Nothing was changed; import when it has finished.`,
-      retry: false,
-    };
+    return { text: w.busy(problem), retry: false };
   }
   if (error.status === 0) {
-    return { text: 'The server did not answer. Nothing was changed.', retry: true };
+    return { text: w.noAnswer, retry: true };
   }
-  return {
-    text: `${sentence(problemMessage(error))} Nothing was changed.`,
-    retry: error.status >= 500,
-  };
+  return { text: w.unchanged(problem), retry: error.status >= 500 };
 }
 
 /** `2026-11-27`: the day the server names an archive by, in the time zone of the pipeline. */
@@ -81,6 +75,12 @@ export class ExportPage {
   private readonly pageLoad = inject(PAGE_LOAD);
   private readonly destroyRef = inject(DestroyRef);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().settings.archive);
+  private readonly words = computed<ArchiveWords>(() => ({
+    w: this.w(),
+    formats: this.i18n.formats(),
+  }));
   /** A configuration was imported: the language of its settings is taken once they are read again. */
   private readonly takeLanguage = signal(false);
 
@@ -100,7 +100,7 @@ export class ExportPage {
   });
   protected readonly loadError = computed(() => {
     const error = this.settings.error();
-    return error && !this.unconfigured() ? problemMessage(error) : null;
+    return error && !this.unconfigured() ? problemMessage(error, this.t().problem) : null;
   });
   protected readonly ready = computed(() => this.settings.hasValue() || this.unconfigured());
 
@@ -144,12 +144,12 @@ export class ExportPage {
     const file = this.file();
     const preview = this.preview();
     if (!file || !preview) return;
-    if (!(await this.confirmation.ask(importQuestion(preview, file.name)))) return;
+    if (!(await this.confirmation.ask(importQuestion(this.words(), preview, file.name)))) return;
     this.importError.set(null);
     this.step.set('importing');
     try {
       const result = await this.api.importArchive(file);
-      this.done.set(importedWords(result, preview));
+      this.done.set(importedWords(this.words(), result, preview));
       this.step.set('done');
       if (result.scope === 'full') {
         this.reloadSoon();
@@ -159,7 +159,7 @@ export class ExportPage {
         this.pipeline.reload();
       }
     } catch (error) {
-      this.importError.set(failure(error).text);
+      this.importError.set(failure(this.t(), error).text);
       this.step.set('preview');
     }
   }
@@ -174,7 +174,7 @@ export class ExportPage {
       this.preview.set(await this.api.previewImport(file));
       this.step.set('preview');
     } catch (error) {
-      this.checkFailure.set(failure(error));
+      this.checkFailure.set(failure(this.t(), error));
       this.step.set('bad');
     }
   }

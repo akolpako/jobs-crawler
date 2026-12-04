@@ -1,6 +1,7 @@
 import {
   afterRenderEffect,
   Component,
+  computed,
   ElementRef,
   inject,
   input,
@@ -8,6 +9,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
+import { PlaceKind } from '../../api/place';
 import { NgTemplateOutlet } from '@angular/common';
 import { IconButton } from '../../shared/icon-button/icon-button';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
@@ -30,6 +33,12 @@ import { CountryGroup, PlaceLine, SpellingLine } from '../places-view';
 })
 export class PlaceList {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly t = inject(I18n).t;
+  protected readonly w = computed(() => this.t().settings.places);
+
+  protected kindName(kind: PlaceKind): string {
+    return this.w().kinds[kind];
+  }
 
   readonly groups = input.required<readonly CountryGroup[]>();
   /** The id of the open line; `null` for none. */
@@ -38,7 +47,7 @@ export class PlaceList {
   readonly busy = input(false);
   /** Why the last action on the open place failed; `null` for none. */
   readonly problem = input<string | null>(null);
-  readonly emptyText = input('No places.');
+  readonly emptyText = input('');
   /** Whether the head of the open place is its field; the page sets it back after the save. */
   readonly renaming = model(false);
 

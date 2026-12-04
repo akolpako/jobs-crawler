@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Formats, I18n } from './i18n';
+import { CATALOGS } from './i18n-testing';
 
 describe('I18n', () => {
   let i18n: I18n;
@@ -81,5 +82,22 @@ describe('I18n', () => {
     expect(list(i18n.formats())).toEqual(['a', 'a and b', 'a, b and c']);
     await i18n.use('ru');
     expect(list(i18n.formats())).toEqual(['a', 'a и b', 'a, b и c']);
+  });
+});
+
+describe('the counts of the catalogs', () => {
+  it.each([
+    ['en', 'Show all 12 000'],
+    ['ru', 'Показать все: 12\u00a0000'],
+    ['de', 'Alle 12.000 zeigen'],
+  ] as const)('are written by the formats of %s', (language, text) => {
+    expect(CATALOGS[language].settings.titleAudit.showAll(12000)).toBe(text);
+  });
+
+  it.each([
+    [21, '21 час'],
+    [1200, '1\u00a0200 часов'],
+  ])('take the Russian form of %i', (count, text) => {
+    expect(CATALOGS.ru.settings.schedule.hours(count)).toBe(text);
   });
 });

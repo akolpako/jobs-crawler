@@ -3,6 +3,7 @@ import {
   computed,
   effect,
   ElementRef,
+  inject,
   input,
   model,
   output,
@@ -10,11 +11,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { RuleProposal } from '../../api/proposal';
+import { I18n } from '../../i18n/i18n';
 import { Pill } from '../../shared/pill/pill';
 import { ProposalChange } from '../proposal-change/proposal-change';
 import {
   answeredWhere,
-  dayAndTime,
   evidenceUnit,
   headline,
   isTitleChange,
@@ -40,24 +41,30 @@ export interface ProposalNote {
         <h3>{{ title() }}</h3>
         <small>{{ from() }} · {{ created() }}</small>
         @if (proposal().status === 'pending') {
-          <app-pill class="state" text="Waiting" tone="violet" />
+          <app-pill class="state" [text]="w().waiting" tone="violet" />
         }
       </div>
       <div class="body">
         <app-proposal-change [change]="proposal().change" />
         <div class="evidence">
           <span class="count" [title]="countHint()"
-            ><b>{{ proposal().evidenceCount }}</b
+            ><b>{{ formats().number(proposal().evidenceCount) }}</b
             ><span>{{ unit() }}</span></span
           >
-          <span class="cap">Why the agent proposes it</span>
+          <span class="cap">{{ w().why }}</span>
           <p>{{ proposal().evidence }}</p>
         </div>
         @if (previous(); as earlier) {
           <p class="previous">
-            Proposed before on {{ dayAndTime(earlier.createdAt) }} with {{ earlier.evidenceCount }}
-            {{ unitOf(earlier) }} and rejected {{ where(earlier) }}:
-            <q class="said">{{ earlier.reason }}</q> The evidence has more than doubled since.
+            {{
+              w().proposedBefore(
+                formats().dayTime(earlier.createdAt),
+                earlier.evidenceCount,
+                unitOf(earlier),
+                where(earlier)
+              )
+            }}
+            <q class="said">{{ earlier.reason }}</q> {{ w().doubled }}
           </p>
         }
         @if (note(); as line) {
@@ -70,30 +77,32 @@ export interface ProposalNote {
         @case ('pending') {
           @if (rejecting()) {
             <div class="foot">
-              <div class="reject" role="group" [attr.aria-label]="'Reject: ' + title()">
+              <div class="reject" role="group" [attr.aria-label]="w().rejectOf(title())">
                 <label class="field-label">
-                  Why not? Kept word for word; the agent reads it before it proposes this again.
+                  {{ w().whyNot }}
                   <textarea
                     #reasonField
                     class="field"
                     rows="2"
-                    placeholder="Your reason"
+                    [placeholder]="w().yourReason"
                     [value]="reason()"
                     (input)="reason.set(reasonField.value)"
                     (keydown.escape)="rejecting.set(false)"
                   ></textarea>
                 </label>
                 <div class="bar">
-                  <span class="hint">A reason is needed to reject.</span>
+                  <span class="hint">{{ w().reasonNeeded }}</span>
                   <span class="grow"></span>
-                  <button type="button" class="btn" (click)="rejecting.set(false)">Cancel</button>
+                  <button type="button" class="btn" (click)="rejecting.set(false)">
+                    {{ w().cancel }}
+                  </button>
                   <button
                     type="button"
                     class="btn primary"
                     [disabled]="busy() || reason().trim() === ''"
                     (click)="rejected.emit(reason().trim())"
                   >
-                    Reject
+                    {{ w().reject }}
                   </button>
                 </div>
               </div>
@@ -103,7 +112,7 @@ export interface ProposalNote {
               <span class="what">{{ acceptNote() }}</span>
               <span class="acts">
                 <button type="button" class="btn" [disabled]="busy()" (click)="openReject()">
-                  Reject…
+                  {{ w().rejectGo }}
                 </button>
                 <button
                   type="button"
@@ -111,7 +120,7 @@ export interface ProposalNote {
                   [disabled]="busy()"
                   (click)="accepted.emit()"
                 >
-                  Accept
+                  {{ w().accept }}
                 </button>
               </span>
             </div>
@@ -119,20 +128,20 @@ export interface ProposalNote {
         }
         @case ('outdated') {
           <div class="foot answered">
-            <app-pill text="Outdated" /><span class="what">{{ decided() }}</span>
+            <app-pill [text]="w().outdated" /><span class="what">{{ decided() }}</span>
           </div>
         }
         @case ('rejected') {
           <div class="foot answered">
-            <app-pill text="Rejected" tone="red" /><span class="what"
-              >Rejected {{ where(proposal()) }} on {{ decided() }}:
+            <app-pill [text]="w().rejected" tone="red" /><span class="what"
+              >{{ w().rejectedWhere(where(proposal()), decided()) }}
               <q class="said">{{ proposal().reason }}</q></span
             >
           </div>
         }
         @default {
           <div class="foot answered">
-            <app-pill text="Accepted" tone="ok" /><span class="what"
+            <app-pill [text]="w().accepted" tone="ok" /><span class="what"
               >{{ acceptedWords() }}
               @if (proposal().reason; as words) {
                 <q class="said">{{ words }}</q>
@@ -303,26 +312,27 @@ export class ProposalCard {
   protected readonly reason = signal('');
   private readonly reasonField = viewChild<ElementRef<HTMLTextAreaElement>>('reasonField');
 
-  protected readonly dayAndTime = dayAndTime;
-  protected readonly title = computed(() => headline(this.proposal().change));
-  protected readonly from = computed(() => sourceWords(this.proposal().source));
-  protected readonly created = computed(() => dayAndTime(this.proposal().createdAt));
-  protected readonly unit = computed(() => evidenceUnit(this.proposal().source));
-  protected readonly countHint = computed(
-    () => `${this.proposal().evidenceCount} ${this.unit()}: the number the proposal rests on`,
+  private readonly i18n = inject(I18n);
+  protected readonly formats = this.i18n.formats;
+  protected readonly w = computed(() => this.i18n.t().settings.proposals.card);
+  private readonly words = computed(() => this.i18n.t().settings.proposals.words);
+  protected readonly title = computed(() => headline(this.words(), this.proposal().change));
+  protected readonly from = computed(() => sourceWords(this.words(), this.proposal().source));
+  protected readonly created = computed(() => this.formats().dayTime(this.proposal().createdAt));
+  protected readonly unit = computed(() => evidenceUnit(this.words(), this.proposal().source));
+  protected readonly countHint = computed(() =>
+    this.w().countHint(this.proposal().evidenceCount, this.unit()),
   );
   protected readonly decided = computed(() => {
     const at = this.proposal().decidedAt;
-    return at ? dayAndTime(at) : '';
+    return at ? this.formats().dayTime(at) : '';
   });
   protected readonly acceptedWords = computed(() => {
     const proposal = this.proposal();
-    const answered = `Accepted ${answeredWhere(proposal)} on ${this.decided()}`;
-    if (proposal.alreadyInPlace) {
-      return `${answered}. The rules were like this already: nothing was saved, nothing goes back to the checks.`;
-    }
-    const where = isTitleChange(proposal.change) ? 'settings' : 'criteria';
-    return `${answered}, saved as ${where} version ${proposal.appliedTo ?? '?'}.`;
+    const w = this.w();
+    const answered = w.acceptedWhere(answeredWhere(this.words(), proposal), this.decided());
+    if (proposal.alreadyInPlace) return w.alreadyInPlace(answered);
+    return w.savedAs(answered, isTitleChange(proposal.change), proposal.appliedTo ?? null);
   });
 
   constructor() {
@@ -332,11 +342,11 @@ export class ProposalCard {
   }
 
   protected unitOf(proposal: RuleProposal): string {
-    return evidenceUnit(proposal.source);
+    return evidenceUnit(this.words(), proposal.source);
   }
 
   protected where(proposal: RuleProposal): string {
-    return answeredWhere(proposal);
+    return answeredWhere(this.words(), proposal);
   }
 
   protected openReject(): void {

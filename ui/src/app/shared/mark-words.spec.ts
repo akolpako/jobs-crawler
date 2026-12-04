@@ -28,6 +28,12 @@ describe('reasonLabel', () => {
     ).toBe('Something else');
   });
 
+  it('keeps the own words of the user given with other', () => {
+    expect(
+      reasonLabel({ ...MARKS, other: 'Something else' }, { key: 'other', label: 'Too far away' }),
+    ).toBe('Too far away');
+  });
+
   it('keeps the label of the criteria for the other reasons', () => {
     expect(reasonLabel(MARKS, { key: 'language', label: 'Language' })).toBe('Language');
   });

@@ -6,6 +6,7 @@ import { FREE, MAGENWIL, place, spelling, TREE, waiting } from '../api/place-tes
 import { flushProblem } from '../api/problem-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { PlacesPage } from './places-page';
+import { I18n } from '../i18n/i18n';
 
 const PLACES: Places = { places: TREE };
 const WAITING = [waiting('Zürich und/oder Mägenwil', 2), waiting('Buchs', 1, 'ambiguous')];
@@ -65,6 +66,7 @@ describe('PlacesPage', () => {
   }
 
   afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
     http.verify();
     element.remove();
   });
@@ -202,6 +204,27 @@ describe('PlacesPage', () => {
       ]);
       expect(element.textContent).not.toMatch(/vacanc/);
       expect(element.querySelector('.pdetail')).toBeNull();
+    });
+
+    it('reads in Russian when the interface is Russian', async () => {
+      await open();
+
+      await TestBed.inject(I18n).use('ru');
+      await fixture.whenStable();
+
+      expect(counts()).toEqual([
+        ['Возможные дубли мест', '1'],
+        ['Нераспознанные места', '2'],
+        ['Все места', '10'],
+      ]);
+      expect(
+        [...element.querySelectorAll('.prow')]
+          .slice(0, 4)
+          .map((row) => words(row.querySelector('.pkind'))),
+      ).toEqual(['страна', 'город', 'город', 'город · Zug']);
+      expect(words(element.querySelector('[data-towns=ch] > span'))).toMatch(
+        /^13 200 населённых пунктов · скачано \d+ нояб\. Обновить$/,
+      );
     });
 
     it('lists the places by country, flat and by name, with their kind and where they stand', async () => {

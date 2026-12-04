@@ -1,32 +1,10 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 import { TitleAudit as Audit } from '../../api/settings';
 import { CellTemplate, Column, DataTable, TableRow } from '../../shared/data-table/data-table';
 
 /** Near passes shown before "Show all". */
 export const NEAR_PASSES_SHOWN = 20;
-
-const PASS_COLUMNS: readonly Column[] = [
-  { key: 'word', header: 'Pass word' },
-  { key: 'passed', header: 'Lets through', num: true },
-  { key: 'unique', header: 'Only by it', num: true },
-  { key: 'green', header: 'Green', num: true },
-  { key: 'yellow', header: 'Yellow', num: true },
-  { key: 'red', header: 'Red', num: true },
-  { key: 'filtered', header: 'Hard rule', num: true },
-  { key: 'unrated', header: 'Not rated', num: true, muted: true },
-];
-
-const FAIL_COLUMNS: readonly Column[] = [
-  { key: 'word', header: 'Fail word' },
-  { key: 'rejected', header: 'Drops', num: true },
-  { key: 'sole', header: 'Only by it', num: true },
-];
-
-const NEAR_COLUMNS: readonly Column[] = [
-  { key: 'title', header: 'Title' },
-  { key: 'passWords', header: 'Pass words', muted: true },
-  { key: 'failWords', header: 'Cut by' },
-];
 
 /**
  * What the saved title words do to the stored titles: per pass word what it lets through and how those vacancies
@@ -37,17 +15,16 @@ const NEAR_COLUMNS: readonly Column[] = [
   imports: [DataTable, CellTemplate],
   template: `
     <section class="audit" aria-labelledby="audit-head">
-      <h3 id="audit-head">What the words do</h3>
+      <h3 id="audit-head">{{ w().title }}</h3>
       <p class="sum">
-        The saved words judge {{ audit().titles }} stored titles now: {{ audit().passing }} pass. A
-        title counts for a fail word only when it has a pass word.
+        {{ w().sum(audit().titles, audit().passing) }}
       </p>
 
       <app-data-table
-        caption="Pass words"
-        [columns]="passColumns"
+        [caption]="w().passWords"
+        [columns]="passColumns()"
         [rows]="passRows()"
-        emptyText="No pass words."
+        [emptyText]="w().noPassWords"
       >
         <ng-template appCell="word" let-row
           ><code [class.zero]="row.passed === 0">{{ row.word }}</code></ng-template
@@ -55,10 +32,10 @@ const NEAR_COLUMNS: readonly Column[] = [
       </app-data-table>
 
       <app-data-table
-        caption="Fail words"
-        [columns]="failColumns"
+        [caption]="w().failWords"
+        [columns]="failColumns()"
         [rows]="failRows()"
-        emptyText="No fail words."
+        [emptyText]="w().noFailWords"
       >
         <ng-template appCell="word" let-row
           ><code [class.zero]="row.rejected === 0">{{ row.word }}</code></ng-template
@@ -66,18 +43,18 @@ const NEAR_COLUMNS: readonly Column[] = [
       </app-data-table>
 
       <h4>
-        Near passes <small>{{ audit().nearPasses.length }}</small>
+        {{ w().nearPasses }} <small>{{ formats().number(audit().nearPasses.length) }}</small>
       </h4>
-      <p class="sum">Titles with a pass word that only fail words drop.</p>
+      <p class="sum">{{ w().nearLead }}</p>
       <app-data-table
-        caption="Near passes"
-        [columns]="nearColumns"
+        [caption]="w().nearPasses"
+        [columns]="nearColumns()"
         [rows]="nearRows()"
-        emptyText="No title with a pass word is dropped."
+        [emptyText]="w().noNear"
       />
       @if (hidden() > 0) {
         <button type="button" class="btn small more" (click)="showAll.set(true)">
-          Show all {{ audit().nearPasses.length }}
+          {{ w().showAll(audit().nearPasses.length) }}
         </button>
       }
     </section>
@@ -116,9 +93,39 @@ const NEAR_COLUMNS: readonly Column[] = [
 export class TitleAudit {
   readonly audit = input.required<Audit>();
 
-  protected readonly passColumns = PASS_COLUMNS;
-  protected readonly failColumns = FAIL_COLUMNS;
-  protected readonly nearColumns = NEAR_COLUMNS;
+  private readonly i18n = inject(I18n);
+  protected readonly w = computed(() => this.i18n.t().settings.titleAudit);
+  protected readonly formats = this.i18n.formats;
+
+  protected readonly passColumns = computed<readonly Column[]>(() => {
+    const c = this.w().columns;
+    return [
+      { key: 'word', header: c.passWord },
+      { key: 'passed', header: c.passed, num: true },
+      { key: 'unique', header: c.onlyByIt, num: true },
+      { key: 'green', header: c.green, num: true },
+      { key: 'yellow', header: c.yellow, num: true },
+      { key: 'red', header: c.red, num: true },
+      { key: 'filtered', header: c.filtered, num: true },
+      { key: 'unrated', header: c.unrated, num: true, muted: true },
+    ];
+  });
+  protected readonly failColumns = computed<readonly Column[]>(() => {
+    const c = this.w().columns;
+    return [
+      { key: 'word', header: c.failWord },
+      { key: 'rejected', header: c.rejected, num: true },
+      { key: 'sole', header: c.onlyByIt, num: true },
+    ];
+  });
+  protected readonly nearColumns = computed<readonly Column[]>(() => {
+    const c = this.w().columns;
+    return [
+      { key: 'title', header: c.title },
+      { key: 'passWords', header: c.passWords, muted: true },
+      { key: 'failWords', header: c.failWords },
+    ];
+  });
   protected readonly showAll = signal(false);
 
   protected readonly passRows = computed<TableRow<unknown>[]>(() =>

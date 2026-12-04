@@ -1,7 +1,13 @@
+import { Formats } from './formats';
+import { LOCALES } from './language';
 import type { RunMark } from '../api/run';
 import type { VacancyStatus } from '../api/vacancy';
 import type { JournalVerdict } from '../api/duplicate';
 import type { ApplicationStatus } from '../api/application';
+
+const formats = new Formats(LOCALES.en);
+/** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
+const num = (count: number) => formats.number(count);
 
 /**
  * The texts of the interface in English, by screen and widget. A text with numbers, names or cases is a function of
@@ -40,14 +46,14 @@ export const en = {
     home: 'Jobs crawler, home',
     pipeline: 'Pipeline',
     collectNow: 'Collect now',
-    waitForAgent: (n: number) => `${n} wait for the agent`,
+    waitForAgent: (n: number) => `${num(n)} wait for the agent`,
     agentIdle: 'The agent works here, nothing waits',
-    waitForYou: (n: number) => `${n} wait for you`,
+    waitForYou: (n: number) => `${num(n)} wait for you`,
     /** "6 wait for you: 4 places, 2 proposals". */
     waiting: (total: number, parts: string) =>
-      `${total} ${total === 1 ? 'waits' : 'wait'} for you: ${parts}`,
-    places: (n: number) => `${n} ${n === 1 ? 'place' : 'places'}`,
-    proposals: (n: number) => `${n} ${n === 1 ? 'proposal' : 'proposals'}`,
+      `${num(total)} ${total === 1 ? 'waits' : 'wait'} for you: ${parts}`,
+    places: (n: number) => `${num(n)} ${n === 1 ? 'place' : 'places'}`,
+    proposals: (n: number) => `${num(n)} ${n === 1 ? 'proposal' : 'proposals'}`,
   },
   pipeline: {
     stages: {
@@ -59,20 +65,25 @@ export const en = {
     },
     waitingForText: (_n: number) => 'waiting for text',
     lastRun: (at: string) => `last run ${at}`,
-    droppedByTitle: (n: number) => `${n} dropped by title`,
-    byBlockedCompany: (n: number) => `${n} by a blocked company`,
-    merged: (n: number) => `${n} merged with an earlier posting`,
+    droppedByTitle: (n: number) => `${num(n)} dropped by title`,
+    byBlockedCompany: (n: number) => `${num(n)} by a blocked company`,
+    merged: (n: number) => `${num(n)} merged with an earlier posting`,
     waitingForAgent: (_n: number) => 'waiting for the agent',
     withAgent: (_n: number) => 'with the agent now',
-    filteredOut: (n: number) => `${n} filtered out`,
+    filteredOut: (n: number) => `${num(n)} filtered out`,
+    /** The groups of rated vacancies in the facts of Review. */
+    groups: { green: 'green', yellow: 'yellow', red: 'red', watch: 'watch' } as Readonly<
+      Record<string, string>
+    >,
+    group: (name: string, n: number) => `${name} ${num(n)}`,
     fresh: (_n: number, groups: string) => (groups ? `new: ${groups}` : 'new'),
     duplicates: (_n: number) => 'possible duplicates',
     watched: (_n: number) => 'on the watch list',
-    rejectedByYou: (n: number) => `${n} rejected by you`,
+    rejectedByYou: (n: number) => `${num(n)} rejected by you`,
     notStarted: (_n: number) => 'not started',
     inWork: (_n: number) => 'in work',
     ready: (_n: number) => 'ready to apply',
-    closed: (n: number) => `${n} closed by the employer`,
+    closed: (n: number) => `${num(n)} closed by the employer`,
     sent: (_n: number) => 'sent',
     thisMonth: (_n: number) => 'this month',
     sourceBlocked: (name: string) => `${name} blocked`,
@@ -86,7 +97,7 @@ export const en = {
     alreadyRunning: 'A collection is already running.',
   },
   unsaved: {
-    title: (n: number) => `Discard ${n} unsaved ${n === 1 ? 'change' : 'changes'}?`,
+    title: (n: number) => `Discard ${num(n)} unsaved ${n === 1 ? 'change' : 'changes'}?`,
     text: 'They are lost when you leave the page.',
     confirm: 'Discard',
   },
@@ -95,6 +106,10 @@ export const en = {
     search: 'Search',
     data: 'Data',
     general: 'General',
+    notConfigured:
+      'Settings are not configured yet. Start the server with a preset (JOBS_PRESET) to load them.',
+    conflict:
+      'The settings changed since you opened them. They are read again; make your change again.',
     parts: {
       proposals: 'Proposals',
       criteria: 'Criteria',
@@ -120,6 +135,592 @@ export const en = {
       saved: 'Saved.',
       conflict: (detail: string) =>
         `${detail} The page shows the settings as stored now; choose again.`,
+    },
+    schedule: {
+      title: 'Schedule',
+      lead: 'When collections start on their own. Evaluation still starts from the chat.',
+      enabled: 'Collect on schedule',
+      repeat: 'Repeat',
+      repeats: {
+        daily: 'Every day',
+        weekdays: 'Weekdays',
+        hours: 'Every N hours',
+        custom: 'Custom',
+      },
+      cron: 'Cron, seconds first',
+      every: 'Every',
+      hours: (n: number) => `${num(n)} ${n === 1 ? 'hour' : 'hours'}`,
+      at: 'At',
+      zone: 'Time zone',
+      sixFields: 'Six fields:',
+      sixFieldsExample: 'runs every day at 06:00. Now:',
+      off: ', off',
+      giveTime: 'Give the time of the runs.',
+      collects: 'Collects',
+      next: (at: string) => `, next ${at}`,
+      cronIs: 'Cron',
+      save: 'Save',
+      savedOn: 'Saved. Collections follow the new schedule.',
+      savedOff: 'Saved. The schedule is off.',
+    },
+    titleRules: {
+      title: 'Title filter',
+      lead: 'Applied by the collector before any text is downloaded.',
+      ruleStart: 'A title passes when it has a word from',
+      ruleNone: 'and none from',
+      ruleWord: '; a word from',
+      ruleEnd: 'lifts the fail. Case is ignored. One word or phrase per line.',
+      pass: 'Pass',
+      fail: 'Fail',
+      overrides: 'Overrides',
+      passHint: 'Found inside a word:',
+      passHintExample: 'matches Softwareentwickler.',
+      wholeWord: 'Whole word:',
+      failHintExample: 'leaves International. A trailing',
+      failHintStar: 'matches a word start:',
+      overridesHintExample: 'saves Senior Java DevOps Engineer, not JavaScript Developer.',
+      save: 'Save',
+      saved: 'Saved. The next collection applies the words.',
+      preview: (returns: number, rejects: number) =>
+        `Saving lets through ${returns === 1 ? '1 stored title' : `${num(returns)} stored titles`} the saved words drop, ` +
+        `and drops ${rejects === 1 ? '1 stored title' : `${num(rejects)} stored titles`} they let through. ` +
+        'Dropped vacancies come back with the next collection; those let through stay.',
+    },
+    titleAudit: {
+      title: 'What the words do',
+      sum: (titles: number, passing: number) =>
+        `The saved words judge ${num(titles)} stored titles now: ${num(passing)} pass. A title counts for a fail word only when it has a pass word.`,
+      passWords: 'Pass words',
+      noPassWords: 'No pass words.',
+      failWords: 'Fail words',
+      noFailWords: 'No fail words.',
+      nearPasses: 'Near passes',
+      nearLead: 'Titles with a pass word that only fail words drop.',
+      noNear: 'No title with a pass word is dropped.',
+      showAll: (n: number) => `Show all ${num(n)}`,
+      columns: {
+        passWord: 'Pass word',
+        passed: 'Lets through',
+        onlyByIt: 'Only by it',
+        green: 'Green',
+        yellow: 'Yellow',
+        red: 'Red',
+        filtered: 'Hard rule',
+        unrated: 'Not rated',
+        failWord: 'Fail word',
+        rejected: 'Drops',
+        title: 'Title',
+        passWords: 'Pass words',
+        failWords: 'Cut by',
+      },
+    },
+    criteria: {
+      title: 'Criteria',
+      lead: (version: number, at: string) =>
+        `Version ${version}, saved ${at}. Click a line to change it; a save makes a new version.`,
+      leadEmpty: 'No criteria yet. Add rules; a save makes the first version.',
+      hardRules: 'Hard rules',
+      hardHint:
+        'the agent rejects on "Rejects when" and marks on "Marks when", one or both; a mark is a note for you and does not change the score',
+      addRule: 'Add a rule',
+      rule: 'Rule',
+      rejectsWhen: 'Rejects when',
+      marksWhen: 'Marks when',
+      newRuleName: 'new rule',
+      newRule: 'New rule',
+      passes: 'Passes',
+      name: 'Name',
+      key: 'Key',
+      keyFixed: ', fixed: evaluated vacancies refer to it',
+      keyMade: ', made from the name at the first save',
+      neverRejects: 'Empty: this rule never rejects',
+      neverMarks: 'Empty: this rule never marks',
+      passesOptional: 'Passes, optional',
+      passesPlaceholder: 'What passes, to help the agent',
+      otherName: 'Other, built in',
+      builtIn: 'built in',
+      other: 'Other',
+      otherMarks: (max: number) =>
+        `Nothing above fits but something is unclear: the agent writes its own mark, up to ${max} characters`,
+      pluses: 'Pluses',
+      minuses: 'Minuses',
+      addPlus: 'Add a plus',
+      addMinus: 'Add a minus',
+      newPlus: 'new plus',
+      newMinus: 'new minus',
+      noPluses: 'No pluses yet.',
+      noMinuses: 'No minuses yet.',
+      strongestFirst: 'strongest first',
+      weightSr: 'weight',
+      weight: 'Weight',
+      shortLabel: 'Short label',
+      shortLabelPlaceholder: 'Shown on chips and as a reason',
+      text: 'Text',
+      scale: (zero: number, hundred: number, bands: string) =>
+        `The server sums the weights of a vacancy's pluses and minuses: ${zero} scores 0, ${hundred} scores 100.${bands ? ` ${bands}.` : ''}`,
+      notes: 'Notes for the agent',
+      notesHint: 'sent with every batch',
+      notesName: 'notes for the agent',
+      notesEsc: 'cancels; leaving keeps the change in the draft',
+      noNotes: 'No notes. Click to add.',
+      versions: 'Versions',
+      newestFirst: (n: number) => `${num(n)}, newest first`,
+      versionsCaption: 'Versions of the criteria',
+      columns: { version: 'Version', created: 'Saved', action: 'Action' },
+      activeVersion: 'active',
+      editFrom: 'Edit from it',
+      unsaved: 'Unsaved changes of the criteria',
+      fromVersion: (version: number) => `from version ${version}`,
+      saveAs: (version: number) => `Save as version ${version}`,
+      saveGroup: 'Save the criteria',
+      wouldGoBack: (n: number) =>
+        `${num(n)} evaluated ${n === 1 ? 'vacancy' : 'vacancies'} of an older version would go back to the filters. Evaluate them again by the new criteria?`,
+      saveAgain: 'Save and evaluate again',
+      saveWording: 'Save, a change of wording only',
+      cancel: 'Cancel',
+      noneGoBack: 'No evaluated vacancy would go back to the filters.',
+      save: 'Save',
+      inDraftAgainst: (version: number, active: number) =>
+        `Version ${version} is in the draft; its differences from version ${active} are marked. Save to make it active.`,
+      inDraft: (version: number) => `Version ${version} is in the draft. Save to make it active.`,
+      savedAs: (version: number) => `Saved as version ${version}.`,
+      rescored: (n: number) =>
+        ` Only weights or labels changed: ${num(n)} evaluated ${n === 1 ? 'vacancy keeps its' : 'vacancies keep their'} evaluation with a new score.`,
+      reevaluated: (n: number) =>
+        ` ${num(n)} ${n === 1 ? 'vacancy goes' : 'vacancies go'} back to evaluation.`,
+      stay: ' Evaluated vacancies stay as they are.',
+    },
+    sources: {
+      title: 'Sources',
+      lead: 'Which sites the collector reads and what it searches: each keyword in each location. Every site is an adapter in the server; a new one shows up here switched off. Each source saves on its own',
+      keywords: 'Keywords',
+      addKeywords: 'Add keywords',
+      addKeywordsTo: (name: string) => `Add keywords to ${name}`,
+      keywordsLine: (value: string) => `Keywords ${value || 'new'}`,
+      noKeywords: 'No keywords: a run searches nothing',
+      changeKeyword: (value: string) => `Change keyword ${value}`,
+      removeKeyword: (value: string) => `Remove keyword ${value}`,
+      locations: 'Locations',
+      addLocation: 'Add a location',
+      addLocationTo: (name: string) => `Add a location to ${name}`,
+      locationLine: (name: string) => `Location ${name}`,
+      changeLocation: (name: string) => `Change location ${name}`,
+      removeLocation: (name: string) => `Remove location ${name}`,
+      siteGets: (query: string) => `The site gets “${query}”`,
+      notLinked: 'not linked',
+      noLocations: 'No locations: each keyword is searched without one',
+      limits: 'Limits',
+      changed: '(changed)',
+      esc: 'cancels; leaving keeps the change in the draft',
+      limit: {
+        pagesPerQuery: {
+          label: 'Pages per search',
+          field: 'Pages per search',
+          short: 'pages a search',
+        },
+        textsPerRun: { label: 'Texts per run', field: 'Texts per run', short: 'texts a run' },
+        pauseMs: {
+          label: 'Pause between requests',
+          field: 'Pause between requests, ms',
+          short: 'pause',
+        },
+        minIntervalMinutes: {
+          label: 'Minimum time between runs',
+          field: 'Minimum time between runs, minutes',
+          short: 'between runs',
+        },
+        requestsPerDay: {
+          label: 'Requests a day',
+          field: 'Requests a day',
+          short: 'requests a day',
+        },
+      },
+      seconds: (s: number) => `${s} s`,
+      hours: (h: number) => `${h} h`,
+      minutes: (min: number) => `${min} min`,
+      off: 'off',
+      reach: (searches: number, keywords: number, locations: number) =>
+        `${num(searches)} ${searches === 1 ? 'search' : 'searches'} a run (${num(keywords)} ${keywords === 1 ? 'keyword' : 'keywords'}${
+          locations
+            ? ` × ${num(locations)} ${locations === 1 ? 'location' : 'locations'}`
+            : ', no location'
+        })`,
+      upTo: ', up to',
+      pages: (n: number): string => (n === 1 ? 'page' : 'pages'),
+      requestsToday: 'Requests today',
+      nextRun: 'Next run allowed:',
+      now: 'now',
+      limitsReset: (at: string) => `Limits reset ${at}`,
+      resetLimits: 'Reset limits',
+      resetLimitsOf: (name: string) => `Reset limits of ${name}`,
+      noAdapter:
+        'No adapter for this source in this server: the collector skips it and writes no runs. Add an adapter or remove the source from the preset.',
+      noSources: 'No sources. The server adds one for each adapter when it starts.',
+      savedOn: (name: string) => `Saved. The next collection reads ${name}.`,
+      savedOff: (name: string) => `Saved. ${name} is off: the next collection skips it.`,
+      conflict: (name: string) =>
+        `Someone saved ${name} while you edited it. The page shows the saved settings now; make your change again.`,
+      nothingToReset: (name: string) =>
+        `Nothing to reset: ${name} sent no requests today and may run now.`,
+      resetRunning: (name: string) =>
+        `A collection is running. Reset the limits of ${name} when it ends.`,
+      resetTitle: (name: string) => `Reset the limits of ${name}?`,
+      resetText: (today: number, perDay: number, interval: string, until: string | null) =>
+        `Requests today go back from ${num(today)} to 0 of ${num(perDay)}, ` +
+        `and the next run no longer waits for the ${interval} between runs` +
+        (until ? `, and the cooldown after blocks until ${until} ends.` : '.'),
+      resetDone: (name: string, perDay: number) =>
+        `Limits reset. ${name} may send ${num(perDay)} requests today and run now.`,
+      card: { noAdapter: 'No adapter', collect: 'Collect', discard: 'Discard', save: 'Save' },
+    },
+    places: {
+      title: 'Places',
+      lead: 'The agent recognises each new spelling once. Correct it here.',
+      emptyTitle: 'No places yet',
+      emptyText:
+        'The agent recognises the places of new vacancies at the next evaluation, and they appear here. You can add one yourself.',
+      addPlace: 'Add a place',
+      duplicates: 'Possible duplicate places',
+      looksLikeShort: 'looks like',
+      mergeInto: (name: string) => `Merge into ${name}`,
+      different: 'Different places',
+      unrecognised: 'Unrecognised places',
+      notSet: 'not set',
+      changePlaceOf: (raw: string) => `Change the place of ${raw}`,
+      setPlaceOf: (raw: string) => `Set the place of ${raw}`,
+      all: 'All places',
+      find: 'Find a place or spelling',
+      noPlaces: 'No places yet.',
+      noMatch: (text: string) => `No place or spelling “${text}”.`,
+      cities: 'Cities:',
+      regions: 'Regions:',
+      dialog: {
+        mark: (raw: string) => `Place of “${raw}”`,
+        move: (name: string) => `Move ${name} into…`,
+        merge: (name: string) => `Merge ${name} into…`,
+      },
+      merge: {
+        title: (name: string, into: string) => `Merge ${name} into ${into}?`,
+        text: (name: string, into: string) =>
+          `${name} will be removed. Its vacancies, its spellings, the source locations linked to it and the places in it move to ${into}. This cannot be taken back.`,
+        confirm: 'Merge',
+      },
+      delete: {
+        title: (name: string) => `Delete ${name}?`,
+        text: (name: string, regionCode: string | null, stays: string) =>
+          `${name} has no vacancies, no spellings and no places in it.${regionCode ? ` The city and its region (${regionCode}) go together.` : ''}${stays} This cannot be taken back.`,
+        townsGo: ' The towns downloaded for it go with it.',
+        stay: (names: string, n: number) => ` ${names} ${n === 1 ? 'stays' : 'stay'}.`,
+        confirm: 'Delete',
+      },
+      deleted: (name: string) => `Deleted ${name}.`,
+      stale: (problem: string) =>
+        `${problem}. The page shows the places as stored now; make your change again.`,
+      kinds: {
+        country: 'country',
+        region: 'region',
+        city: 'city',
+        district: 'district',
+        cityAndRegion: 'city and region',
+      },
+      withOthers: (names: string) => `with ${names}`,
+      marked: (by: string, day: string) => `${by === 'user' ? 'you' : by}, ${day}`,
+      created: (by: string, day: string) =>
+        `created by ${by === 'user' ? 'you' : `the ${by}`} on ${day}`,
+      looksLike: (name: string) => `Looks like ${name}`,
+      inParent: (name: string, parent: string) => `${name} in ${parent}`,
+      inName: (name: string) => `in ${name}`,
+      inPath: (path: string) => ` in ${path}`,
+      forExample: (vacancy: string) => `For example: ${vacancy}`,
+      remote: 'Remote',
+      aPlace: 'A place',
+      holds: {
+        vacancies: 'vacancies',
+        spellings: 'spellings',
+        places: 'places in it',
+        usedBy: (sources: string) => `is used by a location of ${sources}`,
+        cannotDelete: (has: string, used: string) =>
+          `cannot be deleted: it has ${has}${used ? ` and ${used}` : ''}`,
+      },
+      towns: {
+        ready: (n: number, day: string) => `${num(n)} towns · downloaded ${day}`,
+        readyTitle: (n: number, country: string, day: string) =>
+          `${num(n)} towns of ${country} are known, downloaded ${day}`,
+        loading: 'Downloading its towns… Until then only its larger cities are found.',
+        failed: (reason: string) =>
+          `Its towns were not downloaded: ${reason}. Only its larger cities are found.`,
+        noReason: 'no reason given',
+      },
+      removeSpelling: {
+        title: (raw: string) => `Remove the spelling “${raw}”?`,
+        text: 'Its vacancies become unrecognised again and the spelling waits for the agent, who marks it at the next evaluation.',
+        confirm: 'Remove',
+      },
+      updateTownsOf: (country: string) => `Update the towns of ${country}`,
+      update: 'Update',
+      possibleDuplicate: 'possible duplicate',
+      renameOf: (name: string) => `Rename ${name}`,
+      name: 'Name',
+      code: 'Code',
+      codeNotEdited: 'is not edited',
+      save: 'Save',
+      cancel: 'Cancel',
+      rename: 'Rename',
+      moveButton: 'Move…',
+      mergeButton: 'Merge into…',
+      deleteThis: 'Delete this place',
+      spellings: 'Spellings',
+      removeSpellingOf: (raw: string) => `Remove spelling ${raw}`,
+      removeSpellingHint: 'Remove: its vacancies become unrecognised again',
+    },
+    archive: {
+      lead: 'The configuration or the whole database as one file.',
+      export: 'Export',
+      import: 'Import',
+      configText:
+        'Sources, settings, the active criteria and the companies without their briefs. Unpacked, it is a preset you can share.',
+      nothingToExport:
+        'Nothing to export yet: there are no settings. Import a configuration below or start the server with a preset.',
+      download: 'Download',
+      fullText:
+        'Every vacancy with its history, the runs, all versions of the criteria, the companies with their briefs and logos, the places. It holds personal data: keep it to yourself.',
+      checking: (file: string) => `Checking ${file}…`,
+      choose: 'Choose a file…',
+      chooseAnother: 'Choose another file…',
+      chooseHint: 'A .zip from Export. Nothing changes before you confirm.',
+      tryAgain: 'Try again',
+      scopes: { full: 'Whole database', config: 'Configuration' },
+      collections: {
+        vacancies: 'Vacancies',
+        applications: 'Applications',
+        duplicate_decisions: 'Duplicate decisions',
+        runs: 'Runs',
+        rule_proposals: 'Proposals',
+        criteria: 'Criteria versions',
+        settings: 'Settings',
+        sources: 'Sources',
+        companies: 'Companies',
+        company_logos: 'Company logos',
+        place_aliases: 'Spellings of places',
+        places: 'Places',
+        town_files: 'Town files',
+        towns: 'Towns',
+        request_budget: 'Request budget',
+      } as Readonly<Record<string, string>>,
+      exported: (at: string) => `exported ${at}`,
+      change: {
+        settings: 'replaced by the file',
+        sources: 'those of the file replace yours of the same name; others stay',
+        noCriteria: 'none in the file: the criteria stay',
+        criteria: (version: number, n: number) =>
+          n === 0
+            ? `saved as version ${version}; nothing is evaluated again`
+            : `saved as version ${version}; ${num(n)} evaluated ${n === 1 ? 'vacancy is' : 'vacancies are'} evaluated again`,
+        companies: 'only those not known by name or alias are added',
+      },
+      question: {
+        fullTitle: 'Replace the whole database?',
+        fullText: (q: {
+          vacancies: number;
+          companies: number;
+          runs: number;
+          file: string;
+          exported: string;
+          archived: number;
+        }) =>
+          `The ${num(q.vacancies)} ${q.vacancies === 1 ? 'vacancy' : 'vacancies'}, ` +
+          `${num(q.companies)} ${q.companies === 1 ? 'company' : 'companies'}, ${num(q.runs)} ${q.runs === 1 ? 'run' : 'runs'} ` +
+          `and everything else stored now are deleted, and those of ${q.file} ` +
+          `(${q.exported ? `${q.exported}: ` : ''}${num(q.archived)} ${q.archived === 1 ? 'vacancy' : 'vacancies'}) take their place. This cannot be undone.`,
+        fullConfirm: 'Replace the database',
+        configTitle: 'Import the configuration?',
+        configText: (q: {
+          sources: number;
+          file: string;
+          version: number | null;
+          reevaluation: number;
+        }) =>
+          `The settings and the ${q.sources === 1 ? 'source' : `${num(q.sources)} sources`} of ${q.file} replace yours${
+            q.version === null
+              ? ''
+              : `, its criteria become version ${q.version}` +
+                (q.reevaluation === 0
+                  ? ''
+                  : ` and ${num(q.reevaluation)} evaluated ${q.reevaluation === 1 ? 'vacancy goes' : 'vacancies go'} back to the checks`)
+          }; companies you do not have yet are added. Vacancies stay.`,
+        configConfirm: 'Import the configuration',
+      },
+      imported: {
+        full: (r: {
+          exported: string | null;
+          vacancies: number;
+          companies: number;
+          runs: number;
+        }) =>
+          `Imported. The database is the one${r.exported ? ` exported ${r.exported}` : ' of the file'}: ` +
+          `${num(r.vacancies)} vacancies, ${num(r.companies)} companies, ${num(r.runs)} runs. The app reloads to show it…`,
+        config: (r: {
+          sources: number;
+          companies: number;
+          version: number | null;
+          reevaluation: number;
+        }) =>
+          `Imported the configuration: the settings and ${r.sources === 1 ? '1 source' : `${num(r.sources)} sources`} replaced${
+            r.version === null
+              ? ''
+              : `, the criteria saved as version ${r.version}` +
+                (r.reevaluation === 0
+                  ? ''
+                  : ` (${num(r.reevaluation)} evaluated ${r.reevaluation === 1 ? 'vacancy goes' : 'vacancies go'} back to the checks)`)
+          }, ` +
+          `${r.companies === 0 ? 'no companies' : r.companies === 1 ? '1 company' : `${num(r.companies)} companies`} added.`,
+      },
+      failure: {
+        unchanged: (problem: string) => `${problem} Nothing was changed.`,
+        cannotImport: (problem: string) =>
+          `This file cannot be imported: ${problem} Nothing was changed.`,
+        busy: (problem: string) => `${problem} Nothing was changed; import when it has finished.`,
+        noAnswer: 'The server did not answer. Nothing was changed.',
+      },
+      preview: {
+        replaces: 'Replaces the whole database.',
+        replacesText:
+          'Everything stored now is deleted and the file’s documents take its place. Export the whole database first to keep a copy.',
+        imports: 'Imports the configuration.',
+        importsText: 'Vacancies, runs and places stay as they are.',
+        holds: 'What the file holds',
+        importingKeepOpen: 'Importing. Keep this page open until it is done.',
+        asksOnceMore: 'Asks once more before anything is replaced.',
+        cancel: 'Cancel',
+        schema: (version: number) => `schema ${version}`,
+        columns: {
+          name: 'Collection',
+          archive: 'In the file',
+          stored: 'Stored now',
+          change: 'What happens',
+        },
+        replacing: 'Replacing…',
+        importing: 'Importing…',
+        replaceGo: 'Replace the database…',
+        importGo: 'Import the configuration…',
+      },
+    },
+    proposals: {
+      page: {
+        lead: 'Changes to the criteria and the title filter that the agent proposes from your reject reasons, its Other marks and the title audit. An accepted one is saved as your own edit would be.',
+        status: 'Status',
+        segments: {
+          pending: 'Waiting',
+          accepted: 'Accepted',
+          rejected: 'Rejected',
+          outdated: 'Outdated',
+          all: 'All',
+        },
+        noneWait: 'No proposals wait',
+        noneWaitText:
+          'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a word of the title filter comes up often enough.',
+        showAll: 'Show all',
+        noneHere: 'None here',
+        noneHereText: 'No proposal has this status.',
+        acceptNote: {
+          titlePassRemoved: (word: string) =>
+            `Accepting saves the title filter at once. Titles that only “${word}” let through are dropped at the next collection; vacancies stored already stay.`,
+          title:
+            'Accepting saves the title filter at once; vacancies stored already stay as they are.',
+          weights: (version: string) =>
+            `Accepting saves ${version}. Only a weight or a label changes: scores are counted again, nothing goes back to the checks.`,
+          rule: (version: string) =>
+            `Accepting saves ${version}; evaluated vacancies go back to the checks.`,
+          ruleCounted: (version: string, n: number) =>
+            `Accepting saves ${version}: ${num(n)} evaluated ${n === 1 ? 'vacancy goes' : 'vacancies go'} back to the checks and ${n === 1 ? 'is' : 'are'} evaluated again by the next /jobs evaluate.`,
+        },
+        question: {
+          title: (headline: string) => `Accept: ${headline}?`,
+          text: (version: string, n: number) =>
+            `${version} is saved with this change. ${num(n)} evaluated ${n === 1 ? 'vacancy goes' : 'vacancies go'} back to the checks and ${n === 1 ? 'is' : 'are'} evaluated again by the next /jobs evaluate.`,
+          confirm: 'Accept and evaluate again',
+        },
+        rejected: 'Rejected. The agent proposes it again only when the evidence has doubled.',
+        answeredInChat:
+          'This proposal was answered in the chat meanwhile. The page shows it as stored now.',
+        outdated: (kind: string, title: boolean) =>
+          `Not applied: the ${kind} changed since the proposal. Make the change in ${title ? 'Title filter' : 'Criteria'} if you still want it.`,
+        alreadyInPlace: 'Accepted. The rules were like this already: nothing was saved.',
+        titleSaved: (version: number) =>
+          `Accepted. Title filter saved as settings version ${version}.`,
+        criteriaSaved: (version: number, n: number | null) =>
+          `Accepted. Criteria version ${version} is saved.` +
+          (n === null
+            ? ' Only a weight or a label changed: scores are counted again.'
+            : ` ${num(n)} ${n === 1 ? 'vacancy went' : 'vacancies went'} back to the checks.`),
+        criteriaVersion: (version: number) => `criteria version ${version}`,
+        newCriteriaVersion: 'a new version of the criteria',
+      },
+      card: {
+        waiting: 'Waiting',
+        why: 'Why the agent proposes it',
+        proposedBefore: (day: string, n: number, unit: string, where: string) =>
+          `Proposed before on ${day} with ${num(n)} ${unit} and rejected ${where}:`,
+        doubled: 'The evidence has more than doubled since.',
+        rejectOf: (title: string) => `Reject: ${title}`,
+        whyNot: 'Why not? Kept word for word; the agent reads it before it proposes this again.',
+        yourReason: 'Your reason',
+        reasonNeeded: 'A reason is needed to reject.',
+        cancel: 'Cancel',
+        reject: 'Reject',
+        rejectGo: 'Reject…',
+        accept: 'Accept',
+        outdated: 'Outdated',
+        rejected: 'Rejected',
+        rejectedWhere: (where: string, day: string) => `Rejected ${where} on ${day}:`,
+        accepted: 'Accepted',
+        countHint: (n: number, unit: string) =>
+          `${num(n)} ${unit}: the number the proposal rests on`,
+        acceptedWhere: (where: string, day: string) => `Accepted ${where} on ${day}`,
+        alreadyInPlace: (answered: string) =>
+          `${answered}. The rules were like this already: nothing was saved, nothing goes back to the checks.`,
+        savedAs: (answered: string, title: boolean, version: number | null) =>
+          `${answered}, saved as ${title ? 'settings' : 'criteria'} version ${version ?? '?'}.`,
+      },
+      change: {
+        titleFilter: (list: string) => `Title filter, ${list}:`,
+        added: 'added',
+        removed: 'removed',
+        changeOf: (kind: string) => `Change of the ${kind}`,
+        field: 'Field',
+        now: 'Now',
+        proposed: 'Proposed',
+        none: 'none',
+        kept: (n: number) =>
+          `${num(n)} other ${n === 1 ? 'field stays as it is' : 'fields stay as they are'}.`,
+        newRule: (kind: string) => `New ${kind}`,
+        removedRule: (kind: string) => `Removed ${kind}`,
+      },
+      words: {
+        lists: { title_pass: 'pass words', title_fail: 'fail words', title_override: 'overrides' },
+        kinds: { hard_rule: 'hard rule', plus: 'plus', minus: 'minus', rule: 'rule' },
+        units: { reject_reasons: 'rejected', other_marks: 'marks', title_audit: 'titles' },
+        from: {
+          reject_reasons: 'From your reject reasons',
+          other_marks: "From the agent's Other marks",
+          title_audit: 'From the title audit',
+        },
+        addWord: (word: string, list: string) => `Add “${word}” to the ${list}`,
+        removeWord: (word: string, list: string) => `Remove “${word}” from the ${list}`,
+        ruleHeadline: (op: 'add' | 'remove' | 'update', kind: string, name: string) =>
+          `${op === 'add' ? 'Add' : op === 'remove' ? 'Remove' : 'Change'} ${`the ${kind} ${name}`.trim()}`,
+        fields: {
+          name: 'Name',
+          fail: 'Rejects when',
+          unclear: 'Marks when',
+          pass: 'Passes',
+          label: 'Label',
+          text: 'Text',
+          weight: 'Weight',
+        },
+        inChat: 'in the chat',
+        here: 'here',
+      },
     },
   },
   shared: {
@@ -214,8 +815,8 @@ export const en = {
       label: (score: number, band: string) => `Score ${score} of 100, ${band}`,
       nothing: 'nothing',
       /** A rule the criteria version no longer has, by its number. */
-      plusN: (n: number) => `Plus ${n}`,
-      minusN: (n: number) => `Minus ${n}`,
+      plusN: (n: number) => `Plus ${num(n)}`,
+      minusN: (n: number) => `Minus ${num(n)}`,
       range: (from: number, to: number) => `Score ${from} to ${to}`,
     },
     statusIcon: {
@@ -234,11 +835,12 @@ export const en = {
     },
     usage: {
       today: ' requests today',
-      title: (used: number, limit: number) => `${used} of ${limit} requests today`,
+      title: (used: number, limit: number) => `${num(used)} of ${num(limit)} requests today`,
     },
     pager: {
       label: 'Pages',
-      range: (first: number, last: number, total: number) => `${first}–${last} of ${total}`,
+      range: (first: number, last: number, total: number) =>
+        `${num(first)}–${num(last)} of ${num(total)}`,
     },
     redFlag: 'Red flag.',
     timeline: { note: 'note', sent: 'sent', status: 'status' },
@@ -260,7 +862,7 @@ export const en = {
       noText: 'No text downloaded yet.',
     },
     related: {
-      similar: (n: number) => `${n} similar`,
+      similar: (n: number) => `${num(n)} similar`,
       label: 'Similar postings',
       mergedInto: 'Merged into',
       mergedIntoThis: 'Merged into this',
@@ -286,6 +888,8 @@ export const en = {
     },
     place: {
       remote: 'Remote',
+      /** Words that find Remote in the place dialog, besides "remote". */
+      remoteWords: [] as readonly string[],
       unrecognized: 'unrecognized',
       unrecognizedHint: 'Place not recognised yet: shown as the site wrote it',
       inPlaces: (name: string) => `${name} in Settings → Places`,
@@ -319,7 +923,7 @@ export const en = {
       typeCity: 'Type a few letters of a city.',
       typeRegion: 'Type a few letters of a region or a country.',
       notYet: 'Not in your places yet',
-      more: (n: number) => `${n} more: type another letter`,
+      more: (n: number) => `${num(n)} more: type another letter`,
       kinds: {
         country: 'country',
         region: 'region',
@@ -340,10 +944,10 @@ export const en = {
     },
     saveBar: {
       label: 'Unsaved changes',
-      unsaved: (n: number) => `${n} unsaved ${n === 1 ? 'change' : 'changes'}`,
-      changed: (n: number) => `${n} changed`,
-      added: (n: number) => `${n} new`,
-      removed: (n: number) => `${n} removed`,
+      unsaved: (n: number) => `${num(n)} unsaved ${n === 1 ? 'change' : 'changes'}`,
+      changed: (n: number) => `${num(n)} changed`,
+      added: (n: number) => `${num(n)} new`,
+      removed: (n: number) => `${num(n)} removed`,
     },
     screenNav: { label: 'Lists', all: 'All' },
     sheet: { pane: 'Details' },
@@ -376,7 +980,7 @@ export const en = {
     nothingToReview: 'Nothing to review',
     nothingToReviewText: 'The lists appear once criteria are saved and the agent rated vacancies.',
     nothingSelected: 'Nothing selected',
-    goTo: (name: string, left: number) => `Go to ${name} (${left})`,
+    goTo: (name: string, left: number) => `Go to ${name} (${num(left)})`,
     vacancies: 'Vacancies',
     /** Lists by key; the server's name stands for a key not here. */
     lists: {
@@ -442,9 +1046,9 @@ export const en = {
       noMinuses: 'No minuses',
       unclear: (marks: string) => `Unclear: ${marks}`,
       nothingUnclear: 'Nothing unclear',
-      pluses: (n: number) => `${n} ${n === 1 ? 'plus' : 'pluses'}`,
-      minuses: (n: number) => `${n} ${n === 1 ? 'minus' : 'minuses'}`,
-      marks: (n: number) => `${n} ${n === 1 ? 'mark' : 'marks'}`,
+      pluses: (n: number) => `${num(n)} ${n === 1 ? 'plus' : 'pluses'}`,
+      minuses: (n: number) => `${num(n)} ${n === 1 ? 'minus' : 'minuses'}`,
+      marks: (n: number) => `${num(n)} ${n === 1 ? 'mark' : 'marks'}`,
       companyRedFlag: 'company red flag',
       noRedFlagLower: 'no red flag',
     },
@@ -476,7 +1080,7 @@ export const en = {
     reviews: (value: string, reviews: number | null, source: string) =>
       reviews === null
         ? `${value} of 5 on ${source}`
-        : `${value} of 5, ${reviews} ${reviews === 1 ? 'review' : 'reviews'} on ${source}`,
+        : `${value} of 5, ${num(reviews)} ${reviews === 1 ? 'review' : 'reviews'} on ${source}`,
     twoPostings: 'Two postings',
     twoPostingsNote: 'the earlier one first; Split undoes a merge',
     allDecisions: 'All decisions on this pair',
@@ -716,7 +1320,7 @@ export const en = {
     vacanciesCaption: 'Vacancies of the company, newest first',
     noVacancies: 'No vacancies of this company.',
     /** "50 of 61, newest first". */
-    someOf: (shown: number, total: number) => `${shown} of ${total}, newest first`,
+    someOf: (shown: number, total: number) => `${num(shown)} of ${num(total)}, newest first`,
     marksLabel: 'Your marks of the company',
     nameAndAliases: 'Name and aliases',
     aliases: 'Aliases, one per line',
@@ -731,7 +1335,7 @@ export const en = {
     mergeNote: 'another record of the same company moves here and is removed',
     mergeFind: 'Find the other record by name or alias',
     mergeLegend: 'Company to merge in',
-    mergeMore: (n: number) => `${n} more: type more of the name.`,
+    mergeMore: (n: number) => `${num(n)} more: type more of the name.`,
     noOther: (q: string) => `No other company “${q}”.`,
     mergeInto: (name: string, into: string) => `Merge ${name} into ${into}`,
     mergeIntoOnly: (into: string) => `Merge into ${into}`,
@@ -804,7 +1408,7 @@ export const en = {
     youLower: 'you',
     agentOnYourWord: 'The agent, on your word',
     tooShort: (words: number) =>
-      `Text too short to compare (${words} ${words === 1 ? 'word' : 'words'}).`,
+      `Text too short to compare (${num(words)} ${words === 1 ? 'word' : 'words'}).`,
     contained: (percent: string) => `Text ${percent} contained`,
     mergesFrom: (contained: string, threshold: string) =>
       `${contained}, from ${threshold} it merges.`,
@@ -861,7 +1465,7 @@ export const en = {
       nextAt: (day: string, time: string) => `${day} ${time}`,
     },
     requests: { title: 'Requests today', note: 'resets at midnight' },
-    blocked: (n: number) => `blocked ${n}× in a row`,
+    blocked: (n: number) => `blocked ${num(n)}× in a row`,
     question: {
       readFailedTitle: 'Collect from every enabled source?',
       readFailedText: 'The sources could not be read, so how many requests it sends is not known.',
@@ -870,7 +1474,7 @@ export const en = {
       noneTitle: 'No source sends requests now',
       noneEnabled: 'No source is enabled.',
       anyway: 'Start anyway',
-      sources: (n: number) => `${n} sources`,
+      sources: (n: number) => `${num(n)} sources`,
       upTo: (n: string, count: number) => `up to ${n} ${count === 1 ? 'request' : 'requests'}`,
       searchTitle: (who: string, most: string) => `Search ${who} without saving, ${most}?`,
       collectTitle: (who: string, most: string) => `Collect from ${who}, ${most}?`,
@@ -906,17 +1510,17 @@ export const en = {
     },
     dryRunSuffix: ', dry run',
     skippedFor: (reason: string) => `skipped: ${reason}`,
-    nothingSaved: (n: number) => `nothing saved, ${n} would be new`,
-    fresh: (n: number) => `${n} new`,
+    nothingSaved: (n: number) => `nothing saved, ${num(n)} would be new`,
+    fresh: (n: number) => `${num(n)} new`,
     sourceBlocked: (name: string) => `${name} blocked`,
     sourceFailed: (name: string) => `${name} failed`,
     sourceBudget: (name: string) => `${name} out of budget`,
     textLimit: 'text limit reached',
-    takenDown: (n: number) => `${n} taken down`,
+    takenDown: (n: number) => `${num(n)} taken down`,
     today: 'Today',
     yesterday: 'Yesterday',
-    seconds: (n: number) => `${n} s`,
-    minutes: (n: number) => `${n} min`,
+    seconds: (n: number) => `${num(n)} s`,
+    minutes: (n: number) => `${num(n)} min`,
     runs: {
       pane: 'Selected run',
       subtitle: 'Every start of the collector, newest first',
@@ -951,10 +1555,10 @@ export const en = {
       rawOfRun: 'Raw vacancies of this run',
       pick: 'Pick a run to see it here.',
       alreadyRunning: 'A collection is already running. Wait until it finishes.',
-      startedRuns: (n: number) => (n === 1 ? '1 run' : `${n} runs`),
+      startedRuns: (n: number) => (n === 1 ? '1 run' : `${num(n)} runs`),
       started: (runs: string) => `Collection started: ${runs}.`,
       startedSkipped: (runs: string, skipped: number) =>
-        `Collection started: ${runs}, skipped: ${skipped}.`,
+        `Collection started: ${runs}, skipped: ${num(skipped)}.`,
       nothingToRequest: 'There was nothing to request.',
     },
     raw: {
@@ -1048,8 +1652,8 @@ export const en = {
     vacancyText: 'Vacancy text',
     source: 'Source',
     criteria: 'Criteria',
-    version: (n: number) => `version ${n}`,
-    olderVersion: (n: number) => `version ${n}, older than the current one`,
+    version: (n: number) => `version ${num(n)}`,
+    olderVersion: (n: number) => `version ${num(n)}, older than the current one`,
     steps: { filter: 'Filter', rating: 'Rating' },
     filtered: {
       lead: 'Taken out by a hard rule, each with a quote from the vacancy.',
@@ -1120,7 +1724,7 @@ export const en = {
         warn: 'Finished with a problem',
         ok: 'Succeeded',
       },
-      returned: (submitted: number, taken: number) => `${submitted} of ${taken} returned`,
+      returned: (submitted: number, taken: number) => `${num(submitted)} of ${num(taken)} returned`,
       step: 'Step',
       duration: 'Duration',
       taken: 'Taken',
@@ -1172,18 +1776,18 @@ export const en = {
       closed_in_preparation: (company: string | null, role: string | null) =>
         `${company ?? 'The employer'} took down ${role ?? 'a vacancy'} you are preparing.`,
       agent_queue: (n: number) =>
-        `${n} ${n === 1 ? 'vacancy waits' : 'vacancies wait'} for the agent. Run /jobs evaluate in Claude Code.`,
+        `${num(n)} ${n === 1 ? 'vacancy waits' : 'vacancies wait'} for the agent. Run /jobs evaluate in Claude Code.`,
       duplicates_waiting: (n: number) =>
-        `${n} ${n === 1 ? 'possible duplicate waits' : 'possible duplicates wait'} for you to merge or keep apart.`,
+        `${num(n)} ${n === 1 ? 'possible duplicate waits' : 'possible duplicates wait'} for you to merge or keep apart.`,
       proposals_waiting: (n: number) =>
-        `${n} ${n === 1 ? 'proposal' : 'proposals'} to change the criteria and the title rules.`,
+        `${num(n)} ${n === 1 ? 'proposal' : 'proposals'} to change the criteria and the title rules.`,
       unrecognisedPlaces: (n: number) =>
-        `${n} ${n === 1 ? 'unrecognised place' : 'unrecognised places'}`,
+        `${num(n)} ${n === 1 ? 'unrecognised place' : 'unrecognised places'}`,
       duplicatePlaces: (n: number) =>
-        `${n} ${n === 1 ? 'possible duplicate place' : 'possible duplicate places'}`,
+        `${num(n)} ${n === 1 ? 'possible duplicate place' : 'possible duplicate places'}`,
       /** "LinkedIn refused the requests at 21:05, 2 times in a row." */
       source_blocked: (name: string, at: string | null, inARow: number | null) =>
-        `${name} refused the requests${at ? ` at ${at}` : ''}${inARow ? `, ${inARow} times in a row` : ''}.`,
+        `${name} refused the requests${at ? ` at ${at}` : ''}${inARow ? `, ${num(inARow)} times in a row` : ''}.`,
       coolingUntil: (until: string) => `Cooling down until ${until}.`,
       collectFailed: (name: string, error: string | null) =>
         `The run of ${name} failed${error ? `: ${error}` : '.'}`,
@@ -1214,15 +1818,15 @@ export const en = {
     noAnswer: 'No answer',
     today: 'today',
     yesterday: 'yesterday',
-    daysAgo: (n: number) => `${n} days ago`,
+    daysAgo: (n: number) => `${num(n)} days ago`,
     sent: 'Sent',
-    quietDays: (n: number) => `${n} ${n === 1 ? 'day' : 'days'} quiet`,
+    quietDays: (n: number) => `${num(n)} ${n === 1 ? 'day' : 'days'} quiet`,
     metrics: {
       sent: 'Sent',
       thisMonth: (n: string) => `${n} this month`,
       waiting: 'Waiting for an answer',
       interviews: 'Interviews',
-      andOffers: (n: number) => `and ${n} ${n === 1 ? 'offer' : 'offers'}`,
+      andOffers: (n: number) => `and ${num(n)} ${n === 1 ? 'offer' : 'offers'}`,
       noOffer: 'no offer yet',
       closed: 'Closed',
       rejected: (n: string) => `${n} rejected`,
@@ -1272,7 +1876,7 @@ export const en = {
       inCompanies: (company: string) => `${company} in Companies`,
       quiet: 'Quiet',
       final: 'Final',
-      days: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
+      days: (n: number) => `${num(n)} ${n === 1 ? 'day' : 'days'}`,
       noAnswerFor: (days: string) => `No answer for ${days}.`,
       timeForFollowUp: 'Time for a follow-up: send it yourself, then note it here.',
       noteFollowUp: 'Note a follow-up',
@@ -1359,10 +1963,10 @@ export const en = {
       noteAndFiles: 'Note and files',
       noteAndFilesHint: 'full paths on this computer; optional',
       note: 'Note',
-      kindOf: (n: number) => `Kind of file ${n}`,
-      pathOf: (n: number) => `Path of file ${n}`,
+      kindOf: (n: number) => `Kind of file ${num(n)}`,
+      pathOf: (n: number) => `Path of file ${num(n)}`,
       fullPath: 'Full path',
-      removeFile: (n: number) => `Remove file ${n}`,
+      removeFile: (n: number) => `Remove file ${num(n)}`,
       remove: 'Remove',
       addFile: '+ Add a file',
       cancel: 'Cancel',

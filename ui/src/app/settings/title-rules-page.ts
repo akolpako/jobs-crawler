@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { form, FormField, submit } from '@angular/forms/signals';
 import { JobsApi } from '../api/jobs-api';
+import { I18n } from '../i18n/i18n';
 import { Settings, TitleRules } from '../api/settings';
 import { TitleAudit } from './title-audit/title-audit';
 import { problemMessage } from '../api/problem';
@@ -53,6 +54,8 @@ export function titleRulesChanges(text: TitleRulesText, saved: TitleRules): numb
 })
 export class TitleRulesPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
+  protected readonly t = inject(I18n).t;
+  protected readonly w = computed(() => this.t().settings.titleRules);
 
   protected readonly settings = this.api.settings();
   protected readonly notConfigured = computed(() => {
@@ -61,7 +64,7 @@ export class TitleRulesPage implements HasUnsavedChanges {
   });
   protected readonly loadError = computed(() => {
     const error = this.settings.error();
-    return error && !this.notConfigured() ? problemMessage(error) : null;
+    return error && !this.notConfigured() ? problemMessage(error, this.t().problem) : null;
   });
 
   protected readonly rules = linkedSignal(() =>
@@ -78,14 +81,14 @@ export class TitleRulesPage implements HasUnsavedChanges {
   protected readonly audit = this.api.titleAudit();
   protected readonly auditError = computed(() => {
     const error = this.audit.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
   /** The draft as it was when a field was last left; `undefined` while it is as saved. */
   private readonly previewed = signal<TitleRules | undefined>(undefined);
   protected readonly preview = this.api.titleRulesPreview(() => this.previewed());
   protected readonly previewError = computed(() => {
     const error = this.preview.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
   protected readonly previewText = computed(() => {
     const counted = this.previewed();
@@ -93,10 +96,7 @@ export class TitleRulesPage implements HasUnsavedChanges {
       return null;
     }
     const { returns, rejects } = this.preview.value();
-    return (
-      `Saving lets through ${titles(returns)} the saved words drop, and drops ${titles(rejects)} ` +
-      'they let through. Dropped vacancies come back with the next collection; those let through stay.'
-    );
+    return this.w().preview(returns, rejects);
   });
 
   protected countChange(): void {
@@ -118,17 +118,17 @@ export class TitleRulesPage implements HasUnsavedChanges {
         this.rulesForm().reset();
         this.previewed.set(undefined);
         this.audit.reload();
-        this.saveMessage.set({ kind: 'ok', text: 'Saved. The next collection applies the words.' });
+        this.saveMessage.set({ kind: 'ok', text: this.w().saved });
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.settings.reload();
           this.saveMessage.set({
             kind: 'error',
-            text: 'The settings changed since you opened them. They are read again; make your change again.',
+            text: this.t().settings.conflict,
           });
           return;
         }
-        this.saveMessage.set({ kind: 'error', text: problemMessage(error) });
+        this.saveMessage.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
       }
     });
   }
@@ -138,8 +138,4 @@ function sameRules(one: TitleRules, other: TitleRules): boolean {
   return (['pass', 'fail', 'overrides'] as const).every(
     (list) => one[list].join('\n') === other[list].join('\n'),
   );
-}
-
-function titles(count: number): string {
-  return count === 1 ? '1 stored title' : `${count} stored titles`;
 }

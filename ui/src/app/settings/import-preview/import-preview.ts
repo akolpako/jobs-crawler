@@ -1,7 +1,14 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 import { ImportPreview as Preview } from '../../api/archive';
 import { CellTemplate, Column, DataTable, TableRow } from '../../shared/data-table/data-table';
-import { collectionName, configChange, count, exportedWords, scopeName } from '../archive-words';
+import {
+  ArchiveWords,
+  collectionName,
+  configChange,
+  exportedWords,
+  scopeName,
+} from '../archive-words';
 
 interface Line {
   readonly name: string;
@@ -9,16 +16,6 @@ interface Line {
   readonly archive: string;
   readonly stored: string;
 }
-
-const FULL_COLUMNS: readonly Column[] = [
-  { key: 'name', header: 'Collection' },
-  { key: 'archive', header: 'In the file', num: true },
-  { key: 'stored', header: 'Stored now', num: true },
-];
-const CONFIG_COLUMNS: readonly Column[] = [
-  ...FULL_COLUMNS,
-  { key: 'change', header: 'What happens', muted: true, wide: true },
-];
 
 /**
  * What an archive holds against what is stored, before the import: the kind of archive and when it was exported,
@@ -32,15 +29,14 @@ const CONFIG_COLUMNS: readonly Column[] = [
       <p class="note kind">{{ kindLine() }}</p>
       @if (preview().scope === 'full') {
         <p class="what">
-          <b>Replaces the whole database.</b> Everything stored now is deleted and the file’s
-          documents take its place. Export the whole database first to keep a copy.
+          <b>{{ w().replaces }}</b> {{ w().replacesText }}
         </p>
       } @else {
         <p class="what">
-          <b>Imports the configuration.</b> Vacancies, runs and places stay as they are.
+          <b>{{ w().imports }}</b> {{ w().importsText }}
         </p>
       }
-      <app-data-table caption="What the file holds" [columns]="columns()" [rows]="rows()">
+      <app-data-table [caption]="w().holds" [columns]="columns()" [rows]="rows()">
         <ng-template appCell="name" let-line
           >{{ line.name }}
           @if (line.change; as change) {
@@ -53,14 +49,10 @@ const CONFIG_COLUMNS: readonly Column[] = [
       }
     </div>
     <div class="foot">
-      <span class="say" role="status">{{
-        busy()
-          ? 'Importing. Keep this page open until it is done.'
-          : 'Asks once more before anything is replaced.'
-      }}</span>
+      <span class="say" role="status">{{ busy() ? w().importingKeepOpen : w().asksOnceMore }}</span>
       <span class="acts">
         <button type="button" class="btn" [disabled]="busy()" (click)="cancelled.emit()">
-          Cancel
+          {{ w().cancel }}
         </button>
         <button type="button" class="btn primary" [disabled]="busy()" (click)="confirmed.emit()">
           {{ goLabel() }}
@@ -119,6 +111,12 @@ const CONFIG_COLUMNS: readonly Column[] = [
   `,
 })
 export class ImportPreview {
+  private readonly i18n = inject(I18n);
+  protected readonly w = computed(() => this.i18n.t().settings.archive.preview);
+  private readonly words = computed<ArchiveWords>(() => ({
+    w: this.i18n.t().settings.archive,
+    formats: this.i18n.formats(),
+  }));
   readonly preview = input.required<Preview>();
   /** While the import runs: nothing on the card can be pressed. */
   readonly busy = input(false);
@@ -130,31 +128,40 @@ export class ImportPreview {
 
   protected readonly kindLine = computed(() =>
     [
-      scopeName(this.preview()),
-      exportedWords(this.preview()),
-      `schema ${this.preview().schemaVersion}`,
+      scopeName(this.words(), this.preview()),
+      exportedWords(this.words(), this.preview()),
+      this.w().schema(this.preview().schemaVersion),
     ]
       .filter(Boolean)
       .join(' · '),
   );
-  protected readonly columns = computed(() =>
-    this.preview().scope === 'full' ? FULL_COLUMNS : CONFIG_COLUMNS,
-  );
+  protected readonly columns = computed<readonly Column[]>(() => {
+    const c = this.w().columns;
+    const full: Column[] = [
+      { key: 'name', header: c.name },
+      { key: 'archive', header: c.archive, num: true },
+      { key: 'stored', header: c.stored, num: true },
+    ];
+    return this.preview().scope === 'full'
+      ? full
+      : [...full, { key: 'change', header: c.change, muted: true, wide: true }];
+  });
   protected readonly rows = computed<TableRow<Line>[]>(() => {
     const preview = this.preview();
     return preview.collections.map((counted) => ({
       key: counted.collection,
       data: {
-        name: collectionName(counted.collection),
-        change: preview.scope === 'config' ? configChange(preview, counted) : '',
-        archive: count(counted.archive),
-        stored: count(counted.stored),
+        name: collectionName(this.words(), counted.collection),
+        change: preview.scope === 'config' ? configChange(this.words(), preview, counted) : '',
+        archive: this.i18n.formats().number(counted.archive),
+        stored: this.i18n.formats().number(counted.stored),
       },
     }));
   });
   protected readonly goLabel = computed(() => {
     const full = this.preview().scope === 'full';
-    if (this.busy()) return full ? 'Replacing…' : 'Importing…';
-    return full ? 'Replace the database…' : 'Import the configuration…';
+    const w = this.w();
+    if (this.busy()) return full ? w.replacing : w.importing;
+    return full ? w.replaceGo : w.importGo;
   });
 }

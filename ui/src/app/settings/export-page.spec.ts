@@ -8,6 +8,7 @@ import { PIPELINE } from '../pipeline/test-data';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { CONFIG_PREVIEW, FULL_PREVIEW } from './archive-testing';
+import { I18n } from '../i18n/i18n';
 import { ExportPage, RELOAD_MS } from './export-page';
 
 @Component({ template: '' })
@@ -67,6 +68,7 @@ describe('ExportPage', () => {
   }
 
   afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
     http
       .match('/api/pipeline')
       .forEach((request) => request.flush(null, { status: 503, statusText: 'Down' }));
@@ -286,5 +288,70 @@ describe('ExportPage', () => {
       'Imported the configuration: the settings and 3 sources replaced, the criteria saved as version 8 (86 evaluated vacancies go back to the checks), 2 companies added.',
     );
     expect(loads).toEqual([]);
+  });
+
+  it('switches the interface to the language of an imported configuration', async () => {
+    await opened();
+    await previewed(CONFIG_FILE, CONFIG_PREVIEW);
+    button('Import the configuration…').click();
+    await turn();
+    TestBed.inject(Confirmation).answer(true);
+    await turn();
+
+    http.expectOne('/api/import').flush({
+      scope: 'config',
+      schemaVersion: 4,
+      written: { settings: 1, sources: 3, criteria: 1, companies: 2 },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/settings').flush({ ...SETTINGS, language: 'de' });
+    http.expectOne('/api/pipeline').flush(PIPELINE);
+    await vi.waitFor(() => expect(TestBed.inject(I18n).language()).toBe('de'));
+    await fixture.whenStable();
+
+    expect(document.documentElement.lang).toBe('de');
+    expect(words(element.querySelector('h2'))).toBe('Export / Import');
+  });
+
+  it('reads in Russian when the interface is Russian', async () => {
+    await opened();
+
+    await TestBed.inject(I18n).use('ru');
+    await fixture.whenStable();
+
+    expect(words(element.querySelector('h2'))).toBe('Выгрузка и загрузка');
+    expect([...element.querySelectorAll('h4')].map((h) => words(h))).toEqual([
+      'Конфигурация',
+      'Вся база',
+    ]);
+    expect(words(element.querySelector('.chosen'))).toBe(
+      '.zip из выгрузки. До подтверждения ничего не меняется.',
+    );
+  });
+
+  it('says what a configuration import wrote in Russian', async () => {
+    await opened();
+    await TestBed.inject(I18n).use('ru');
+    await previewed(CONFIG_FILE, CONFIG_PREVIEW);
+    button('Загрузить конфигурацию…').click();
+    await turn();
+    TestBed.inject(Confirmation).answer(true);
+    await turn();
+
+    http.expectOne('/api/import').flush({
+      scope: 'config',
+      schemaVersion: 4,
+      written: { settings: 1, sources: 3, criteria: 1, companies: 2 },
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/settings').flush({ ...SETTINGS, language: 'ru' });
+    http.expectOne('/api/pipeline').flush(PIPELINE);
+    await fixture.whenStable();
+
+    expect(words(element.querySelector('.notice-ok'))).toBe(
+      'Конфигурация загружена: настройки и 3 источника заменены, критерии сохранены как версия 8 (к проверкам возвращаются оценённые вакансии: 86), добавлено компаний: 2.',
+    );
   });
 });

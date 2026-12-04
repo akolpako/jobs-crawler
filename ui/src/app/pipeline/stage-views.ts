@@ -45,7 +45,7 @@ export function stageViews(
   const { collect, evaluate, review, prepare, applied, attention } = pipeline;
   const source = collect.sources.find((s) => s.badge !== null)?.badge ?? null;
   const groups = Object.entries(review.byGroup)
-    .map(([group, n]) => `${group} ${n}`)
+    .map(([group, n]) => w.group(w.groups[group] ?? group, n))
     .join(', ');
   return [
     {

@@ -1,33 +1,29 @@
 {
   "words": [
+    ".zip",
     "/jobs evaluate",
     "/jobs prepare",
     "/jobs status",
     "AI",
+    "CC BY 4.0",
+    "entwickler",
     "Esc",
+    "GeoNames",
     "https://",
+    "intern",
+    "java",
+    "jobs-config-",
+    "jobs-full-",
     "jobs.ch",
     "LinkedIn",
     "o",
+    "other",
+    "praktik*",
     "s",
     "swissdevjobs",
     "u",
+    "Unicode CLDR",
     "x"
   ],
-  "folders": [
-    "src/app/settings/criteria-page.ts",
-    "src/app/settings/criteria-part",
-    "src/app/settings/export-page.ts",
-    "src/app/settings/import-preview",
-    "src/app/settings/place-list",
-    "src/app/settings/places-page.ts",
-    "src/app/settings/proposal-card",
-    "src/app/settings/proposal-change",
-    "src/app/settings/proposals-page.ts",
-    "src/app/settings/schedule-page.ts",
-    "src/app/settings/source-card",
-    "src/app/settings/sources-page.ts",
-    "src/app/settings/title-audit",
-    "src/app/settings/title-rules-page.ts"
-  ]
+  "folders": []
 }

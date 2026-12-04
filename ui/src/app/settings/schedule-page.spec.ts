@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Settings } from '../api/settings';
 import { SchedulePage } from './schedule-page';
+import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 
@@ -66,13 +67,28 @@ describe('SchedulePage', () => {
     return put.request.body.schedule;
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
+    http.verify();
+  });
 
   it('shows the schedule in words', async () => {
     await open();
 
     expect((element.querySelector('input[type=checkbox]') as HTMLInputElement).checked).toBe(false);
     expect(element.querySelector('#cron-hint')?.textContent).toContain('every day at 06:00, off');
+  });
+
+  it('reads in Russian when the interface is Russian', async () => {
+    await open();
+
+    await TestBed.inject(I18n).use('ru');
+    await fixture.whenStable();
+
+    expect(element.querySelector('h2')?.textContent).toBe('Расписание');
+    expect(pressedChoice()).toBe('Каждый день');
+    expect(element.querySelector('#cron-hint')?.textContent).toContain(', выключено.');
+    expect(element.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Сохранить');
   });
 
   it.each([

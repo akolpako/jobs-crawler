@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
-import { I18n } from '../i18n/i18n';
+import { Formats, I18n } from '../i18n/i18n';
 import { blockedWords } from '../collect/cooldown-words';
 import { SourceConfig } from '../api/source';
 import { problemMessage } from '../api/problem';
@@ -37,6 +37,8 @@ import {
   newLocation,
   reachOf,
   reachWords,
+  showLimit,
+  SourceWords,
   SourceDraft,
   toDraft,
   toEdit,
@@ -44,8 +46,6 @@ import {
   WordList,
   wordState,
 } from './sources-draft';
-
-const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** The keyword open in its fields or the limit, and its value when it opened, for `Esc`. */
 type Editing =
@@ -104,6 +104,9 @@ export class SourcesPage implements HasUnsavedChanges {
 
   protected readonly sources = this.api.sources();
   protected readonly limits = LIMITS;
+  protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().settings.sources);
+  protected readonly formats = this.i18n.formats;
   protected readonly places = this.api.places();
   private readonly entries = computed(() =>
     this.places.hasValue() ? this.places.value().places : [],
@@ -124,7 +127,7 @@ export class SourcesPage implements HasUnsavedChanges {
 
   protected readonly loadError = computed(() => {
     const error = this.sources.error() ?? this.places.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   /**
@@ -168,18 +171,20 @@ export class SourcesPage implements HasUnsavedChanges {
   }
 
   protected wordTools(item: WordItem): EditLineTools {
-    return { change: `Change keyword ${item.value}`, remove: `Remove keyword ${item.value}` };
+    const w = this.w();
+    return { change: w.changeKeyword(item.value), remove: w.removeKeyword(item.value) };
   }
 
   /** A location linked to a place the page knows reads as the place; any other as its text, "not linked". */
   protected locationLine(item: LocationItem): LocationLine {
     const place = item.placeId === null ? undefined : this.placeNames().get(item.placeId);
     const name = place ?? item.query ?? '';
+    const w = this.w();
     return {
       name,
-      hint: place && item.query && item.query !== place ? `The site gets “${item.query}”` : null,
+      hint: place && item.query && item.query !== place ? w.siteGets(item.query) : null,
       linked: place !== undefined,
-      tools: { change: `Change location ${name}`, remove: `Remove location ${name}` },
+      tools: { change: w.changeLocation(name), remove: w.removeLocation(name) },
     };
   }
 
@@ -189,17 +194,21 @@ export class SourcesPage implements HasUnsavedChanges {
 
   protected reachLine(draft: SourceDraft) {
     const reach = reachOf(draft);
-    return { words: reachWords(reach), pages: reach.pages };
+    return { words: reachWords(this.w(), reach), pages: reach.pages };
+  }
+
+  protected show(key: LimitKey, value: number): string {
+    return showLimit(this.w(), key, value);
   }
 
   protected nextRun(draft: SourceDraft): string {
     const at = draft.saved.nextRunAt;
-    return at ? AT.format(new Date(at)) : 'now';
+    return at ? this.formats().dateTime(at) : this.w().now;
   }
 
   protected limitsReset(draft: SourceDraft): string | null {
     const at = draft.saved.limitsResetAt;
-    return at ? AT.format(new Date(at)) : null;
+    return at ? this.formats().dateTime(at) : null;
   }
 
   protected blocked(draft: SourceDraft): string | null {
@@ -384,7 +393,7 @@ export class SourcesPage implements HasUnsavedChanges {
     this.dialog.set({
       source,
       item,
-      title: item ? `Change location ${name}` : `Add a location to ${this.name(draft)}`,
+      title: item ? this.w().changeLocation(name) : this.w().addLocationTo(this.name(draft)),
     });
   }
 
@@ -413,7 +422,7 @@ export class SourcesPage implements HasUnsavedChanges {
       this.pipeline.reload();
       this.choose(created.id);
     } catch (error) {
-      this.dialogError.set(problemMessage(error));
+      this.dialogError.set(problemMessage(error, this.t().problem));
     } finally {
       this.dialogBusy.set(false);
     }
@@ -467,19 +476,17 @@ export class SourcesPage implements HasUnsavedChanges {
       this.pipeline.reload();
       this.say(source, {
         kind: 'ok',
-        text: saved.enabled
-          ? `Saved. The next collection reads ${name}.`
-          : `Saved. ${name} is off: the next collection skips it.`,
+        text: saved.enabled ? this.w().savedOn(name) : this.w().savedOff(name),
       });
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) {
         this.sources.reload();
         this.say(source, {
           kind: 'error',
-          text: `Someone saved ${name} while you edited it. The page shows the saved settings now; make your change again.`,
+          text: this.w().conflict(name),
         });
       } else {
-        this.say(source, { kind: 'error', text: problemMessage(error) });
+        this.say(source, { kind: 'error', text: problemMessage(error, this.t().problem) });
       }
     } finally {
       this.saving.set(null);
@@ -497,26 +504,28 @@ export class SourcesPage implements HasUnsavedChanges {
     if (nothingToReset(fresh.saved)) {
       this.say(source, {
         kind: 'ok',
-        text: `Nothing to reset: ${name} sent no requests today and may run now.`,
+        text: this.w().nothingToReset(name),
       });
       this.focusReset(source);
       return;
     }
-    if (!(await this.confirmation.ask(resetQuestion(fresh.saved, name)))) return;
+    const question = resetQuestion(this.w(), this.formats(), fresh.saved, name);
+    if (!(await this.confirmation.ask(question))) return;
     this.resetting.set(source);
     try {
       const reset = await this.api.resetSourceLimits(source);
       this.sources.value.update((list) => list.map((it) => (it.id === source ? reset : it)));
       this.pipeline.reload();
-      this.say(source, { kind: 'ok', text: resetWords(reset, name) });
+      this.say(source, {
+        kind: 'ok',
+        text: this.w().resetDone(name, reset.limits.requestsPerDay),
+      });
     } catch (error) {
       const running = error instanceof HttpErrorResponse && error.status === 409;
       if (running) await this.readFresh(source, false);
       this.say(source, {
         kind: 'error',
-        text: running
-          ? `A collection is running. Reset the limits of ${name} when it ends.`
-          : problemMessage(error),
+        text: running ? this.w().resetRunning(name) : problemMessage(error, this.t().problem),
       });
     } finally {
       this.resetting.set(null);
@@ -533,7 +542,7 @@ export class SourcesPage implements HasUnsavedChanges {
       return this.draftOf(source);
     } catch (error) {
       if (sayFailure) {
-        this.say(source, { kind: 'error', text: problemMessage(error) });
+        this.say(source, { kind: 'error', text: problemMessage(error, this.t().problem) });
         this.focusReset(source);
       }
       return undefined;
@@ -557,9 +566,9 @@ export class SourcesPage implements HasUnsavedChanges {
   }
 }
 
-function cooldownEnd(source: SourceConfig): string | null {
+function cooldownEnd(formats: Formats, source: SourceConfig): string | null {
   const at = source.nextRunAt;
-  return source.nextRunReason === 'blocked' && at ? AT.format(new Date(at)) : null;
+  return source.nextRunReason === 'blocked' && at ? formats.dateTime(at) : null;
 }
 
 function nothingToReset(source: SourceConfig): boolean {
@@ -567,19 +576,21 @@ function nothingToReset(source: SourceConfig): boolean {
   return source.requestsToday === 0 && (!at || new Date(at).getTime() <= Date.now());
 }
 
-function resetQuestion(source: SourceConfig, name: string): Question {
-  const interval = LIMITS.find((limit) => limit.key === 'minIntervalMinutes')!;
-  const until = cooldownEnd(source);
+function resetQuestion(
+  w: SourceWords,
+  formats: Formats,
+  source: SourceConfig,
+  name: string,
+): Question {
+  const interval = showLimit(w, 'minIntervalMinutes', source.limits.minIntervalMinutes);
   return {
-    title: `Reset the limits of ${name}?`,
-    text:
-      `Requests today go back from ${source.requestsToday} to 0 of ${source.limits.requestsPerDay}, ` +
-      `and the next run no longer waits for the ${interval.show(source.limits.minIntervalMinutes)} between runs` +
-      (until ? `, and the cooldown after blocks until ${until} ends.` : '.'),
-    confirm: 'Reset limits',
+    title: w.resetTitle(name),
+    text: w.resetText(
+      source.requestsToday,
+      source.limits.requestsPerDay,
+      interval,
+      cooldownEnd(formats, source),
+    ),
+    confirm: w.resetLimits,
   };
-}
-
-function resetWords(source: SourceConfig, name: string): string {
-  return `Limits reset. ${name} may send ${source.limits.requestsPerDay} requests today and run now.`;
 }

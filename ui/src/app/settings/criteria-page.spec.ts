@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CriteriaVersion } from '../api/criteria';
 import { CriteriaPage } from './criteria-page';
+import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 
@@ -130,6 +131,7 @@ describe('CriteriaPage', () => {
   const saveBar = () => element.querySelector('app-save-bar [role="region"]');
 
   afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
     element.remove();
     http.match('/api/pipeline');
     http.verify();
@@ -155,6 +157,22 @@ describe('CriteriaPage', () => {
     expect(element.querySelector('details.versions')?.hasAttribute('open')).toBe(false);
     expect(element.querySelectorAll('details.versions tbody tr')).toHaveLength(2);
     expect(saveBar()).toBeNull();
+  });
+
+  it('reads in Russian when the interface is Russian', async () => {
+    await open();
+
+    await TestBed.inject(I18n).use('ru');
+    await fixture.whenStable();
+
+    expect(element.querySelector('h2')?.textContent).toBe('Критерии');
+    expect(element.querySelector('.screen-head p')?.textContent).toContain('Версия 3, сохранена');
+    expect(lines('Жёсткие правила')[0]).toBe(
+      'Language language Отклоняет, если German C1 Помечает, если — Проходит English',
+    );
+    expect(element.querySelector('.scale-out')?.textContent).toBe(
+      'Сервер складывает веса плюсов и минусов вакансии: -4 даёт 0, 6 даёт 100. Green 80–100, Yellow 50–79, Red 0–49.',
+    );
   });
 
   it('orders pluses and minuses strongest first, without their numbers, the weight signed', async () => {

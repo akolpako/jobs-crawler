@@ -14,7 +14,7 @@
       >
         {{ country.place.name }}
       </button>
-      <span class="pkind">country</span>
+      <span class="pkind">{{ w().kinds.country }}</span>
       @if (country.code) {
         <code>{{ country.code }}</code>
       }
@@ -28,10 +28,10 @@
                 type="button"
                 class="add"
                 [disabled]="busy()"
-                [attr.aria-label]="'Update the towns of ' + country.place.name"
+                [attr.aria-label]="w().updateTownsOf(country.place.name)"
                 (click)="updateTowns(country.id)"
               >
-                Update
+                {{ w().update }}
               </button>
             } @else if (towns.action === 'Retry') {
               <button
@@ -40,7 +40,7 @@
                 [disabled]="busy()"
                 (click)="updateTowns(country.id)"
               >
-                Retry
+                {{ t().common.retry }}
               </button>
             }
           </span>
@@ -65,7 +65,7 @@
             {{ line.place.name }}
           </button>
           @if (line.looksLike) {
-            <span class="flag" [title]="line.looksLike">possible duplicate</span>
+            <span class="flag" [title]="line.looksLike">{{ w().possibleDuplicate }}</span>
           }
         </span>
         <span class="pkind">{{ line.what }}</span>
@@ -89,11 +89,11 @@
         <div
           class="edit bar rnbar"
           role="group"
-          [attr.aria-label]="'Rename ' + line.place.name"
+          [attr.aria-label]="w().renameOf(line.place.name)"
           (keydown.escape)="renaming.set(false)"
         >
           <label class="fg rn"
-            ><span>Name</span
+            ><span>{{ w().name }}</span
             ><input
               #nameField
               class="f"
@@ -103,7 +103,7 @@
           /></label>
           @if (line.code) {
             <span class="meta rncode"
-              >Code <code>{{ line.code }}</code> is not edited</span
+              >{{ w().code }} <code>{{ line.code }}</code> {{ w().codeNotEdited }}</span
             >
           }
           <span class="grow"></span>
@@ -113,15 +113,17 @@
             [disabled]="busy() || !name().trim() || name().trim() === line.place.name"
             (click)="rename(line)"
           >
-            Save
+            {{ w().save }}
           </button>
-          <button type="button" class="btn small" (click)="renaming.set(false)">Cancel</button>
+          <button type="button" class="btn small" (click)="renaming.set(false)">
+            {{ w().cancel }}
+          </button>
         </div>
       } @else {
         <div class="bar">
           <b>{{ line.place.name }}</b>
           <span class="meta"
-            >{{ line.place.kind }}{{ line.path ? ' in ' + line.path : '' }},
+            >{{ kindName(line.place.kind) }}{{ line.path ? w().inPath(line.path) : '' }},
             {{ line.created }}</span
           >
           <span class="grow"></span>
@@ -132,13 +134,13 @@
               [disabled]="busy()"
               (click)="startRenaming(line)"
             >
-              Rename
+              {{ w().rename }}
             </button>
             <button type="button" class="btn small" [disabled]="busy()" (click)="move.emit()">
-              Move…
+              {{ w().moveButton }}
             </button>
             <button type="button" class="btn small" [disabled]="busy()" (click)="merge.emit()">
-              Merge into…
+              {{ w().mergeButton }}
             </button>
           }
           <button
@@ -147,13 +149,13 @@
             [class.is-off]="line.holds"
             [disabled]="busy()"
             [attr.aria-disabled]="line.holds ? 'true' : null"
-            [title]="line.holds ? line.place.name + ' ' + line.holds : 'Delete this place'"
+            [title]="line.holds ? line.place.name + ' ' + line.holds : w().deleteThis"
             (click)="askToDelete(line)"
           >
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
             </svg>
-            Delete
+            {{ w().delete.confirm }}
           </button>
         </div>
         @if (whyNot() === line.id) {
@@ -164,7 +166,7 @@
         <p class="notice-error" role="alert">{{ message }}</p>
       }
       @if (line.spellings.length > 0) {
-        <h4>Spellings</h4>
+        <h4>{{ w().spellings }}</h4>
         <ul>
           @for (spelling of line.spellings; track spelling.key) {
             <li>
@@ -178,8 +180,8 @@
                 ><span class="meta when">{{ spelling.marked }}</span>
                 <app-icon-button
                   icon="remove"
-                  [label]="'Remove spelling ' + spelling.raw"
-                  hint="Remove: its vacancies become unrecognised again"
+                  [label]="w().removeSpellingOf(spelling.raw)"
+                  [hint]="w().removeSpellingHint"
                   [disabled]="busy()"
                   (click)="removeSpelling.emit(spelling)"
               /></span>

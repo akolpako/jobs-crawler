@@ -24,10 +24,18 @@ export function systemFlagLabel(words: MarkWords, key: string, label: string): s
   return words.system[key] ?? label;
 }
 
-/** A reason to turn a vacancy down: `other` in words of the catalog, the others as the criteria name them. */
+/** The label the server gives the reason `other` when the user wrote no words of their own. */
+const SERVER_OTHER_LABEL = 'Other';
+
+/**
+ * A reason to turn a vacancy down: `other` in words of the catalog unless the user wrote their own, the others as the
+ * criteria name them.
+ */
 export function reasonLabel(
   words: MarkWords,
   reason: { readonly key: string; readonly label: string },
 ): string {
-  return reason.key === OTHER_MARK ? words.other : reason.label;
+  return reason.key === OTHER_MARK && reason.label === SERVER_OTHER_LABEL
+    ? words.other
+    : reason.label;
 }

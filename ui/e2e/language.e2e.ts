@@ -201,3 +201,49 @@ for (const language of ['ru', 'de'] as const) {
     });
   });
 }
+
+/** Every screen by its address and the element of its page; Vacancy opens the first vacancy of Collect. */
+const ALL_SCREENS: readonly (readonly [string, string])[] = [
+  ['/digest', 'app-digest-page'],
+  ['/collect/runs', 'app-runs-page'],
+  ['/collect/raw', 'app-raw-page'],
+  ['/collect/duplicates', 'app-duplicates-page'],
+  ['/evaluate', 'app-evaluate-page'],
+  ['/review', 'app-review-page'],
+  ['/prepare', 'app-prepare-page'],
+  ['/applied', 'app-applied-page'],
+  ['/companies', 'app-companies-page'],
+  ['/settings/proposals', 'app-proposals-page'],
+  ['/settings/criteria', 'app-criteria-page'],
+  ['/settings/sources', 'app-sources-page'],
+  ['/settings/title-rules', 'app-title-rules-page'],
+  ['/settings/schedule', 'app-schedule-page'],
+  ['/settings/places', 'app-places-page'],
+  ['/settings/export', 'app-export-page'],
+  ['/settings/language', 'app-language-page'],
+];
+
+for (const language of ['ru', 'de'] as const) {
+  test.describe(`every screen, ${language}`, () => {
+    for (const [address, host] of ALL_SCREENS) {
+      test(`${address} passes axe`, async ({ page }) => {
+        await speak(page, language);
+        await page.goto(address);
+        await expect(page.locator(`${host} h2`).first()).toBeVisible();
+        await page.waitForLoadState('networkidle');
+
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        await expectAccessible(page, 'body');
+      });
+    }
+
+    test('Vacancy passes axe', async ({ page }) => {
+      await speak(page, language);
+      await openVacancy(page);
+      await page.waitForLoadState('networkidle');
+
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expectAccessible(page, 'body');
+    });
+  });
+}

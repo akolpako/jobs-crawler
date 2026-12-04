@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 import { RuleChange } from '../../api/proposal';
 import {
   DiffPart,
@@ -25,24 +26,30 @@ interface ShownField {
   template: `
     @if (title()) {
       <p class="word">
-        <span class="muted">Title filter, {{ list() }}:</span>
+        <span class="muted">{{ w().titleFilter(list()) }}</span>
         @if (change().op === 'add') {
-          <span class="chip added">{{ change().after }}</span><span class="muted">added</span>
+          <span class="chip added">{{ change().after }}</span><span class="muted">{{
+            w().added
+          }}</span>
         } @else {
-          <span class="chip removed">{{ change().before }}</span><span class="muted">removed</span>
+          <span class="chip removed">{{ change().before }}</span><span class="muted">{{
+            w().removed
+          }}</span>
         }
       </p>
     } @else if (change().op === 'update') {
-      <div class="diff" role="table" [attr.aria-label]="'Change of the ' + kind()">
+      <div class="diff" role="table" [attr.aria-label]="w().changeOf(kind())">
         <div role="row" class="head">
-          <span role="columnheader">Field</span><span role="columnheader">Now</span
-          ><span role="columnheader">Proposed</span>
+          <span role="columnheader">{{ w().field }}</span><span role="columnheader">{{
+            w().now
+          }}</span
+          ><span role="columnheader">{{ w().proposed }}</span>
         </div>
         @for (field of fields(); track field.name) {
           <div role="row">
             <span role="rowheader" class="name">{{ field.name }}</span>
             <span role="cell" class="before"
-              ><span class="inl">Now </span>
+              ><span class="inl">{{ w().now }} </span>
               @for (part of field.before; track $index) {
                 @if (part.changed) {
                   <del>{{ part.text }}</del>
@@ -50,11 +57,11 @@ interface ShownField {
                   <span>{{ part.text }}</span>
                 }
               } @empty {
-                <span class="none">none</span>
+                <span class="none">{{ w().none }}</span>
               }
             </span>
             <span role="cell" class="after"
-              ><span class="inl">Proposed </span>
+              ><span class="inl">{{ w().proposed }} </span>
               @for (part of field.after; track $index) {
                 @if (part.changed) {
                   <ins>{{ part.text }}</ins>
@@ -62,7 +69,7 @@ interface ShownField {
                   <span>{{ part.text }}</span>
                 }
               } @empty {
-                <span class="none">none</span>
+                <span class="none">{{ w().none }}</span>
               }
             </span>
           </div>
@@ -70,14 +77,15 @@ interface ShownField {
       </div>
       @if (kept() > 0) {
         <p class="kept">
-          {{ kept() }} other
-          {{ kept() === 1 ? 'field stays as it is' : 'fields stay as they are' }}.
+          {{ w().kept(kept()) }}
         </p>
       }
     } @else {
       <div class="diff one" role="table" [attr.aria-label]="headLabel()">
         <div role="row" class="head">
-          <span role="columnheader">Field</span><span role="columnheader">{{ headLabel() }}</span>
+          <span role="columnheader">{{ w().field }}</span><span role="columnheader">{{
+            headLabel()
+          }}</span>
         </div>
         @for (field of plainFields(); track field.name) {
           <div role="row">
@@ -202,14 +210,17 @@ interface ShownField {
 export class ProposalChange {
   readonly change = input.required<RuleChange>();
 
+  private readonly t = inject(I18n).t;
+  protected readonly w = computed(() => this.t().settings.proposals.change);
+  private readonly words = computed(() => this.t().settings.proposals.words);
   protected readonly title = computed(() => isTitleChange(this.change()));
-  protected readonly list = computed(() => titleList(this.change()));
-  protected readonly kind = computed(() => ruleKind(this.change()));
+  protected readonly list = computed(() => titleList(this.words(), this.change()));
+  protected readonly kind = computed(() => ruleKind(this.words(), this.change()));
   protected readonly kept = computed(() => fieldsKept(this.change()));
-  protected readonly headLabel = computed(
-    () => `${this.change().op === 'add' ? 'New' : 'Removed'} ${this.kind()}`,
+  protected readonly headLabel = computed(() =>
+    this.change().op === 'add' ? this.w().newRule(this.kind()) : this.w().removedRule(this.kind()),
   );
-  protected readonly plainFields = computed(() => ruleFields(this.change()));
+  protected readonly plainFields = computed(() => ruleFields(this.words(), this.change()));
   protected readonly fields = computed<ShownField[]>(() =>
     this.plainFields().map((field) => ({
       name: field.name,

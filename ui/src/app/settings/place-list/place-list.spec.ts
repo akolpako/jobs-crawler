@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TREE } from '../../api/place-testing';
 import { CountryGroup, countryGroups, placeLines, SpellingLine } from '../places-view';
 import { PlaceList } from './place-list';
+import { CATALOGS, formatsIn } from '../../i18n/i18n-testing';
 
 @Component({
   imports: [PlaceList],
@@ -25,7 +26,12 @@ import { PlaceList } from './place-list';
   `,
 })
 class Host {
-  readonly groups = signal<readonly CountryGroup[]>(countryGroups(placeLines(TREE), ''));
+  readonly groups = signal<readonly CountryGroup[]>(
+    countryGroups(
+      placeLines({ w: CATALOGS.en.settings.places, formats: formatsIn('en') }, TREE),
+      '',
+    ),
+  );
   readonly openId = signal<string | null>(null);
   readonly busy = signal(false);
   readonly problem = signal<string | null>(null);

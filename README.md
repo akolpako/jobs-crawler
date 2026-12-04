@@ -16,6 +16,10 @@ Opens on <http://localhost:8731>. Both ports (`8731` app, `27731` MongoDB; insid
 
 `GET /actuator/health` answers `UP` with the one component `mongo` while MongoDB answers a ping, and `503` `DOWN` when it does not; the `healthcheck` of `app` in `docker-compose.yml` calls it, so `docker compose ps` shows `healthy`. No other actuator endpoint is exposed. Without MongoDB at start the server stops after 30 seconds and compose restarts it; when MongoDB goes away while it runs, the REST API answers `500` until it is back. At the end of each run of a source the log has one `INFO` line with its status, counters and marks.
 
+### Language
+
+The interface speaks the main language of the settings: English, Russian or German (`language`: `en`, `ru`, `de`), English while there are no settings. It is chosen in Settings → Language and applies at once, without a reload; the server's refusals follow it too. Importing a configuration takes the language of the archive. Dates and numbers are written the way the language writes them. The texts of the interface live in `ui/src/app/i18n/` (`en.ts`, `ru.ts`, `de.ts`).
+
 ### Backup
 
 ```sh

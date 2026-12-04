@@ -1,10 +1,16 @@
+import { Formats } from './formats';
+import { LOCALES } from './language';
 import { Catalog } from './en';
 import { plural } from './plural';
 
 const n = (count: number, one: string, few: string, many: string) =>
-  `${count} ${plural('ru', count, { one, few, many, other: few })}`;
+  `${num(count)} ${plural('ru', count, { one, few, many, other: few })}`;
 const word = (count: number, one: string, few: string, many: string) =>
   plural('ru', count, { one, few, many, other: few });
+
+const formats = new Formats(LOCALES.ru);
+/** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
+const num = (count: number) => formats.number(count);
 
 export const ru: Catalog = {
   problem: {
@@ -38,10 +44,11 @@ export const ru: Catalog = {
     home: 'Jobs crawler, на главную',
     pipeline: 'Конвейер',
     collectNow: 'Собрать сейчас',
-    waitForAgent: (count) => `${word(count, 'ждёт', 'ждут', 'ждут')} агента: ${count}`,
+    waitForAgent: (count) => `${word(count, 'ждёт', 'ждут', 'ждут')} агента: ${num(count)}`,
     agentIdle: 'Здесь работает агент, ничего не ждёт',
-    waitForYou: (count) => `${word(count, 'ждёт', 'ждут', 'ждут')} вас: ${count}`,
-    waiting: (total, parts) => `${word(total, 'ждёт', 'ждут', 'ждут')} вас: ${total} (${parts})`,
+    waitForYou: (count) => `${word(count, 'ждёт', 'ждут', 'ждут')} вас: ${num(count)}`,
+    waiting: (total, parts) =>
+      `${word(total, 'ждёт', 'ждут', 'ждут')} вас: ${num(total)} (${parts})`,
     places: (count) => n(count, 'место', 'места', 'мест'),
     proposals: (count) => n(count, 'предложение', 'предложения', 'предложений'),
   },
@@ -55,20 +62,23 @@ export const ru: Catalog = {
     },
     waitingForText: (count) => word(count, 'ждёт текста', 'ждут текста', 'ждут текста'),
     lastRun: (at) => `последний запуск ${at}`,
-    droppedByTitle: (count) => `${count} отсеяно по названию`,
-    byBlockedCompany: (count) => `${count} из-за заблокированной компании`,
-    merged: (count) => `${count} слито с прежним объявлением`,
+    droppedByTitle: (count) => `${num(count)} отсеяно по названию`,
+    byBlockedCompany: (count) => `${num(count)} из-за заблокированной компании`,
+    merged: (count) => `${num(count)} слито с прежним объявлением`,
     waitingForAgent: (count) => word(count, 'ждёт агента', 'ждут агента', 'ждут агента'),
     withAgent: () => 'у агента сейчас',
-    filteredOut: (count) => `${count} отсеяно фильтром`,
+    filteredOut: (count) => `${num(count)} отсеяно фильтром`,
+    /** The groups of rated vacancies in the facts of Review. */
+    groups: { green: 'зелёные', yellow: 'жёлтые', red: 'красные', watch: 'наблюдение' },
+    group: (name, count) => `${name} ${num(count)}`,
     fresh: (_count, groups) => (groups ? `новые: ${groups}` : 'новые'),
     duplicates: () => 'возможные дубли',
     watched: () => 'в списке наблюдения',
-    rejectedByYou: (count) => `${count} отклонено вами`,
+    rejectedByYou: (count) => `${num(count)} отклонено вами`,
     notStarted: () => 'не начаты',
     inWork: () => 'в работе',
     ready: () => 'готовы к отклику',
-    closed: (count) => `${count} закрыто работодателем`,
+    closed: (count) => `${num(count)} закрыто работодателем`,
     sent: () => 'отправлено',
     thisMonth: () => 'в этом месяце',
     sourceBlocked: (name) => `${name} заблокирован`,
@@ -82,7 +92,7 @@ export const ru: Catalog = {
     alreadyRunning: 'Сбор уже идёт.',
   },
   unsaved: {
-    title: (count) => `Отменить несохранённые изменения (${count})?`,
+    title: (count) => `Отменить несохранённые изменения (${num(count)})?`,
     text: 'Они пропадут, когда вы уйдёте со страницы.',
     confirm: 'Отменить',
   },
@@ -91,6 +101,10 @@ export const ru: Catalog = {
     search: 'Поиск',
     data: 'Данные',
     general: 'Общие',
+    notConfigured:
+      'Настройки ещё не заданы. Запустите сервер с пресетом (JOBS_PRESET), чтобы загрузить их.',
+    conflict:
+      'Настройки изменились с тех пор, как вы их открыли. Они прочитаны заново; внесите изменение ещё раз.',
     parts: {
       proposals: 'Предложения',
       criteria: 'Критерии',
@@ -116,6 +130,577 @@ export const ru: Catalog = {
       saved: 'Сохранено.',
       conflict: (detail) =>
         `${detail} Страница показывает настройки в том виде, в каком они сохранены сейчас; выберите снова.`,
+    },
+    schedule: {
+      title: 'Расписание',
+      lead: 'Когда сбор запускается сам. Оценка по-прежнему запускается из чата.',
+      enabled: 'Собирать по расписанию',
+      repeat: 'Повтор',
+      repeats: {
+        daily: 'Каждый день',
+        weekdays: 'По будням',
+        hours: 'Каждые N часов',
+        custom: 'Свой',
+      },
+      cron: 'Cron, секунды первыми',
+      every: 'Каждые',
+      hours: (count) => n(count, 'час', 'часа', 'часов'),
+      at: 'В',
+      zone: 'Часовой пояс',
+      sixFields: 'Шесть полей:',
+      sixFieldsExample: 'запускает каждый день в 06:00. Сейчас:',
+      off: ', выключено',
+      giveTime: 'Укажите время запусков.',
+      collects: 'Собирает',
+      next: (at) => `, следующий ${at}`,
+      cronIs: 'Cron',
+      save: 'Сохранить',
+      savedOn: 'Сохранено. Сбор идёт по новому расписанию.',
+      savedOff: 'Сохранено. Расписание выключено.',
+    },
+    titleRules: {
+      title: 'Фильтр заголовков',
+      lead: 'Применяется при сборе, до загрузки текста.',
+      ruleStart: 'Заголовок проходит, если в нём есть слово из списка',
+      ruleNone: 'и нет ни одного из',
+      ruleWord: '; слово из',
+      ruleEnd: 'снимает отказ. Регистр не важен. Одно слово или фраза на строку.',
+      pass: 'Пропуск',
+      fail: 'Отказ',
+      overrides: 'Исключения',
+      passHint: 'Ищется внутри слова:',
+      passHintExample: 'находит Softwareentwickler.',
+      wholeWord: 'Целое слово:',
+      failHintExample: 'не трогает International. Звёздочка в конце',
+      failHintStar: 'находит начало слова:',
+      overridesHintExample: 'спасает Senior Java DevOps Engineer, но не JavaScript Developer.',
+      save: 'Сохранить',
+      saved: 'Сохранено. Следующий сбор применит слова.',
+      preview: (returns, rejects) =>
+        `После сохранения пройдут ${n(returns, 'сохранённый заголовок', 'сохранённых заголовка', 'сохранённых заголовков')}, которые отсеивают нынешние слова, ` +
+        `и отсеются ${n(rejects, 'сохранённый заголовок', 'сохранённых заголовка', 'сохранённых заголовков')}, которые они пропускают. ` +
+        'Отсеянные вакансии вернутся со следующим сбором; пропущенные останутся.',
+    },
+    titleAudit: {
+      title: 'Что делают слова',
+      sum: (titles, passing) =>
+        `Сохранённые слова сейчас судят ${n(titles, 'сохранённый заголовок', 'сохранённых заголовка', 'сохранённых заголовков')}, проходят: ${num(passing)}. Заголовок засчитывается слову отказа, только если в нём есть слово пропуска.`,
+      passWords: 'Слова пропуска',
+      noPassWords: 'Слов пропуска нет.',
+      failWords: 'Слова отказа',
+      noFailWords: 'Слов отказа нет.',
+      nearPasses: 'Почти прошли',
+      nearLead: 'Заголовки со словом пропуска, которые отсеяли только слова отказа.',
+      noNear: 'Ни один заголовок со словом пропуска не отсеян.',
+      showAll: (count) => `Показать все: ${num(count)}`,
+      columns: {
+        passWord: 'Слово пропуска',
+        passed: 'Пропускает',
+        onlyByIt: 'Только им',
+        green: 'Зелёные',
+        yellow: 'Жёлтые',
+        red: 'Красные',
+        filtered: 'Жёсткое правило',
+        unrated: 'Без оценки',
+        failWord: 'Слово отказа',
+        rejected: 'Отсеивает',
+        title: 'Заголовок',
+        passWords: 'Слова пропуска',
+        failWords: 'Отсеяно словами',
+      },
+    },
+    criteria: {
+      title: 'Критерии',
+      lead: (version, at) =>
+        `Версия ${version}, сохранена ${at}. Нажмите на строку, чтобы изменить её; сохранение создаёт новую версию.`,
+      leadEmpty: 'Критериев пока нет. Добавьте правила; сохранение создаст первую версию.',
+      hardRules: 'Жёсткие правила',
+      hardHint:
+        'агент отклоняет по «Отклоняет, если» и помечает по «Помечает, если», по одному или обоим; пометка это заметка для вас и не меняет оценку',
+      addRule: 'Добавить правило',
+      rule: 'Правило',
+      rejectsWhen: 'Отклоняет, если',
+      marksWhen: 'Помечает, если',
+      newRuleName: 'новое правило',
+      newRule: 'Новое правило',
+      passes: 'Проходит',
+      name: 'Название',
+      key: 'Ключ',
+      keyFixed: ', неизменный: на него ссылаются оценённые вакансии',
+      keyMade: ', будет сделан из названия при первом сохранении',
+      neverRejects: 'Пусто: правило никогда не отклоняет',
+      neverMarks: 'Пусто: правило никогда не помечает',
+      passesOptional: 'Проходит, необязательно',
+      passesPlaceholder: 'Что проходит, в помощь агенту',
+      otherName: 'Другое, встроенное',
+      builtIn: 'встроенное',
+      other: 'Другое',
+      otherMarks: (max) =>
+        `Ничего выше не подходит, но что-то неясно: агент пишет свою пометку, символов не больше: ${num(max)}`,
+      pluses: 'Плюсы',
+      minuses: 'Минусы',
+      addPlus: 'Добавить плюс',
+      addMinus: 'Добавить минус',
+      newPlus: 'новый плюс',
+      newMinus: 'новый минус',
+      noPluses: 'Плюсов пока нет.',
+      noMinuses: 'Минусов пока нет.',
+      strongestFirst: 'сильнейшие первыми',
+      weightSr: 'вес',
+      weight: 'Вес',
+      shortLabel: 'Короткая подпись',
+      shortLabelPlaceholder: 'Видна на метках и как причина',
+      text: 'Текст',
+      scale: (zero, hundred, bands) =>
+        `Сервер складывает веса плюсов и минусов вакансии: ${zero} даёт 0, ${hundred} даёт 100.${bands ? ` ${bands}.` : ''}`,
+      notes: 'Заметки для агента',
+      notesHint: 'идут с каждой пачкой',
+      notesName: 'заметки для агента',
+      notesEsc: 'отменяет; уход сохраняет изменение в черновике',
+      noNotes: 'Заметок нет. Нажмите, чтобы добавить.',
+      versions: 'Версии',
+      newestFirst: (count) => `${num(count)}, новые первыми`,
+      versionsCaption: 'Версии критериев',
+      columns: { version: 'Версия', created: 'Сохранена', action: 'Действие' },
+      activeVersion: 'действующая',
+      editFrom: 'Править от неё',
+      unsaved: 'Несохранённые изменения критериев',
+      fromVersion: (version) => `от версии ${version}`,
+      saveAs: (version) => `Сохранить как версию ${version}`,
+      saveGroup: 'Сохранить критерии',
+      wouldGoBack: (count) =>
+        `Оценённых вакансий старой версии вернётся к фильтрам: ${num(count)}. Оценить их заново по новым критериям?`,
+      saveAgain: 'Сохранить и оценить заново',
+      saveWording: 'Сохранить, изменена только формулировка',
+      cancel: 'Отмена',
+      noneGoBack: 'Ни одна оценённая вакансия не вернётся к фильтрам.',
+      save: 'Сохранить',
+      inDraftAgainst: (version, active) =>
+        `Версия ${version} в черновике; её отличия от версии ${active} отмечены. Сохраните, чтобы она стала действующей.`,
+      inDraft: (version) =>
+        `Версия ${version} в черновике. Сохраните, чтобы она стала действующей.`,
+      savedAs: (version) => `Сохранено как версия ${version}.`,
+      rescored: (count) =>
+        ` Изменились только веса или подписи: оценённые вакансии сохраняют оценку с новым баллом, их: ${num(count)}.`,
+      reevaluated: (count) => ` Вакансий вернётся к оценке: ${num(count)}.`,
+      stay: ' Оценённые вакансии остаются как есть.',
+    },
+    sources: {
+      title: 'Источники',
+      lead: 'Какие сайты читает сборщик и что он ищет: каждое ключевое слово в каждом месте. Каждый сайт это адаптер на сервере; новый появляется здесь выключенным. Каждый источник сохраняется отдельно',
+      keywords: 'Ключевые слова',
+      addKeywords: 'Добавить ключевые слова',
+      addKeywordsTo: (name) => `Добавить ключевые слова в ${name}`,
+      keywordsLine: (value) => `Ключевые слова ${value || 'новые'}`,
+      noKeywords: 'Ключевых слов нет: запуск ничего не ищет',
+      changeKeyword: (value) => `Изменить ключевые слова ${value}`,
+      removeKeyword: (value) => `Убрать ключевые слова ${value}`,
+      locations: 'Места',
+      addLocation: 'Добавить место',
+      addLocationTo: (name) => `Добавить место в ${name}`,
+      locationLine: (name) => `Место ${name}`,
+      changeLocation: (name) => `Изменить место ${name}`,
+      removeLocation: (name) => `Убрать место ${name}`,
+      siteGets: (query) => `Сайт получает «${query}»`,
+      notLinked: 'не связано',
+      noLocations: 'Мест нет: каждое ключевое слово ищется без места',
+      limits: 'Лимиты',
+      changed: '(изменено)',
+      esc: 'отменяет; уход сохраняет изменение в черновике',
+      limit: {
+        pagesPerQuery: {
+          label: 'Страниц на поиск',
+          field: 'Страниц на поиск',
+          short: 'стр. на поиск',
+        },
+        textsPerRun: {
+          label: 'Текстов за запуск',
+          field: 'Текстов за запуск',
+          short: 'текстов за запуск',
+        },
+        pauseMs: {
+          label: 'Пауза между запросами',
+          field: 'Пауза между запросами, мс',
+          short: 'пауза',
+        },
+        minIntervalMinutes: {
+          label: 'Минимум между запусками',
+          field: 'Минимум между запусками, минуты',
+          short: 'между запусками',
+        },
+        requestsPerDay: {
+          label: 'Запросов в день',
+          field: 'Запросов в день',
+          short: 'запросов в день',
+        },
+      },
+      seconds: (s) => `${s} с`,
+      hours: (h) => `${h} ч`,
+      minutes: (min) => `${min} мин`,
+      off: 'выкл.',
+      reach: (searches, keywords, locations) =>
+        `Поисков за запуск: ${num(searches)} (${n(keywords, 'ключевое слово', 'ключевых слова', 'ключевых слов')}${
+          locations ? ` × ${n(locations, 'место', 'места', 'мест')}` : ', без места'
+        })`,
+      upTo: ', не больше',
+      pages: (count) => word(count, 'страницы', 'страниц', 'страниц'),
+      requestsToday: 'Запросов сегодня',
+      nextRun: 'Следующий запуск можно:',
+      now: 'сейчас',
+      limitsReset: (at) => `Лимиты сбросятся ${at}`,
+      resetLimits: 'Сбросить лимиты',
+      resetLimitsOf: (name) => `Сбросить лимиты ${name}`,
+      noAdapter:
+        'На этом сервере нет адаптера для источника: сборщик пропускает его и не пишет запусков. Добавьте адаптер или уберите источник из пресета.',
+      noSources: 'Источников нет. Сервер добавляет по одному на каждый адаптер при старте.',
+      savedOn: (name) => `Сохранено. Следующий сбор читает ${name}.`,
+      savedOff: (name) => `Сохранено. ${name} выключен: следующий сбор его пропустит.`,
+      conflict: (name) =>
+        `Кто-то сохранил ${name}, пока вы его правили. Страница показывает сохранённые настройки; внесите изменение ещё раз.`,
+      nothingToReset: (name) =>
+        `Сбрасывать нечего: ${name} сегодня не отправлял запросов и может запускаться сейчас.`,
+      resetRunning: (name) => `Идёт сбор. Сбросьте лимиты ${name}, когда он закончится.`,
+      resetTitle: (name) => `Сбросить лимиты ${name}?`,
+      resetText: (today, perDay, interval, until) =>
+        `Запросы за сегодня вернутся с ${num(today)} к 0 из ${num(perDay)}, ` +
+        `и следующий запуск больше не ждёт ${interval} между запусками` +
+        (until ? `, и перерыв после блокировки до ${until} закончится.` : '.'),
+      resetDone: (name, perDay) =>
+        `Лимиты сброшены. ${name} может сегодня отправить запросов: ${num(perDay)}, и запускаться сейчас.`,
+      card: {
+        noAdapter: 'Нет адаптера',
+        collect: 'Собирать',
+        discard: 'Отменить',
+        save: 'Сохранить',
+      },
+    },
+    places: {
+      title: 'Места',
+      lead: 'Агент распознаёт каждое новое написание один раз. Исправьте его здесь.',
+      emptyTitle: 'Мест пока нет',
+      emptyText:
+        'Агент распознаёт места новых вакансий при следующей оценке, и они появляются здесь. Можно добавить место и самому.',
+      addPlace: 'Добавить место',
+      duplicates: 'Возможные дубли мест',
+      looksLikeShort: 'похоже на',
+      mergeInto: (name) => `Объединить с ${name}`,
+      different: 'Разные места',
+      unrecognised: 'Нераспознанные места',
+      notSet: 'не задано',
+      changePlaceOf: (raw) => `Изменить место для ${raw}`,
+      setPlaceOf: (raw) => `Задать место для ${raw}`,
+      all: 'Все места',
+      find: 'Найти место или написание',
+      noPlaces: 'Мест пока нет.',
+      noMatch: (text) => `Нет места или написания «${text}».`,
+      cities: 'Города:',
+      regions: 'Регионы:',
+      dialog: {
+        mark: (raw) => `Место для «${raw}»`,
+        move: (name) => `Перенести ${name} в…`,
+        merge: (name) => `Объединить ${name} с…`,
+      },
+      merge: {
+        title: (name, into) => `Объединить ${name} с ${into}?`,
+        text: (name, into) =>
+          `${name} будет удалено. Его вакансии, написания, связанные с ним места источников и места внутри него перейдут к ${into}. Это нельзя отменить.`,
+        confirm: 'Объединить',
+      },
+      delete: {
+        title: (name) => `Удалить ${name}?`,
+        text: (name, regionCode, stays) =>
+          `У ${name} нет вакансий, написаний и мест внутри.${regionCode ? ` Город и его регион (${regionCode}) удаляются вместе.` : ''}${stays} Это нельзя отменить.`,
+        townsGo: ' Скачанные для страны населённые пункты удаляются вместе с ней.',
+        stay: (names) => ` Остаётся: ${names}.`,
+        confirm: 'Удалить',
+      },
+      deleted: (name) => `${name} удалено.`,
+      stale: (problem) =>
+        `${problem}. Страница показывает места, как они сохранены сейчас; внесите изменение ещё раз.`,
+      kinds: {
+        country: 'страна',
+        region: 'регион',
+        city: 'город',
+        district: 'район',
+        cityAndRegion: 'город и регион',
+      },
+      withOthers: (names) => `вместе с ${names}`,
+      marked: (by, day) => `${by === 'user' ? 'вы' : by === 'agent' ? 'агент' : by}, ${day}`,
+      created: (by, day) =>
+        `создано: ${by === 'user' ? 'вы' : by === 'agent' ? 'агент' : by}, ${day}`,
+      looksLike: (name) => `Похоже на ${name}`,
+      inParent: (name, parent) => `${name} в ${parent}`,
+      inName: (name) => `в ${name}`,
+      inPath: (path) => ` в ${path}`,
+      forExample: (vacancy) => `Например: ${vacancy}`,
+      remote: 'Удалённо',
+      aPlace: 'Место',
+      holds: {
+        vacancies: 'вакансии',
+        spellings: 'написания',
+        places: 'места внутри',
+        usedBy: (sources) => `используется местом источника ${sources}`,
+        cannotDelete: (has, used) =>
+          `нельзя удалить: у него есть ${has}${used ? `, и оно ${used}` : ''}`,
+      },
+      towns: {
+        ready: (count, day) =>
+          `${n(count, 'населённый пункт', 'населённых пункта', 'населённых пунктов')} · скачано ${day}`,
+        readyTitle: (count, country, day) =>
+          `Известно населённых пунктов страны ${country}: ${num(count)}, скачано ${day}`,
+        loading: 'Населённые пункты скачиваются… До тех пор находятся только крупные города.',
+        failed: (reason) =>
+          `Населённые пункты не скачаны: ${reason}. Находятся только крупные города.`,
+        noReason: 'причина не указана',
+      },
+      removeSpelling: {
+        title: (raw) => `Убрать написание «${raw}»?`,
+        text: 'Его вакансии снова станут нераспознанными, а написание будет ждать агента, который отметит его при следующей оценке.',
+        confirm: 'Убрать',
+      },
+      updateTownsOf: (country) => `Обновить населённые пункты страны ${country}`,
+      update: 'Обновить',
+      possibleDuplicate: 'возможный дубль',
+      renameOf: (name) => `Переименовать ${name}`,
+      name: 'Название',
+      code: 'Код',
+      codeNotEdited: 'не меняется',
+      save: 'Сохранить',
+      cancel: 'Отмена',
+      rename: 'Переименовать',
+      moveButton: 'Перенести…',
+      mergeButton: 'Объединить с…',
+      deleteThis: 'Удалить это место',
+      spellings: 'Написания',
+      removeSpellingOf: (raw) => `Убрать написание ${raw}`,
+      removeSpellingHint: 'Убрать: его вакансии снова станут нераспознанными',
+    },
+    archive: {
+      lead: 'Конфигурация или вся база одним файлом.',
+      export: 'Выгрузка',
+      import: 'Загрузка',
+      configText:
+        'Источники, настройки, действующие критерии и компании без справок. В распакованном виде это пресет, которым можно поделиться.',
+      nothingToExport:
+        'Выгружать пока нечего: настроек нет. Загрузите конфигурацию ниже или запустите сервер с пресетом.',
+      download: 'Скачать',
+      fullText:
+        'Каждая вакансия с историей, запуски, все версии критериев, компании со справками и логотипами, места. Здесь личные данные: храните файл у себя.',
+      checking: (file) => `Проверяется ${file}…`,
+      choose: 'Выбрать файл…',
+      chooseAnother: 'Выбрать другой файл…',
+      chooseHint: '.zip из выгрузки. До подтверждения ничего не меняется.',
+      tryAgain: 'Повторить',
+      scopes: { full: 'Вся база', config: 'Конфигурация' },
+      collections: {
+        vacancies: 'Вакансии',
+        applications: 'Отклики',
+        duplicate_decisions: 'Решения по дублям',
+        runs: 'Запуски',
+        rule_proposals: 'Предложения',
+        criteria: 'Версии критериев',
+        settings: 'Настройки',
+        sources: 'Источники',
+        companies: 'Компании',
+        company_logos: 'Логотипы компаний',
+        place_aliases: 'Написания мест',
+        places: 'Места',
+        town_files: 'Файлы населённых пунктов',
+        towns: 'Населённые пункты',
+        request_budget: 'Бюджет запросов',
+      },
+      exported: (at) => `выгружено ${at}`,
+      change: {
+        settings: 'заменяются файлом',
+        sources: 'источники файла заменяют ваши с тем же именем; остальные остаются',
+        noCriteria: 'в файле их нет: критерии остаются',
+        criteria: (version, count) =>
+          count === 0
+            ? `сохраняются как версия ${version}; заново ничего не оценивается`
+            : `сохраняются как версия ${version}; оценённых вакансий будет оценено заново: ${num(count)}`,
+        companies: 'добавляются только неизвестные по имени или псевдониму',
+      },
+      question: {
+        fullTitle: 'Заменить всю базу?',
+        fullText: (q) =>
+          `${n(q.vacancies, 'вакансия', 'вакансии', 'вакансий')}, ${n(q.companies, 'компания', 'компании', 'компаний')}, ` +
+          `${n(q.runs, 'запуск', 'запуска', 'запусков')} и всё остальное, что хранится сейчас, удаляются, а их место занимают данные ${q.file} ` +
+          `(${q.exported ? `${q.exported}: ` : ''}${n(q.archived, 'вакансия', 'вакансии', 'вакансий')}). Это нельзя отменить.`,
+        fullConfirm: 'Заменить базу',
+        configTitle: 'Загрузить конфигурацию?',
+        configText: (q) =>
+          `Настройки и источники из ${q.file} (${num(q.sources)}) заменяют ваши${
+            q.version === null
+              ? ''
+              : `, его критерии становятся версией ${q.version}` +
+                (q.reevaluation === 0
+                  ? ''
+                  : `, а оценённые вакансии возвращаются к проверкам: ${num(q.reevaluation)}`)
+          }; компании, которых у вас ещё нет, добавляются. Вакансии остаются.`,
+        configConfirm: 'Загрузить конфигурацию',
+      },
+      imported: {
+        full: (r) =>
+          `Загружено. База теперь та, что${r.exported ? ` выгружена ${r.exported}` : ' в файле'}: ` +
+          `${n(r.vacancies, 'вакансия', 'вакансии', 'вакансий')}, ${n(r.companies, 'компания', 'компании', 'компаний')}, ${n(r.runs, 'запуск', 'запуска', 'запусков')}. Приложение перезагружается, чтобы показать её…`,
+        config: (r) =>
+          `Конфигурация загружена: настройки и ${n(r.sources, 'источник', 'источника', 'источников')} заменены${
+            r.version === null
+              ? ''
+              : `, критерии сохранены как версия ${r.version}` +
+                (r.reevaluation === 0
+                  ? ''
+                  : ` (к проверкам возвращаются оценённые вакансии: ${num(r.reevaluation)})`)
+          }, ` +
+          `${r.companies === 0 ? 'компаний не добавлено' : `добавлено компаний: ${num(r.companies)}`}.`,
+      },
+      failure: {
+        unchanged: (problem) => `${problem} Ничего не изменено.`,
+        cannotImport: (problem) => `Этот файл нельзя загрузить: ${problem} Ничего не изменено.`,
+        busy: (problem) => `${problem} Ничего не изменено; загрузите, когда это закончится.`,
+        noAnswer: 'Сервер не ответил. Ничего не изменено.',
+      },
+      preview: {
+        replaces: 'Заменяет всю базу.',
+        replacesText:
+          'Всё, что хранится сейчас, удаляется, и его место занимают документы файла. Сначала выгрузите всю базу, чтобы сохранить копию.',
+        imports: 'Загружает конфигурацию.',
+        importsText: 'Вакансии, запуски и места остаются как есть.',
+        holds: 'Что в файле',
+        importingKeepOpen: 'Идёт загрузка. Не закрывайте страницу, пока она не закончится.',
+        asksOnceMore: 'Перед заменой будет ещё один вопрос.',
+        cancel: 'Отмена',
+        schema: (version) => `схема ${version}`,
+        columns: {
+          name: 'Коллекция',
+          archive: 'В файле',
+          stored: 'Хранится сейчас',
+          change: 'Что произойдёт',
+        },
+        replacing: 'Замена…',
+        importing: 'Загрузка…',
+        replaceGo: 'Заменить базу…',
+        importGo: 'Загрузить конфигурацию…',
+      },
+    },
+    proposals: {
+      page: {
+        lead: 'Изменения критериев и фильтра заголовков, которые агент предлагает по вашим причинам отказа, своим пометкам «Другое» и проверке заголовков. Принятое сохраняется так же, как ваша собственная правка.',
+        status: 'Статус',
+        segments: {
+          pending: 'Ждут',
+          accepted: 'Приняты',
+          rejected: 'Отклонены',
+          outdated: 'Устарели',
+          all: 'Все',
+        },
+        noneWait: 'Предложений не ждёт',
+        noneWaitText:
+          'В конце /jobs evaluate агент предлагает изменение, когда причина отказа, пометка «Другое» или слово фильтра заголовков встречаются достаточно часто.',
+        showAll: 'Показать все',
+        noneHere: 'Здесь пусто',
+        noneHereText: 'Нет предложений с таким статусом.',
+        acceptNote: {
+          titlePassRemoved: (word) =>
+            `Принятие сразу сохраняет фильтр заголовков. Заголовки, которые пропускало только «${word}», отсеются при следующем сборе; уже сохранённые вакансии остаются.`,
+          title:
+            'Принятие сразу сохраняет фильтр заголовков; уже сохранённые вакансии остаются как есть.',
+          weights: (version) =>
+            `Принятие сохраняет ${version}. Меняется только вес или подпись: баллы пересчитываются, к проверкам ничего не возвращается.`,
+          rule: (version) =>
+            `Принятие сохраняет ${version}; оценённые вакансии вернутся к проверкам.`,
+          ruleCounted: (version, count) =>
+            `Принятие сохраняет ${version}: оценённые вакансии вернутся к проверкам и будут оценены заново следующим /jobs evaluate, их: ${num(count)}.`,
+        },
+        question: {
+          title: (headline) => `Принять: ${headline}?`,
+          text: (version, count) =>
+            `${version} сохраняется с этим изменением. Оценённые вакансии вернутся к проверкам и будут оценены заново следующим /jobs evaluate, их: ${num(count)}.`,
+          confirm: 'Принять и оценить заново',
+        },
+        rejected: 'Отклонено. Агент предложит это снова, только когда доводов станет вдвое больше.',
+        answeredInChat:
+          'На это предложение тем временем ответили в чате. Страница показывает его, как оно сохранено сейчас.',
+        outdated: (kind, title) =>
+          `Не применено: ${kind} изменилось после предложения. Внесите изменение в разделе ${title ? '«Фильтр заголовков»' : '«Критерии»'}, если оно ещё нужно.`,
+        alreadyInPlace: 'Принято. Правила уже были такими: ничего не сохранено.',
+        titleSaved: (version) =>
+          `Принято. Фильтр заголовков сохранён как версия настроек ${version}.`,
+        criteriaSaved: (version, count) =>
+          `Принято. Сохранена версия критериев ${version}.` +
+          (count === null
+            ? ' Изменился только вес или подпись: баллы пересчитываются.'
+            : ` Вернулось к проверкам вакансий: ${num(count)}.`),
+        criteriaVersion: (version) => `версию критериев ${version}`,
+        newCriteriaVersion: 'новую версию критериев',
+      },
+      card: {
+        waiting: 'Ждёт',
+        why: 'Почему агент это предлагает',
+        proposedBefore: (day, count, unit, where) =>
+          `Уже предлагалось ${day} (${unit}: ${num(count)}) и было отклонено ${where}:`,
+        doubled: 'С тех пор доводов стало больше чем вдвое.',
+        rejectOf: (title) => `Отклонить: ${title}`,
+        whyNot: 'Почему нет? Сохраняется дословно; агент прочтёт это, прежде чем предложить снова.',
+        yourReason: 'Ваша причина',
+        reasonNeeded: 'Чтобы отклонить, нужна причина.',
+        cancel: 'Отмена',
+        reject: 'Отклонить',
+        rejectGo: 'Отклонить…',
+        accept: 'Принять',
+        outdated: 'Устарело',
+        rejected: 'Отклонено',
+        rejectedWhere: (where, day) => `Отклонено ${where} ${day}:`,
+        accepted: 'Принято',
+        countHint: (count, unit) => `${unit}: ${num(count)}, на этом числе основано предложение`,
+        acceptedWhere: (where, day) => `Принято ${where} ${day}`,
+        alreadyInPlace: (answered) =>
+          `${answered}. Правила уже были такими: ничего не сохранено, к проверкам ничего не возвращается.`,
+        savedAs: (answered, title, version) =>
+          `${answered}, сохранено как версия ${title ? 'настроек' : 'критериев'} ${version ?? '?'}.`,
+      },
+      change: {
+        titleFilter: (list) => `Фильтр заголовков, ${list}:`,
+        added: 'добавлено',
+        removed: 'убрано',
+        changeOf: (kind) => `Изменение: ${kind}`,
+        field: 'Поле',
+        now: 'Сейчас',
+        proposed: 'Предложено',
+        none: 'нет',
+        kept: (count) => `Других полей без изменений: ${num(count)}.`,
+        newRule: (kind) => `Новое: ${kind}`,
+        removedRule: (kind) => `Убрано: ${kind}`,
+      },
+      words: {
+        lists: {
+          title_pass: 'слова пропуска',
+          title_fail: 'слова отказа',
+          title_override: 'исключения',
+        },
+        kinds: { hard_rule: 'жёсткое правило', plus: 'плюс', minus: 'минус', rule: 'правило' },
+        units: { reject_reasons: 'отказов', other_marks: 'пометок', title_audit: 'заголовков' },
+        from: {
+          reject_reasons: 'По вашим причинам отказа',
+          other_marks: 'По пометкам агента «Другое»',
+          title_audit: 'По проверке заголовков',
+        },
+        addWord: (word, list) => `Добавить «${word}» в ${list}`,
+        removeWord: (word, list) => `Убрать «${word}» из списка: ${list}`,
+        ruleHeadline: (op, kind, name) =>
+          `${op === 'add' ? 'Добавить' : op === 'remove' ? 'Убрать' : 'Изменить'} ${`${kind} ${name}`.trim()}`,
+        fields: {
+          name: 'Название',
+          fail: 'Отклоняет, если',
+          unclear: 'Помечает, если',
+          pass: 'Проходит',
+          label: 'Подпись',
+          text: 'Текст',
+          weight: 'Вес',
+        },
+        inChat: 'в чате',
+        here: 'здесь',
+      },
     },
   },
   shared: {
@@ -205,8 +790,8 @@ export const ru: Catalog = {
     score: {
       label: (score, band) => `Балл ${score} из 100, ${band}`,
       nothing: 'ничего',
-      plusN: (count) => `Плюс ${count}`,
-      minusN: (count) => `Минус ${count}`,
+      plusN: (count) => `Плюс ${num(count)}`,
+      minusN: (count) => `Минус ${num(count)}`,
       range: (from, to) => `Балл от ${from} до ${to}`,
     },
     statusIcon: {
@@ -225,11 +810,11 @@ export const ru: Catalog = {
     },
     usage: {
       today: ' запросов сегодня',
-      title: (used, limit) => `${used} из ${limit} запросов сегодня`,
+      title: (used, limit) => `${num(used)} из ${num(limit)} запросов сегодня`,
     },
     pager: {
       label: 'Страницы',
-      range: (first, last, total) => `${first}–${last} из ${total}`,
+      range: (first, last, total) => `${num(first)}–${num(last)} из ${num(total)}`,
     },
     redFlag: 'Тревожный знак.',
     timeline: { note: 'заметка', sent: 'отправлено', status: 'статус' },
@@ -251,7 +836,7 @@ export const ru: Catalog = {
       noText: 'Текст ещё не скачан.',
     },
     related: {
-      similar: (count) => `${count} ${word(count, 'похожая', 'похожие', 'похожих')}`,
+      similar: (count) => `${num(count)} ${word(count, 'похожая', 'похожие', 'похожих')}`,
       label: 'Похожие объявления',
       mergedInto: 'Объединена в',
       mergedIntoThis: 'Объединены в эту',
@@ -276,6 +861,8 @@ export const ru: Catalog = {
     },
     place: {
       remote: 'Удалённо',
+      /** Words that find Remote in the place dialog, besides "remote". */
+      remoteWords: ['удалённо', 'удалёнка'],
       unrecognized: 'не распознано',
       unrecognizedHint: 'Место ещё не распознано: показано, как написал сайт',
       inPlaces: (name) => `${name} в Settings → Places`,
@@ -309,7 +896,7 @@ export const ru: Catalog = {
       typeCity: 'Наберите несколько букв города.',
       typeRegion: 'Наберите несколько букв региона или страны.',
       notYet: 'Ещё нет среди ваших мест',
-      more: (count) => `Ещё ${count}: наберите следующую букву`,
+      more: (count) => `Ещё ${num(count)}: наберите следующую букву`,
       kinds: {
         country: 'страна',
         region: 'регион',
@@ -330,9 +917,9 @@ export const ru: Catalog = {
       label: 'Несохранённые изменения',
       unsaved: (count) =>
         `${n(count, 'несохранённое изменение', 'несохранённых изменения', 'несохранённых изменений')}`,
-      changed: (count) => `изменено: ${count}`,
-      added: (count) => `новых: ${count}`,
-      removed: (count) => `удалено: ${count}`,
+      changed: (count) => `изменено: ${num(count)}`,
+      added: (count) => `новых: ${num(count)}`,
+      removed: (count) => `удалено: ${num(count)}`,
     },
     screenNav: { label: 'Списки', all: 'Все' },
     sheet: { pane: 'Подробности' },
@@ -365,7 +952,7 @@ export const ru: Catalog = {
     nothingToReview: 'Смотреть нечего',
     nothingToReviewText: 'Списки появятся, когда критерии сохранены и агент оценил вакансии.',
     nothingSelected: 'Ничего не выбрано',
-    goTo: (name, left) => `Перейти в «${name}» (${left})`,
+    goTo: (name, left) => `Перейти в «${name}» (${num(left)})`,
     vacancies: 'Вакансии',
     lists: {
       green: 'Зелёные',
@@ -696,7 +1283,7 @@ export const ru: Catalog = {
     vacanciesFailed: 'Вакансии не удалось прочитать.',
     vacanciesCaption: 'Вакансии компании, новые сверху',
     noVacancies: 'У этой компании нет вакансий.',
-    someOf: (shown, total) => `${shown} из ${total}, новые сверху`,
+    someOf: (shown, total) => `${num(shown)} из ${num(total)}, новые сверху`,
     marksLabel: 'Ваши пометки компании',
     nameAndAliases: 'Название и псевдонимы',
     aliases: 'Псевдонимы, по одному в строке',
@@ -711,7 +1298,7 @@ export const ru: Catalog = {
     mergeNote: 'другая запись той же компании переносится сюда и удаляется',
     mergeFind: 'Найдите другую запись по названию или псевдониму',
     mergeLegend: 'Компания для объединения',
-    mergeMore: (count) => `Ещё ${count}: уточните название.`,
+    mergeMore: (count) => `Ещё ${num(count)}: уточните название.`,
     noOther: (q) => `Другой компании «${q}» нет.`,
     mergeInto: (name, into) => `Объединить ${name} с ${into}`,
     mergeIntoOnly: (into) => `Объединить с ${into}`,
@@ -838,7 +1425,7 @@ export const ru: Catalog = {
       nextAt: (day, time) => `${day}, ${time}`,
     },
     requests: { title: 'Запросы сегодня', note: 'обнуляются в полночь' },
-    blocked: (count) => `заблокирован ${count}× подряд`,
+    blocked: (count) => `заблокирован ${num(count)}× подряд`,
     question: {
       readFailedTitle: 'Собрать со всех включённых источников?',
       readFailedText: 'Источники не прочитались, поэтому неизвестно, сколько запросов уйдёт.',
@@ -883,17 +1470,17 @@ export const ru: Catalog = {
     },
     dryRunSuffix: ', пробный',
     skippedFor: (reason) => `пропущен: ${reason}`,
-    nothingSaved: (count) => `ничего не сохранено, новых было бы ${count}`,
-    fresh: (count) => `новых: ${count}`,
+    nothingSaved: (count) => `ничего не сохранено, новых было бы ${num(count)}`,
+    fresh: (count) => `новых: ${num(count)}`,
     sourceBlocked: (name) => `${name} заблокирован`,
     sourceFailed: (name) => `${name}: сбой`,
     sourceBudget: (name) => `${name}: бюджет исчерпан`,
     textLimit: 'достигнут лимит текстов',
-    takenDown: (count) => `снято: ${count}`,
+    takenDown: (count) => `снято: ${num(count)}`,
     today: 'Сегодня',
     yesterday: 'Вчера',
-    seconds: (count) => `${count} с`,
-    minutes: (count) => `${count} мин`,
+    seconds: (count) => `${num(count)} с`,
+    minutes: (count) => `${num(count)} мин`,
     runs: {
       pane: 'Выбранный запуск',
       subtitle: 'Каждый запуск сборщика, сначала новые',
@@ -930,7 +1517,7 @@ export const ru: Catalog = {
       alreadyRunning: 'Сбор уже идёт. Дождитесь его окончания.',
       startedRuns: (count) => n(count, 'запуск', 'запуска', 'запусков'),
       started: (runs) => `Сбор начат: ${runs}.`,
-      startedSkipped: (runs, skipped) => `Сбор начат: ${runs}, пропущено: ${skipped}.`,
+      startedSkipped: (runs, skipped) => `Сбор начат: ${runs}, пропущено: ${num(skipped)}.`,
       nothingToRequest: 'Запрашивать было нечего.',
     },
     raw: {
@@ -1094,7 +1681,7 @@ export const ru: Catalog = {
         warn: 'Завершён с проблемой',
         ok: 'Успешно',
       },
-      returned: (submitted, taken) => `возвращено ${submitted} из ${taken}`,
+      returned: (submitted, taken) => `возвращено ${num(submitted)} из ${num(taken)}`,
       step: 'Шаг',
       duration: 'Длительность',
       taken: 'Взято',
@@ -1326,10 +1913,10 @@ export const ru: Catalog = {
       noteAndFiles: 'Заметка и файлы',
       noteAndFilesHint: 'полные пути на этом компьютере; необязательно',
       note: 'Заметка',
-      kindOf: (count) => `Вид файла ${count}`,
-      pathOf: (count) => `Путь файла ${count}`,
+      kindOf: (count) => `Вид файла ${num(count)}`,
+      pathOf: (count) => `Путь файла ${num(count)}`,
       fullPath: 'Полный путь',
-      removeFile: (count) => `Удалить файл ${count}`,
+      removeFile: (count) => `Удалить файл ${num(count)}`,
       remove: 'Удалить',
       addFile: '+ Добавить файл',
       cancel: 'Отмена',

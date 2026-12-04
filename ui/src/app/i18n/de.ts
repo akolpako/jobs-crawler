@@ -1,4 +1,10 @@
+import { Formats } from './formats';
+import { LOCALES } from './language';
 import { Catalog } from './en';
+
+const formats = new Formats(LOCALES.de);
+/** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
+const num = (count: number) => formats.number(count);
 
 export const de: Catalog = {
   problem: {
@@ -32,12 +38,13 @@ export const de: Catalog = {
     home: 'Jobs crawler, Startseite',
     pipeline: 'Pipeline',
     collectNow: 'Jetzt sammeln',
-    waitForAgent: (n) => `${n} warten auf den Agenten`,
+    waitForAgent: (n) => `${num(n)} warten auf den Agenten`,
     agentIdle: 'Hier arbeitet der Agent, nichts wartet',
-    waitForYou: (n) => `${n} warten auf Sie`,
-    waiting: (total, parts) => `${total} ${total === 1 ? 'wartet' : 'warten'} auf Sie: ${parts}`,
-    places: (n) => `${n} ${n === 1 ? 'Ort' : 'Orte'}`,
-    proposals: (n) => `${n} ${n === 1 ? 'Vorschlag' : 'Vorschläge'}`,
+    waitForYou: (n) => `${num(n)} warten auf Sie`,
+    waiting: (total, parts) =>
+      `${num(total)} ${total === 1 ? 'wartet' : 'warten'} auf Sie: ${parts}`,
+    places: (n) => `${num(n)} ${n === 1 ? 'Ort' : 'Orte'}`,
+    proposals: (n) => `${num(n)} ${n === 1 ? 'Vorschlag' : 'Vorschläge'}`,
   },
   pipeline: {
     stages: {
@@ -49,20 +56,23 @@ export const de: Catalog = {
     },
     waitingForText: () => 'warten auf den Text',
     lastRun: (at) => `letzter Lauf ${at}`,
-    droppedByTitle: (n) => `${n} nach Titel aussortiert`,
-    byBlockedCompany: (n) => `${n} wegen einer gesperrten Firma`,
-    merged: (n) => `${n} mit einer früheren Anzeige zusammengeführt`,
+    droppedByTitle: (n) => `${num(n)} nach Titel aussortiert`,
+    byBlockedCompany: (n) => `${num(n)} wegen einer gesperrten Firma`,
+    merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
     waitingForAgent: () => 'warten auf den Agenten',
     withAgent: () => 'gerade beim Agenten',
-    filteredOut: (n) => `${n} herausgefiltert`,
+    filteredOut: (n) => `${num(n)} herausgefiltert`,
+    /** The groups of rated vacancies in the facts of Review. */
+    groups: { green: 'grün', yellow: 'gelb', red: 'rot', watch: 'Beobachtung' },
+    group: (name, n) => `${name} ${num(n)}`,
     fresh: (_n, groups) => (groups ? `neu: ${groups}` : 'neu'),
     duplicates: () => 'mögliche Duplikate',
     watched: () => 'auf der Beobachtungsliste',
-    rejectedByYou: (n) => `${n} von Ihnen abgelehnt`,
+    rejectedByYou: (n) => `${num(n)} von Ihnen abgelehnt`,
     notStarted: () => 'nicht begonnen',
     inWork: () => 'in Arbeit',
     ready: () => 'bereit zur Bewerbung',
-    closed: (n) => `${n} vom Arbeitgeber geschlossen`,
+    closed: (n) => `${num(n)} vom Arbeitgeber geschlossen`,
     sent: () => 'gesendet',
     thisMonth: () => 'diesen Monat',
     sourceBlocked: (name) => `${name} gesperrt`,
@@ -76,7 +86,7 @@ export const de: Catalog = {
     alreadyRunning: 'Es läuft bereits eine Sammlung.',
   },
   unsaved: {
-    title: (n) => `${n} ungespeicherte ${n === 1 ? 'Änderung' : 'Änderungen'} verwerfen?`,
+    title: (n) => `${num(n)} ungespeicherte ${n === 1 ? 'Änderung' : 'Änderungen'} verwerfen?`,
     text: 'Sie gehen verloren, wenn Sie die Seite verlassen.',
     confirm: 'Verwerfen',
   },
@@ -85,6 +95,10 @@ export const de: Catalog = {
     search: 'Suche',
     data: 'Daten',
     general: 'Allgemein',
+    notConfigured:
+      'Die Einstellungen sind noch nicht eingerichtet. Starten Sie den Server mit einem Preset (JOBS_PRESET), um sie zu laden.',
+    conflict:
+      'Die Einstellungen haben sich geändert, seit Sie sie geöffnet haben. Sie sind neu gelesen; nehmen Sie Ihre Änderung erneut vor.',
     parts: {
       proposals: 'Vorschläge',
       criteria: 'Kriterien',
@@ -110,6 +124,581 @@ export const de: Catalog = {
       saved: 'Gespeichert.',
       conflict: (detail) =>
         `${detail} Die Seite zeigt die Einstellungen, wie sie jetzt gespeichert sind; wählen Sie erneut.`,
+    },
+    schedule: {
+      title: 'Zeitplan',
+      lead: 'Wann Sammlungen von selbst starten. Die Bewertung startet weiter aus dem Chat.',
+      enabled: 'Nach Zeitplan sammeln',
+      repeat: 'Wiederholung',
+      repeats: {
+        daily: 'Jeden Tag',
+        weekdays: 'Werktags',
+        hours: 'Alle N Stunden',
+        custom: 'Eigener',
+      },
+      cron: 'Cron, Sekunden zuerst',
+      every: 'Alle',
+      hours: (n) => `${num(n)} ${n === 1 ? 'Stunde' : 'Stunden'}`,
+      at: 'Um',
+      zone: 'Zeitzone',
+      sixFields: 'Sechs Felder:',
+      sixFieldsExample: 'startet jeden Tag um 06:00. Jetzt:',
+      off: ', aus',
+      giveTime: 'Geben Sie die Zeit der Läufe an.',
+      collects: 'Sammelt',
+      next: (at) => `, nächste ${at}`,
+      cronIs: 'Cron',
+      save: 'Speichern',
+      savedOn: 'Gespeichert. Sammlungen folgen dem neuen Zeitplan.',
+      savedOff: 'Gespeichert. Der Zeitplan ist aus.',
+    },
+    titleRules: {
+      title: 'Titelfilter',
+      lead: 'Wird beim Sammeln angewendet, bevor ein Text geladen wird.',
+      ruleStart: 'Ein Titel kommt durch, wenn er ein Wort aus',
+      ruleNone: 'und keines aus',
+      ruleWord: 'hat; ein Wort aus',
+      ruleEnd:
+        'hebt die Ablehnung auf. Groß- und Kleinschreibung zählt nicht. Ein Wort oder eine Wendung pro Zeile.',
+      pass: 'Durchlassen',
+      fail: 'Ablehnen',
+      overrides: 'Ausnahmen',
+      passHint: 'Auch innerhalb eines Wortes:',
+      passHintExample: 'trifft Softwareentwickler.',
+      wholeWord: 'Ganzes Wort:',
+      failHintExample: 'lässt International stehen. Ein angehängter',
+      failHintStar: 'trifft einen Wortanfang:',
+      overridesHintExample: 'rettet Senior Java DevOps Engineer, nicht JavaScript Developer.',
+      save: 'Speichern',
+      saved: 'Gespeichert. Die nächste Sammlung wendet die Wörter an.',
+      preview: (returns, rejects) =>
+        `Speichern lässt ${returns === 1 ? '1 gespeicherten Titel' : `${num(returns)} gespeicherte Titel`} durch, die die gespeicherten Wörter ablehnen, ` +
+        `und lehnt ${rejects === 1 ? '1 gespeicherten Titel' : `${num(rejects)} gespeicherte Titel`} ab, die sie durchlassen. ` +
+        'Abgelehnte Stellen kommen mit der nächsten Sammlung zurück; durchgelassene bleiben.',
+    },
+    titleAudit: {
+      title: 'Was die Wörter tun',
+      sum: (titles, passing) =>
+        `Die gespeicherten Wörter beurteilen jetzt ${num(titles)} gespeicherte Titel: ${num(passing)} kommen durch. Ein Titel zählt für ein Ablehnungswort nur, wenn er ein Durchlasswort hat.`,
+      passWords: 'Durchlasswörter',
+      noPassWords: 'Keine Durchlasswörter.',
+      failWords: 'Ablehnungswörter',
+      noFailWords: 'Keine Ablehnungswörter.',
+      nearPasses: 'Knapp abgelehnt',
+      nearLead: 'Titel mit einem Durchlasswort, die nur Ablehnungswörter ablehnen.',
+      noNear: 'Kein Titel mit einem Durchlasswort wird abgelehnt.',
+      showAll: (n) => `Alle ${num(n)} zeigen`,
+      columns: {
+        passWord: 'Durchlasswort',
+        passed: 'Lässt durch',
+        onlyByIt: 'Nur durch es',
+        green: 'Grün',
+        yellow: 'Gelb',
+        red: 'Rot',
+        filtered: 'Harte Regel',
+        unrated: 'Nicht bewertet',
+        failWord: 'Ablehnungswort',
+        rejected: 'Lehnt ab',
+        title: 'Titel',
+        passWords: 'Durchlasswörter',
+        failWords: 'Abgelehnt durch',
+      },
+    },
+    criteria: {
+      title: 'Kriterien',
+      lead: (version, at) =>
+        `Version ${version}, gespeichert ${at}. Klicken Sie auf eine Zeile, um sie zu ändern; Speichern erzeugt eine neue Version.`,
+      leadEmpty:
+        'Noch keine Kriterien. Fügen Sie Regeln hinzu; Speichern erzeugt die erste Version.',
+      hardRules: 'Harte Regeln',
+      hardHint:
+        'der Agent lehnt bei „Lehnt ab, wenn“ ab und markiert bei „Markiert, wenn“, eines oder beides; eine Markierung ist eine Notiz für Sie und ändert die Punktzahl nicht',
+      addRule: 'Regel hinzufügen',
+      rule: 'Regel',
+      rejectsWhen: 'Lehnt ab, wenn',
+      marksWhen: 'Markiert, wenn',
+      newRuleName: 'neue Regel',
+      newRule: 'Neue Regel',
+      passes: 'Besteht',
+      name: 'Name',
+      key: 'Schlüssel',
+      keyFixed: ', fest: bewertete Stellen verweisen darauf',
+      keyMade: ', wird beim ersten Speichern aus dem Namen gebildet',
+      neverRejects: 'Leer: diese Regel lehnt nie ab',
+      neverMarks: 'Leer: diese Regel markiert nie',
+      passesOptional: 'Besteht, optional',
+      passesPlaceholder: 'Was besteht, als Hilfe für den Agenten',
+      otherName: 'Sonstiges, eingebaut',
+      builtIn: 'eingebaut',
+      other: 'Sonstiges',
+      otherMarks: (max) =>
+        `Nichts oben passt, aber etwas ist unklar: der Agent schreibt eine eigene Markierung, bis zu ${max} Zeichen`,
+      pluses: 'Pluspunkte',
+      minuses: 'Minuspunkte',
+      addPlus: 'Pluspunkt hinzufügen',
+      addMinus: 'Minuspunkt hinzufügen',
+      newPlus: 'neuer Pluspunkt',
+      newMinus: 'neuer Minuspunkt',
+      noPluses: 'Noch keine Pluspunkte.',
+      noMinuses: 'Noch keine Minuspunkte.',
+      strongestFirst: 'stärkste zuerst',
+      weightSr: 'Gewicht',
+      weight: 'Gewicht',
+      shortLabel: 'Kurzes Etikett',
+      shortLabelPlaceholder: 'Auf Chips und als Grund gezeigt',
+      text: 'Text',
+      scale: (zero, hundred, bands) =>
+        `Der Server summiert die Gewichte der Plus- und Minuspunkte einer Stelle: ${zero} ergibt 0, ${hundred} ergibt 100.${bands ? ` ${bands}.` : ''}`,
+      notes: 'Notizen für den Agenten',
+      notesHint: 'mit jedem Stapel gesendet',
+      notesName: 'Notizen für den Agenten',
+      notesEsc: 'bricht ab; Verlassen behält die Änderung im Entwurf',
+      noNotes: 'Keine Notizen. Zum Hinzufügen klicken.',
+      versions: 'Versionen',
+      newestFirst: (n) => `${num(n)}, neueste zuerst`,
+      versionsCaption: 'Versionen der Kriterien',
+      columns: { version: 'Version', created: 'Gespeichert', action: 'Aktion' },
+      activeVersion: 'aktiv',
+      editFrom: 'Davon ausgehend bearbeiten',
+      unsaved: 'Ungespeicherte Änderungen der Kriterien',
+      fromVersion: (version) => `von Version ${version}`,
+      saveAs: (version) => `Als Version ${version} speichern`,
+      saveGroup: 'Kriterien speichern',
+      wouldGoBack: (n) =>
+        `${num(n)} ${n === 1 ? 'bewertete Stelle' : 'bewertete Stellen'} einer älteren Version ${n === 1 ? 'ginge' : 'gingen'} zurück zu den Filtern. Nach den neuen Kriterien erneut bewerten?`,
+      saveAgain: 'Speichern und erneut bewerten',
+      saveWording: 'Speichern, nur der Wortlaut geändert',
+      cancel: 'Abbrechen',
+      noneGoBack: 'Keine bewertete Stelle ginge zurück zu den Filtern.',
+      save: 'Speichern',
+      inDraftAgainst: (version, active) =>
+        `Version ${version} ist im Entwurf; ihre Unterschiede zu Version ${active} sind markiert. Speichern Sie, um sie zu aktivieren.`,
+      inDraft: (version) =>
+        `Version ${version} ist im Entwurf. Speichern Sie, um sie zu aktivieren.`,
+      savedAs: (version) => `Als Version ${version} gespeichert.`,
+      rescored: (n) =>
+        ` Nur Gewichte oder Etiketten geändert: ${num(n)} ${n === 1 ? 'bewertete Stelle behält ihre' : 'bewertete Stellen behalten ihre'} Bewertung mit neuer Punktzahl.`,
+      reevaluated: (n) =>
+        ` ${num(n)} ${n === 1 ? 'Stelle geht' : 'Stellen gehen'} zurück in die Bewertung.`,
+      stay: ' Bewertete Stellen bleiben, wie sie sind.',
+    },
+    sources: {
+      title: 'Quellen',
+      lead: 'Welche Seiten der Sammler liest und was er sucht: jedes Stichwort an jedem Ort. Jede Seite ist ein Adapter im Server; ein neuer erscheint hier ausgeschaltet. Jede Quelle wird für sich gespeichert',
+      keywords: 'Stichwörter',
+      addKeywords: 'Stichwörter hinzufügen',
+      addKeywordsTo: (name) => `Stichwörter hinzufügen zu ${name}`,
+      keywordsLine: (value) => `Stichwörter ${value || 'neu'}`,
+      noKeywords: 'Keine Stichwörter: ein Lauf sucht nichts',
+      changeKeyword: (value) => `Stichwort ${value} ändern`,
+      removeKeyword: (value) => `Stichwort ${value} entfernen`,
+      locations: 'Orte',
+      addLocation: 'Ort hinzufügen',
+      addLocationTo: (name) => `Ort hinzufügen zu ${name}`,
+      locationLine: (name) => `Ort ${name}`,
+      changeLocation: (name) => `Ort ${name} ändern`,
+      removeLocation: (name) => `Ort ${name} entfernen`,
+      siteGets: (query) => `Die Seite erhält „${query}“`,
+      notLinked: 'nicht verknüpft',
+      noLocations: 'Keine Orte: jedes Stichwort wird ohne Ort gesucht',
+      limits: 'Limits',
+      changed: '(geändert)',
+      esc: 'bricht ab; Verlassen behält die Änderung im Entwurf',
+      limit: {
+        pagesPerQuery: {
+          label: 'Seiten pro Suche',
+          field: 'Seiten pro Suche',
+          short: 'Seiten pro Suche',
+        },
+        textsPerRun: { label: 'Texte pro Lauf', field: 'Texte pro Lauf', short: 'Texte pro Lauf' },
+        pauseMs: {
+          label: 'Pause zwischen Anfragen',
+          field: 'Pause zwischen Anfragen, ms',
+          short: 'Pause',
+        },
+        minIntervalMinutes: {
+          label: 'Mindestabstand zwischen Läufen',
+          field: 'Mindestabstand zwischen Läufen, Minuten',
+          short: 'zwischen Läufen',
+        },
+        requestsPerDay: {
+          label: 'Anfragen pro Tag',
+          field: 'Anfragen pro Tag',
+          short: 'Anfragen pro Tag',
+        },
+      },
+      seconds: (s) => `${s} s`,
+      hours: (h) => `${h} h`,
+      minutes: (min) => `${min} min`,
+      off: 'aus',
+      reach: (searches, keywords, locations) =>
+        `${num(searches)} ${searches === 1 ? 'Suche' : 'Suchen'} pro Lauf (${num(keywords)} ${keywords === 1 ? 'Stichwort' : 'Stichwörter'}${
+          locations ? ` × ${num(locations)} ${locations === 1 ? 'Ort' : 'Orte'}` : ', kein Ort'
+        })`,
+      upTo: ', bis zu',
+      pages: (n) => (n === 1 ? 'Seite' : 'Seiten'),
+      requestsToday: 'Anfragen heute',
+      nextRun: 'Nächster Lauf erlaubt:',
+      now: 'jetzt',
+      limitsReset: (at) => `Limits zurückgesetzt ${at}`,
+      resetLimits: 'Limits zurücksetzen',
+      resetLimitsOf: (name) => `Limits von ${name} zurücksetzen`,
+      noAdapter:
+        'Dieser Server hat keinen Adapter für diese Quelle: der Sammler überspringt sie und schreibt keine Läufe. Fügen Sie einen Adapter hinzu oder entfernen Sie die Quelle aus dem Preset.',
+      noSources: 'Keine Quellen. Der Server legt beim Start eine für jeden Adapter an.',
+      savedOn: (name) => `Gespeichert. Die nächste Sammlung liest ${name}.`,
+      savedOff: (name) => `Gespeichert. ${name} ist aus: die nächste Sammlung überspringt sie.`,
+      conflict: (name) =>
+        `Jemand hat ${name} gespeichert, während Sie es bearbeitet haben. Die Seite zeigt jetzt die gespeicherten Einstellungen; nehmen Sie Ihre Änderung erneut vor.`,
+      nothingToReset: (name) =>
+        `Nichts zurückzusetzen: ${name} hat heute keine Anfragen gesendet und darf jetzt laufen.`,
+      resetRunning: (name) =>
+        `Eine Sammlung läuft. Setzen Sie die Limits von ${name} zurück, wenn sie endet.`,
+      resetTitle: (name) => `Limits von ${name} zurücksetzen?`,
+      resetText: (today, perDay, interval, until) =>
+        `Die Anfragen von heute gehen von ${num(today)} auf 0 von ${num(perDay)} zurück, ` +
+        `und der nächste Lauf wartet nicht mehr die ${interval} zwischen Läufen` +
+        (until ? `, und die Pause nach Sperren bis ${until} endet.` : '.'),
+      resetDone: (name, perDay) =>
+        `Limits zurückgesetzt. ${name} darf heute ${num(perDay)} Anfragen senden und jetzt laufen.`,
+      card: {
+        noAdapter: 'Kein Adapter',
+        collect: 'Sammeln',
+        discard: 'Verwerfen',
+        save: 'Speichern',
+      },
+    },
+    places: {
+      title: 'Orte',
+      lead: 'Der Agent erkennt jede neue Schreibweise einmal. Korrigieren Sie sie hier.',
+      emptyTitle: 'Noch keine Orte',
+      emptyText:
+        'Der Agent erkennt die Orte neuer Stellen bei der nächsten Bewertung, und sie erscheinen hier. Sie können auch selbst einen hinzufügen.',
+      addPlace: 'Ort hinzufügen',
+      duplicates: 'Mögliche doppelte Orte',
+      looksLikeShort: 'sieht aus wie',
+      mergeInto: (name) => `Mit ${name} zusammenführen`,
+      different: 'Verschiedene Orte',
+      unrecognised: 'Nicht erkannte Orte',
+      notSet: 'nicht gesetzt',
+      changePlaceOf: (raw) => `Ort von ${raw} ändern`,
+      setPlaceOf: (raw) => `Ort von ${raw} setzen`,
+      all: 'Alle Orte',
+      find: 'Ort oder Schreibweise suchen',
+      noPlaces: 'Noch keine Orte.',
+      noMatch: (text) => `Kein Ort und keine Schreibweise „${text}“.`,
+      cities: 'Städte:',
+      regions: 'Regionen:',
+      dialog: {
+        mark: (raw) => `Ort von „${raw}“`,
+        move: (name) => `${name} verschieben nach…`,
+        merge: (name) => `${name} zusammenführen mit…`,
+      },
+      merge: {
+        title: (name, into) => `${name} mit ${into} zusammenführen?`,
+        text: (name, into) =>
+          `${name} wird entfernt. Seine Stellen, Schreibweisen, die damit verknüpften Orte der Quellen und die Orte darin gehen zu ${into}. Das lässt sich nicht rückgängig machen.`,
+        confirm: 'Zusammenführen',
+      },
+      delete: {
+        title: (name) => `${name} löschen?`,
+        text: (name, regionCode, stays) =>
+          `${name} hat keine Stellen, keine Schreibweisen und keine Orte darin.${regionCode ? ` Die Stadt und ihre Region (${regionCode}) gehen zusammen.` : ''}${stays} Das lässt sich nicht rückgängig machen.`,
+        townsGo: ' Die dafür geladenen Ortschaften gehen mit.',
+        stay: (names, n) => ` ${names} ${n === 1 ? 'bleibt' : 'bleiben'}.`,
+        confirm: 'Löschen',
+      },
+      deleted: (name) => `${name} gelöscht.`,
+      stale: (problem) =>
+        `${problem}. Die Seite zeigt die Orte, wie sie jetzt gespeichert sind; nehmen Sie Ihre Änderung erneut vor.`,
+      kinds: {
+        country: 'Land',
+        region: 'Region',
+        city: 'Stadt',
+        district: 'Bezirk',
+        cityAndRegion: 'Stadt und Region',
+      },
+      withOthers: (names) => `mit ${names}`,
+      marked: (by, day) => `${by === 'user' ? 'Sie' : by === 'agent' ? 'Agent' : by}, ${day}`,
+      created: (by, day) =>
+        `angelegt von ${by === 'user' ? 'Ihnen' : by === 'agent' ? 'dem Agenten' : by} am ${day}`,
+      looksLike: (name) => `Sieht aus wie ${name}`,
+      inParent: (name, parent) => `${name} in ${parent}`,
+      inName: (name) => `in ${name}`,
+      inPath: (path) => ` in ${path}`,
+      forExample: (vacancy) => `Zum Beispiel: ${vacancy}`,
+      remote: 'Remote',
+      aPlace: 'Ein Ort',
+      holds: {
+        vacancies: 'Stellen',
+        spellings: 'Schreibweisen',
+        places: 'Orte darin',
+        usedBy: (sources) => `wird von einem Ort von ${sources} verwendet`,
+        cannotDelete: (has, used) =>
+          `kann nicht gelöscht werden: hat ${has}${used ? ` und ${used}` : ''}`,
+      },
+      towns: {
+        ready: (n, day) => `${num(n)} Ortschaften · geladen ${day}`,
+        readyTitle: (n, country, day) =>
+          `${num(n)} Ortschaften von ${country} sind bekannt, geladen ${day}`,
+        loading: 'Die Ortschaften werden geladen… Bis dahin werden nur größere Städte gefunden.',
+        failed: (reason) =>
+          `Die Ortschaften wurden nicht geladen: ${reason}. Nur größere Städte werden gefunden.`,
+        noReason: 'kein Grund angegeben',
+      },
+      removeSpelling: {
+        title: (raw) => `Schreibweise „${raw}“ entfernen?`,
+        text: 'Ihre Stellen sind wieder nicht erkannt, und die Schreibweise wartet auf den Agenten, der sie bei der nächsten Bewertung zuordnet.',
+        confirm: 'Entfernen',
+      },
+      updateTownsOf: (country) => `Ortschaften von ${country} aktualisieren`,
+      update: 'Aktualisieren',
+      possibleDuplicate: 'mögliches Duplikat',
+      renameOf: (name) => `${name} umbenennen`,
+      name: 'Name',
+      code: 'Code',
+      codeNotEdited: 'wird nicht bearbeitet',
+      save: 'Speichern',
+      cancel: 'Abbrechen',
+      rename: 'Umbenennen',
+      moveButton: 'Verschieben…',
+      mergeButton: 'Zusammenführen mit…',
+      deleteThis: 'Diesen Ort löschen',
+      spellings: 'Schreibweisen',
+      removeSpellingOf: (raw) => `Schreibweise ${raw} entfernen`,
+      removeSpellingHint: 'Entfernen: ihre Stellen sind wieder nicht erkannt',
+    },
+    archive: {
+      lead: 'Die Konfiguration oder die ganze Datenbank als eine Datei.',
+      export: 'Export',
+      import: 'Import',
+      configText:
+        'Quellen, Einstellungen, die aktiven Kriterien und die Firmen ohne ihre Steckbriefe. Entpackt ist es ein Preset, das Sie teilen können.',
+      nothingToExport:
+        'Noch nichts zu exportieren: es gibt keine Einstellungen. Importieren Sie unten eine Konfiguration oder starten Sie den Server mit einem Preset.',
+      download: 'Herunterladen',
+      fullText:
+        'Jede Stelle mit ihrem Verlauf, die Läufe, alle Versionen der Kriterien, die Firmen mit Steckbriefen und Logos, die Orte. Sie enthält persönliche Daten: behalten Sie sie für sich.',
+      checking: (file) => `${file} wird geprüft…`,
+      choose: 'Datei wählen…',
+      chooseAnother: 'Andere Datei wählen…',
+      chooseHint: 'Eine .zip aus dem Export. Vor Ihrer Bestätigung ändert sich nichts.',
+      tryAgain: 'Erneut versuchen',
+      scopes: { full: 'Ganze Datenbank', config: 'Konfiguration' },
+      collections: {
+        vacancies: 'Stellen',
+        applications: 'Bewerbungen',
+        duplicate_decisions: 'Entscheidungen zu Duplikaten',
+        runs: 'Läufe',
+        rule_proposals: 'Vorschläge',
+        criteria: 'Versionen der Kriterien',
+        settings: 'Einstellungen',
+        sources: 'Quellen',
+        companies: 'Firmen',
+        company_logos: 'Firmenlogos',
+        place_aliases: 'Schreibweisen von Orten',
+        places: 'Orte',
+        town_files: 'Ortschaftsdateien',
+        towns: 'Ortschaften',
+        request_budget: 'Anfragebudget',
+      },
+      exported: (at) => `exportiert ${at}`,
+      change: {
+        settings: 'durch die Datei ersetzt',
+        sources: 'die der Datei ersetzen Ihre gleichnamigen; andere bleiben',
+        noCriteria: 'keine in der Datei: die Kriterien bleiben',
+        criteria: (version, n) =>
+          n === 0
+            ? `als Version ${version} gespeichert; nichts wird erneut bewertet`
+            : `als Version ${version} gespeichert; ${num(n)} ${n === 1 ? 'bewertete Stelle wird' : 'bewertete Stellen werden'} erneut bewertet`,
+        companies: 'nur die nach Name oder Alias unbekannten werden hinzugefügt',
+      },
+      question: {
+        fullTitle: 'Die ganze Datenbank ersetzen?',
+        fullText: (q) =>
+          `Die ${num(q.vacancies)} ${q.vacancies === 1 ? 'Stelle' : 'Stellen'}, ` +
+          `${num(q.companies)} ${q.companies === 1 ? 'Firma' : 'Firmen'}, ${num(q.runs)} ${q.runs === 1 ? 'Lauf' : 'Läufe'} ` +
+          `und alles andere jetzt Gespeicherte werden gelöscht, und die von ${q.file} ` +
+          `(${q.exported ? `${q.exported}: ` : ''}${num(q.archived)} ${q.archived === 1 ? 'Stelle' : 'Stellen'}) treten an ihre Stelle. Das lässt sich nicht rückgängig machen.`,
+        fullConfirm: 'Datenbank ersetzen',
+        configTitle: 'Die Konfiguration importieren?',
+        configText: (q) =>
+          `Die Einstellungen und ${q.sources === 1 ? 'die Quelle' : `die ${num(q.sources)} Quellen`} von ${q.file} ersetzen Ihre${
+            q.version === null
+              ? ''
+              : `, ihre Kriterien werden Version ${q.version}` +
+                (q.reevaluation === 0
+                  ? ''
+                  : ` und ${num(q.reevaluation)} ${q.reevaluation === 1 ? 'bewertete Stelle geht' : 'bewertete Stellen gehen'} zurück zu den Prüfungen`)
+          }; Firmen, die Sie noch nicht haben, werden hinzugefügt. Stellen bleiben.`,
+        configConfirm: 'Konfiguration importieren',
+      },
+      imported: {
+        full: (r) =>
+          `Importiert. Die Datenbank ist die${r.exported ? `, exportiert ${r.exported}` : ' der Datei'}: ` +
+          `${num(r.vacancies)} Stellen, ${num(r.companies)} Firmen, ${num(r.runs)} Läufe. Die App lädt neu, um sie zu zeigen…`,
+        config: (r) =>
+          `Konfiguration importiert: die Einstellungen und ${r.sources === 1 ? '1 Quelle' : `${num(r.sources)} Quellen`} ersetzt${
+            r.version === null
+              ? ''
+              : `, die Kriterien als Version ${r.version} gespeichert` +
+                (r.reevaluation === 0
+                  ? ''
+                  : ` (${num(r.reevaluation)} ${r.reevaluation === 1 ? 'bewertete Stelle geht' : 'bewertete Stellen gehen'} zurück zu den Prüfungen)`)
+          }, ` +
+          `${r.companies === 0 ? 'keine Firmen' : r.companies === 1 ? '1 Firma' : `${num(r.companies)} Firmen`} hinzugefügt.`,
+      },
+      failure: {
+        unchanged: (problem) => `${problem} Nichts wurde geändert.`,
+        cannotImport: (problem) =>
+          `Diese Datei lässt sich nicht importieren: ${problem} Nichts wurde geändert.`,
+        busy: (problem) => `${problem} Nichts wurde geändert; importieren Sie, wenn es fertig ist.`,
+        noAnswer: 'Der Server hat nicht geantwortet. Nichts wurde geändert.',
+      },
+      preview: {
+        replaces: 'Ersetzt die ganze Datenbank.',
+        replacesText:
+          'Alles jetzt Gespeicherte wird gelöscht, und die Dokumente der Datei treten an seine Stelle. Exportieren Sie zuerst die ganze Datenbank, um eine Kopie zu behalten.',
+        imports: 'Importiert die Konfiguration.',
+        importsText: 'Stellen, Läufe und Orte bleiben, wie sie sind.',
+        holds: 'Was die Datei enthält',
+        importingKeepOpen: 'Import läuft. Lassen Sie diese Seite offen, bis er fertig ist.',
+        asksOnceMore: 'Fragt noch einmal, bevor etwas ersetzt wird.',
+        cancel: 'Abbrechen',
+        schema: (version) => `Schema ${version}`,
+        columns: {
+          name: 'Sammlung',
+          archive: 'In der Datei',
+          stored: 'Jetzt gespeichert',
+          change: 'Was passiert',
+        },
+        replacing: 'Wird ersetzt…',
+        importing: 'Wird importiert…',
+        replaceGo: 'Datenbank ersetzen…',
+        importGo: 'Konfiguration importieren…',
+      },
+    },
+    proposals: {
+      page: {
+        lead: 'Änderungen an den Kriterien und am Titelfilter, die der Agent aus Ihren Ablehnungsgründen, seinen Sonstiges-Markierungen und der Titelprüfung vorschlägt. Ein angenommener wird gespeichert wie Ihre eigene Änderung.',
+        status: 'Status',
+        segments: {
+          pending: 'Wartend',
+          accepted: 'Angenommen',
+          rejected: 'Abgelehnt',
+          outdated: 'Veraltet',
+          all: 'Alle',
+        },
+        noneWait: 'Keine Vorschläge warten',
+        noneWaitText:
+          'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Wort des Titelfilters oft genug vorkommt.',
+        showAll: 'Alle zeigen',
+        noneHere: 'Hier keine',
+        noneHereText: 'Kein Vorschlag hat diesen Status.',
+        acceptNote: {
+          titlePassRemoved: (word) =>
+            `Annehmen speichert den Titelfilter sofort. Titel, die nur „${word}“ durchlässt, werden bei der nächsten Sammlung abgelehnt; schon gespeicherte Stellen bleiben.`,
+          title:
+            'Annehmen speichert den Titelfilter sofort; schon gespeicherte Stellen bleiben, wie sie sind.',
+          weights: (version) =>
+            `Annehmen speichert ${version}. Nur ein Gewicht oder ein Etikett ändert sich: die Punktzahlen werden neu gezählt, nichts geht zurück zu den Prüfungen.`,
+          rule: (version) =>
+            `Annehmen speichert ${version}; bewertete Stellen gehen zurück zu den Prüfungen.`,
+          ruleCounted: (version, n) =>
+            `Annehmen speichert ${version}: ${num(n)} ${n === 1 ? 'bewertete Stelle geht' : 'bewertete Stellen gehen'} zurück zu den Prüfungen und ${n === 1 ? 'wird' : 'werden'} vom nächsten /jobs evaluate erneut bewertet.`,
+        },
+        question: {
+          title: (headline) => `Annehmen: ${headline}?`,
+          text: (version, n) =>
+            `${version} wird mit dieser Änderung gespeichert. ${num(n)} ${n === 1 ? 'bewertete Stelle geht' : 'bewertete Stellen gehen'} zurück zu den Prüfungen und ${n === 1 ? 'wird' : 'werden'} vom nächsten /jobs evaluate erneut bewertet.`,
+          confirm: 'Annehmen und erneut bewerten',
+        },
+        rejected:
+          'Abgelehnt. Der Agent schlägt es erst wieder vor, wenn sich die Belege verdoppelt haben.',
+        answeredInChat:
+          'Dieser Vorschlag wurde inzwischen im Chat beantwortet. Die Seite zeigt ihn, wie er jetzt gespeichert ist.',
+        outdated: (kind, title) =>
+          `Nicht angewendet: ${kind} hat sich seit dem Vorschlag geändert. Nehmen Sie die Änderung unter ${title ? 'Titelfilter' : 'Kriterien'} vor, wenn Sie sie noch wollen.`,
+        alreadyInPlace: 'Angenommen. Die Regeln waren schon so: nichts wurde gespeichert.',
+        titleSaved: (version) =>
+          `Angenommen. Titelfilter als Einstellungsversion ${version} gespeichert.`,
+        criteriaSaved: (version, n) =>
+          `Angenommen. Kriterienversion ${version} ist gespeichert.` +
+          (n === null
+            ? ' Nur ein Gewicht oder ein Etikett hat sich geändert: die Punktzahlen werden neu gezählt.'
+            : ` ${num(n)} ${n === 1 ? 'Stelle ging' : 'Stellen gingen'} zurück zu den Prüfungen.`),
+        criteriaVersion: (version) => `Kriterienversion ${version}`,
+        newCriteriaVersion: 'eine neue Version der Kriterien',
+      },
+      card: {
+        waiting: 'Wartend',
+        why: 'Warum der Agent es vorschlägt',
+        proposedBefore: (day, n, unit, where) =>
+          `Schon am ${day} mit ${num(n)} ${unit} vorgeschlagen und ${where} abgelehnt:`,
+        doubled: 'Die Belege haben sich seitdem mehr als verdoppelt.',
+        rejectOf: (title) => `Ablehnen: ${title}`,
+        whyNot:
+          'Warum nicht? Wird wörtlich gespeichert; der Agent liest es, bevor er dies erneut vorschlägt.',
+        yourReason: 'Ihr Grund',
+        reasonNeeded: 'Zum Ablehnen braucht es einen Grund.',
+        cancel: 'Abbrechen',
+        reject: 'Ablehnen',
+        rejectGo: 'Ablehnen…',
+        accept: 'Annehmen',
+        outdated: 'Veraltet',
+        rejected: 'Abgelehnt',
+        rejectedWhere: (where, day) => `Abgelehnt ${where} am ${day}:`,
+        accepted: 'Angenommen',
+        countHint: (n, unit) => `${num(n)} ${unit}: die Zahl, auf der der Vorschlag beruht`,
+        acceptedWhere: (where, day) => `Angenommen ${where} am ${day}`,
+        alreadyInPlace: (answered) =>
+          `${answered}. Die Regeln waren schon so: nichts wurde gespeichert, nichts geht zurück zu den Prüfungen.`,
+        savedAs: (answered, title, version) =>
+          `${answered}, gespeichert als ${title ? 'Einstellungsversion' : 'Kriterienversion'} ${version ?? '?'}.`,
+      },
+      change: {
+        titleFilter: (list) => `Titelfilter, ${list}:`,
+        added: 'hinzugefügt',
+        removed: 'entfernt',
+        changeOf: (kind) => `Änderung: ${kind}`,
+        field: 'Feld',
+        now: 'Jetzt',
+        proposed: 'Vorgeschlagen',
+        none: 'keins',
+        kept: (n) =>
+          `${num(n)} ${n === 1 ? 'anderes Feld bleibt, wie es ist' : 'andere Felder bleiben, wie sie sind'}.`,
+        newRule: (kind) => `Neu: ${kind}`,
+        removedRule: (kind) => `Entfernt: ${kind}`,
+      },
+      words: {
+        lists: {
+          title_pass: 'Durchlasswörter',
+          title_fail: 'Ablehnungswörter',
+          title_override: 'Ausnahmen',
+        },
+        kinds: { hard_rule: 'harte Regel', plus: 'Pluspunkt', minus: 'Minuspunkt', rule: 'Regel' },
+        units: { reject_reasons: 'Ablehnungen', other_marks: 'Markierungen', title_audit: 'Titel' },
+        from: {
+          reject_reasons: 'Aus Ihren Ablehnungsgründen',
+          other_marks: 'Aus den Sonstiges-Markierungen des Agenten',
+          title_audit: 'Aus der Titelprüfung',
+        },
+        addWord: (word, list) => `„${word}“ zu ${list} hinzufügen`,
+        removeWord: (word, list) => `„${word}“ aus ${list} entfernen`,
+        ruleHeadline: (op, kind, name) =>
+          `${`${kind} ${name}`.trim()} ${op === 'add' ? 'hinzufügen' : op === 'remove' ? 'entfernen' : 'ändern'}`,
+        fields: {
+          name: 'Name',
+          fail: 'Lehnt ab, wenn',
+          unclear: 'Markiert, wenn',
+          pass: 'Besteht',
+          label: 'Etikett',
+          text: 'Text',
+          weight: 'Gewicht',
+        },
+        inChat: 'im Chat',
+        here: 'hier',
+      },
     },
   },
   shared: {
@@ -199,8 +788,8 @@ export const de: Catalog = {
     score: {
       label: (score, band) => `Punktzahl ${score} von 100, ${band}`,
       nothing: 'nichts',
-      plusN: (n) => `Plus ${n}`,
-      minusN: (n) => `Minus ${n}`,
+      plusN: (n) => `Plus ${num(n)}`,
+      minusN: (n) => `Minus ${num(n)}`,
       range: (from, to) => `Punktzahl ${from} bis ${to}`,
     },
     statusIcon: {
@@ -219,11 +808,11 @@ export const de: Catalog = {
     },
     usage: {
       today: ' Anfragen heute',
-      title: (used, limit) => `${used} von ${limit} Anfragen heute`,
+      title: (used, limit) => `${num(used)} von ${num(limit)} Anfragen heute`,
     },
     pager: {
       label: 'Seiten',
-      range: (first, last, total) => `${first}–${last} von ${total}`,
+      range: (first, last, total) => `${num(first)}–${num(last)} von ${num(total)}`,
     },
     redFlag: 'Warnsignal.',
     timeline: { note: 'Notiz', sent: 'gesendet', status: 'Status' },
@@ -245,7 +834,7 @@ export const de: Catalog = {
       noText: 'Noch kein Text geladen.',
     },
     related: {
-      similar: (count) => `${count} ähnliche`,
+      similar: (count) => `${num(count)} ähnliche`,
       label: 'Ähnliche Ausschreibungen',
       mergedInto: 'Zusammengeführt in',
       mergedIntoThis: 'In diese zusammengeführt',
@@ -270,6 +859,8 @@ export const de: Catalog = {
     },
     place: {
       remote: 'Remote',
+      /** Words that find Remote in the place dialog, besides "remote". */
+      remoteWords: ['Fernarbeit', 'Homeoffice'],
       unrecognized: 'nicht erkannt',
       unrecognizedHint: 'Ort noch nicht erkannt: so gezeigt, wie die Seite ihn schrieb',
       inPlaces: (name) => `${name} in Settings → Places`,
@@ -304,7 +895,7 @@ export const de: Catalog = {
       typeCity: 'Tippen Sie ein paar Buchstaben einer Stadt.',
       typeRegion: 'Tippen Sie ein paar Buchstaben einer Region oder eines Landes.',
       notYet: 'Noch nicht unter Ihren Orten',
-      more: (count) => `${count} weitere: tippen Sie einen weiteren Buchstaben`,
+      more: (count) => `${num(count)} weitere: tippen Sie einen weiteren Buchstaben`,
       kinds: {
         country: 'Land',
         region: 'Region',
@@ -324,10 +915,10 @@ export const de: Catalog = {
     saveBar: {
       label: 'Ungespeicherte Änderungen',
       unsaved: (count) =>
-        `${count} ${count === 1 ? 'ungespeicherte Änderung' : 'ungespeicherte Änderungen'}`,
-      changed: (count) => `${count} geändert`,
-      added: (count) => `${count} neu`,
-      removed: (count) => `${count} entfernt`,
+        `${num(count)} ${count === 1 ? 'ungespeicherte Änderung' : 'ungespeicherte Änderungen'}`,
+      changed: (count) => `${num(count)} geändert`,
+      added: (count) => `${num(count)} neu`,
+      removed: (count) => `${num(count)} entfernt`,
     },
     screenNav: { label: 'Listen', all: 'Alle' },
     sheet: { pane: 'Details' },
@@ -361,7 +952,7 @@ export const de: Catalog = {
     nothingToReviewText:
       'Die Listen erscheinen, sobald Kriterien gespeichert sind und der Agent Stellen bewertet hat.',
     nothingSelected: 'Nichts ausgewählt',
-    goTo: (name, left) => `Zu ${name} (${left})`,
+    goTo: (name, left) => `Zu ${name} (${num(left)})`,
     vacancies: 'Stellen',
     lists: {
       green: 'Grün',
@@ -426,9 +1017,9 @@ export const de: Catalog = {
       noMinuses: 'Keine Minuspunkte',
       unclear: (marks) => `Unklar: ${marks}`,
       nothingUnclear: 'Nichts unklar',
-      pluses: (n) => `${n} ${n === 1 ? 'Pluspunkt' : 'Pluspunkte'}`,
-      minuses: (n) => `${n} ${n === 1 ? 'Minuspunkt' : 'Minuspunkte'}`,
-      marks: (n) => `${n} ${n === 1 ? 'Markierung' : 'Markierungen'}`,
+      pluses: (n) => `${num(n)} ${n === 1 ? 'Pluspunkt' : 'Pluspunkte'}`,
+      minuses: (n) => `${num(n)} ${n === 1 ? 'Minuspunkt' : 'Minuspunkte'}`,
+      marks: (n) => `${num(n)} ${n === 1 ? 'Markierung' : 'Markierungen'}`,
       companyRedFlag: 'Warnsignal der Firma',
       noRedFlagLower: 'kein Warnsignal',
     },
@@ -460,7 +1051,7 @@ export const de: Catalog = {
     reviews: (value, reviews, source) =>
       reviews === null
         ? `${value} von 5 auf ${source}`
-        : `${value} von 5, ${reviews} ${reviews === 1 ? 'Bewertung' : 'Bewertungen'} auf ${source}`,
+        : `${value} von 5, ${num(reviews)} ${reviews === 1 ? 'Bewertung' : 'Bewertungen'} auf ${source}`,
     twoPostings: 'Zwei Ausschreibungen',
     twoPostingsNote: 'die frühere zuerst; Trennen macht ein Zusammenführen rückgängig',
     allDecisions: 'Alle Entscheidungen zu diesem Paar',
@@ -599,7 +1190,7 @@ export const de: Catalog = {
     },
     appliedToday: 'Heute beworben.',
     rejected: (reason) => `Abgelehnt: ${reason}.`,
-    files: (n) => `${n} ${n === 1 ? 'Datei' : 'Dateien'}`,
+    files: (n) => `${num(n)} ${n === 1 ? 'Datei' : 'Dateien'}`,
     applyTitle: 'Als beworben markieren?',
     applyText: (role, company, files) =>
       `${role} bei ${company} wechselt zu Beworben mit heute als Versanddatum${files ? ` und ihren ${files}` : ''}. Das lässt sich nicht zurücknehmen.`,
@@ -696,7 +1287,7 @@ export const de: Catalog = {
     vacanciesFailed: 'Die Stellen konnten nicht gelesen werden.',
     vacanciesCaption: 'Stellen der Firma, neueste zuerst',
     noVacancies: 'Keine Stellen dieser Firma.',
-    someOf: (shown, total) => `${shown} von ${total}, neueste zuerst`,
+    someOf: (shown, total) => `${num(shown)} von ${num(total)}, neueste zuerst`,
     marksLabel: 'Ihre Markierungen der Firma',
     nameAndAliases: 'Name und Aliasse',
     aliases: 'Aliasse, einer pro Zeile',
@@ -711,7 +1302,7 @@ export const de: Catalog = {
     mergeNote: 'ein anderer Eintrag derselben Firma wird hierher verschoben und entfernt',
     mergeFind: 'Anderen Eintrag nach Name oder Alias suchen',
     mergeLegend: 'Firma zum Zusammenführen',
-    mergeMore: (n) => `${n} weitere: tippen Sie mehr vom Namen.`,
+    mergeMore: (n) => `${num(n)} weitere: tippen Sie mehr vom Namen.`,
     noOther: (q) => `Keine andere Firma «${q}».`,
     mergeInto: (name, into) => `${name} mit ${into} zusammenführen`,
     mergeIntoOnly: (into) => `Mit ${into} zusammenführen`,
@@ -784,7 +1375,7 @@ export const de: Catalog = {
     youLower: 'Sie',
     agentOnYourWord: 'Der Agent, auf Ihr Wort',
     tooShort: (words) =>
-      `Text zu kurz zum Vergleichen (${words} ${words === 1 ? 'Wort' : 'Wörter'}).`,
+      `Text zu kurz zum Vergleichen (${num(words)} ${words === 1 ? 'Wort' : 'Wörter'}).`,
     contained: (percent: string) => `Text zu ${percent} enthalten`,
     mergesFrom: (contained: string, threshold: string) =>
       `${contained}, ab ${threshold} wird zusammengeführt.`,
@@ -838,7 +1429,7 @@ export const de: Catalog = {
       nextAt: (day, time) => `${day} ${time}`,
     },
     requests: { title: 'Anfragen heute', note: 'um Mitternacht zurückgesetzt' },
-    blocked: (n) => `${n}× in Folge blockiert`,
+    blocked: (n) => `${num(n)}× in Folge blockiert`,
     question: {
       readFailedTitle: 'Aus allen aktiven Quellen sammeln?',
       readFailedText:
@@ -848,7 +1439,7 @@ export const de: Catalog = {
       noneTitle: 'Keine Quelle sendet jetzt Anfragen',
       noneEnabled: 'Keine Quelle ist aktiv.',
       anyway: 'Trotzdem starten',
-      sources: (n) => `${n} Quellen`,
+      sources: (n) => `${num(n)} Quellen`,
       upTo: (n, count) => `höchstens ${n} ${count === 1 ? 'Anfrage' : 'Anfragen'}`,
       searchTitle: (who, most) => `${who} ohne Speichern durchsuchen, ${most}?`,
       collectTitle: (who, most) => `Aus ${who} sammeln, ${most}?`,
@@ -884,17 +1475,17 @@ export const de: Catalog = {
     },
     dryRunSuffix: ', Probelauf',
     skippedFor: (reason) => `übersprungen: ${reason}`,
-    nothingSaved: (n) => `nichts gespeichert, ${n} wären neu`,
-    fresh: (n) => `${n} neu`,
+    nothingSaved: (n) => `nichts gespeichert, ${num(n)} wären neu`,
+    fresh: (n) => `${num(n)} neu`,
     sourceBlocked: (name) => `${name} blockiert`,
     sourceFailed: (name) => `${name} fehlgeschlagen`,
     sourceBudget: (name) => `${name} ohne Budget`,
     textLimit: 'Textlimit erreicht',
-    takenDown: (n) => `${n} entfernt`,
+    takenDown: (n) => `${num(n)} entfernt`,
     today: 'Heute',
     yesterday: 'Gestern',
-    seconds: (n) => `${n} s`,
-    minutes: (n) => `${n} min`,
+    seconds: (n) => `${num(n)} s`,
+    minutes: (n) => `${num(n)} min`,
     runs: {
       pane: 'Gewählter Lauf',
       subtitle: 'Jeder Start des Sammlers, neueste zuerst',
@@ -929,9 +1520,10 @@ export const de: Catalog = {
       rawOfRun: 'Rohe Stellen dieses Laufs',
       pick: 'Wählen Sie einen Lauf, um ihn hier zu sehen.',
       alreadyRunning: 'Eine Sammlung läuft bereits. Warten Sie, bis sie fertig ist.',
-      startedRuns: (n) => (n === 1 ? '1 Lauf' : `${n} Läufe`),
+      startedRuns: (n) => (n === 1 ? '1 Lauf' : `${num(n)} Läufe`),
       started: (runs) => `Sammlung gestartet: ${runs}.`,
-      startedSkipped: (runs, skipped) => `Sammlung gestartet: ${runs}, übersprungen: ${skipped}.`,
+      startedSkipped: (runs, skipped) =>
+        `Sammlung gestartet: ${runs}, übersprungen: ${num(skipped)}.`,
       nothingToRequest: 'Es gab nichts abzufragen.',
     },
     raw: {
@@ -1026,8 +1618,8 @@ export const de: Catalog = {
     vacancyText: 'Text der Stelle',
     source: 'Quelle',
     criteria: 'Kriterien',
-    version: (n) => `Version ${n}`,
-    olderVersion: (n) => `Version ${n}, älter als die aktuelle`,
+    version: (n) => `Version ${num(n)}`,
+    olderVersion: (n) => `Version ${num(n)}, älter als die aktuelle`,
     steps: { filter: 'Filter', rating: 'Bewertung' },
     filtered: {
       lead: 'Von einer harten Regel aussortiert, jede mit einem Zitat aus der Stelle.',
@@ -1098,7 +1690,7 @@ export const de: Catalog = {
         warn: 'Mit einem Problem beendet',
         ok: 'Erfolgreich',
       },
-      returned: (submitted, taken) => `${submitted} von ${taken} zurückgegeben`,
+      returned: (submitted, taken) => `${num(submitted)} von ${num(taken)} zurückgegeben`,
       step: 'Schritt',
       duration: 'Dauer',
       taken: 'Genommen',
@@ -1149,16 +1741,16 @@ export const de: Catalog = {
       closed_in_preparation: (company, role) =>
         `${company ?? 'Der Arbeitgeber'} hat ${role ?? 'eine Stelle'} entfernt, die Sie vorbereiten.`,
       agent_queue: (n) =>
-        `${n} ${n === 1 ? 'Stelle wartet' : 'Stellen warten'} auf den Agenten. Führen Sie /jobs evaluate in Claude Code aus.`,
+        `${num(n)} ${n === 1 ? 'Stelle wartet' : 'Stellen warten'} auf den Agenten. Führen Sie /jobs evaluate in Claude Code aus.`,
       duplicates_waiting: (n) =>
-        `${n} ${n === 1 ? 'mögliches Duplikat wartet' : 'mögliche Duplikate warten'} darauf, dass Sie zusammenführen oder trennen.`,
+        `${num(n)} ${n === 1 ? 'mögliches Duplikat wartet' : 'mögliche Duplikate warten'} darauf, dass Sie zusammenführen oder trennen.`,
       proposals_waiting: (n) =>
-        `${n} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zur Änderung der Kriterien und Titelregeln.`,
-      unrecognisedPlaces: (n) => `${n} ${n === 1 ? 'unerkannter Ort' : 'unerkannte Orte'}`,
+        `${num(n)} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zur Änderung der Kriterien und Titelregeln.`,
+      unrecognisedPlaces: (n) => `${num(n)} ${n === 1 ? 'unerkannter Ort' : 'unerkannte Orte'}`,
       duplicatePlaces: (n) =>
-        `${n} ${n === 1 ? 'möglicher doppelter Ort' : 'mögliche doppelte Orte'}`,
+        `${num(n)} ${n === 1 ? 'möglicher doppelter Ort' : 'mögliche doppelte Orte'}`,
       source_blocked: (name, at, inARow) =>
-        `${name} hat die Anfragen${at ? ` um ${at}` : ''} abgelehnt${inARow ? `, ${inARow}-mal in Folge` : ''}.`,
+        `${name} hat die Anfragen${at ? ` um ${at}` : ''} abgelehnt${inARow ? `, ${num(inARow)}-mal in Folge` : ''}.`,
       coolingUntil: (until) => `Pause bis ${until}.`,
       collectFailed: (name, error) =>
         `Der Lauf von ${name} ist fehlgeschlagen${error ? `: ${error}` : '.'}`,
@@ -1187,15 +1779,15 @@ export const de: Catalog = {
     noAnswer: 'Keine Antwort',
     today: 'heute',
     yesterday: 'gestern',
-    daysAgo: (n) => `vor ${n} Tagen`,
+    daysAgo: (n) => `vor ${num(n)} Tagen`,
     sent: 'Gesendet',
-    quietDays: (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'} still`,
+    quietDays: (n) => `${num(n)} ${n === 1 ? 'Tag' : 'Tage'} still`,
     metrics: {
       sent: 'Gesendet',
       thisMonth: (n) => `${n} diesen Monat`,
       waiting: 'Warten auf Antwort',
       interviews: 'Gespräche',
-      andOffers: (n) => `und ${n} ${n === 1 ? 'Angebot' : 'Angebote'}`,
+      andOffers: (n) => `und ${num(n)} ${n === 1 ? 'Angebot' : 'Angebote'}`,
       noOffer: 'noch kein Angebot',
       closed: 'Abgeschlossen',
       rejected: (n) => `${n} Absagen`,
@@ -1244,7 +1836,7 @@ export const de: Catalog = {
       inCompanies: (company) => `${company} in Firmen`,
       quiet: 'Still',
       final: 'Endgültig',
-      days: (n) => `${n} ${n === 1 ? 'Tag' : 'Tagen'}`,
+      days: (n) => `${num(n)} ${n === 1 ? 'Tag' : 'Tagen'}`,
       noAnswerFor: (days) => `Seit ${days} keine Antwort.`,
       timeForFollowUp: 'Zeit zum Nachfassen: Senden Sie es selbst und tragen Sie es dann hier ein.',
       noteFollowUp: 'Nachfassen eintragen',
@@ -1330,10 +1922,10 @@ export const de: Catalog = {
       noteAndFiles: 'Notiz und Dateien',
       noteAndFilesHint: 'vollständige Pfade auf diesem Computer; optional',
       note: 'Notiz',
-      kindOf: (n) => `Art der Datei ${n}`,
-      pathOf: (n) => `Pfad der Datei ${n}`,
+      kindOf: (n) => `Art der Datei ${num(n)}`,
+      pathOf: (n) => `Pfad der Datei ${num(n)}`,
       fullPath: 'Vollständiger Pfad',
-      removeFile: (n) => `Datei ${n} entfernen`,
+      removeFile: (n) => `Datei ${num(n)} entfernen`,
       remove: 'Entfernen',
       addFile: '+ Datei hinzufügen',
       cancel: 'Abbrechen',

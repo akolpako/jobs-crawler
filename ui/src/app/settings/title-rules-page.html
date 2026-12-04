@@ -1,28 +1,27 @@
 @if (notConfigured()) {
-  <p class="notice-error" role="alert">
-    Settings are not configured yet. Start the server with a preset (<code>JOBS_PRESET</code>) to
-    load them.
-  </p>
+  <p class="notice-error" role="alert">{{ t().settings.notConfigured }}</p>
 } @else if (loadError(); as message) {
   <p class="notice-error" role="alert">{{ message }}</p>
 } @else if (settings.hasValue()) {
   <form class="max-w-4xl" (submit)="save($event)">
     <div class="screen-head">
       <div>
-        <h2>Title filter</h2>
-        <p>Applied by the collector before any text is downloaded.</p>
+        <h2>{{ w().title }}</h2>
+        <p>{{ w().lead }}</p>
       </div>
     </div>
     <p class="note">
-      A title passes when it has a word from <em>Pass</em> and none from <em>Fail</em>; a word from
-      <em>Overrides</em> lifts the fail. Case is ignored. One word or phrase per line.
+      {{ w().ruleStart }} <em>{{ w().pass }}</em> {{ w().ruleNone }} <em>{{ w().fail }}</em>{{
+        w().ruleWord
+      }}
+      <em>{{ w().overrides }}</em> {{ w().ruleEnd }}
     </p>
 
     <div class="mt-4 grid gap-6 md:grid-cols-3">
       <label class="flex flex-col gap-1">
-        <span class="field-label">Pass</span>
+        <span class="field-label">{{ w().pass }}</span>
         <span id="pass-hint" class="text-xs text-muted"
-          >Found inside a word: <code>entwickler</code> matches Softwareentwickler.</span
+          >{{ w().passHint }} <code>entwickler</code> {{ w().passHintExample }}</span
         >
         <textarea
           class="field h-80 font-mono"
@@ -33,10 +32,10 @@
         ></textarea>
       </label>
       <label class="flex flex-col gap-1">
-        <span class="field-label">Fail</span>
+        <span class="field-label">{{ w().fail }}</span>
         <span id="fail-hint" class="text-xs text-muted"
-          >Whole word: <code>intern</code> leaves International. A trailing <code>*</code> matches a
-          word start: <code>praktik*</code>.</span
+          >{{ w().wholeWord }} <code>intern</code> {{ w().failHintExample }} <code>*</code>
+          {{ w().failHintStar }} <code>praktik*</code>.</span
         >
         <textarea
           class="field h-80 font-mono"
@@ -47,10 +46,9 @@
         ></textarea>
       </label>
       <label class="flex flex-col gap-1">
-        <span class="field-label">Overrides</span>
+        <span class="field-label">{{ w().overrides }}</span>
         <span id="overrides-hint" class="text-xs text-muted"
-          >Whole word: <code>java</code> saves Senior Java DevOps Engineer, not JavaScript
-          Developer.</span
+          >{{ w().wholeWord }} <code>java</code> {{ w().overridesHintExample }}</span
         >
         <textarea
           class="field h-80 font-mono"
@@ -68,7 +66,7 @@
         class="btn primary"
         [disabled]="!rulesForm().dirty() || rulesForm().submitting()"
       >
-        Save
+        {{ w().save }}
       </button>
     </div>
     <div aria-live="polite">
@@ -92,5 +90,5 @@
     </div>
   }
 } @else if (settings.isLoading()) {
-  <p class="text-sm text-muted" role="status">Loading…</p>
+  <p class="text-sm text-muted" role="status">{{ t().common.loading }}</p>
 }

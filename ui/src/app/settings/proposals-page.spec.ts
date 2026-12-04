@@ -7,6 +7,7 @@ import { PIPELINE } from '../pipeline/test-data';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { HEAVIER_COMMUTE, STRICTER_LANGUAGE, WAITING } from './proposal-testing';
 import { ProposalsPage } from './proposals-page';
+import { I18n } from '../i18n/i18n';
 
 const CRITERIA = { version: 7 } as CriteriaVersion;
 const LANGUAGE: RuleProposal = {
@@ -46,7 +47,10 @@ describe('ProposalsPage', () => {
     await fixture.whenStable();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
+    http.verify();
+  });
 
   async function turn(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve));
@@ -111,6 +115,28 @@ describe('ProposalsPage', () => {
     ]);
     expect(words(card('Change the hard rule Language').querySelector('.foot .what'))).toBe(
       'Accepting saves criteria version 8: 86 evaluated vacancies go back to the checks and are evaluated again by the next /jobs evaluate.',
+    );
+  });
+
+  it('reads in Russian when the interface is Russian', async () => {
+    await open();
+
+    await TestBed.inject(I18n).use('ru');
+    await fixture.whenStable();
+
+    expect([...element.querySelectorAll('.seg button')].map(words)).toEqual([
+      'Ждут 2',
+      'Приняты 0',
+      'Отклонены 1',
+      'Устарели 0',
+      'Все 3',
+    ]);
+    expect(titles()).toEqual([
+      'Изменить жёсткое правило Language',
+      'Убрать «fullstack» из списка: слова пропуска',
+    ]);
+    expect(words(card('Изменить жёсткое правило Language').querySelector('.foot .what'))).toBe(
+      'Принятие сохраняет версию критериев 8: оценённые вакансии вернутся к проверкам и будут оценены заново следующим /jobs evaluate, их: 86.',
     );
   });
 

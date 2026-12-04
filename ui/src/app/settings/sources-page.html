@@ -4,12 +4,8 @@
   <div class="page">
     <div class="screen-head">
       <div>
-        <h2>Sources</h2>
-        <p>
-          Which sites the collector reads and what it searches: each keyword in each location. Every
-          site is an adapter in the server; a new one shows up here switched off. Each source saves
-          on its own
-        </p>
+        <h2>{{ w().title }}</h2>
+        <p>{{ w().lead }}</p>
       </div>
     </div>
 
@@ -32,7 +28,7 @@
           <div class="lists">
             <div class="list">
               <h4>
-                <span>Keywords</span>
+                <span>{{ w().keywords }}</span>
                 <span class="grow"></span>
                 @if (adapter) {
                   <button
@@ -40,17 +36,17 @@
                     class="add"
                     data-edit-handoff
                     [attr.data-add]="draft.id + ':keywords'"
-                    [attr.aria-label]="'Add keywords to ' + name(draft)"
+                    [attr.aria-label]="w().addKeywordsTo(name(draft))"
                     (click)="add(draft.id)"
                   >
-                    + Add keywords
+                    + {{ w().addKeywords }}
                   </button>
                 }
               </h4>
               <div class="items">
                 @for (item of draft.keywords; track item.id) {
                   <app-edit-line
-                    [name]="'Keywords ' + (item.value || 'new')"
+                    [name]="w().keywordsLine(item.value)"
                     [state]="wordState(item)"
                     [editing]="isEditingWord(draft.id, item)"
                     [readonly]="!adapter"
@@ -64,7 +60,7 @@
                     <span line class="word">{{ item.value }}</span>
                     @if (isEditingWord(draft.id, item)) {
                       <label fields class="fg"
-                        ><span>Keywords</span
+                        ><span>{{ w().keywords }}</span
                         ><input
                           class="f"
                           spellcheck="false"
@@ -74,13 +70,13 @@
                     }
                   </app-edit-line>
                 } @empty {
-                  <p class="empty-list">No keywords: a run searches nothing</p>
+                  <p class="empty-list">{{ w().noKeywords }}</p>
                 }
               </div>
             </div>
             <div class="list">
               <h4>
-                <span>Locations</span>
+                <span>{{ w().locations }}</span>
                 <span class="grow"></span>
                 @if (adapter) {
                   <button
@@ -88,10 +84,10 @@
                     class="add"
                     data-edit-handoff
                     [attr.data-add]="draft.id + ':locations'"
-                    [attr.aria-label]="'Add a location to ' + name(draft)"
+                    [attr.aria-label]="w().addLocationTo(name(draft))"
                     (click)="pickLocation(draft.id, null)"
                   >
-                    + Add a location
+                    + {{ w().addLocation }}
                   </button>
                 }
               </h4>
@@ -99,7 +95,7 @@
                 @for (item of draft.locations; track item.id) {
                   @let line = locationLine(item);
                   <app-edit-line
-                    [name]="'Location ' + line.name"
+                    [name]="w().locationLine(line.name)"
                     [state]="locationState(item)"
                     [readonly]="!adapter"
                     [tools]="adapter ? line.tools : null"
@@ -110,12 +106,12 @@
                     <span line class="word"
                       ><span [attr.title]="line.hint">{{ line.name }}</span>
                       @if (!line.linked) {
-                        &ngsp;<span class="nolink">not linked</span>
+                        &ngsp;<span class="nolink">{{ w().notLinked }}</span>
                       }
                     </span>
                   </app-edit-line>
                 } @empty {
-                  <p class="empty-list">No locations: each keyword is searched without one</p>
+                  <p class="empty-list">{{ w().noLocations }}</p>
                 }
               </div>
             </div>
@@ -127,13 +123,13 @@
             (toggle)="limitsToggled(draft.id, $event)"
           >
             <summary>
-              <span class="lab">Limits</span>&ngsp;
+              <span class="lab">{{ w().limits }}</span>&ngsp;
               @for (limit of limits; track limit.key) {
                 @let changed = limitState(draft, limit.key) === 'changed';
                 <span [class.ch]="changed"
-                  >{{ limit.show(draft.limits[limit.key]) }} {{ limit.short }}
+                  >{{ show(limit.key, draft.limits[limit.key]) }} {{ w().limit[limit.key].short }}
                   @if (changed) {
-                    <span class="sr-only">(changed)</span>
+                    <span class="sr-only">{{ w().changed }}</span>
                   }
                 </span>
               }
@@ -144,23 +140,23 @@
             <div class="items">
               @for (limit of limits; track limit.key) {
                 <app-edit-line
-                  [name]="limit.label"
+                  [name]="w().limit[limit.key].label"
                   [state]="limitState(draft, limit.key)"
                   [editing]="isEditingLimit(draft.id, limit.key)"
                   [readonly]="!adapter"
                   [removable]="false"
-                  hint="cancels; leaving keeps the change in the draft"
+                  [hint]="w().esc"
                   (edit)="openLimit(draft.id, limit.key)"
                   (closed)="close($event)"
                   (cancelled)="cancel()"
                 >
                   <span line class="limit"
-                    ><span>{{ limit.label }}</span
-                    >&ngsp;<b>{{ limit.show(draft.limits[limit.key]) }}</b></span
+                    ><span>{{ w().limit[limit.key].label }}</span
+                    >&ngsp;<b>{{ show(limit.key, draft.limits[limit.key]) }}</b></span
                   >
                   @if (isEditingLimit(draft.id, limit.key)) {
                     <label fields class="fg"
-                      ><span>{{ limit.label }}{{ limit.unit ? ', ' + limit.unit : '' }}</span
+                      ><span>{{ w().limit[limit.key].field }}</span
                       ><input
                         class="f num"
                         type="number"
@@ -177,30 +173,30 @@
             @if (adapter) {
               @let reach = reachLine(draft);
               <span class="reach"
-                >{{ reach.words }}, up to <b>{{ reach.pages }}</b>
-                {{ reach.pages === 1 ? 'page' : 'pages' }}</span
+                >{{ reach.words }}{{ w().upTo }} <b>{{ formats().number(reach.pages) }}</b>
+                {{ w().pages(reach.pages) }}</span
               >
               <span class="today"
-                >Requests today
+                >{{ w().requestsToday }}
                 <app-usage
                   [used]="draft.saved.requestsToday"
                   [limit]="draft.saved.limits.requestsPerDay"
               /></span>
               <span
-                >Next run allowed: <b>{{ nextRun(draft) }}</b>
+                >{{ w().nextRun }} <b>{{ nextRun(draft) }}</b>
                 @if (blocked(draft); as blocked) {
                   <span class="blocked">({{ blocked }})</span>
                 }
               </span>
               @if (limitsReset(draft); as resetAt) {
-                <span class="reset-at">Limits reset {{ resetAt }}</span>
+                <span class="reset-at">{{ w().limitsReset(resetAt) }}</span>
               }
               <button
                 type="button"
                 class="btn small reset"
-                title="Reset limits"
+                [title]="w().resetLimits"
                 [attr.data-reset]="draft.id"
-                [attr.aria-label]="'Reset limits of ' + name(draft)"
+                [attr.aria-label]="w().resetLimitsOf(name(draft))"
                 [disabled]="resetting() === draft.id || saving() === draft.id"
                 (click)="resetLimits(draft.id)"
               >
@@ -209,15 +205,12 @@
                 </svg>
               </button>
             } @else {
-              <span
-                >No adapter for this source in this server: the collector skips it and writes no
-                runs. Add an adapter or remove the source from the preset.</span
-              >
+              <span>{{ w().noAdapter }}</span>
             }
           </p>
         </app-source-card>
       } @empty {
-        <p class="note">No sources. The server adds one for each adapter when it starts.</p>
+        <p class="note">{{ w().noSources }}</p>
       }
     </div>
   </div>
@@ -240,5 +233,5 @@
     />
   }
 } @else {
-  <p class="note" role="status">Loading…</p>
+  <p class="note" role="status">{{ t().common.loading }}</p>
 }

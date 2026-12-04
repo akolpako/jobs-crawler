@@ -5,6 +5,7 @@ import {
   SourceLocation,
   SourceLocationEdit,
 } from '../api/source';
+import type { Catalog } from '../i18n/en';
 import { Changes, ItemState, newId, totalOf } from './criteria-draft';
 
 /** A keyword as the page edits it; `orig` is the saved word, `null` for a new one. */
@@ -42,57 +43,31 @@ export interface SourceDraft {
 }
 
 /** The limits in the order they are shown, with their names and how a value reads. */
-export const LIMITS: readonly {
-  readonly key: LimitKey;
-  readonly label: string;
-  /** The unit typed into the field, said after the label. */
-  readonly unit: string;
-  readonly min: number;
-  readonly show: (value: number) => string;
-  /** Said after the value in the one line of the limits: `3 pages a search`. */
-  readonly short: string;
-}[] = [
-  {
-    key: 'pagesPerQuery',
-    label: 'Pages per search',
-    unit: '',
-    min: 1,
-    show: String,
-    short: 'pages a search',
-  },
-  {
-    key: 'textsPerRun',
-    label: 'Texts per run',
-    unit: '',
-    min: 1,
-    show: String,
-    short: 'texts a run',
-  },
-  {
-    key: 'pauseMs',
-    label: 'Pause between requests',
-    unit: 'ms',
-    min: 0,
-    show: (ms) => `${ms / 1000} s`,
-    short: 'pause',
-  },
-  {
-    key: 'minIntervalMinutes',
-    label: 'Minimum time between runs',
-    unit: 'minutes',
-    min: 0,
-    show: (min) => (min === 0 ? 'off' : min % 60 === 0 ? `${min / 60} h` : `${min} min`),
-    short: 'between runs',
-  },
-  {
-    key: 'requestsPerDay',
-    label: 'Requests a day',
-    unit: '',
-    min: 1,
-    show: String,
-    short: 'requests a day',
-  },
+/** The texts of the Sources page in the language of the interface. */
+export type SourceWords = Catalog['settings']['sources'];
+
+export const LIMITS: readonly { readonly key: LimitKey; readonly min: number }[] = [
+  { key: 'pagesPerQuery', min: 1 },
+  { key: 'textsPerRun', min: 1 },
+  { key: 'pauseMs', min: 0 },
+  { key: 'minIntervalMinutes', min: 0 },
+  { key: 'requestsPerDay', min: 1 },
 ];
+
+/** A limit's value as people say it: `2 s`, `6 h`, `45 min`, `off`. */
+export function showLimit(w: SourceWords, key: LimitKey, value: number): string {
+  switch (key) {
+    case 'pauseMs':
+      return w.seconds(value / 1000);
+    case 'minIntervalMinutes':
+      if (value === 0) return w.off;
+      return value % 60 === 0 ? w.hours(value / 60) : w.minutes(value);
+    case 'pagesPerQuery':
+    case 'textsPerRun':
+    case 'requestsPerDay':
+      return String(value);
+  }
+}
 
 function words(values: readonly string[]): WordItem[] {
   return values.map((value) => ({ id: newId(), value, orig: value, removed: false }));
@@ -193,12 +168,8 @@ export function reachOf(draft: SourceDraft): {
 }
 
 /** "8 searches a run (4 keywords × 2 locations), up to 32 pages" without the pages, which the page bolds. */
-export function reachWords(reach: ReturnType<typeof reachOf>): string {
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const where = reach.locations
-    ? ` × ${count(reach.locations, 'location', 'locations')}`
-    : ', no location';
-  return `${count(reach.searches, 'search', 'searches')} a run (${count(reach.keywords, 'keyword', 'keywords')}${where})`;
+export function reachWords(w: SourceWords, reach: ReturnType<typeof reachOf>): string {
+  return w.reach(reach.searches, reach.keywords, reach.locations);
 }
 
 export function toEdit(draft: SourceDraft): SourceEdit {

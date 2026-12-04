@@ -1,5 +1,7 @@
 import { PIPELINE } from './test-data';
 import { stageViews } from './stage-views';
+import { ru } from '../i18n/ru';
+import { de } from '../i18n/de';
 
 describe('stageViews', () => {
   const views = stageViews(PIPELINE, () => '16 Nov 2026, 06:00');
@@ -39,6 +41,18 @@ describe('stageViews', () => {
 
   it('spells out the groups of Review from the data', () => {
     expect(views[2].facts[0]).toEqual({ count: 6, text: 'new: A 2, B 3, C 1' });
+  });
+
+  it('names the groups of Review in the language of the interface', () => {
+    const pipeline = {
+      ...PIPELINE,
+      review: { ...PIPELINE.review, byGroup: { green: 12000, yellow: 2 } },
+    };
+    const fresh = (words: typeof ru.pipeline) =>
+      stageViews(pipeline, () => '', words)[2].facts[0].text;
+
+    expect(fresh(ru.pipeline)).toBe('новые: зелёные 12\u00a0000, жёлтые 2');
+    expect(fresh(de.pipeline)).toBe('neu: grün 12.000, gelb 2');
   });
 
   it('counts postings merged with an earlier one among those dropped at Collect', () => {

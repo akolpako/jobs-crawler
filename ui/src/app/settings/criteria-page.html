@@ -4,13 +4,12 @@
   <div class="crit">
     <div class="screen-head">
       <div>
-        <h2>Criteria</h2>
+        <h2>{{ w().title }}</h2>
         <p>
           @if (active(); as version) {
-            Version {{ version.version }}, saved {{ savedAt() }}. Click a line to change it; a save
-            makes a new version.
+            {{ w().lead(version.version, savedAt()) }}
           } @else {
-            No criteria yet. Add rules; a save makes the first version.
+            {{ w().leadEmpty }}
           }
         </p>
       </div>
@@ -19,17 +18,18 @@
     <app-criteria-part
       #hardPart
       class="part hard"
-      title="Hard rules"
-      hint='the agent rejects on "Rejects when" and marks on "Marks when", one or both; a mark is a note for you and does not change the score'
-      addLabel="Add a rule"
+      [title]="w().hardRules"
+      [hint]="w().hardHint"
+      [addLabel]="w().addRule"
       (added)="add('hardRules')"
     >
       <div head-extra class="colhead" aria-hidden="true">
-        <span>Rule</span><span class="rej">Rejects when</span><span>Marks when</span>
+        <span>{{ w().rule }}</span><span class="rej">{{ w().rejectsWhen }}</span
+        ><span>{{ w().marksWhen }}</span>
       </div>
       @for (item of draft().hardRules; track item.id) {
         <app-edit-line
-          [name]="item.value.label || 'new rule'"
+          [name]="item.value.label || w().newRuleName"
           [state]="stateOf('hardRules', item)"
           [editing]="isEditing('hardRules', item)"
           [reserveTag]="true"
@@ -41,63 +41,66 @@
         >
           <span line class="read hard">
             <span class="name"
-              ><b>{{ item.value.label || 'New rule' }}</b
+              ><b>{{ item.value.label || w().newRule }}</b
               >&ngsp;<span class="k">{{
                 item.value.key || keyPreview(item.value.label) || '…'
               }}</span></span
             >&ngsp;<span class="rej" [class.empty]="!item.value.fail"
-              ><span class="inl">Rejects when </span>{{ item.value.fail || '—' }}</span
+              ><span class="inl">{{ w().rejectsWhen }} </span>{{ item.value.fail || '—' }}</span
             >&ngsp;<span class="mrk" [class.empty]="!item.value.unclear"
-              ><span class="inl">Marks when </span>{{ item.value.unclear || '—' }}</span
+              ><span class="inl">{{ w().marksWhen }} </span>{{ item.value.unclear || '—' }}</span
             >
             @if (item.value.pass) {
-              &ngsp;<span class="passes"><span class="pl">Passes</span> {{ item.value.pass }}</span>
+              &ngsp;<span class="passes"
+                ><span class="pl">{{ w().passes }}</span> {{ item.value.pass }}</span
+              >
             }
           </span>
           @if (isEditing('hardRules', item)) {
             <div fields class="fields">
               <div class="frow name-row">
                 <label class="fg"
-                  ><span>Name</span
+                  ><span>{{ w().name }}</span
                   ><input class="f" [value]="beforeRule().label" (input)="set('label', $event)"
                 /></label>
                 <p class="keynote">
                   @if (item.value.key) {
-                    Key <code>{{ item.value.key }}</code>, fixed: evaluated vacancies refer to it
+                    {{ w().key }} <code>{{ item.value.key }}</code>{{ w().keyFixed }}
                   } @else {
-                    Key <code>{{ keyPreview(item.value.label) || '…' }}</code>, made from the name
-                    at the first save
+                    {{ w().key }} <code>{{ keyPreview(item.value.label) || '…' }}</code>{{
+                      w().keyMade
+                    }}
                   }
                 </p>
               </div>
               <div class="frow">
                 <label class="fg"
-                  ><span>Rejects when</span
+                  ><span>{{ w().rejectsWhen }}</span
                   ><textarea
                     class="f"
                     rows="2"
-                    placeholder="Empty: this rule never rejects"
+                    [placeholder]="w().neverRejects"
                     [value]="beforeRule().fail"
                     (input)="set('fail', $event)"
                   ></textarea>
                 </label>
                 <label class="fg"
-                  ><span>Marks when</span
+                  ><span>{{ w().marksWhen }}</span
                   ><textarea
                     class="f"
                     rows="2"
-                    placeholder="Empty: this rule never marks"
+                    [placeholder]="w().neverMarks"
                     [value]="beforeRule().unclear"
                     (input)="set('unclear', $event)"
                   ></textarea>
                 </label>
               </div>
               <label class="fg"
-                ><span>Passes, optional</span
+                ><span>{{ w().passesOptional }}</span
                 ><textarea
                   class="f"
                   rows="1"
-                  placeholder="What passes, to help the agent"
+                  [placeholder]="w().passesPlaceholder"
                   [value]="beforeRule().pass"
                   (input)="set('pass', $event)"
                 ></textarea>
@@ -106,30 +109,32 @@
           }
         </app-edit-line>
       }
-      <app-edit-line name="Other, built in" [readonly]="true" fixedTag="built in">
+      <app-edit-line [name]="w().otherName" [readonly]="true" [fixedTag]="w().builtIn">
         <span line class="read hard">
-          <span class="name"><b>Other</b>&ngsp;<span class="k">other</span></span
-          >&ngsp;<span class="rej empty"><span class="inl">Rejects when </span>—</span>&ngsp;<span
-            class="mrk"
-            ><span class="inl">Marks when </span>Nothing above fits but something is unclear: the
-            agent writes its own mark, up to {{ otherMax }} characters</span
+          <span class="name"
+            ><b>{{ w().other }}</b
+            >&ngsp;<span class="k">other</span></span
+          >&ngsp;<span class="rej empty"
+            ><span class="inl">{{ w().rejectsWhen }} </span>—</span
+          >&ngsp;<span class="mrk"
+            ><span class="inl">{{ w().marksWhen }} </span>{{ w().otherMarks(otherMax) }}</span
           >
         </span>
       </app-edit-line>
     </app-criteria-part>
 
     <div class="pm">
-      @for (side of sides; track side.list) {
+      @for (side of sides(); track side.list) {
         <app-criteria-part
           [title]="side.title"
-          hint="strongest first"
+          [hint]="w().strongestFirst"
           [addLabel]="side.add"
           (added)="add(side.list)"
           #weightedPart
         >
           @for (item of ordered()[side.list]; track item.id) {
             <app-edit-line
-              [name]="weightedName(item.value) || 'new ' + side.one"
+              [name]="weightedName(item.value) || side.one"
               [state]="stateOf(side.list, item)"
               [editing]="isEditing(side.list, item)"
               (edit)="open(side.list, item)"
@@ -148,14 +153,15 @@
                   class="w"
                   [class.p]="item.value.weight > 0"
                   [class.m]="item.value.weight < 0"
-                  ><span class="sr-only">weight </span>{{ signed(item.value.weight) }}</span
+                  ><span class="sr-only">{{ w().weightSr }} </span
+                  >{{ signed(item.value.weight) }}</span
                 >
               </span>
               @if (isEditing(side.list, item)) {
                 <div fields class="fields">
                   <div class="frow weight-row">
                     <label class="fg"
-                      ><span>Weight</span
+                      ><span>{{ w().weight }}</span
                       ><input
                         class="f"
                         type="number"
@@ -165,16 +171,16 @@
                         (input)="set('weight', $event)"
                     /></label>
                     <label class="fg"
-                      ><span>Short label</span
+                      ><span>{{ w().shortLabel }}</span
                       ><input
                         class="f"
-                        placeholder="Shown on chips and as a reason"
+                        [placeholder]="w().shortLabelPlaceholder"
                         [value]="beforeWeighted().label"
                         (input)="set('label', $event)"
                     /></label>
                   </div>
                   <label class="fg"
-                    ><span>Text</span
+                    ><span>{{ w().text }}</span
                     ><textarea
                       class="f"
                       rows="2"
@@ -186,20 +192,20 @@
               }
             </app-edit-line>
           } @empty {
-            <p class="empty-list">No {{ side.title.toLowerCase() }} yet.</p>
+            <p class="empty-list">{{ side.empty }}</p>
           }
         </app-criteria-part>
       }
     </div>
     <p class="scale-out">{{ scale() }}</p>
 
-    <app-criteria-part class="part" title="Notes for the agent" hint="sent with every batch">
+    <app-criteria-part class="part" [title]="w().notes" [hint]="w().notesHint">
       <app-edit-line
-        name="notes for the agent"
+        [name]="w().notesName"
         [state]="draft().notes === draft().savedNotes ? '' : 'changed'"
         [editing]="editing()?.list === 'notes'"
         [removable]="false"
-        hint="cancels; leaving keeps the change in the draft"
+        [hint]="w().notesEsc"
         (edit)="openNotes()"
         (closed)="close($event)"
         (cancelled)="cancel()"
@@ -208,12 +214,12 @@
           @if (draft().notes) {
             {{ draft().notes }}
           } @else {
-            <span class="muted">No notes. Click to add.</span>
+            <span class="muted">{{ w().noNotes }}</span>
           }
         </span>
         @if (editing()?.list === 'notes') {
           <label fields class="fg"
-            ><span>Notes for the agent</span
+            ><span>{{ w().notes }}</span
             ><textarea
               class="f"
               rows="4"
@@ -228,19 +234,19 @@
     @if (versionRows().length > 0) {
       <details class="versions">
         <summary>
-          Versions<small>{{ versionRows().length }}, newest first</small>
+          {{ w().versions }}<small>{{ w().newestFirst(versionRows().length) }}</small>
         </summary>
         <app-data-table
-          caption="Versions of the criteria"
-          [columns]="versionColumns"
+          [caption]="w().versionsCaption"
+          [columns]="versionColumns()"
           [rows]="versionRows()"
         >
           <ng-template appCell="action" let-row>
             @if (row.current) {
-              <span class="muted">active</span>
+              <span class="muted">{{ w().activeVersion }}</span>
             } @else {
               <button type="button" class="btn small" (click)="useVersion(row.version)">
-                Edit from it
+                {{ w().editFrom }}
               </button>
             }
           </ng-template>
@@ -256,39 +262,40 @@
 
     <app-save-bar
       class="savebar"
-      label="Unsaved changes of the criteria"
+      [label]="w().unsaved"
       [changes]="changes()"
-      [context]="base() ? 'from version ' + base() : ''"
-      [saveLabel]="'Save as version ' + nextVersion()"
+      [context]="base() ? w().fromVersion(base() ?? 0) : ''"
+      [saveLabel]="w().saveAs(nextVersion())"
       [busy]="saving()"
       [holdSave]="confirming() !== null"
       (save)="prepareSave()"
       (discard)="discard()"
     >
       @if (confirming(); as count) {
-        <div class="confirm" role="group" aria-label="Save the criteria">
-          <p>
-            {{ count }} evaluated {{ count === 1 ? 'vacancy' : 'vacancies' }} of an older version
-            would go back to the filters. Evaluate them again by the new criteria?
-          </p>
+        <div class="confirm" role="group" [attr.aria-label]="w().saveGroup">
+          <p>{{ w().wouldGoBack(count) }}</p>
           <div class="actions">
             <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">
-              Save and evaluate again
+              {{ w().saveAgain }}
             </button>
             <button type="button" class="btn" [disabled]="saving()" (click)="save(false)">
-              Save, a change of wording only
+              {{ w().saveWording }}
             </button>
-            <button type="button" class="btn" (click)="confirming.set(null)">Cancel</button>
+            <button type="button" class="btn" (click)="confirming.set(null)">
+              {{ w().cancel }}
+            </button>
           </div>
         </div>
       } @else if (confirming() === 0) {
-        <div class="confirm" role="group" aria-label="Save the criteria">
-          <p>No evaluated vacancy would go back to the filters.</p>
+        <div class="confirm" role="group" [attr.aria-label]="w().saveGroup">
+          <p>{{ w().noneGoBack }}</p>
           <div class="actions">
             <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">
-              Save
+              {{ w().save }}
             </button>
-            <button type="button" class="btn" (click)="confirming.set(null)">Cancel</button>
+            <button type="button" class="btn" (click)="confirming.set(null)">
+              {{ w().cancel }}
+            </button>
           </div>
         </div>
       }
@@ -296,5 +303,5 @@
     <div class="spacer-bottom"></div>
   </div>
 } @else {
-  <p class="note" role="status">Loading…</p>
+  <p class="note" role="status">{{ t().common.loading }}</p>
 }

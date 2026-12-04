@@ -17,10 +17,13 @@ const allow = JSON.parse(readFileSync(join(ui, 'scripts', 'i18n-allow.json'), 'u
 const TEXT_ATTRIBUTES = new Set(['aria-label', 'title', 'placeholder', 'alt']);
 const LETTER = /\p{L}/u;
 
+/** Longest first, so a short word (`o`) does not eat into a longer one (`other`). */
+const WORDS = [...allow.words].sort((a, b) => b.length - a.length);
+
 /** Whether the text has a letter once the allowed words are taken out. */
 function hasWords(text) {
   let rest = text;
-  for (const word of allow.words) rest = rest.split(word).join(' ');
+  for (const word of WORDS) rest = rest.split(word).join(' ');
   return LETTER.test(rest);
 }
 

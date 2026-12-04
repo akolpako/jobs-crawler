@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
+import { I18n } from '../i18n/i18n';
 import { problemMessage } from '../api/problem';
 import { ProposalStatus, RuleProposal } from '../api/proposal';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -12,13 +13,7 @@ import { headline, isTitleChange, onlyWeightsOrLabels, ruleKind } from './propos
 
 type Filter = ProposalStatus | 'all';
 
-const SEGMENTS: readonly (readonly [Filter, string])[] = [
-  ['pending', 'Waiting'],
-  ['accepted', 'Accepted'],
-  ['rejected', 'Rejected'],
-  ['outdated', 'Outdated'],
-  ['all', 'All'],
-];
+const SEGMENTS: readonly Filter[] = ['pending', 'accepted', 'rejected', 'outdated', 'all'];
 
 /**
  * The agent's proposals to change the criteria and the title filter, with a filter by status; Waiting is open first.
@@ -33,21 +28,17 @@ const SEGMENTS: readonly (readonly [Filter, string])[] = [
     <div class="page">
       <div class="screen-head">
         <div>
-          <h2>Proposals</h2>
-          <p>
-            Changes to the criteria and the title filter that the agent proposes from your reject
-            reasons, its Other marks and the title audit. An accepted one is saved as your own edit
-            would be.
-          </p>
+          <h2>{{ t().settings.parts.proposals }}</h2>
+          <p>{{ w().lead }}</p>
         </div>
       </div>
       @if (loadError(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       } @else if (proposals.isLoading() && all().length === 0) {
-        <p class="text-sm text-muted" role="status">Loading…</p>
+        <p class="text-sm text-muted" role="status">{{ t().common.loading }}</p>
       } @else {
         <app-toolbar
-          segmentsLabel="Status"
+          [segmentsLabel]="w().status"
           [segments]="segments()"
           [selected]="filter()"
           (selectedChange)="pick($event)"
@@ -69,13 +60,13 @@ const SEGMENTS: readonly (readonly [Filter, string])[] = [
             @if (filter() === 'pending') {
               <app-empty-state
                 kind="empty"
-                title="No proposals wait"
-                text="At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a word of the title filter comes up often enough."
-                [actionLabel]="all().length > 0 ? 'Show all' : undefined"
+                [title]="w().noneWait"
+                [text]="w().noneWaitText"
+                [actionLabel]="all().length > 0 ? w().showAll : undefined"
                 (action)="pick('all')"
               />
             } @else {
-              <app-empty-state kind="empty" title="None here" text="No proposal has this status." />
+              <app-empty-state kind="empty" [title]="w().noneHere" [text]="w().noneHereText" />
             }
           </div>
         }
@@ -96,6 +87,9 @@ export class ProposalsPage {
   private readonly api = inject(JobsApi);
   private readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
+  protected readonly t = inject(I18n).t;
+  protected readonly w = computed(() => this.t().settings.proposals.page);
+  private readonly words = computed(() => this.t().settings.proposals.words);
 
   protected readonly proposals = this.api.ruleProposals();
   private readonly criteria = this.api.criteria();
@@ -111,12 +105,12 @@ export class ProposalsPage {
   protected readonly all = computed(() => this.proposals.value());
   protected readonly loadError = computed(() => {
     const error = this.proposals.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
   protected readonly segments = computed<Segment[]>(() =>
-    SEGMENTS.map(([id, label]) => ({
+    SEGMENTS.map((id) => ({
       id,
-      label,
+      label: this.w().segments[id],
       count: id === 'all' ? this.all().length : this.all().filter((p) => p.status === id).length,
     })),
   );
@@ -150,19 +144,16 @@ export class ProposalsPage {
   /** What Accept does: the title filter is saved, a weight or a label rescores, a rule sends vacancies back. */
   protected acceptNote(proposal: RuleProposal): string {
     const change = proposal.change;
+    const w = this.w().acceptNote;
     if (isTitleChange(change)) {
       return change.op === 'remove' && change.target === 'title_pass'
-        ? `Accepting saves the title filter at once. Titles that only “${String(change.before)}” let through are dropped at the next collection; vacancies stored already stay.`
-        : 'Accepting saves the title filter at once; vacancies stored already stay as they are.';
+        ? w.titlePassRemoved(String(change.before))
+        : w.title;
     }
     const version = this.nextVersion();
-    if (onlyWeightsOrLabels(change)) {
-      return `Accepting saves ${version}. Only a weight or a label changes: scores are counted again, nothing goes back to the checks.`;
-    }
+    if (onlyWeightsOrLabels(change)) return w.weights(version);
     const count = this.reevaluated();
-    return count === null
-      ? `Accepting saves ${version}; evaluated vacancies go back to the checks.`
-      : `Accepting saves ${version}: ${count} evaluated ${count === 1 ? 'vacancy goes' : 'vacancies go'} back to the checks and ${count === 1 ? 'is' : 'are'} evaluated again by the next /jobs evaluate.`;
+    return count === null ? w.rule(version) : w.ruleCounted(version, count);
   }
 
   protected async accept(proposal: RuleProposal): Promise<void> {
@@ -172,14 +163,16 @@ export class ProposalsPage {
       try {
         count = (await this.api.reevaluation()).count;
       } catch (error) {
-        this.note(proposal.id, { kind: 'error', text: problemMessage(error) });
+        this.note(proposal.id, { kind: 'error', text: problemMessage(error, this.t().problem) });
         return;
       }
       this.reevaluated.set(count);
       const yes = await this.confirmation.ask({
-        title: `Accept: ${headline(change).replace(/^./, (first) => first.toLowerCase())}?`,
-        text: `${this.capital(this.nextVersion())} is saved with this change. ${count} evaluated ${count === 1 ? 'vacancy goes' : 'vacancies go'} back to the checks and ${count === 1 ? 'is' : 'are'} evaluated again by the next /jobs evaluate.`,
-        confirm: 'Accept and evaluate again',
+        title: this.w().question.title(
+          headline(this.words(), change).replace(/^./, (first) => first.toLowerCase()),
+        ),
+        text: this.w().question.text(this.capital(this.nextVersion()), count),
+        confirm: this.w().question.confirm,
       });
       if (!yes) return;
     }
@@ -191,7 +184,7 @@ export class ProposalsPage {
   protected async reject(proposal: RuleProposal, reason: string): Promise<void> {
     await this.answer(proposal, { decision: 'rejected', reason }, () => ({
       kind: 'ok',
-      text: 'Rejected. The agent proposes it again only when the evidence has doubled.',
+      text: this.w().rejected,
     }));
   }
 
@@ -213,13 +206,13 @@ export class ProposalsPage {
         this.rejecting.set(null);
         this.note(proposal.id, {
           kind: 'error',
-          text: 'This proposal was answered in the chat meanwhile. The page shows it as stored now.',
+          text: this.w().answeredInChat,
         });
         this.proposals.reload();
         this.pipeline.reload();
         return;
       }
-      this.note(proposal.id, { kind: 'error', text: problemMessage(error) });
+      this.note(proposal.id, { kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {
       this.busy.set(null);
     }
@@ -230,23 +223,19 @@ export class ProposalsPage {
     if (stored.status === 'outdated') {
       return {
         kind: 'error',
-        text: `Not applied: the ${ruleKind(change)} changed since the proposal. Make the change in ${isTitleChange(change) ? 'Title filter' : 'Criteria'} if you still want it.`,
+        text: this.w().outdated(ruleKind(this.words(), change), isTitleChange(change)),
       };
     }
     if (stored.alreadyInPlace) {
-      return { kind: 'ok', text: 'Accepted. The rules were like this already: nothing was saved.' };
+      return { kind: 'ok', text: this.w().alreadyInPlace };
     }
     if (isTitleChange(change)) {
       return {
         kind: 'ok',
-        text: `Accepted. Title filter saved as settings version ${stored.appliedTo}.`,
+        text: this.w().titleSaved(stored.appliedTo ?? 0),
       };
     }
-    const back =
-      count === null
-        ? ' Only a weight or a label changed: scores are counted again.'
-        : ` ${count} ${count === 1 ? 'vacancy went' : 'vacancies went'} back to the checks.`;
-    return { kind: 'ok', text: `Accepted. Criteria version ${stored.appliedTo} is saved.${back}` };
+    return { kind: 'ok', text: this.w().criteriaSaved(stored.appliedTo ?? 0, count) };
   }
 
   private note(id: string, note: ProposalNote): void {
@@ -256,8 +245,8 @@ export class ProposalsPage {
   /** "criteria version 8", or "a new version of the criteria" before the criteria are read. */
   private nextVersion(): string {
     return this.criteria.hasValue()
-      ? `criteria version ${this.criteria.value().version + 1}`
-      : 'a new version of the criteria';
+      ? this.w().criteriaVersion(this.criteria.value().version + 1)
+      : this.w().newCriteriaVersion;
   }
 
   private capital(text: string): string {

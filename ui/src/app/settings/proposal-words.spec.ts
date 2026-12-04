@@ -5,6 +5,9 @@ import {
   STRICTER_LANGUAGE,
 } from './proposal-testing';
 import { fieldsKept, headline, onlyWeightsOrLabels, ruleFields, wordDiff } from './proposal-words';
+import { CATALOGS } from '../i18n/i18n-testing';
+
+const WORDS = CATALOGS.en.settings.proposals.words;
 
 describe('headline', () => {
   it.each([
@@ -17,18 +20,20 @@ describe('headline', () => {
     [ADD_WORK_PERMIT, 'Add the hard rule Work permit'],
     [HEAVIER_COMMUTE, 'Change the minus Commute'],
   ] as const)('says what %o changes', (change, words) => {
-    expect(headline(change)).toBe(words);
+    expect(headline(WORDS, change)).toBe(words);
   });
 });
 
 describe('ruleFields', () => {
   it('gives an update only the fields that change, and counts the rest', () => {
-    expect(ruleFields(HEAVIER_COMMUTE)).toEqual([{ name: 'Weight', before: '−1', after: '−2' }]);
+    expect(ruleFields(WORDS, HEAVIER_COMMUTE)).toEqual([
+      { name: 'Weight', before: '−1', after: '−2' },
+    ]);
     expect(fieldsKept(HEAVIER_COMMUTE)).toBe(2);
   });
 
   it('gives an added rule the fields it has', () => {
-    expect(ruleFields(ADD_WORK_PERMIT)).toEqual([
+    expect(ruleFields(WORDS, ADD_WORK_PERMIT)).toEqual([
       { name: 'Name', before: '', after: 'Work permit' },
       { name: 'Marks when', before: '', after: 'A Swiss work permit is asked for' },
     ]);

@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 import { SourceBadge } from '../../api/source';
 import { Pill } from '../../shared/pill/pill';
 
@@ -30,7 +31,7 @@ export interface CardMessage {
         }
         <h3 [title]="id()">{{ name() }}</h3>
         @if (!adapter()) {
-          <app-pill text="No adapter" tone="warn" />
+          <app-pill [text]="w().noAdapter" tone="warn" />
         }
         <span class="grow"></span>
         <label class="switch">
@@ -41,7 +42,7 @@ export interface CardMessage {
             [disabled]="!adapter() || busy()"
             (change)="switched($event)"
           />
-          Collect
+          {{ w().collect }}
         </label>
       </div>
       <div class="body"><ng-content /></div>
@@ -63,7 +64,7 @@ export interface CardMessage {
               [disabled]="busy()"
               (click)="discard.emit()"
             >
-              Discard
+              {{ w().discard }}
             </button>
             <button
               type="button"
@@ -72,7 +73,7 @@ export interface CardMessage {
               [disabled]="busy()"
               (click)="save.emit()"
             >
-              Save
+              {{ w().save }}
             </button>
           </span>
         }
@@ -207,6 +208,8 @@ export interface CardMessage {
   `,
 })
 export class SourceCard {
+  private readonly t = inject(I18n).t;
+  protected readonly w = computed(() => this.t().settings.sources.card);
   readonly id = input.required<string>();
   readonly name = input.required<string>();
   /** `null` for a source without an adapter. */

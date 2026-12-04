@@ -4,8 +4,8 @@
   <div class="page">
     <div class="screen-head">
       <div>
-        <h2>Places</h2>
-        <p>The agent recognises each new spelling once. Correct it here.</p>
+        <h2>{{ w().title }}</h2>
+        <p>{{ w().lead }}</p>
       </div>
     </div>
 
@@ -13,18 +13,18 @@
       <div class="nothing">
         <app-empty-state
           kind="empty"
-          title="No places yet"
-          text="The agent recognises the places of new vacancies at the next evaluation, and they appear here. You can add one yourself."
-          actionLabel="Add a place"
+          [title]="w().emptyTitle"
+          [text]="w().emptyText"
+          [actionLabel]="w().addPlace"
           (action)="add()"
         />
       </div>
     } @else {
       @if (pairs().length > 0) {
-        <section class="sec" aria-label="Possible duplicate places">
+        <section class="sec" [attr.aria-label]="w().duplicates">
           <div class="sec-head">
-            <h3>Possible duplicate places</h3>
-            <small>{{ pairs().length }}</small>
+            <h3>{{ w().duplicates }}</h3>
+            <small>{{ formats().number(pairs().length) }}</small>
           </div>
           <div class="sec-body">
             @if (pairError(); as message) {
@@ -36,7 +36,7 @@
                   ><b>{{ pair.fresh.place.name }}</b>
                   <span class="where">{{ pair.freshWords }}</span></span
                 >
-                <span class="vs">looks like</span>
+                <span class="vs">{{ w().looksLikeShort }}</span>
                 <span
                   ><b>{{ pair.old.place.name }}</b>
                   <span class="where">{{ pair.oldWords }}</span></span
@@ -48,7 +48,7 @@
                     [disabled]="busy()"
                     (click)="mergePair(pair)"
                   >
-                    Merge into {{ pair.oldName }}
+                    {{ w().mergeInto(pair.oldName) }}
                   </button>
                   <button
                     type="button"
@@ -56,7 +56,7 @@
                     [disabled]="busy()"
                     (click)="different(pair)"
                   >
-                    Different places
+                    {{ w().different }}
                   </button>
                 </span>
               </div>
@@ -66,10 +66,10 @@
       }
 
       @if (rows().length > 0) {
-        <section class="sec" aria-label="Unrecognised places">
+        <section class="sec" [attr.aria-label]="w().unrecognised">
           <div class="sec-head">
-            <h3>Unrecognised places</h3>
-            <small>{{ notSet() }}</small>
+            <h3>{{ w().unrecognised }}</h3>
+            <small>{{ formats().number(notSet()) }}</small>
           </div>
           <div class="items">
             @for (row of rows(); track row.key) {
@@ -81,12 +81,14 @@
                   @if (row.places.length > 0) {
                     {{ row.places.join(', ') }}
                   } @else {
-                    <span class="nolink">not set</span>
+                    <span class="nolink">{{ w().notSet }}</span>
                   }
                 </span>
                 <app-icon-button
                   icon="edit"
-                  [label]="(row.places.length > 0 ? 'Change' : 'Set') + ' the place of ' + row.raw"
+                  [label]="
+                    row.places.length > 0 ? w().changePlaceOf(row.raw) : w().setPlaceOf(row.raw)
+                  "
                   (click)="mark(row)"
                 />
               </div>
@@ -95,10 +97,10 @@
         </section>
       }
 
-      <section class="sec" aria-label="All places">
+      <section class="sec" [attr.aria-label]="w().all">
         <div class="sec-head">
-          <h3>All places</h3>
-          <small>{{ total() }}</small>
+          <h3>{{ w().all }}</h3>
+          <small>{{ formats().number(total()) }}</small>
           <span class="grow"></span>
           <label class="search">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
@@ -107,13 +109,13 @@
             </svg>
             <input
               type="search"
-              placeholder="Find a place or spelling"
-              aria-label="Find a place or spelling"
+              [placeholder]="w().find"
+              [attr.aria-label]="w().find"
               [value]="search()"
               (input)="setSearch($event)"
             />
           </label>
-          <button type="button" class="add" (click)="add()">+ Add a place</button>
+          <button type="button" class="add" (click)="add()">+ {{ w().addPlace }}</button>
         </div>
         @if (message(); as text) {
           <p class="msg notice-ok" role="status">{{ text }}</p>
@@ -123,9 +125,7 @@
           [openId]="open()?.id ?? null"
           [busy]="busy()"
           [problem]="placeError()"
-          [emptyText]="
-            total() === 0 ? 'No places yet.' : 'No place or spelling “' + search().trim() + '”.'
-          "
+          [emptyText]="total() === 0 ? w().noPlaces : w().noMatch(search().trim())"
           [(renaming)]="renaming"
           (toggled)="toggle($event)"
           (renamed)="rename($event)"
@@ -139,11 +139,14 @@
     }
 
     <p class="credits">
-      Cities:
+      {{ w().cities }}
       <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a>,
-      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer"
+      <a
+        href="https://creativecommons.org/licenses/by/4.0/"
+        target="_blank"
+        rel="noopener noreferrer"
         >CC BY 4.0</a
-      >. Regions:
+      >. {{ w().regions }}
       <a href="https://cldr.unicode.org" target="_blank" rel="noopener noreferrer">Unicode CLDR</a>
     </p>
   </div>
@@ -168,5 +171,5 @@
     />
   }
 } @else {
-  <p class="note" role="status">Loading…</p>
+  <p class="note" role="status">{{ t().common.loading }}</p>
 }

@@ -2,15 +2,15 @@ import { HeldBy, Place, PlaceEntry, PlaceKind, Spelling, SpellingCount, Towns } 
 import { cityOfRegion, fold, optionsOf, PlaceOption } from '../shared/place-dialog/place-options';
 import { Question } from '../shared/confirm/question';
 import { StatusKind } from '../shared/status-icon/status-icon';
+import type { Catalog } from '../i18n/en';
+import type { Formats } from '../i18n/formats';
 
-/** "a", "a and b", "a, b and c". */
-function listed(words: readonly string[]): string {
-  return words.length < 2
-    ? words.join('')
-    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+/** The texts and formats of the language of the interface for the Places page. */
+export interface PlaceWords {
+  readonly w: Catalog['settings']['places'];
+  readonly formats: Formats;
 }
 
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 /** What each kind of place can stand in. */
 const PARENT_KINDS: Record<PlaceKind, readonly PlaceKind[]> = {
   country: [],
@@ -99,16 +99,18 @@ export interface UnrecognisedRow {
   readonly remote: boolean;
 }
 
-function who(by: string): string {
-  return by === 'user' ? 'you' : by;
-}
-
 /** A step of the path above a place: a city by its name, a region or a country by its short code. */
 function pathStep(place: Place): string {
   return place.code === null ? place.name : (place.code.split('-').pop() ?? place.code);
 }
 
-function spellingLine(spelling: Spelling, place: Place, byId: Map<string, Place>): SpellingLine {
+function spellingLine(
+  words: PlaceWords,
+  spelling: Spelling,
+  place: Place,
+  byId: Map<string, Place>,
+): SpellingLine {
+  const { w, formats } = words;
   const others = spelling.placeIds
     .filter((id) => id !== place.id)
     .map((id) => byId.get(id)?.name)
@@ -116,47 +118,47 @@ function spellingLine(spelling: Spelling, place: Place, byId: Map<string, Place>
   return {
     key: spelling.key,
     raw: spelling.raw,
-    note: others.length > 0 ? `with ${listed(others)}` : '',
-    marked: `${who(spelling.by)}, ${DAY.format(new Date(spelling.at))}`,
+    note: others.length > 0 ? w.withOthers(formats.list(others)) : '',
+    marked: w.marked(spelling.by, formats.dayMonth(spelling.at)),
   };
 }
 
 /** What holds a place, in words: "cannot be deleted: it has vacancies and is used by a location of LinkedIn". */
-export function holdsWords(held: HeldBy): string {
+export function holdsWords({ w, formats }: PlaceWords, held: HeldBy): string {
   const has = [
-    held.vacancies ? 'vacancies' : '',
-    held.spellings ? 'spellings' : '',
-    held.places ? 'places in it' : '',
+    held.vacancies ? w.holds.vacancies : '',
+    held.spellings ? w.holds.spellings : '',
+    held.places ? w.holds.places : '',
   ].filter(Boolean);
-  const used = held.sources.length > 0 ? `is used by a location of ${listed(held.sources)}` : '';
+  const used = held.sources.length > 0 ? w.holds.usedBy(formats.list(held.sources)) : '';
   if (has.length === 0) return used;
-  return `cannot be deleted: it has ${listed(has)}${used ? ` and ${used}` : ''}`;
+  return w.holds.cannotDelete(formats.list(has), used);
 }
 
 /** Where the file of a country's towns stands, in words with its action. */
-export function townsLine(towns: Towns, country: string): TownsLine {
-  const day = DAY.format(new Date(towns.at));
+export function townsLine({ w, formats }: PlaceWords, towns: Towns, country: string): TownsLine {
+  const day = formats.dayMonth(towns.at);
   switch (towns.state) {
     case 'ready': {
-      const count = (towns.count ?? 0).toLocaleString('en').replace(/,/g, ' ');
+      const count = towns.count ?? 0;
       return {
         icon: 'ok',
-        text: `${count} towns · downloaded ${day}`,
-        title: `${count} towns of ${country} are known, downloaded ${day}`,
+        text: w.towns.ready(count, day),
+        title: w.towns.readyTitle(count, country, day),
         action: 'Update',
       };
     }
     case 'loading':
       return {
         icon: 'run',
-        text: 'Downloading its towns… Until then only its larger cities are found.',
+        text: w.towns.loading,
         title: '',
         action: null,
       };
     case 'failed':
       return {
         icon: 'fail',
-        text: `Its towns were not downloaded: ${towns.reason ?? 'no reason given'}. Only its larger cities are found.`,
+        text: w.towns.failed(towns.reason ?? w.towns.noReason),
         title: '',
         action: 'Retry',
       };
@@ -167,11 +169,11 @@ export function townsLine(towns: Towns, country: string): TownsLine {
  * The lines of All places: each place once, a region with a city of its name as the city's line. A line says its
  * kind and, unless it stands right in the country, the place it stands in.
  */
-export function placeLines(entries: readonly PlaceEntry[]): PlaceLine[] {
+export function placeLines(words: PlaceWords, entries: readonly PlaceEntry[]): PlaceLine[] {
   const byId = new Map(entries.map((entry) => [entry.place.id, entry.place]));
   return entries
     .filter((entry) => !cityOfRegion(entry, entries))
-    .map((entry) => placeLine(entry, regionNamedLike(entry, entries), byId));
+    .map((entry) => placeLine(words, entry, regionNamedLike(entry, entries), byId));
 }
 
 /** The region a city is named like, which its line stands for too. */
@@ -180,10 +182,16 @@ function regionNamedLike(entry: PlaceEntry, entries: readonly PlaceEntry[]): Pla
   return parent && cityOfRegion(parent, entries) === entry ? parent.place : null;
 }
 
-function placeLine(entry: PlaceEntry, region: Place | null, byId: Map<string, Place>): PlaceLine {
+function placeLine(
+  words: PlaceWords,
+  entry: PlaceEntry,
+  region: Place | null,
+  byId: Map<string, Place>,
+): PlaceLine {
+  const { w, formats } = words;
   const { place } = entry;
   const at = up(region ?? place, byId);
-  const kind = region ? 'city and region' : place.kind;
+  const kind = region ? w.kinds.cityAndRegion : w.kinds[place.kind];
   const likeness = place.possibleDuplicateOf ? byId.get(place.possibleDuplicateOf) : undefined;
   return {
     id: place.id,
@@ -193,12 +201,12 @@ function placeLine(entry: PlaceEntry, region: Place | null, byId: Map<string, Pl
     what: at && at.kind !== 'country' ? `${kind} · ${at.name}` : kind,
     code: region ? region.code : place.code,
     countryId: countryOf(place, byId).id,
-    looksLike: likeness ? `Looks like ${nameWithParent(likeness, byId)}` : '',
+    looksLike: likeness ? w.looksLike(nameWithParent(w, likeness, byId)) : '',
     path: pathAbove(place, byId),
-    created: `created by ${place.by === 'user' ? 'you' : `the ${place.by}`} on ${DAY.format(new Date(place.createdAt))}`,
-    spellings: entry.spellings.map((spelling) => spellingLine(spelling, place, byId)),
-    holds: holdsWords(entry.heldBy),
-    towns: entry.towns ? townsLine(entry.towns, place.name) : null,
+    created: w.created(place.by, formats.dayMonth(place.createdAt)),
+    spellings: entry.spellings.map((spelling) => spellingLine(words, spelling, place, byId)),
+    holds: holdsWords(words, entry.heldBy),
+    towns: entry.towns ? townsLine(words, entry.towns, place.name) : null,
   };
 }
 
@@ -244,9 +252,9 @@ function pathAbove(place: Place, byId: Map<string, Place>): string {
   return steps.join(' · ');
 }
 
-function nameWithParent(place: Place, byId: Map<string, Place>): string {
+function nameWithParent(w: PlaceWords['w'], place: Place, byId: Map<string, Place>): string {
   const parent = up(place, byId);
-  return parent ? `${place.name} in ${parent.name}` : place.name;
+  return parent ? w.inParent(place.name, parent.name) : place.name;
 }
 
 /** The line that shows place `id`: its own, or the line of the city a region is shown with. */
@@ -256,16 +264,17 @@ export function lineOf(lines: readonly PlaceLine[], id: string | undefined): Pla
 }
 
 /** Asked before the mark of a spelling is removed. */
-export function spellingRemovalQuestion(raw: string): Question {
+export function spellingRemovalQuestion(w: PlaceWords['w'], raw: string): Question {
   return {
-    title: `Remove the spelling “${raw}”?`,
-    text: 'Its vacancies become unrecognised again and the spelling waits for the agent, who marks it at the next evaluation.',
-    confirm: 'Remove',
+    title: w.removeSpelling.title(raw),
+    text: w.removeSpelling.text,
+    confirm: w.removeSpelling.confirm,
   };
 }
 
 /** The question before a place is deleted: what goes with it and what stays. */
 export function deleteQuestion(
+  { w, formats }: PlaceWords,
   line: PlaceLine,
   entries: readonly PlaceEntry[],
 ): { title: string; text: string } {
@@ -278,21 +287,24 @@ export function deleteQuestion(
   ];
   const stays =
     place.kind === 'country'
-      ? ' The towns downloaded for it go with it.'
-      : ` ${listed(staying)} ${staying.length === 1 ? 'stays' : 'stay'}.`;
+      ? w.delete.townsGo
+      : w.delete.stay(formats.list(staying), staying.length);
   return {
-    title: `Delete ${place.name}?`,
-    text: `${place.name} has no vacancies, no spellings and no places in it.${region ? ` The city and its region (${region.code}) go together.` : ''}${stays} This cannot be taken back.`,
+    title: w.delete.title(place.name),
+    text: w.delete.text(place.name, region?.code ?? null, stays),
   };
 }
 
 /** The places marked as possibly the same as another stored place, by name. */
-export function duplicatePairs(entries: readonly PlaceEntry[]): DuplicatePair[] {
+export function duplicatePairs(
+  w: PlaceWords['w'],
+  entries: readonly PlaceEntry[],
+): DuplicatePair[] {
   const byId = new Map(entries.map((entry) => [entry.place.id, entry]));
   const places = new Map(entries.map((entry) => [entry.place.id, entry.place]));
   const where = (entry: PlaceEntry) => {
     const parent = up(entry.place, places);
-    return parent ? `in ${parent.name}` : '';
+    return parent ? w.inName(parent.name) : '';
   };
   return entries
     .flatMap((fresh) => {
@@ -319,6 +331,7 @@ export function duplicatePairs(entries: readonly PlaceEntry[]): DuplicatePair[] 
  * the list is read once, so the row does not jump away under the user.
  */
 export function unrecognisedRows(
+  w: PlaceWords['w'],
   waiting: readonly SpellingCount[],
   marked: Readonly<Record<string, Spelling>>,
   entries: readonly PlaceEntry[],
@@ -331,9 +344,9 @@ export function unrecognisedRows(
       key: spelling.key,
       raw: spelling.raw,
       example: example
-        ? `For example: ${example.role}${example.company ? `, ${example.company}` : ''}`
+        ? w.forExample(example.company ? `${example.role}, ${example.company}` : example.role)
         : '',
-      places: remote ? ['Remote'] : now.placeIds.map((id) => names.get(id) ?? 'A place'),
+      places: remote ? [w.remote] : now.placeIds.map((id) => names.get(id) ?? w.aPlace),
       placeIds: now.placeIds,
       remote,
     };

@@ -1,4 +1,5 @@
 import { spelling, TOWNS_READY, TREE, waiting } from '../api/place-testing';
+import { CATALOGS, formatsIn } from '../i18n/i18n-testing';
 import {
   countryGroups,
   deleteQuestion,
@@ -14,9 +15,10 @@ import {
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const FREE = { vacancies: false, spellings: false, places: false, sources: [] };
+const WORDS = { w: CATALOGS.en.settings.places, formats: formatsIn('en') };
 
 describe('placeLines', () => {
-  const lines = placeLines(TREE);
+  const lines = placeLines(WORDS, TREE);
   const line = (id: string) => lines.find((it) => it.id === id)!;
 
   it('shows a region and the city of its name as one line with the code of the region', () => {
@@ -85,9 +87,9 @@ describe('placeLines', () => {
 describe('holdsWords', () => {
   it('names what holds a place in words', () => {
     expect([
-      holdsWords({ vacancies: true, spellings: true, places: true, sources: ['LinkedIn'] }),
-      holdsWords({ ...FREE, sources: ['LinkedIn', 'jobs.ch'] }),
-      holdsWords(FREE),
+      holdsWords(WORDS, { vacancies: true, spellings: true, places: true, sources: ['LinkedIn'] }),
+      holdsWords(WORDS, { ...FREE, sources: ['LinkedIn', 'jobs.ch'] }),
+      holdsWords(WORDS, FREE),
     ]).toEqual([
       'cannot be deleted: it has vacancies, spellings and places in it and is used by a location of LinkedIn',
       'is used by a location of LinkedIn and jobs.ch',
@@ -98,7 +100,7 @@ describe('holdsWords', () => {
 
 describe('townsLine', () => {
   it('says a file downloaded with its count and day, and offers Update', () => {
-    expect(townsLine(TOWNS_READY, 'Switzerland')).toEqual({
+    expect(townsLine(WORDS, TOWNS_READY, 'Switzerland')).toEqual({
       icon: 'ok',
       text: `13 200 towns · downloaded ${DAY.format(new Date('2026-11-19T08:00:00Z'))}`,
       title: `13 200 towns of Switzerland are known, downloaded ${DAY.format(new Date('2026-11-19T08:00:00Z'))}`,
@@ -107,7 +109,9 @@ describe('townsLine', () => {
   });
 
   it('says a file is downloading, with no action', () => {
-    expect(townsLine({ ...TOWNS_READY, state: 'loading', count: null }, 'Switzerland')).toEqual({
+    expect(
+      townsLine(WORDS, { ...TOWNS_READY, state: 'loading', count: null }, 'Switzerland'),
+    ).toEqual({
       icon: 'run',
       text: 'Downloading its towns… Until then only its larger cities are found.',
       title: '',
@@ -123,7 +127,7 @@ describe('townsLine', () => {
       reason: 'download.geonames.org did not answer',
     };
 
-    expect(townsLine(failed, 'Germany')).toMatchObject({
+    expect(townsLine(WORDS, failed, 'Germany')).toMatchObject({
       icon: 'fail',
       text: 'Its towns were not downloaded: download.geonames.org did not answer. Only its larger cities are found.',
       action: 'Retry',
@@ -132,7 +136,7 @@ describe('townsLine', () => {
 });
 
 describe('countryGroups', () => {
-  const lines = placeLines(TREE);
+  const lines = placeLines(WORDS, TREE);
   const found = (search: string) =>
     countryGroups(lines, search).map((group) => [
       group.country.place.name,
@@ -162,7 +166,7 @@ describe('countryGroups', () => {
 });
 
 describe('lineOf', () => {
-  const lines = placeLines(TREE);
+  const lines = placeLines(WORDS, TREE);
 
   it('finds the line of a place and the shared line of a region', () => {
     expect([lineOf(lines, 'cham2')?.id, lineOf(lines, 'zh')?.id]).toEqual(['cham2', 'zurich']);
@@ -174,23 +178,23 @@ describe('lineOf', () => {
 });
 
 describe('deleteQuestion', () => {
-  const lines = placeLines(TREE);
+  const lines = placeLines(WORDS, TREE);
 
   it('says what stays above a place', () => {
-    expect(deleteQuestion(lineOf(lines, 'winterthur')!, TREE)).toEqual({
+    expect(deleteQuestion(WORDS, lineOf(lines, 'winterthur')!, TREE)).toEqual({
       title: 'Delete Winterthur?',
       text: 'Winterthur has no vacancies, no spellings and no places in it. Zürich and Switzerland stay. This cannot be taken back.',
     });
   });
 
   it('says that a city and its region go together', () => {
-    expect(deleteQuestion(lineOf(lines, 'zug')!, TREE).text).toBe(
+    expect(deleteQuestion(WORDS, lineOf(lines, 'zug')!, TREE).text).toBe(
       'Zug has no vacancies, no spellings and no places in it. The city and its region (CH-ZG) go together. Switzerland stays. This cannot be taken back.',
     );
   });
 
   it('says that a country takes the file of its towns', () => {
-    expect(deleteQuestion(lineOf(lines, 'ch')!, TREE).text).toBe(
+    expect(deleteQuestion(WORDS, lineOf(lines, 'ch')!, TREE).text).toBe(
       'Switzerland has no vacancies, no spellings and no places in it. The towns downloaded for it go with it. This cannot be taken back.',
     );
   });
@@ -198,7 +202,7 @@ describe('deleteQuestion', () => {
 
 describe('duplicatePairs', () => {
   it('pairs a place with the older one it looks like, each with what it stands in', () => {
-    const pairs = duplicatePairs(TREE);
+    const pairs = duplicatePairs(WORDS.w, TREE);
 
     expect(
       pairs.map((pair) => [
@@ -212,13 +216,18 @@ describe('duplicatePairs', () => {
   });
 
   it('leaves out a place that looks like one no longer stored', () => {
-    expect(duplicatePairs(TREE.filter((entry) => entry.place.id !== 'cham'))).toEqual([]);
+    expect(
+      duplicatePairs(
+        WORDS.w,
+        TREE.filter((entry) => entry.place.id !== 'cham'),
+      ),
+    ).toEqual([]);
   });
 });
 
 describe('unrecognisedRows', () => {
   it('shows a spelling with an example, not set', () => {
-    expect(unrecognisedRows([waiting('Buchs', 1, 'ambiguous')], {}, TREE)).toEqual([
+    expect(unrecognisedRows(WORDS.w, [waiting('Buchs', 1, 'ambiguous')], {}, TREE)).toEqual([
       {
         key: 'buchs',
         raw: 'Buchs',
@@ -231,13 +240,13 @@ describe('unrecognisedRows', () => {
   });
 
   it('shows no example for a spelling without vacancies', () => {
-    expect(unrecognisedRows([waiting('Nowhere', 0)], {}, TREE)[0].example).toBe('');
+    expect(unrecognisedRows(WORDS.w, [waiting('Nowhere', 0)], {}, TREE)[0].example).toBe('');
   });
 
   it('keeps a spelling marked in this visit with the names of its places', () => {
     const marked = { buchs: spelling('Buchs', ['zurich', 'winterthur'], { by: 'user' }) };
 
-    expect(unrecognisedRows([waiting('Buchs', 1)], marked, TREE)[0]).toMatchObject({
+    expect(unrecognisedRows(WORDS.w, [waiting('Buchs', 1)], marked, TREE)[0]).toMatchObject({
       places: ['Zürich', 'Winterthur'],
       placeIds: ['zurich', 'winterthur'],
       remote: false,
@@ -247,7 +256,7 @@ describe('unrecognisedRows', () => {
   it('shows a spelling marked as remote work', () => {
     const marked = { buchs: spelling('Buchs', [], { state: 'remote' }) };
 
-    expect(unrecognisedRows([waiting('Buchs', 1)], marked, TREE)[0]).toMatchObject({
+    expect(unrecognisedRows(WORDS.w, [waiting('Buchs', 1)], marked, TREE)[0]).toMatchObject({
       places: ['Remote'],
       placeIds: [],
       remote: true,
@@ -256,7 +265,7 @@ describe('unrecognisedRows', () => {
 });
 
 describe('moveTargets', () => {
-  const lines = placeLines(TREE);
+  const lines = placeLines(WORDS, TREE);
   const targets = (id: string) =>
     moveTargets(lineOf(lines, id)!, TREE).map((option) => option.name);
 
@@ -271,7 +280,7 @@ describe('moveTargets', () => {
 });
 
 describe('mergeTargets', () => {
-  const lines = placeLines(TREE);
+  const lines = placeLines(WORDS, TREE);
 
   it('offers the other places of the same kind, the parent named where names are shared', () => {
     const targets = mergeTargets(lineOf(lines, 'cham2')!, TREE);

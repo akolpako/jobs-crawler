@@ -5,6 +5,7 @@ import { MAGENWIL, place, TREE } from '../api/place-testing';
 import { SourceConfig } from '../api/source';
 import { source } from '../collect/test-data';
 import { SourcesPage } from './sources-page';
+import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -171,6 +172,7 @@ describe('SourcesPage', () => {
     card(name).querySelector('.foot')?.textContent?.replace(/\s+/g, ' ').trim();
 
   afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
     element.remove();
     http.match('/api/pipeline');
     http.verify();
@@ -211,6 +213,28 @@ describe('SourcesPage', () => {
     expect(foot('jobs.ch')).not.toContain('blocked');
     expect(card('LinkedIn').querySelector('app-pill')).toBeNull();
     expect(element.querySelector('.edit')).toBeNull();
+  });
+
+  it('reads in Russian when the interface is Russian', async () => {
+    await open();
+
+    await TestBed.inject(I18n).use('ru');
+    await fixture.whenStable();
+
+    expect(element.querySelector('h2')?.textContent).toBe('Источники');
+    expect(lines('jobs.ch', 'Ключевые слова')).toEqual(['java', 'spring boot']);
+    expect(lines('LinkedIn', 'Места')).toContain('Basel не связано');
+    expect(lines('LinkedIn', 'Limits')).toEqual([
+      'Страниц на поиск 4',
+      'Текстов за запуск 100',
+      'Пауза между запросами 1 с',
+      'Минимум между запусками 6 ч',
+      'Запросов в день 400',
+    ]);
+    expect(foot('jobs.ch')).toContain(
+      'Поисков за запуск: 2 (2 ключевых слова, без места), не больше 60 страниц',
+    );
+    expect(foot('jobs.ch')).toContain('Следующий запуск можно: сейчас');
   });
 
   it('shows the limits as one line under the lists that opens into the five', async () => {

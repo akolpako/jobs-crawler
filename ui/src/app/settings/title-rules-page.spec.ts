@@ -17,6 +17,7 @@ const SETTINGS: Settings = {
   dedupLevelWords: ['senior'],
   dedupReferenceLabels: ['Job ID'],
   schedule: { enabled: true, cron: '0 0 7 * * *', zone: 'Europe/Zurich' },
+  language: 'en',
   version: 3,
 };
 
@@ -130,6 +131,7 @@ describe('TitleRulesPage', () => {
       dedupLevelWords: ['senior'],
       dedupReferenceLabels: ['Job ID'],
       schedule: { enabled: true, cron: '0 0 7 * * *', zone: 'Europe/Zurich' },
+      language: 'en',
       version: 3,
     });
     request.flush(request.request.body);

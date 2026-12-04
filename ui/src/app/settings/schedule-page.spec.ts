@@ -13,6 +13,7 @@ const SETTINGS: Settings = {
   dedupLevelWords: ['senior'],
   dedupReferenceLabels: ['Job ID'],
   schedule: { enabled: false, cron: '0 0 6 * * *', zone: 'Europe/Zurich' },
+  language: 'en',
   version: 4,
 };
 
@@ -137,6 +138,7 @@ describe('SchedulePage', () => {
     expect(put.request.body).toEqual({
       ...SETTINGS,
       schedule: { enabled: true, cron: '0 30 7 * * *', zone: 'Europe/Zurich' },
+      language: 'en',
     });
     put.flush({ ...SETTINGS, schedule: put.request.body.schedule, version: 5 });
     await fixture.whenStable();

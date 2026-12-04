@@ -89,7 +89,7 @@ public record CvCheck(Instant checkedAt, Result result) {
             }
         }
         if (kept.size() > MAX_GAPS) {
-            throw new InvalidValueException("cvCheck.gaps holds " + kept.size() + " words, at most " + MAX_GAPS);
+            throw new InvalidValueException(VacancyRefusal.CV_TOO_MANY_GAPS.with(kept.size(), MAX_GAPS));
         }
         return List.copyOf(kept);
     }
@@ -97,16 +97,14 @@ public record CvCheck(Instant checkedAt, Result result) {
     private static List<String> lines(List<String> given, String name, int maxCount, int maxLength) {
         Objects.requireNonNull(given, name);
         if (given.size() > maxCount) {
-            throw new InvalidValueException(
-                    "cvCheck." + name + " holds " + given.size() + " lines, at most " + maxCount);
+            throw new InvalidValueException(VacancyRefusal.CV_TOO_MANY_LINES.with(name, given.size(), maxCount));
         }
         List<String> stripped = new ArrayList<>(given.size());
         for (String line : given) {
             String text =
                     Texts.requireNonBlank(line, "cvCheck." + name + " entry").strip();
             if (text.length() > maxLength) {
-                throw new InvalidValueException(
-                        "cvCheck." + name + " entry '" + text + "' is longer than " + maxLength + " characters");
+                throw new InvalidValueException(VacancyRefusal.CV_LINE_TOO_LONG.with(name, text, maxLength));
             }
             stripped.add(text);
         }

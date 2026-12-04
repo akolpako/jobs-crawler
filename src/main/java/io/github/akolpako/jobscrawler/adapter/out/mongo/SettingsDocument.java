@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -58,7 +59,16 @@ record SettingsDocument(
                 settings.version());
     }
 
+    // A document the domain refuses is a fault of the store, not of a client.
     Settings toDomain() {
+        try {
+            return restore();
+        } catch (InvalidValueException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
+    private Settings restore() {
         List<String> suffixes = companySuffixes;
         Integer days = reevaluateDays;
         Double threshold = dedupThreshold;

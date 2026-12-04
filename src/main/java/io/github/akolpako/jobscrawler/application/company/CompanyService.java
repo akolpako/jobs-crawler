@@ -81,7 +81,7 @@ public class CompanyService implements ManageCompaniesUseCase, QueryCompaniesUse
     @Override
     public Company merge(String keepId, String mergedId) {
         if (keepId.equals(mergedId)) {
-            throw new InvalidValueException("A company cannot be merged into itself");
+            throw new InvalidValueException(CompanyServiceRefusal.SELF_MERGE.with());
         }
         return OptimisticRetry.call(() -> {
             Company merged = companies.findById(mergedId).orElseThrow(() -> new UnknownCompanyException(mergedId));

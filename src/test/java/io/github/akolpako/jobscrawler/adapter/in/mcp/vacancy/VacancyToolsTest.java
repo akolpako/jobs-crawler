@@ -620,13 +620,13 @@ class VacancyToolsTest {
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "parseIssues", List.of("Photo")),
                         "cvCheck by keywords parses nothing: leave out extractability and parseIssues"),
-                Arguments.of(Map.of("method", "keywords", "file", " "), "cvCheck.file must not be blank"),
+                Arguments.of(Map.of("method", "keywords", "file", " "), "cvCheck.file darf nicht leer sein"),
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "gaps", List.of(" ")),
-                        "cvCheck.gaps entry must not be blank"),
+                        "cvCheck.gaps entry darf nicht leer sein"),
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "gaps", List.of("x".repeat(41))),
-                        "cvCheck.gaps entry '" + "x".repeat(41) + "' is longer than 40 characters"),
+                        "Eintrag „" + "x".repeat(41) + "“ in cvCheck.gaps ist länger als 40 Zeichen"),
                 Arguments.of(
                         Map.of(
                                 "method",
@@ -637,7 +637,7 @@ class VacancyToolsTest {
                                 IntStream.rangeClosed(1, 31)
                                         .mapToObj(i -> "word" + i)
                                         .toList()),
-                        "cvCheck.gaps holds 31 words, at most 30"),
+                        "cvCheck.gaps enthält 31 Wörter, höchstens 30"),
                 Arguments.of(
                         Map.of(
                                 "method",
@@ -648,7 +648,7 @@ class VacancyToolsTest {
                                 "full",
                                 "parseIssues",
                                 List.of("")),
-                        "cvCheck.parseIssues entry must not be blank"),
+                        "cvCheck.parseIssues entry darf nicht leer sein"),
                 Arguments.of(
                         Map.of(
                                 "method",
@@ -659,7 +659,7 @@ class VacancyToolsTest {
                                 "full",
                                 "parseIssues",
                                 List.of("y".repeat(121))),
-                        "cvCheck.parseIssues entry '" + "y".repeat(121) + "' is longer than 120 characters"),
+                        "Eintrag „" + "y".repeat(121) + "“ in cvCheck.parseIssues ist länger als 120 Zeichen"),
                 Arguments.of(
                         Map.of(
                                 "method",
@@ -670,7 +670,7 @@ class VacancyToolsTest {
                                 "full",
                                 "parseIssues",
                                 Collections.nCopies(11, "The photo is skipped.")),
-                        "cvCheck.parseIssues holds 11 lines, at most 10"));
+                        "cvCheck.parseIssues enthält 11 Zeilen, höchstens 10"));
     }
 
     @ParameterizedTest

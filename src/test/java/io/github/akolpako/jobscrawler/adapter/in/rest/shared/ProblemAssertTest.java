@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.shared;
 
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,8 @@ class ProblemAssertTest {
 
     private final MockMvcTester mvc = MockMvcTester.of(
             List.of(new Endpoints()),
-            builder -> builder.setControllerAdvice(new RestExceptionHandler()).build());
+            builder -> builder.setControllerAdvice(new RestExceptionHandler(() -> MainLanguage.EN))
+                    .build());
 
     @RestController
     static class Endpoints {

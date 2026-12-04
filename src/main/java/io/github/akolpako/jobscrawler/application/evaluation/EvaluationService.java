@@ -95,7 +95,7 @@ public class EvaluationService implements EvaluateUseCase {
     @Override
     public Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model) {
         if (size < 1 || size > MAX_BATCH) {
-            throw new InvalidValueException("Batch size must be from 1 to " + MAX_BATCH + ", not " + size);
+            throw new InvalidValueException(EvaluationServiceRefusal.BATCH_SIZE.with(MAX_BATCH, size));
         }
         String named = model == null ? null : Run.checkModel(model);
         Instant now = clock.instant();
@@ -152,8 +152,7 @@ public class EvaluationService implements EvaluateUseCase {
     @Override
     public Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
         if (verdicts.isEmpty() && places.isEmpty()) {
-            throw new InvalidValueException(
-                    "Give verdicts on the vacancies of the batch, answers on its places, " + "or both");
+            throw new InvalidValueException(EvaluationServiceRefusal.NOTHING_SUBMITTED.with());
         }
         Submitted submitted = verdicts.isEmpty()
                 ? placesOnly(batchId)
@@ -286,13 +285,12 @@ public class EvaluationService implements EvaluateUseCase {
         List<String> repeated =
                 ids.stream().filter(id -> !seen.add(id)).distinct().toList();
         if (!repeated.isEmpty()) {
-            throw new InvalidValueException("Vacancies appear more than once: " + repeated);
+            throw new InvalidValueException(EvaluationServiceRefusal.REPEATED_VACANCIES.with(repeated.toString()));
         }
         List<String> foreign = ids.stream().filter(id -> !batch.contains(id)).toList();
         if (!foreign.isEmpty()) {
-            throw new InvalidValueException(
-                    "Vacancies not in the batch or already submitted: " + foreign + "; nothing was stored. The batch "
-                            + "still waits for: " + batch.stream().sorted().toList());
+            throw new InvalidValueException(EvaluationServiceRefusal.FOREIGN_VACANCIES.with(
+                    foreign.toString(), batch.stream().sorted().toList().toString()));
         }
     }
 
@@ -307,7 +305,7 @@ public class EvaluationService implements EvaluateUseCase {
             try {
                 verdicts.verdict().apply(copy, submission, active, now);
             } catch (InvalidValueException e) {
-                throw new InvalidValueException("Vacancy " + id + ": " + e.getMessage(), e);
+                throw new InvalidValueException(EvaluationServiceRefusal.VACANCY_REFUSED.with(id, e.message()), e);
             }
         }
     }

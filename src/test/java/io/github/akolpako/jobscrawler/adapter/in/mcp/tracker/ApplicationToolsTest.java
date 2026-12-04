@@ -389,7 +389,7 @@ class ApplicationToolsTest {
                             "Unknown kind 'photo', expected one of [cv, letter, other]"),
                     Arguments.of(
                             Map.of("id", "a1", "files", List.of(Map.of("kind", "cv", "path", " "))),
-                            "path must not be blank"));
+                            "path darf nicht leer sein"));
         }
 
         @ParameterizedTest

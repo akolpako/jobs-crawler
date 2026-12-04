@@ -8,7 +8,7 @@ public final class Texts {
 
     public static String requireNonBlank(@Nullable String value, String name) {
         if (value == null || value.isBlank()) {
-            throw new InvalidValueException(name + " must not be blank");
+            throw new InvalidValueException(SharedRefusal.BLANK.with(name));
         }
         return value;
     }

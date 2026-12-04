@@ -165,8 +165,7 @@ public final class Run {
     public static String checkModel(String model) {
         String named = Texts.requireNonBlank(model, "model").strip();
         if (named.length() > MAX_MODEL) {
-            throw new InvalidValueException(
-                    "model must be at most " + MAX_MODEL + " characters, not " + named.length());
+            throw new InvalidValueException(RunRefusalKey.MODEL_TOO_LONG.with(MAX_MODEL, named.length()));
         }
         return named;
     }
@@ -230,7 +229,8 @@ public final class Run {
 
     private void requireRunning() {
         if (state.status() != RunStatus.RUNNING) {
-            throw new IllegalTransitionException("Run " + id + " is already " + state.status());
+            throw new IllegalTransitionException(RunRefusalKey.ALREADY_FINISHED.with(
+                    String.valueOf(id), state.status().toString()));
         }
     }
 

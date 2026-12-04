@@ -85,7 +85,7 @@ public record SourceConfig(
             Texts.requireNonBlank(word, name + "[]");
             String clean = word.strip();
             if (!seen.add(clean.toLowerCase(Locale.ROOT))) {
-                throw new InvalidValueException(name + " has '" + clean + "' twice");
+                throw new InvalidValueException(ConfigRefusal.REPEATED_ENTRY.with(name, clean));
             }
             trimmed.add(clean);
         }

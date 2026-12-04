@@ -105,7 +105,7 @@ public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery
     }
 
     private static InvalidValueException noPlace(String placeId) {
-        return new InvalidValueException("No place " + placeId);
+        return new InvalidValueException(ConfigurationRefusal.UNKNOWN_PLACE.with(placeId));
     }
 
     @Override

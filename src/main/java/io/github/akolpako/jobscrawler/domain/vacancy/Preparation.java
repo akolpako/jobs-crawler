@@ -68,12 +68,13 @@ public record Preparation(
 
     private static CvCheck newCheck(CvCheck.Result reported, List<FileRef> newFiles, Instant now) {
         if (!isCvFile(reported.file(), newFiles)) {
-            throw new InvalidValueException("cvCheck.file " + reported.file() + " is not a cv file of the "
-                    + "preparation; cv files: "
-                    + newFiles.stream()
+            throw new InvalidValueException(VacancyRefusal.CV_FILE_UNKNOWN.with(
+                    reported.file(),
+                    newFiles.stream()
                             .filter(file -> file.kind() == FileRef.Kind.CV)
                             .map(FileRef::path)
-                            .toList());
+                            .toList()
+                            .toString()));
         }
         return new CvCheck(now, reported);
     }

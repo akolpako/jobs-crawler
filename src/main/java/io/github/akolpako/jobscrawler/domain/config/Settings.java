@@ -45,10 +45,10 @@ public record Settings(
         Objects.requireNonNull(titleRules, "titleRules");
         companySuffixes = new CompanyNames(companySuffixes).suffixes();
         if (reevaluateDays < 1) {
-            throw new InvalidValueException("reevaluateDays must be at least 1");
+            throw new InvalidValueException(ConfigRefusal.REEVALUATE_DAYS.with());
         }
         if (!(dedupThreshold > 0 && dedupThreshold <= 1)) {
-            throw new InvalidValueException("dedupThreshold must be above 0 and at most 1");
+            throw new InvalidValueException(ConfigRefusal.DEDUP_THRESHOLD.with());
         }
         Objects.requireNonNull(dedupWords, "dedupWords");
         Objects.requireNonNull(schedule, "schedule");

@@ -315,7 +315,7 @@ public record Company(
         public EmployerRating {
             Texts.requireNonBlank(source, "source");
             if (reviews != null && reviews < 0) {
-                throw new InvalidValueException("reviews must not be negative");
+                throw new InvalidValueException(CompanyRefusal.NEGATIVE_REVIEWS.with());
             }
         }
     }

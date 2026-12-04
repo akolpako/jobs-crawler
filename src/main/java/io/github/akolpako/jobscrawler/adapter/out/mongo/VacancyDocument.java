@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
@@ -289,10 +290,18 @@ record VacancyDocument(
                     translation.at());
         }
 
+        // A document the domain refuses is a fault of the store, not of a client.
         Translation toDomain() {
             String storedTarget = targetLanguage;
-            return new Translation(
-                    sourceLanguage, storedTarget == null ? MainLanguage.EN : MainLanguage.of(storedTarget), text, at);
+            try {
+                return new Translation(
+                        sourceLanguage,
+                        storedTarget == null ? MainLanguage.EN : MainLanguage.of(storedTarget),
+                        text,
+                        at);
+            } catch (InvalidValueException e) {
+                throw new IllegalStateException("A stored translation is broken: " + e.getMessage(), e);
+            }
         }
     }
 

@@ -136,8 +136,8 @@ public class DecisionService implements DecideUseCase {
                 case Decision.BackToReview back -> vacancy.backToReview(by, now);
                 case Decision.ReturnToQueue back -> {
                     if (vacancy.status() != VacancyStatus.FILTERED) {
-                        throw new IllegalTransitionException("Vacancy " + vacancyId + " is " + vacancy.status()
-                                + ", only a filtered one goes back to the queue");
+                        throw new IllegalTransitionException(DecisionRefusal.ONLY_FILTERED_GOES_BACK.with(
+                                vacancyId, vacancy.status().toString()));
                     }
                     vacancy.returnToEvaluation(by, now);
                 }
@@ -204,8 +204,8 @@ public class DecisionService implements DecideUseCase {
                 reasons.stream().collect(Collectors.toMap(RejectReason::key, Function.identity()));
         RejectReason reason = byKey.get(key);
         if (reason == null) {
-            throw new InvalidValueException("Unknown reject reason '" + key + "', use one of: "
-                    + reasons.stream().map(RejectReason::key).collect(Collectors.joining(", ")));
+            throw new InvalidValueException(DecisionRefusal.UNKNOWN_REJECT_REASON.with(
+                    key, reasons.stream().map(RejectReason::key).collect(Collectors.joining(", "))));
         }
         return reason;
     }

@@ -22,10 +22,10 @@ public record FilterVerdict(Verdict verdict, List<RuleBreach> rules, List<Mark> 
         rules = List.copyOf(rules);
         marks = List.copyOf(marks);
         if (verdict == Verdict.REJECT && rules.isEmpty()) {
-            throw new InvalidValueException("A rejection names every hard rule that fails in rules");
+            throw new InvalidValueException(EvaluationRefusal.REJECT_WITHOUT_RULES.with());
         }
         if (verdict == Verdict.PASS && !rules.isEmpty()) {
-            throw new InvalidValueException("A pass names no rule; unclear rules go to marks");
+            throw new InvalidValueException(EvaluationRefusal.PASS_WITH_RULES.with());
         }
         requireQuotedOnce(rules);
     }
@@ -35,11 +35,10 @@ public record FilterVerdict(Verdict verdict, List<RuleBreach> rules, List<Mark> 
         for (RuleBreach rule : rules) {
             String quote = rule.quote();
             if (quote == null || quote.isBlank()) {
-                throw new InvalidValueException(
-                        "Rule '" + rule.criterion() + "' has no quote: copy the sentence that shows it");
+                throw new InvalidValueException(EvaluationRefusal.RULE_WITHOUT_QUOTE.with(rule.criterion()));
             }
             if (!named.add(rule.criterion())) {
-                throw new InvalidValueException("Rule '" + rule.criterion() + "' is named twice");
+                throw new InvalidValueException(EvaluationRefusal.RULE_NAMED_TWICE.with(rule.criterion()));
             }
         }
     }

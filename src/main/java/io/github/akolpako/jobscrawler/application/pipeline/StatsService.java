@@ -48,7 +48,7 @@ public class StatsService implements StatsUseCase {
     @Override
     public Stats stats(LocalDate from, LocalDate to) {
         if (from.isAfter(to)) {
-            throw new InvalidValueException("The period starts " + from + ", after its end " + to);
+            throw new InvalidValueException(PipelineRefusal.PERIOD_REVERSED.with(from.toString(), to.toString()));
         }
         ZoneId zone = clock.zone();
         Instant start = from.atStartOfDay(zone).toInstant();

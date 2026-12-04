@@ -360,8 +360,7 @@ public final class Vacancy {
         Evaluation.Judged judged = requireFilteredWith(criteria);
         criteria.criteria().requireRejecting(rejection.criterion());
         if (!quoted(rejection.quote())) {
-            throw new InvalidValueException("The quote is not in the text, role, city or company: \""
-                    + rejection.quote() + "\". Copy it character for character, or rate the vacancy");
+            throw new InvalidValueException(VacancyRefusal.QUOTE_NOT_FOUND.with(rejection.quote()));
         }
         FilterResult filter = new FilterResult(
                 Verdict.REJECT,
@@ -398,7 +397,7 @@ public final class Vacancy {
      */
     public void unblock(Instant now) {
         if (!companyBlocked()) {
-            throw new IllegalTransitionException("Vacancy " + id + " is not filtered out by a blocked company");
+            throw new IllegalTransitionException(VacancyRefusal.NOT_COMPANY_BLOCKED.with(String.valueOf(id)));
         }
         evaluation = Evaluation.NONE;
         moveTo(text == null ? VacancyStatus.DISCOVERED : VacancyStatus.FETCHED, Actor.SYSTEM, now);
@@ -413,7 +412,7 @@ public final class Vacancy {
     public void returnToEvaluation(Actor by, Instant now) {
         requireStatus(VacancyStatus.PASSED, VacancyStatus.NEW, VacancyStatus.FILTERED);
         if (companyBlocked()) {
-            throw new IllegalTransitionException("Vacancy " + id + " waits for its company to be unblocked");
+            throw new IllegalTransitionException(VacancyRefusal.WAITS_FOR_COMPANY.with(String.valueOf(id)));
         }
         evaluation = Evaluation.NONE;
         moveTo(VacancyStatus.FETCHED, by, now);
@@ -472,8 +471,8 @@ public final class Vacancy {
      */
     public void backToReview(Actor by, Instant now) {
         if (!state.goesBackToReview()) {
-            throw new IllegalTransitionException("Vacancy " + id + " is " + status()
-                    + ": only a shortlisted one, or one rejected before its application was prepared, goes back");
+            throw new IllegalTransitionException(
+                    VacancyRefusal.NOT_BACK_TO_REVIEW.with(String.valueOf(id), status().toString()));
         }
         moveTo(VacancyStatus.NEW, by, now);
     }
@@ -595,7 +594,7 @@ public final class Vacancy {
     /** Links the vacancy to another one it may repeat; a later link replaces it. */
     public void linkDuplicate(DuplicateLink link) {
         if (link.vacancyId().equals(id)) {
-            throw new InvalidValueException("Vacancy " + id + " cannot be a duplicate of itself");
+            throw new InvalidValueException(VacancyRefusal.SELF_DUPLICATE.with(String.valueOf(id)));
         }
         duplicateOf = link;
     }
@@ -607,7 +606,7 @@ public final class Vacancy {
      */
     public void notDuplicate() {
         if (duplicateOf == null) {
-            throw new IllegalTransitionException("Vacancy " + id + " is not linked to a duplicate");
+            throw new IllegalTransitionException(VacancyRefusal.NOT_LINKED.with(String.valueOf(id)));
         }
         duplicateOf = null;
     }
@@ -624,11 +623,11 @@ public final class Vacancy {
      */
     public void mergeInto(String primaryId, Actor by, Instant now) {
         if (primaryId.equals(id)) {
-            throw new InvalidValueException("Vacancy " + id + " cannot be merged into itself");
+            throw new InvalidValueException(VacancyRefusal.SELF_MERGE.with(String.valueOf(id)));
         }
         if (IN_USER_WORK.contains(status())) {
-            throw new IllegalTransitionException("Vacancy " + id + " is " + status()
-                    + ": the user works on it, so it is not merged away; reject it instead");
+            throw new IllegalTransitionException(
+                    VacancyRefusal.IN_USER_WORK.with(String.valueOf(id), status().toString()));
         }
         if (mergedInto().filter(primaryId::equals).isPresent()) {
             return;
@@ -666,8 +665,8 @@ public final class Vacancy {
     public void adoptCriteria(CriteriaVersion criteria) {
         evaluation = evaluation
                 .adoptedBy(criteria)
-                .orElseThrow(
-                        () -> new IllegalTransitionException("Vacancy " + id + " was not evaluated with criteria"));
+                .orElseThrow(() -> new IllegalTransitionException(
+                        VacancyRefusal.NOT_EVALUATED_WITH_CRITERIA.with(String.valueOf(id))));
     }
 
     /** Whether the vacancy has a rating stored before scores that still needs one. */
@@ -707,23 +706,25 @@ public final class Vacancy {
 
     private Evaluation.Judged requireFilteredWith(CriteriaVersion criteria) {
         if (!(evaluation instanceof Evaluation.Judged judged) || judged.criteriaVersion() != criteria.version()) {
-            throw new IllegalTransitionException("Vacancy " + id + " was filtered with criteria version "
-                    + evaluation.findCriteriaVersion().orElse(null) + ", not " + criteria.version());
+            throw new IllegalTransitionException(VacancyRefusal.FILTERED_WITH_OTHER_CRITERIA.with(
+                    String.valueOf(id),
+                    String.valueOf(evaluation.findCriteriaVersion().orElse(null)),
+                    criteria.version()));
         }
         return judged;
     }
 
     private Evaluation.Judged requireJudged() {
         if (!(evaluation instanceof Evaluation.Judged judged)) {
-            throw new IllegalTransitionException("Vacancy " + id + " was not judged by the hard rules");
+            throw new IllegalTransitionException(VacancyRefusal.NOT_JUDGED.with(String.valueOf(id)));
         }
         return judged;
     }
 
     private void requireStatus(VacancyStatus... expected) {
         if (!Arrays.asList(expected).contains(status())) {
-            throw new IllegalTransitionException(
-                    "Vacancy " + id + " is " + status() + ", expected " + Arrays.toString(expected));
+            throw new IllegalTransitionException(VacancyRefusal.UNEXPECTED_STATUS.with(
+                    String.valueOf(id), status().toString(), Arrays.toString(expected)));
         }
     }
 

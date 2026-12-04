@@ -113,8 +113,7 @@ public record TitleRules(List<String> pass, List<String> fail, List<String> over
         for (String word : copy) {
             String body = stripPrefixMark(normalize(word));
             if (body.isEmpty() || body.contains(PREFIX_MARK)) {
-                throw new InvalidValueException("Invalid word in " + list + ": '" + word
-                        + "'. Words must not be blank; '*' is allowed only at the end.");
+                throw new InvalidValueException(ConfigRefusal.INVALID_TITLE_WORD.with(list, word));
             }
         }
         return copy;

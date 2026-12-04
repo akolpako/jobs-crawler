@@ -29,7 +29,7 @@ public record CompanyNames(List<String> suffixes) {
         suffixes = List.copyOf(suffixes);
         for (String suffix : suffixes) {
             if (tokens(suffix).isEmpty()) {
-                throw new InvalidValueException("Invalid company suffix: '" + suffix + "'");
+                throw new InvalidValueException(CompanyRefusal.INVALID_SUFFIX.with(suffix));
             }
         }
     }

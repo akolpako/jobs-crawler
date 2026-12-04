@@ -39,6 +39,8 @@ import java.util.stream.IntStream;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
 import org.springframework.context.annotation.Import;
@@ -314,6 +316,29 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
         assertThat(repository.findById(id.toHexString()))
                 .get(VacancyAssert.VACANCY)
                 .hasTranslation(new Translation("de", MainLanguage.EN, "We build payment systems.", NOW));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            de      | fr | Unknown language 'fr', use one of: en, ru, de
+            Deutsch | en | sourceLanguage must be an ISO 639-1 code such as de or fr, not "Deutsch"
+            """)
+    void findById_brokenTranslationStored_throwsIllegalState(String source, String target, String message) {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                storedVacancy(id, "new")
+                        .append(
+                                "translation",
+                                new Document("sourceLanguage", source)
+                                        .append("targetLanguage", target)
+                                        .append("text", "We build payment systems.")
+                                        .append("at", NOW)),
+                VacancyDocument.COLLECTION);
+
+        assertThatThrownBy(() -> repository.findById(id.toHexString()))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("A stored translation is broken: " + message)
+                .hasCauseInstanceOf(InvalidValueException.class);
     }
 
     @Test

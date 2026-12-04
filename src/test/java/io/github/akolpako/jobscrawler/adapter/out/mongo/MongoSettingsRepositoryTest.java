@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
@@ -10,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import org.bson.Document;
@@ -113,9 +115,45 @@ class MongoSettingsRepositoryTest extends SettingsRepositoryContract {
     }
 
     @Test
+    void find_unknownLanguageStored_throwsIllegalState() {
+        mongo.insert(storedSettings().append("language", "fr"), SettingsDocument.COLLECTION);
+
+        assertThatThrownBy(() -> repository.find())
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("Unknown language 'fr', use one of: en, ru, de")
+                .hasCauseInstanceOf(InvalidValueException.class);
+    }
+
+    @Test
+    void find_unknownZoneStored_throwsIllegalState() {
+        mongo.insert(
+                storedSettings()
+                        .append(
+                                "schedule",
+                                new Document("enabled", false)
+                                        .append("cron", "0 0 7 * * *")
+                                        .append("zone", "Bern/Mars")),
+                SettingsDocument.COLLECTION);
+
+        assertThatThrownBy(() -> repository.find())
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("Unknown time zone 'Bern/Mars'")
+                .hasCauseInstanceOf(InvalidValueException.class);
+    }
+
+    @Test
     void save_language_writesItsKey() {
         repository.save(SettingsFixture.create().withLanguage(MainLanguage.DE).build());
 
         documents.assertThat(SettingsDocument.COLLECTION, "settings").hasField("language", "de");
+    }
+
+    private static Document storedSettings() {
+        return new Document("_id", "settings")
+                .append(
+                        "titleRules",
+                        new Document("pass", List.of("java"))
+                                .append("fail", List.of())
+                                .append("overrides", List.of()));
     }
 }

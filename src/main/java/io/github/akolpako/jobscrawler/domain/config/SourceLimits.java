@@ -25,14 +25,13 @@ public record SourceLimits(
 
     public SourceLimits {
         if (pagesPerQuery < 1 || textsPerRun < 1 || pauseMs < 0) {
-            throw new InvalidValueException(
-                    "pagesPerQuery and textsPerRun must be positive, pauseMs must not be negative");
+            throw new InvalidValueException(ConfigRefusal.SOURCE_LIMITS.with());
         }
         if (minIntervalMinutes < 0) {
-            throw new InvalidValueException("minIntervalMinutes must not be negative");
+            throw new InvalidValueException(ConfigRefusal.NEGATIVE_MIN_INTERVAL.with());
         }
         if (requestsPerDay < 1) {
-            throw new InvalidValueException("requestsPerDay must be at least 1");
+            throw new InvalidValueException(ConfigRefusal.REQUESTS_PER_DAY.with());
         }
     }
 

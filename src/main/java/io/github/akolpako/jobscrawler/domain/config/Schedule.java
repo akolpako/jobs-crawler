@@ -26,7 +26,7 @@ public record Schedule(boolean enabled, String cron, String zone) {
         try {
             ZoneId.of(zone);
         } catch (DateTimeException e) {
-            throw new InvalidValueException("Unknown time zone '" + zone + "'", e);
+            throw new InvalidValueException(ConfigRefusal.UNKNOWN_ZONE.with(zone), e);
         }
     }
 

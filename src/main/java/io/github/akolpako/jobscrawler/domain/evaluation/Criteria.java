@@ -44,21 +44,21 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
         plus = List.copyOf(plus);
         minus = List.copyOf(minus);
         Objects.requireNonNull(notes, "notes");
-        requireUnique(hardRules, HardRule::key, "hard rule");
-        requireUnique(plus, Rule::n, "plus");
-        requireUnique(minus, Rule::n, "minus");
+        requireUnique(hardRules, HardRule::key, EvaluationRefusal.DUPLICATE_HARD_RULE);
+        requireUnique(plus, Rule::n, EvaluationRefusal.DUPLICATE_PLUS);
+        requireUnique(minus, Rule::n, EvaluationRefusal.DUPLICATE_MINUS);
         for (Rule rule : plus) {
             if (rule.weight() < 0) {
-                throw new InvalidValueException("Plus " + rule.n() + " has a negative weight " + rule.weight());
+                throw new InvalidValueException(EvaluationRefusal.NEGATIVE_PLUS.with(rule.n(), rule.weight()));
             }
         }
         for (Rule rule : minus) {
             if (rule.weight() > 0) {
-                throw new InvalidValueException("Minus " + rule.n() + " has a positive weight " + rule.weight());
+                throw new InvalidValueException(EvaluationRefusal.POSITIVE_MINUS.with(rule.n(), rule.weight()));
             }
         }
         if (plus.stream().allMatch(rule -> rule.weight() == 0) && minus.stream().allMatch(rule -> rule.weight() == 0)) {
-            throw new InvalidValueException("At least one plus or minus needs a weight other than 0 for a score");
+            throw new InvalidValueException(EvaluationRefusal.NO_WEIGHT.with());
         }
     }
 
@@ -83,8 +83,8 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
      *                                  a minus it does not mark or one minus twice
      */
     public Rating rate(RatingVerdict verdict, @Nullable String text) {
-        requireKnown(verdict.plus(), numbers(plus), "plus");
-        requireKnown(verdict.minus(), numbers(minus), "minus");
+        requireKnown(verdict.plus(), numbers(plus), EvaluationRefusal.UNKNOWN_PLUS_NUMBERS);
+        requireKnown(verdict.minus(), numbers(minus), EvaluationRefusal.UNKNOWN_MINUS_NUMBERS);
         requireMarks(verdict.marks());
 
         Set<Integer> ratedPlus = new TreeSet<>(verdict.plus());
@@ -114,11 +114,10 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
         Set<Integer> quoted = new TreeSet<>();
         for (MinusQuote quote : verdict.minusQuotes()) {
             if (!verdict.minus().contains(quote.n())) {
-                throw new InvalidValueException("A quote of minus " + quote.n() + ", which the rating does not "
-                        + "mark: quote only the minuses in minus");
+                throw new InvalidValueException(EvaluationRefusal.QUOTE_OF_UNMARKED_MINUS.with(quote.n()));
             }
             if (!quoted.add(quote.n())) {
-                throw new InvalidValueException("Minus " + quote.n() + " is quoted twice: give one quote per minus");
+                throw new InvalidValueException(EvaluationRefusal.MINUS_QUOTED_TWICE.with(quote.n()));
             }
         }
         return verdict.minusQuotes().stream()
@@ -210,16 +209,14 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
                 .distinct()
                 .toList();
         if (!unknown.isEmpty()) {
-            throw new InvalidValueException("Unknown marks: " + unknown + ". Mark a hard rule that has 'unclear', "
-                    + "or '" + OTHER + "' with your own text when none fits");
+            throw new InvalidValueException(EvaluationRefusal.UNKNOWN_MARKS.with(unknown.toString(), OTHER));
         }
     }
 
     /** @throws InvalidValueException when no hard rule with the key rejects (has {@code fail}) */
     public void requireRejecting(String key) {
         if (hardRule(key).filter(HardRule::rejects).isEmpty()) {
-            throw new InvalidValueException(
-                    "Unknown hard rule: " + key + ". Reject only by a hard rule that has " + "'fail'");
+            throw new InvalidValueException(EvaluationRefusal.UNKNOWN_REJECTING_RULE.with(key));
         }
     }
 
@@ -242,20 +239,20 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
                 .sum();
     }
 
-    private static <T, K> void requireUnique(List<T> items, Function<T, K> key, String kind) {
+    private static <T, K> void requireUnique(List<T> items, Function<T, K> key, EvaluationRefusal duplicate) {
         Set<K> seen = new HashSet<>();
         for (T item : items) {
             if (!seen.add(key.apply(item))) {
-                throw new InvalidValueException("Duplicate " + kind + ": " + key.apply(item));
+                throw new InvalidValueException(duplicate.with(String.valueOf(key.apply(item))));
             }
         }
     }
 
-    private static void requireKnown(List<Integer> numbers, Set<Integer> known, String kind) {
+    private static void requireKnown(List<Integer> numbers, Set<Integer> known, EvaluationRefusal refusal) {
         List<Integer> unknown =
                 numbers.stream().filter(n -> !known.contains(n)).distinct().toList();
         if (!unknown.isEmpty()) {
-            throw new InvalidValueException("Unknown " + kind + " numbers: " + unknown);
+            throw new InvalidValueException(refusal.with(unknown.toString()));
         }
     }
 
@@ -293,17 +290,17 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
         public HardRule {
             Texts.requireNonBlank(key, "key");
             if (!KEY.matcher(key).matches()) {
-                throw new InvalidValueException("Hard rule key '" + key + "' is not lower case words joined by _");
+                throw new InvalidValueException(EvaluationRefusal.KEY_FORMAT.with(key));
             }
             if (reserved(key)) {
-                throw new InvalidValueException("Hard rule key '" + key + "' is reserved");
+                throw new InvalidValueException(EvaluationRefusal.KEY_RESERVED.with(key));
             }
             label = Texts.requireNonBlank(label, "label").strip();
             fail = Texts.blankToNull(fail);
             unclear = Texts.blankToNull(unclear);
             pass = Texts.blankToNull(pass);
             if (fail == null && unclear == null) {
-                throw new InvalidValueException("Hard rule '" + label + "' needs 'fail', 'unclear' or both");
+                throw new InvalidValueException(EvaluationRefusal.RULE_WITHOUT_OUTCOME.with(label));
             }
         }
 
@@ -358,11 +355,10 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
             Texts.requireNonBlank(key, "key");
             text = Texts.blankToNull(text);
             if (OTHER.equals(key) && text == null) {
-                throw new InvalidValueException("The mark '" + OTHER + "' needs a text: what is unclear, "
-                        + "in at most " + OTHER_MAX_LENGTH + " characters");
+                throw new InvalidValueException(EvaluationRefusal.OTHER_WITHOUT_TEXT.with(OTHER, OTHER_MAX_LENGTH));
             }
             if (!OTHER.equals(key) && text != null) {
-                throw new InvalidValueException("Only the mark '" + OTHER + "' has a text, not '" + key + "'");
+                throw new InvalidValueException(EvaluationRefusal.TEXT_NOT_OTHER.with(OTHER, key));
             }
         }
 
@@ -376,8 +372,8 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
             Mark mark = new Mark(OTHER, text);
             String given = Objects.requireNonNull(mark.text());
             if (given.length() > OTHER_MAX_LENGTH) {
-                throw new InvalidValueException("The text of the mark '" + OTHER + "' has " + given.length()
-                        + " characters, at most " + OTHER_MAX_LENGTH + " are allowed: \"" + given + "\"");
+                throw new InvalidValueException(
+                        EvaluationRefusal.OTHER_TEXT_TOO_LONG.with(OTHER, given.length(), OTHER_MAX_LENGTH, given));
             }
             return mark;
         }
@@ -395,7 +391,7 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
 
         public Rule {
             if (n < 1) {
-                throw new InvalidValueException("Rule numbers start at 1");
+                throw new InvalidValueException(EvaluationRefusal.RULE_NUMBER.with());
             }
             Texts.requireNonBlank(text, "text");
             label = Texts.blankToNull(label);

@@ -24,7 +24,7 @@ public enum MainLanguage {
         return Arrays.stream(values())
                 .filter(candidate -> candidate.key().equals(key))
                 .findFirst()
-                .orElseThrow(() -> new InvalidValueException("Unknown language '" + key + "', use one of: "
-                        + Arrays.stream(values()).map(MainLanguage::key).collect(Collectors.joining(", "))));
+                .orElseThrow(() -> new InvalidValueException(SharedRefusal.UNKNOWN_LANGUAGE.with(
+                        key, Arrays.stream(values()).map(MainLanguage::key).collect(Collectors.joining(", ")))));
     }
 }

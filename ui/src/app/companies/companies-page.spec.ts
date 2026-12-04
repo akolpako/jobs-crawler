@@ -9,6 +9,7 @@ import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
+import { I18n } from '../i18n/i18n';
 
 const VACANCIES = {
   items: [
@@ -363,6 +364,17 @@ describe('CompaniesPage', () => {
     expect(avatars).toEqual(['HP', 'HP', '/api/companies/c3/logo']);
     expect(element.querySelector('[pane] .pane-head img')?.getAttribute('src')).toBe(
       '/api/companies/c3/logo',
+    );
+  });
+
+  it('names the interview style in the language of the interface', async () => {
+    await open('/companies?id=c1');
+
+    await TestBed.inject(I18n).use('ru');
+    harness.detectChanges();
+
+    expect(element.querySelector('[pane] .pane-head p')?.textContent).toContain(
+      'Собеседования: практические',
     );
   });
 });

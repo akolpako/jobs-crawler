@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../i18n/i18n';
 import { CompanyCard } from './company-card';
 
 describe('CompanyCard', () => {
+  afterEach(() => localStorage.clear());
+
   function render(brief: string | null): HTMLElement {
     const fixture = TestBed.createComponent(CompanyCard);
     fixture.componentRef.setInput('brief', brief);
     fixture.componentRef.setInput('size', '300');
-    fixture.componentRef.setInput('interviewStyle', 'System design, no LeetCode');
+    fixture.componentRef.setInput('interviewStyle', 'practical');
     fixture.detectChanges();
     return fixture.nativeElement;
   }
@@ -20,6 +23,18 @@ describe('CompanyCard', () => {
     expect(texts(element, 'p')).toEqual(['Payments for Swiss banks.', 'Profitable since 2022.']);
     expect(element.querySelector('ul')).toBeNull();
     expect(texts(element, 'dt')).toEqual(['Size', 'Interviews']);
+  });
+
+  it.each([
+    ['en', 'practical'],
+    ['ru', 'практические'],
+    ['de', 'praxisnah'],
+  ] as const)('names the interview style in %s', async (language, word) => {
+    await TestBed.inject(I18n).use(language);
+
+    const element = render('Payments.');
+
+    expect(texts(element, 'dd')).toContain(word);
   });
 
   it('shows the lines of a brief that start with a dash as one list', () => {

@@ -86,7 +86,7 @@
         <div>
           <h3>{{ company.name }}</h3>
           <p>
-            {{ t().companies.interviews(company.interviewStyle) }}
+            {{ t().companies.interviews(t().shared.interviewStyles[company.interviewStyle]) }}
             @if (company.reapplyAfter) {
               {{ t().companies.reapplyAfter(day(company.reapplyAfter)) }}
             }

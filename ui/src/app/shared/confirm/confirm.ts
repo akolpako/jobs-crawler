@@ -35,7 +35,7 @@ import { I18n } from '../../i18n/i18n';
       }
       <div class="actions">
         <button #cancelButton type="button" class="btn" (click)="answered.emit(false)">
-          {{ t().shared.actions.cancel }}
+          {{ question().cancel ?? t().shared.actions.cancel }}
         </button>
         <button type="button" class="btn primary" (click)="answered.emit(true)">
           {{ question().confirm }}

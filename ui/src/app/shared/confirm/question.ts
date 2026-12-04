@@ -6,4 +6,6 @@ export interface Question {
   readonly text: string;
   /** The label of the button that goes ahead, such as "Merge". */
   readonly confirm: string;
+  /** The label of the button that goes back; Cancel when not given. */
+  readonly cancel?: string;
 }

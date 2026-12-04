@@ -12,7 +12,12 @@ export interface HasUnsavedChanges {
 }
 
 export function discardQuestion(count: number, words: Catalog['unsaved'] = en.unsaved): Question {
-  return { title: words.title(count), text: words.text, confirm: words.confirm };
+  return {
+    title: words.title(count),
+    text: words.text,
+    confirm: words.confirm,
+    cancel: words.stay,
+  };
 }
 
 /**

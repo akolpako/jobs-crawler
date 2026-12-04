@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, DOCUMENT, inject, Service, signal } from '@angular/core';
 import { Catalog, en } from './en';
 import { Formats } from './formats';
@@ -12,9 +13,13 @@ const CATALOGS: Readonly<Record<Language, () => Promise<Catalog>>> = {
   de: () => import('./de').then((m) => m.de),
 };
 
+/** The browser remembers the last language the server gave, for a reload while the server is down. */
+const REMEMBERED = 'jobs.language';
+
 /**
  * The language of the interface: its catalog and formats as signals, so a change redraws the app without a reload.
- * The app starts in the language of the settings, English without them or when the server does not answer.
+ * The app starts in the language of the settings: English without them, the language last read when the server
+ * does not answer.
  */
 @Service()
 export class I18n {
@@ -29,16 +34,23 @@ export class I18n {
   readonly t = computed(() => this.current().catalog);
   readonly formats = computed(() => new Formats(LOCALES[this.language()]));
 
-  /** Switches to the language of the settings as read; English when they fail (404 without settings, no answer). */
+  /**
+   * Switches to the language of the settings as read. Without settings (404) English; when the server does not
+   * answer, the language this browser last read, English if none.
+   */
   async follow(settings: Promise<{ readonly language?: unknown }>): Promise<void> {
-    let language: Language = 'en';
+    await this.use(await this.read(settings));
+  }
+
+  private async read(settings: Promise<{ readonly language?: unknown }>): Promise<Language> {
     try {
       const read = (await settings).language;
-      if (isLanguage(read)) language = read;
-    } catch {
-      language = 'en'; // no settings yet (404) or no answer: English
+      return isLanguage(read) ? read : 'en';
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 404) return 'en';
+      const remembered = globalThis.localStorage?.getItem(REMEMBERED);
+      return isLanguage(remembered) ? remembered : 'en';
     }
-    await this.use(language);
   }
 
   /** Switches the interface to the language once its catalog is loaded. */
@@ -46,5 +58,6 @@ export class I18n {
     const catalog = await CATALOGS[language]();
     this.current.set({ language, catalog });
     this.document.documentElement.lang = language;
+    globalThis.localStorage?.setItem(REMEMBERED, language);
   }
 }

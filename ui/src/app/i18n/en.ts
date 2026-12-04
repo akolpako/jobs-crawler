@@ -100,6 +100,7 @@ export const en = {
     title: (n: number) => `Discard ${num(n)} unsaved ${n === 1 ? 'change' : 'changes'}?`,
     text: 'They are lost when you leave the page.',
     confirm: 'Discard',
+    stay: 'Cancel',
   },
   settings: {
     title: 'Settings',
@@ -967,10 +968,15 @@ export const en = {
       reviews: 'Reviews',
       interviews: 'Interviews',
     },
+    /** The groups of the score, by their key. */
+    bands: { green: 'Green', yellow: 'Yellow', red: 'Red' } as Readonly<Record<string, string>>,
+    interviewStyles: { unknown: 'unknown', practical: 'practical', leetcode: 'leetcode' },
     reasonPicker: { title: 'Why not?', hint: 'Press a number or Esc' },
   },
   review: {
     title: 'Review',
+    /** The badge of a band in the side panel: apart from the others without colour, never read as a digit. */
+    bandMarks: { green: 'G', yellow: 'Y', red: 'R' } as Readonly<Record<string, string>>,
     yourTurn: 'Your turn',
     hintLead: 'Decide on every new vacancy.',
     hintShortlist: 'shortlists it and sends it to Prepare,',

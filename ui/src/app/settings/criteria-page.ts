@@ -168,7 +168,9 @@ export class CriteriaPage implements HasUnsavedChanges {
         .reduce((total, item) => total + (Number(item.value.weight) || 0), 0);
     const draft = this.draft();
     const bands = this.active()
-      ?.bands.map((band) => `${band.label} ${band.from}–${band.to}`)
+      ?.bands.map(
+        (band) => `${this.t().shared.bands[band.key] ?? band.label} ${band.from}–${band.to}`,
+      )
       .join(', ');
     return this.w().scale(sum(draft.minus), sum(draft.plus), bands ?? '');
   });

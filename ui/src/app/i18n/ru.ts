@@ -11,6 +11,8 @@ const word = (count: number, one: string, few: string, many: string) =>
 const formats = new Formats(LOCALES.ru);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
+/** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
+const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
 export const ru: Catalog = {
   problem: {
@@ -75,9 +77,9 @@ export const ru: Catalog = {
     duplicates: () => 'возможные дубли',
     watched: () => 'в списке наблюдения',
     rejectedByYou: (count) => `${num(count)} отклонено вами`,
-    notStarted: () => 'не начаты',
+    notStarted: (count) => word(count, 'не начата', 'не начаты', 'не начаты'),
     inWork: () => 'в работе',
-    ready: () => 'готовы к отклику',
+    ready: (count) => word(count, 'готова к отклику', 'готовы к отклику', 'готовы к отклику'),
     closed: (count) => `${num(count)} закрыто работодателем`,
     sent: () => 'отправлено',
     thisMonth: () => 'в этом месяце',
@@ -92,9 +94,10 @@ export const ru: Catalog = {
     alreadyRunning: 'Сбор уже идёт.',
   },
   unsaved: {
-    title: (count) => `Отменить несохранённые изменения (${num(count)})?`,
-    text: 'Они пропадут, когда вы уйдёте со страницы.',
-    confirm: 'Отменить',
+    title: (count) => `Уйти со страницы? Не сохранено изменений: ${num(count)}`,
+    text: 'Они пропадут, если уйти, не сохранив их.',
+    confirm: 'Не сохранять',
+    stay: 'Остаться',
   },
   settings: {
     title: 'Настройки',
@@ -159,7 +162,7 @@ export const ru: Catalog = {
       savedOff: 'Сохранено. Расписание выключено.',
     },
     titleRules: {
-      title: 'Фильтр заголовков',
+      title: 'Фильтр названий',
       lead: 'Применяется при сборе, до загрузки текста.',
       ruleStart: 'Заголовок проходит, если в нём есть слово из списка',
       ruleNone: 'и нет ни одного из',
@@ -212,7 +215,7 @@ export const ru: Catalog = {
     criteria: {
       title: 'Критерии',
       lead: (version, at) =>
-        `Версия ${version}, сохранена ${at}. Нажмите на строку, чтобы изменить её; сохранение создаёт новую версию.`,
+        `Версия ${version}, сохранена ${end(at)} Нажмите на строку, чтобы изменить её; сохранение создаёт новую версию.`,
       leadEmpty: 'Критериев пока нет. Добавьте правила; сохранение создаст первую версию.',
       hardRules: 'Жёсткие правила',
       hardHint:
@@ -232,8 +235,8 @@ export const ru: Catalog = {
       neverMarks: 'Пусто: правило никогда не помечает',
       passesOptional: 'Проходит, необязательно',
       passesPlaceholder: 'Что проходит, в помощь агенту',
-      otherName: 'Другое, встроенное',
-      builtIn: 'встроенное',
+      otherName: 'Другое, базовое',
+      builtIn: 'базовое',
       other: 'Другое',
       otherMarks: (max) =>
         `Ничего выше не подходит, но что-то неясно: агент пишет свою пометку, символов не больше: ${num(max)}`,
@@ -390,7 +393,7 @@ export const ru: Catalog = {
       changePlaceOf: (raw) => `Изменить место для ${raw}`,
       setPlaceOf: (raw) => `Задать место для ${raw}`,
       all: 'Все места',
-      find: 'Найти место или написание',
+      find: 'Место или написание',
       noPlaces: 'Мест пока нет.',
       noMatch: (text) => `Нет места или написания «${text}».`,
       cities: 'Города:',
@@ -622,10 +625,10 @@ export const ru: Catalog = {
         answeredInChat:
           'На это предложение тем временем ответили в чате. Страница показывает его, как оно сохранено сейчас.',
         outdated: (kind, title) =>
-          `Не применено: ${kind} изменилось после предложения. Внесите изменение в разделе ${title ? '«Фильтр заголовков»' : '«Критерии»'}, если оно ещё нужно.`,
+          `Не применено: ${kind} изменилось после предложения. Внесите изменение в разделе ${title ? '«Фильтр названий»' : '«Критерии»'}, если оно ещё нужно.`,
         alreadyInPlace: 'Принято. Правила уже были такими: ничего не сохранено.',
         titleSaved: (version) =>
-          `Принято. Фильтр заголовков сохранён как версия настроек ${version}.`,
+          `Принято. Фильтр названий сохранён как версия настроек ${version}.`,
         criteriaSaved: (version, count) =>
           `Принято. Сохранена версия критериев ${version}.` +
           (count === null
@@ -660,7 +663,7 @@ export const ru: Catalog = {
           `${answered}, сохранено как версия ${title ? 'настроек' : 'критериев'} ${version ?? '?'}.`,
       },
       change: {
-        titleFilter: (list) => `Фильтр заголовков, ${list}:`,
+        titleFilter: (list) => `Фильтр названий, ${list}:`,
         added: 'добавлено',
         removed: 'убрано',
         changeOf: (kind) => `Изменение: ${kind}`,
@@ -788,7 +791,7 @@ export const ru: Catalog = {
       showInText: 'Показать в тексте',
     },
     score: {
-      label: (score, band) => `Балл ${score} из 100, ${band}`,
+      label: (score, band) => `Балл ${score} из 100, группа «${ru.shared.bands[band] ?? band}»`,
       nothing: 'ничего',
       plusN: (count) => `Плюс ${num(count)}`,
       minusN: (count) => `Минус ${num(count)}`,
@@ -939,10 +942,17 @@ export const ru: Catalog = {
       reviews: 'Отзывы',
       interviews: 'Собеседования',
     },
+    bands: { green: 'Зелёные', yellow: 'Жёлтые', red: 'Красные' },
+    interviewStyles: {
+      unknown: 'неизвестно',
+      practical: 'практические',
+      leetcode: 'алгоритмические задачи',
+    },
     reasonPicker: { title: 'Почему нет?', hint: 'Нажмите цифру или Esc' },
   },
   review: {
     title: 'Просмотр',
+    bandMarks: { green: 'Зе', yellow: 'Жё', red: 'Кр' },
     yourTurn: 'Ваш ход',
     hintLead: 'Решите по каждой новой вакансии.',
     hintShortlist: 'берёт её в шорт-лист и отправляет в Подготовку,',
@@ -1043,7 +1053,7 @@ export const ru: Catalog = {
     company: 'Компания',
     companyBrief: 'справка с шага оценки',
     vacancyText: 'Текст вакансии',
-    rejectedOn: (reason, day) => `Отклонена: ${reason}, ${day}.`,
+    rejectedOn: (reason, day) => `Отклонена: ${reason}, ${end(day)}`,
     rejectedPrepared: 'Отклик уже готовился, поэтому в Просмотр она не возвращается.',
     rejectedBack: '«Вернуть в Просмотр» снова ставит её в список и забывает причину.',
     rejectedHint: (reason) => `Отклонена: ${reason}`,
@@ -1093,7 +1103,7 @@ export const ru: Catalog = {
     duplicateDecisions: 'Решения о дублях',
     allDuplicates: 'Все дубли в Сборе',
     evaluated: (at, version) =>
-      version === null ? `Оценена ${at}.` : `Оценена ${at}, версия критериев ${version}.`,
+      version === null ? `Оценена ${end(at)}` : `Оценена ${at}, версия критериев ${version}.`,
     mergedBy: (who, day, why) => `Решение: ${who}, ${day}: ${why}`,
     mergedBeforeLog: 'Объединена до журнала решений.',
     withOther: (role, site) => ` с «${role}» (${site})`,
@@ -1206,15 +1216,15 @@ export const ru: Catalog = {
       rejected: 'Отклонена',
       closed: 'Закрыта',
       closedBy: 'Закрыта работодателем',
-      closedText: (day, was) => ` · ${day}. Она была ${was}; отправлять нечего.`,
+      closedText: (day, was) => ` · ${end(day)} Она была ${was}; отправлять нечего.`,
       filesStay: ' Её файлы остаются на месте.',
       application: 'Отклик',
-      readySince: (day) => `Готова с ${day}.`,
+      readySince: (day) => `Готова с ${end(day)}`,
       sendYourself: 'Отправьте файлы сами',
       thenMark: ', затем отметьте отклик.',
       workSince: (day) =>
-        `В работе с ${day}. Агент спрашивает вас в Claude Code по ходу дела; продолжайте с`,
-      shortlistedOn: (day) => `В шорт-листе с ${day}. Дальше: выполните`,
+        `В работе с ${end(day)} Агент спрашивает вас в Claude Code по ходу дела; продолжайте с`,
+      shortlistedOn: (day) => `В шорт-листе с ${end(day)} Дальше: выполните`,
       shortlistedEnd: 'в Claude Code; он спросит, какую вакансию готовить.',
       files: 'Файлы',
       copyHint: 'нажмите на путь, чтобы скопировать',
@@ -1266,7 +1276,7 @@ export const ru: Catalog = {
     title: 'Компании',
     paneLabel: 'Выбранная компания',
     lead: 'Все работодатели, названные источниками, по имени. Пометки «заблокирована», «наблюдение» и «цель» ставите вы.',
-    searchLabel: 'Поиск по имени или псевдониму',
+    searchLabel: 'Имя или псевдоним',
     empty: 'Компаний нет.',
     addLabel: 'Добавить компанию',
     addByHand: 'Добавить компанию вручную',
@@ -1523,7 +1533,7 @@ export const ru: Catalog = {
     raw: {
       subtitle:
         'Все карточки, которые вернули источники, сначала новые. Правила названий в настройках',
-      search: 'Поиск по должности или компании',
+      search: 'Должность, компания',
       source: 'Источник',
       allSources: 'Все источники',
       oneRun: 'Только один запуск',
@@ -1540,7 +1550,7 @@ export const ru: Catalog = {
         waiting: 'Ждут текста',
         title: 'Отсеяны по названию',
         blocked: 'Заблокированная компания',
-        merged: 'Слиты',
+        merged: 'Объединены',
       },
       columns: {
         vacancy: 'Вакансия',
@@ -1562,7 +1572,7 @@ export const ru: Catalog = {
       emptyTitle: 'Здесь пар нет',
       emptyText: 'Пары появятся, когда сбор найдёт похожие публикации.',
       split: 'Разделить',
-      merge: 'Слить',
+      merge: 'Объединить',
       keep: 'Не дубль',
       compare: 'Сравнить…',
       twoPostings: 'Две публикации',
@@ -1570,7 +1580,7 @@ export const ru: Catalog = {
       pick: 'Выберите пару, чтобы увидеть, почему решено так.',
       segments: {
         all: 'Все',
-        merged: 'Слиты',
+        merged: 'Объединены',
         doubtful: 'Возможные',
         parallel: 'Параллельные',
         reposted: 'Повторные',
@@ -1581,8 +1591,8 @@ export const ru: Catalog = {
       contained: (percent) => `${percent} совпадает`,
       byYou: 'решено вами',
       youOn: (day) => `вы, ${day}`,
-      lastBySystem: (at) => `Последнее решение системы, ${at}.`,
-      lastByYou: (at) => `Последнее решение ваше, ${at}.`,
+      lastBySystem: (at) => `Последнее решение системы, ${end(at)}`,
+      lastByYou: (at) => `Последнее решение ваше, ${end(at)}`,
       earlier: 'ранняя',
       later: 'поздняя',
       mergedInto: 'слита с ранней',
@@ -1631,7 +1641,7 @@ export const ru: Catalog = {
     },
     rated: {
       list: 'Оценённые вакансии',
-      search: 'Поиск по должности или компании',
+      search: 'Должность, компания',
       highestFirst: 'сначала с высшим баллом',
       newestFirst: 'сначала новые',
       emptyTitle: 'Оценённых вакансий нет',
@@ -1692,8 +1702,8 @@ export const ru: Catalog = {
   digest: {
     open: (count, raw) =>
       `${count} ${word(raw, 'открытая вакансия', 'открытые вакансии', 'открытых вакансий')}`,
-    lastCollection: (at) => `Последний сбор ${at}.`,
-    nextOne: (at) => `Следующий ${at}.`,
+    lastCollection: (at) => `Последний сбор ${end(at)}`,
+    nextOne: (at) => `Следующий ${end(at)}`,
     noneScheduled: 'Сбор по расписанию не назначен.',
     attention: 'Требует внимания',
     funnel: 'Воронка',
@@ -1706,7 +1716,7 @@ export const ru: Catalog = {
     noSource: 'Ни один источник не включён.',
     bars: {
       found: 'Найдено',
-      passedTitle: 'Прошли правила названий',
+      passedTitle: 'Прошли по названию',
       fetched: 'С текстом',
       passedFilters: 'Прошли фильтры',
       shortlisted: 'В шорт-листе',
@@ -1805,9 +1815,9 @@ export const ru: Catalog = {
       nothingSentText:
         'Отклик появляется здесь, когда вы отмечаете вакансию как отправленную в Подготовке или записываете отклик, отправленный самостоятельно.',
       goToPrepare: 'Перейти в Подготовку',
-      search: 'Поиск по компании или должности',
+      search: 'Компания, должность',
       registered: 'Записано:',
-      registeredText: (company, role, day) => `${company}, ${role}, отправлен ${day}.`,
+      registeredText: (company, role, day) => `${company}, ${role}, отправлен ${end(day)}`,
       caption: 'Отклики',
       sentOn: (day) => `отправлен ${day}`,
       pages: 'Страницы откликов',
@@ -1880,8 +1890,8 @@ export const ru: Catalog = {
       markAs: (status) => `Отметить «${status}»?`,
       becomes: (role, company, status) =>
         `${role} в ${company} получает статус «${status}». Это окончательно: потом можно добавлять только заметки, а события нельзя удалить.`,
-      added: (status, day) => `Добавлено: ${status}, ${day}.`,
-      noteAdded: (day) => `Заметка добавлена, ${day}.`,
+      added: (status, day) => `Добавлено: ${status}, ${end(day)}`,
+      noteAdded: (day) => `Заметка добавлена, ${end(day)}`,
       kept: 'Панель показывает отклик, как он сохранён сейчас; ваша заметка сохранена.',
     },
     details: {
@@ -1901,7 +1911,7 @@ export const ru: Catalog = {
       storedAlready: 'Уже записан',
       storedAlreadyColon: 'Уже записан:',
       storedText: (company, role, day) =>
-        `${company}, ${role}, отправлен ${day}. Ничего не записано; меняйте его в его панели.`,
+        `${company}, ${role}, отправлен ${end(day)} Ничего не записано; меняйте его в его панели.`,
       showIt: 'Показать',
       company: 'Компания',
       role: 'Должность',

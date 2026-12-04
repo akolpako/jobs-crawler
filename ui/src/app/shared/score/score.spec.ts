@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ruleName, Score, scoreBreakdown, signed } from './score';
 import { en } from '../../i18n/en';
+import { CATALOGS } from '../../i18n/i18n-testing';
 
 describe('Score', () => {
   function render(
@@ -25,6 +26,13 @@ describe('Score', () => {
     expect(score.classList).toContain('green');
     expect(score.getAttribute('aria-label')).toBe('Score 84 of 100, green');
     expect(score.title).toBe('Score 84 of 100, green');
+  });
+
+  it.each([
+    ['ru', 'Балл 84 из 100, группа «Зелёные»'],
+    ['de', 'Punktzahl 84 von 100, Gruppe Grün'],
+  ] as const)('names the band in %s', (language, label) => {
+    expect(CATALOGS[language].shared.score.label(84, 'green')).toBe(label);
   });
 
   it('spells out the breakdown in the title', () => {

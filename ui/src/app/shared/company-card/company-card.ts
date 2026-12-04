@@ -1,6 +1,10 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { lineBlocks } from '../text-lines';
+import { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
+
+/** How a company interviews, as the API keys it. */
+export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
 
 /**
  * The brief of the company the agent wrote, as paragraphs and lists the way a vacancy text is split; empty until one
@@ -86,15 +90,20 @@ export class CompanyCard {
   readonly size = input<string | null>(null);
   /** Reviews in short; `null` when unknown. */
   readonly reviews = input<string | null>(null);
-  /** `null` when unknown. */
-  readonly interviewStyle = input<string | null>(null);
+  /** `null` when unknown; shown in the language of the interface. */
+  readonly interviewStyle = input<InterviewStyle | null>(null);
 
   protected readonly blocks = computed(() => lineBlocks(this.brief() ?? '', (line) => line));
   protected readonly details = computed(() =>
     [
       { label: this.t().shared.companyCard.size, value: this.size() },
       { label: this.t().shared.companyCard.reviews, value: this.reviews() },
-      { label: this.t().shared.companyCard.interviews, value: this.interviewStyle() },
+      { label: this.t().shared.companyCard.interviews, value: this.styleWord() },
     ].filter((detail): detail is { label: string; value: string } => detail.value !== null),
   );
+
+  private styleWord(): string | null {
+    const style = this.interviewStyle();
+    return style === null ? null : this.t().shared.interviewStyles[style];
+  }
 }

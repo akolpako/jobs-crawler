@@ -123,7 +123,7 @@ describe('TitleRulesPage', () => {
     await TestBed.inject(I18n).use('ru');
     await fixture.whenStable();
 
-    expect(element.querySelector('h2')?.textContent).toBe('Фильтр заголовков');
+    expect(element.querySelector('h2')?.textContent).toBe('Фильтр названий');
     expect([...element.querySelectorAll('.field-label')].map((l) => l.textContent)).toEqual([
       'Пропуск',
       'Отказ',

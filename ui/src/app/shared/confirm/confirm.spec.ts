@@ -58,6 +58,12 @@ describe('Confirm', () => {
     expect(document.activeElement).toBe(buttons(dialog)[0]);
   });
 
+  it('names the button that goes back as the question asks', async () => {
+    const dialog = await ask({ ...MERGE, cancel: 'Stay' });
+
+    expect(buttons(dialog).map((b) => b.textContent?.trim())).toEqual(['Stay', 'Merge']);
+  });
+
   it('goes ahead with its button', async () => {
     buttons(await ask())[1].click();
 

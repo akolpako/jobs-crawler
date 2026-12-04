@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type APIRequestContext, type Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
@@ -244,6 +244,105 @@ for (const language of ['ru', 'de'] as const) {
 
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expectAccessible(page, 'body');
+    });
+  });
+}
+
+/** The placeholders of the inputs on the page that the input cuts: their text is wider than the room inside. */
+function cutPlaceholders(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return ['no canvas'];
+    return [...document.querySelectorAll<HTMLInputElement>('input[placeholder]')]
+      .filter((input) => input.offsetParent !== null)
+      .filter((input) => {
+        const style = getComputedStyle(input);
+        context.font = style.font;
+        const room =
+          input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+        return context.measureText(input.placeholder).width > room;
+      })
+      .map((input) => input.placeholder);
+  });
+}
+
+/** The labels of the first bar list on the page that end with an ellipsis. */
+function cutBarLabels(page: Page): Promise<string[]> {
+  return page
+    .locator('app-bar-list')
+    .first()
+    .evaluate((list) =>
+      [...list.querySelectorAll<HTMLElement>('.lab')]
+        .filter((label) => label.scrollWidth > label.clientWidth)
+        .map((label) => label.textContent ?? ''),
+    );
+}
+
+const NOTHING_TO_ADD = async () => {};
+
+async function anApplication(request: APIRequestContext): Promise<void> {
+  const response = await request.post(`${SERVER}/api/applications`, {
+    data: { company: 'Example Systems AG', role: 'Java Engineer', appliedAt: '2026-11-02' },
+  });
+  expect(response.status()).toBe(201);
+}
+
+/** The screens with a search field, each with what it needs stored to show it. */
+const SEARCH_SCREENS: readonly (readonly [
+  string,
+  string,
+  (request: APIRequestContext) => Promise<void>,
+])[] = [
+  ['/collect/raw', 'app-raw-page', NOTHING_TO_ADD],
+  ['/evaluate?view=rated&key=green', 'app-evaluate-page', NOTHING_TO_ADD],
+  ['/companies', 'app-companies-page', NOTHING_TO_ADD],
+  ['/applied', 'app-applied-page', anApplication],
+  ['/settings/places', 'app-places-page', NOTHING_TO_ADD],
+];
+
+for (const language of ['ru', 'de'] as const) {
+  for (const [look, options] of [
+    ['wide', LOOKS.light],
+    ['phone', LOOKS.phone],
+  ] as const) {
+    test.describe(`texts that fit, ${language}, ${look}`, () => {
+      test.use(options);
+
+      for (const [address, host, arrange] of SEARCH_SCREENS) {
+        test(`${address} shows its placeholders whole`, async ({ page, request }) => {
+          await arrange(request);
+          await speak(page, language);
+          await page.goto(address);
+          await expect(page.locator(`${host} input[placeholder]:visible`).first()).toBeVisible();
+          await page.waitForLoadState('networkidle');
+
+          expect(await cutPlaceholders(page)).toEqual([]);
+        });
+      }
+
+      test('Digest shows the steps of the funnel whole', async ({ page, request }) => {
+        await speak(page, language);
+        await request.post(`${SERVER}/e2e/runs`);
+        await page.goto('/digest');
+        await expect(page.locator('app-bar-list .lab').first()).toBeVisible();
+
+        expect(await cutBarLabels(page)).toEqual([]);
+      });
+    });
+  }
+
+  test.describe(`criteria, ${language}`, () => {
+    test.use({ colorScheme: 'light', viewport: { width: 1440, height: 1900 } });
+
+    test('looks as agreed', async ({ page }) => {
+      await speak(page, language);
+      await page.goto('/settings/criteria');
+      await expect(page.locator('app-criteria-page h2')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+
+      await expect(page).toHaveScreenshot(`criteria-${language}-light.png`, {
+        mask: [page.locator('app-criteria-page .screen-head p')],
+      });
     });
   });
 }

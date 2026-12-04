@@ -10,7 +10,14 @@ describe('I18n', () => {
     i18n = TestBed.inject(I18n);
   });
 
-  afterEach(() => document.documentElement.setAttribute('lang', 'en'));
+  afterEach(() => {
+    document.documentElement.setAttribute('lang', 'en');
+    localStorage.clear();
+  });
+
+  function noAnswer(): Promise<never> {
+    return Promise.reject(new HttpErrorResponse({ status: 0 }));
+  }
 
   function notFound(): Promise<never> {
     return Promise.reject(new HttpErrorResponse({ status: 404, statusText: 'Not Found' }));
@@ -31,13 +38,30 @@ describe('I18n', () => {
 
   it.each([
     ['without settings', notFound],
-    ['when the server does not answer', () => Promise.reject(new HttpErrorResponse({ status: 0 }))],
+    ['when the server does not answer and no language was read before', noAnswer],
     ['with a language it does not know', () => Promise.resolve({ language: 'fr' })],
   ])('starts in English %s', async (_case, settings) => {
     await i18n.follow(settings());
 
     expect(i18n.language()).toBe('en');
     expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('keeps the language last read when the server does not answer', async () => {
+    await i18n.follow(Promise.resolve({ language: 'ru' }));
+    const reloaded = TestBed.resetTestingModule().inject(I18n);
+
+    await reloaded.follow(noAnswer());
+
+    expect(reloaded.language()).toBe('ru');
+  });
+
+  it('starts in English without settings even after another language was read', async () => {
+    await i18n.use('de');
+
+    await i18n.follow(notFound());
+
+    expect(i18n.language()).toBe('en');
   });
 
   it('switches the texts, the formats and the language of the page', async () => {
@@ -100,4 +124,28 @@ describe('the counts of the catalogs', () => {
   ])('take the Russian form of %i', (count, text) => {
     expect(CATALOGS.ru.settings.schedule.hours(count)).toBe(text);
   });
+});
+
+describe('a date at the end of a sentence', () => {
+  it.each([
+    ['ru', CATALOGS.ru.prepare.pane.readySince('21 нояб.'), 'Готова с 21 нояб.'],
+    ['ru', CATALOGS.ru.review.rejectedOn('дубль', '4 дек.'), 'Отклонена: дубль, 4 дек.'],
+    ['ru', CATALOGS.ru.applied.page.registeredText('A', 'B', '4 дек.'), 'A, B, отправлен 4 дек.'],
+    ['de', CATALOGS.de.prepare.pane.readySince('21. Nov.'), 'Bereit seit 21. Nov.'],
+    ['ru', CATALOGS.ru.prepare.pane.readySince('21 мая'), 'Готова с 21 мая.'],
+  ])('ends with one dot in %s: %s', (_language, text, expected) => {
+    expect(text).toBe(expected);
+  });
+});
+
+describe('the badges of the bands', () => {
+  it.each(['en', 'ru', 'de'] as const)(
+    'differ without colour and read as no digit in %s',
+    (language) => {
+      const marks = Object.values(CATALOGS[language].review.bandMarks);
+
+      expect(new Set(marks).size).toBe(3);
+      expect(marks.filter((mark) => /^[ЗзОо0-9]$/.test(mark))).toEqual([]);
+    },
+  );
 });

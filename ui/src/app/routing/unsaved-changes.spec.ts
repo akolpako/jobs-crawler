@@ -4,7 +4,13 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
-import { discardUnsavedChanges, HasUnsavedChanges, unsavedChanges } from './unsaved-changes';
+import { CATALOGS } from '../i18n/i18n-testing';
+import {
+  discardQuestion,
+  discardUnsavedChanges,
+  HasUnsavedChanges,
+  unsavedChanges,
+} from './unsaved-changes';
 
 @Component({ template: '' })
 class Draft implements HasUnsavedChanges {
@@ -92,5 +98,19 @@ describe('unsaved changes', () => {
     await harness.navigateByUrl('/elsewhere');
 
     expect(closeTab().defaultPrevented).toBe(false);
+  });
+});
+
+describe('discardQuestion', () => {
+  it.each([
+    ['ru', 'Уйти со страницы? Не сохранено изменений: 1', 'Остаться', 'Не сохранять'],
+    ['de', '1 ungespeicherte Änderung verwerfen?', 'Bleiben', 'Nicht speichern'],
+  ] as const)('stays or leaves without saving in %s', (language, title, cancel, confirm) => {
+    expect(discardQuestion(1, CATALOGS[language].unsaved)).toEqual({
+      title,
+      text: CATALOGS[language].unsaved.text,
+      cancel,
+      confirm,
+    });
   });
 });

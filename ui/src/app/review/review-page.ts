@@ -183,7 +183,7 @@ export class ReviewPage {
   private readonly due = (list: ReviewList) => (list.key === REJECTED_LIST ? 0 : this.left(list));
 
   protected readonly navItems = computed<ListNavItem[]>(() =>
-    this.lists().map((list) => navItem(list, this.left(list))),
+    this.lists().map((list) => navItem(list, this.left(list), this.t().review.bandMarks)),
   );
 
   /** Vacancies of the bands: all of this visit, and those still to decide. */
@@ -751,7 +751,11 @@ export class ReviewPage {
 }
 
 /** A list in the side panel: a band with its letter, the other lists with their icons. */
-function navItem(list: ReviewList, count: number): ListNavItem {
+function navItem(
+  list: ReviewList,
+  count: number,
+  marks: Readonly<Record<string, string>>,
+): ListNavItem {
   switch (list.key) {
     case WATCH_LIST:
       return { id: list.key, name: list.name, rule: list.rule, icon: 'eye', count };
@@ -764,7 +768,7 @@ function navItem(list: ReviewList, count: number): ListNavItem {
         id: list.key,
         name: list.name,
         rule: list.rule,
-        mark: list.name.charAt(0),
+        mark: marks[list.key] ?? list.name.charAt(0),
         tone: list.key,
         count,
       };

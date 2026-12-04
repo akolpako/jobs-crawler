@@ -5,6 +5,8 @@ import { Catalog } from './en';
 const formats = new Formats(LOCALES.de);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
+/** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
+const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
 export const de: Catalog = {
   problem: {
@@ -88,7 +90,8 @@ export const de: Catalog = {
   unsaved: {
     title: (n) => `${num(n)} ungespeicherte ${n === 1 ? 'Änderung' : 'Änderungen'} verwerfen?`,
     text: 'Sie gehen verloren, wenn Sie die Seite verlassen.',
-    confirm: 'Verwerfen',
+    confirm: 'Nicht speichern',
+    stay: 'Bleiben',
   },
   settings: {
     title: 'Einstellungen',
@@ -207,7 +210,7 @@ export const de: Catalog = {
     criteria: {
       title: 'Kriterien',
       lead: (version, at) =>
-        `Version ${version}, gespeichert ${at}. Klicken Sie auf eine Zeile, um sie zu ändern; Speichern erzeugt eine neue Version.`,
+        `Version ${version}, gespeichert ${end(at)} Klicken Sie auf eine Zeile, um sie zu ändern; Speichern erzeugt eine neue Version.`,
       leadEmpty:
         'Noch keine Kriterien. Fügen Sie Regeln hinzu; Speichern erzeugt die erste Version.',
       hardRules: 'Harte Regeln',
@@ -384,7 +387,7 @@ export const de: Catalog = {
       changePlaceOf: (raw) => `Ort von ${raw} ändern`,
       setPlaceOf: (raw) => `Ort von ${raw} setzen`,
       all: 'Alle Orte',
-      find: 'Ort oder Schreibweise suchen',
+      find: 'Ort oder Schreibweise',
       noPlaces: 'Noch keine Orte.',
       noMatch: (text) => `Kein Ort und keine Schreibweise „${text}“.`,
       cities: 'Städte:',
@@ -786,7 +789,7 @@ export const de: Catalog = {
       showInText: 'Im Text zeigen',
     },
     score: {
-      label: (score, band) => `Punktzahl ${score} von 100, ${band}`,
+      label: (score, band) => `Punktzahl ${score} von 100, Gruppe ${de.shared.bands[band] ?? band}`,
       nothing: 'nichts',
       plusN: (n) => `Plus ${num(n)}`,
       minusN: (n) => `Minus ${num(n)}`,
@@ -938,10 +941,17 @@ export const de: Catalog = {
       reviews: 'Bewertungen',
       interviews: 'Vorstellungsgespräche',
     },
+    bands: { green: 'Grün', yellow: 'Gelb', red: 'Rot' },
+    interviewStyles: {
+      unknown: 'unbekannt',
+      practical: 'praxisnah',
+      leetcode: 'Algorithmusaufgaben',
+    },
     reasonPicker: { title: 'Warum nicht?', hint: 'Drücken Sie eine Zahl oder Esc' },
   },
   review: {
     title: 'Sichten',
+    bandMarks: { green: 'Gr', yellow: 'Ge', red: 'Ro' },
     yourTurn: 'Sie sind dran',
     hintLead: 'Entscheiden Sie über jede neue Stelle.',
     hintShortlist: 'nimmt sie in die Auswahl und schickt sie zu Vorbereiten,',
@@ -1043,7 +1053,7 @@ export const de: Catalog = {
     company: 'Firma',
     companyBrief: 'Kurzprofil aus dem Bewertungsschritt',
     vacancyText: 'Stellentext',
-    rejectedOn: (reason, day) => `Abgelehnt: ${reason}, ${day}.`,
+    rejectedOn: (reason, day) => `Abgelehnt: ${reason}, ${end(day)}`,
     rejectedPrepared:
       'Die Bewerbung wurde schon vorbereitet, daher geht sie nicht zurück zu Sichten.',
     rejectedBack: '«Zurück zu Sichten» setzt sie wieder in ihre Liste und vergisst den Grund.',
@@ -1094,7 +1104,7 @@ export const de: Catalog = {
     duplicateDecisions: 'Entscheidungen zu Duplikaten',
     allDuplicates: 'Alle Duplikate in Sammeln',
     evaluated: (at, version) =>
-      version === null ? `Bewertet ${at}.` : `Bewertet ${at}, Kriterien Version ${version}.`,
+      version === null ? `Bewertet ${end(at)}` : `Bewertet ${at}, Kriterien Version ${version}.`,
     mergedBy: (who, day, why) => `Entschieden von: ${who}, ${day}: ${why}`,
     mergedBeforeLog: 'Vor dem Entscheidungsprotokoll zusammengeführt.',
     withOther: (role, site) => ` mit ${role} (${site})`,
@@ -1208,15 +1218,15 @@ export const de: Catalog = {
       rejected: 'Abgelehnt',
       closed: 'Geschlossen',
       closedBy: 'Vom Arbeitgeber geschlossen',
-      closedText: (day, was) => ` · ${day}. Sie war ${was}; es gibt nichts zu senden.`,
+      closedText: (day, was) => ` · ${end(day)} Sie war ${was}; es gibt nichts zu senden.`,
       filesStay: ' Ihre Dateien bleiben, wo sie sind.',
       application: 'Bewerbung',
-      readySince: (day) => `Bereit seit ${day}.`,
+      readySince: (day) => `Bereit seit ${end(day)}`,
       sendYourself: 'Senden Sie die Dateien selbst',
       thenMark: ' und markieren Sie sie dann als beworben.',
       workSince: (day) =>
-        `In Arbeit seit ${day}. Der Agent fragt Sie unterwegs in Claude Code; weiter mit`,
-      shortlistedOn: (day) => `Ausgewählt ${day}. Als Nächstes: führen Sie`,
+        `In Arbeit seit ${end(day)} Der Agent fragt Sie unterwegs in Claude Code; weiter mit`,
+      shortlistedOn: (day) => `Ausgewählt ${end(day)} Als Nächstes: führen Sie`,
       shortlistedEnd: 'in Claude Code aus; es fragt, welche Stelle vorbereitet wird.',
       files: 'Dateien',
       copyHint: 'Klick auf einen Pfad kopiert ihn',
@@ -1588,8 +1598,8 @@ export const de: Catalog = {
       contained: (percent) => `${percent} enthalten`,
       byYou: 'von Ihnen entschieden',
       youOn: (day) => `Sie, ${day}`,
-      lastBySystem: (at) => `Zuletzt vom System entschieden, ${at}.`,
-      lastByYou: (at) => `Zuletzt von Ihnen entschieden, ${at}.`,
+      lastBySystem: (at) => `Zuletzt vom System entschieden, ${end(at)}`,
+      lastByYou: (at) => `Zuletzt von Ihnen entschieden, ${end(at)}`,
       earlier: 'früher',
       later: 'später',
       mergedInto: 'in die frühere zusammengeführt',
@@ -1700,8 +1710,8 @@ export const de: Catalog = {
   },
   digest: {
     open: (n, count) => `${n} ${count === 1 ? 'offene Stelle' : 'offene Stellen'}`,
-    lastCollection: (at) => `Letzte Sammlung ${at}.`,
-    nextOne: (at) => `Nächste ${at}.`,
+    lastCollection: (at) => `Letzte Sammlung ${end(at)}`,
+    nextOne: (at) => `Nächste ${end(at)}`,
     noneScheduled: 'Keine Sammlung ist geplant.',
     attention: 'Braucht Aufmerksamkeit',
     funnel: 'Trichter',
@@ -1817,7 +1827,7 @@ export const de: Catalog = {
       goToPrepare: 'Zu Vorbereiten',
       search: 'Firma oder Rolle suchen',
       registered: 'Erfasst:',
-      registeredText: (company, role, day) => `${company}, ${role}, gesendet am ${day}.`,
+      registeredText: (company, role, day) => `${company}, ${role}, gesendet am ${end(day)}`,
       caption: 'Bewerbungen',
       sentOn: (day) => `gesendet ${day}`,
       pages: 'Seiten der Bewerbungen',
@@ -1889,8 +1899,8 @@ export const de: Catalog = {
       markAs: (status) => `Als „${status}“ markieren?`,
       becomes: (role, company, status) =>
         `${role} bei ${company} wird „${status}“. Das ist endgültig: Danach lassen sich nur Notizen hinzufügen, und Ereignisse lassen sich nicht entfernen.`,
-      added: (status, day) => `Hinzugefügt: ${status}, ${day}.`,
-      noteAdded: (day) => `Notiz hinzugefügt, ${day}.`,
+      added: (status, day) => `Hinzugefügt: ${status}, ${end(day)}`,
+      noteAdded: (day) => `Notiz hinzugefügt, ${end(day)}`,
       kept: 'Der Bereich zeigt sie, wie sie jetzt gespeichert ist; Ihre Notiz bleibt erhalten.',
     },
     details: {
@@ -1910,7 +1920,7 @@ export const de: Catalog = {
       storedAlready: 'Schon gespeichert',
       storedAlreadyColon: 'Schon gespeichert:',
       storedText: (company, role, day) =>
-        `${company}, ${role}, gesendet am ${day}. Nichts wurde geschrieben; ändern Sie sie in ihrem Bereich.`,
+        `${company}, ${role}, gesendet am ${end(day)} Nichts wurde geschrieben; ändern Sie sie in ihrem Bereich.`,
       showIt: 'Zeigen',
       company: 'Firma',
       role: 'Rolle',

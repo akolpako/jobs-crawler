@@ -1,4 +1,5 @@
-import { Component, computed, input, output, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { I18n } from '../i18n/i18n';
 import { Related } from '../api/duplicate';
 import { SiteMarks } from '../shared/compare/compare';
 import { RelatedMenu } from '../shared/related-menu/related-menu';
@@ -54,11 +55,18 @@ export class Similar {
   readonly compared = output<string>();
 
   private readonly menu = viewChild(RelatedMenu);
+  private readonly i18n = inject(I18n);
 
   protected readonly items = computed(() => {
     const related = this.related();
     if (related?.id !== this.vacancyId()) return [];
-    return similarItems(related, this.vacancyId(), this.sites());
+    return similarItems(
+      this.i18n.t(),
+      this.i18n.formats(),
+      related,
+      this.vacancyId(),
+      this.sites(),
+    );
   });
 
   /** Opens the menu; `false` when the vacancy has no similar postings. */

@@ -1,15 +1,21 @@
 {
-  "words": ["AI", "Esc", "LinkedIn", "jobs.ch", "swissdevjobs"],
+  "words": [
+    "/jobs prepare",
+    "AI",
+    "Esc",
+    "jobs.ch",
+    "LinkedIn",
+    "o",
+    "s",
+    "swissdevjobs",
+    "u",
+    "x"
+  ],
   "folders": [
     "src/app/applied",
     "src/app/collect",
-    "src/app/companies",
     "src/app/digest",
-    "src/app/duplicates",
     "src/app/evaluate",
-    "src/app/prepare",
-    "src/app/review",
-    "src/app/vacancy",
     "src/app/settings/criteria-page.ts",
     "src/app/settings/criteria-part",
     "src/app/settings/export-page.ts",

@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, expectAccessible, test } from './fixtures';
+import { expect, expectAccessible, LONG_ROLE, ReviewScreen, SERVER, test } from './fixtures';
 
 /** Settings → Language and the switch of the language of the interface. */
 async function open(page: Page): Promise<void> {
@@ -114,6 +114,67 @@ for (const language of ['ru', 'de'] as const) {
         mask: [page.locator('app-language-page .message')],
       });
       await expectAccessible(page, 'app-language-page');
+    });
+  });
+}
+
+/** Switches the interface to `language` on Settings → Language, as a user does. */
+async function speak(page: Page, language: 'ru' | 'de'): Promise<void> {
+  await open(page);
+  await page.locator(`app-language-page input[value=${language}]`).check();
+  await expect(page.locator('html')).toHaveAttribute('lang', language);
+}
+
+async function openVacancy(page: Page): Promise<void> {
+  const found = await page.request.get(`${SERVER}/api/vacancies?q=Settlement`);
+  const items = ((await found.json()) as { items: { id: string; role: string }[] }).items;
+  const id = items.find((item) => item.role === LONG_ROLE)?.id;
+  expect(id).toBeDefined();
+  await page.goto(`/vacancy/${id}`);
+  await expect(page.locator('app-vacancy-page h2')).toHaveText(LONG_ROLE);
+  await expect(page.locator('app-company-card li').first()).toBeVisible();
+}
+
+for (const language of ['ru', 'de'] as const) {
+  test.describe(`screens, ${language}`, () => {
+    test.use(LOOKS.light);
+
+    test('Review with its pane looks as agreed', async ({ page }) => {
+      await speak(page, language);
+      const review = new ReviewScreen(page);
+      await page.goto('/review?list=green');
+      await expect(review.current).toBeVisible();
+      await expect(review.pane).toContainText('Own the architecture of the settlement services');
+      await page.waitForLoadState('networkidle');
+
+      await expect(page).toHaveScreenshot(`review-${language}-light.png`);
+      await expectAccessible(page, 'app-review-page');
+    });
+
+    test('Vacancy looks as agreed', async ({ page }) => {
+      await speak(page, language);
+      await openVacancy(page);
+      await page.waitForLoadState('networkidle');
+
+      await expect(page).toHaveScreenshot(`vacancy-${language}-light.png`);
+      await expectAccessible(page, 'app-vacancy-page');
+    });
+  });
+
+  test.describe(`screens, ${language}, phone`, () => {
+    test.use({ colorScheme: 'dark', viewport: { width: 390, height: 844 } });
+
+    test('Review looks as agreed', async ({ page }) => {
+      await speak(page, language);
+      const review = new ReviewScreen(page);
+      await page.goto('/review?list=green');
+      await expect(review.current).toBeVisible();
+      await page.waitForLoadState('networkidle');
+
+      await expect(page).toHaveScreenshot(`review-${language}-phone-dark.png`, {
+        mask: [page.locator('app-red-flag')],
+      });
+      await expectAccessible(page, 'app-review-page');
     });
   });
 }

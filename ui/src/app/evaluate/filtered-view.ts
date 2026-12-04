@@ -202,7 +202,7 @@ export class FilteredView {
       location: vacancy,
       pill: rulesBadge(this.i18n.t().shared, vacancy.rules),
       tone: 'warn',
-      date: shortDay(vacancy.postedAt),
+      date: shortDay(this.i18n.formats(), vacancy.postedAt),
     })),
   );
 

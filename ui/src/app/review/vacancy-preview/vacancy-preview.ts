@@ -39,11 +39,10 @@ export type WatchAction = 'watch' | 'unwatch' | null;
 /**
  * `4.1 of 5, 86 reviews on kununu`; `null` without a rating, when the brief itself says the reviews were not checked.
  */
-export function reviewsText(company: Company | null): string | null {
+export function reviewsText(t: Catalog, company: Company | null): string | null {
   const rating = company?.rating;
   if (!rating) return null;
-  const reviews = rating.reviews === null ? '' : `, ${rating.reviews} reviews`;
-  return `${rating.value} of 5${reviews} on ${rating.source}`;
+  return t.review.reviews(rating.value, rating.reviews, rating.source);
 }
 
 /**
@@ -74,7 +73,7 @@ export function reviewsText(company: Company | null): string | null {
             <h3>{{ row().role }}</h3>
             <p>{{ companyName() }}<app-place [location]="row()" lead=", " /></p>
             @if (companyWatched()) {
-              <app-pill class="watch-badge" text="Company watched" tone="neutral" />
+              <app-pill class="watch-badge" [text]="t().review.companyWatched" tone="neutral" />
             }
           </div>
         </div>
@@ -94,10 +93,12 @@ export function reviewsText(company: Company | null): string | null {
           <div class="actions">
             @if (undoable()) {
               <button type="button" class="btn primary" (click)="back.emit()">
-                Undo <kbd>u</kbd>
+                {{ t().review.actions.undo }} <kbd>u</kbd>
               </button>
             }
-            <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+            <button type="button" class="btn" (click)="open.emit()">
+              {{ t().review.actions.open }} <kbd>o</kbd>
+            </button>
           </div>
         }
         @case ('rejected') {
@@ -105,29 +106,37 @@ export function reviewsText(company: Company | null): string | null {
           <div class="actions">
             @if (!prepared()) {
               <button type="button" class="btn primary" (click)="back.emit()">
-                Back to Review <kbd>u</kbd>
+                {{ t().review.actions.backToReview }} <kbd>u</kbd>
               </button>
             }
-            <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+            <button type="button" class="btn" (click)="open.emit()">
+              {{ t().review.actions.open }} <kbd>o</kbd>
+            </button>
           </div>
         }
         @default {
           <div class="actions">
             <button type="button" class="btn primary" (click)="shortlist.emit()">
-              Shortlist <kbd>s</kbd>
+              {{ t().review.actions.shortlist }} <kbd>s</kbd>
             </button>
-            <button type="button" class="btn" (click)="reject.emit()">Reject <kbd>x</kbd></button>
+            <button type="button" class="btn" (click)="reject.emit()">
+              {{ t().review.actions.reject }} <kbd>x</kbd>
+            </button>
             @switch (watchAction()) {
               @case ('watch') {
-                <button type="button" class="btn" (click)="watch.emit()">Watch <kbd>w</kbd></button>
+                <button type="button" class="btn" (click)="watch.emit()">
+                  {{ t().review.actions.watch }} <kbd>w</kbd>
+                </button>
               }
               @case ('unwatch') {
                 <button type="button" class="btn" (click)="unwatch.emit()">
-                  Unwatch <kbd>w</kbd>
+                  {{ t().review.actions.unwatch }} <kbd>w</kbd>
                 </button>
               }
             }
-            <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+            <button type="button" class="btn" (click)="open.emit()">
+              {{ t().review.actions.open }} <kbd>o</kbd>
+            </button>
           </div>
         }
       }
@@ -147,7 +156,7 @@ export function reviewsText(company: Company | null): string | null {
 
     <section>
       <h4>
-        Why {{ list().name }}<small>{{ list().rule }}</small>
+        {{ t().review.why(list().name) }}<small>{{ list().rule }}</small>
       </h4>
       @if (row().score !== null && row().group) {
         <p class="breakdown">
@@ -164,7 +173,7 @@ export function reviewsText(company: Company | null): string | null {
             <app-chip
               kind="minus"
               [text]="rule.text"
-              [action]="quoted().has(rule.n) ? 'Show in the text' : null"
+              [action]="quoted().has(rule.n) ? t().shared.chip.showInText : null"
               (pressed)="text()?.reveal(rule.n)"
             />
           }
@@ -187,7 +196,9 @@ export function reviewsText(company: Company | null): string | null {
 
     @if (!compact()) {
       <section>
-        <h4>Company<small>brief from the rating step</small></h4>
+        <h4>
+          {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
+        </h4>
         <app-company-card
           [brief]="company()?.shortBrief?.text ?? null"
           [reviews]="reviews()"
@@ -195,7 +206,7 @@ export function reviewsText(company: Company | null): string | null {
         />
       </section>
       <section>
-        <h4>Vacancy text</h4>
+        <h4>{{ t().review.vacancyText }}</h4>
         @if (detail(); as vacancy) {
           <app-vacancy-text
             [text]="vacancy.text"
@@ -203,7 +214,7 @@ export function reviewsText(company: Company | null): string | null {
             [translation]="vacancy.translation"
           />
         } @else {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </section>
     }
@@ -316,6 +327,7 @@ export function reviewsText(company: Company | null): string | null {
 })
 export class VacancyPreview {
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   readonly row = input.required<ReviewRow>();
   /** The company's logo; `null` for the initials. */
   readonly logo = input<string | null>(null);
@@ -350,7 +362,9 @@ export class VacancyPreview {
   readonly openPlace = output<string>();
 
   /** The badge of a vacancy on the watch list whose company is watched too; none on a vacancy of a band. */
-  protected readonly companyName = computed(() => this.row().company ?? 'Hidden employer');
+  protected readonly companyName = computed(
+    () => this.row().company ?? this.t().shared.hiddenEmployer,
+  );
   protected readonly companyWatched = computed(
     () => this.row().watched && this.row().companyWatched,
   );
@@ -369,10 +383,10 @@ export class VacancyPreview {
   protected readonly rejectedText = computed(() => {
     const state = this.state();
     if (state.kind !== 'rejected') return '';
-    const said = `Rejected: ${state.rejection.label.toLowerCase()}, ${shortDay(state.rejection.at)}.`;
-    return state.rejection.prepared
-      ? `${said} The application was prepared before, so it does not go back to Review.`
-      : `${said} Back to Review puts it into its list again and forgets the reason.`;
+    const w = this.t().review;
+    const day = shortDay(this.i18n.formats(), state.rejection.at);
+    const said = w.rejectedOn(state.rejection.label.toLowerCase(), day);
+    return `${said} ${state.rejection.prepared ? w.rejectedPrepared : w.rejectedBack}`;
   });
   protected readonly text = viewChild(VacancyText);
 
@@ -390,9 +404,14 @@ export class VacancyPreview {
 
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
   protected readonly facts = computed(() =>
-    vacancyFacts(this.row(), (id) => this.sourceNames()[id] ?? id, this.placeFact()),
+    vacancyFacts(
+      { t: this.t(), f: this.i18n.formats() },
+      this.row(),
+      (id) => this.sourceNames()[id] ?? id,
+      this.placeFact(),
+    ),
   );
-  protected readonly reviews = computed(() => reviewsText(this.company()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.company()));
   protected readonly breakdown = computed(() => {
     const row = this.row();
     return row.raw === null || row.score === null

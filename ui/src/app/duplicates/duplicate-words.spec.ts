@@ -7,6 +7,10 @@ import {
   verdictPill,
 } from './duplicate-words';
 import { signals, systemDecision, userDecision } from './test-data';
+import { en } from '../i18n/en';
+import { ru } from '../i18n/ru';
+
+const WORDS = en.duplicates;
 
 describe('duplicate words', () => {
   it.each<[JournalVerdict, string, string]>([
@@ -19,7 +23,7 @@ describe('duplicate words', () => {
     ['not_duplicate', 'Not a duplicate', 'neutral'],
     ['split', 'Split', 'warn'],
   ])('names the verdict %s', (verdict, text, tone) => {
-    expect(verdictPill(verdict)).toEqual({ text, tone });
+    expect(verdictPill(WORDS, verdict)).toEqual({ text, tone });
   });
 
   it.each([
@@ -27,20 +31,20 @@ describe('duplicate words', () => {
     [0.74, 'Text 74% contained, below 90%.'],
     [0.41, 'Text 41% contained, below 60%.'],
   ])('measures a text contained %f against the bounds', (containment, words) => {
-    expect(textWords(signals({ containment }), 0.9)).toBe(words);
+    expect(textWords(WORDS, signals({ containment }), 0.9)).toBe(words);
   });
 
   it('says a text is too short to compare unless the reference number speaks', () => {
-    expect(textWords(signals({ words: [80, 400] }), 0.9)).toBe(
+    expect(textWords(WORDS, signals({ words: [80, 400] }), 0.9)).toBe(
       'Text too short to compare (80 words).',
     );
-    expect(textWords(signals({ words: [80, 400], reference: 'same' }), 0.9)).toBe(
+    expect(textWords(WORDS, signals({ words: [80, 400], reference: 'same' }), 0.9)).toBe(
       'Text 95% contained, from 90% it merges.',
     );
   });
 
   it('explains a decision of the server by its signals', () => {
-    expect(decisionSentence(systemDecision())).toBe(
+    expect(decisionSentence(WORDS, systemDecision())).toBe(
       'Text 95% contained, from 90% it merges. Same title, same place, other site.',
     );
   });
@@ -67,24 +71,36 @@ describe('duplicate words', () => {
       'Text 50% contained, below 60%. Same title, place not recognised yet, same site, the earlier one no longer listed. Same title, the text not alike enough to merge.',
     ],
   ])('adds what the rule %s says', (rule, read, sentence) => {
-    expect(decisionSentence(systemDecision({ rule, signals: signals(read) }))).toBe(sentence);
+    expect(decisionSentence(WORDS, systemDecision({ rule, signals: signals(read) }))).toBe(
+      sentence,
+    );
   });
 
   it('says what the user decided', () => {
-    expect(decisionSentence(userDecision({ verdict: 'not_duplicate' }))).toBe(
+    expect(decisionSentence(WORDS, userDecision({ verdict: 'not_duplicate' }))).toBe(
       'You: not a duplicate.',
     );
-    expect(decisionSentence(userDecision({ by: 'agent', verdict: 'split' }))).toBe(
+    expect(decisionSentence(WORDS, userDecision({ by: 'agent', verdict: 'split' }))).toBe(
       'The agent, on your word: split.',
     );
   });
 
   it('gives the short numbers of a pair', () => {
-    expect(decisionNumbers(signals())).toBe('95% contained · other site');
-    expect(decisionNumbers(null)).toBe('decided by you');
+    expect(decisionNumbers(WORDS, signals())).toBe('95% contained · other site');
+    expect(decisionNumbers(WORDS, null)).toBe('decided by you');
   });
 
   it('says a tie made before the log by its similarity', () => {
-    expect(beforeTheLog(0.88)).toBe('Decided before the log: 88% similar.');
+    expect(beforeTheLog(WORDS, 0.88)).toBe('Decided before the log: 88% similar.');
+  });
+
+  it('speaks the main language', () => {
+    expect([
+      verdictPill(ru.duplicates, 'doubtful').text,
+      decisionSentence(ru.duplicates, systemDecision()),
+    ]).toEqual([
+      'Возможный дубль',
+      'Совпадение текста 95%, объединяется от 90%. То же название, то же место, другой сайт.',
+    ]);
   });
 });

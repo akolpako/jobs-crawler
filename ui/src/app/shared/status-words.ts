@@ -1,9 +1,9 @@
 import { COMPANY_BLOCKED, VacancyDetail } from '../api/vacancy';
 import type { Catalog } from '../i18n/en';
 import { keyLabel } from './key-label';
+import { PillTone } from './pill/pill';
 
 type SharedWords = Catalog['shared'];
-import { PillTone } from './pill/pill';
 
 const TONES: Readonly<Record<string, PillTone>> = {
   new: 'violet',

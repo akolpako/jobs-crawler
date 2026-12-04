@@ -1,9 +1,9 @@
 import { CriteriaVersion, Mark, RuleText } from '../api/criteria';
 import { keyLabel } from '../shared/key-label';
 import type { Catalog } from '../i18n/en';
-import { markHint } from '../shared/mark-words';
+import { markHint, systemFlagLabel } from '../shared/mark-words';
 import { RedFlagFact } from '../api/company';
-import { DuplicateLink, StatusChange, VacancyDetail, VacancyStatus } from '../api/vacancy';
+import { DuplicateLink, StatusChange, VacancyDetail } from '../api/vacancy';
 import { scoreBreakdown } from '../shared/score/score';
 import { RuleChip } from '../shared/rating-why/rating-why';
 import { TimelineEvent } from '../shared/timeline/timeline';
@@ -22,6 +22,7 @@ export function recentRedFlags(flags: readonly RedFlagFact[], today: Date): RedF
  * as `Plus 7` and weighs 0.
  */
 function ratedRules(
+  words: Catalog['shared'],
   vacancy: VacancyDetail,
   version: CriteriaVersion | null,
 ): { plus: RuleText[]; minus: RuleText[] } {
@@ -29,15 +30,15 @@ function ratedRules(
   const rules = (
     known: readonly RuleText[] | undefined,
     numbers: readonly number[],
-    word: string,
+    word: (n: number) => string,
   ) =>
     numbers.map(
       (n): RuleText =>
-        known?.find((rule) => rule.n === n) ?? { n, text: `${word} ${n}`, weight: 0, label: null },
+        known?.find((rule) => rule.n === n) ?? { n, text: word(n), weight: 0, label: null },
     );
   return {
-    plus: rules(version?.plus, rating?.plus ?? [], 'Plus'),
-    minus: rules(version?.minus, rating?.minus ?? [], 'Minus'),
+    plus: rules(version?.plus, rating?.plus ?? [], words.score.plusN),
+    minus: rules(version?.minus, rating?.minus ?? [], words.score.minusN),
   };
 }
 
@@ -67,9 +68,13 @@ export function markChip(
   };
 }
 
-/** The badge of a flag of the server. */
+/** The badge of a flag of the server: its label from the catalog, the key in words for a flag the catalog does not know. */
 export function systemChip(words: Catalog['shared'], key: string): RuleChip {
-  return { kind: 'system', text: keyLabel(key), hint: words.marks.systemHint };
+  return {
+    kind: 'system',
+    text: systemFlagLabel(words.marks, key, keyLabel(key)),
+    hint: words.marks.systemHint,
+  };
 }
 
 /**
@@ -81,7 +86,7 @@ export function ratingChips(
   vacancy: VacancyDetail,
   version: CriteriaVersion | null,
 ): RuleChip[] {
-  const { plus, minus } = ratedRules(vacancy, version);
+  const { plus, minus } = ratedRules(words, vacancy, version);
   return [
     ...plus.map((rule): RuleChip => ({ kind: 'plus', text: rule.text })),
     ...minus.map((rule): RuleChip => ({ kind: 'minus', text: rule.text, n: rule.n })),
@@ -101,57 +106,43 @@ export function ratingBreakdown(
 ): string | null {
   const rating = vacancy.rating;
   if (!rating || rating.score === null || rating.raw === null) return null;
-  const { plus, minus } = ratedRules(vacancy, version);
+  const { plus, minus } = ratedRules(words, vacancy, version);
   return scoreBreakdown(words.score, plus, minus, rating.raw, rating.score);
 }
 
-const BY: Readonly<Record<string, string>> = { user: 'you', agent: 'agent', system: 'system' };
-
-/** What a move to a status says, whatever it came from. */
-const TO: Readonly<Record<VacancyStatus, string>> = {
-  discovered: 'Found',
-  title_rejected: 'Dropped by the title filter',
-  fetched: 'Text downloaded',
-  passed: 'Passed the filter',
-  filtered: 'Filtered out',
-  new: 'Rated',
-  shortlisted: 'Shortlisted',
-  rejected: 'Rejected',
-  preparing: 'Preparation started',
-  prepared: 'Application prepared',
-  applied: 'Applied',
-  closed: 'Taken down by the employer',
-  merged: 'Merged into an earlier posting',
-};
+type VacancyWords = Catalog['vacancy'];
 
 /** A move that says more than its status: back from a later status, or out of a merge. */
-function changeWords(change: StatusChange): string {
-  const words = moveWords(change);
+function changeWords(w: VacancyWords, change: StatusChange): string {
+  const words = moveWords(w, change);
   const rules = change.rules;
   return change.to === 'filtered' && rules.length > 0
     ? `${words}: ${rules.map(keyLabel).join(', ')}`
     : words;
 }
 
-function moveWords(change: StatusChange): string {
+function moveWords(w: VacancyWords, change: StatusChange): string {
   const { from, to } = change;
-  if (from === 'merged') return 'Split from the posting it was merged into';
-  if (from === 'title_rejected') return 'Let through by the title filter';
-  if (to === 'fetched' && from !== null && from !== 'discovered') {
-    return 'Back in the queue of the filters';
-  }
-  if (to === 'filtered' && from === 'passed') return 'Filtered out at the rating step';
-  if (to === 'new' && from !== 'passed') return 'Returned to Review';
-  return TO[to];
+  if (from === 'merged') return w.moves.split;
+  if (from === 'title_rejected') return w.moves.letThrough;
+  if (to === 'fetched' && from !== null && from !== 'discovered') return w.moves.backInQueue;
+  if (to === 'filtered' && from === 'passed') return w.moves.filteredAtRating;
+  if (to === 'new' && from !== 'passed') return w.moves.returned;
+  return (w.to as Readonly<Record<string, string>>)[to] ?? keyLabel(to);
 }
 
 /** The status changes of a vacancy for the timeline: what happened in words, and who did it. */
-export function historyEvents(history: readonly StatusChange[]): TimelineEvent[] {
+export function historyEvents(w: VacancyWords, history: readonly StatusChange[]): TimelineEvent[] {
   return history.map((change) => ({
     date: change.at,
-    status: changeWords(change),
-    text: BY[change.by] ?? change.by,
+    status: changeWords(w, change),
+    text: w.by[change.by] ?? change.by,
   }));
+}
+
+/** The kind of a file of a preparation in words of the catalog; the key in words for a kind it does not know. */
+export function fileKind(w: VacancyWords, kind: string): string {
+  return w.fileKinds[kind] ?? keyLabel(kind);
 }
 
 /** What the user can do with a vacancy in its status. */
@@ -176,14 +167,6 @@ export function statusActions(status: string, prepared = false): StatusActions {
 }
 
 /** What a link to an earlier vacancy says, before the link to it. */
-export function duplicateNote(link: DuplicateLink): string {
-  const alike = `texts ${Math.round(link.similarity * 100)}% alike`;
-  switch (link.kind) {
-    case 'doubtful':
-      return `Maybe the same vacancy on another site, ${alike}, too different to merge on their own:`;
-    case 'parallel':
-      return `The same title posted twice at once, so probably a second hire, ${alike}:`;
-    case 'reposted':
-      return `Posted again after the earlier one went, ${alike}:`;
-  }
+export function duplicateNote(w: VacancyWords, link: DuplicateLink): string {
+  return w.duplicateNote[link.kind](`${Math.round(link.similarity * 100)}%`);
 }

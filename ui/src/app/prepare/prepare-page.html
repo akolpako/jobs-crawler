@@ -1,27 +1,29 @@
-<app-side-panel title="Prepare">
+<app-side-panel [title]="t().prepare.title">
   <app-screen-nav
-    label="Prepare"
+    [label]="t().prepare.title"
     twoLevels
     [entries]="entries()"
     [selected]="open()?.id ?? ''"
     (picked)="pickList($event)"
   />
-  <app-stage-hint cards title="Started from the chat">
-    <p>Run <code>/jobs prepare</code> in Claude Code.</p>
+  <app-stage-hint cards [title]="t().prepare.hintTitle">
+    <p>{{ t().prepare.hintRun }} <code>/jobs prepare</code> {{ t().prepare.hintIn }}</p>
   </app-stage-hint>
 </app-side-panel>
 
-<app-sheet variant="split" [stackPane]="current() !== null" paneLabel="Selected vacancy">
+<app-sheet variant="split" [stackPane]="current() !== null" [paneLabel]="t().review.paneLabel">
   <div list>
     @if (open(); as list) {
+      @let words = t().prepare.lists[list.id];
       <div class="screen-head">
         <div>
-          <h2>{{ list.name }}</h2>
+          <h2>{{ words.name }}</h2>
           <p>
             @if (list.id === 'todo') {
-              Shortlisted. Start with <code>/jobs prepare</code> in Claude Code; it asks which one.
+              {{ t().prepare.todoRuleStart }} <code>/jobs prepare</code>
+              {{ t().prepare.todoRuleEnd }}
             } @else {
-              {{ list.rule }}
+              {{ words.rule }}
             }
           </p>
         </div>
@@ -37,30 +39,35 @@
       @if (result(); as found) {
         @if (rows().length > 0) {
           <app-pick-list
-            [label]="list.name"
+            [label]="words.name"
             [items]="rows()"
             [current]="current()"
             (picked)="select($event)"
           />
           @if (found.total > found.size) {
-            <app-pager [(page)]="page" [size]="found.size" [total]="found.total" label="Pages" />
+            <app-pager
+              [(page)]="page"
+              [size]="found.size"
+              [total]="found.total"
+              [label]="t().prepare.pages"
+            />
           }
         } @else {
           <div class="list-empty">
             <app-empty-state
               kind="empty"
-              [title]="list.empty.title"
-              [text]="list.empty.text"
+              [title]="words.emptyTitle"
+              [text]="words.emptyText"
               [actionLabel]="goLabel()"
               (action)="goOn()"
             />
           </div>
         }
       } @else if (loading()) {
-        <p class="note" role="status">Loading…</p>
+        <p class="note" role="status">{{ t().common.loading }}</p>
       }
     } @else {
-      <p class="note" role="status">Loading…</p>
+      <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>
   <div pane>
@@ -92,9 +99,9 @@
         />
       </app-prepare-pane>
     } @else if (current()) {
-      <p class="note" role="status">Loading…</p>
+      <p class="note" role="status">{{ t().common.loading }}</p>
     } @else {
-      <p class="pane-empty">Nothing selected</p>
+      <p class="pane-empty">{{ t().review.nothingSelected }}</p>
     }
   </div>
   <app-key-hints keys [hints]="keys()" [from]="1180" />

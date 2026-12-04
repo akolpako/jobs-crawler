@@ -4,8 +4,9 @@ import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Compare, CompareActions } from '../shared/compare/compare';
 import { decisionDay, decisionNumbers, percent, verdictPill } from './duplicate-words';
-import { PAIR_DONE, PairAction, pairRequest, pairTie } from './pair-tie';
+import { PairAction, pairRequest, pairTie } from './pair-tie';
 import { siteMarks } from './similar';
+import { I18n } from '../i18n/i18n';
 
 /**
  * Compare of two vacancies with what the user can do with them: reads the two texts, the group (for the tie of the
@@ -36,6 +37,7 @@ import { siteMarks } from './similar';
 })
 export class CompareHost {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   private readonly pipeline = inject(PipelineStore);
 
   /** The vacancy Compare was opened from. */
@@ -84,14 +86,20 @@ export class CompareHost {
   protected readonly line = computed(() => {
     const last = this.decisionsEntries().at(-1);
     if (last) {
-      const who = last.by === 'system' ? 'the system' : 'you';
+      const w = this.i18n.t().duplicates;
+      const who = last.by === 'system' ? w.theSystem : w.youLower;
       const checked = [...this.decisionsEntries()]
         .reverse()
         .find((entry) => entry.signals !== null);
-      return `${verdictPill(last.verdict).text} by ${who}, ${decisionDay(last.at)} · ${decisionNumbers(checked?.signals ?? null)}`;
+      return w.lastDecided(
+        verdictPill(w, last.verdict).text,
+        who,
+        decisionDay(this.i18n.formats(), last.at),
+        decisionNumbers(w, checked?.signals ?? null),
+      );
     }
     if (!this.comparison.hasValue()) return '';
-    return `Not decided on yet · ${percent(this.comparison.value().containment)} contained`;
+    return this.i18n.t().duplicates.notDecided(percent(this.comparison.value().containment));
   });
 
   protected readonly error = computed(() => {
@@ -118,13 +126,13 @@ export class CompareHost {
     this.busy.set(true);
     try {
       await request;
-      this.done.set(PAIR_DONE[action]);
+      this.done.set(this.i18n.t().duplicates.done[action]);
       this.related.reload();
       this.decisions.reload();
       this.pipeline.reload();
       this.changed.emit();
     } catch (error) {
-      this.done.set(`Not done: ${problemMessage(error)}`);
+      this.done.set(this.i18n.t().duplicates.notDone(problemMessage(error)));
     } finally {
       this.busy.set(false);
     }

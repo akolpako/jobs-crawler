@@ -1,33 +1,33 @@
-<app-side-panel title="Companies">
+<app-side-panel [title]="t().companies.title">
   <app-screen-nav
-    label="Companies"
+    [label]="t().companies.title"
     [entries]="nav()"
     [selected]="filter()"
     (picked)="chooseFilter($event)"
   />
 </app-side-panel>
 
-<app-sheet variant="split" [stackPane]="true" paneLabel="Selected company">
+<app-sheet variant="split" [stackPane]="true" [paneLabel]="t().companies.paneLabel">
   <div list>
     <div class="screen-head">
       <div>
-        <h2>Companies</h2>
-        <p>Every employer the sources named, by name. Block, watch and target marks are yours.</p>
+        <h2>{{ t().companies.title }}</h2>
+        <p>{{ t().companies.lead }}</p>
       </div>
     </div>
     <app-toolbar
       [segments]="[]"
       selected=""
       [(search)]="search"
-      searchLabel="Search name or alias"
+      [searchLabel]="t().companies.searchLabel"
     />
     @if (loadError(); as error) {
       <p class="notice-error message" role="alert">{{ error }}</p>
     }
     <app-data-table
-      caption="Companies"
-      emptyText="No companies."
-      [columns]="columns"
+      [caption]="t().companies.title"
+      [emptyText]="t().companies.empty"
+      [columns]="columns()"
       [rows]="rows()"
       [selectable]="true"
       [current]="current()"
@@ -54,16 +54,21 @@
       </ng-template>
     </app-data-table>
 
-    <form class="add" (submit)="add($event)" aria-label="Add a company">
-      <label class="field-label" for="new-company">Add a company by hand</label>
+    <form class="add" (submit)="add($event)" [attr.aria-label]="t().companies.addLabel">
+      <label class="field-label" for="new-company">{{ t().companies.addByHand }}</label>
       <span class="row">
-        <input id="new-company" class="field" [formField]="addForm.name" placeholder="Name" />
+        <input
+          id="new-company"
+          class="field"
+          [formField]="addForm.name"
+          [placeholder]="t().companies.name"
+        />
         <button
           type="submit"
           class="btn"
           [disabled]="addForm().invalid() || addForm().submitting()"
         >
-          Add
+          {{ t().companies.add }}
         </button>
       </span>
     </form>
@@ -81,9 +86,9 @@
         <div>
           <h3>{{ company.name }}</h3>
           <p>
-            Interviews: {{ company.interviewStyle }}
+            {{ t().companies.interviews(company.interviewStyle) }}
             @if (company.reapplyAfter) {
-              · do not apply again before {{ day(company.reapplyAfter) }}
+              {{ t().companies.reapplyAfter(day(company.reapplyAfter)) }}
             }
           </p>
         </div>
@@ -91,11 +96,11 @@
 
       <section>
         <h4>
-          Brief
+          {{ t().companies.brief }}
           @if (company.shortBrief; as brief) {
             <small
-              >checked {{ day(brief.checkedAt)
-              }}{{ brief.stale ? ', older than three months' : '' }}</small
+              >{{ t().companies.checked(day(brief.checkedAt))
+              }}{{ brief.stale ? t().companies.stale : '' }}</small
             >
           }
         </h4>
@@ -106,7 +111,7 @@
         />
         @if (company.fullBrief; as full) {
           <details>
-            <summary>Full brief, checked {{ day(full.checkedAt) }}</summary>
+            <summary>{{ t().companies.fullBrief(day(full.checkedAt)) }}</summary>
             <app-company-card class="full" [brief]="full.text" />
           </details>
         }
@@ -115,20 +120,20 @@
         }
       </section>
 
-      <section aria-label="Vacancies of the company">
+      <section [attr.aria-label]="t().companies.vacanciesLabel">
         <h4>
-          Vacancies
+          {{ t().companies.vacancies }}
           @if (vacancyCount(); as count) {
             <small>{{ count }}</small>
           }
         </h4>
         @if (vacancies.error()) {
-          <p class="notice-error" role="alert">The vacancies could not be read.</p>
+          <p class="notice-error" role="alert">{{ t().companies.vacanciesFailed }}</p>
         } @else if (vacancies.hasValue()) {
           <app-data-table
-            caption="Vacancies of the company, newest first"
-            emptyText="No vacancies of this company."
-            [columns]="vacancyColumns"
+            [caption]="t().companies.vacanciesCaption"
+            [emptyText]="t().companies.noVacancies"
+            [columns]="vacancyColumns()"
             [rows]="vacancyRows()"
             [busy]="vacancies.isLoading()"
           >
@@ -140,50 +145,50 @@
             </ng-template>
           </app-data-table>
         } @else {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </section>
 
-      <form (submit)="save($event)" aria-label="Your marks of the company">
+      <form (submit)="save($event)" [attr.aria-label]="t().companies.marksLabel">
         <section>
-          <h4>Name and aliases</h4>
+          <h4>{{ t().companies.nameAndAliases }}</h4>
           <label class="field-group">
-            <span class="field-label">Name</span>
+            <span class="field-label">{{ t().companies.name }}</span>
             <input class="field" [formField]="editForm.name" />
           </label>
           <label class="field-group">
-            <span class="field-label">Aliases, one per line</span>
+            <span class="field-label">{{ t().companies.aliases }}</span>
             <textarea class="field" rows="3" [formField]="editForm.aliases"></textarea>
           </label>
         </section>
         <section>
-          <h4>Marks</h4>
+          <h4>{{ t().companies.marks }}</h4>
           <label class="check"
-            ><input type="checkbox" [formField]="editForm.blocked" /> Blocked: its vacancies are
-            filtered out</label
+            ><input type="checkbox" [formField]="editForm.blocked" />
+            {{ t().companies.blocked }}</label
           >
           @if (edit().blocked) {
             <label class="field-group indent">
-              <span class="field-label">Reason</span>
+              <span class="field-label">{{ t().companies.reason }}</span>
               <input class="field" [formField]="editForm.blockReason" />
             </label>
           }
           <label class="check"
-            ><input type="checkbox" [formField]="editForm.watched" /> Watch: its vacancies rated
-            from now on go to the watch list</label
+            ><input type="checkbox" [formField]="editForm.watched" />
+            {{ t().companies.watch }}</label
           >
           <label class="check"
-            ><input type="checkbox" [formField]="editForm.target" /> Target: a company you want to
-            work for</label
+            ><input type="checkbox" [formField]="editForm.target" />
+            {{ t().companies.target }}</label
           >
           @if (edit().target) {
             <span class="indent pair">
               <label class="field-group">
-                <span class="field-label">City</span>
+                <span class="field-label">{{ t().companies.city }}</span>
                 <input class="field" [formField]="editForm.targetCity" />
               </label>
               <label class="field-group grow">
-                <span class="field-label">Careers page</span>
+                <span class="field-label">{{ t().companies.careers }}</span>
                 <input class="field" type="url" [formField]="editForm.careersUrl" />
               </label>
             </span>
@@ -195,15 +200,17 @@
             class="btn primary"
             [disabled]="editForm().invalid() || editForm().submitting()"
           >
-            Save
+            {{ t().shared.actions.save }}
           </button>
         </div>
       </form>
 
-      <section aria-label="Merge">
-        <h4>Merge<small>another record of the same company moves here and is removed</small></h4>
+      <section [attr.aria-label]="t().companies.merge">
+        <h4>
+          {{ t().companies.merge }}<small>{{ t().companies.mergeNote }}</small>
+        </h4>
         <label class="field-group">
-          <span class="field-label">Find the other record by name or alias</span>
+          <span class="field-label">{{ t().companies.mergeFind }}</span>
           <input
             #mergeField
             type="search"
@@ -214,7 +221,7 @@
         </label>
         @if (mergeOptions().length > 0) {
           <fieldset class="matches">
-            <legend class="sr-only">Company to merge in</legend>
+            <legend class="sr-only">{{ t().companies.mergeLegend }}</legend>
             @for (other of mergeOptions(); track other.id) {
               <label class="check">
                 <input
@@ -231,22 +238,22 @@
               </label>
             }
             @if (mergeMore() > 0) {
-              <p class="note">{{ mergeMore() }} more: type more of the name.</p>
+              <p class="note">{{ t().companies.mergeMore(mergeMore()) }}</p>
             }
           </fieldset>
         } @else if (mergeSearch().trim()) {
-          <p class="note">No other company “{{ mergeSearch().trim() }}”.</p>
+          <p class="note">{{ t().companies.noOther(mergeSearch().trim()) }}</p>
         }
         <button type="button" class="btn" [disabled]="!mergeWith()" (click)="merge()">
           @if (mergeName(); as name) {
-            Merge {{ name }} into {{ company.name }}
+            {{ t().companies.mergeInto(name, company.name) }}
           } @else {
-            Merge into {{ company.name }}
+            {{ t().companies.mergeIntoOnly(company.name) }}
           }
         </button>
       </section>
     } @else {
-      <p class="pane-empty">Pick a company to see its brief and marks.</p>
+      <p class="pane-empty">{{ t().companies.pick }}</p>
     }
   </div>
 </app-sheet>

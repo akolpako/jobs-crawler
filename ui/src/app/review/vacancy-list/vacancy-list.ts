@@ -1,7 +1,8 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, input, output, TemplateRef } from '@angular/core';
+import { Component, input, output, TemplateRef, inject } from '@angular/core';
 import { ReviewRow } from '../../api/review';
 import { Outcome, VacancyRow } from '../vacancy-row/vacancy-row';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * The rows of a Review list in a bordered table. It owns nothing: the page says which row is current, which are
@@ -11,7 +12,7 @@ import { Outcome, VacancyRow } from '../vacancy-row/vacancy-row';
   selector: 'app-vacancy-list',
   imports: [VacancyRow, NgTemplateOutlet],
   template: `
-    <ol class="rows" [attr.aria-label]="label()">
+    <ol class="rows" [attr.aria-label]="label() ?? t().review.vacancies">
       @for (row of rows(); track row.id) {
         <li
           app-vacancy-row
@@ -44,13 +45,14 @@ import { Outcome, VacancyRow } from '../vacancy-row/vacancy-row';
   `,
 })
 export class VacancyList {
+  protected readonly t = inject(I18n).t;
   readonly rows = input.required<readonly ReviewRow[]>();
   readonly current = input<string | null>(null);
   /** Decided rows of this visit by id. */
   readonly outcomes = input<Readonly<Record<string, Outcome>>>({});
   /** What the current row shows under its head; `null` when the reading pane shows it instead. */
   readonly expansion = input<TemplateRef<{ $implicit: ReviewRow }> | null>(null);
-  readonly label = input('Vacancies');
+  readonly label = input<string>();
   /** The logo of a company by its id, for the rows without a score; `null` for the initials. */
   readonly logo = input<(companyId: string | null) => string | null>(() => null);
   /** The id of the clicked row. */

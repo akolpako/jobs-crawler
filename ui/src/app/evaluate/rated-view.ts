@@ -53,9 +53,13 @@ const SEGMENTS: Record<string, readonly string[]> = {
 };
 
 /** `Score 80 to 100` for a band of the version; `null` for the watch list or a band the version lacks. */
-export function bandRule(version: CriteriaVersion | null, band: string): string | null {
+export function bandRule(
+  range: (from: number, to: number) => string,
+  version: CriteriaVersion | null,
+  band: string,
+): string | null {
   const found = version?.bands.find((item) => item.key === band);
-  return found ? `Score ${found.from} to ${found.to}` : null;
+  return found ? range(found.from, found.to) : null;
 }
 
 /**
@@ -265,14 +269,14 @@ export class RatedView {
   protected readonly rule = computed(() => {
     const group = this.group();
     if (group === WATCH_LIST) return 'Companies and vacancies on hold.';
-    const band = group ? bandRule(this.latest(), group) : null;
+    const band = group ? bandRule(this.i18n.t().shared.score.range, this.latest(), group) : null;
     return band
       ? `${band}. Highest score first.`
       : "Passed the filters, with the score the server counted from the agent's pluses and minuses.";
   });
   protected readonly paneRule = computed(() => {
     const rating = this.loaded()?.rating;
-    return rating ? bandRule(this.version(), rating.group) : null;
+    return rating ? bandRule(this.i18n.t().shared.score.range, this.version(), rating.group) : null;
   });
 
   protected readonly rows = computed<PickItem[]>(() =>
@@ -286,7 +290,7 @@ export class RatedView {
         location: vacancy,
         pill: pill.text,
         tone: pill.tone,
-        date: shortDay(vacancy.postedAt),
+        date: shortDay(this.i18n.formats(), vacancy.postedAt),
         ...(vacancy.score !== null && vacancy.group
           ? { score: { value: vacancy.score, band: vacancy.group } }
           : {}),

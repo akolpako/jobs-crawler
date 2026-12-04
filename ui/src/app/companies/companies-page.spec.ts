@@ -1,9 +1,10 @@
+import { ru } from '../i18n/ru';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { company, summary } from '../review/test-data';
-import { CompaniesPage } from './companies-page';
+import { CompaniesPage, companyMarks } from './companies-page';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -363,5 +364,16 @@ describe('CompaniesPage', () => {
     expect(element.querySelector('[pane] .pane-head img')?.getAttribute('src')).toBe(
       '/api/companies/c3/logo',
     );
+  });
+});
+
+describe('companyMarks', () => {
+  it('names the marks in the language of the catalog', () => {
+    expect(
+      companyMarks(ru.companies.pills, company({ blocked: { reason: 'x' }, watch: true })),
+    ).toEqual([
+      { text: 'Заблокирована', tone: 'red' },
+      { text: 'Наблюдение', tone: 'neutral' },
+    ]);
   });
 });

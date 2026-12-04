@@ -1,3 +1,4 @@
+import { ru } from '../i18n/ru';
 import { CriteriaVersion } from '../api/criteria';
 import { StatusChange, VacancyStatus } from '../api/vacancy';
 import { detail } from '../review/test-data';
@@ -8,6 +9,7 @@ import {
   ratingChips,
   recentRedFlags,
   statusActions,
+  systemChip,
 } from './vacancy-view';
 
 const MARKS = en.shared.marks;
@@ -56,7 +58,7 @@ describe('ratingChips', () => {
       { kind: 'mark', text: 'Language', hint: 'German text' },
       { kind: 'mark', text: 'Start date unclear', hint: MARKS.otherHint },
       { kind: 'mark', text: 'Office', hint: MARKS.goneRuleHint },
-      { kind: 'system', text: 'Quote not found', hint: MARKS.systemHint },
+      { kind: 'system', text: MARKS.system['quote_not_found'], hint: MARKS.systemHint },
     ]);
   });
 });
@@ -123,14 +125,16 @@ describe('historyEvents', () => {
   });
 
   it('names the rules of a move to filtered', () => {
-    expect(historyEvents([change('fetched', 'filtered', 'agent', ['level', 'language'])])).toEqual([
+    expect(
+      historyEvents(en.vacancy, [change('fetched', 'filtered', 'agent', ['level', 'language'])]),
+    ).toEqual([
       { date: '2026-11-16T06:00:00Z', status: 'Filtered out: Level, Language', text: 'agent' },
     ]);
   });
 
   it('says what happened and who did it', () => {
     expect(
-      historyEvents([change(null, 'discovered'), change('new', 'shortlisted', 'user')]),
+      historyEvents(en.vacancy, [change(null, 'discovered'), change('new', 'shortlisted', 'user')]),
     ).toEqual([
       { date: '2026-11-16T06:00:00Z', status: 'Found', text: 'system' },
       { date: '2026-11-16T06:00:00Z', status: 'Shortlisted', text: 'you' },
@@ -152,7 +156,7 @@ describe('historyEvents', () => {
     ['fetched', 'merged', 'Merged into an earlier posting'],
     ['merged', 'fetched', 'Split from the posting it was merged into'],
   ])('reads a move from %s to %s as %j', (from, to, words) => {
-    expect(historyEvents([change(from, to, 'agent')])[0]).toEqual({
+    expect(historyEvents(en.vacancy, [change(from, to, 'agent')])[0]).toEqual({
       date: '2026-11-16T06:00:00Z',
       status: words,
       text: 'agent',
@@ -202,5 +206,19 @@ describe('statusActions', () => {
       returnToQueue: false,
     });
     expect(statusActions('rejected', true).backToReview).toBe(false);
+  });
+});
+
+describe('in Russian', () => {
+  it('tells the history and names a flag of the server by the catalog', () => {
+    expect([
+      historyEvents(ru.vacancy, [
+        { at: '2026-11-16T06:00:00Z', from: 'new', to: 'shortlisted', by: 'user', rules: [] },
+      ]),
+      systemChip(ru.shared, 'quote_not_found').text,
+    ]).toEqual([
+      [{ date: '2026-11-16T06:00:00Z', status: 'В шорт-листе', text: 'вы' }],
+      ru.shared.marks.system['quote_not_found'],
+    ]);
   });
 });

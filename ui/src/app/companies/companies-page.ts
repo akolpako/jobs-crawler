@@ -5,7 +5,8 @@ import { Router, RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { Company, logoAddress } from '../api/company';
 import { problemMessage } from '../api/problem';
-import { longDay, shortDay } from '../review/review-view';
+import { shortDay } from '../review/review-view';
+import type { Catalog } from '../i18n/en';
 import { statusPill } from '../shared/status-words';
 import { reviewsText } from '../review/vacancy-preview/vacancy-preview';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
@@ -55,11 +56,14 @@ export function logoOf(company: Company): string | null {
 }
 
 /** The marks of a company in the list. */
-export function companyMarks(company: Company): { text: string; tone: PillTone }[] {
+export function companyMarks(
+  w: Catalog['companies']['pills'],
+  company: Company,
+): { text: string; tone: PillTone }[] {
   return [
-    ...(company.blocked ? [{ text: 'Blocked', tone: 'red' as const }] : []),
-    ...(company.watch ? [{ text: 'Watch', tone: 'neutral' as const }] : []),
-    ...(company.target ? [{ text: 'Target', tone: 'violet' as const }] : []),
+    ...(company.blocked ? [{ text: w.blocked, tone: 'red' as const }] : []),
+    ...(company.watch ? [{ text: w.watch, tone: 'neutral' as const }] : []),
+    ...(company.target ? [{ text: w.target, tone: 'violet' as const }] : []),
   ];
 }
 
@@ -91,6 +95,7 @@ export function companyMarks(company: Company): { text: string; tone: PillTone }
 export class CompaniesPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly router = inject(Router);
   private readonly confirmation = inject(Confirmation);
 
@@ -104,11 +109,12 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly nav = computed<ScreenNavItem[]>(() => {
     const all = this.companies.value();
     const count = (filter: Filter) => all.filter(FILTERS[filter]).length;
+    const w = this.t().companies.nav;
     return [
-      { id: 'all', name: 'All companies', count: all.length },
-      { id: 'target', name: 'Targets', count: count('target') },
-      { id: 'watch', name: 'Watch list', count: count('watch') },
-      { id: 'blocked', name: 'Blocked', count: count('blocked') },
+      { id: 'all', name: w.all, count: all.length },
+      { id: 'target', name: w.target, count: count('target') },
+      { id: 'watch', name: w.watch, count: count('watch') },
+      { id: 'blocked', name: w.blocked, count: count('blocked') },
     ];
   });
 
@@ -124,10 +130,13 @@ export class CompaniesPage implements HasUnsavedChanges {
       );
   });
 
-  protected readonly columns: readonly Column[] = [
-    { key: 'name', header: 'Company' },
-    { key: 'marks', header: 'Marks' },
-  ];
+  protected readonly columns = computed<readonly Column[]>(() => {
+    const w = this.t().companies.columns;
+    return [
+      { key: 'name', header: w.company },
+      { key: 'marks', header: w.marks },
+    ];
+  });
   protected readonly rows = computed<TableRow<CompanyRow>[]>(() =>
     this.shown().map((company) => ({
       key: company.id,
@@ -135,7 +144,7 @@ export class CompaniesPage implements HasUnsavedChanges {
         name: company.name,
         logo: logoOf(company),
         aliases: company.aliases.join(', '),
-        marks: companyMarks(company),
+        marks: companyMarks(this.t().companies.pills, company),
       },
     })),
   );
@@ -147,11 +156,14 @@ export class CompaniesPage implements HasUnsavedChanges {
   );
 
   protected readonly vacancies = this.api.companyVacancies(() => this.selected()?.id ?? null);
-  protected readonly vacancyColumns: readonly Column[] = [
-    { key: 'role', header: 'Vacancy' },
-    { key: 'status', header: 'Status' },
-    { key: 'posted', header: 'Posted', muted: true, nowrap: true },
-  ];
+  protected readonly vacancyColumns = computed<readonly Column[]>(() => {
+    const w = this.t().companies.columns;
+    return [
+      { key: 'role', header: w.vacancy },
+      { key: 'status', header: w.status },
+      { key: 'posted', header: w.posted, muted: true, nowrap: true },
+    ];
+  });
   protected readonly vacancyRows = computed<TableRow<VacancyRow>[]>(() =>
     this.vacancies.hasValue()
       ? this.vacancies.value().items.map((vacancy) => {
@@ -163,7 +175,7 @@ export class CompaniesPage implements HasUnsavedChanges {
               role: vacancy.role,
               status: pill.text,
               tone: pill.tone,
-              posted: vacancy.postedAt ? shortDay(vacancy.postedAt) : '—',
+              posted: vacancy.postedAt ? shortDay(this.i18n.formats(), vacancy.postedAt) : '—',
             },
           };
         })
@@ -173,12 +185,12 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly vacancyCount = computed(() => {
     if (!this.vacancies.hasValue()) return '';
     const { items, total } = this.vacancies.value();
-    return items.length < total ? `${items.length} of ${total}, newest first` : `${total}`;
+    return items.length < total ? this.t().companies.someOf(items.length, total) : `${total}`;
   });
 
   protected readonly edit = linkedSignal(() => toForm(this.selected()));
   protected readonly editForm = form(this.edit, (path) => {
-    required(path.name, { message: 'A company needs a name.' });
+    required(path.name, { message: () => this.t().companies.needsName });
   });
   readonly unsavedChanges = unsavedChanges(() => formChanges(this.edit(), this.selected()));
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
@@ -213,13 +225,15 @@ export class CompaniesPage implements HasUnsavedChanges {
     required(path.name);
   });
 
-  protected readonly reviews = computed(() => reviewsText(this.selected()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.selected()));
   protected readonly logoOf = logoOf;
-  protected readonly day = longDay;
+  protected day(at: string): string {
+    return this.i18n.formats().date(at);
+  }
 
   protected readonly loadError = computed(() => {
     const error = this.companies.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   protected choose(id: string): void {
@@ -238,18 +252,18 @@ export class CompaniesPage implements HasUnsavedChanges {
         this.editForm().reset();
         this.message.set({
           kind: 'ok',
-          text: 'Saved. A block carries over to its vacancies; a watch applies to vacancies rated from now on.',
+          text: this.t().companies.saved,
         });
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.companies.reload();
           this.message.set({
             kind: 'error',
-            text: 'The company changed since you opened it. It is read again; make your change again.',
+            text: this.t().companies.conflict,
           });
           return;
         }
-        this.message.set({ kind: 'error', text: problemMessage(error) });
+        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
       }
     });
   }
@@ -260,10 +274,11 @@ export class CompaniesPage implements HasUnsavedChanges {
     const other = this.mergeWith();
     if (!company || !other) return;
     const name = this.companies.value().find((c) => c.id === other)?.name ?? other;
+    const w = this.t().companies;
     const question = {
-      title: `Merge ${name} into ${company.name}?`,
-      text: `${name} will be removed: its name becomes an alias, its vacancies and applications move to ${company.name}.`,
-      confirm: 'Merge',
+      title: w.mergeTitle(name, company.name),
+      text: w.mergeText(name, company.name),
+      confirm: w.merge,
     };
     if (!(await this.confirmation.ask(question))) return;
     await this.api.mergeCompany(company.id, other).then(
@@ -274,9 +289,10 @@ export class CompaniesPage implements HasUnsavedChanges {
         this.mergeWith.set('');
         this.mergeSearch.set('');
         this.vacancies.reload();
-        this.message.set({ kind: 'ok', text: `${name} is merged into ${merged.name}.` });
+        this.message.set({ kind: 'ok', text: w.merged(name, merged.name) });
       },
-      (error: unknown) => this.message.set({ kind: 'error', text: problemMessage(error) }),
+      (error: unknown) =>
+        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) }),
     );
   }
 
@@ -293,7 +309,7 @@ export class CompaniesPage implements HasUnsavedChanges {
         this.addForm().reset();
         this.choose(company.id);
       } catch (error) {
-        this.message.set({ kind: 'error', text: problemMessage(error) });
+        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
       }
     });
   }

@@ -43,19 +43,20 @@ import {
   PrepareListId,
   prepareList,
 } from './prepare-lists';
+import { I18n } from '../i18n/i18n';
+import type { Catalog } from '../i18n/en';
+import { reasonLabel } from '../shared/mark-words';
 import { applyQuestion, outcomeText, preparationFiles, PrepareOutcome } from './prepare-view';
 
-const MOVE_KEYS: readonly KeyHint[] = [{ keys: ['j', 'k'], label: 'move' }];
-const OPEN_KEYS: readonly KeyHint[] = [
-  { keys: ['r'], label: 'similar' },
-  { keys: ['o'], label: 'open' },
-];
-const LIST_KEYS: readonly KeyHint[] = [
-  ...MOVE_KEYS,
-  { keys: ['x'], label: 'reject' },
-  ...OPEN_KEYS,
-];
-const CLOSED_KEYS: readonly KeyHint[] = [...MOVE_KEYS, ...OPEN_KEYS];
+/** The key hints of a list; Closed has no Reject. */
+function listKeys(w: Catalog['review']['keys'], closed: boolean): KeyHint[] {
+  return [
+    { keys: ['j', 'k'], label: w.move },
+    ...(closed ? [] : [{ keys: ['x'], label: w.reject }]),
+    { keys: ['r'], label: w.similar },
+    { keys: ['o'], label: w.open },
+  ];
+}
 
 /** The decisions of this visit in the open list; leaving the list forgets them. */
 interface Decisions {
@@ -97,6 +98,8 @@ export class PreparePage {
   private readonly pipeline = inject(PipelineStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly compareRoute = injectCompareRoute();
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   /** From the query; the first list with rows when absent or unknown. */
   readonly list = input<string>();
@@ -161,15 +164,21 @@ export class PreparePage {
   protected readonly loading = computed(() => this.openRead()?.isLoading() ?? true);
   protected readonly loadError = computed(() => {
     const error = this.openRead()?.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
-  protected readonly entries = computed<(ScreenNavItem | ScreenNavLabel)[]>(() =>
-    ALL_LISTS.flatMap((list) => [
-      ...(list.other ? [{ label: 'Other' }] : []),
-      { id: list.id, name: list.name, short: list.short, count: this.counts()[list.id] },
-    ]),
-  );
+  protected readonly entries = computed<(ScreenNavItem | ScreenNavLabel)[]>(() => {
+    const w = this.t().prepare;
+    return ALL_LISTS.flatMap((list) => [
+      ...(list.other ? [{ label: w.other }] : []),
+      {
+        id: list.id,
+        name: w.lists[list.id].name,
+        short: w.lists[list.id].short,
+        count: this.counts()[list.id],
+      },
+    ]);
+  });
   protected readonly rows = computed<PickItem[]>(() => {
     const closed = this.open()?.id === 'closed';
     return (this.result()?.items ?? []).map((vacancy) => this.row(vacancy, closed));
@@ -191,10 +200,11 @@ export class PreparePage {
   protected readonly goLabel = computed(() => {
     if (this.open()?.other) return undefined;
     const next = this.next();
-    return next ? `Go to ${next.name} (${this.counts()[next.id]})` : 'Go to Review';
+    const w = this.t().prepare;
+    return next ? w.goTo(w.lists[next.id].name, this.counts()[next.id]) : w.goToReview;
   });
   protected readonly keys = computed(() =>
-    this.open()?.id === 'closed' ? CLOSED_KEYS : LIST_KEYS,
+    listKeys(this.t().review.keys, this.open()?.id === 'closed'),
   );
 
   protected readonly detail = this.api.vacancy(this.current);
@@ -305,8 +315,8 @@ export class PreparePage {
   protected async markApplied(): Promise<void> {
     const vacancy = this.waiting();
     if (!vacancy || this.open()?.id !== 'ready') return;
-    if (!(await this.confirmation.ask(applyQuestion(vacancy)))) return;
-    const files = preparationFiles(vacancy).length;
+    if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
+    const files = preparationFiles(this.t().vacancy, vacancy).length;
     this.decide(vacancy, { status: 'applied' }, { kind: 'applied', files });
   }
 
@@ -317,7 +327,8 @@ export class PreparePage {
   protected reject(reason: string): void {
     const vacancy = this.waiting();
     if (!vacancy) return;
-    const label = this.reasons().find((r) => r.key === reason)?.label ?? reason;
+    const found = this.reasons().find((r) => r.key === reason);
+    const label = found ? reasonLabel(this.t().shared.marks, found) : reason;
     this.rejecting.set(false);
     this.decide(
       vacancy,
@@ -385,7 +396,7 @@ export class PreparePage {
         this.pipeline.reload();
       },
       (error: unknown) => {
-        this.error.set(`${vacancy.role}: ${problemMessage(error)}`);
+        this.error.set(`${vacancy.role}: ${problemMessage(error, this.t().problem)}`);
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.detail.reload();
           this.openRead()?.reload();
@@ -417,7 +428,8 @@ export class PreparePage {
   }
 
   private row(vacancy: VacancySummary, closed: boolean): PickItem {
-    const posted = shortDay(vacancy.postedAt);
+    const w = this.t().prepare;
+    const posted = shortDay(this.i18n.formats(), vacancy.postedAt);
     const outcome = this.decided()[vacancy.id];
     return {
       key: vacancy.id,
@@ -425,14 +437,20 @@ export class PreparePage {
       company: vacancy.company,
       logo: this.logos.logo(vacancy.companyId),
       location: vacancy,
-      date: closed && vacancy.closedAt ? `closed ${shortDay(vacancy.closedAt)}` : posted,
-      ...(closed && posted ? { dateHint: `Posted ${posted}` } : {}),
+      date:
+        closed && vacancy.closedAt
+          ? w.closedOn(shortDay(this.i18n.formats(), vacancy.closedAt))
+          : posted,
+      ...(closed && posted ? { dateHint: w.postedOn(posted) } : {}),
       ...(vacancy.score !== null && vacancy.group
         ? { score: { value: vacancy.score, band: vacancy.group, breakdown: vacancy.breakdown } }
         : {}),
       ...(outcome
         ? {
-            outcome: { text: outcomeText(outcome), tone: outcome.kind === 'applied' ? 'ok' : 'no' },
+            outcome: {
+              text: outcomeText(w, outcome),
+              tone: outcome.kind === 'applied' ? 'ok' : 'no',
+            },
           }
         : {}),
     };

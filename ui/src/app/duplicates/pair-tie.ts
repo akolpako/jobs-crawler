@@ -55,13 +55,6 @@ export function pairActions(tie: PairTie): PairAction[] {
   }
 }
 
-/** What an action did, in words. */
-export const PAIR_DONE: Readonly<Record<PairAction, string>> = {
-  merge: 'Merged. Split undoes it.',
-  keep: 'Kept as two vacancies.',
-  split: 'Split. The merged one waits for the agent.',
-};
-
 /** The request of an action on a tie: the later vacancy merges into the earlier one; Split takes the merged one out. */
 export function pairRequest(
   api: JobsApi,

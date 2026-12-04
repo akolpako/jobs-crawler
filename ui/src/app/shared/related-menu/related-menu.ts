@@ -10,12 +10,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { VacancyLocation } from '../../api/place';
+import { DuplicateKind } from '../../api/vacancy';
 import { PlaceName } from '../place/place';
 import { SiteBadge } from '../site-badge/site-badge';
 import { I18n } from '../../i18n/i18n';
 
 /** Where a vacancy of a group stands for the one it is shown from. */
 export type SimilarSection = 'this' | 'primary' | 'merged' | 'similar';
+
+/** The tie of a similar posting: a duplicate kind of the server, or merged. */
+export type SimilarKind = DuplicateKind | 'merged';
 
 /** One vacancy of a group of similar ones, as the menu lists it. */
 export interface SimilarItem {
@@ -32,8 +36,8 @@ export interface SimilarItem {
   /** The status in words. */
   readonly status: string;
   readonly section: SimilarSection;
-  /** Under "Similar": `parallel`, `repost` or `possible duplicate`; `null` elsewhere. */
-  readonly kind: string | null;
+  /** Under "Similar": the tie to the group, shown in words of the catalog; `null` elsewhere. */
+  readonly kind: SimilarKind | null;
   /** A few words why it is in the group; `null` for none. */
   readonly why: string | null;
 }
@@ -119,8 +123,8 @@ const SECTIONS: readonly {
         <span class="rel-line"
           ><b><app-place [location]="item.location" /></b><span>{{ item.date }}</span>
           @if (item.kind) {
-            <span class="kind" [class.doubtful]="item.kind === 'possible duplicate'">{{
-              item.kind
+            <span class="kind" [class.doubtful]="item.kind === 'doubtful'">{{
+              kindWord(item.kind)
             }}</span>
           }
         </span>
@@ -274,6 +278,10 @@ const SECTIONS: readonly {
 })
 export class RelatedMenu {
   protected readonly t = inject(I18n).t;
+
+  protected kindWord(kind: SimilarKind): string {
+    return this.t().shared.related.kinds[kind];
+  }
   /** The key that opens the menu on a page; the same in every language. */
   protected readonly key = 'r';
   /** The whole group, the vacancy itself (`section: 'this'`) included. */

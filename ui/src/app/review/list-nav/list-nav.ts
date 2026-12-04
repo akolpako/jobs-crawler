@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export type ListIcon = 'eye' | 'copy' | 'mail' | 'undo';
 
@@ -58,7 +59,7 @@ const STEPS: Readonly<Record<string, number>> = {
 @Component({
   selector: 'app-list-nav',
   template: `
-    <div role="tablist" aria-label="Lists" aria-orientation="vertical">
+    <div role="tablist" [attr.aria-label]="t().review.nav.lists" aria-orientation="vertical">
       @for (part of parts(); track $index) {
         @if (part.label) {
           <p class="label">{{ part.label }}</p>
@@ -107,7 +108,7 @@ const STEPS: Readonly<Record<string, number>> = {
           aria-haspopup="menu"
           [attr.aria-expanded]="menuOpen()"
           popovertarget="review-other-lists"
-          [title]="pickedOther()?.name ?? 'Other lists'"
+          [title]="pickedOther()?.name ?? t().review.nav.otherLists"
           (keydown)="onButtonKey($event)"
         >
           <span class="mark" aria-hidden="true">
@@ -115,7 +116,7 @@ const STEPS: Readonly<Record<string, number>> = {
               <path [attr.d]="pickedOther()?.icon ? icons[pickedOther()!.icon!] : more" />
             </svg>
           </span>
-          <span class="name">{{ pickedOther()?.name ?? 'Other' }}</span>
+          <span class="name">{{ pickedOther()?.name ?? t().review.nav.other }}</span>
           <span class="n" [class.quiet]="pickedOther()?.passive">{{
             pickedOther()?.count ?? otherCount()
           }}</span>
@@ -127,7 +128,7 @@ const STEPS: Readonly<Record<string, number>> = {
           class="other-menu"
           popover
           role="menu"
-          aria-label="Other lists"
+          [attr.aria-label]="t().review.nav.otherLists"
           tabindex="-1"
           (toggle)="onToggle($event)"
           (keydown)="onMenuKey($event)"
@@ -430,6 +431,7 @@ const STEPS: Readonly<Record<string, number>> = {
   `,
 })
 export class ListNav {
+  protected readonly t = inject(I18n).t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Groups (with `mark`) first, then the other lists. */
@@ -459,7 +461,7 @@ export class ListNav {
     const others = this.items().filter((item) => !item.mark);
     return [
       { label: null, items: groups },
-      ...(others.length > 0 ? [{ label: 'Other lists', items: others }] : []),
+      ...(others.length > 0 ? [{ label: this.t().review.nav.otherLists, items: others }] : []),
     ].filter((part) => part.items.length > 0);
   });
 

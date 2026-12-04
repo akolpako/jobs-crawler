@@ -12,7 +12,7 @@ import {
   percent,
   verdictPill,
 } from '../duplicates/duplicate-words';
-import { PAIR_DONE, PairAction, pairActions, pairRequest, pairTie } from '../duplicates/pair-tie';
+import { PairAction, pairActions, pairRequest, pairTie } from '../duplicates/pair-tie';
 import { siteMarks } from '../duplicates/similar';
 import { siteOf } from '../duplicates/similar-items';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -27,7 +27,8 @@ import { Timeline, TimelineEvent } from '../shared/timeline/timeline';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { DuplicateList, DuplicateRow } from './duplicate-list/duplicate-list';
 import { PostingBox, PostingView } from './posting-box/posting-box';
-import { I18n } from '../i18n/i18n';
+import { Formats, I18n } from '../i18n/i18n';
+import type { Catalog } from '../i18n/en';
 
 type SegmentId =
   'all' | 'merged' | 'doubtful' | 'parallel' | 'reposted' | 'not_duplicate' | 'split';
@@ -60,16 +61,24 @@ export function segmentVerdicts(segment: SegmentId, withNone: boolean): JournalV
 }
 
 /** A pair as a row of the list. */
-export function duplicateRow(pair: DuplicatePair, sites: SiteMarks): DuplicateRow {
+export function duplicateRow(
+  t: Catalog,
+  f: Formats,
+  pair: DuplicatePair,
+  sites: SiteMarks,
+): DuplicateRow {
   const [first, second] = ordered(pair);
   const signals = pair.checked?.signals ?? pair.decision.signals;
   const placeOf = (vacancy: DuplicateVacancy | null) =>
     vacancy?.places.map((place) => place.id).join() || (vacancy?.city ?? '');
-  const pill = verdictPill(pair.decision.verdict);
+  const pill = verdictPill(t.duplicates, pair.decision.verdict);
   const you = pair.decision.by === 'system' ? '' : 'you, ';
   return {
     key: pair.decision.pairKey,
-    sites: [siteOf(sites, first?.sources[0]?.source), siteOf(sites, second?.sources[0]?.source)],
+    sites: [
+      siteOf(t.shared.unknownSite, sites, first?.sources[0]?.source),
+      siteOf(t.shared.unknownSite, sites, second?.sources[0]?.source),
+    ],
     role: first?.role ?? 'A vacancy no longer stored',
     otherRole: second && second.role !== first?.role ? second.role : null,
     company: first?.company ?? second?.company ?? 'Hidden employer',
@@ -78,7 +87,7 @@ export function duplicateRow(pair: DuplicatePair, sites: SiteMarks): DuplicateRo
     verdict: pill.text,
     tone: pill.tone,
     numbers: signals ? `${percent(signals.containment)} contained` : 'decided by you',
-    when: `${you}${decisionDay(pair.decision.at)}`,
+    when: `${you}${decisionDay(f, pair.decision.at)}`,
   };
 }
 
@@ -128,7 +137,9 @@ export class DuplicatesPage {
 
   private readonly items = computed(() => (this.pairs.hasValue() ? this.pairs.value().items : []));
   protected readonly rows = computed(() =>
-    this.items().map((pair) => duplicateRow(pair, this.sites())),
+    this.items().map((pair) =>
+      duplicateRow(this.i18n.t(), this.i18n.formats(), pair, this.sites()),
+    ),
   );
   protected readonly selected = computed(() => {
     const items = this.items();
@@ -174,8 +185,8 @@ export class DuplicatesPage {
     if (!pair) return null;
     const who = pair.decision.by === 'system' ? 'the system' : 'you';
     return {
-      verdict: verdictPill(pair.decision.verdict).text,
-      line: `Last decided by ${who}, ${decisionTime(pair.decision.at)}.`,
+      verdict: verdictPill(this.i18n.t().duplicates, pair.decision.verdict).text,
+      line: `Last decided by ${who}, ${decisionTime(this.i18n.formats(), pair.decision.at)}.`,
     };
   });
 
@@ -193,8 +204,8 @@ export class DuplicatesPage {
   protected readonly events = computed<TimelineEvent[]>(() =>
     this.logEntries().map((decision) => ({
       date: decision.at,
-      status: `${decidedBy(decision)}: ${verdictPill(decision.verdict).text.toLowerCase()}`,
-      text: decisionSentence(decision),
+      status: `${decidedBy(this.i18n.t().duplicates, decision)}: ${verdictPill(this.i18n.t().duplicates, decision.verdict).text.toLowerCase()}`,
+      text: decisionSentence(this.i18n.t().duplicates, decision),
     })),
   );
 
@@ -241,7 +252,7 @@ export class DuplicatesPage {
     request
       .then(
         () => {
-          this.message.set({ kind: 'ok', text: PAIR_DONE[action] });
+          this.message.set({ kind: 'ok', text: this.i18n.t().duplicates.done[action] });
           this.pipeline.reload();
           this.reloadAll();
         },
@@ -254,8 +265,8 @@ export class DuplicatesPage {
     const status = statusPill(this.i18n.t().shared, vacancy.status);
     return {
       id: vacancy.id,
-      site: siteOf(this.sites(), vacancy.sources[0]?.source),
-      date: shortDay(vacancy.postedAt ?? vacancy.discoveredAt.slice(0, 10)),
+      site: siteOf(this.i18n.t().shared.unknownSite, this.sites(), vacancy.sources[0]?.source),
+      date: shortDay(this.i18n.formats(), vacancy.postedAt ?? vacancy.discoveredAt.slice(0, 10)),
       label,
       role: vacancy.role,
       company: vacancy.company ?? 'Hidden employer',

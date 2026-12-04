@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { located, vacancyPlace } from '../../api/place-testing';
+import { I18n } from '../../i18n/i18n';
 import { RelatedMenu, SimilarItem } from './related-menu';
 
 function item(overrides: Partial<SimilarItem>): SimilarItem {
@@ -20,7 +21,7 @@ function item(overrides: Partial<SimilarItem>): SimilarItem {
 const GROUP: SimilarItem[] = [
   item({ id: 'v1', section: 'this' }),
   item({ id: 'v2', section: 'merged', why: 'Text 95% contained, same title' }),
-  item({ id: 'v3', section: 'similar', kind: 'possible duplicate', date: '11 Nov' }),
+  item({ id: 'v3', section: 'similar', kind: 'doubtful', date: '11 Nov' }),
 ];
 
 describe('RelatedMenu', () => {
@@ -92,5 +93,23 @@ describe('RelatedMenu', () => {
     document.removeEventListener('keydown', page);
 
     expect(page).not.toHaveBeenCalled();
+  });
+
+  describe('in Russian', () => {
+    beforeEach(() => TestBed.inject(I18n).use('ru'));
+
+    afterEach(() => document.documentElement.setAttribute('lang', 'en'));
+
+    it('names a possible duplicate in the language and still marks it', async () => {
+      const { element } = render(GROUP);
+      await Promise.resolve();
+      TestBed.tick();
+
+      const kind = element.querySelectorAll('[role=menuitem][data-id] .kind')[0];
+      expect([kind.textContent, kind.classList.contains('doubtful')]).toEqual([
+        'возможный дубль',
+        true,
+      ]);
+    });
   });
 });

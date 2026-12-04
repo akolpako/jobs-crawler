@@ -1,17 +1,25 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, input, output, inject } from '@angular/core';
 import { DuplicateOriginal, ReviewRow } from '../../api/review';
 import { VacancySource } from '../../api/vacancy';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { PlaceName } from '../../shared/place/place';
 import { DuplicatePair, Posting } from '../duplicate-pair/duplicate-pair';
 import { shortDay } from '../review-view';
+import type { Catalog } from '../../i18n/en';
+import { Formats } from '../../i18n/i18n';
+import { I18n } from '../../i18n/i18n';
 
 type Named = (id: string) => string;
 
 /** `jobs.ch, 13 Nov`: the first site of the posting and when it was posted. */
-function from(sources: readonly VacancySource[], postedAt: string | null, names: Named): string {
+function from(
+  f: Formats,
+  sources: readonly VacancySource[],
+  postedAt: string | null,
+  names: Named,
+): string {
   const site = sources[0] ? names(sources[0].source) : '';
-  return postedAt ? `${site}, ${shortDay(postedAt)}` : site;
+  return postedAt ? `${site}, ${shortDay(f, postedAt)}` : site;
 }
 
 /** Either side of a pair as the pair widget shows it. */
@@ -21,11 +29,12 @@ export function posting(
     'role' | 'company' | 'city' | 'places' | 'remoteSpelling' | 'sources' | 'postedAt'
   >,
   names: Named,
+  i18n: { readonly t: Catalog; readonly f: Formats },
 ): Posting {
   return {
-    from: from(vacancy.sources, vacancy.postedAt, names),
+    from: from(i18n.f, vacancy.sources, vacancy.postedAt, names),
     role: vacancy.role,
-    company: vacancy.company ?? 'Hidden employer',
+    company: vacancy.company ?? i18n.t.shared.hiddenEmployer,
     location: vacancy,
     url: vacancy.sources[0]?.url ?? null,
   };
@@ -44,13 +53,18 @@ export function posting(
         <app-company-avatar [name]="row().company" [size]="48" [logo]="logo()" />
         <div>
           <h3>{{ row().role }}</h3>
-          <p>{{ row().company ?? 'Hidden employer' }}<app-place [location]="row()" lead=", " /></p>
+          <p>
+            {{ row().company ?? t().shared.hiddenEmployer
+            }}<app-place [location]="row()" lead=", " />
+          </p>
         </div>
       </div>
     }
     @if (pair(); as postings) {
       <section>
-        <h4>Two postings<small>the earlier one first; Split undoes a merge</small></h4>
+        <h4>
+          {{ t().review.twoPostings }}<small>{{ t().review.twoPostingsNote }}</small>
+        </h4>
         <app-duplicate-pair
           [postings]="postings"
           [similarity]="row().duplicate!.similarity"
@@ -107,6 +121,9 @@ export function posting(
   host: { '[class.compact]': 'compact()' },
 })
 export class DuplicatePreview {
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  private readonly formats = this.i18n.formats;
   /** A row of the possible duplicates, with its earlier vacancy. */
   readonly row = input.required<ReviewRow>();
   /** The company's logo; `null` for the initials. */
@@ -128,6 +145,7 @@ export class DuplicatePreview {
     const original = this.row().duplicate;
     if (!original) return null;
     const names: Named = (id) => this.sourceNames()[id] ?? id;
-    return [posting(original, names), posting(this.row(), names)];
+    const i18n = { t: this.t(), f: this.formats() };
+    return [posting(original, names, i18n), posting(this.row(), names, i18n)];
   });
 }

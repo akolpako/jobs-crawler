@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, inject } from '@angular/core';
 import { RuleText } from '../../api/criteria';
 import { ruleName } from '../../shared/score/score';
+import { I18n } from '../../i18n/i18n';
 
 /** One cell of the column: its sign and count, what it lists in the tooltip, and whether it is empty. */
 interface Cell {
@@ -31,7 +32,7 @@ interface Cell {
     <span
       class="cell flag"
       [class.none]="!redFlag()"
-      [title]="redFlag() ? 'Company red flag' : 'No red flag'"
+      [title]="redFlag() ? t().review.counts.redFlag : t().review.counts.noRedFlag"
       aria-hidden="true"
     >
       <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
@@ -87,6 +88,7 @@ interface Cell {
   `,
 })
 export class RowCounts {
+  protected readonly t = inject(I18n).t;
   readonly plus = input.required<readonly RuleText[]>();
   readonly minus = input.required<readonly RuleText[]>();
   /** Labels of the marks of the criteria; the server's own flags are not counted. */
@@ -94,6 +96,7 @@ export class RowCounts {
   readonly redFlag = input.required<boolean>();
 
   protected readonly cells = computed<Cell[]>(() => {
+    const w = this.t().review.counts;
     const plus = this.plus().map(ruleName);
     const minus = this.minus().map(ruleName);
     const marks = this.marks();
@@ -101,32 +104,32 @@ export class RowCounts {
       {
         kind: 'plus',
         text: `+${plus.length}`,
-        title: plus.join(', ') || 'No pluses',
+        title: plus.join(', ') || w.noPluses,
         none: plus.length === 0,
       },
       {
         kind: 'minus',
         text: `−${minus.length}`,
-        title: minus.join(', ') || 'No minuses',
+        title: minus.join(', ') || w.noMinuses,
         none: minus.length === 0,
       },
       {
         kind: 'mark',
         text: `?${marks.length}`,
-        title: marks.length > 0 ? `Unclear: ${marks.join(', ')}` : 'Nothing unclear',
+        title: marks.length > 0 ? w.unclear(marks.join(', ')) : w.nothingUnclear,
         none: marks.length === 0,
       },
     ];
   });
 
   protected readonly spoken = computed(() => {
-    const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const w = this.t().review.counts;
     const marks = this.marks();
     return [
-      count(this.plus().length, 'plus', 'pluses'),
-      count(this.minus().length, 'minus', 'minuses'),
-      count(marks.length, 'mark', 'marks') + (marks.length > 0 ? ` (${marks.join(', ')})` : ''),
-      this.redFlag() ? 'company red flag' : 'no red flag',
+      w.pluses(this.plus().length),
+      w.minuses(this.minus().length),
+      w.marks(marks.length) + (marks.length > 0 ? ` (${marks.join(', ')})` : ''),
+      this.redFlag() ? w.companyRedFlag : w.noRedFlagLower,
     ].join(', ');
   });
 }

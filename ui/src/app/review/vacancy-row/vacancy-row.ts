@@ -81,9 +81,9 @@ export interface Outcome {
         @if (done.undo) {
           <button type="button" class="btn" (click)="undone.emit()">
             @if (done.split) {
-              Split
+              {{ t().review.actions.split }}
             } @else {
-              Undo <kbd>u</kbd>
+              {{ t().review.actions.undo }} <kbd>u</kbd>
             }
           </button>
         }
@@ -221,6 +221,7 @@ export interface Outcome {
 })
 export class VacancyRow {
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   readonly row = input.required<ReviewRow>();
   readonly current = input(false);
   /** The company's logo, shown in a row without a score; `null` for the initials. */
@@ -234,7 +235,7 @@ export class VacancyRow {
   /** Undo was pressed on a decided row. */
   readonly undone = output();
 
-  protected readonly company = computed(() => this.row().company ?? 'Hidden employer');
+  protected readonly company = computed(() => this.row().company ?? this.t().shared.hiddenEmployer);
   /** The date after company and place in a rated row, whose right edge holds the counts. */
   protected readonly dated = computed(() =>
     this.pill() === null && this.row().postedAt ? ` · ${this.date()}` : '',
@@ -256,14 +257,18 @@ export class VacancyRow {
   protected readonly pill = computed<{ text: string; tone: PillTone; hint?: string } | null>(() => {
     const rejection = this.row().rejection;
     if (rejection) {
-      return { text: rejection.label, tone: 'neutral', hint: `Rejected: ${rejection.label}` };
+      return {
+        text: rejection.label,
+        tone: 'neutral',
+        hint: this.t().review.rejectedHint(rejection.label),
+      };
     }
     const duplicate = this.row().duplicate;
-    return duplicate ? duplicatePill(duplicate.similarity) : null;
+    return duplicate ? duplicatePill(this.t().review, duplicate.similarity) : null;
   });
   /** The day of the rejection in the list of rejected vacancies, else the day it was posted. */
   protected readonly date = computed(() =>
-    shortDay(this.row().rejection?.at ?? this.row().postedAt),
+    shortDay(this.i18n.formats(), this.row().rejection?.at ?? this.row().postedAt),
   );
   protected readonly breakdown = computed(() => {
     const row = this.row();

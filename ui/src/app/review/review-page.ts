@@ -41,6 +41,9 @@ import {
 import { Outcome } from './vacancy-row/vacancy-row';
 import { ignoredKey } from '../shared/keys';
 import { arrangeLists, home, Move } from './review-moves';
+import { I18n } from '../i18n/i18n';
+import { reasonLabel } from '../shared/mark-words';
+import { listNamed } from './review-view';
 
 /** From here Review shows three columns: lists, rows and the pane; below it is a phone, and the row expands. */
 export const WIDE_QUERY = '(min-width: 900px)';
@@ -109,6 +112,8 @@ export class ReviewPage {
   private readonly pipeline = inject(PipelineStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly compareRoute = injectCompareRoute();
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   /** The list key from the query (`?list=`), so switching lists keeps the page; absent, the first one with rows. */
   readonly list = input<string>();
@@ -132,9 +137,12 @@ export class ReviewPage {
   protected readonly wide = signal(true);
 
   /** The lists as the server sent them; they stay as they are for the visit. */
-  private readonly sent = computed<readonly ReviewList[]>(() =>
-    this.review.hasValue() ? this.review.value().lists : [],
-  );
+  private readonly sent = computed<readonly ReviewList[]>(() => {
+    const t = this.t();
+    return this.review.hasValue()
+      ? this.review.value().lists.map((list) => listNamed(t.review, list))
+      : [];
+  });
 
   /** The list the address names, else the first one the server sent with rows to decide. */
   private readonly selectedKey = computed(() => {
@@ -214,10 +222,11 @@ export class ReviewPage {
     if (!list || this.left(list) > 0) return null;
     const next = this.nextOpenList(list.key);
     const nextLeft = next ? this.left(next) : 0;
+    const w = this.t().review;
     if (list.key === REJECTED_LIST) {
       return {
-        title: 'Nothing rejected lately',
-        text: 'Vacancies you turn down show here for 30 days, so you can send one back to Review.',
+        title: w.nothingRejected,
+        text: w.nothingRejectedText,
         kind: 'empty',
         next,
         nextLeft,
@@ -228,18 +237,16 @@ export class ReviewPage {
       this.sent().find((sent) => sent.key === list.key)?.rows.length === 0;
     if (emptyAtStart) {
       return {
-        title: 'Nothing here yet',
-        text: `No vacancy is in ${list.name} yet. Vacancies come here when the agent rates the next collection.`,
+        title: w.nothingYet,
+        text: w.nothingYetText(list.name),
         kind: 'empty',
         next,
         nextLeft,
       };
     }
     return {
-      title: `${list.name} is clear`,
-      text: next
-        ? 'Nothing left to decide here.'
-        : 'Nothing left to decide. New vacancies appear after the next collection.',
+      title: w.clear(list.name),
+      text: next ? w.nothingLeftHere : w.nothingLeft,
       kind: 'done',
       next,
       nextLeft,
@@ -249,7 +256,8 @@ export class ReviewPage {
   protected readonly undoLabel = computed(() => {
     const row = this.lastDecided();
     if (!row) return undefined;
-    return `${this.decisions()[row.id]?.split ? 'Split' : 'Undo'}: ${row.role}`;
+    const w = this.t().review;
+    return this.decisions()[row.id]?.split ? w.splitRole(row.role) : w.undoRole(row.role);
   });
 
   protected readonly detail = this.api.vacancy(() => this.currentRow()?.id ?? null);
@@ -288,9 +296,10 @@ export class ReviewPage {
   );
   protected readonly pairWhy = computed(() => {
     const original = this.currentRow()?.duplicate;
-    if (original && this.beforeTheLog()) return beforeTheLog(original.similarity);
+    const w = this.t().duplicates;
+    if (original && this.beforeTheLog()) return beforeTheLog(w, original.similarity);
     const checked = [...this.pairLogEntries()].reverse().find((entry) => entry.signals !== null);
-    return checked ? decisionSentence(checked) : null;
+    return checked ? decisionSentence(w, checked) : null;
   });
   protected readonly pairHref = computed(() => {
     const row = this.currentRow();
@@ -336,19 +345,22 @@ export class ReviewPage {
 
   protected readonly loadError = computed(() => {
     const error = this.review.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
-  protected readonly hints: readonly KeyHint[] = [
-    { keys: ['j', 'k'], label: 'move' },
-    { keys: ['h', 'l'], label: 'list' },
-    { keys: ['s'], label: 'shortlist' },
-    { keys: ['x'], label: 'reject' },
-    { keys: ['w'], label: 'watch' },
-    { keys: ['u'], label: 'undo' },
-    { keys: ['o'], label: 'open' },
-    { keys: ['r'], label: 'similar' },
-  ];
+  protected readonly hints = computed<readonly KeyHint[]>(() => {
+    const w = this.t().review.keys;
+    return [
+      { keys: ['j', 'k'], label: w.move },
+      { keys: ['h', 'l'], label: w.list },
+      { keys: ['s'], label: w.shortlist },
+      { keys: ['x'], label: w.reject },
+      { keys: ['w'], label: w.watch },
+      { keys: ['u'], label: w.undo },
+      { keys: ['o'], label: w.open },
+      { keys: ['r'], label: w.similar },
+    ];
+  });
 
   constructor() {
     const media = typeof matchMedia === 'function' ? matchMedia(WIDE_QUERY) : null;
@@ -390,7 +402,7 @@ export class ReviewPage {
     if (this.onDuplicates() || this.onRejected()) return;
     this.settle(
       (row) => this.api.setStatus(row.id, { status: 'shortlisted' }),
-      { text: 'Shortlisted. Prepare it with /jobs prepare.', tone: 'ok' },
+      { text: this.t().review.shortlisted, tone: 'ok' },
       { status: 'shortlisted' },
       this.status({ status: 'new' }),
     );
@@ -407,7 +419,7 @@ export class ReviewPage {
     if (this.watchAction() !== 'watch') return;
     this.settle(
       (row) => this.api.setWatched(row.id, true),
-      { text: 'Watched. It moves to the Watch list.', tone: 'ok' },
+      { text: this.t().review.watched, tone: 'ok' },
       { status: 'watched' },
       (id) => this.api.setWatched(id, false),
     );
@@ -416,11 +428,13 @@ export class ReviewPage {
   protected unwatch(): void {
     const row = this.currentRow();
     if (!row || this.watchAction() !== 'unwatch') return;
-    const band = this.lists().find((list) => list.key === row.group)?.name ?? 'its band';
-    const company = row.companyWatched && row.company ? `; ${row.company} stays watched` : '';
+    const w = this.t().review;
+    const band = this.lists().find((list) => list.key === row.group)?.name ?? w.itsBand;
+    const text =
+      row.companyWatched && row.company ? w.unwatchedCompany(band, row.company) : w.unwatched(band);
     this.settle(
       (open) => this.api.setWatched(open.id, false),
-      { text: `Unwatched. Back in ${band}${company}.`, tone: 'ok' },
+      { text, tone: 'ok' },
       { status: 'unwatched' },
       (id) => this.api.setWatched(id, true),
     );
@@ -434,7 +448,7 @@ export class ReviewPage {
   protected merge(): void {
     this.settle(
       (row) => this.api.mergeVacancy(row.id),
-      { text: 'Merged into one vacancy.', tone: 'ok' },
+      { text: this.t().review.merged, tone: 'ok' },
       { status: 'merged' },
       (id) => this.api.splitVacancy(id),
       true,
@@ -484,18 +498,19 @@ export class ReviewPage {
   protected notDuplicate(): void {
     this.settle(
       (row) => this.api.notDuplicate(row.id),
-      { text: 'Kept as two vacancies.', tone: 'no' },
+      { text: this.t().review.kept, tone: 'no' },
       { status: 'unpaired' },
       null,
     );
   }
 
   protected reject(reason: string): void {
-    const label = this.reasons().find((r) => r.key === reason)?.label ?? reason;
+    const found = this.reasons().find((r) => r.key === reason);
+    const label = found ? reasonLabel(this.t().shared.marks, found) : reason;
     const at = new Date().toISOString();
     this.settle(
       (row) => this.api.setStatus(row.id, { status: 'rejected', reason }),
-      { text: `Rejected: ${label.toLowerCase()}.`, tone: 'no' },
+      { text: this.t().review.rejected(label.toLowerCase()), tone: 'no' },
       { status: 'rejected', rejection: { reason, label, at, prepared: false } },
       this.status({ status: 'new' }),
     );
@@ -514,10 +529,11 @@ export class ReviewPage {
     }
     const rejection = row.rejection;
     if (!this.onRejected() || !rejection || rejection.prepared) return;
-    const band = this.lists().find((list) => list.key === home(row))?.name ?? 'Review';
+    const w = this.t().review;
+    const band = this.lists().find((list) => list.key === home(row))?.name ?? w.title;
     this.settle(
       (open) => this.api.setStatus(open.id, { status: 'new' }),
-      { text: `Back in ${band}.`, tone: 'ok' },
+      { text: w.backIn(band), tone: 'ok' },
       { status: 'new' },
       this.status({ status: 'rejected', reason: rejection.reason }),
     );
@@ -565,7 +581,7 @@ export class ReviewPage {
       (error: unknown) => {
         this.revert(row.id, decided);
         if (this.selected()?.rows.some((r) => r.id === row.id)) this.current.set(row.id);
-        this.error.set(`${row.role}: ${problemMessage(error)}`);
+        this.error.set(`${row.role}: ${problemMessage(error, this.t().problem)}`);
       },
     );
   }
@@ -587,7 +603,7 @@ export class ReviewPage {
       () => this.pipeline.reload(),
       (error: unknown) => {
         this.apply(row.id, decided);
-        this.error.set(`${row.role}: ${problemMessage(error)}`);
+        this.error.set(`${row.role}: ${problemMessage(error, this.t().problem)}`);
       },
     );
   }
@@ -600,10 +616,7 @@ export class ReviewPage {
   ): void {
     const done: Decided = {
       ...decided,
-      outcome: {
-        text: 'Split: two vacancies again, no link left. It waits for the agent.',
-        tone: 'no',
-      },
+      outcome: { text: this.t().review.splitDone, tone: 'no' },
       undo: null,
       split: false,
     };
@@ -612,7 +625,7 @@ export class ReviewPage {
       () => this.pipeline.reload(),
       (error: unknown) => {
         this.apply(row.id, decided);
-        this.error.set(`${row.role}: ${problemMessage(error)}`);
+        this.error.set(`${row.role}: ${problemMessage(error, this.t().problem)}`);
       },
     );
   }

@@ -1,15 +1,9 @@
-/** A list of Prepare: the vacancies of one status. */
+/** A list of Prepare: the vacancies of one status; its words are in the catalog by `id`. */
 export interface PrepareList {
   /** In the query: `?list=ready`. */
   readonly id: PrepareListId;
   /** The status of its vacancies; `closed` for those the employer took down while they were prepared. */
   readonly status: string;
-  readonly name: string;
-  /** The name on a phone, where the lists are one row of segments. */
-  readonly short: string;
-  /** What the list is for, under its title. */
-  readonly rule: string;
-  readonly empty: { readonly title: string; readonly text: string };
   /** A list under "Other" that waits for nothing: never opened first, and no empty state leads to it. */
   readonly other?: true;
 }
@@ -21,35 +15,14 @@ export const PREPARE_LISTS: readonly PrepareList[] = [
   {
     id: 'ready',
     status: 'prepared',
-    name: 'Ready to apply',
-    short: 'Ready',
-    rule: 'Send the files yourself, then mark it as applied.',
-    empty: {
-      title: 'Nothing ready yet',
-      text: 'An application comes here when the agent has finished its files.',
-    },
   },
   {
     id: 'work',
     status: 'preparing',
-    name: 'In work',
-    short: 'In work',
-    rule: 'The agent prepares these and asks you in Claude Code.',
-    empty: {
-      title: 'Nothing in work',
-      text: 'A vacancy is here while the agent prepares its application.',
-    },
   },
   {
     id: 'todo',
     status: 'shortlisted',
-    name: 'Not started',
-    short: 'Not started',
-    rule: 'Shortlisted. Start with /jobs prepare in Claude Code; it asks which one.',
-    empty: {
-      title: 'Nothing waits to be started',
-      text: 'A vacancy you shortlist in Review comes here.',
-    },
   },
 ];
 
@@ -57,13 +30,6 @@ export const PREPARE_LISTS: readonly PrepareList[] = [
 export const CLOSED_LIST: PrepareList = {
   id: 'closed',
   status: 'closed',
-  name: 'Closed by the employer',
-  short: 'Closed',
-  rule: 'Taken down in the last 30 days while you were preparing.',
-  empty: {
-    title: 'Nothing closed lately',
-    text: 'A vacancy the employer takes down while you prepare it shows here for 30 days.',
-  },
   other: true,
 };
 

@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, inject } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /** Length of the ring's circle, r = 9. */
 const CIRCLE = 2 * Math.PI * 9;
@@ -7,7 +8,7 @@ const CIRCLE = 2 * Math.PI * 9;
 @Component({
   selector: 'app-review-progress',
   template: `
-    <div class="progress" [attr.title]="'Vacancies in the groups decided in this visit'">
+    <div class="progress" [attr.title]="t().review.progress.title">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle class="track" cx="12" cy="12" r="9" />
         <circle
@@ -20,7 +21,8 @@ const CIRCLE = 2 * Math.PI * 9;
         />
       </svg>
       <span
-        ><b>{{ left() }}</b> of <b>{{ total() }}</b> left</span
+        ><b>{{ left() }}</b> {{ t().review.progress.of }} <b>{{ total() }}</b>
+        {{ t().review.progress.left }}</span
       >
     </div>
   `,
@@ -62,6 +64,7 @@ const CIRCLE = 2 * Math.PI * 9;
   `,
 })
 export class ReviewProgress {
+  protected readonly t = inject(I18n).t;
   readonly left = input.required<number>();
   readonly total = input.required<number>();
 

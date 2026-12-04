@@ -16,6 +16,7 @@ import { Sheet } from '../shared/sheet/sheet';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { shortDay } from '../review/review-view';
 import { currentOf, listAction, VACANCY_KEYS } from './list-keys';
+import { I18n } from '../i18n/i18n';
 
 const SEGMENTS: Record<string, readonly string[]> = {
   all: ['fetched', 'passed'],
@@ -170,6 +171,7 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
 })
 export class WaitingView {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
 
@@ -220,7 +222,7 @@ export class WaitingView {
       location: vacancy,
       pill: vacancy.status === 'passed' ? 'Rating' : 'Filter',
       tone: vacancy.status === 'passed' ? 'violet' : 'neutral',
-      date: shortDay(vacancy.postedAt),
+      date: shortDay(this.i18n.formats(), vacancy.postedAt),
     })),
   );
 
@@ -233,7 +235,9 @@ export class WaitingView {
       { label: 'Status', value: rating ? 'Passed the filters' : 'Text downloaded' },
       { label: 'Waits for', value: rating ? 'Rating' : 'Filter' },
       { label: 'Batch', value: batchText(vacancy, new Date()) },
-      ...(vacancy.postedAt ? [{ label: 'Posted', value: shortDay(vacancy.postedAt) }] : []),
+      ...(vacancy.postedAt
+        ? [{ label: 'Posted', value: shortDay(this.i18n.formats(), vacancy.postedAt) }]
+        : []),
       {
         label: 'Source',
         value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),

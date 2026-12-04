@@ -16,6 +16,7 @@ import { PlaceName } from '../shared/place/place';
 import { Who } from '../shared/who/who';
 import { SiteBadge } from '../shared/site-badge/site-badge';
 import { placeText, shortDay } from '../review/review-view';
+import { I18n } from '../i18n/i18n';
 
 /** How long the search waits for the user to stop typing. */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -132,6 +133,7 @@ export function titleWhy(vacancy: VacancySummary): string {
 })
 export class RawPage {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
   protected readonly logos = inject(CompanyLogos);
@@ -205,10 +207,10 @@ export class RawPage {
           company: vacancy.company,
           logo: this.logos.logo(vacancy.companyId),
           location: vacancy,
-          place: placeText(vacancy),
+          place: placeText(this.i18n.t().shared.place.remote, vacancy),
           url: vacancy.sources[0]?.url ?? null,
           sites: [...new Set(vacancy.sources.map((ref) => ref.source))].map(site),
-          posted: vacancy.postedAt ? shortDay(vacancy.postedAt) : '—',
+          posted: vacancy.postedAt ? shortDay(this.i18n.formats(), vacancy.postedAt) : '—',
           status: status.text,
           tone: status.tone,
           hint: status.hint ?? null,

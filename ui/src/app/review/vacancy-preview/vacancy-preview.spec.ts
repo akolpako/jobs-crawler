@@ -311,12 +311,12 @@ function buttonNamed(element: HTMLElement, name: string): HTMLButtonElement | un
 
 describe('reviewsText', () => {
   it('spells out the rating of the company', () => {
-    expect(reviewsText(company())).toBe('4.1 of 5, 86 reviews on kununu');
+    expect(reviewsText(en, company())).toBe('4.1 of 5, 86 reviews on kununu');
   });
 
   it('has no line without a rating, though the company has a brief', () => {
     expect(company({ rating: null }).shortBrief).not.toBeNull();
-    expect(reviewsText(company({ rating: null }))).toBeNull();
-    expect(reviewsText(null)).toBeNull();
+    expect(reviewsText(en, company({ rating: null }))).toBeNull();
+    expect(reviewsText(en, null)).toBeNull();
   });
 });

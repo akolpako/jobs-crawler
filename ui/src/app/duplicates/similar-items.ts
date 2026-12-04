@@ -1,64 +1,67 @@
 import { DuplicateDecision, Related, RelatedMember } from '../api/duplicate';
-import { DuplicateKind } from '../api/vacancy';
-import { keyLabel } from '../shared/key-label';
+import { statusWord } from '../shared/status-words';
 import { SiteMarks } from '../shared/compare/compare';
-import { SimilarItem, SimilarSection } from '../shared/related-menu/related-menu';
+import { SimilarItem, SimilarKind, SimilarSection } from '../shared/related-menu/related-menu';
 import { shortDay } from '../review/review-view';
 import { beforeTheLog, percent } from './duplicate-words';
+import type { Catalog } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
 
-const KINDS: Readonly<Record<DuplicateKind, string>> = {
-  doubtful: 'possible duplicate',
-  parallel: 'parallel',
-  reposted: 'repost',
-};
-
-const TITLES: Readonly<Record<string, string>> = {
-  same: 'same title',
-  compatible: 'titles alike',
-  different: 'titles differ',
-};
+type Words = Catalog['duplicates'];
 
 /** A site by id, its name, letter and colour; a site without an adapter by its id. */
-export function siteOf(sites: SiteMarks, id: string | undefined): SimilarItem['site'] {
+export function siteOf(
+  unknown: string,
+  sites: SiteMarks,
+  id: string | undefined,
+): SimilarItem['site'] {
   const key = id ?? '';
-  return sites[key] ?? { name: key || 'Unknown site', letter: null, color: null };
+  return sites[key] ?? { name: key || unknown, letter: null, color: null };
 }
 
 /** A few grey words why a vacancy is in the group: `Text 95% contained, same title`. */
-export function shortWhy(member: RelatedMember): string | null {
+export function shortWhy(w: Words, member: RelatedMember): string | null {
   const decision = member.decision;
   if (decision === null) {
     const link = member.duplicateOf;
-    return link ? beforeTheLog(link.similarity) : null;
+    return link ? beforeTheLog(w, link.similarity) : null;
   }
-  return decisionWhy(decision);
+  return decisionWhy(w, decision);
 }
 
-function decisionWhy(decision: DuplicateDecision): string {
+function decisionWhy(w: Words, decision: DuplicateDecision): string {
   const signals = decision.signals;
-  if (signals === null) return decision.verdict === 'merged' ? 'Merged by you' : 'Decided by you';
-  const title = TITLES[signals.title] ?? signals.title;
-  if (signals.reference === 'same') return `Same reference number, ${title}`;
-  return `Text ${percent(signals.containment)} contained, ${title}`;
+  if (signals === null) return decision.verdict === 'merged' ? w.mergedByYou : w.decidedByYouCap;
+  const title = w.titles[signals.title] ?? signals.title;
+  if (signals.reference === 'same') return w.sameReferenceWhy(title);
+  return w.containedWhy(percent(signals.containment), title);
 }
 
 /** The group of `currentId` as the menu of similar postings lists it, earliest found first. */
-export function similarItems(related: Related, currentId: string, sites: SiteMarks): SimilarItem[] {
+export function similarItems(
+  t: Catalog,
+  f: Formats,
+  related: Related,
+  currentId: string,
+  sites: SiteMarks,
+): SimilarItem[] {
   const current = related.members.find((member) => member.vacancy.id === currentId);
   return related.members.map((member) => {
     const section = sectionOf(member, current, currentId);
     const vacancy = member.vacancy;
     return {
       id: vacancy.id,
-      site: siteOf(sites, vacancy.sources[0]?.source),
+      site: siteOf(t.shared.unknownSite, sites, vacancy.sources[0]?.source),
       location: vacancy,
-      date: shortDay(vacancy.postedAt ?? vacancy.discoveredAt.slice(0, 10)),
+      date: shortDay(f, vacancy.postedAt ?? vacancy.discoveredAt.slice(0, 10)),
       role: vacancy.role,
-      status: keyLabel(vacancy.status),
+      status: statusWord(t.shared, vacancy.status),
       section,
       kind: section === 'similar' ? kindOf(member, current) : null,
       why:
-        section === 'this' ? null : shortWhy(section === 'primary' && current ? current : member),
+        section === 'this'
+          ? null
+          : shortWhy(t.duplicates, section === 'primary' && current ? current : member),
     };
   });
 }
@@ -75,11 +78,11 @@ function sectionOf(
 }
 
 /** The kind of the link between the two, else the member's own tie. */
-function kindOf(member: RelatedMember, current: RelatedMember | undefined): string | null {
+function kindOf(member: RelatedMember, current: RelatedMember | undefined): SimilarKind | null {
   if (member.mergedInto !== null) return 'merged';
   const link =
     current?.duplicateOf?.vacancyId === member.vacancy.id
       ? current.duplicateOf
       : member.duplicateOf;
-  return link ? KINDS[link.kind] : null;
+  return link ? link.kind : null;
 }

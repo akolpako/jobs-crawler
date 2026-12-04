@@ -14,7 +14,7 @@ import { form, FormField, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { keyLabel } from '../shared/key-label';
-import { StatusDecision, VacancyDetail } from '../api/vacancy';
+import { DuplicateLink, StatusDecision, VacancyDetail } from '../api/vacancy';
 import { WATCH_LIST } from '../api/review';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -29,7 +29,6 @@ import { Similar, siteMarks } from '../duplicates/similar';
 import { injectCompareRoute } from '../routing/compare-route';
 import { injectBackLink } from '../routing/back-link';
 import { ignoredKey } from '../shared/keys';
-import { groupName } from '../evaluate/evaluate-page';
 import { reviewsText } from '../review/vacancy-preview/vacancy-preview';
 import { shortDay, vacancyFacts } from '../review/review-view';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
@@ -49,6 +48,7 @@ import { Timeline } from '../shared/timeline/timeline';
 import { MinusMark, minusMarks, VacancyText } from '../shared/vacancy-text/vacancy-text';
 import {
   duplicateNote,
+  fileKind,
   historyEvents,
   ratingBreakdown,
   ratingChips,
@@ -56,8 +56,7 @@ import {
   statusActions,
 } from './vacancy-view';
 import { I18n } from '../i18n/i18n';
-
-const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+import { reasonLabel } from '../shared/mark-words';
 
 /**
  * One vacancy with everything stored about it: text, its score and why, the filter quote, the company's red
@@ -91,6 +90,7 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
 export class VacancyPage {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly logos = inject(CompanyLogos);
   private readonly pipeline = inject(PipelineStore);
   private readonly router = inject(Router);
@@ -143,7 +143,12 @@ export class VacancyPage {
   protected readonly facts = computed(() => {
     const vacancy = this.loaded();
     if (!vacancy) return [];
-    return vacancyFacts(vacancy, this.sourceName(), this.placeFact());
+    return vacancyFacts(
+      { t: this.t(), f: this.i18n.formats() },
+      vacancy,
+      this.sourceName(),
+      this.placeFact(),
+    );
   });
   private readonly version = computed(() => {
     const number = this.loaded()?.criteriaVersion;
@@ -169,7 +174,9 @@ export class VacancyPage {
   protected readonly quoted = computed(() => new Set(this.minuses().map((mark) => mark.n)));
   /** `Green band`, or `Watch list`. */
   protected ratingTitle(group: string): string {
-    return groupName(group) + (group === WATCH_LIST ? '' : ' band');
+    const w = this.t().review;
+    const name = w.lists[group] ?? w.group(group);
+    return group === WATCH_LIST ? name : this.t().vacancy.band(name);
   }
   protected readonly breakdown = computed(() => {
     const vacancy = this.loaded();
@@ -178,17 +185,20 @@ export class VacancyPage {
   protected readonly evaluation = computed(() => {
     const vacancy = this.loaded();
     if (!vacancy?.evaluatedAt) return null;
-    const version =
-      vacancy.criteriaVersion === null ? '' : `, criteria version ${vacancy.criteriaVersion}`;
-    return `Evaluated ${AT.format(new Date(vacancy.evaluatedAt))}${version}.`;
+    return this.t().vacancy.evaluated(
+      this.i18n.formats().dateTime(vacancy.evaluatedAt),
+      vacancy.criteriaVersion,
+    );
   });
   protected readonly rejectReason = computed(() => {
     const vacancy = this.loaded();
     const key = vacancy?.rejectReason;
     if (!key) return null;
-    return vacancy.rejectLabel ?? keyLabel(key);
+    return reasonLabel(this.t().shared.marks, { key, label: vacancy.rejectLabel ?? keyLabel(key) });
   });
-  protected readonly history = computed(() => historyEvents(this.loaded()?.history ?? []));
+  protected readonly history = computed(() =>
+    historyEvents(this.t().vacancy, this.loaded()?.history ?? []),
+  );
   protected readonly notes = computed(() =>
     (this.loaded()?.decisions ?? []).map((note) => ({ date: note.at, text: note.text })),
   );
@@ -196,14 +206,19 @@ export class VacancyPage {
     const preparation = this.loaded()?.preparation;
     if (!preparation) return [];
     return [
-      ...(preparation.notePath ? [{ kind: 'Note', path: preparation.notePath }] : []),
-      ...preparation.files.map((file) => ({ kind: keyLabel(file.kind), path: file.path })),
+      ...(preparation.notePath
+        ? [{ kind: this.t().vacancy.note, path: preparation.notePath }]
+        : []),
+      ...preparation.files.map((file) => ({
+        kind: fileKind(this.t().vacancy, file.kind),
+        path: file.path,
+      })),
     ];
   });
   protected readonly companyData = computed(() =>
     this.company.hasValue() ? this.company.value() : null,
   );
-  protected readonly reviews = computed(() => reviewsText(this.companyData()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.companyData()));
   /** Watch on a rated new vacancy, Unwatch on one on the watch list. */
   protected readonly watchAction = computed<'watch' | 'unwatch' | null>(() => {
     const vacancy = this.loaded();
@@ -214,7 +229,9 @@ export class VacancyPage {
   protected readonly companyWatched = computed(
     () => this.loaded()?.watched === true && this.companyData()?.watch === true,
   );
-  protected readonly duplicateNote = duplicateNote;
+  protected duplicateNote(link: DuplicateLink): string {
+    return duplicateNote(this.t().vacancy, link);
+  }
   protected readonly sites = computed(() => siteMarks(this.sources.value()));
   protected readonly group = computed(() =>
     this.related.hasValue() ? this.related.value() : null,
@@ -223,6 +240,8 @@ export class VacancyPage {
   /** "Merged into <role> · <site>, <date>" with who merged it and why. */
   protected readonly mergedNote = computed(() => {
     const vacancy = this.loaded();
+    const w = this.t().vacancy;
+    const d = this.t().duplicates;
     const primaryId = vacancy?.mergedInto;
     if (!primaryId) return null;
     const primary = this.primary.hasValue() ? this.primary.value() : null;
@@ -232,32 +251,38 @@ export class VacancyPage {
       .at(-1);
     return {
       id: primaryId,
-      role: primary?.role ?? 'the earlier vacancy',
+      role: primary?.role ?? w.theEarlier,
       where: primary
-        ? [source ? this.sourceName()(source) : '', shortDay(primary.postedAt)]
+        ? [source ? this.sourceName()(source) : '', shortDay(this.i18n.formats(), primary.postedAt)]
             .filter(Boolean)
             .join(', ')
         : '',
       why: last
-        ? `By ${last.by === 'system' ? 'the system' : 'you'}, ${decisionDay(last.at)}: ${decisionSentence(last)}`
-        : 'Merged before the log of decisions.',
+        ? w.mergedBy(
+            last.by === 'system' ? d.theSystem : d.youLower,
+            decisionDay(this.i18n.formats(), last.at),
+            decisionSentence(d, last),
+          )
+        : w.mergedBeforeLog,
     };
   });
 
   /** Every entry of the journal of duplicates with this vacancy, newest first, the other vacancy named. */
   protected readonly duplicateEvents = computed(() => {
     const members = this.group()?.members ?? [];
+    const w = this.t().vacancy;
+    const d = this.t().duplicates;
     return this.duplicateLogEntries().map((decision) => {
       const otherId = decision.vacancyId === this.id() ? decision.otherId : decision.vacancyId;
       const other = members.find((member) => member.vacancy.id === otherId)?.vacancy;
       const source = other?.sources[0]?.source;
       const named = other
-        ? ` with ${other.role} (${source ? this.sourceName()(source) : 'unknown site'})`
+        ? w.withOther(other.role, source ? this.sourceName()(source) : w.unknownSite)
         : '';
       return {
         date: decision.at,
-        status: `${decidedBy(decision)}: ${verdictPill(decision.verdict).text.toLowerCase()}${named}`,
-        text: decisionSentence(decision),
+        status: `${decidedBy(d, decision)}: ${verdictPill(d, decision.verdict).text.toLowerCase()}${named}`,
+        text: decisionSentence(d, decision),
       };
     });
   });
@@ -281,13 +306,15 @@ export class VacancyPage {
     const title = inject(Title);
     effect(() => {
       const role = this.loaded()?.role;
-      title.setTitle(role ? `${role} · Vacancy · jobs-crawler` : 'Vacancy · jobs-crawler');
+      const t = this.t();
+      const page = `${t.vacancy.title} · ${t.titles.app}`;
+      title.setTitle(role ? `${role} · ${page}` : page);
     });
   }
 
   protected readonly loadError = computed(() => {
     const error = this.vacancy.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   protected openPlace(placeId: string): void {
@@ -295,33 +322,30 @@ export class VacancyPage {
   }
 
   protected shortlist(): void {
-    void this.change({ status: 'shortlisted' }, 'Shortlisted. Prepare it with /jobs prepare.');
+    void this.change({ status: 'shortlisted' }, this.t().vacancy.done.shortlisted);
   }
 
   protected reject(reason: string): void {
     this.rejecting.set(false);
-    void this.change({ status: 'rejected', reason }, 'Rejected.');
+    void this.change({ status: 'rejected', reason }, this.t().vacancy.done.rejected);
   }
 
   protected applied(): void {
-    void this.change(
-      { status: 'applied' },
-      'Marked as applied today. Change the channel and date in Applied.',
-    );
+    void this.change({ status: 'applied' }, this.t().vacancy.done.applied);
   }
 
   protected backToReview(): void {
-    void this.change({ status: 'new' }, 'Back in Review: decide on it there again.');
+    void this.change({ status: 'new' }, this.t().vacancy.done.backToReview);
   }
 
   protected returnToQueue(): void {
-    void this.change({ status: 'fetched' }, 'Back in the queue of the filters.');
+    void this.change({ status: 'fetched' }, this.t().vacancy.done.returnToQueue);
   }
 
   protected setWatched(watched: boolean): void {
     void this.request(
       () => this.api.setWatched(this.id(), watched),
-      watched ? 'Watched: it waits in the Watch list.' : 'Unwatched: back in its band.',
+      watched ? this.t().vacancy.done.watched : this.t().vacancy.done.unwatched,
     );
   }
 
@@ -330,15 +354,14 @@ export class VacancyPage {
     const id = this.id();
     void this.request(
       () => this.api.mergeVacancy(id).then(() => this.api.readVacancy(id)),
-      'Merged. Split takes it back.',
+      this.t().vacancy.done.merged,
     ).then(() => this.reloadGroup());
   }
 
   protected split(): void {
-    void this.request(
-      () => this.api.splitVacancy(this.id()),
-      'Split: no link is left, and the agent evaluates it anew.',
-    ).then(() => this.reloadGroup());
+    void this.request(() => this.api.splitVacancy(this.id()), this.t().vacancy.done.split).then(
+      () => this.reloadGroup(),
+    );
   }
 
   protected openOther(id: string): void {
@@ -396,10 +419,10 @@ export class VacancyPage {
     this.message.set(null);
     try {
       this.show(await this.api.notDuplicate(this.id()));
-      this.message.set({ kind: 'ok', text: 'Kept as two vacancies.' });
+      this.message.set({ kind: 'ok', text: this.t().vacancy.done.kept });
       this.reloadGroup();
     } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error) });
+      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {
       this.busy.set(false);
     }
@@ -414,9 +437,9 @@ export class VacancyPage {
         this.show(await this.api.addNote(this.id(), text));
         this.note.set({ text: '' });
         this.noteForm().reset();
-        this.message.set({ kind: 'ok', text: 'Note added.' });
+        this.message.set({ kind: 'ok', text: this.t().vacancy.done.noteAdded });
       } catch (error) {
-        this.message.set({ kind: 'error', text: problemMessage(error) });
+        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
       }
     });
   }
@@ -433,7 +456,7 @@ export class VacancyPage {
       this.message.set({ kind: 'ok', text: done });
       this.pipeline.reload();
     } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error) });
+      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {
       this.busy.set(false);
     }

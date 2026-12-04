@@ -1,6 +1,9 @@
+import { en } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
 import { similarItems } from './similar-items';
 import { duplicateVacancy, relatedMember, systemDecision } from './test-data';
 
+const FORMATS = new Formats('en-GB');
 const SITES = { jobsch: { name: 'jobs.ch', letter: 'J', color: '#e30613' } };
 
 describe('similarItems', () => {
@@ -19,18 +22,18 @@ describe('similarItems', () => {
   const group = { id: 'v1', members: [primary, merged, parallel, old] };
 
   it('puts the vacancy itself, those merged into it and the similar ones in their sections', () => {
-    const items = similarItems(group, 'v1', SITES);
+    const items = similarItems(en, FORMATS, group, 'v1', SITES);
 
     expect(items.map((item) => [item.id, item.section, item.kind])).toEqual([
       ['v1', 'this', null],
       ['v2', 'merged', null],
       ['v3', 'similar', 'parallel'],
-      ['v4', 'similar', 'repost'],
+      ['v4', 'similar', 'reposted'],
     ]);
   });
 
   it('says why each is there, a tie before the log by its similarity', () => {
-    const items = similarItems(group, 'v1', SITES);
+    const items = similarItems(en, FORMATS, group, 'v1', SITES);
 
     expect(items.map((item) => item.why)).toEqual([
       null,
@@ -41,7 +44,7 @@ describe('similarItems', () => {
   });
 
   it('shows the vacancy a merged one is merged into, why from its own tie', () => {
-    const items = similarItems({ id: 'v2', members: [primary, merged] }, 'v2', SITES);
+    const items = similarItems(en, FORMATS, { id: 'v2', members: [primary, merged] }, 'v2', SITES);
 
     expect(items.map((item) => [item.id, item.section, item.why])).toEqual([
       ['v1', 'primary', 'Text 95% contained, same title'],
@@ -50,7 +53,7 @@ describe('similarItems', () => {
   });
 
   it('names the site, the date and the status', () => {
-    const [, , third] = similarItems(group, 'v1', SITES);
+    const [, , third] = similarItems(en, FORMATS, group, 'v1', SITES);
 
     expect([third.site, third.date, third.status]).toEqual([
       { name: 'jobs.ch', letter: 'J', color: '#e30613' },

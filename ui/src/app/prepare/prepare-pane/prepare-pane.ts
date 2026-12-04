@@ -5,7 +5,6 @@ import { Company, logoAddress } from '../../api/company';
 import { CriteriaVersion } from '../../api/criteria';
 import { VacancyDetail } from '../../api/vacancy';
 import { bandRule } from '../../evaluate/rated-view';
-import { groupName } from '../../evaluate/group-name';
 import { vacancyFacts } from '../../review/review-view';
 import { reviewsText } from '../../review/vacancy-preview/vacancy-preview';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
@@ -22,14 +21,7 @@ import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/va
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../../vacancy/vacancy-view';
 import { CvCheckSection } from '../cv-check/cv-check';
 import { PrepareListId } from '../prepare-lists';
-import {
-  closedFrom,
-  countWord,
-  dayOf,
-  outcomeText,
-  preparationFiles,
-  PrepareOutcome,
-} from '../prepare-view';
+import { closedFrom, dayOf, outcomeText, preparationFiles, PrepareOutcome } from '../prepare-view';
 import { I18n } from '../../i18n/i18n';
 
 /**
@@ -77,15 +69,17 @@ import { I18n } from '../../i18n/i18n';
         @if (outcome(); as done) {
           <p class="state-note" role="note">
             @if (done.kind === 'applied') {
-              <app-status-icon kind="ok" label="Applied" />
+              <app-status-icon kind="ok" [label]="t().prepare.pane.applied" />
               <span
-                ><b>Applied today.</b>{{ ' '
-                }}<a class="link" routerLink="/applied" [queryParams]="{ vacancy: vacancy().id }"
-                  >Applied</a
-                >{{ ' ' }}shows the application{{ appliedFiles() }}.</span
+                ><b>{{ t().prepare.appliedToday }}</b
+                >{{ ' '
+                }}<a class="link" routerLink="/applied" [queryParams]="{ vacancy: vacancy().id }">{{
+                  t().prepare.pane.applied
+                }}</a
+                >{{ ' ' }}{{ t().prepare.pane.appliedShows }}{{ appliedFiles() }}.</span
               >
             } @else {
-              <app-status-icon kind="idle" label="Rejected" />
+              <app-status-icon kind="idle" [label]="t().prepare.pane.rejected" />
               <span
                 ><b>{{ outcomeLine() }}</b> {{ rejectedWhere() }}</span
               >
@@ -93,44 +87,49 @@ import { I18n } from '../../i18n/i18n';
           </p>
         } @else if (list() === 'ready') {
           <button type="button" class="btn primary" (click)="markApplied.emit()">
-            Mark applied
+            {{ t().review.actions.markApplied }}
           </button>
         }
         @if (!outcome() && list() !== 'closed') {
-          <button type="button" class="btn" (click)="reject.emit()">Reject <kbd>x</kbd></button>
+          <button type="button" class="btn" (click)="reject.emit()">
+            {{ t().review.actions.reject }} <kbd>x</kbd>
+          </button>
         }
-        <button type="button" class="btn" (click)="open.emit()">Open <kbd>o</kbd></button>
+        <button type="button" class="btn" (click)="open.emit()">
+          {{ t().review.actions.open }} <kbd>o</kbd>
+        </button>
       </div>
     }
 
     @if (list() === 'closed') {
       <section>
         <p class="state-note" role="note">
-          <app-status-icon kind="warn" label="Closed" />
+          <app-status-icon kind="warn" [label]="t().prepare.pane.closed" />
           <span
-            ><b>Closed by the employer</b> · {{ closedDay() }}. It was {{ wasBefore() }}; there is
-            nothing to send.{{ files().length > 0 ? ' Its files stay where they are.' : '' }}</span
+            ><b>{{ t().prepare.pane.closedBy }}</b
+            >{{ t().prepare.pane.closedText(closedDay(), wasBefore())
+            }}{{ files().length > 0 ? t().prepare.pane.filesStay : '' }}</span
           >
         </p>
       </section>
     } @else if (outcome()?.kind !== 'rejected') {
       <section>
-        <h4>Application</h4>
+        <h4>{{ t().prepare.pane.application }}</h4>
         <app-steps [status]="outcome() ? 'applied' : vacancy().status" />
         @if (!outcome()) {
           <p class="next">
             @switch (list()) {
               @case ('ready') {
-                Ready since {{ day('prepared') }}. <b>Send the files yourself</b>, then mark it as
-                applied.
+                {{ t().prepare.pane.readySince(day('prepared')) }}
+                <b>{{ t().prepare.pane.sendYourself }}</b>{{ t().prepare.pane.thenMark }}
               }
               @case ('work') {
-                In work since {{ day('preparing') }}. The agent asks you in Claude Code as it goes;
-                continue with <code>/jobs prepare</code>.
+                {{ t().prepare.pane.workSince(day('preparing')) }}
+                <code>/jobs prepare</code>.
               }
               @default {
-                Shortlisted {{ day('shortlisted') }}. Next: run <code>/jobs prepare</code> in Claude
-                Code; it asks which vacancy to prepare.
+                {{ t().prepare.pane.shortlistedOn(day('shortlisted')) }}
+                <code>/jobs prepare</code> {{ t().prepare.pane.shortlistedEnd }}
               }
             }
           </p>
@@ -140,16 +139,16 @@ import { I18n } from '../../i18n/i18n';
     @if (vacancy().preparation) {
       <section>
         <h4>
-          Files
+          {{ t().prepare.pane.files }}
           @if (files().length > 0) {
-            <small>click a path to copy it</small>
+            <small>{{ t().prepare.pane.copyHint }}</small>
           }
         </h4>
         @if (files().length > 0) {
           <app-files [files]="files()" />
         } @else {
           <p class="no-files">
-            No files recorded yet. The agent records the note and the files as it writes them.
+            {{ t().prepare.pane.noFiles }}
           </p>
         }
       </section>
@@ -175,7 +174,7 @@ import { I18n } from '../../i18n/i18n';
     @if (vacancy().rating; as rating) {
       <section>
         <app-rating-why
-          [title]="'Why ' + bandName(rating.group)"
+          [title]="bandTitle(rating.group)"
           [note]="bandNote()"
           [score]="rating.score"
           [band]="rating.group"
@@ -192,7 +191,9 @@ import { I18n } from '../../i18n/i18n';
     }
 
     <section>
-      <h4>Company<small>brief from the rating step</small></h4>
+      <h4>
+        {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
+      </h4>
       <app-company-card
         [brief]="company()?.shortBrief?.text ?? null"
         [reviews]="reviews()"
@@ -200,7 +201,7 @@ import { I18n } from '../../i18n/i18n';
       />
     </section>
     <section>
-      <h4>Vacancy text</h4>
+      <h4>{{ t().review.vacancyText }}</h4>
       <app-vacancy-text
         [text]="vacancy().text"
         [minuses]="minuses()"
@@ -314,6 +315,7 @@ import { I18n } from '../../i18n/i18n';
 })
 export class PreparePane {
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   readonly vacancy = input.required<VacancyDetail>();
   /** The company with its brief; `null` while it is read or for a hidden employer. */
   readonly company = input<Company | null>(null);
@@ -349,46 +351,59 @@ export class PreparePane {
   /** A place of the Location fact was clicked: the page opens it in Settings → Places. */
   readonly openPlace = output<string>();
 
-  protected readonly bandName = groupName;
+  /** `Why Green`, the band in words of the catalog. */
+  protected bandTitle(group: string): string {
+    const w = this.t().review;
+    return w.why(w.lists[group] ?? w.group(group));
+  }
   protected readonly text = viewChild(VacancyText);
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
 
-  protected readonly files = computed(() => preparationFiles(this.vacancy()));
+  protected readonly files = computed(() => preparationFiles(this.t().vacancy, this.vacancy()));
   /** The CV check stands once the preparation has a CV file; before, there is nothing to check. */
   protected readonly hasCvFile = computed(
     () => this.vacancy().preparation?.files.some((file) => file.kind === 'cv') ?? false,
   );
-  protected readonly closedDay = computed(() => dayOf(this.vacancy(), 'closed'));
-  protected readonly wasBefore = computed(() => closedFrom(this.vacancy()));
+  protected readonly closedDay = computed(() =>
+    dayOf(this.i18n.formats(), this.vacancy(), 'closed'),
+  );
+  protected readonly wasBefore = computed(() => closedFrom(this.t().prepare, this.vacancy()));
   protected readonly outcomeLine = computed(() => {
     const done = this.outcome();
-    return done ? outcomeText(done) : '';
+    return done ? outcomeText(this.t().prepare, done) : '';
   });
   /** Where a rejected vacancy went: back to Review → Rejected before the agent started, nowhere after. */
   protected readonly rejectedWhere = computed(() => {
     const done = this.outcome();
     return done?.kind === 'rejected' && done.started
-      ? 'It does not come back: its application was started.'
-      : 'Review → Rejected keeps it for 30 days; from there it can go back to Review.';
+      ? this.t().prepare.pane.notBack
+      : this.t().prepare.pane.keptInRejected;
   });
   protected readonly appliedFiles = computed(() => {
     const done = this.outcome();
     return done?.kind === 'applied' && done.files > 0
-      ? ` with its ${countWord(done.files, 'file')}`
+      ? this.t().prepare.pane.withFiles(this.t().prepare.files(done.files))
       : '';
   });
 
   protected day(status: string): string {
-    return dayOf(this.vacancy(), status);
+    return dayOf(this.i18n.formats(), this.vacancy(), status);
   }
 
-  protected readonly companyName = computed(() => this.vacancy().company ?? 'Hidden employer');
+  protected readonly companyName = computed(
+    () => this.vacancy().company ?? this.t().shared.hiddenEmployer,
+  );
   protected readonly facts = computed(() =>
-    vacancyFacts(this.vacancy(), (id) => this.sourceNames()[id] ?? id, this.placeFact()),
+    vacancyFacts(
+      { t: this.t(), f: this.i18n.formats() },
+      this.vacancy(),
+      (id) => this.sourceNames()[id] ?? id,
+      this.placeFact(),
+    ),
   );
   protected readonly bandNote = computed(() => {
     const rating = this.vacancy().rating;
-    return rating ? bandRule(this.version(), rating.group) : null;
+    return rating ? bandRule(this.t().shared.score.range, this.version(), rating.group) : null;
   });
   protected readonly chips = computed(() =>
     ratingChips(this.i18n.t().shared, this.vacancy(), this.version()),
@@ -406,7 +421,7 @@ export class PreparePane {
   protected readonly redFlags = computed(() =>
     recentRedFlags(this.company()?.redFlags ?? [], new Date()),
   );
-  protected readonly reviews = computed(() => reviewsText(this.company()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.company()));
   protected readonly interview = computed(() => {
     const style = this.company()?.interviewStyle;
     return style && style !== 'unknown' ? style : null;

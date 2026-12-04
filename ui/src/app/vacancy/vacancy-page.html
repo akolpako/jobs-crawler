@@ -1,4 +1,4 @@
-<app-sheet variant="wide" paneLabel="History and notes" [stackPane]="true">
+<app-sheet variant="wide" [paneLabel]="t().vacancy.paneLabel" [stackPane]="true">
   <div list>
     @if (loadError(); as error) {
       <p class="notice-error" role="alert">{{ error }}</p>
@@ -19,11 +19,11 @@
                 v.company
               }}</a><app-place [location]="v" lead=", " />
             } @else {
-              {{ v.company ?? 'Hidden employer' }}<app-place [location]="v" lead=", " />
+              {{ v.company ?? t().shared.hiddenEmployer }}<app-place [location]="v" lead=", " />
             }
           </p>
           @if (companyWatched()) {
-            <app-pill class="watch-badge" text="Company watched" tone="neutral" />
+            <app-pill class="watch-badge" [text]="t().review.companyWatched" tone="neutral" />
           }
         </div>
         <div class="head-end">
@@ -48,14 +48,16 @@
             <circle cx="8" cy="5" r="2" />
           </svg>
           <span
-            >Merged into
+            >{{ t().vacancy.mergedInto }}
             <a class="link" [routerLink]="['/vacancy', note.id]">{{ note.role }}</a>
             @if (note.where) {
               · {{ note.where }}
             }
             <span class="sub">{{ note.why }}</span></span
           >
-          <button type="button" class="btn" [disabled]="busy()" (click)="split()">Split</button>
+          <button type="button" class="btn" [disabled]="busy()" (click)="split()">
+            {{ t().review.actions.split }}
+          </button>
         </div>
       }
 
@@ -69,39 +71,39 @@
         <div class="actions">
           @if (actions().shortlist) {
             <button type="button" class="btn primary" [disabled]="busy()" (click)="shortlist()">
-              Shortlist <kbd>s</kbd>
+              {{ t().review.actions.shortlist }} <kbd>s</kbd>
             </button>
           }
           @if (actions().applied) {
             <button type="button" class="btn primary" [disabled]="busy()" (click)="applied()">
-              Mark applied
+              {{ t().review.actions.markApplied }}
             </button>
           }
           @if (actions().reject) {
             <button type="button" class="btn" [disabled]="busy()" (click)="rejecting.set(true)">
-              Reject <kbd>x</kbd>
+              {{ t().review.actions.reject }} <kbd>x</kbd>
             </button>
           }
           @switch (watchAction()) {
             @case ('watch') {
               <button type="button" class="btn" [disabled]="busy()" (click)="setWatched(true)">
-                Watch
+                {{ t().review.actions.watch }}
               </button>
             }
             @case ('unwatch') {
               <button type="button" class="btn" [disabled]="busy()" (click)="setWatched(false)">
-                Unwatch
+                {{ t().review.actions.unwatch }}
               </button>
             }
           }
           @if (actions().backToReview) {
             <button type="button" class="btn" [disabled]="busy()" (click)="backToReview()">
-              Back to Review
+              {{ t().review.actions.backToReview }}
             </button>
           }
           @if (actions().returnToQueue) {
             <button type="button" class="btn primary" [disabled]="busy()" (click)="returnToQueue()">
-              Return to the queue
+              {{ t().vacancy.returnToQueue }}
             </button>
           }
         </div>
@@ -121,20 +123,22 @@
 
       @if (v.duplicateOf; as link) {
         <section class="duplicate">
-          <h4>Possible duplicate</h4>
+          <h4>{{ t().vacancy.possibleDuplicate }}</h4>
           <p class="note">
             {{ duplicateNote(link) }}
-            <a class="link" [routerLink]="['/vacancy', link.vacancyId]">the other vacancy</a>.
+            <a class="link" [routerLink]="['/vacancy', link.vacancyId]">{{
+              t().vacancy.theOther
+            }}</a>.
           </p>
           <div class="actions">
             <button type="button" class="btn" [disabled]="busy()" (click)="merge()">
-              Merge into it
+              {{ t().vacancy.mergeIntoIt }}
             </button>
             <button type="button" class="btn" [disabled]="busy()" (click)="notDuplicate()">
-              Not a duplicate
+              {{ t().review.actions.notDuplicate }}
             </button>
             <button type="button" class="btn" (click)="compareWith(link.vacancyId)">
-              Compare…
+              {{ t().review.actions.compare }}
             </button>
           </div>
         </section>
@@ -142,14 +146,14 @@
 
       @if (rejectReason(); as reason) {
         <section>
-          <p class="note">Rejected by you: {{ reason }}.</p>
+          <p class="note">{{ t().vacancy.rejectedByYou(reason) }}</p>
         </section>
       }
 
       @if (filterQuotes().length > 0) {
         <section>
           <h4>
-            Why it was filtered out<small>{{ rulesBadge(filterRules()) }}</small>
+            {{ t().vacancy.whyFiltered }}<small>{{ rulesBadge(filterRules()) }}</small>
           </h4>
           @for (rule of filterQuotes(); track rule.criterion) {
             <app-quote [text]="rule.quote" [cite]="quoteCite(rule.criterion, v.filter?.step)" />
@@ -160,7 +164,7 @@
       @if (v.rating || chips().length > 0) {
         <section>
           <app-rating-why
-            [title]="v.rating ? ratingTitle(v.rating.group) : 'Evaluation'"
+            [title]="v.rating ? ratingTitle(v.rating.group) : t().vacancy.evaluation"
             [note]="evaluation()"
             [score]="v.rating?.score ?? null"
             [band]="v.rating?.group ?? null"
@@ -178,7 +182,9 @@
           <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
         }
         <section>
-          <h4>Company<small>brief from the rating step</small></h4>
+          <h4>
+            {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
+          </h4>
           <app-company-card
             [brief]="company.shortBrief?.text ?? null"
             [reviews]="reviews()"
@@ -189,13 +195,13 @@
 
       @if (files().length > 0) {
         <section>
-          <h4>Files</h4>
+          <h4>{{ t().vacancy.files }}</h4>
           <app-files [files]="files()" />
         </section>
       }
 
       <section>
-        <h4>Vacancy text</h4>
+        <h4>{{ t().review.vacancyText }}</h4>
         <app-vacancy-text
           [text]="v.text"
           [quotes]="filterQuoteTexts()"
@@ -204,35 +210,37 @@
         />
       </section>
     } @else if (vacancy.isLoading()) {
-      <p class="note" role="status">Loading…</p>
+      <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>
 
   <div pane>
     @if (vacancy.hasValue()) {
       <section class="first">
-        <h4>Notes</h4>
+        <h4>{{ t().vacancy.notes }}</h4>
         @if (notes().length > 0) {
           <app-timeline [events]="notes()" />
         } @else {
-          <p class="note">No notes yet.</p>
+          <p class="note">{{ t().vacancy.noNotes }}</p>
         }
-        <form (submit)="addNote($event)" aria-label="Add a note">
-          <label class="field-label" for="note">Note on your decision</label>
+        <form (submit)="addNote($event)" [attr.aria-label]="t().vacancy.addANote">
+          <label class="field-label" for="note">{{ t().vacancy.noteLabel }}</label>
           <textarea id="note" class="field" rows="3" [formField]="noteForm.text"></textarea>
-          <button type="submit" class="btn" [disabled]="noteForm().submitting()">Add note</button>
+          <button type="submit" class="btn" [disabled]="noteForm().submitting()">
+            {{ t().vacancy.addNote }}
+          </button>
         </form>
       </section>
       <section>
-        <h4>History</h4>
+        <h4>{{ t().vacancy.history }}</h4>
         <app-timeline [events]="history()" layout="line" />
       </section>
       @if (duplicateEvents().length > 0) {
         <section>
-          <h4>Duplicate decisions</h4>
+          <h4>{{ t().vacancy.duplicateDecisions }}</h4>
           <app-timeline [events]="duplicateEvents()" />
           <p class="note">
-            <a class="link" routerLink="/collect/duplicates">All duplicates in Collect</a>
+            <a class="link" routerLink="/collect/duplicates">{{ t().vacancy.allDuplicates }}</a>
           </p>
         </section>
       }

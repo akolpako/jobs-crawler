@@ -1,7 +1,9 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, inject } from '@angular/core';
 import { CvCheck } from '../../api/vacancy';
+import type { Catalog } from '../../i18n/en';
 import { shortDay } from '../../review/review-view';
 import { StatusIcon, StatusKind } from '../../shared/status-icon/status-icon';
+import { I18n } from '../../i18n/i18n';
 
 /** What a parser makes of the file, as the first line says it around the file name. */
 interface ParseLine {
@@ -12,43 +14,30 @@ interface ParseLine {
   readonly after: string;
 }
 
-function parseLine(check: CvCheck): ParseLine {
+type CvWords = Catalog['prepare']['cv'];
+
+function parseLine(w: CvWords, check: CvCheck): ParseLine {
   const more = check.parseIssues.length > 0;
   switch (check.method === 'keywords' ? 'keywords' : check.extractability) {
     case 'keywords':
-      return {
-        kind: 'idle',
-        label: 'Not parsed',
-        head: 'Not parsed.',
-        before:
-          'Resume-Matcher is off, so the agent compared the words of the vacancy with the text of',
-        after: ' only.',
-      };
+      return line('idle', w.keywords, more);
     case 'partial':
-      return {
-        kind: 'warn',
-        label: 'Read in part',
-        head: 'Reads in part.',
-        before: 'A parser loses some of',
-        after: more ? ':' : '.',
-      };
+      return line('warn', w.partial, more);
     case 'none':
-      return {
-        kind: 'fail',
-        label: 'Not read',
-        head: 'Does not read.',
-        before: 'A parser gets no text from',
-        after: '; an ATS sees an empty file' + (more ? ':' : '.'),
-      };
+      return line('fail', w.unread, more);
     default:
-      return {
-        kind: 'ok',
-        label: 'Read in full',
-        head: 'Reads in full.',
-        before: 'A parser gets all the text of',
-        after: more ? '. Worth a look:' : '.',
-      };
+      return line('ok', w.full, more);
   }
+}
+
+function line(kind: StatusKind, words: CvWords['full'], more: boolean): ParseLine {
+  return {
+    kind,
+    label: words.label,
+    head: words.head,
+    before: words.before,
+    after: words.after(more),
+  };
 }
 
 /**
@@ -62,9 +51,12 @@ function parseLine(check: CvCheck): ParseLine {
   imports: [StatusIcon],
   template: `
     <h4>
-      CV check
+      {{ t().prepare.cv.title }}
       @if (check(); as c) {
-        <small>{{ c.method === 'keywords' ? 'words only' : 'Resume-Matcher' }} · {{ day() }}</small>
+        <small
+          >{{ c.method === 'keywords' ? t().prepare.cv.wordsOnly : 'Resume-Matcher' }} ·
+          {{ day() }}</small
+        >
       }
     </h4>
     @if (check(); as c) {
@@ -87,8 +79,10 @@ function parseLine(check: CvCheck): ParseLine {
       }
       @if (c.gaps.length > 0) {
         <div class="cv-gaps">
-          <p><b>Not in the CV:</b> words of the vacancy the CV as built does not use.</p>
-          <ul class="chips" aria-label="Words not in the CV">
+          <p>
+            <b>{{ t().prepare.cv.notInCv }}</b> {{ t().prepare.cv.notInCvText }}
+          </p>
+          <ul class="chips" [attr.aria-label]="t().prepare.cv.gapsLabel">
             @for (gap of c.gaps; track $index) {
               <li class="chip">{{ gap }}</li>
             }
@@ -96,23 +90,21 @@ function parseLine(check: CvCheck): ParseLine {
         </div>
       } @else if (c.extractability === 'none') {
         <p class="cv-line no-gaps">
-          <app-status-icon kind="idle" label="No word missing in the text" aria-hidden="true" />
+          <app-status-icon kind="idle" [label]="t().prepare.cv.noneInText" aria-hidden="true" />
           <span class="cv-text"
-            ><b>No word missing in the text.</b> The agent compared the words of the vacancy with
-            the text of the CV variant, not with the PDF.</span
+            ><b>{{ t().prepare.cv.noneInTextHead }}</b> {{ t().prepare.cv.noneInTextNote }}</span
           >
         </p>
       } @else {
         <p class="cv-line no-gaps">
-          <app-status-icon kind="ok" label="No word missing" aria-hidden="true" />
+          <app-status-icon kind="ok" [label]="t().prepare.cv.none" aria-hidden="true" />
           <span class="cv-text"
-            ><b>No word missing.</b> Every keyword the agent took from the vacancy is in the
-            CV.</span
+            ><b>{{ t().prepare.cv.noneHead }}</b> {{ t().prepare.cv.noneNote }}</span
           >
         </p>
       }
     } @else {
-      <p class="none">No check of the CV recorded yet.</p>
+      <p class="none">{{ t().prepare.cv.noCheck }}</p>
     }
   `,
   styles: `
@@ -200,13 +192,17 @@ function parseLine(check: CvCheck): ParseLine {
   `,
 })
 export class CvCheckSection {
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   /** The check; `null` for a preparation with a CV file but no check recorded, as all before checks were. */
   readonly check = input.required<CvCheck | null>();
 
   protected readonly parse = computed(() => {
     const check = this.check();
-    return check ? parseLine(check) : null;
+    return check ? parseLine(this.t().prepare.cv, check) : null;
   });
   protected readonly fileName = computed(() => this.check()?.file.split('/').pop() ?? '');
-  protected readonly day = computed(() => shortDay(this.check()?.checkedAt ?? null));
+  protected readonly day = computed(() =>
+    shortDay(this.i18n.formats(), this.check()?.checkedAt ?? null),
+  );
 }

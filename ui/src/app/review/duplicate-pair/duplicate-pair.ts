@@ -1,7 +1,8 @@
-import { Component, input, output } from '@angular/core';
+import { Component, input, output, inject } from '@angular/core';
 import { VacancyLocation } from '../../api/place';
 import { PlaceName } from '../../shared/place/place';
 import { Similarity } from '../../shared/similarity/similarity';
+import { I18n } from '../../i18n/i18n';
 
 /** One of the two postings: where and when it was found, and what it says. */
 export interface Posting {
@@ -44,14 +45,20 @@ export interface Posting {
       <p class="why-line">
         {{ why() }}
         @if (decisionsHref(); as href) {
-          <a [href]="href" (click)="follow($event)">All decisions on this pair</a>
+          <a [href]="href" (click)="follow($event)">{{ t().review.allDecisions }}</a>
         }
       </p>
     }
     <div class="actions">
-      <button type="button" class="btn primary" (click)="merge.emit()">Merge</button>
-      <button type="button" class="btn" (click)="notDuplicate.emit()">Not a duplicate</button>
-      <button type="button" class="btn" (click)="compare.emit()">Compare…</button>
+      <button type="button" class="btn primary" (click)="merge.emit()">
+        {{ t().review.actions.merge }}
+      </button>
+      <button type="button" class="btn" (click)="notDuplicate.emit()">
+        {{ t().review.actions.notDuplicate }}
+      </button>
+      <button type="button" class="btn" (click)="compare.emit()">
+        {{ t().review.actions.compare }}
+      </button>
     </div>
   `,
   styles: `
@@ -121,6 +128,7 @@ export interface Posting {
   `,
 })
 export class DuplicatePair {
+  protected readonly t = inject(I18n).t;
   readonly postings = input.required<readonly [Posting, Posting]>();
   /** From 0 to 1. */
   readonly similarity = input.required<number>();

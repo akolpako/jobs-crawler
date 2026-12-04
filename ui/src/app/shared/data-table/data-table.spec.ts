@@ -126,6 +126,6 @@ describe('DataTable', () => {
     fixture.componentInstance.rows.set([]);
     fixture.detectChanges();
 
-    expect(element.querySelector('td.empty')?.textContent).toBe('Nothing here.');
+    expect(element.querySelector('td.empty')?.textContent?.trim()).toBe('Nothing here.');
   });
 });

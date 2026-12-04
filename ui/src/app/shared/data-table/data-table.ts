@@ -103,7 +103,9 @@ export class CellTemplate {
             }
           } @empty {
             <tr>
-              <td class="empty" [attr.colspan]="columns().length">{{ empty() }}</td>
+              <td class="empty" [attr.colspan]="columns().length">
+                <div class="empty-text">{{ empty() }}</div>
+              </td>
             </tr>
           }
         </tbody>
@@ -115,6 +117,7 @@ export class CellTemplate {
       margin-top: 12px;
       border-block: 1px solid var(--line);
       overflow-x: auto;
+      container-type: inline-size;
     }
     .dt-wrap:focus-visible {
       outline: 2px solid var(--accent);
@@ -182,9 +185,17 @@ export class CellTemplate {
       }
     }
     .empty {
-      padding: 24px 12px;
+      padding: 0;
       color: var(--muted);
       text-align: center;
+    }
+    /* A table wider than its scroll area centres the text in the part that is seen. */
+    .empty-text {
+      position: sticky;
+      left: 0;
+      box-sizing: border-box;
+      width: 100cqi;
+      padding: 24px 12px;
     }
   `,
 })

@@ -282,6 +282,22 @@ function cutBarLabels(page: Page): Promise<string[]> {
     );
 }
 
+/** Whether the text of the empty line of the Digest sources table sticks out of the visible part of its table. */
+function emptyLineOverflow(page: Page): Promise<{ left: boolean; right: boolean }> {
+  return page
+    .locator('app-digest-page app-data-table')
+    .evaluate((table) => {
+      const wrap = table.querySelector<HTMLElement>('.dt-wrap');
+      const cell = table.querySelector<HTMLElement>('td.empty');
+      if (!wrap || !cell) return { left: true, right: true };
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const text = range.getBoundingClientRect();
+      const visible = wrap.getBoundingClientRect();
+      return { left: text.left < visible.left, right: text.right > visible.right };
+    });
+}
+
 const NOTHING_TO_ADD = async () => {};
 
 async function anApplication(request: APIRequestContext): Promise<void> {
@@ -331,6 +347,15 @@ for (const language of ['ru', 'de'] as const) {
         await expect(page.locator('app-bar-list .lab').first()).toBeVisible();
 
         expect(await cutBarLabels(page)).toEqual([]);
+      });
+
+      test('Digest shows the empty line of the sources whole', async ({ page }) => {
+        await speak(page, language);
+        await page.goto('/digest');
+        const empty = page.locator('app-digest-page app-data-table td.empty');
+        await expect(empty).toBeVisible();
+
+        expect(await emptyLineOverflow(page)).toEqual({ left: false, right: false });
       });
     });
   }

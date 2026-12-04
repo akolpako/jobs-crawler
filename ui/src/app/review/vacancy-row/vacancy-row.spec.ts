@@ -64,8 +64,8 @@ describe('VacancyRow', () => {
         row({
           redFlags: [{ fact: 'Cut jobs', source: 'https://n.example', date: '2026-03' }],
           flags: [
-            { key: 'language', label: 'Language', system: false },
-            { key: 'quote_not_found', label: 'Quote not found', system: true },
+            { key: 'language', label: 'Language', system: false, unclear: null },
+            { key: 'quote_not_found', label: 'Quote not found', system: true, unclear: null },
           ],
         }),
       ),

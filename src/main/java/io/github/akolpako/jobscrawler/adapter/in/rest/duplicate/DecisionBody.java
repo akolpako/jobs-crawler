@@ -40,6 +40,7 @@ record DecisionBody(
                     "none_below",
                     "none_short_text",
                     "none_place",
+                    "none_veto",
                     "user"
                 })
         String rule,

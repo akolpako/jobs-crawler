@@ -39,7 +39,10 @@ record ApplicationResponse(
         @Nullable String notePath,
         List<FileBody> files,
         long version,
-        @KeysOf(ApplicationStatus.class) List<String> nextStatuses,
+
+        @KeysOf(values = {"interview", "offer", "rejected", "withdrawn", "no_response"})
+        List<String> nextStatuses,
+
         @KeysOf(ApplicationReminder.class) @Nullable String reminder,
         @Nullable Integer quietDays) {
 

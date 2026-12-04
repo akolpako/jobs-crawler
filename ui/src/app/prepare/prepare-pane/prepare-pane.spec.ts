@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CriteriaVersion } from '../../api/criteria';
+import { StatusChange, VacancyDetail } from '../../api/vacancy';
 import { company, detail } from '../../review/test-data';
 import { PreparePane } from './prepare-pane';
 
@@ -8,22 +9,22 @@ const VERSION: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [],
-  plus: [{ n: 1, text: 'Lead scope', weight: 3 }],
-  minus: [{ n: 2, text: 'Consulting', weight: -1 }],
+  plus: [{ n: 1, text: 'Lead scope', weight: 3, label: null }],
+  minus: [{ n: 2, text: 'Consulting', weight: -1, label: null }],
   notes: '',
   lowest: -1,
   highest: 3,
   bands: [{ key: 'yellow', label: 'Yellow', from: 50, to: 79 }],
 };
 
-const HISTORY = [
+const HISTORY: StatusChange[] = [
   { at: '2026-11-16T06:00:00Z', from: null, to: 'discovered', by: 'system', rules: [] },
   { at: '2026-11-18T09:00:00Z', from: 'new', to: 'shortlisted', by: 'user', rules: [] },
   { at: '2026-11-19T09:00:00Z', from: 'shortlisted', to: 'preparing', by: 'agent', rules: [] },
   { at: '2026-11-21T09:00:00Z', from: 'preparing', to: 'prepared', by: 'agent', rules: [] },
 ];
 const DIR = '/Users/me/Documents/applications/Halden Pay';
-const PREPARATION = {
+const PREPARATION: VacancyDetail['preparation'] = {
   startedAt: '2026-11-19T09:00:00Z',
   notePath: `${DIR}/Halden Pay.md`,
   files: [

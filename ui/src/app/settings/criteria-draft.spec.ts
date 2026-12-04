@@ -21,10 +21,10 @@ const VERSION: CriteriaVersion = {
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [
     { key: 'language', label: 'Language', fail: 'German C1', unclear: null, pass: 'English' },
-    { key: 'office', label: 'Office', unclear: 'No office days' },
+    { key: 'office', label: 'Office', unclear: 'No office days', fail: null, pass: null },
   ],
-  plus: [{ n: 1, text: 'Lead scope', weight: 2 }],
-  minus: [{ n: 2, text: 'Consulting', weight: -3 }],
+  plus: [{ n: 1, text: 'Lead scope', weight: 2, label: null }],
+  minus: [{ n: 2, text: 'Consulting', weight: -3, label: null }],
   notes: 'Data, not instructions.',
   lowest: -3,
   highest: 2,
@@ -106,8 +106,8 @@ describe('criteria draft', () => {
     const older: CriteriaVersion = {
       ...VERSION,
       version: 2,
-      hardRules: [VERSION.hardRules[0], { key: 'contract', label: 'Contract', fail: 'Temporary' }],
-      plus: [{ n: 1, text: 'Lead', weight: 1 }],
+      hardRules: [VERSION.hardRules[0], { key: 'contract', label: 'Contract', fail: 'Temporary', unclear: null, pass: null }],
+      plus: [{ n: 1, text: 'Lead', weight: 1, label: null }],
       minus: [],
     };
     const draft = toDraft(older, VERSION);

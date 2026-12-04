@@ -2,8 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { DuplicatePair, RelatedMember } from '../api/duplicate';
-import { Page } from '../api/page';
+import { DuplicatePage, DuplicatePair, RelatedMember } from '../api/duplicate';
 import { detail } from '../review/test-data';
 import {
   duplicatePair,
@@ -26,7 +25,7 @@ const GROUP: RelatedMember[] = [
   relatedMember(MERGED.vacancy!, { mergedInto: 'v1' }),
 ];
 
-function page(items: DuplicatePair[]): Page<DuplicatePair> {
+function page(items: DuplicatePair[]): DuplicatePage {
   return { items, page: 0, size: 50, total: items.length };
 }
 

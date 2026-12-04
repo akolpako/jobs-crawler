@@ -136,7 +136,7 @@ export class EventForm {
   /** The status chosen, if the application still offers it. */
   private readonly status = computed(() => {
     const status = this.draft().status;
-    return status !== '' && this.application().nextStatuses.includes(status) ? status : null;
+    return this.application().nextStatuses.find((next) => next === status) ?? null;
   });
   protected readonly from = computed(() => {
     const app = this.application();

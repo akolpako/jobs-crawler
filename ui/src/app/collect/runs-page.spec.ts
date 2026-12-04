@@ -5,8 +5,7 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Launch } from '../api/run';
-import { Page } from '../api/page';
+import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
@@ -21,7 +20,7 @@ const SOURCES = [
   source('linkedin', { enabled: false }),
 ];
 
-function page(items: Launch[]): Page<Launch> {
+function page(items: Launch[]): LaunchPage {
   return { items, page: 0, size: 50, total: items.length };
 }
 

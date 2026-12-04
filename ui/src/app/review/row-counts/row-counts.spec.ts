@@ -2,9 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { RuleText } from '../../api/criteria';
 import { RowCounts } from './row-counts';
 
-const LEAD: RuleText = { n: 1, text: 'Lead scope: Lead or Staff', weight: 2 };
-const STACK: RuleText = { n: 2, text: 'Stack', weight: 3 };
-const COMMUTE: RuleText = { n: 3, text: 'Commute: 3 office days', weight: -1 };
+const LEAD: RuleText = { n: 1, text: 'Lead scope: Lead or Staff', weight: 2, label: null };
+const STACK: RuleText = { n: 2, text: 'Stack', weight: 3, label: null };
+const COMMUTE: RuleText = { n: 3, text: 'Commute: 3 office days', weight: -1, label: null };
 
 describe('RowCounts', () => {
   function render(

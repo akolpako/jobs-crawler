@@ -96,6 +96,13 @@ class OpenApiDocumentTest {
     }
 
     @Test
+    void queryParameters_notNullable() {
+        List<Object> types = json().read("$.paths.*.*.parameters[?(@.in == 'query')].schema.type");
+
+        assertThat(types).isNotEmpty().noneMatch(type -> type instanceof List<?> list && list.contains("null"));
+    }
+
+    @Test
     void vacancyStatus_allConstantsInLowerCase() {
         List<String> keys = json().read("$.components.schemas.VacancyStatus.enum");
 

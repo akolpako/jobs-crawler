@@ -43,10 +43,10 @@ describe('scoreBreakdown', () => {
   it('lists every plus and minus with its weight and the name of its rule', () => {
     const text = scoreBreakdown(
       [
-        { n: 1, text: 'Role scope: Lead or Staff', weight: 2 },
-        { n: 2, text: 'Stack: Java, Spring, Kafka', weight: 3 },
+        { n: 1, text: 'Role scope: Lead or Staff', weight: 2, label: null },
+        { n: 2, text: 'Stack: Java, Spring, Kafka', weight: 3, label: null },
       ],
-      [{ n: 3, text: 'Commute: 3 office days', weight: -1 }],
+      [{ n: 3, text: 'Commute: 3 office days', weight: -1, label: null }],
       4,
       74,
     );
@@ -65,7 +65,7 @@ describe('scoreBreakdown', () => {
 
 describe('ruleName', () => {
   it('is the label, or else the text up to the first colon', () => {
-    expect(ruleName({ n: 1, text: 'Commute: 3 days', weight: -1 })).toBe('Commute');
+    expect(ruleName({ n: 1, text: 'Commute: 3 days', weight: -1, label: null })).toBe('Commute');
     expect(ruleName({ n: 1, text: 'Commute: 3 days', weight: -1, label: 'Office days' })).toBe(
       'Office days',
     );

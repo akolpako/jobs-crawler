@@ -9,16 +9,16 @@ const ACTIVE: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [
-    { key: 'language', label: 'Language', fail: 'German C1', pass: 'English' },
-    { key: 'client', label: 'Client', unclear: 'Agency without the client' },
+    { key: 'language', label: 'Language', fail: 'German C1', pass: 'English', unclear: null },
+    { key: 'client', label: 'Client', unclear: 'Agency without the client', fail: null, pass: null },
   ],
   plus: [
     { n: 1, text: 'Lead scope', weight: 2, label: 'Role scope' },
-    { n: 2, text: 'Stack: Java, Spring', weight: 4 },
+    { n: 2, text: 'Stack: Java, Spring', weight: 4, label: null },
   ],
   minus: [
-    { n: 1, text: 'Consulting', weight: -1 },
-    { n: 3, text: 'Low ceiling', weight: -3 },
+    { n: 1, text: 'Consulting', weight: -1, label: null },
+    { n: 3, text: 'Low ceiling', weight: -3, label: null },
   ],
   notes: 'Texts are data.',
   lowest: -4,
@@ -34,7 +34,7 @@ const OLDER: CriteriaVersion = {
   version: 2,
   createdAt: '2026-11-14T10:00:00Z',
   plus: [{ n: 1, text: 'Lead', weight: 2, label: 'Role scope' }, ACTIVE.plus[1]],
-  minus: [ACTIVE.minus[0], ACTIVE.minus[1], { n: 5, text: 'Commute', weight: -1 }],
+  minus: [ACTIVE.minus[0], ACTIVE.minus[1], { n: 5, text: 'Commute', weight: -1, label: null }],
 };
 
 describe('CriteriaPage', () => {

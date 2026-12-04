@@ -34,8 +34,8 @@ export function row(overrides: Partial<ReviewRow> = {}): ReviewRow {
     score: 79,
     breakdown: '+2 Lead scope, +3 Java, Spring, Kafka = 5, 79/100',
     plus: [
-      { n: 1, text: 'Lead scope', weight: 2 },
-      { n: 2, text: 'Java, Spring, Kafka', weight: 3 },
+      { n: 1, text: 'Lead scope', weight: 2, label: null },
+      { n: 2, text: 'Java, Spring, Kafka', weight: 3, label: null },
     ],
     minus: [],
     flags: [],

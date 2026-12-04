@@ -12,8 +12,7 @@ import {
 import { ImportPreview, ImportResult } from './archive';
 import { Company, CompanyEdit } from './company';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
-import { Comparison, DuplicateDecision, DuplicatePair, JournalVerdict, Related } from './duplicate';
-import { Page } from './page';
+import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { Pipeline } from './pipeline';
 import {
   Place,
@@ -21,18 +20,18 @@ import {
   PlaceQuery,
   Places,
   PlaceSearch,
-  PlaceStep,
+  PathStep,
   Spelling,
   SpellingCount,
   SpellingMark,
 } from './place';
 import { ProposalAnswer, RuleProposal } from './proposal';
 import { RejectReason, Review } from './review';
-import { CollectRequest, CollectResponse, Launch, Run } from './run';
+import { CollectRequest, CollectResponse, LaunchPage, Run, RunPage } from './run';
 import { Settings, TitleAudit, TitleRules, TitleRulesChange } from './settings';
 import { SourceConfig, SourceEdit } from './source';
 import { Stats } from './stats';
-import { StatusDecision, VacancyDetail, VacancySummary } from './vacancy';
+import { StatusDecision, VacancyDetail, VacancyPage } from './vacancy';
 
 /** A zip goes as it is, whatever type the browser gives the file. */
 const ZIP_BODY = { 'Content-Type': 'application/zip' };
@@ -63,7 +62,7 @@ export class JobsApi {
   private readonly http = inject(HttpClient);
 
   vacancies(query: () => VacancyQuery) {
-    return httpResource<Page<VacancySummary>>(() => {
+    return httpResource<VacancyPage>(() => {
       const { status, group, criterion, launchId, source, q, page } = query();
       const params: Record<string, string | number | readonly string[]> = { page };
       if (status.length > 0) params['status'] = status;
@@ -111,7 +110,7 @@ export class JobsApi {
    * first.
    */
   closedVacancies(page: () => number) {
-    return httpResource<Page<VacancySummary>>(() => ({
+    return httpResource<VacancyPage>(() => ({
       url: '/api/vacancies/closed',
       params: { page: page() },
     }));
@@ -119,7 +118,7 @@ export class JobsApi {
 
   /** Starts of the collector with the runs of their sources, latest first. */
   launches(page: () => number) {
-    return httpResource<Page<Launch>>(() => ({
+    return httpResource<LaunchPage>(() => ({
       url: '/api/runs',
       params: { stage: 'collect', page: page() },
     }));
@@ -149,7 +148,7 @@ export class JobsApi {
 
   /** Records of one evaluation stage, `filter` or `rating`, latest first. */
   evaluationRuns(stage: 'filter' | 'rating') {
-    return httpResource<Page<Run>>(() => ({ url: '/api/runs', params: { stage, page: 0 } }));
+    return httpResource<RunPage>(() => ({ url: '/api/runs', params: { stage, page: 0 } }));
   }
 
   review() {
@@ -190,7 +189,7 @@ export class JobsApi {
 
   /** The first page of the vacancies of a company in any status, newest posting first; nothing while it is `null`. */
   companyVacancies(companyId: () => string | null) {
-    return httpResource<Page<VacancySummary>>(() => {
+    return httpResource<VacancyPage>(() => {
       const value = companyId();
       return value === null
         ? undefined
@@ -270,7 +269,7 @@ export class JobsApi {
 
   /** The pairs of the journal of duplicates by their latest decision, newest first; empty `verdicts` for all. */
   duplicates(query: () => { readonly verdicts: readonly JournalVerdict[]; readonly page: number }) {
-    return httpResource<Page<DuplicatePair>>(() => {
+    return httpResource<DuplicatePage>(() => {
       const { verdicts, page } = query();
       const params: Record<string, string | number | readonly string[]> = { page };
       if (verdicts.length > 0) params['verdict'] = verdicts;
@@ -444,7 +443,7 @@ export class JobsApi {
   }
 
   /** The place the path names: the stored one, or a new one with the missing places above it. */
-  createPlace(path: readonly PlaceStep[]): Promise<Place> {
+  createPlace(path: readonly PathStep[]): Promise<Place> {
     return firstValueFrom(this.http.post<Place>('/api/places', { path }));
   }
 

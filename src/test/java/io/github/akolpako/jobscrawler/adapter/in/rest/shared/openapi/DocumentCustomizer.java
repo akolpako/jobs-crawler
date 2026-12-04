@@ -15,6 +15,7 @@ final class DocumentCustomizer implements OpenApiCustomizer {
         openApi.info(new Info().title("jobs-crawler REST API").version("1"));
         openApi.setServers(null);
         ParameterKeys.describe(openApi);
+        NonNullParameters.apply(openApi);
         SignatureGaps.apply(openApi);
         OperationIds.checkUnique(openApi);
         RequiredByDirection.apply(openApi);

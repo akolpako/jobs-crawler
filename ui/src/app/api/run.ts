@@ -1,63 +1,20 @@
-export interface RunCounters {
-  readonly found: number;
-  /** Cards not seen before. */
-  readonly new: number;
-  readonly titleRejected: number;
-  readonly saved: number;
-  readonly fetched: number;
-  /** Requests sent to the source, retries included. */
-  readonly requests: number;
-  /** Collect runs: vacancies the employer took down. */
-  readonly closed: number;
-  /** Evaluation runs: vacancies handed out to the agent. */
-  readonly taken: number;
-  /** Evaluation runs: vacancies whose verdict was accepted. */
-  readonly submitted: number;
-}
+import { Narrows, Schemas } from './schemas';
 
-export interface Run {
-  readonly id: string;
-  readonly stage: string;
-  readonly source: string | null;
-  readonly dryRun: boolean;
-  /** The start of the collector a collect run belongs to; `null` for evaluation and old runs. */
-  readonly launchId: string | null;
-  /** `schedule`, `manual`, `startup` or `agent`; `null` for evaluation runs. */
-  readonly trigger: string | null;
-  /** `running`, `ok` or `failed`. A skipped run is `failed` or `ok` with the mark `skipped`. */
-  readonly status: string;
-  readonly counters: RunCounters;
-  readonly marks: readonly string[];
-  readonly errors: readonly string[];
-  readonly startedAt: string;
-  /** `null` while running. */
-  readonly finishedAt: string | null;
-}
-
-export interface CollectRequest {
-  /** `null` to collect every enabled source. */
-  readonly source: string | null;
-  readonly dryRun: boolean;
-}
-
-export interface CollectResponse {
-  readonly runIds: readonly string[];
-}
+export type RunCounters = Schemas['RunCountersBody'];
+export type Run = Schemas['RunResponse'];
+export type CollectRequest = Schemas['CollectRequest'];
+export type CollectResponse = Schemas['CollectResponse'];
 
 /** One start of the collector with the runs of its sources (`GET /api/runs?stage=collect`). */
-export interface Launch {
-  readonly launchId: string;
-  /** `schedule`, `manual`, `startup` or `agent`. */
-  readonly trigger: string;
-  /** `running` while a run is, else `failed` when a run failed, else `ok`. */
-  readonly status: string;
-  readonly dryRun: boolean;
-  readonly startedAt: string;
-  /** `null` while a run is in progress. */
-  readonly finishedAt: string | null;
-  /** Ordered by source. */
-  readonly runs: readonly Run[];
-}
+export type Launch = Schemas['LaunchResponse'];
+
+type RunsPage = Schemas['PageResponseObject'];
+
+/** A page of `GET /api/runs` with `stage=collect`: the starts of the collector. */
+export type LaunchPage = Narrows<Omit<RunsPage, 'items'> & { readonly items: readonly Launch[] }, RunsPage>;
+
+/** A page of `GET /api/runs` with `stage=filter` or `rating`: the records of the stage. */
+export type RunPage = Narrows<Omit<RunsPage, 'items'> & { readonly items: readonly Run[] }, RunsPage>;
 
 /** A run that sent no request: held off by the interval, out of budget, without adapter or never started. */
 export function isSkipped(run: Run): boolean {
@@ -72,7 +29,7 @@ export const RUN_MARK_WORDS: Readonly<Record<string, string>> = {
   skipped: 'Sent no request',
   budget: 'Daily budget spent',
   empty: 'Found nothing',
-};
+} satisfies Record<Schemas['RunMark'], string>;
 
 /** What the marks of a run mean, for a hint in the journal. */
 export const RUN_MARK_HINTS: Readonly<Record<string, string>> = {
@@ -83,4 +40,4 @@ export const RUN_MARK_HINTS: Readonly<Record<string, string>> = {
   budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
   empty:
     'The searches found nothing where the last ones found vacancies; the site may have changed.',
-};
+} satisfies Record<Schemas['RunMark'], string>;

@@ -74,8 +74,8 @@ describe('VacancyPreview', () => {
     const element = render(
       {},
       row({
-        minus: [{ n: 6, text: 'Company red flag', weight: -2 }],
-        flags: [{ key: 'applied_before', label: 'Applied here before', system: true }],
+        minus: [{ n: 6, text: 'Company red flag', weight: -2, label: null }],
+        flags: [{ key: 'applied_before', label: 'Applied here before', system: true, unclear: null }],
         redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
       }),
     );
@@ -115,7 +115,7 @@ describe('VacancyPreview', () => {
   });
 
   it('marks the quotes of the minuses in the text, and a minus chip shows its quote', () => {
-    const shown = row({ minus: [{ n: 2, text: 'Consulting', weight: -2 }] });
+    const shown = row({ minus: [{ n: 2, text: 'Consulting', weight: -2, label: null }] });
     const element = render(
       {
         detail: detail({
@@ -143,7 +143,7 @@ describe('VacancyPreview', () => {
   it('leaves a minus chip plain without a quote', () => {
     const element = render(
       { detail: detail() },
-      row({ minus: [{ n: 2, text: 'Consulting', weight: -2 }] }),
+      row({ minus: [{ n: 2, text: 'Consulting', weight: -2, label: null }] }),
     );
 
     expect(element.querySelector('app-chip button')).toBeNull();

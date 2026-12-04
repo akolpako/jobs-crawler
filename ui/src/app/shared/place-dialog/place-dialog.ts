@@ -14,7 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { FoundPlace, PlaceKind, PlaceQuery, PlaceSearch, PlaceStep } from '../../api/place';
+import { FoundPlace, PathStep, PlaceKind, PlaceQuery, PlaceSearch, PlaceStep } from '../../api/place';
 import {
   addsText,
   fold,
@@ -33,7 +33,7 @@ export interface PlaceChoice {
 
 /** A place the dialog asks the page to store: the path and what the page says once it is stored. */
 export interface PlaceToStore {
-  readonly path: readonly PlaceStep[];
+  readonly path: readonly PathStep[];
   /** "Added Mägenwil and, above it, Aargau (CH-AG)." */
   readonly added: string;
 }
@@ -577,7 +577,7 @@ export class PlaceDialog {
     if (!at) return;
     const name = own.name.trim();
     const last: PlaceStep = { kind: own.kind, name };
-    const path: PlaceStep[] = 'id' in at ? [{ id: at.id }, last] : [...at.found.path, last];
+    const path: PathStep[] = 'id' in at ? [{ id: at.id }, last] : [...at.found.path, last];
     this.create.emit({ path, added: ownText(name, at, 'Added') });
     this.back();
   }

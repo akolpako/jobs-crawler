@@ -2,21 +2,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Page } from '../api/page';
 import { run } from '../collect/test-data';
 import { PIPELINE } from '../pipeline/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
 
-function page<T>(items: T[]): Page<T> {
+function page<T>(items: T[]) {
   return { items, page: 0, size: 50, total: items.length };
 }
 
 const CRITERIA = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
-  hardRules: [{ key: 'language', label: 'Language', fail: 'German C1', pass: 'English' }],
+  hardRules: [{ key: 'language', label: 'Language', fail: 'German C1', pass: 'English', unclear: null }],
   plus: [],
   minus: [],
   lowest: 0,
@@ -28,7 +27,7 @@ const CRITERIA = {
 const VERSION_2 = {
   ...CRITERIA,
   version: 2,
-  hardRules: [{ key: 'office', label: 'Office', unclear: 'The office mode is not stated' }],
+  hardRules: [{ key: 'office', label: 'Office', unclear: 'The office mode is not stated', fail: null, pass: null }],
 };
 
 describe('EvaluatePage', () => {
@@ -209,7 +208,7 @@ describe('EvaluatePage', () => {
           unconfirmed: [],
           step: 'filter',
         },
-        marks: [{ key: 'office' }, { key: 'other', text: 'Client name not given' }],
+        marks: [{ key: 'office', text: null }, { key: 'other', text: 'Client name not given' }],
         text: 'Profil\n- Deutsch zwingend erforderlich',
       }),
     );
@@ -282,8 +281,8 @@ describe('EvaluatePage', () => {
     await answer('/api/criteria/versions', [
       {
         ...CRITERIA,
-        plus: [{ n: 1, text: 'Stack', weight: 3 }],
-        minus: [{ n: 2, text: 'Commute', weight: -2 }],
+        plus: [{ n: 1, text: 'Stack', weight: 3, label: null }],
+        minus: [{ n: 2, text: 'Commute', weight: -2, label: null }],
         bands: [{ key: 'yellow', label: 'Yellow', from: 50, to: 79 }],
       },
     ]);

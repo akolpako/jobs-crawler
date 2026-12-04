@@ -2,7 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { Review } from '../api/review';
+import { DuplicateOriginal, Review } from '../api/review';
 import { source } from '../collect/test-data';
 import { ReviewPage } from './review-page';
 import { DuplicateDecision, RelatedMember } from '../api/duplicate';
@@ -684,7 +684,7 @@ describe('ReviewPage', () => {
   });
 
   describe('possible duplicates', () => {
-    const ORIGINAL = {
+    const ORIGINAL: DuplicateOriginal = {
       id: 'v1',
       role: 'Tech Lead Payments',
       company: 'Halden Pay AG',

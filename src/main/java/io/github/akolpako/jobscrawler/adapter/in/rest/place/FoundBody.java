@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * @param newCountry  whether its country is new, so that its towns are downloaded then
  */
 record FoundBody(
-        @KeysOf(values = {"country", "region", "city", "district", "city_and_region"})
+        @KeysOf(values = {"country", "region", "city", "city_and_region"})
         String kind,
 
         String name,

@@ -2,7 +2,7 @@ import { CriteriaVersion, Mark, RuleText } from '../api/criteria';
 import { keyLabel } from '../shared/key-label';
 import { markHint, SYSTEM_FLAG_HINT } from '../shared/mark-words';
 import { RedFlagFact } from '../api/company';
-import { DuplicateLink, StatusChange, VacancyDetail } from '../api/vacancy';
+import { DuplicateLink, StatusChange, VacancyDetail, VacancyStatus } from '../api/vacancy';
 import { scoreBreakdown } from '../shared/score/score';
 import { RuleChip } from '../shared/rating-why/rating-why';
 import { TimelineEvent } from '../shared/timeline/timeline';
@@ -32,7 +32,7 @@ function ratedRules(
   ) =>
     numbers.map(
       (n): RuleText =>
-        known?.find((rule) => rule.n === n) ?? { n, text: `${word} ${n}`, weight: 0 },
+        known?.find((rule) => rule.n === n) ?? { n, text: `${word} ${n}`, weight: 0, label: null },
     );
   return {
     plus: rules(version?.plus, rating?.plus ?? [], 'Plus'),
@@ -94,7 +94,7 @@ export function ratingBreakdown(
 const BY: Readonly<Record<string, string>> = { user: 'you', agent: 'agent', system: 'system' };
 
 /** What a move to a status says, whatever it came from. */
-const TO: Readonly<Record<string, string>> = {
+const TO: Readonly<Record<VacancyStatus, string>> = {
   discovered: 'Found',
   title_rejected: 'Dropped by the title filter',
   fetched: 'Text downloaded',
@@ -128,7 +128,7 @@ function moveWords(change: StatusChange): string {
   }
   if (to === 'filtered' && from === 'passed') return 'Filtered out at the rating step';
   if (to === 'new' && from !== 'passed') return 'Returned to Review';
-  return TO[to] ?? keyLabel(to);
+  return TO[to];
 }
 
 /** The status changes of a vacancy for the timeline: what happened in words, and who did it. */

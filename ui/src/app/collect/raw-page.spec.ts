@@ -2,8 +2,7 @@ import { vacancyPlace } from '../api/place-testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Page } from '../api/page';
-import { VacancySummary } from '../api/vacancy';
+import { VacancyPage, VacancySummary } from '../api/vacancy';
 import { RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
 import { source } from './test-data';
 
@@ -45,7 +44,7 @@ function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
   };
 }
 
-function page(items: VacancySummary[], total = items.length): Page<VacancySummary> {
+function page(items: VacancySummary[], total = items.length): VacancyPage {
   return { items, page: 0, size: 50, total };
 }
 
@@ -82,7 +81,7 @@ describe('RawPage', () => {
   }
 
   async function answer(
-    result: Page<VacancySummary>,
+    result: VacancyPage,
     url = '/api/vacancies?page=0',
   ): Promise<void> {
     await vi.waitFor(() => {

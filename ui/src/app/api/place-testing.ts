@@ -161,9 +161,9 @@ export const MAGENWIL: FoundPlace = {
   country: 'CH',
   countryName: 'Switzerland',
   path: [
-    { kind: 'country', code: 'CH' },
-    { kind: 'region', code: 'CH-AG', name: 'Aargau' },
-    { kind: 'city', name: 'Mägenwil' },
+    { id: null, kind: 'country', code: 'CH', name: null },
+    { id: null, kind: 'region', code: 'CH-AG', name: 'Aargau' },
+    { id: null, kind: 'city', code: null, name: 'Mägenwil' },
   ],
   adds: [{ kind: 'region', name: 'Aargau', code: 'CH-AG' }],
   newCountry: false,
@@ -178,13 +178,13 @@ export const GERMANY: FoundPlace = {
   region: null,
   country: 'DE',
   countryName: 'Germany',
-  path: [{ kind: 'country', code: 'DE' }],
+  path: [{ id: null, kind: 'country', code: 'DE', name: null }],
   adds: [],
   newCountry: true,
 };
 
 /** A spelling waiting for the user, with its vacancies and an example. */
-export function waiting(raw: string, vacancies: number, state = 'unsure'): SpellingCount {
+export function waiting(raw: string, vacancies: number, state: Spelling['state'] = 'unsure'): SpellingCount {
   return {
     spelling: spelling(raw, [], { state }),
     vacancies,

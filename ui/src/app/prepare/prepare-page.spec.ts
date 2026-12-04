@@ -7,9 +7,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { RelatedMember } from '../api/duplicate';
-import { Page } from '../api/page';
 import { flushProblem } from '../api/problem-testing';
-import { VacancyDetail, VacancySummary } from '../api/vacancy';
+import { VacancyDetail, VacancyPage, VacancySummary } from '../api/vacancy';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -69,7 +68,7 @@ const LINDWURM = summary({
   rules: [],
   closedAt: '2026-11-14T09:00:00Z',
 });
-const PREPARATION = {
+const PREPARATION: VacancyDetail['preparation'] = {
   startedAt: '2026-11-19T09:00:00Z',
   notePath: '/Users/me/Documents/applications/Aareblick Health/Aareblick Health.md',
   files: [
@@ -78,7 +77,7 @@ const PREPARATION = {
   cvCheck: null,
 };
 
-function page(items: VacancySummary[]): Page<VacancySummary> {
+function page(items: VacancySummary[]): VacancyPage {
   return { items, page: 0, size: 50, total: items.length };
 }
 

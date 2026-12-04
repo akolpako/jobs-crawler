@@ -1,4 +1,4 @@
-import { JournalVerdict } from '../api/duplicate';
+import { DuplicateDecision, JournalVerdict, PairSignals } from '../api/duplicate';
 import {
   beforeTheLog,
   decisionNumbers,
@@ -45,7 +45,7 @@ describe('duplicate words', () => {
     );
   });
 
-  it.each([
+  it.each<[DuplicateDecision['rule'], Partial<PairSignals>, string]>([
     [
       'parallel_place',
       { sameSite: true, place: 'same_region' },

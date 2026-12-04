@@ -1,4 +1,5 @@
 import { CriteriaVersion } from '../api/criteria';
+import { StatusChange, VacancyStatus } from '../api/vacancy';
 import { detail } from '../review/test-data';
 import { GONE_RULE_HINT, OTHER_MARK_HINT, SYSTEM_FLAG_HINT } from '../shared/mark-words';
 import {
@@ -12,12 +13,12 @@ import {
 const VERSION: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
-  hardRules: [{ key: 'language', label: 'Language', fail: 'German B2+', unclear: 'German text' }],
+  hardRules: [{ key: 'language', label: 'Language', fail: 'German B2+', unclear: 'German text', pass: null }],
   plus: [
-    { n: 1, text: 'Lead scope', weight: 2 },
-    { n: 2, text: 'Java, Spring, Kafka', weight: 3 },
+    { n: 1, text: 'Lead scope', weight: 2, label: null },
+    { n: 2, text: 'Java, Spring, Kafka', weight: 3, label: null },
   ],
-  minus: [{ n: 2, text: 'Consulting: body leasing', weight: -3 }],
+  minus: [{ n: 2, text: 'Consulting: body leasing', weight: -3, label: null }],
   notes: '',
   lowest: -3,
   highest: 5,
@@ -36,7 +37,7 @@ describe('ratingChips', () => {
         score: 25,
         minusQuotes: [],
       },
-      marks: [{ key: 'language' }, { key: 'other', text: 'Start date unclear' }, { key: 'office' }],
+      marks: [{ key: 'language', text: null }, { key: 'other', text: 'Start date unclear' }, { key: 'office', text: null }],
       flags: ['quote_not_found'],
     });
 
@@ -100,7 +101,12 @@ describe('ratingBreakdown', () => {
 });
 
 describe('historyEvents', () => {
-  const change = (from: string | null, to: string, by = 'system', rules: string[] = []) => ({
+  const change = (
+    from: VacancyStatus | null,
+    to: VacancyStatus,
+    by: StatusChange['by'] = 'system',
+    rules: string[] = [],
+  ): StatusChange => ({
     at: '2026-11-16T06:00:00Z',
     from,
     to,
@@ -123,7 +129,7 @@ describe('historyEvents', () => {
     ]);
   });
 
-  it.each([
+  it.each<[VacancyStatus | null, VacancyStatus, string]>([
     [null, 'title_rejected', 'Dropped by the title filter'],
     ['discovered', 'fetched', 'Text downloaded'],
     ['title_rejected', 'discovered', 'Let through by the title filter'],
@@ -137,7 +143,6 @@ describe('historyEvents', () => {
     ['new', 'closed', 'Taken down by the employer'],
     ['fetched', 'merged', 'Merged into an earlier posting'],
     ['merged', 'fetched', 'Split from the posting it was merged into'],
-    ['new', 'archived', 'Archived'],
   ])('reads a move from %s to %s as %j', (from, to, words) => {
     expect(historyEvents([change(from, to, 'agent')])[0]).toEqual({
       date: '2026-11-16T06:00:00Z',

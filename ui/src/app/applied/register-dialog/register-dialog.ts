@@ -25,7 +25,7 @@ const FILE_KINDS = [
   { kind: 'cv', label: 'CV' },
   { kind: 'letter', label: 'Letter' },
   { kind: 'other', label: 'Other' },
-] as const;
+] as const satisfies readonly { readonly kind: ApplicationFile['kind']; readonly label: string }[];
 
 interface RegistrationDraft {
   readonly company: string;
@@ -40,7 +40,7 @@ interface RegistrationDraft {
 
 /** A file of the form; the row stays while its path is empty. */
 interface FileRow {
-  readonly kind: string;
+  readonly kind: ApplicationFile['kind'];
   readonly path: string;
 }
 
@@ -131,7 +131,9 @@ export class RegisterDialog {
     this.files.update((files) => files.filter((_, n) => n !== at));
   }
 
-  protected setKind(at: number, kind: string): void {
+  protected setKind(at: number, value: string): void {
+    const kind = FILE_KINDS.find((option) => option.kind === value)?.kind;
+    if (!kind) return;
     this.files.update((files) => files.map((file, n) => (n === at ? { ...file, kind } : file)));
   }
 

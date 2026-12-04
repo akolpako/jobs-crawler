@@ -17,9 +17,7 @@ paths:
         name: q
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: page
         required: false
@@ -31,16 +29,12 @@ paths:
         name: around
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: aroundVacancy
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       responses:
         "200":
           content:
@@ -488,9 +482,7 @@ paths:
         name: verdict
         required: false
         schema:
-          type:
-          - array
-          - "null"
+          type: array
           items:
             $ref: "#/components/schemas/JournalVerdict"
       - in: query
@@ -534,9 +526,7 @@ paths:
         name: otherId
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       responses:
         "200":
           content:
@@ -830,9 +820,7 @@ paths:
         name: kinds
         required: false
         schema:
-          type:
-          - array
-          - "null"
+          type: array
           items:
             $ref: "#/components/schemas/PlaceKind"
       responses:
@@ -1069,9 +1057,7 @@ paths:
         name: status
         required: false
         schema:
-          type:
-          - array
-          - "null"
+          type: array
           items:
             $ref: "#/components/schemas/ProposalStatus"
       responses:
@@ -1381,16 +1367,12 @@ paths:
         name: from
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: to
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       responses:
         "200":
           content:
@@ -1474,53 +1456,39 @@ paths:
         name: status
         required: false
         schema:
-          type:
-          - array
-          - "null"
+          type: array
           items:
             $ref: "#/components/schemas/VacancyStatus"
       - in: query
         name: group
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: companyId
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: source
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: criterion
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: launchId
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: q
         required: false
         schema:
-          type:
-          - string
-          - "null"
+          type: string
       - in: query
         name: page
         required: false
@@ -2124,7 +2092,13 @@ components:
         nextStatuses:
           type: array
           items:
-            $ref: "#/components/schemas/ApplicationStatus"
+            type: string
+            enum:
+            - interview
+            - offer
+            - rejected
+            - withdrawn
+            - no_response
         notePath:
           type:
           - string
@@ -2910,6 +2884,7 @@ components:
           - none_below
           - none_short_text
           - none_place
+          - none_veto
           - user
         runId:
           type:
@@ -3325,7 +3300,6 @@ components:
           - country
           - region
           - city
-          - district
           - city_and_region
         matched:
           type:

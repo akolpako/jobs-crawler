@@ -887,7 +887,7 @@ export interface components {
             readonly files: readonly components["schemas"]["FileBody"][];
             readonly id: string;
             readonly link: string | null;
-            readonly nextStatuses: readonly components["schemas"]["ApplicationStatus"][];
+            readonly nextStatuses: readonly ("interview" | "offer" | "rejected" | "withdrawn" | "no_response")[];
             readonly notePath: string | null;
             /** Format: int32 */
             readonly quietDays: number | null;
@@ -1149,7 +1149,7 @@ export interface components {
             readonly otherId: string;
             readonly pairKey: string;
             /** @enum {string} */
-            readonly rule: "strong_reference" | "strong_text" | "similar_text" | "similar_title" | "parallel_place" | "parallel_veto" | "none_below" | "none_short_text" | "none_place" | "user";
+            readonly rule: "strong_reference" | "strong_text" | "similar_text" | "similar_title" | "parallel_place" | "parallel_veto" | "none_below" | "none_short_text" | "none_place" | "none_veto" | "user";
             readonly runId: string | null;
             readonly signals: components["schemas"]["SignalsBody"] | null;
             /** Format: double */
@@ -1291,7 +1291,7 @@ export interface components {
             readonly country: string;
             readonly countryName: string;
             /** @enum {string} */
-            readonly kind: "country" | "region" | "city" | "district" | "city_and_region";
+            readonly kind: "country" | "region" | "city" | "city_and_region";
             readonly matched: string | null;
             readonly name: string;
             readonly newCountry: boolean;
@@ -2112,10 +2112,10 @@ export interface operations {
         readonly parameters: {
             readonly query?: {
                 readonly segment?: components["schemas"]["ApplicationSegment"];
-                readonly q?: string | null;
+                readonly q?: string;
                 readonly page?: number;
-                readonly around?: string | null;
-                readonly aroundVacancy?: string | null;
+                readonly around?: string;
+                readonly aroundVacancy?: string;
             };
             readonly header?: never;
             readonly path?: never;
@@ -2732,7 +2732,7 @@ export interface operations {
     readonly duplicatePairs: {
         readonly parameters: {
             readonly query?: {
-                readonly verdict?: readonly components["schemas"]["JournalVerdict"][] | null;
+                readonly verdict?: readonly components["schemas"]["JournalVerdict"][];
                 readonly page?: number;
             };
             readonly header?: never;
@@ -2774,7 +2774,7 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly vacancyId: string;
-                readonly otherId?: string | null;
+                readonly otherId?: string;
             };
             readonly header?: never;
             readonly path?: never;
@@ -3177,7 +3177,7 @@ export interface operations {
         readonly parameters: {
             readonly query: {
                 readonly q: string;
-                readonly kinds?: readonly components["schemas"]["PlaceKind"][] | null;
+                readonly kinds?: readonly components["schemas"]["PlaceKind"][];
             };
             readonly header?: never;
             readonly path?: never;
@@ -3497,7 +3497,7 @@ export interface operations {
     readonly ruleProposalList: {
         readonly parameters: {
             readonly query?: {
-                readonly status?: readonly components["schemas"]["ProposalStatus"][] | null;
+                readonly status?: readonly components["schemas"]["ProposalStatus"][];
             };
             readonly header?: never;
             readonly path?: never;
@@ -3906,8 +3906,8 @@ export interface operations {
     readonly pipelineStats: {
         readonly parameters: {
             readonly query?: {
-                readonly from?: string | null;
-                readonly to?: string | null;
+                readonly from?: string;
+                readonly to?: string;
             };
             readonly header?: never;
             readonly path?: never;
@@ -4027,13 +4027,13 @@ export interface operations {
     readonly vacancySearch: {
         readonly parameters: {
             readonly query?: {
-                readonly status?: readonly components["schemas"]["VacancyStatus"][] | null;
-                readonly group?: string | null;
-                readonly companyId?: string | null;
-                readonly source?: string | null;
-                readonly criterion?: string | null;
-                readonly launchId?: string | null;
-                readonly q?: string | null;
+                readonly status?: readonly components["schemas"]["VacancyStatus"][];
+                readonly group?: string;
+                readonly companyId?: string;
+                readonly source?: string;
+                readonly criterion?: string;
+                readonly launchId?: string;
+                readonly q?: string;
                 readonly page?: number;
             };
             readonly header?: never;

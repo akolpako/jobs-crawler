@@ -1,4 +1,5 @@
 import { TestRequest } from '@angular/common/http/testing';
+import { Schemas } from './schemas';
 
 const TITLES = { 400: 'Bad Request', 404: 'Not Found', 409: 'Conflict' } as const;
 
@@ -21,7 +22,7 @@ export function flushProblem(
       detail,
       instance: request.request.url,
       ...properties,
-    },
+    } satisfies Schemas['ProblemDetail'],
     { status, statusText: title, headers: { 'Content-Type': 'application/problem+json' } },
   );
 }

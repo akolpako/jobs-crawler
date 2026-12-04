@@ -87,6 +87,11 @@ export function decisionSentence(w: Words, decision: DuplicateDecision): string 
     .join(' ');
 }
 
+/** The text under a decision in a journal whose status already says who decided what: none for the user's own. */
+export function decisionNote(w: Words, decision: DuplicateDecision): string {
+  return decision.by === 'user' ? '' : decisionSentence(w, decision);
+}
+
 /** The short numbers of a pair: `74% contained · other site`; `decided by you` when only the user decided. */
 export function decisionNumbers(w: Words, signals: PairSignals | null): string {
   if (signals === null) return w.decidedByYou;

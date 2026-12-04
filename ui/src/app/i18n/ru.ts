@@ -1926,6 +1926,8 @@ export const ru: Catalog = {
       kindOf: (count) => `Вид файла ${num(count)}`,
       pathOf: (count) => `Путь файла ${num(count)}`,
       fullPath: 'Полный путь',
+      notFullPath: (path) =>
+        `Это не полный путь: ${path}. Начните его с / или с буквы диска, например C:\\.`,
       removeFile: (count) => `Удалить файл ${num(count)}`,
       remove: 'Удалить',
       addFile: '+ Добавить файл',

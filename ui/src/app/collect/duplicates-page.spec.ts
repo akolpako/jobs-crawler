@@ -12,6 +12,9 @@ import {
   userDecision,
 } from '../duplicates/test-data';
 import { DuplicatesPage, segmentVerdicts } from './duplicates-page';
+import { Formats } from '../i18n/i18n';
+
+const F = new Formats('en-GB');
 
 const MERGED = duplicatePair();
 const KEPT_APART = duplicatePair({
@@ -85,6 +88,7 @@ describe('DuplicatesPage', () => {
         .match((r) => r.url === '/api/duplicates/decisions')
         .forEach((r) =>
           r.flush([
+            userDecision({ verdict: 'not_duplicate', at: '2026-11-11T06:00:00Z' }),
             systemDecision({ verdict: 'doubtful', at: '2026-11-12T06:00:00Z' }),
             MERGED.decision,
           ]),
@@ -135,7 +139,9 @@ describe('DuplicatesPage', () => {
     expect(rows[0].classList).toContain('is-current');
     expect(rows[0].querySelector('.first b')?.textContent).toBe('Tech Lead Payments');
     expect(rows[0].querySelector('.and')?.textContent).toBe('and Tech Lead, Payments Platform');
-    expect(rows[1].querySelector('.nums')?.textContent).toBe('95% contained · you, 13 Nov');
+    expect(rows[1].querySelector('.nums')?.textContent).toBe(
+      `95% contained · you, ${F.dayMonth(KEPT_APART.decision.at)}`,
+    );
   });
 
   it('shows the pair: verdict, the two postings earlier first and the decisions newest first', async () => {
@@ -153,6 +159,16 @@ describe('DuplicatesPage', () => {
     );
     expect(log[0]).toContain('System: merged. Text 95% contained, from 90% it merges.');
     expect(log[1]).toContain('System: possible duplicate.');
+  });
+
+  it('writes the decision of the user once', async () => {
+    await open();
+
+    const log = [...element.querySelectorAll('app-timeline li')].map((li) =>
+      li.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(log[2]).toContain('You: not a duplicate.');
+    expect(log[2]?.match(/not a duplicate/g)).toHaveLength(1);
   });
 
   it('offers Split on a merged pair and sends it for the merged one', async () => {

@@ -7,7 +7,7 @@ import { CompareHost } from '../duplicates/compare-host';
 import {
   decidedBy,
   decisionDay,
-  decisionSentence,
+  decisionNote,
   decisionTime,
   percent,
   verdictPill,
@@ -209,7 +209,7 @@ export class DuplicatesPage {
     this.logEntries().map((decision) => ({
       date: decision.at,
       status: `${decidedBy(this.i18n.t().duplicates, decision)}: ${verdictPill(this.i18n.t().duplicates, decision.verdict).text.toLowerCase()}`,
-      text: decisionSentence(this.i18n.t().duplicates, decision),
+      text: decisionNote(this.i18n.t().duplicates, decision),
     })),
   );
 

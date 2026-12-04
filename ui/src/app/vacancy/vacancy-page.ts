@@ -22,6 +22,7 @@ import { CompareHost } from '../duplicates/compare-host';
 import {
   decidedBy,
   decisionDay,
+  decisionNote,
   decisionSentence,
   verdictPill,
 } from '../duplicates/duplicate-words';
@@ -282,7 +283,7 @@ export class VacancyPage {
       return {
         date: decision.at,
         status: `${decidedBy(d, decision)}: ${verdictPill(d, decision.verdict).text.toLowerCase()}${named}`,
-        text: decisionSentence(d, decision),
+        text: decisionNote(d, decision),
       };
     });
   });

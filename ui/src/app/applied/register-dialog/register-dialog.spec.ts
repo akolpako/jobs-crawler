@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Application } from '../../api/application';
 import { flushProblem } from '../../api/problem-testing';
 import { application } from '../test-data';
-import { RegisterDialog } from './register-dialog';
+import { isFullPath, RegisterDialog } from './register-dialog';
 
 const TODAY = '2026-12-01';
 const STORED = application({ id: 'a7', company: 'Arvenholz', role: 'Java Lead', vacancyId: null });
@@ -164,6 +164,42 @@ describe('RegisterDialog', () => {
     element.querySelector<HTMLButtonElement>('.state-note button')!.click();
     expect(shown).toEqual([STORED]);
   });
+
+  it('refuses a relative note path without asking the server', async () => {
+    await fill();
+    await type(field('Note'), 'notes/Arvenholz.md');
+
+    await send();
+
+    http.expectNone({ method: 'POST', url: '/api/applications' });
+    expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
+      'Not a full path: notes/Arvenholz.md. Start it with / or a drive letter, such as C:\\.',
+    );
+  });
+
+  it('refuses a relative file path without asking the server', async () => {
+    await fill();
+    await type(element.querySelector<HTMLInputElement>('.filerow .path')!, 'relative/letter.pdf');
+
+    await send();
+
+    http.expectNone({ method: 'POST', url: '/api/applications' });
+    expect(element.querySelector('.notice-error')?.textContent).toContain('relative/letter.pdf');
+  });
+
+  it.each(['/Users/me/CV.pdf', 'C:\\Users\\me\\CV.pdf', 'c:/Users/me/CV.pdf'])(
+    'takes %s as a full path',
+    (path) => {
+      expect(isFullPath(path)).toBe(true);
+    },
+  );
+
+  it.each(['relative/letter.pdf', '~/CV.pdf', 'C:CV.pdf', './CV.pdf'])(
+    'does not take %s as a full path',
+    (path) => {
+      expect(isFullPath(path)).toBe(false);
+    },
+  );
 
   it('shows a 400 in the dialog and keeps what was typed', async () => {
     await fill();

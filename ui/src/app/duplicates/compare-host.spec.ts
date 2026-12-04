@@ -11,6 +11,9 @@ import {
   systemDecision,
   userDecision,
 } from './test-data';
+import { Formats } from '../i18n/i18n';
+
+const F = new Formats('en-GB');
 
 const MERGED: RelatedMember[] = [
   relatedMember(duplicateVacancy({ id: 'v1' })),
@@ -73,7 +76,7 @@ describe('CompareHost', () => {
     await open(MERGED, [systemDecision(), userDecision({ verdict: 'merged' })]);
 
     expect(element.querySelector('.cmp-sig')?.textContent).toBe(
-      'Merged by you, 13 Nov · 95% contained · other site',
+      `Merged by you, ${F.dayMonth(userDecision().at)} · 95% contained · other site`,
     );
   });
 

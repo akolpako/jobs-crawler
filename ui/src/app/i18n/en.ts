@@ -1972,6 +1972,8 @@ export const en = {
       kindOf: (n: number) => `Kind of file ${num(n)}`,
       pathOf: (n: number) => `Path of file ${num(n)}`,
       fullPath: 'Full path',
+      notFullPath: (path: string) =>
+        `Not a full path: ${path}. Start it with / or a drive letter, such as C:\\.`,
       removeFile: (n: number) => `Remove file ${num(n)}`,
       remove: 'Remove',
       addFile: '+ Add a file',

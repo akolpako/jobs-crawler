@@ -225,7 +225,9 @@ export class CompaniesPage implements HasUnsavedChanges {
     required(path.name);
   });
 
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.selected()));
+  protected readonly reviews = computed(() =>
+    reviewsText(this.t(), this.i18n.formats(), this.selected()),
+  );
   protected readonly logoOf = logoOf;
   protected day(at: string): string {
     return this.i18n.formats().date(at);
@@ -247,6 +249,8 @@ export class CompaniesPage implements HasUnsavedChanges {
     if (!company) return;
     submit(this.editForm, async () => {
       this.message.set(null);
+      // A 409 on a rename is most likely the taken name: the server's detail names it, in the main language.
+      const renamed = this.edit().name.trim() !== company.name;
       try {
         this.replace(await this.api.saveCompany(company.id, toEdit(this.edit(), company.version)));
         this.editForm().reset();
@@ -257,6 +261,10 @@ export class CompaniesPage implements HasUnsavedChanges {
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.companies.reload();
+          if (renamed) {
+            this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+            return;
+          }
           this.message.set({
             kind: 'error',
             text: this.t().companies.conflict,

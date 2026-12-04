@@ -1935,6 +1935,8 @@ export const de: Catalog = {
       kindOf: (n) => `Art der Datei ${num(n)}`,
       pathOf: (n) => `Pfad der Datei ${num(n)}`,
       fullPath: 'Vollständiger Pfad',
+      notFullPath: (path) =>
+        `Kein vollständiger Pfad: ${path}. Beginnen Sie ihn mit / oder einem Laufwerksbuchstaben, etwa C:\\.`,
       removeFile: (n) => `Datei ${num(n)} entfernen`,
       remove: 'Entfernen',
       addFile: '+ Datei hinzufügen',

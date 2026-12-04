@@ -35,6 +35,11 @@ interface RegistrationDraft {
   readonly notePath: string;
 }
 
+/** From the root of a disk: `/…` or a drive letter (`C:\…`, `C:/…`); `~/…` is not full. */
+export function isFullPath(path: string): boolean {
+  return /^(\/|[A-Za-z]:[\\/])/.test(path);
+}
+
 /** A file of the form; the row stays while its path is empty. */
 interface FileRow {
   readonly kind: ApplicationFile['kind'];
@@ -143,6 +148,11 @@ export class RegisterDialog {
   protected async send(event: Event): Promise<void> {
     event.preventDefault();
     if (!this.ready() || this.busy()) return;
+    const relative = this.relativePath();
+    if (relative !== null) {
+      this.error.set(this.t().applied.register.notFullPath(relative));
+      return;
+    }
     this.busy.set(true);
     this.error.set(null);
     try {
@@ -163,6 +173,14 @@ export class RegisterDialog {
   protected show(): void {
     const found = this.existing();
     if (found) this.shown.emit(found);
+  }
+
+  /** The first path the user gave that is not full; the server stores paths as they come and never opens them. */
+  private relativePath(): string | null {
+    const paths = [this.draft().notePath, ...this.files().map((file) => file.path)]
+      .map((path) => path.trim())
+      .filter((path) => path !== '');
+    return paths.find((path) => !isFullPath(path)) ?? null;
   }
 
   private body() {

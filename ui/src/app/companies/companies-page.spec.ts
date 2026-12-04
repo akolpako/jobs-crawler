@@ -195,6 +195,33 @@ describe('CompaniesPage', () => {
     );
   });
 
+  it('shows the server why a new name is refused', async () => {
+    await open('/companies?id=c1');
+    const name = element.querySelector(
+      'form[aria-label="Your marks of the company"] input.field',
+    ) as HTMLInputElement;
+    name.value = 'Halden Payments';
+    name.dispatchEvent(new Event('input'));
+    await render();
+
+    (
+      element.querySelector(
+        'form[aria-label="Your marks of the company"] button[type=submit]',
+      ) as HTMLButtonElement
+    ).click();
+    flushProblem(
+      await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' })),
+      409,
+      'Компания с именем «Halden Payments» уже есть',
+    );
+    await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
+    await render();
+
+    expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
+      'Компания с именем «Halden Payments» уже есть',
+    );
+  });
+
   async function findToMerge(text: string): Promise<void> {
     const search = element.querySelector('section[aria-label="Merge"] input') as HTMLInputElement;
     search.value = text;

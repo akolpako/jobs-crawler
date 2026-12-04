@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
@@ -35,7 +36,7 @@ final class PlaceMerge {
 
     Place merge(String keepId, String mergedId) {
         if (keepId.equals(mergedId)) {
-            throw new InvalidValueException("A place cannot be merged into itself");
+            throw new InvalidValueException(PlaceRefusal.SELF_MERGE.with());
         }
         return OptimisticRetry.call(() -> {
             Place merged = places.findById(mergedId).orElseThrow(() -> new UnknownPlaceException(mergedId));
@@ -56,11 +57,11 @@ final class PlaceMerge {
 
     private static void requireMergeable(Place keep, Place merged) {
         if (keep.kind() != merged.kind()) {
-            throw new InvalidValueException(merged.name() + " is a " + key(merged.kind()) + " and " + keep.name()
-                    + " a " + key(keep.kind()) + ": only places of one kind are merged");
+            throw new InvalidValueException(PlaceRefusal.MERGE_KINDS.with(
+                    merged.name(), PlaceRefusal.kind(merged.kind()), keep.name(), PlaceRefusal.kind(keep.kind())));
         }
         if (keep.kind() == PlaceKind.COUNTRY) {
-            throw new InvalidValueException("Countries are told apart by their code and are not merged");
+            throw new InvalidValueException(PlaceRefusal.MERGE_COUNTRIES.with());
         }
     }
 

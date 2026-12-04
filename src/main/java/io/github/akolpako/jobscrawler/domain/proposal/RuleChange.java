@@ -44,13 +44,13 @@ public sealed interface RuleChange permits RuleChange.Add, RuleChange.Remove, Ru
         return switch (op) {
             case ADD -> {
                 if (key != null || before != null) {
-                    throw new InvalidValueException("An add has neither key nor before, only after");
+                    throw new InvalidValueException(ProposalRefusal.ADD_FIELDS.with());
                 }
                 yield new Add(target, required(after, "after", op));
             }
             case REMOVE -> {
                 if (after != null) {
-                    throw new InvalidValueException("A remove has no after");
+                    throw new InvalidValueException(ProposalRefusal.REMOVE_AFTER.with());
                 }
                 String named = required(key, "key", op);
                 yield new Remove(target, named, keyed(required(before, "before", op), named));
@@ -127,8 +127,7 @@ public sealed interface RuleChange permits RuleChange.Add, RuleChange.Remove, Ru
         public Add {
             requireFits(target, after);
             if (!target.titleRule() && after.findKey().isPresent()) {
-                throw new InvalidValueException("A rule to add gets its key when it is applied: leave out the key "
-                        + "of a hard rule and the number of a plus or minus");
+                throw new InvalidValueException(ProposalRefusal.ADD_KEY.with());
             }
         }
 
@@ -192,7 +191,7 @@ public sealed interface RuleChange permits RuleChange.Add, RuleChange.Remove, Ru
                 requireNamed(target, key, after);
             }
             if (before.content().equals(after.content())) {
-                throw new InvalidValueException("The update changes nothing: after is the same as before");
+                throw new InvalidValueException(ProposalRefusal.UPDATE_SAME.with());
             }
         }
 
@@ -219,7 +218,8 @@ public sealed interface RuleChange permits RuleChange.Add, RuleChange.Remove, Ru
 
     private static <T> T required(@Nullable T value, String part, ChangeOp op) {
         if (value == null) {
-            throw new InvalidValueException("A change of op " + op.name().toLowerCase(Locale.ROOT) + " needs " + part);
+            throw new InvalidValueException(
+                    ProposalRefusal.OP_NEEDS.with(op.name().toLowerCase(Locale.ROOT), part));
         }
         return value;
     }
@@ -231,7 +231,7 @@ public sealed interface RuleChange permits RuleChange.Add, RuleChange.Remove, Ru
     private static void requireFits(RuleTarget target, RuleValue value) {
         if (!value.fits(target)) {
             throw new InvalidValueException(
-                    "A rule of " + target.name().toLowerCase(Locale.ROOT) + " is given in the wrong format");
+                    ProposalRefusal.WRONG_FORMAT.with(target.name().toLowerCase(Locale.ROOT)));
         }
     }
 
@@ -240,8 +240,7 @@ public sealed interface RuleChange permits RuleChange.Add, RuleChange.Remove, Ru
         boolean same =
                 target.titleRule() ? TitleRules.normalized(own).equals(TitleRules.normalized(key)) : own.equals(key);
         if (!same) {
-            throw new InvalidValueException(
-                    "The rule '" + own + "' is not the rule of key '" + key + "': the key of a rule does not change");
+            throw new InvalidValueException(ProposalRefusal.KEY_CHANGES.with(own, key));
         }
     }
 }

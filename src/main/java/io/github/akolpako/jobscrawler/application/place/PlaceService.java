@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
 import io.github.akolpako.jobscrawler.domain.place.PlaceHolds;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -105,7 +106,7 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
     @Override
     public Place create(List<PlaceStep> path, Actor by) {
         if (path.isEmpty()) {
-            throw new InvalidValueException("A place is given by a path of at least one step");
+            throw new InvalidValueException(PlaceRefusal.EMPTY_PATH.with());
         }
         return find(paths.placesOf(List.of(path), by).getFirst());
     }
@@ -118,7 +119,7 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
     public Place edit(String id, PlaceEdit edit, long version) {
         Place place = find(id).stored(id, version);
         if (place.kind() == PlaceKind.COUNTRY) {
-            throw new InvalidValueException("A country is named by its code and stands in no other place");
+            throw new InvalidValueException(PlaceRefusal.COUNTRY_FIXED.with());
         }
         String parentId = edit.parentId() == null ? place.parentId() : edit.parentId();
         Place parent = find(Objects.requireNonNull(parentId, "a place other than a country has a parent"));

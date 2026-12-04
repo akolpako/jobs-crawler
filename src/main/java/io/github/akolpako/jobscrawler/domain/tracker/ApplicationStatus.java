@@ -32,8 +32,7 @@ public enum ApplicationStatus {
         ApplicationStatus status = Arrays.stream(values())
                 .filter(candidate -> candidate.key().equals(key))
                 .findFirst()
-                .orElseThrow(
-                        () -> new InvalidValueException("Unknown status '" + key + "', use one of: " + eventKeys()));
+                .orElseThrow(() -> new InvalidValueException(TrackerRefusal.UNKNOWN_STATUS.with(key, eventKeys())));
         if (status == APPLIED) {
             throw appliedInEvent();
         }
@@ -41,8 +40,7 @@ public enum ApplicationStatus {
     }
 
     static InvalidValueException appliedInEvent() {
-        return new InvalidValueException("applied is where an application starts; an event takes interview, offer, "
-                + "rejected, withdrawn or no_response");
+        return new InvalidValueException(TrackerRefusal.APPLIED_IN_EVENT.with());
     }
 
     private static String eventKeys() {

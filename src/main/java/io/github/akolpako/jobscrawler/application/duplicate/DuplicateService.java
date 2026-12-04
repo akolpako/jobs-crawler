@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDe
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
+import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateRefusal;
 import io.github.akolpako.jobscrawler.domain.duplicate.UserVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -88,8 +89,7 @@ public class DuplicateService implements MergeDuplicatesUseCase {
     private static String linkedTo(Vacancy vacancy) {
         DuplicateLink link = vacancy.duplicateOf();
         if (link == null) {
-            throw new InvalidValueException(
-                    "Vacancy " + vacancy.id() + " is linked to no duplicate: name the vacancy to merge it into");
+            throw new InvalidValueException(DuplicateRefusal.NOT_LINKED.with(String.valueOf(vacancy.id())));
         }
         return link.vacancyId();
     }

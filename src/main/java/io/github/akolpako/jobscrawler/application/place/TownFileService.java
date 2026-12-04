@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.place.GeoNamesTowns;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -52,16 +53,16 @@ public final class TownFileService implements TownFilesUseCase {
     public void download(String placeId) {
         Place place = places.findById(placeId).orElseThrow(() -> new UnknownPlaceException(placeId));
         if (place.kind() != PlaceKind.COUNTRY) {
-            throw new InvalidValueException(place.name() + " is no country: only a country has a file of towns");
+            throw new InvalidValueException(PlaceRefusal.NOT_COUNTRY_TOWNS.with(place.name()));
         }
         String country = Objects.requireNonNull(place.code(), "a country has a code");
         Instant now = clock.instant();
         Optional<TownFile> file = towns.findFile(country);
         if (file.isPresent() && file.get().loading(now)) {
-            throw new IllegalTransitionException("The towns of " + place.name() + " are downloading already");
+            throw new IllegalTransitionException(PlaceRefusal.TOWNS_DOWNLOADING.with(place.name()));
         }
         claim(country, file, now).ifPresentOrElse(this::start, () -> {
-            throw new IllegalTransitionException("The towns of " + place.name() + " are downloading already");
+            throw new IllegalTransitionException(PlaceRefusal.TOWNS_DOWNLOADING.with(place.name()));
         });
     }
 

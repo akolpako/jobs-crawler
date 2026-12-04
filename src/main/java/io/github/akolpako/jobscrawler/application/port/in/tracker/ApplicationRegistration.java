@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.in.tracker;
 
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.tracker.TrackerRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,7 +29,7 @@ public record ApplicationRegistration(
 
     public ApplicationRegistration {
         if (company == null || company.isBlank() || role == null || role.isBlank()) {
-            throw new InvalidValueException("company and role must not be blank");
+            throw new InvalidValueException(TrackerRefusal.COMPANY_ROLE_BLANK.with());
         }
         files = List.copyOf(files);
     }

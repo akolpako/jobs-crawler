@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.in.company;
 
+import io.github.akolpako.jobscrawler.domain.company.CompanyRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +19,7 @@ public record LogoHint(@Nullable String logoUrl, @Nullable String website) {
         logoUrl = Texts.blankToNull(logoUrl);
         website = Texts.blankToNull(website);
         if (logoUrl == null && website == null) {
-            throw new InvalidValueException("logo needs a logoUrl, a website or both");
+            throw new InvalidValueException(CompanyRefusal.LOGO_HINT.with());
         }
     }
 }

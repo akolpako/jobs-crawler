@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.domain.proposal;
 
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.time.Instant;
 import java.util.Comparator;
@@ -37,7 +38,7 @@ public record RuleProposal(
         Objects.requireNonNull(source, "source");
         evidence = Texts.requireNonBlank(evidence, "evidence").strip();
         if (evidenceCount < 1) {
-            throw new InvalidValueException("evidenceCount must be at least 1");
+            throw new InvalidValueException(ProposalRefusal.EVIDENCE_COUNT.with());
         }
         Objects.requireNonNull(change, "change");
         Objects.requireNonNull(state, "state");
@@ -79,16 +80,15 @@ public record RuleProposal(
         }
         RuleProposal last = rejected.get();
         if (evidenceCount < 2 * last.evidenceCount()) {
-            throw new IllegalTransitionException("The user rejected this change in proposal " + last.id()
-                    + " on evidence " + last.evidenceCount() + "; propose it again when the evidence reaches "
-                    + 2 * last.evidenceCount() + ", not at " + evidenceCount);
+            throw new IllegalTransitionException(ProposalRefusal.REJECTED_EARLIER.with(
+                    String.valueOf(last.id()), last.evidenceCount(), 2 * last.evidenceCount(), evidenceCount));
         }
         return Optional.ofNullable(last.id());
     }
 
     /** The refusal of a second proposal of a change while {@code id} waits for the user. */
-    public static String waiting(@Nullable String id) {
-        return "Proposal " + id + " of the same change waits for the user's answer";
+    public static Message waiting(@Nullable String id) {
+        return ProposalRefusal.WAITING.with(String.valueOf(id));
     }
 
     public ProposalStatus status() {
@@ -118,8 +118,8 @@ public record RuleProposal(
     /** @throws IllegalTransitionException when the proposal is decided already */
     public void requirePending() {
         if (status() != ProposalStatus.PENDING) {
-            throw new IllegalTransitionException(
-                    "Proposal " + id + " is " + status().name().toLowerCase(Locale.ROOT) + " already");
+            throw new IllegalTransitionException(ProposalRefusal.DECIDED.with(
+                    String.valueOf(id), status().name().toLowerCase(Locale.ROOT)));
         }
     }
 

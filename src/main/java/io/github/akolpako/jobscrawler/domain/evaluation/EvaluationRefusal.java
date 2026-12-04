@@ -27,7 +27,8 @@ public enum EvaluationRefusal implements MessageKey {
     REJECT_WITHOUT_RULES,
     PASS_WITH_RULES,
     RULE_WITHOUT_QUOTE,
-    RULE_NAMED_TWICE;
+    RULE_NAMED_TWICE,
+    RATING_OR_REJECTION;
 
     @Override
     public String key() {

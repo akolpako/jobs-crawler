@@ -120,7 +120,7 @@ public sealed interface RuleValue permits RuleValue.HardRuleValue, RuleValue.Sco
             try {
                 return new ScoredRuleValue(Integer.valueOf(key), text, weight, label);
             } catch (NumberFormatException e) {
-                throw new InvalidValueException("A plus or a minus is named by its number, not '" + key + "'", e);
+                throw new InvalidValueException(ProposalRefusal.SCORED_KEY.with(key), e);
             }
         }
     }

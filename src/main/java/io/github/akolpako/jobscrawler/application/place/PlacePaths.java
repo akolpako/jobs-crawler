@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.place.KnownRegion;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
 import io.github.akolpako.jobscrawler.domain.place.Regions;
@@ -17,7 +18,6 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -83,7 +83,8 @@ final class PlacePaths {
         PlaceTree tree = walk.tree();
         String id = step.id();
         if (id != null) {
-            Place known = tree.byId(id).orElseThrow(() -> new InvalidValueException("No place " + id));
+            Place known =
+                    tree.byId(id).orElseThrow(() -> new InvalidValueException(PlaceRefusal.UNKNOWN_PLACE.with(id)));
             if (parent != null) {
                 requireIn(known, parent);
             }
@@ -92,15 +93,14 @@ final class PlacePaths {
         PlaceKind kind = Objects.requireNonNull(step.kind(), "a step without an id has a kind");
         if (kind == PlaceKind.COUNTRY) {
             if (parent != null) {
-                throw new InvalidValueException("A country starts a path, it stands in no other place");
+                throw new InvalidValueException(PlaceRefusal.COUNTRY_STARTS.with());
             }
             String code = Objects.requireNonNull(step.code(), "a country step has a code");
             return tree.countryByCode(code)
                     .orElseGet(() -> create(Place.country(code, walk.by(), clock.instant()), walk));
         }
         if (parent == null) {
-            throw new InvalidValueException("A path starts with a country or a known place, not a "
-                    + kind.name().toLowerCase(Locale.ROOT));
+            throw new InvalidValueException(PlaceRefusal.PATH_START.with(PlaceRefusal.kind(kind)));
         }
         String name = Objects.requireNonNull(step.name(), "a step below a country has a name");
         Place found = tree.find(kind, step.code(), name, parent).orElse(null);
@@ -117,7 +117,8 @@ final class PlacePaths {
 
     /** A new region, named as the server knows it, with the city of its name when the server knows one. */
     private Place region(String code, Place country, Walk walk) {
-        KnownRegion known = Regions.byCode(code).orElseThrow(() -> new InvalidValueException("No region " + code));
+        KnownRegion known =
+                Regions.byCode(code).orElseThrow(() -> new InvalidValueException(PlaceRefusal.NO_REGION.with(code)));
         Place region = create(
                 Place.under(country, PlaceStep.region(code, PlaceDirectory.nameOf(known)), walk.by(), clock.instant()),
                 walk);
@@ -187,7 +188,7 @@ final class PlacePaths {
 
     private static void requireIn(Place place, Place parent) {
         if (!Objects.equals(place.parentId(), parent.id())) {
-            throw new InvalidValueException(place.name() + " does not stand in " + parent.name());
+            throw new InvalidValueException(PlaceRefusal.NOT_IN.with(place.name(), parent.name()));
         }
     }
 }

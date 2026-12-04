@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.place;
 
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
-import java.util.Locale;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -21,16 +21,16 @@ public record PlaceStep(
 
     public PlaceStep {
         if ((id == null) == (kind == null)) {
-            throw new InvalidValueException("A step of a path is a known place by its id or a place by its kind");
+            throw new InvalidValueException(PlaceRefusal.STEP_ID_OR_KIND.with());
         }
         if (id != null && (code != null || name != null)) {
-            throw new InvalidValueException("A step by id has no code or name: " + id);
+            throw new InvalidValueException(PlaceRefusal.STEP_ID_ONLY.with(id));
         }
         if (kind == PlaceKind.COUNTRY || kind == PlaceKind.REGION) {
-            requireText(code, "a " + kind.name().toLowerCase(Locale.ROOT) + " needs its code");
+            requireText(code, PlaceRefusal.STEP_NEEDS_CODE.with(PlaceRefusal.kind(kind)));
         }
         if (kind != null && kind != PlaceKind.COUNTRY) {
-            requireText(name, "a " + kind.name().toLowerCase(Locale.ROOT) + " needs its name");
+            requireText(name, PlaceRefusal.STEP_NEEDS_NAME.with(PlaceRefusal.kind(kind)));
         }
     }
 
@@ -54,9 +54,9 @@ public record PlaceStep(
         return new PlaceStep(null, PlaceKind.DISTRICT, null, name);
     }
 
-    private static void requireText(@Nullable String value, String message) {
+    private static void requireText(@Nullable String value, Message refusal) {
         if (value == null || value.isBlank()) {
-            throw new InvalidValueException("A step of a path is incomplete: " + message);
+            throw new InvalidValueException(refusal);
         }
     }
 }

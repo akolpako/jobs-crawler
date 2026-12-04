@@ -78,7 +78,7 @@ public sealed interface ProposalState
         public Rejected {
             Objects.requireNonNull(answer, "answer");
             if (answer.reason() == null) {
-                throw new InvalidValueException("A rejection needs the user's reason, in the user's words");
+                throw new InvalidValueException(ProposalRefusal.REASON_NEEDED.with());
             }
         }
 

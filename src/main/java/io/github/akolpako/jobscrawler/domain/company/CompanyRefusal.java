@@ -6,7 +6,8 @@ import java.util.Locale;
 /** Refusals of a company. */
 public enum CompanyRefusal implements MessageKey {
     NEGATIVE_REVIEWS,
-    INVALID_SUFFIX;
+    INVALID_SUFFIX,
+    LOGO_HINT;
 
     @Override
     public String key() {

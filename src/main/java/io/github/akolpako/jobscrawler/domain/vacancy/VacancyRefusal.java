@@ -23,7 +23,8 @@ public enum VacancyRefusal implements MessageKey {
     NOT_EVALUATED_WITH_CRITERIA,
     FILTERED_WITH_OTHER_CRITERIA,
     NOT_JUDGED,
-    UNEXPECTED_STATUS;
+    UNEXPECTED_STATUS,
+    PREPARATION_STATUS;
 
     @Override
     public String key() {

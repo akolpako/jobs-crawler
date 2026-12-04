@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
+import io.github.akolpako.jobscrawler.domain.tracker.TrackerRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.PreparationChange;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -168,8 +169,8 @@ public class ApplicationService implements TrackApplicationsUseCase {
         Vacancy vacancy = vacancies.findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
         VacancyStatus status = vacancy.status();
         if (status != VacancyStatus.APPLIED) {
-            throw new IllegalTransitionException("Vacancy '" + vacancyId + "' is "
-                    + status.name().toLowerCase(Locale.ROOT) + ": its preparation is not moved");
+            throw new IllegalTransitionException(TrackerRefusal.PREPARATION_NOT_MOVED.with(
+                    vacancyId, status.name().toLowerCase(Locale.ROOT)));
         }
         if (vacancy.preparation().isEmpty()) {
             return;

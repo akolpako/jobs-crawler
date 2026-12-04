@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.out.shared;
 
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.SharedRefusal;
 
 /**
  * Which page of a result to return.
@@ -12,7 +13,7 @@ public record Paging(int page, int size) {
 
     public Paging {
         if (page < 0 || size < 1) {
-            throw new InvalidValueException("page must not be negative and size must be positive");
+            throw new InvalidValueException(SharedRefusal.PAGING.with());
         }
     }
 

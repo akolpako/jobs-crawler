@@ -227,7 +227,7 @@ class CompanyToolsTest {
     @Test
     void saveLogo_withoutLinkOrWebsite_answersError() {
         ToolCallAssert.assertThat(mcp.call("company_save_logo", Map.of("companyId", "company-1")))
-                .isError("logo needs a logoUrl, a website or both");
+                .isError("logo braucht eine logoUrl, eine website oder beides");
         verifyNoInteractions(logos);
     }
 

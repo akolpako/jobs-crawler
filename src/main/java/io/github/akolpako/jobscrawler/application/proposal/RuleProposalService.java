@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.proposal.ChangeOutcome;
 import io.github.akolpako.jobscrawler.domain.proposal.Decision;
+import io.github.akolpako.jobscrawler.domain.proposal.ProposalRefusal;
 import io.github.akolpako.jobscrawler.domain.proposal.ProposalStatus;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleChange;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleProposal;
@@ -51,7 +52,7 @@ public class RuleProposalService implements ManageRuleProposalsUseCase {
     @Override
     public List<RuleProposal> list(Collection<ProposalStatus> statuses, int limit) {
         if (limit < 1) {
-            throw new InvalidValueException("limit must be at least 1");
+            throw new InvalidValueException(ProposalRefusal.LIMIT.with());
         }
         return proposals.findAll(statuses, limit);
     }
@@ -60,8 +61,7 @@ public class RuleProposalService implements ManageRuleProposalsUseCase {
     public RuleProposal create(ProposalDraft draft) {
         RuleChange change = draft.change();
         if (!fitsNow(change)) {
-            throw new InvalidValueException("The change does not fit the rules as they are now: before is not the "
-                    + "rule as it is, or the rule to add is there already. Read the rules again and propose anew");
+            throw new InvalidValueException(ProposalRefusal.OUTDATED_CHANGE.with());
         }
         RuleProposal proposed =
                 RuleProposal.propose(clock.instant(), draft.source(), draft.evidence(), draft.evidenceCount(), change);

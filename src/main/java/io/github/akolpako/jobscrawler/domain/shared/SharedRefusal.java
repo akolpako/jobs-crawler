@@ -5,7 +5,8 @@ import java.util.Locale;
 /** Refusals that several resources share. */
 public enum SharedRefusal implements MessageKey {
     BLANK,
-    UNKNOWN_LANGUAGE;
+    UNKNOWN_LANGUAGE,
+    PAGING;
 
     @Override
     public String key() {

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.in.tracker;
 
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.tracker.TrackerRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import java.time.LocalDate;
 import java.util.List;
@@ -33,8 +34,7 @@ public record ApplicationUpdate(
                 && salary == null
                 && notePath == null
                 && files.isEmpty()) {
-            throw new InvalidValueException(
-                    "Nothing to change: send an event, appliedAt, channel, salary, notePath or files");
+            throw new InvalidValueException(TrackerRefusal.NOTHING_TO_CHANGE.with());
         }
     }
 

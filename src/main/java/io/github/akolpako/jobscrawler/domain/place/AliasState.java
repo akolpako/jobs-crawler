@@ -45,7 +45,7 @@ public sealed interface AliasState {
                     .distinct()
                     .toList());
             if (placeIds.isEmpty()) {
-                throw new InvalidValueException("A resolved spelling has at least one place");
+                throw new InvalidValueException(PlaceRefusal.RESOLVED_EMPTY.with());
             }
         }
 

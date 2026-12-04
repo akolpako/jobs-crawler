@@ -62,7 +62,7 @@ public record DuplicateWords(List<String> levelWords, List<String> referenceLabe
         levelWords = distinct(levelWords, "dedupLevelWords");
         referenceLabels = distinct(referenceLabels, "dedupReferenceLabels");
         if (levelWords.stream().anyMatch(word -> TextWords.of(word).size() != 1)) {
-            throw new InvalidValueException("dedupLevelWords must be single words");
+            throw new InvalidValueException(DuplicateRefusal.SINGLE_LEVEL_WORDS.with());
         }
     }
 
@@ -75,13 +75,13 @@ public record DuplicateWords(List<String> levelWords, List<String> referenceLabe
         List<String> stripped = values.stream()
                 .map(value -> {
                     if (value == null || value.isBlank()) {
-                        throw new InvalidValueException(name + " must not have blank entries");
+                        throw new InvalidValueException(DuplicateRefusal.BLANK_ENTRY.with(name));
                     }
                     return value.strip();
                 })
                 .toList();
         if (!stripped.stream().allMatch(value -> seen.add(value.toLowerCase(Locale.ROOT)))) {
-            throw new InvalidValueException(name + " must not repeat an entry");
+            throw new InvalidValueException(DuplicateRefusal.REPEATED_ENTRY.with(name));
         }
         return stripped;
     }

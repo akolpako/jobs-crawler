@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.in.evaluation;
 
+import io.github.akolpako.jobscrawler.domain.evaluation.EvaluationRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -20,7 +21,7 @@ public record RatingSubmission(
     public RatingSubmission {
         Objects.requireNonNull(vacancyId, "vacancyId");
         if ((verdict == null) == (rejection == null)) {
-            throw new InvalidValueException("Vacancy " + vacancyId + ": give either a rating or a rejection");
+            throw new InvalidValueException(EvaluationRefusal.RATING_OR_REJECTION.with(vacancyId));
         }
     }
 

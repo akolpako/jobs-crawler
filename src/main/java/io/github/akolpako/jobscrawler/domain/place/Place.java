@@ -48,18 +48,18 @@ public record Place(
         Objects.requireNonNull(createdAt, "createdAt");
         name = Texts.requireNonBlank(name, "name").strip();
         if (name.length() >= MAX_NAME) {
-            throw new InvalidValueException("The name of a place is shorter than " + MAX_NAME + " characters: " + name);
+            throw new InvalidValueException(PlaceRefusal.NAME_TOO_LONG.with(MAX_NAME, name));
         }
         if (PlaceKey.of(name).isEmpty()) {
-            throw new InvalidValueException("The name of a place has letters: " + name);
+            throw new InvalidValueException(PlaceRefusal.NAME_NO_LETTERS.with(name));
         }
         code = code == null || code.isBlank() ? null : code.strip().toUpperCase(Locale.ROOT);
         checkCode(kind, code);
         if ((kind == PlaceKind.COUNTRY) != (parentId == null)) {
             throw new InvalidValueException(
                     kind == PlaceKind.COUNTRY
-                            ? "A country stands in no other place"
-                            : "A " + key(kind) + " stands in another place");
+                            ? PlaceRefusal.COUNTRY_NO_PARENT.with()
+                            : PlaceRefusal.NEEDS_PARENT.with(PlaceRefusal.kind(kind)));
         }
     }
 
@@ -80,7 +80,7 @@ public record Place(
         PlaceKind kind = step.kind();
         String name = step.name();
         if (kind == null || name == null || kind == PlaceKind.COUNTRY) {
-            throw new InvalidValueException("A place in another place is given by its kind and name");
+            throw new InvalidValueException(PlaceRefusal.UNDER_BY_KIND.with());
         }
         if (kind == PlaceKind.REGION) {
             requireKnownRegion(step.code());
@@ -99,11 +99,11 @@ public record Place(
      */
     public Place edited(@Nullable String newName, Place newParent) {
         if (kind == PlaceKind.COUNTRY) {
-            throw new InvalidValueException("A country is named by its code and stands in no other place");
+            throw new InvalidValueException(PlaceRefusal.COUNTRY_FIXED.with());
         }
         String newParentId = newParent.id();
         if (newParentId != null && newParentId.equals(id)) {
-            throw new InvalidValueException("A place cannot stand in itself");
+            throw new InvalidValueException(PlaceRefusal.IN_ITSELF.with());
         }
         Place place = new Place(
                 id,
@@ -142,7 +142,7 @@ public record Place(
     /** The English name of a country by its ISO 3166 alpha-2 code. */
     public static String countryName(String code) {
         if (!COUNTRIES.contains(code)) {
-            throw new InvalidValueException("Not an ISO 3166 country code: " + code);
+            throw new InvalidValueException(PlaceRefusal.UNKNOWN_COUNTRY.with(code));
         }
         return Locale.of("", code).getDisplayCountry(Locale.ENGLISH);
     }
@@ -153,20 +153,19 @@ public record Place(
      */
     public static void requireKnownRegion(@Nullable String code) {
         if (code == null || !Regions.exists(code)) {
-            throw new InvalidValueException("No region of ISO 3166-2 has the code " + code
-                    + ": a region is one of the first level of its country, such as CH-ZG");
+            throw new InvalidValueException(PlaceRefusal.UNKNOWN_REGION.with(String.valueOf(code)));
         }
     }
 
     private void checkParent(Place parent) {
         if (!kind.parents().contains(parent.kind())) {
-            throw new InvalidValueException(
-                    "A " + key(kind) + " cannot stand in a " + key(parent.kind()) + " (" + parent.name() + ")");
+            throw new InvalidValueException(PlaceRefusal.WRONG_PARENT.with(
+                    PlaceRefusal.kind(kind), PlaceRefusal.kind(parent.kind()), parent.name()));
         }
         String parentCode = parent.code();
         if (kind == PlaceKind.REGION && (parentCode == null || code == null || !code.startsWith(parentCode + "-"))) {
-            throw new InvalidValueException("The code " + code + " of region " + name
-                    + " does not start with the code of its country " + parentCode);
+            throw new InvalidValueException(
+                    PlaceRefusal.REGION_CODE_PREFIX.with(String.valueOf(code), name, String.valueOf(parentCode)));
         }
     }
 
@@ -181,9 +180,9 @@ public record Place(
         }
         throw new InvalidValueException(
                 switch (kind) {
-                    case COUNTRY -> "A country needs its ISO 3166 code, not " + code;
-                    case REGION -> "A region needs its ISO 3166-2 code such as CH-ZG, not " + code;
-                    case CITY, DISTRICT -> "A " + key(kind) + " has no code: " + code;
+                    case COUNTRY -> PlaceRefusal.COUNTRY_CODE.with(String.valueOf(code));
+                    case REGION -> PlaceRefusal.REGION_CODE.with(String.valueOf(code));
+                    case CITY, DISTRICT -> PlaceRefusal.NO_CODE.with(PlaceRefusal.kind(kind), String.valueOf(code));
                 });
     }
 

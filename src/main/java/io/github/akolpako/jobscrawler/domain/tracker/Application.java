@@ -141,10 +141,10 @@ public record Application(
         ApplicationEvent event = newEvent(at, status, text);
         requireInTimeline(at, today);
         if (text != null && text.codePointCount(0, text.length()) > MAX_NOTE) {
-            throw new InvalidValueException("note is longer than " + MAX_NOTE + " characters");
+            throw new InvalidValueException(TrackerRefusal.NOTE_TOO_LONG.with(MAX_NOTE));
         }
         if (events.size() >= MAX_EVENTS) {
-            throw new InvalidValueException("An application keeps at most " + MAX_EVENTS + " events");
+            throw new InvalidValueException(TrackerRefusal.TOO_MANY_EVENTS.with(MAX_EVENTS));
         }
         if (status != null) {
             requireTransition(at, status);
@@ -166,8 +166,8 @@ public record Application(
     public Application withAppliedAt(LocalDate newAppliedAt, LocalDate today) {
         requireSentBy(newAppliedAt, today);
         if (!events.isEmpty() && newAppliedAt.isAfter(events.getFirst().at())) {
-            throw new InvalidValueException("appliedAt cannot be after the first event ("
-                    + events.getFirst().at() + ")");
+            throw new InvalidValueException(TrackerRefusal.APPLIED_AFTER_FIRST_EVENT.with(
+                    events.getFirst().at().toString()));
         }
         return new Application(
                 id,
@@ -294,7 +294,7 @@ public record Application(
      */
     public static void requireSentBy(LocalDate sentAt, LocalDate today) {
         if (sentAt.isAfter(today)) {
-            throw new InvalidValueException("appliedAt cannot be after today (" + today + ")");
+            throw new InvalidValueException(TrackerRefusal.APPLIED_AFTER_TODAY.with(today.toString()));
         }
     }
 
@@ -307,37 +307,34 @@ public record Application(
             return new StatusChange(at, status, text);
         }
         if (text == null) {
-            throw new InvalidValueException("An event needs a status or a note");
+            throw new InvalidValueException(TrackerRefusal.EVENT_EMPTY.with());
         }
         return new Note(at, text);
     }
 
     private void requireInTimeline(LocalDate at, LocalDate today) {
         if (at.isBefore(appliedAt)) {
-            throw new InvalidValueException(
-                    "An event cannot be dated before the application was sent (" + appliedAt + ")");
+            throw new InvalidValueException(TrackerRefusal.EVENT_BEFORE_APPLIED.with(appliedAt.toString()));
         }
         if (at.isAfter(today)) {
-            throw new InvalidValueException("An event cannot be dated after today (" + today + ")");
+            throw new InvalidValueException(TrackerRefusal.EVENT_AFTER_TODAY.with(today.toString()));
         }
     }
 
     private void requireTransition(LocalDate at, ApplicationStatus next) {
         LocalDate lastChange = lastStatusChange().map(StatusChange::at).orElse(null);
         if (lastChange != null && at.isBefore(lastChange)) {
-            throw new InvalidValueException(
-                    "A change of status cannot be dated before the last one (" + lastChange + ")");
+            throw new InvalidValueException(TrackerRefusal.STATUS_BEFORE_LAST.with(lastChange.toString()));
         }
         ApplicationStatus current = status();
         if (current.allows(next)) {
             return;
         }
         if (current.isFinal()) {
-            throw new IllegalTransitionException("Application '" + id + "' is " + current.key()
-                    + ": its status no longer changes, record a note instead");
+            throw new IllegalTransitionException(TrackerRefusal.STATUS_FINAL.with(String.valueOf(id), current.key()));
         }
         throw new IllegalTransitionException(
-                "Application '" + id + "' is " + current.key() + " and cannot become " + next.key());
+                TrackerRefusal.TRANSITION.with(String.valueOf(id), current.key(), next.key()));
     }
 
     private Optional<StatusChange> lastStatusChange() {
@@ -352,7 +349,7 @@ public record Application(
     private static @Nullable String field(@Nullable String value, String name) {
         String stripped = Texts.blankToNull(value);
         if (stripped != null && stripped.codePointCount(0, stripped.length()) > MAX_FIELD) {
-            throw new InvalidValueException(name + " is longer than " + MAX_FIELD + " characters");
+            throw new InvalidValueException(TrackerRefusal.FIELD_TOO_LONG.with(name, MAX_FIELD));
         }
         return stripped;
     }

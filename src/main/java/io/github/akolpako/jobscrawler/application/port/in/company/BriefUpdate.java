@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.company.Company.EmployerRating;
 import io.github.akolpako.jobscrawler.domain.company.Company.InterviewStyle;
 import io.github.akolpako.jobscrawler.domain.company.Company.RedFlag;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.SharedRefusal;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -26,7 +27,7 @@ public record BriefUpdate(
     public BriefUpdate {
         Objects.requireNonNull(kind, "kind");
         if (text == null || text.isBlank()) {
-            throw new InvalidValueException("text must not be blank");
+            throw new InvalidValueException(SharedRefusal.BLANK.with("text"));
         }
         redFlags = redFlags == null ? null : List.copyOf(redFlags);
     }

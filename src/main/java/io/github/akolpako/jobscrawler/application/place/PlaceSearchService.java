@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.domain.place.Names;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceTree;
 import io.github.akolpako.jobscrawler.domain.place.Regions;
 import io.github.akolpako.jobscrawler.domain.place.Town;
@@ -44,7 +45,7 @@ public final class PlaceSearchService implements SearchPlacesUseCase {
     @Override
     public PlaceSearch search(String text, Set<PlaceKind> kinds) {
         String prefix =
-                PlaceKey.of(text).orElseThrow(() -> new InvalidValueException("Type a letter of the name of a place"));
+                PlaceKey.of(text).orElseThrow(() -> new InvalidValueException(PlaceRefusal.EMPTY_SEARCH.with()));
         Set<PlaceKind> asked = kinds.isEmpty() ? Set.of(PlaceKind.values()) : Set.copyOf(kinds);
         PlaceTree tree = new PlaceTree(places.findAll(), List.of());
         PlaceDirectory.Found towns = new PlaceDirectory(this.towns).startingWith(prefix);

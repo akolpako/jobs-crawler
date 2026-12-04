@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.vacancy.VacancyChanges;
+import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -40,8 +41,10 @@ public final class VacancyMerge {
         Vacancy primary = groups.primaryOf(read(intoId));
         String primaryId = Objects.requireNonNull(primary.id(), "stored vacancy has no id");
         if (primaryId.equals(duplicateId)) {
-            throw new InvalidValueException("Vacancy " + duplicateId + " cannot be merged into "
-                    + (intoId.equals(duplicateId) ? "itself" : "vacancy " + intoId + ", which is merged into it"));
+            throw new InvalidValueException(
+                    intoId.equals(duplicateId)
+                            ? DuplicateRefusal.SELF_MERGE.with(duplicateId)
+                            : DuplicateRefusal.MERGE_INTO_OWN_DUPLICATE.with(duplicateId, intoId));
         }
         duplicate.mergeInto(primaryId, by, now);
         handOver(duplicateId, primaryId, by, now);

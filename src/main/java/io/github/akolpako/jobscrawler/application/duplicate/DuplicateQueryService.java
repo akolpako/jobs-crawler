@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
+import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateRefusal;
 import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
 import io.github.akolpako.jobscrawler.domain.duplicate.TextComparison;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -101,7 +102,7 @@ public class DuplicateQueryService implements QueryDuplicatesUseCase {
     @Override
     public VacancyComparison compare(String vacancyId, String otherId) {
         if (vacancyId.equals(otherId)) {
-            throw new InvalidValueException("Vacancy " + vacancyId + " is compared with another vacancy, not itself");
+            throw new InvalidValueException(DuplicateRefusal.SELF_COMPARE.with(vacancyId));
         }
         Vacancy vacancy = read(vacancyId);
         Vacancy other = read(otherId);

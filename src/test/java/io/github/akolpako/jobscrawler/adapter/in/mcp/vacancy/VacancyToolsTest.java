@@ -732,7 +732,7 @@ class VacancyToolsTest {
     @Test
     void setPreparation_otherStatus_answersError() {
         ToolCallAssert.assertThat(mcp.call("vacancy_set_preparation", Map.of("id", "v1", "status", "applied")))
-                .isError("A preparation is preparing or prepared, not APPLIED");
+                .isError("Eine Vorbereitung ist preparing oder prepared, nicht APPLIED");
         verifyNoInteractions(decide);
     }
 

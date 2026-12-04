@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.in.place;
 
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
@@ -19,7 +20,7 @@ public sealed interface PlaceAnswer {
                     .map(List::copyOf)
                     .toList());
             if (paths.isEmpty() || paths.stream().anyMatch(List::isEmpty)) {
-                throw new InvalidValueException("A spelling is marked with at least one place, each a path of steps");
+                throw new InvalidValueException(PlaceRefusal.SPELLING_PLACES.with());
             }
         }
     }

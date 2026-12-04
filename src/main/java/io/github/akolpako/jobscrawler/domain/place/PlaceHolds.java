@@ -1,7 +1,9 @@
 package io.github.akolpako.jobscrawler.domain.place;
 
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * What keeps a place from being deleted. Said in words, never in numbers.
@@ -33,28 +35,38 @@ public record PlaceHolds(boolean vacancies, boolean spellings, boolean places, L
      * Why place {@code name} cannot be deleted: "Zürich cannot be deleted: it has vacancies, spellings and places in
      * it and is used by a location of LinkedIn.", or "Switzerland is used by a location of LinkedIn.".
      */
-    public String refusal(String name) {
-        List<String> has = new ArrayList<>();
+    public Message refusal(String name) {
+        List<Object> has = new ArrayList<>();
         if (vacancies) {
-            has.add("vacancies");
+            has.add(PlaceRefusal.HAS_VACANCIES.with());
         }
         if (spellings) {
-            has.add("spellings");
+            has.add(PlaceRefusal.HAS_SPELLINGS.with());
         }
         if (places) {
-            has.add("places in it");
+            has.add(PlaceRefusal.HAS_PLACES.with());
         }
-        String used = sources.isEmpty() ? "" : "is used by a location of " + and(sources);
         if (has.isEmpty()) {
-            return name + " " + used + ".";
+            return PlaceRefusal.USED.with(name, and(sources));
         }
-        return name + " cannot be deleted: it has " + and(has) + (used.isEmpty() ? "" : " and " + used) + ".";
+        if (sources.isEmpty()) {
+            return PlaceRefusal.HOLDS.with(name, and(has));
+        }
+        return PlaceRefusal.HOLDS_USED.with(name, and(has), and(sources));
     }
 
-    private static String and(List<String> words) {
-        if (words.size() == 1) {
-            return words.getFirst();
-        }
-        return String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.getLast();
+    private static Object and(List<?> words) {
+        return switch (words.size()) {
+            case 1 -> words.getFirst();
+            case 2 -> PlaceRefusal.LIST_TWO.with(words.getFirst(), words.getLast());
+            case 3 -> PlaceRefusal.LIST_THREE.with(words.getFirst(), words.get(1), words.getLast());
+            default ->
+                PlaceRefusal.LIST_THREE.with(
+                        words.subList(0, words.size() - 2).stream()
+                                .map(String.class::cast)
+                                .collect(Collectors.joining(", ")),
+                        words.get(words.size() - 2),
+                        words.getLast());
+        };
     }
 }

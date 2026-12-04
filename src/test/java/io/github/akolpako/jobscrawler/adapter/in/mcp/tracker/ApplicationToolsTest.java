@@ -248,7 +248,7 @@ class ApplicationToolsTest {
         @Test
         void register_blankCompany_answersError() {
             ToolCallAssert.assertThat(mcp.call("application_register", Map.of("company", " ", "role", "Engineer")))
-                    .isError("company and role must not be blank");
+                    .isError("company und role dürfen nicht leer sein");
         }
 
         @Test
@@ -260,7 +260,7 @@ class ApplicationToolsTest {
             ToolCallAssert.assertThat(mcp.call(
                             "application_register",
                             Map.of("company", "BRISAGO", "role", "Engineer", "appliedAt", "2026-11-16")))
-                    .isError("appliedAt cannot be after today (2026-11-15)");
+                    .isError("appliedAt darf nicht nach heute liegen (2026-11-15)");
         }
     }
 
@@ -366,18 +366,18 @@ class ApplicationToolsTest {
             return Stream.of(
                     Arguments.of(
                             Map.of("id", "a1"),
-                            "Nothing to change: send an event, appliedAt, channel, salary, notePath or files"),
+                            "Nichts zu ändern: senden Sie event, appliedAt, channel, salary, notePath oder files"),
                     Arguments.of(
                             Map.of("id", "a1", "channel", " ", "salary", ""),
-                            "Nothing to change: send an event, appliedAt, channel, salary, notePath or files"),
+                            "Nichts zu ändern: senden Sie event, appliedAt, channel, salary, notePath oder files"),
                     Arguments.of(
                             Map.of("id", "a1", "status", "applied"),
-                            "applied is where an application starts; an event takes interview, offer, rejected, "
-                                    + "withdrawn or no_response"),
+                            "applied ist der Beginn einer Bewerbung; ein Ereignis nimmt interview, offer, "
+                                    + "rejected, withdrawn oder no_response"),
                     Arguments.of(
                             Map.of("id", "a1", "status", "hired"),
-                            "Unknown status 'hired', use one of: interview, offer, rejected, withdrawn, "
-                                    + "no_response"),
+                            "Unbekannter Status „hired“, erlaubt sind: interview, offer, rejected, "
+                                    + "withdrawn, no_response"),
                     Arguments.of(
                             Map.of("id", "a1", "note", "Call", "at", "12.11.2026"),
                             "at must be an ISO date such as 2026-11-15"),
@@ -406,48 +406,48 @@ class ApplicationToolsTest {
             return Stream.of(
                     Arguments.of(
                             catchThrowable(() -> BRISAGO.withEvent(TODAY, null, " ", TODAY)),
-                            "An event needs a status or a note"),
+                            "Ein Ereignis braucht einen Status oder eine Notiz"),
                     Arguments.of(
                             catchThrowable(() ->
                                     BRISAGO.withEvent(SENT.minusDays(1), ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "An event cannot be dated before the application was sent (2026-11-10)"),
+                            "Ein Ereignis darf nicht vor dem Versand der Bewerbung liegen (2026-11-10)"),
                     Arguments.of(
                             catchThrowable(() ->
                                     BRISAGO.withEvent(TODAY.plusDays(1), ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "An event cannot be dated after today (2026-11-15)"),
+                            "Ein Ereignis darf nicht nach heute liegen (2026-11-15)"),
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.INTERVIEW)
                                     .withEvent(INTERVIEWED.minusDays(1), ApplicationStatus.OFFER, null, TODAY)),
-                            "A change of status cannot be dated before the last one (2026-11-12)"),
+                            "Ein Statuswechsel darf nicht vor dem letzten liegen (2026-11-12)"),
                     Arguments.of(
                             catchThrowable(() -> BRISAGO.withAppliedAt(TODAY.plusDays(1), TODAY)),
-                            "appliedAt cannot be after today (2026-11-15)"),
+                            "appliedAt darf nicht nach heute liegen (2026-11-15)"),
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.INTERVIEW).withAppliedAt(TODAY, TODAY)),
-                            "appliedAt cannot be after the first event (2026-11-12)"),
+                            "appliedAt darf nicht nach dem ersten Ereignis liegen (2026-11-12)"),
                     Arguments.of(
                             catchThrowable(() -> BRISAGO.withEvent(TODAY, null, "n".repeat(501), TODAY)),
-                            "note is longer than 500 characters"),
+                            "note ist länger als erlaubt, Zeichen höchstens: 500"),
                     Arguments.of(
                             catchThrowable(() -> BRISAGO.withChannel("c".repeat(101))),
-                            "channel is longer than 100 characters"),
+                            "channel ist länger als erlaubt, Zeichen höchstens: 100"),
                     Arguments.of(
                             catchThrowable(() -> BRISAGO.withSalary("s".repeat(101))),
-                            "salary is longer than 100 characters"),
+                            "salary ist länger als erlaubt, Zeichen höchstens: 100"),
                     Arguments.of(
                             catchThrowable(() -> brisago()
                                     .withFullTimeline(INTERVIEWED)
                                     .build()
                                     .withEvent(TODAY, null, "One more", TODAY)),
-                            "An application keeps at most 200 events"),
+                            "Ereignisse einer Bewerbung höchstens: 200"),
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.OFFER)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "Application 'a1' is offer and cannot become interview"),
+                            "Bewerbung „a1“ ist offer und kann nicht zu interview wechseln"),
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.WITHDRAWN)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "Application 'a1' is withdrawn: its status no longer changes, record a note instead"),
+                            "Bewerbung „a1“ ist withdrawn: ihr Status ändert sich nicht mehr, halten Sie stattdessen eine Notiz fest"),
                     Arguments.of(
                             DuplicateApplicationException.of(BRISAGO),
                             "Another application to BRISAGO as Senior Software Engineer sent on 2026-11-10 is "

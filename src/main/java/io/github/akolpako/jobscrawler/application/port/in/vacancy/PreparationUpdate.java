@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.PreparationChange;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
 import java.util.Objects;
@@ -23,7 +24,7 @@ public record PreparationUpdate(
     public PreparationUpdate {
         Objects.requireNonNull(status, "status");
         if (status != VacancyStatus.PREPARING && status != VacancyStatus.PREPARED) {
-            throw new InvalidValueException("A preparation is preparing or prepared, not " + status);
+            throw new InvalidValueException(VacancyRefusal.PREPARATION_STATUS.with(status.toString()));
         }
         files = List.copyOf(files);
     }

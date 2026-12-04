@@ -42,7 +42,7 @@ public record PlaceAlias(
      * @throws InvalidValueException when {@code raw} has no letter
      */
     public static PlaceAlias first(String raw, Instant now) {
-        String key = PlaceKey.of(raw).orElseThrow(() -> new InvalidValueException("No place in '" + raw + "'"));
+        String key = PlaceKey.of(raw).orElseThrow(() -> new InvalidValueException(PlaceRefusal.NO_PLACE_IN.with(raw)));
         return new PlaceAlias(key, raw.strip(), new AliasState.Pending(), Actor.SYSTEM, now, null);
     }
 

@@ -22,10 +22,12 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
+import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyGroup;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -278,6 +280,52 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
                 .get(VacancyAssert.VACANCY)
                 .evaluation()
                 .hasRating(new Rating("A", List.of(1), List.of(), "Lead scope.", null));
+    }
+
+    @Test
+    void update_translated_storesBothLanguages() {
+        Vacancy stored =
+                repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));
+        repository.update(VacancyFixture.create()
+                .withId(stored.id())
+                .rated(Band.GREEN, 2)
+                .withTranslation(new Translation("de", MainLanguage.RU, "Мы строим платёжные системы.", NOW))
+                .build());
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, stored.id())
+                .hasField("translation.sourceLanguage", "de")
+                .hasField("translation.targetLanguage", "ru")
+                .hasField("translation.text", "Мы строим платёжные системы.");
+    }
+
+    @Test
+    void findById_translationStoredWithoutTarget_readsEnglishTarget() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                storedVacancy(id, "new")
+                        .append(
+                                "translation",
+                                new Document("sourceLanguage", "de")
+                                        .append("text", "We build payment systems.")
+                                        .append("at", NOW)),
+                VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(VacancyAssert.VACANCY)
+                .hasTranslation(new Translation("de", MainLanguage.EN, "We build payment systems.", NOW));
+    }
+
+    @Test
+    void findById_englishMarkStoredWithoutTarget_readsEqualLanguages() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                storedVacancy(id, "new").append("translation", new Document("sourceLanguage", "en").append("at", NOW)),
+                VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(VacancyAssert.VACANCY)
+                .hasTranslation(new Translation("en", MainLanguage.EN, null, NOW));
     }
 
     @Test

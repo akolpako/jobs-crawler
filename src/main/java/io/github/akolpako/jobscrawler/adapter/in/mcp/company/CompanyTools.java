@@ -53,25 +53,6 @@ public class CompanyTools {
     }
 
     @McpTool(
-            name = "company_get",
-            description = """
-            A company with its briefs (short from the rating step, full from preparing an application; stale when \
-            older than three months), red flags, employer rating, interview style, aliases, and the user's block, \
-            watch and target; logo is stored when the server holds the company's logo.""",
-            annotations =
-                    @McpAnnotations(
-                            readOnlyHint = true,
-                            destructiveHint = false,
-                            idempotentHint = true,
-                            openWorldHint = false))
-    CallToolResult get(@McpToolParam(description = "The company id, as companyId of a vacancy") String id) {
-        return results.call("company_get", () -> {
-            Company company = query.find(id).orElseThrow(() -> new UnknownCompanyException(id));
-            return view(company, null);
-        });
-    }
-
-    @McpTool(
             name = "company_save_brief",
             description = """
             Saves a brief about a company and its findings in one call, dated today. The brief is markdown: what \

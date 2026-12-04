@@ -77,7 +77,7 @@ class CompanyToolsTest {
                  "interviewStyle": "practical",
                  "redFlags": [], "rating": {"value": 3.9, "reviews": 412, "source": "kununu"},
                  "shortBrief": {"text": "## Summary", "checkedAt": "2026-10-01", "stale": false},
-                 "reapplyAfter": "2027-05-01"}""");
+                 "reapplyAfter": "2027-05-01", "language": "de"}""");
     }
 
     @Test

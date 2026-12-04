@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.review;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
+import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.review.ReviewUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
@@ -15,11 +16,13 @@ public class ReviewTools {
     private final ReviewUseCase review;
     private final DecideUseCase decide;
     private final ToolResults results;
+    private final MainLanguageQuery language;
 
-    ReviewTools(ReviewUseCase review, DecideUseCase decide, ToolResults results) {
+    ReviewTools(ReviewUseCase review, DecideUseCase decide, ToolResults results, MainLanguageQuery language) {
         this.review = review;
         this.decide = decide;
         this.results = results;
+        this.language = language;
     }
 
     @McpTool(
@@ -35,7 +38,7 @@ public class ReviewTools {
             run per source, how many applications were sent this month and in total, and the reasons the user may \
             reject a vacancy for (keys for vacancy_set_status), the most used first, each with the rejections of \
             the last 30 days, and the texts of the other marks of the last 30 days, the most frequent first: a \
-            reason or a text with recent 3 or more is worth a change of the criteria to suggest.""",
+            reason or a text with recent 3 or more is worth a change of the criteria to suggest. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.""",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = true,
@@ -44,6 +47,8 @@ public class ReviewTools {
                             openWorldHint = false))
     CallToolResult reviewGet() {
         return results.call(
-                "review_get", () -> ReviewView.from(review.review(), decide.rejectReasons(), decide.otherMarks()));
+                "review_get",
+                () -> ReviewView.from(
+                        review.review(), decide.rejectReasons(), decide.otherMarks(), language.mainLanguage()));
     }
 }

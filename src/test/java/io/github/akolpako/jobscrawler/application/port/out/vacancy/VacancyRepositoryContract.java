@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -342,7 +343,7 @@ public abstract class VacancyRepositoryContract {
                 .withId(stored.id())
                 .withExternalId("a1")
                 .rated(Band.GREEN, 1)
-                .withTranslation(new Translation("de", "We build payment systems.", LATER))
+                .withTranslation(new Translation("de", MainLanguage.EN, "We build payment systems.", LATER))
                 .build();
 
         Vacancy saved = repository().update(translated);
@@ -359,14 +360,14 @@ public abstract class VacancyRepositoryContract {
                 .withId(stored.id())
                 .withExternalId("a1")
                 .rated(Band.GREEN, 1)
-                .withTranslation(new Translation("en", null, LATER))
+                .withTranslation(new Translation("en", MainLanguage.EN, null, LATER))
                 .build();
 
         repository().update(english);
 
         assertThat(repository().findById(stored.id()))
                 .get(VacancyAssert.VACANCY)
-                .hasTranslation(new Translation("en", null, LATER));
+                .hasTranslation(new Translation("en", MainLanguage.EN, null, LATER));
     }
 
     @Test

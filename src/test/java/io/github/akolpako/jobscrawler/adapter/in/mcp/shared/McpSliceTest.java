@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.shared;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.collect.CollectTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyReadTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.config.TitleRulesTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.duplicate.DuplicateTools;
@@ -17,6 +18,7 @@ import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUse
 import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.AuditTitleRulesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
@@ -31,6 +33,7 @@ import io.github.akolpako.jobscrawler.application.port.in.tracker.TrackApplicati
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.TranslateUseCase;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -52,7 +55,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * A web slice with the MCP server of {@code application.yaml} and the tools over mocked use cases; the clock stands
- * at {@link #NOW}. The tool classes take the place of controllers in {@link WebMvcTest#controllers()}, so no REST
+ * at {@link #NOW} and the main language is {@link #LANGUAGE}. The tool classes take the place of controllers in {@link WebMvcTest#controllers()}, so no REST
  * controller is loaded; the Origin filter is.
  */
 @Target(ElementType.TYPE)
@@ -68,6 +71,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             DuplicateTools.class,
             ReviewTools.class,
             CompanyTools.class,
+            CompanyReadTools.class,
             PlaceTools.class,
             ApplicationTools.class,
             TitleRulesTools.class,
@@ -107,12 +111,20 @@ public @interface McpSliceTest {
 
     Instant NOW = Instant.parse("2026-11-15T09:00:00Z");
 
+    /** Not the default English, so an answer shows the language comes from the settings. */
+    MainLanguage LANGUAGE = MainLanguage.DE;
+
     @TestConfiguration(proxyBeanMethods = false)
     class FixedCalendarConfiguration {
 
         @Bean
         PipelineCalendar calendar() {
             return new FixedCalendar(NOW, FixedCalendar.ZURICH);
+        }
+
+        @Bean
+        MainLanguageQuery mainLanguage() {
+            return () -> LANGUAGE;
         }
     }
 }

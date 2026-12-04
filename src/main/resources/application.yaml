@@ -46,14 +46,15 @@ spring:
           vacancy with evaluation_submit_filter. Reject only on a plain statement of the vacancy that a rule's fail
           describes; then name in rules every rule whose fail is plainly shown, each with its key and its own
           statement quoted word for word from the text, role, city or company. When in doubt pass with a mark: the key of the rule whose unclear fits, or, when no rule fits,
-          your own words of at most 30 characters in other. A filter batch may also carry places, the sites'
+          your own words of at most 30 characters in other; your own words in other are in the batch's language. A filter batch may also carry places, the sites'
           spellings of a city: answer each in places of the same call with the id of a place in knownPlaces, or a
           path from the country down (names as in the country itself, a region with its ISO 3166-2 code of the first
           level, nothing else; a region named after its city, such as Kanton Zug, is that city; a stored place is
           found by any of its names), remote, unsure when you are not sure, or
           ambiguous when the name is in several regions and nothing says which. Repeat until neither a vacancy nor
           a place waits.
-          2. Rating: take a batch with evaluation_next_batch (stage rating). For a company without a fresh short
+          2. Rating: take a batch with evaluation_next_batch (stage rating). Write the summary, pluses, minuses,
+          marks and briefs in the batch's language; quotes stay word for word from the text. For a company without a fresh short
           brief, unless its vacancies land in the red band anyway (criteria.scoring), search the web and save the
           brief with company_save_brief. Then submit pluses, minuses, marks and a one-line summary with
           evaluation_submit_rating, and for each minus the text shows one short sentence of the text quoted
@@ -67,11 +68,12 @@ spring:
           position; also say so of two vacancies of one batch that look like one, for example an agency's posting
           of an employer's vacancy.
           Never merge them: that is the user's call.
-          After the rating, for every rated vacancy whose text is
-          not in English, save an English translation with vacancy_save_translation, one call per vacancy: the whole
-          text with its paragraphs and lists, translated, not summarised; for a text in English call it with
-          sourceLanguage en and no text. Rated vacancies still without one are found with vacancies_search
-          (status new, untranslated true). Repeat until no vacancy waits.
+          After the rating, for every rated vacancy of the batch without translation whose text is not in
+          language, save a translation into language with vacancy_save_translation, targetLanguage set to language,
+          one call per vacancy: the whole text with its paragraphs and lists, translated, not summarised; for a text
+          already in language call it with both languages equal and no text. A vacancy with translation keeps it,
+          whatever its targetLanguage. Rated vacancies still without one are found with vacancies_search
+          (status new, untranslated true); translate them into the language of that answer. Repeat until no vacancy waits.
           A batch is leased for 30 minutes. When a submission is refused because the lease ran out or the criteria
           changed, drop the batch and take a new one.
           Logos: company_logos_missing lists companies whose logo the server could not get from the job sites. For
@@ -83,7 +85,8 @@ spring:
           "these two are one place" to place_merge; never
           decide for the user. review_get shows what waits for the user.
           Rules change only by the user. From the statistics (frequent reject reasons and other marks in review_get,
-          title_rules_audit) you may propose changes with rule_proposal_create after reading rule_proposals_list,
+          title_rules_audit) you may propose changes with rule_proposal_create after reading rule_proposals_list, written in the language
+          of review_get,
           and show them to the user. Pass the user's answer to rule_proposal_decide with the user's words: accepted
           only on the user's explicit yes to that proposal. A run without the user only proposes, never decides.
           Criteria, settings, sources and a company's aliases, block, watch and target are the user's: change them

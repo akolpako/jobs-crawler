@@ -20,10 +20,10 @@ public class TranslationService implements TranslateUseCase {
     }
 
     @Override
-    public Vacancy translate(String vacancyId, String sourceLanguage, @Nullable String text) {
+    public Vacancy translate(String vacancyId, String sourceLanguage, String targetLanguage, @Nullable String text) {
         return OptimisticRetry.call(() -> {
             Vacancy vacancy = vacancies.findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
-            vacancy.translate(sourceLanguage, text, clock.instant());
+            vacancy.translate(sourceLanguage, targetLanguage, text, clock.instant());
             return vacancies.update(vacancy);
         });
     }

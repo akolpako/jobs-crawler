@@ -2015,6 +2015,7 @@ export interface components {
             /** Format: date-time */
             readonly at: string;
             readonly sourceLanguage: string;
+            readonly targetLanguage: components["schemas"]["MainLanguage"];
             readonly text: string | null;
         };
         readonly VacancyDetailResponse: {

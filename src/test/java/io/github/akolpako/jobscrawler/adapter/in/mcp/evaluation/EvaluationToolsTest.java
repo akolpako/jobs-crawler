@@ -45,6 +45,8 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -52,6 +54,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jspecify.annotations.Nullable;
@@ -115,7 +118,7 @@ class EvaluationToolsTest {
                  "vacancies": [{"id": "v1", "company": "Example AG", "companyId": "company-1",
                                 "role": "Senior Software Engineer", "city": "Bern", "postedAt": "2026-11-13",
                                 "marks": [], "text": "%s"}],
-                 "companies": []}""".formatted(VacancyFixture.TEXT));
+                 "companies": [], "language": "de"}""".formatted(VacancyFixture.TEXT));
         assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "filter", "size", 5))
                         .json()
                         .get("criteria")
@@ -181,6 +184,45 @@ class EvaluationToolsTest {
                                                       {"key": "other", "text": "Start date unclear"}]}],
                  "companies": [{"id": "company-1", "name": "Example Post AG", "interviewStyle": "unknown",
                                 "shortBrief": {"text": "## Summary", "checkedAt": "2026-07-01", "stale": true}}]}""");
+    }
+
+    @Test
+    void nextBatch_ratingStageWithStoredTranslations_marksThemWithoutText() {
+        Batch batch = new Batch(
+                "b2",
+                EvaluationStage.RATING,
+                LEASED_UNTIL,
+                CRITERIA,
+                List.of(
+                        VacancyFixture.create()
+                                .withId("v1")
+                                .passed(3)
+                                .withTranslation(new Translation(
+                                        "de", MainLanguage.EN, "We build payment systems.", McpSliceTest.NOW))
+                                .build(),
+                        VacancyFixture.create()
+                                .withId("v2")
+                                .passed(3)
+                                .withTranslation(new Translation("en", MainLanguage.EN, null, McpSliceTest.NOW))
+                                .build(),
+                        VacancyFixture.create().withId("v3").passed(3).build()),
+                List.of(),
+                SpellingBatch.NONE);
+        given(evaluate.nextBatch(EvaluationStage.RATING, 10, null)).willReturn(Optional.of(batch));
+
+        McpCalls.ToolCall call = mcp.call("evaluation_next_batch", Map.of("stage", "rating"));
+
+        ToolCallAssert.assertThat(call).containsJson("""
+                {"vacancies": [{"id": "v1", "translation": {"sourceLanguage": "de", "targetLanguage": "en"}},
+                               {"id": "v2", "translation": {"sourceLanguage": "en", "targetLanguage": "en"}},
+                               {"id": "v3"}],
+                 "language": "de"}""");
+        assertThat(call.json().get("vacancies"))
+                .extracting(vacancy -> Set.copyOf(vacancy.path("translation").propertyNames()))
+                .containsExactly(
+                        Set.of("sourceLanguage", "targetLanguage"),
+                        Set.of("sourceLanguage", "targetLanguage"),
+                        Set.of());
     }
 
     @Test

@@ -5322,6 +5322,8 @@ components:
           format: date-time
         sourceLanguage:
           type: string
+        targetLanguage:
+          $ref: "#/components/schemas/MainLanguage"
         text:
           type:
           - string
@@ -5329,6 +5331,7 @@ components:
       required:
       - at
       - sourceLanguage
+      - targetLanguage
       - text
     VacancyDetailResponse:
       type: object

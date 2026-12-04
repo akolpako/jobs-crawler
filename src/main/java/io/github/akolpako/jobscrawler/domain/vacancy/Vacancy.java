@@ -548,21 +548,22 @@ public final class Vacancy {
     }
 
     /**
-     * Stores the agent's English translation of the text, or that the text is in English already
-     * ({@link Translation#ENGLISH} without a text); a later one replaces it. The text itself does not change. Only a
+     * Stores the agent's translation of the text into {@code targetLanguage}, or that the text is in that language
+     * already (equal languages without a text); a later one replaces it. The text itself does not change. Only a
      * vacancy that passed the hard rules is translated: one in a band or waiting for the rating.
      *
      * @param sourceLanguage the language of the text, an ISO 639-1 code
-     * @param translated     {@code null} for a text in English
+     * @param targetLanguage the key of a main language the text is translated into
+     * @param translated     {@code null} for a text in the target language already
      * @throws IllegalTransitionException    when the vacancy has no text or did not pass the hard rules
-     * @throws InvalidValueException when the language is not a code, the translation is missing for another
-     *                                  language or given for English, or it is so much shorter than the text that it
-     *                                  is a summary ({@link #MIN_TRANSLATION_SHARE})
+     * @throws InvalidValueException when a language is not a code or the target not a main language, the translation
+     *                                  is missing for different languages or given for equal ones, or it is so much
+     *                                  shorter than the text that it is a summary ({@link #MIN_TRANSLATION_SHARE})
      */
-    public void translate(String sourceLanguage, @Nullable String translated, Instant now) {
+    public void translate(String sourceLanguage, String targetLanguage, @Nullable String translated, Instant now) {
         requireStatus(TRANSLATABLE.toArray(VacancyStatus[]::new));
         String original = Objects.requireNonNull(text, "a vacancy past the hard rules has a text");
-        translation = Translation.of(sourceLanguage, translated, original, now);
+        translation = Translation.of(sourceLanguage, targetLanguage, translated, original, now);
     }
 
     /** Adds the user's note; a note changes nothing else and is allowed in every status. */
@@ -829,8 +830,8 @@ public final class Vacancy {
     }
 
     /**
-     * The agent's English translation of the text, or the mark that the text is in English; {@code null} until the
-     * agent translated it, and for a vacancy rated before translations.
+     * The agent's translation of the text, or the mark that the text is in the target language already; {@code null}
+     * until the agent translated it, and for a vacancy rated before translations.
      */
     public @Nullable Translation translation() {
         return translation;

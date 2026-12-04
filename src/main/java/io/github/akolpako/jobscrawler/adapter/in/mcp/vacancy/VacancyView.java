@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpViews;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.RelatedVacancy;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyState;
 import java.time.Instant;
@@ -18,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  * @param mergedInto  the vacancy it is merged into; {@code null} unless {@code merged}
  * @param group       the other vacancies of its group of similar ones, earliest found first: merged with it or
  *                    linked to it, directly or through another one of them; empty when it stands alone
+ * @param language    the user's main language the agent writes its own texts in
  */
 record VacancyView(
         String id,
@@ -45,9 +47,10 @@ record VacancyView(
         @Nullable DuplicateLinkView duplicateOf,
         boolean watched,
         @Nullable String mergedInto,
-        List<GroupMemberView> group) {
+        List<GroupMemberView> group,
+        String language) {
 
-    static VacancyView from(Vacancy vacancy, List<RelatedVacancy> group) {
+    static VacancyView from(Vacancy vacancy, List<RelatedVacancy> group, MainLanguage language) {
         Evaluation evaluation = vacancy.evaluation();
         return new VacancyView(
                 McpViews.idOf(vacancy),
@@ -78,6 +81,7 @@ record VacancyView(
                 group.stream()
                         .filter(member -> !McpViews.idOf(member.vacancy()).equals(McpViews.idOf(vacancy)))
                         .map(GroupMemberView::from)
-                        .toList());
+                        .toList(),
+                language.key());
     }
 }

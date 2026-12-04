@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.vacancy;
 
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.time.Instant;
 import java.util.Locale;
@@ -9,32 +10,36 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The English translation of a vacancy's text, made by the rating agent. The original text does not
- * change; quotes are checked against the original only.
+ * The translation of a vacancy's text into one of the main languages, made by the rating agent. The original text
+ * does not change; quotes are checked against the original only. A translation into a language other than the
+ * current main one stays as it is.
  *
- * @param sourceLanguage the language of the original text, an ISO 639-1 code such as {@code de};
- *                       {@value #ENGLISH} when the text is in English already
- * @param text           the translation; {@code null} when the original is in English: there is nothing to translate,
- *                       and the vacancy is not handed out for translation again
+ * @param sourceLanguage the language of the original text, an ISO 639-1 code such as {@code de}
+ * @param targetLanguage the language the text is translated into
+ * @param text           the translation; {@code null} exactly when the original is in the target language already:
+ *                       there is nothing to translate, and the vacancy is not handed out for translation again
  * @param at             when the agent submitted it
  */
-public record Translation(String sourceLanguage, @Nullable String text, Instant at) {
-
-    /** The language translations are made into. */
-    public static final String ENGLISH = "en";
+public record Translation(
+        String sourceLanguage,
+        MainLanguage targetLanguage,
+        @Nullable String text,
+        Instant at) {
 
     private static final Pattern LANGUAGE = Pattern.compile("[a-z]{2}");
 
     public Translation {
         Objects.requireNonNull(sourceLanguage, "sourceLanguage");
+        Objects.requireNonNull(targetLanguage, "targetLanguage");
         Objects.requireNonNull(at, "at");
         if (!LANGUAGE.matcher(sourceLanguage).matches()) {
             throw new InvalidValueException(
                     "sourceLanguage must be an ISO 639-1 code such as de or fr, not \"" + sourceLanguage + "\"");
         }
-        if (ENGLISH.equals(sourceLanguage)) {
+        if (targetLanguage.key().equals(sourceLanguage)) {
             if (text != null) {
-                throw new InvalidValueException("A text in English needs no translation: leave the text out");
+                throw new InvalidValueException(
+                        "A text in the target language needs no translation: leave the text out");
             }
         } else {
             Texts.requireNonBlank(text, "text");
@@ -44,14 +49,18 @@ public record Translation(String sourceLanguage, @Nullable String text, Instant 
     /**
      * The agent's translation of {@code original}.
      *
-     * @param translated {@code null} or blank when the original is in English
-     * @throws InvalidValueException when the language is not a code, the translation is missing for another
-     *                               language or given for English, or it is so much shorter than the original that
-     *                               it is a summary ({@link Vacancy#MIN_TRANSLATION_SHARE})
+     * @param targetLanguage the key of a main language, as the agent may write it: {@code RU }
+     * @param translated     {@code null} or blank when the original is in the target language
+     * @throws InvalidValueException when a language is not a code or the target not a main language, the
+     *                               translation is missing for different languages or given for equal ones, or it is
+     *                               so much shorter than the original that it is a summary
+     *                               ({@link Vacancy#MIN_TRANSLATION_SHARE})
      */
-    public static Translation of(String sourceLanguage, @Nullable String translated, String original, Instant now) {
+    public static Translation of(
+            String sourceLanguage, String targetLanguage, @Nullable String translated, String original, Instant now) {
         Translation next = new Translation(
                 languageCode(sourceLanguage),
+                MainLanguage.of(languageCode(targetLanguage)),
                 translated == null || translated.isBlank() ? null : translated.strip(),
                 now);
         String nextText = next.text();
@@ -69,7 +78,7 @@ public record Translation(String sourceLanguage, @Nullable String text, Instant 
         return value.strip().toLowerCase(Locale.ROOT);
     }
 
-    /** Whether there is a translated text to show; {@code false} for a text in English. */
+    /** Whether there is a translated text to show; {@code false} for a text in the target language already. */
     public boolean translated() {
         return text != null;
     }

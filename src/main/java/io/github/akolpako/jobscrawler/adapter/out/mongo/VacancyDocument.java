@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DecisionNote;
@@ -269,16 +270,29 @@ record VacancyDocument(
         }
     }
 
-    /** @param text absent when the original is in English */
+    /**
+     * @param targetLanguage absent in documents written before translations into other languages, read as
+     *                       {@link MainLanguage#EN}: all of them were English
+     * @param text           absent when the original is in the target language
+     */
     record TranslationDocument(
-            String sourceLanguage, @Nullable String text, Instant at) {
+            String sourceLanguage,
+            @Nullable String targetLanguage,
+            @Nullable String text,
+            Instant at) {
 
         static TranslationDocument from(Translation translation) {
-            return new TranslationDocument(translation.sourceLanguage(), translation.text(), translation.at());
+            return new TranslationDocument(
+                    translation.sourceLanguage(),
+                    translation.targetLanguage().key(),
+                    translation.text(),
+                    translation.at());
         }
 
         Translation toDomain() {
-            return new Translation(sourceLanguage, text, at);
+            String storedTarget = targetLanguage;
+            return new Translation(
+                    sourceLanguage, storedTarget == null ? MainLanguage.EN : MainLanguage.of(storedTarget), text, at);
         }
     }
 

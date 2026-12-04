@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class VacancyTest {
 
@@ -1616,16 +1618,16 @@ class VacancyTest {
         void translate_ratedVacancy_storesTranslation() {
             Vacancy vacancy = rated();
 
-            vacancy.translate("de", ENGLISH, LATER);
+            vacancy.translate("de", "en", ENGLISH, LATER);
 
-            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("de", ENGLISH, LATER));
+            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("de", MainLanguage.EN, ENGLISH, LATER));
         }
 
         @Test
         void translate_ratedVacancy_keepsOriginalText() {
             Vacancy vacancy = rated();
 
-            vacancy.translate("de", ENGLISH, LATER);
+            vacancy.translate("de", "en", ENGLISH, LATER);
 
             VacancyAssert.assertThat(vacancy).hasText(GERMAN);
         }
@@ -1634,7 +1636,7 @@ class VacancyTest {
         void translate_languageInCapitals_isStoredAsCode() {
             Vacancy vacancy = rated();
 
-            vacancy.translate(" DE ", ENGLISH, LATER);
+            vacancy.translate(" DE ", "en", ENGLISH, LATER);
 
             assertThat(vacancy.translation())
                     .extracting(Translation::sourceLanguage)
@@ -1645,16 +1647,16 @@ class VacancyTest {
         void translate_englishWithoutText_storesEnglishMark() {
             Vacancy vacancy = rated();
 
-            vacancy.translate("en", null, LATER);
+            vacancy.translate("en", "en", null, LATER);
 
-            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("en", null, LATER));
+            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("en", MainLanguage.EN, null, LATER));
         }
 
         @Test
         void translate_englishWithText_throws() {
             Vacancy vacancy = rated();
 
-            assertThatThrownBy(() -> vacancy.translate("en", ENGLISH, LATER))
+            assertThatThrownBy(() -> vacancy.translate("en", "en", ENGLISH, LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageContaining("needs no translation");
         }
@@ -1663,23 +1665,69 @@ class VacancyTest {
         void translate_otherLanguageWithoutText_throws() {
             Vacancy vacancy = rated();
 
-            assertThatThrownBy(() -> vacancy.translate("de", " ", LATER)).isInstanceOf(InvalidValueException.class);
+            assertThatThrownBy(() -> vacancy.translate("de", "en", " ", LATER))
+                    .isInstanceOf(InvalidValueException.class);
         }
 
         @Test
         void translate_languageName_throws() {
             Vacancy vacancy = rated();
 
-            assertThatThrownBy(() -> vacancy.translate("German", ENGLISH, LATER))
+            assertThatThrownBy(() -> vacancy.translate("German", "en", ENGLISH, LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageContaining("ISO 639-1");
+        }
+
+        @Test
+        void translate_intoAnotherMainLanguage_storesItsTarget() {
+            Vacancy vacancy = rated();
+
+            vacancy.translate("de", " RU ", ENGLISH, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("de", MainLanguage.RU, ENGLISH, LATER));
+        }
+
+        @Test
+        void translate_textAlreadyInTarget_storesMarkWithoutText() {
+            Vacancy vacancy = rated();
+
+            vacancy.translate("de", "de", null, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("de", MainLanguage.DE, null, LATER));
+        }
+
+        @Test
+        void translate_equalLanguagesWithText_throws() {
+            Vacancy vacancy = rated();
+
+            assertThatThrownBy(() -> vacancy.translate("de", "de", ENGLISH, LATER))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("A text in the target language needs no translation: leave the text out");
+        }
+
+        @Test
+        void translate_differentLanguagesWithoutText_throws() {
+            Vacancy vacancy = rated();
+
+            assertThatThrownBy(() -> vacancy.translate("de", "ru", null, LATER))
+                    .isInstanceOf(InvalidValueException.class);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"fr", "english", ""})
+        void translate_targetNotAMainLanguage_throws(String target) {
+            Vacancy vacancy = rated();
+
+            assertThatThrownBy(() -> vacancy.translate("de", target, ENGLISH, LATER))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageContaining("use one of: en, ru, de");
         }
 
         @Test
         void translate_summary_throws() {
             Vacancy vacancy = rated();
 
-            assertThatThrownBy(() -> vacancy.translate("de", "Payments, Java.", LATER))
+            assertThatThrownBy(() -> vacancy.translate("de", "en", "Payments, Java.", LATER))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageContaining("do not summarise");
         }
@@ -1689,7 +1737,7 @@ class VacancyTest {
             Vacancy vacancy = rated();
             String half = "x".repeat((int) Math.ceil(GERMAN.length() * Vacancy.MIN_TRANSLATION_SHARE));
 
-            vacancy.translate("de", half, LATER);
+            vacancy.translate("de", "en", half, LATER);
 
             assertThat(vacancy.translation()).isNotNull();
         }
@@ -1697,18 +1745,19 @@ class VacancyTest {
         @Test
         void translate_again_replacesTranslation() {
             Vacancy vacancy = rated();
-            vacancy.translate("de", ENGLISH, DISCOVERED_AT);
+            vacancy.translate("de", "en", ENGLISH, DISCOVERED_AT);
 
-            vacancy.translate("de", ENGLISH + " Apply now.", LATER);
+            vacancy.translate("de", "en", ENGLISH + " Apply now.", LATER);
 
-            VacancyAssert.assertThat(vacancy).hasTranslation(new Translation("de", ENGLISH + " Apply now.", LATER));
+            VacancyAssert.assertThat(vacancy)
+                    .hasTranslation(new Translation("de", MainLanguage.EN, ENGLISH + " Apply now.", LATER));
         }
 
         @Test
         void translate_changesNeitherStatusNorHistory() {
             Vacancy vacancy = rated();
 
-            vacancy.translate("de", ENGLISH, LATER);
+            vacancy.translate("de", "en", ENGLISH, LATER);
 
             assertThat(vacancy)
                     .extracting(
@@ -1720,7 +1769,7 @@ class VacancyTest {
         void translate_passedVacancy_storesTranslation() {
             Vacancy vacancy = VacancyFixture.create().withText(GERMAN).passed(1).build();
 
-            vacancy.translate("de", ENGLISH, LATER);
+            vacancy.translate("de", "en", ENGLISH, LATER);
 
             assertThat(vacancy.translation()).isNotNull();
         }
@@ -1732,7 +1781,7 @@ class VacancyTest {
                     .filteredBy("language", "Deutsch", 1)
                     .build();
 
-            assertThatThrownBy(() -> vacancy.translate("de", ENGLISH, LATER))
+            assertThatThrownBy(() -> vacancy.translate("de", "en", ENGLISH, LATER))
                     .isInstanceOf(IllegalTransitionException.class);
         }
 
@@ -1740,14 +1789,14 @@ class VacancyTest {
         void translate_fetchedVacancy_throws() {
             Vacancy vacancy = VacancyFixture.create().withText(GERMAN).fetched().build();
 
-            assertThatThrownBy(() -> vacancy.translate("de", ENGLISH, LATER))
+            assertThatThrownBy(() -> vacancy.translate("de", "en", ENGLISH, LATER))
                     .isInstanceOf(IllegalTransitionException.class);
         }
 
         @Test
         void returnToEvaluation_translated_keepsTranslation() {
             Vacancy vacancy = rated();
-            vacancy.translate("de", ENGLISH, LATER);
+            vacancy.translate("de", "en", ENGLISH, LATER);
 
             vacancy.returnToEvaluation(Actor.SYSTEM, LATER);
 

@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  *                        means remote work
  * @param remoteSpelling  the key of the spelling of its city when it means remote work; {@code null} otherwise
  * @param text            {@code null} until the text is downloaded
- * @param translation     the agent's English translation of the text; {@code null} until it made one
+ * @param translation     the agent's translation of the text; {@code null} until it made one
  * @param filter          {@code null} until the hard rules judged it
  * @param marks           the agent's marks: keys of hard rules, {@code other} with the agent's text
  * @param flags           keys of the server's system flags

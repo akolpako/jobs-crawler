@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
@@ -30,11 +31,11 @@ class TranslationServiceTest {
         Vacancy vacancy =
                 store(vacancies, VacancyFixture.create().withText(GERMAN).rated(Band.GREEN, 1));
 
-        service.translate(vacancy.id(), "de", ENGLISH);
+        service.translate(vacancy.id(), "de", "en", ENGLISH);
 
         assertThat(vacancies.findById(vacancy.id()))
                 .get(VacancyAssert.VACANCY)
-                .hasTranslation(new Translation("de", ENGLISH, NOW));
+                .hasTranslation(new Translation("de", MainLanguage.EN, ENGLISH, NOW));
     }
 
     @Test
@@ -42,16 +43,16 @@ class TranslationServiceTest {
         Vacancy vacancy =
                 store(vacancies, VacancyFixture.create().withText(GERMAN).rated(Band.GREEN, 1));
 
-        Vacancy translated = service.translate(vacancy.id(), "de", ENGLISH);
+        Vacancy translated = service.translate(vacancy.id(), "de", "en", ENGLISH);
 
         VacancyAssert.assertThat(translated)
-                .hasTranslation(new Translation("de", ENGLISH, NOW))
+                .hasTranslation(new Translation("de", MainLanguage.EN, ENGLISH, NOW))
                 .hasVersion(vacancies.findById(vacancy.id()).orElseThrow().version());
     }
 
     @Test
     void translate_unknownVacancy_throws() {
-        assertThatThrownBy(() -> service.translate("missing", "de", ENGLISH))
+        assertThatThrownBy(() -> service.translate("missing", "de", "en", ENGLISH))
                 .isInstanceOf(UnknownVacancyException.class);
     }
 
@@ -60,7 +61,7 @@ class TranslationServiceTest {
         Vacancy vacancy =
                 store(vacancies, VacancyFixture.create().withText(GERMAN).filteredBy("language", "Wir", 1));
 
-        assertThatThrownBy(() -> service.translate(vacancy.id(), "de", ENGLISH))
+        assertThatThrownBy(() -> service.translate(vacancy.id(), "de", "en", ENGLISH))
                 .isInstanceOf(IllegalTransitionException.class);
         assertThat(vacancies.findById(vacancy.id())).get(VacancyAssert.VACANCY).hasTranslation(null);
     }

@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * @param marks       the marks of the filter stage, for the rating to see
  * @param duplicateOf the earlier vacancy it may repeat, for the rating's check of duplicates by meaning
+ * @param translation the stored translation or same-language mark; {@code null} when the vacancy has none
  */
 record BatchVacancyView(
         String id,
@@ -23,7 +24,8 @@ record BatchVacancyView(
         AttrsView attrs,
         List<MarkView> marks,
         @Nullable String text,
-        @Nullable DuplicateLinkView duplicateOf) {
+        @Nullable DuplicateLinkView duplicateOf,
+        @Nullable BatchTranslationView translation) {
 
     static BatchVacancyView from(Vacancy vacancy) {
         return new BatchVacancyView(
@@ -36,6 +38,7 @@ record BatchVacancyView(
                 AttrsView.from(vacancy.attrs()),
                 vacancy.evaluation().marks().stream().map(MarkView::from).toList(),
                 vacancy.text(),
-                DuplicateLinkView.from(vacancy.duplicateOf()));
+                DuplicateLinkView.from(vacancy.duplicateOf()),
+                BatchTranslationView.from(vacancy.translation()));
     }
 }

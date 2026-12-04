@@ -133,13 +133,14 @@ public class VacancyTools {
     @McpTool(
             name = "vacancy_save_translation",
             description = """
-            Saves the English translation of a vacancy's text, one call per vacancy, for a vacancy that passed the \
-            hard rules (rated or waiting for the rating; not rejected by the rating). Translate the whole \
+            Saves the translation of a vacancy's text into targetLanguage, the language of the batch or of \
+            vacancies_search, one call per vacancy, for a vacancy that passed the hard rules (rated or waiting for \
+            the rating; not rejected by the rating). Translate the whole \
             text, do not summarise: keep every paragraph, one per line, and every list item as a line starting \
             with "- ", as in the original; translate, do not add or explain. A translation much shorter than the \
-            text is refused. For a text in English, call it with sourceLanguage en and no text: the vacancy is then \
-            not listed as untranslated again. The original text does not change and quotes are always checked \
-            against it. A later call replaces the translation. Returns the vacancy id and the saved language.""",
+            text is refused. For a text already in that language, call it with sourceLanguage equal to \
+            targetLanguage and no text: the vacancy is then not listed as untranslated again. The original text does not change and quotes are always checked \
+            against it. A later call replaces the translation. Returns the vacancy id and the saved languages.""",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = false,
@@ -148,19 +149,25 @@ public class VacancyTools {
                             openWorldHint = false))
     CallToolResult saveTranslation(
             @McpToolParam(description = "The vacancy id") String id,
-            @McpToolParam(
-                            description = "The language of the original text, ISO 639-1: de, fr, it; en for a text "
-                                    + "in English")
+            @McpToolParam(description = "The language of the original text, ISO 639-1: de, fr, it, en")
                     String sourceLanguage,
-            @McpToolParam(description = "The whole text in English; leave out for sourceLanguage en", required = false)
+            @McpToolParam(description = "The language of the translation: en, ru or de, the language of the batch")
+                    String targetLanguage,
+            @McpToolParam(
+                            description = "The whole text in targetLanguage; leave out when sourceLanguage equals "
+                                    + "targetLanguage",
+                            required = false)
                     @Nullable
                     String text) {
         return results.call("vacancy_save_translation", () -> {
-            Vacancy translated = translate.translate(id, sourceLanguage, text);
+            Vacancy translated = translate.translate(id, sourceLanguage, targetLanguage, text);
             Translation saved = Objects.requireNonNull(translated.translation(), "translation saved");
             String savedText = saved.text();
             return new TranslationSavedView(
-                    McpViews.idOf(translated), saved.sourceLanguage(), savedText == null ? 0 : savedText.length());
+                    McpViews.idOf(translated),
+                    saved.sourceLanguage(),
+                    saved.targetLanguage().key(),
+                    savedText == null ? 0 : savedText.length());
         });
     }
 

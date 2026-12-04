@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
@@ -339,12 +340,12 @@ class MongoVacancyFinderTest {
                 .withIdAndSource("x1")
                 .withRole("German")
                 .rated(Band.GREEN, 1)
-                .withTranslation(new Translation("de", "We build payment systems.", NOW)));
+                .withTranslation(new Translation("de", MainLanguage.EN, "We build payment systems.", NOW)));
         storedAsIs(VacancyFixture.create()
                 .withIdAndSource("x2")
                 .withRole("English")
                 .rated(Band.GREEN, 1)
-                .withTranslation(new Translation("en", null, NOW)));
+                .withTranslation(new Translation("en", MainLanguage.EN, null, NOW)));
         storedAsIs(VacancyFixture.create()
                 .withIdAndSource("x3")
                 .withRole("Waiting")

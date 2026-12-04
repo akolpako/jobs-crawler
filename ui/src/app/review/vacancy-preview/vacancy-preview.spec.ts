@@ -157,6 +157,7 @@ describe('VacancyPreview', () => {
         text: 'Über die Rolle\n- Java 21',
         translation: {
           sourceLanguage: 'de',
+          targetLanguage: 'en',
           text: 'About the role\n- Java 21',
           at: '2026-11-20T09:00:00Z',
         },

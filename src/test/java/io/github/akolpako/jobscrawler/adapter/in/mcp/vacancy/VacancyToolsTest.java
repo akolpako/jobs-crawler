@@ -39,6 +39,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -160,7 +161,8 @@ class VacancyToolsTest {
                             "sources": [{"source": "jobsch", "url": "https://example.org/a1",
                                          "postedAt": "2026-11-13"}],
                             "attrs": {"employmentType": "Full-time"}}],
-                 "page": 1, "size": 50, "total": 51, "placesWaiting": 0}""");
+                 "page": 1, "size": 50, "total": 51, "placesWaiting": 0,
+                 "language": "de"}""");
     }
 
     @Test
@@ -173,7 +175,7 @@ class VacancyToolsTest {
         ToolCallAssert.assertThat(mcp.call(
                         "vacancies_search", Map.of("filter", Map.of("status", List.of("new"), "untranslated", true))))
                 .isJson("""
-                        {"items": [], "page": 0, "size": 50, "total": 0, "placesWaiting": 0}""");
+                        {"items": [], "page": 0, "size": 50, "total": 0, "placesWaiting": 0, "language": "de"}""");
     }
 
     @Test
@@ -190,13 +192,13 @@ class VacancyToolsTest {
     void get_translatedVacancy_returnsTranslation() {
         Vacancy vacancy = VacancyFixture.create()
                 .rated(Band.GREEN, 1)
-                .withTranslation(
-                        new Translation("de", "We build payment systems.", Instant.parse("2026-11-14T10:00:00Z")))
+                .withTranslation(new Translation(
+                        "de", MainLanguage.RU, "We build payment systems.", Instant.parse("2026-11-14T10:00:00Z")))
                 .build();
         given(query.find("v1")).willReturn(Optional.of(vacancy));
 
         ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "v1"))).containsJson("""
-                {"translation": {"sourceLanguage": "de", "text": "We build payment systems.",
+                {"translation": {"sourceLanguage": "de", "targetLanguage": "ru", "text": "We build payment systems.",
                                  "at": "2026-11-14T10:00:00Z"}}""");
     }
 
@@ -204,37 +206,70 @@ class VacancyToolsTest {
     void saveTranslation_text_isSavedForTheVacancy() {
         Vacancy translated = VacancyFixture.create()
                 .rated(Band.GREEN, 1)
-                .withTranslation(new Translation("de", "We build payment systems.", McpSliceTest.NOW))
+                .withTranslation(new Translation("de", MainLanguage.EN, "We build payment systems.", McpSliceTest.NOW))
                 .build();
-        given(translate.translate("v1", "de", "We build payment systems.")).willReturn(translated);
+        given(translate.translate("v1", "de", "en", "We build payment systems."))
+                .willReturn(translated);
 
         ToolCallAssert.assertThat(mcp.call(
                         "vacancy_save_translation",
-                        Map.of("id", "v1", "sourceLanguage", "de", "text", "We build payment systems.")))
+                        Map.of(
+                                "id",
+                                "v1",
+                                "sourceLanguage",
+                                "de",
+                                "targetLanguage",
+                                "en",
+                                "text",
+                                "We build payment systems.")))
                 .isJson("""
-                {"id": "v1", "sourceLanguage": "de", "length": 25}""");
+                {"id": "v1", "sourceLanguage": "de", "targetLanguage": "en", "length": 25}""");
     }
 
     @Test
     void saveTranslation_english_isSavedWithoutText() {
         Vacancy english = VacancyFixture.create()
                 .rated(Band.GREEN, 1)
-                .withTranslation(new Translation("en", null, McpSliceTest.NOW))
+                .withTranslation(new Translation("en", MainLanguage.EN, null, McpSliceTest.NOW))
                 .build();
-        given(translate.translate("v1", "en", null)).willReturn(english);
+        given(translate.translate("v1", "en", "en", null)).willReturn(english);
 
-        ToolCallAssert.assertThat(mcp.call("vacancy_save_translation", Map.of("id", "v1", "sourceLanguage", "en")))
+        ToolCallAssert.assertThat(mcp.call(
+                        "vacancy_save_translation", Map.of("id", "v1", "sourceLanguage", "en", "targetLanguage", "en")))
                 .isJson("""
-                {"id": "v1", "sourceLanguage": "en", "length": 0}""");
+                {"id": "v1", "sourceLanguage": "en", "targetLanguage": "en", "length": 0}""");
+    }
+
+    @Test
+    void get_translationStoredBeforeTargetLanguages_answersEnglishTarget() {
+        Vacancy vacancy = VacancyFixture.create()
+                .rated(Band.GREEN, 1)
+                .withTranslation(new Translation("en", MainLanguage.EN, null, McpSliceTest.NOW))
+                .build();
+        given(query.find("v1")).willReturn(Optional.of(vacancy));
+
+        ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "v1"))).containsJson("""
+                {"translation": {"sourceLanguage": "en", "targetLanguage": "en"}, "language": "de"}""");
+    }
+
+    @Test
+    void saveTranslation_withoutTargetLanguage_isRefusedBySchema() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "vacancy_save_translation",
+                        Map.of("id", "v1", "sourceLanguage", "de", "text", "We build payment systems.")))
+                .isError("Tool (vacancy_save_translation) input validation failed: Validation failed: JSON schema "
+                        + "validation errors: [: required property 'targetLanguage' not found]");
+        verifyNoInteractions(translate);
     }
 
     @Test
     void saveTranslation_refused_answersError() {
-        given(translate.translate("v1", "de", "Short."))
+        given(translate.translate("v1", "de", "en", "Short."))
                 .willThrow(new InvalidValueException("translate the whole text"));
 
         ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_save_translation", Map.of("id", "v1", "sourceLanguage", "de", "text", "Short.")))
+                        "vacancy_save_translation",
+                        Map.of("id", "v1", "sourceLanguage", "de", "targetLanguage", "en", "text", "Short.")))
                 .isError("translate the whole text");
     }
 
@@ -281,7 +316,7 @@ class VacancyToolsTest {
                  "history": [{"at": "2026-11-14T08:00:00Z", "to": "discovered", "by": "system"},
                              {"at": "2026-11-14T08:00:00Z", "from": "discovered", "to": "filtered",
                               "by": "system", "rules": ["employment", "language"]}],
-                 "text": "%s", "watched": false, "group": []}""".formatted(VacancyFixture.TEXT));
+                 "text": "%s", "watched": false, "group": [], "language": "de"}""".formatted(VacancyFixture.TEXT));
     }
 
     @Test
@@ -780,6 +815,7 @@ class VacancyToolsTest {
                  "applications": {"thisMonth": 2, "total": 7},
                  "rejectReasons": [{"key": "minus_2", "label": "Consulting", "recent": 3},
                                    {"key": "other", "label": "Other", "recent": 0}],
-                 "otherMarks": [{"text": "Start date unclear", "recent": 3}]}""");
+                 "otherMarks": [{"text": "Start date unclear", "recent": 3}],
+                 "language": "de"}""");
     }
 }

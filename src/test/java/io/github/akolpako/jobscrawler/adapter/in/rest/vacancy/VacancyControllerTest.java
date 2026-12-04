@@ -33,6 +33,7 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Lease;
@@ -335,7 +336,8 @@ class VacancyControllerTest {
         given(vacancies.find("v1"))
                 .willReturn(Optional.of(VacancyFixture.create()
                         .rated(Band.GREEN, 3)
-                        .withTranslation(new Translation("de", "We build payment systems.", FETCHED_AT))
+                        .withTranslation(
+                                new Translation("de", MainLanguage.RU, "We build payment systems.", FETCHED_AT))
                         .build()));
 
         assertThat(mvc.get().uri("/api/vacancies/v1"))
@@ -343,7 +345,14 @@ class VacancyControllerTest {
                 .bodyJson()
                 .extractingPath("$.translation")
                 .isEqualTo(Map.of(
-                        "sourceLanguage", "de", "text", "We build payment systems.", "at", "2026-11-14T08:05:00Z"));
+                        "sourceLanguage",
+                        "de",
+                        "targetLanguage",
+                        "ru",
+                        "text",
+                        "We build payment systems.",
+                        "at",
+                        "2026-11-14T08:05:00Z"));
     }
 
     @Test

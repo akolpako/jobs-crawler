@@ -36,7 +36,7 @@ class SettingsController {
      * save checks the version, so the words read here belong to the settings it replaces.
      */
     @PutMapping
-    SettingsBody put(@RequestBody SettingsBody body) {
+    SettingsBody put(@RequestBody SettingsRequest body) {
         DuplicateWords stored = configure.settings().map(Settings::dedupWords).orElseGet(DuplicateWords::defaults);
         return SettingsBody.from(configure.saveSettings(body.toDomain(stored)));
     }

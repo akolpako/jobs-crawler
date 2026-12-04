@@ -1,5 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
 import java.util.Map;
 
 /**
@@ -7,4 +9,5 @@ import java.util.Map;
  *
  * @param statuses applications in each status, by its key, every status listed
  */
-record ApplicationMetricsResponse(int sentThisMonth, Map<String, Long> statuses) {}
+record ApplicationMetricsResponse(
+        int sentThisMonth, @KeysOf(ApplicationStatus.class) Map<String, Long> statuses) {}

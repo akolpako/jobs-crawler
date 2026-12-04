@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.company;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,7 +29,7 @@ record CompanyResponse(
         @Nullable CompanyBlockBody blocked,
         boolean watch,
         @Nullable CompanyTargetBody target,
-        String interviewStyle,
+        @KeysOf(Company.InterviewStyle.class) String interviewStyle,
         List<RedFlagBody> redFlags,
         @Nullable EmployerRatingBody rating,
         @Nullable CompanyBriefBody shortBrief,

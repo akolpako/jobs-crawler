@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.run;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
@@ -42,7 +43,8 @@ class RunController {
      */
     @GetMapping
     PageResponse<?> list(
-            @RequestParam(required = false) @Nullable String stage, @RequestParam(defaultValue = "0") int page) {
+            @KeysOf(RunStage.class) @RequestParam(required = false) @Nullable String stage,
+            @RequestParam(defaultValue = "0") int page) {
         Paging paging = Requests.paging(page, PAGE_SIZE);
         if (stage == null || stage.isBlank()) {
             return PageResponse.of(runs.list(paging), RunResponse::from);

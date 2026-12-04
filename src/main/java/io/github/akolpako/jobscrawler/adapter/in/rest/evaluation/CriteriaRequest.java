@@ -13,34 +13,34 @@ import org.jspecify.annotations.Nullable;
  * a body are ignored.
  */
 record CriteriaRequest(
-        @Nullable List<@Nullable HardRuleBody> hardRules,
-        @Nullable List<@Nullable CriteriaRuleBody> plus,
-        @Nullable List<@Nullable CriteriaRuleBody> minus,
+        @Nullable List<@Nullable HardRuleRequest> hardRules,
+        @Nullable List<@Nullable CriteriaRuleRequest> plus,
+        @Nullable List<@Nullable CriteriaRuleRequest> minus,
         @Nullable String notes) {
 
     Criteria toDomain() {
-        List<@Nullable HardRuleBody> rules = Requests.required(hardRules, "hardRules");
-        List<@Nullable CriteriaRuleBody> pluses = Requests.required(plus, "plus");
-        List<@Nullable CriteriaRuleBody> minuses = Requests.required(minus, "minus");
+        List<@Nullable HardRuleRequest> rules = Requests.required(hardRules, "hardRules");
+        List<@Nullable CriteriaRuleRequest> pluses = Requests.required(plus, "plus");
+        List<@Nullable CriteriaRuleRequest> minuses = Requests.required(minus, "minus");
         String text = notes == null ? "" : notes;
         return Requests.build(
                 "criteria", () -> new Criteria(hardRules(rules), rules(pluses, "plus"), rules(minuses, "minus"), text));
     }
 
     /** The rules as given; a rule without a key gets one made of its label, unlike the keys of the others. */
-    private static List<Criteria.HardRule> hardRules(List<@Nullable HardRuleBody> rules) {
-        List<HardRuleBody> given = rules.stream()
+    private static List<Criteria.HardRule> hardRules(List<@Nullable HardRuleRequest> rules) {
+        List<HardRuleRequest> given = rules.stream()
                 .map(rule -> Requests.required(rule, "hardRules[]"))
                 .toList();
         Set<String> taken = new HashSet<>();
-        for (HardRuleBody rule : given) {
+        for (HardRuleRequest rule : given) {
             String key = rule.key();
             if (key != null && !key.isBlank()) {
                 taken.add(key);
             }
         }
         List<Criteria.HardRule> result = new ArrayList<>();
-        for (HardRuleBody rule : given) {
+        for (HardRuleRequest rule : given) {
             String label = Requests.required(rule.label(), "hardRules[].label");
             String key = rule.key();
             if (key == null || key.isBlank()) {
@@ -52,10 +52,10 @@ record CriteriaRequest(
         return result;
     }
 
-    private static List<Criteria.Rule> rules(List<@Nullable CriteriaRuleBody> rules, String field) {
+    private static List<Criteria.Rule> rules(List<@Nullable CriteriaRuleRequest> rules, String field) {
         return rules.stream()
                 .map(rule -> {
-                    CriteriaRuleBody given = Requests.required(rule, field + "[]");
+                    CriteriaRuleRequest given = Requests.required(rule, field + "[]");
                     return new Criteria.Rule(
                             Requests.required(given.n(), field + "[].n"),
                             Requests.required(given.text(), field + "[].text"),

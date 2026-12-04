@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.place;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Instant;
 import java.util.List;
 
@@ -15,7 +18,13 @@ import java.util.List;
  * @param by       who set the state
  * @param at       when the state was set
  */
-record SpellingBody(String key, String raw, String state, List<String> placeIds, String by, Instant at) {
+record SpellingBody(
+        String key,
+        String raw,
+        @KeysOf(AliasState.AliasKind.class) String state,
+        List<String> placeIds,
+        @KeysOf(Actor.class) String by,
+        Instant at) {
 
     static SpellingBody from(PlaceAlias alias) {
         return new SpellingBody(

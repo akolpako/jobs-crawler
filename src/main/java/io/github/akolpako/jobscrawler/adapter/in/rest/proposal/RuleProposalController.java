@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.proposal;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ManageRuleProposalsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.UnknownProposalException;
@@ -32,7 +33,9 @@ class RuleProposalController {
 
     /** Newest first; {@code status} (repeated) keeps those statuses, without it all. */
     @GetMapping
-    List<RuleProposalResponse> list(@RequestParam(name = "status", required = false) @Nullable List<String> statuses) {
+    List<RuleProposalResponse> list(
+            @KeysOf(ProposalStatus.class) @RequestParam(name = "status", required = false) @Nullable
+                    List<String> statuses) {
         List<ProposalStatus> wanted = statuses == null
                 ? List.of()
                 : statuses.stream()

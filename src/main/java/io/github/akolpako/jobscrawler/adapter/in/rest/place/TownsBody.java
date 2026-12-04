@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.place;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -13,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  * @param reason why it failed; only when failed
  */
 record TownsBody(
-        String state,
+        @KeysOf(values = {"ready", "loading", "failed"}) String state,
         Instant at,
         @Nullable Integer count,
         @Nullable String reason) {

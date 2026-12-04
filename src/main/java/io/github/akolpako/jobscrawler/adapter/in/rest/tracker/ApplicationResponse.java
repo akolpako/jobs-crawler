@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.FileBody;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
@@ -31,15 +32,15 @@ record ApplicationResponse(
         @Nullable String vacancyId,
         @Nullable String link,
         LocalDate appliedAt,
-        String status,
+        @KeysOf(ApplicationStatus.class) String status,
         List<EventBody> events,
         @Nullable String channel,
         @Nullable String salary,
         @Nullable String notePath,
         List<FileBody> files,
         long version,
-        List<String> nextStatuses,
-        @Nullable String reminder,
+        @KeysOf(ApplicationStatus.class) List<String> nextStatuses,
+        @KeysOf(ApplicationReminder.class) @Nullable String reminder,
         @Nullable Integer quietDays) {
 
     static ApplicationResponse from(Application application, LocalDate today) {

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.duplicate;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
@@ -72,7 +73,8 @@ class DuplicateController {
      */
     @GetMapping("/duplicates")
     PageResponse<DuplicatePairBody> pairs(
-            @RequestParam(name = "verdict", required = false) @Nullable List<String> verdicts,
+            @KeysOf(JournalVerdict.class) @RequestParam(name = "verdict", required = false) @Nullable
+                    List<String> verdicts,
             @RequestParam(defaultValue = "0") int page) {
         Set<JournalVerdict> wanted = verdicts == null
                 ? Set.of()

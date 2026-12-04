@@ -1,7 +1,12 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.run;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -21,14 +26,14 @@ import org.jspecify.annotations.Nullable;
  */
 public record RunResponse(
         String id,
-        String stage,
+        @KeysOf(RunStage.class) String stage,
         @Nullable String source,
         boolean dryRun,
         @Nullable String launchId,
-        @Nullable String trigger,
-        String status,
+        @KeysOf(RunTrigger.class) @Nullable String trigger,
+        @KeysOf(RunStatus.class) String status,
         RunCountersBody counters,
-        List<String> marks,
+        @KeysOf(RunMark.class) List<String> marks,
         List<String> errors,
         Instant startedAt,
         @Nullable Instant finishedAt,

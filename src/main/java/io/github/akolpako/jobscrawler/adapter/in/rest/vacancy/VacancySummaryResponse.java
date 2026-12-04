@@ -1,8 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,7 +34,7 @@ record VacancySummaryResponse(
         @Nullable String city,
         List<VacancyPlaceBody> places,
         @Nullable String remoteSpelling,
-        String status,
+        @KeysOf(VacancyStatus.class) String status,
         List<VacancySourceBody> sources,
         AttrsBody attrs,
         @Nullable LocalDate postedAt,

@@ -13,11 +13,11 @@ import org.jspecify.annotations.Nullable;
  */
 record ResolveRequest(
         @Nullable String key,
-        @Nullable List<List<StepBody>> paths,
+        @Nullable List<List<StepRequest>> paths,
         @Nullable Boolean remote) {
 
     PlaceAnswer toAnswer() {
-        List<List<StepBody>> given = paths;
+        List<List<StepRequest>> given = paths;
         boolean hasPaths = given != null && !given.isEmpty();
         if (Boolean.TRUE.equals(remote) && !hasPaths) {
             return new PlaceAnswer.Remote();
@@ -28,7 +28,7 @@ record ResolveRequest(
         return Requests.build(
                 "path",
                 () -> new PlaceAnswer.Located(given.stream()
-                        .map(path -> path.stream().map(StepBody::toStep).toList())
+                        .map(path -> path.stream().map(StepRequest::toStep).toList())
                         .toList()));
     }
 }

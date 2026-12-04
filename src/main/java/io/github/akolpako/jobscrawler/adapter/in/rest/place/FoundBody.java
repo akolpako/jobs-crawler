@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.place;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.place.FoundPlace;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
@@ -22,7 +23,9 @@ import org.jspecify.annotations.Nullable;
  * @param newCountry  whether its country is new, so that its towns are downloaded then
  */
 record FoundBody(
+        @KeysOf(values = {"country", "region", "city", "district", "city_and_region"})
         String kind,
+
         String name,
         @Nullable String code,
         @Nullable String matched,

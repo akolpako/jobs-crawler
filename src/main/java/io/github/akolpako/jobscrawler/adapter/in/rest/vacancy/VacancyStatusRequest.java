@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -14,7 +15,10 @@ import org.jspecify.annotations.Nullable;
  *               ignored otherwise
  */
 record VacancyStatusRequest(
-        @Nullable String status, @Nullable String reason) {
+        @KeysOf(values = {"shortlisted", "rejected", "applied", "new", "fetched"}) @Nullable
+        String status,
+
+        @Nullable String reason) {
 
     Decision toDecision() {
         String key = Requests.required(status, "status");

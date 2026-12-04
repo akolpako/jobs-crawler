@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.TimelineEntry;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
 import java.time.LocalDate;
@@ -12,7 +13,10 @@ import org.jspecify.annotations.Nullable;
  */
 record EventRequest(
         @Nullable LocalDate at,
-        @Nullable String status,
+
+        @KeysOf(values = {"interview", "offer", "rejected", "withdrawn", "no_response"}) @Nullable
+        String status,
+
         @Nullable String note) {
 
     TimelineEntry toEntry() {

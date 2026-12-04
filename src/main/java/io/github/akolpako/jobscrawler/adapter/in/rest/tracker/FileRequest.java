@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import java.util.List;
@@ -10,7 +11,9 @@ import org.jspecify.annotations.Nullable;
  * @param kind {@code cv}, {@code letter} or {@code other}
  * @param path full path on the user's computer
  */
-record FileRequest(@Nullable String kind, @Nullable String path) {
+record FileRequest(
+        @KeysOf(FileRef.Kind.class) @Nullable String kind,
+        @Nullable String path) {
 
     /** Empty when {@code files} is {@code null}. */
     static List<FileRef> toDomain(@Nullable List<@Nullable FileRequest> files) {

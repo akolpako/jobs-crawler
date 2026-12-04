@@ -123,6 +123,13 @@
             <version>${flapdoodle.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- Writes api/openapi.yaml from OpenApiDocumentTest; test scope only, so it never reaches the jar. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>
+            <version>3.2.0</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>

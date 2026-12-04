@@ -1,8 +1,12 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.proposal;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.proposal.Decision;
+import io.github.akolpako.jobscrawler.domain.proposal.DecisionChannel;
+import io.github.akolpako.jobscrawler.domain.proposal.ProposalSource;
 import io.github.akolpako.jobscrawler.domain.proposal.ProposalState;
+import io.github.akolpako.jobscrawler.domain.proposal.ProposalStatus;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleProposal;
 import java.time.Instant;
 import java.util.Objects;
@@ -19,14 +23,14 @@ import org.jspecify.annotations.Nullable;
 record RuleProposalResponse(
         String id,
         Instant createdAt,
-        String source,
+        @KeysOf(ProposalSource.class) String source,
         String evidence,
         int evidenceCount,
-        ChangeBody change,
+        ProposalChangeBody change,
         @Nullable String previous,
-        String status,
+        @KeysOf(ProposalStatus.class) String status,
         @Nullable Instant decidedAt,
-        @Nullable String decidedVia,
+        @KeysOf(DecisionChannel.class) @Nullable String decidedVia,
         @Nullable String reason,
         @Nullable Long appliedTo,
         boolean alreadyInPlace) {
@@ -40,7 +44,7 @@ record RuleProposalResponse(
                 ApiKeys.of(proposal.source()),
                 proposal.evidence(),
                 proposal.evidenceCount(),
-                ChangeBody.from(proposal.change()),
+                ProposalChangeBody.from(proposal.change()),
                 proposal.previous(),
                 ApiKeys.of(state.status()),
                 decision == null ? null : decision.at(),

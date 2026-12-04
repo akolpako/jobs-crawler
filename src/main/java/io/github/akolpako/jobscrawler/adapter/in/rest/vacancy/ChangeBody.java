@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.StatusChange;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -10,7 +13,12 @@ import org.jspecify.annotations.Nullable;
  * @param from  {@code null} for the entry that created the vacancy
  * @param rules the keys of the hard rules of a move to {@code filtered}; empty otherwise and on older entries
  */
-record ChangeBody(Instant at, @Nullable String from, String to, String by, List<String> rules) {
+record ChangeBody(
+        Instant at,
+        @KeysOf(VacancyStatus.class) @Nullable String from,
+        @KeysOf(VacancyStatus.class) String to,
+        @KeysOf(Actor.class) String by,
+        List<String> rules) {
 
     static ChangeBody from(StatusChange change) {
         return new ChangeBody(

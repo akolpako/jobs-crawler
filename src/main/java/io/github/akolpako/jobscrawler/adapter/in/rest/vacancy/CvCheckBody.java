@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import java.time.Instant;
 import java.util.List;
@@ -14,10 +15,10 @@ import org.jspecify.annotations.Nullable;
  * @param parseIssues    empty with {@code keywords}
  */
 record CvCheckBody(
-        String method,
+        @KeysOf(values = {"resume_matcher", "keywords"}) String method,
         String file,
         Instant checkedAt,
-        @Nullable String extractability,
+        @KeysOf(CvCheck.Extractability.class) @Nullable String extractability,
         List<String> parseIssues,
         List<String> gaps) {
 

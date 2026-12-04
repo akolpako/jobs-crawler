@@ -1,9 +1,13 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.duplicate;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.duplicate.CandidateStanding;
 import io.github.akolpako.jobscrawler.domain.duplicate.PairSignals;
+import io.github.akolpako.jobscrawler.domain.duplicate.ReferenceMatch;
 import io.github.akolpako.jobscrawler.domain.duplicate.TextOverlap;
+import io.github.akolpako.jobscrawler.domain.duplicate.TitleMatch;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRelation;
 import java.util.List;
 
 /**
@@ -23,13 +27,13 @@ record SignalsBody(
         double jaccard,
         double lengthRatio,
         List<Integer> words,
-        String title,
+        @KeysOf(TitleMatch.class) String title,
         boolean levelConflict,
-        String place,
-        String reference,
+        @KeysOf(PlaceRelation.class) String place,
+        @KeysOf(ReferenceMatch.class) String reference,
         boolean sameSite,
         boolean otherListed,
-        String otherStatus) {
+        @KeysOf(CandidateStanding.Status.class) String otherStatus) {
 
     static SignalsBody from(PairSignals signals, CandidateStanding standing) {
         TextOverlap text = signals.text();

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.duplicate;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.collect.DuplicateRecheck;
 import io.github.akolpako.jobscrawler.domain.duplicate.PairVerdict;
 import java.util.Arrays;
@@ -20,7 +21,7 @@ record RecheckResponse(
         int skipped,
         int alone,
         int checked,
-        Map<String, Integer> verdicts,
+        @KeysOf(PairVerdict.class) Map<String, Integer> verdicts,
         List<String> errors) {
 
     static RecheckResponse from(DuplicateRecheck recheck) {

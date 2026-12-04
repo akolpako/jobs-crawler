@@ -25,7 +25,7 @@ class TitleRulesController {
 
     /** What saving the rules of the body would do; nothing is saved. 400 on a word the rules refuse. */
     @PostMapping("/preview")
-    TitleRulesChangeResponse preview(@RequestBody TitleRulesBody body) {
+    TitleRulesChangeResponse preview(@RequestBody TitleRulesRequest body) {
         return TitleRulesChangeResponse.from(audit.preview(body.toDomain()));
     }
 }

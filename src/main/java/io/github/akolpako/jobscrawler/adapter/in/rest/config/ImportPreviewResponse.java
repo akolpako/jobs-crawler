@@ -1,5 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.in.config.ImportPreview;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -9,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param reevaluation evaluated vacancies a {@code config} import sends back to the checks; 0 for {@code full}
  */
 record ImportPreviewResponse(
-        String scope,
+        @KeysOf(ArchiveScope.class) String scope,
         int schemaVersion,
         @Nullable String exportedAt,
         List<CollectionCountResponse> collections,

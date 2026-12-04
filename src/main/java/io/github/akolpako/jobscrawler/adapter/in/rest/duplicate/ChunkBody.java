@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.duplicate;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.duplicate.TextChunk;
 
 /**
@@ -11,7 +12,8 @@ import io.github.akolpako.jobscrawler.domain.duplicate.TextChunk;
  * @param kind {@code common} (the other text has it), {@code own} or {@code skipped} (a line our adapters append,
  *             not compared)
  */
-record ChunkBody(int start, int end, String kind) {
+record ChunkBody(
+        int start, int end, @KeysOf(TextChunk.Kind.class) String kind) {
 
     static ChunkBody from(TextChunk chunk) {
         return new ChunkBody(chunk.start(), chunk.end(), ApiKeys.of(chunk.kind()));

@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.proposal;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.domain.proposal.ChangeOp;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleChange;
+import io.github.akolpako.jobscrawler.domain.proposal.RuleTarget;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleValue;
 import org.jspecify.annotations.Nullable;
 
@@ -11,20 +14,20 @@ import org.jspecify.annotations.Nullable;
  * @param before a title word as a string, a hard rule, plus or minus as an object; {@code null} for an add
  * @param after  as {@code before}; {@code null} for a remove
  */
-record ChangeBody(
-        String target,
-        String op,
+record ProposalChangeBody(
+        @KeysOf(RuleTarget.class) String target,
+        @KeysOf(ChangeOp.class) String op,
         @Nullable String key,
         @Nullable Object before,
         @Nullable Object after) {
 
-    static ChangeBody from(RuleChange change) {
-        return new ChangeBody(
+    static ProposalChangeBody from(RuleChange change) {
+        return new ProposalChangeBody(
                 ApiKeys.of(change.target()),
                 ApiKeys.of(change.op()),
                 change.findKey().orElse(null),
-                change.findBefore().map(ChangeBody::body).orElse(null),
-                change.findAfter().map(ChangeBody::body).orElse(null));
+                change.findBefore().map(ProposalChangeBody::body).orElse(null),
+                change.findAfter().map(ProposalChangeBody::body).orElse(null));
     }
 
     private static Object body(RuleValue value) {

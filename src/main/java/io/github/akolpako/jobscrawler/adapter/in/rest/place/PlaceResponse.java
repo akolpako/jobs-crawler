@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.place;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Instant;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -16,12 +19,12 @@ import org.jspecify.annotations.Nullable;
  */
 record PlaceResponse(
         String id,
-        String kind,
+        @KeysOf(PlaceKind.class) String kind,
         String name,
         @Nullable String code,
         @Nullable String parentId,
         @Nullable String possibleDuplicateOf,
-        String by,
+        @KeysOf(Actor.class) String by,
         Instant createdAt,
         long version) {
 

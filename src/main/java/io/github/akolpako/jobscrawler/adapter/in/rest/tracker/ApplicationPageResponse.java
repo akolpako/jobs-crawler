@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationPage;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
@@ -23,10 +24,10 @@ record ApplicationPageResponse(
         int page,
         int size,
         long total,
-        String segment,
+        @KeysOf(ApplicationSegment.class) String segment,
         @Nullable String q,
         @Nullable String selected,
-        Map<String, Long> counts,
+        @KeysOf(ApplicationSegment.class) Map<String, Long> counts,
         ApplicationMetricsResponse metrics) {
 
     static ApplicationPageResponse from(ApplicationPage found, LocalDate today) {

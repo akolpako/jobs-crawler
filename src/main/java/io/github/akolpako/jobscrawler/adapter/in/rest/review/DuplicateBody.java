@@ -1,11 +1,13 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.review;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.VacancyPlaceBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.VacancySourceBody;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review.DuplicatePair;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
@@ -27,7 +29,7 @@ record DuplicateBody(
         @Nullable String city,
         List<VacancyPlaceBody> places,
         @Nullable String remoteSpelling,
-        String status,
+        @KeysOf(VacancyStatus.class) String status,
         @Nullable LocalDate postedAt,
         List<VacancySourceBody> sources,
         double similarity) {

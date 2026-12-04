@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.duplicate;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
+import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -20,12 +23,27 @@ import org.jspecify.annotations.Nullable;
  */
 record DecisionBody(
         Instant at,
-        String by,
+        @KeysOf(Actor.class) String by,
         String vacancyId,
         String otherId,
         String pairKey,
-        String verdict,
+        @KeysOf(JournalVerdict.class) String verdict,
+
+        @KeysOf(
+                values = {
+                    "strong_reference",
+                    "strong_text",
+                    "similar_text",
+                    "similar_title",
+                    "parallel_place",
+                    "parallel_veto",
+                    "none_below",
+                    "none_short_text",
+                    "none_place",
+                    "user"
+                })
         String rule,
+
         @Nullable String runId,
         @Nullable SignalsBody signals,
         @Nullable Double threshold) {

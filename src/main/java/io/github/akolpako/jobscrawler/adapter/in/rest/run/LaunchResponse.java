@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.run;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
@@ -22,8 +23,8 @@ import org.jspecify.annotations.Nullable;
  */
 record LaunchResponse(
         String launchId,
-        String trigger,
-        String status,
+        @KeysOf(RunTrigger.class) String trigger,
+        @KeysOf(RunStatus.class) String status,
         boolean dryRun,
         Instant startedAt,
         @Nullable Instant finishedAt,

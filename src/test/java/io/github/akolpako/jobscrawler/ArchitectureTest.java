@@ -15,6 +15,11 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
 
 @AnalyzeClasses(packages = "io.github.akolpako.jobscrawler", importOptions = ImportOption.DoNotIncludeTests.class)
@@ -123,11 +128,39 @@ class ArchitectureTest {
             .notBePublic()
             .because("a view or body that another class uses lives in its own file; see CONTRIBUTING.md \"Design\"");
 
+    @ArchTest
+    static final ArchRule rest_records_have_unique_simple_names = classes()
+            .that()
+            .resideInAPackage("..jobscrawler.adapter.in.rest..")
+            .and()
+            .areRecords()
+            .should(haveASimpleNameNoOtherHas())
+            .because("the OpenAPI document of the API names a schema by the simple name of its record");
+
     /** Each layer splits into packages by resource; within a layer they depend on each other one way only. */
     private static ArchRule resourcesOf(String pattern) {
         return slices().matching(pattern)
                 .should()
                 .beFreeOfCycles()
                 .because("a resource of a layer is a package; see CONTRIBUTING.md \"Design\"");
+    }
+
+    private static ArchCondition<JavaClass> haveASimpleNameNoOtherHas() {
+        return new ArchCondition<>("have a simple name no other of them has") {
+            private Map<String, Long> counts = Map.of();
+
+            @Override
+            public void init(Collection<JavaClass> all) {
+                counts = all.stream().collect(Collectors.groupingBy(JavaClass::getSimpleName, Collectors.counting()));
+            }
+
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (counts.getOrDefault(javaClass.getSimpleName(), 0L) > 1) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + " shares its simple name with another record"));
+                }
+            }
+        };
     }
 }

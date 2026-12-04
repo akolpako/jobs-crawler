@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
@@ -35,7 +36,7 @@ record SourceBody(
         @Nullable SourceBadgeBody badge,
         int requestsToday,
         @Nullable Instant nextRunAt,
-        @Nullable String nextRunReason,
+        @KeysOf(values = {"interval", "blocked"}) @Nullable String nextRunReason,
         @Nullable Integer blockedInARow,
         @Nullable Instant limitsResetAt,
         long version) {

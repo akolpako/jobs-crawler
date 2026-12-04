@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.place;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ConflictException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
@@ -63,7 +64,9 @@ class PlaceController {
      * one stands in: {@code country,region} for a city, {@code city} for a district.
      */
     @GetMapping("/places/search")
-    PlaceSearchResponse search(@RequestParam String q, @RequestParam(required = false) @Nullable List<String> kinds) {
+    PlaceSearchResponse search(
+            @RequestParam String q,
+            @KeysOf(PlaceKind.class) @RequestParam(required = false) @Nullable List<String> kinds) {
         Set<PlaceKind> asked = kinds == null
                 ? Set.of()
                 : kinds.stream()
@@ -93,9 +96,9 @@ class PlaceController {
      */
     @PostMapping("/places")
     PlaceResponse create(@RequestBody PlaceCreateRequest request) {
-        List<StepBody> path = Requests.required(request.path(), "path");
-        List<PlaceStep> steps =
-                Requests.build("path", () -> path.stream().map(StepBody::toStep).toList());
+        List<StepRequest> path = Requests.required(request.path(), "path");
+        List<PlaceStep> steps = Requests.build(
+                "path", () -> path.stream().map(StepRequest::toStep).toList());
         return respond(() -> PlaceResponse.from(manage.create(steps, Actor.USER)));
     }
 

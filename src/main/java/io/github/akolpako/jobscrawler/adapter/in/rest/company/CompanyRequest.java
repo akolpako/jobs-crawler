@@ -13,16 +13,16 @@ import org.jspecify.annotations.Nullable;
 record CompanyRequest(
         @Nullable String name,
         @Nullable List<String> aliases,
-        @Nullable CompanyBlockBody blocked,
+        @Nullable CompanyBlockRequest blocked,
         @Nullable Boolean watch,
-        @Nullable CompanyTargetBody target,
+        @Nullable CompanyTargetRequest target,
         @Nullable Long version) {
 
     CompanyEdit toEdit() {
         String named = Requests.required(name, "name");
         List<String> also = aliases == null ? List.of() : aliases;
-        CompanyBlockBody block = blocked;
-        CompanyTargetBody targeted = target;
+        CompanyBlockRequest block = blocked;
+        CompanyTargetRequest targeted = target;
         return Requests.build(
                 "company",
                 () -> new CompanyEdit(

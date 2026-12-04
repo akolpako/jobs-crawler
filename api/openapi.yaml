@@ -1,0 +1,5669 @@
+openapi: 3.1.0
+info:
+  title: jobs-crawler REST API
+  version: "1"
+paths:
+  /api/applications:
+    get:
+      operationId: applicationList
+      parameters:
+      - in: query
+        name: segment
+        required: false
+        schema:
+          $ref: "#/components/schemas/ApplicationSegment"
+          default: all
+      - in: query
+        name: q
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - in: query
+        name: around
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: aroundVacancy
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPageResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - application-controller
+    post:
+      operationId: applicationRegister
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+          description: OK
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+          description: Created
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - application-controller
+  /api/applications/{id}:
+    patch:
+      operationId: applicationUpdate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationPatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - application-controller
+  /api/companies:
+    get:
+      operationId: companyList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+    post:
+      operationId: companyCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyResponse"
+          description: Created
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+  /api/companies/logos:
+    get:
+      operationId: companyLogos
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+  /api/companies/logos/recheck:
+    post:
+      operationId: companyRecheckLogos
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogoRecheckResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+  /api/companies/{id}:
+    get:
+      operationId: companyGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+    put:
+      operationId: companyPut
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+  /api/companies/{id}/logo:
+    get:
+      operationId: companyLogo
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+  /api/companies/{id}/merge:
+    post:
+      operationId: companyMerge
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - company-controller
+  /api/criteria:
+    get:
+      operationId: criteriaActive
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CriteriaResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - criteria-controller
+    put:
+      operationId: criteriaSave
+      parameters:
+      - in: query
+        name: reevaluate
+        required: false
+        schema:
+          type: boolean
+          default: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CriteriaRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CriteriaSavedResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - criteria-controller
+  /api/criteria/reevaluation:
+    get:
+      operationId: criteriaReevaluation
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReevaluationResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - criteria-controller
+  /api/criteria/versions:
+    get:
+      operationId: criteriaVersions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CriteriaResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - criteria-controller
+  /api/duplicates:
+    get:
+      operationId: duplicatePairs
+      parameters:
+      - in: query
+        name: verdict
+        required: false
+        schema:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/JournalVerdict"
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseDuplicatePairBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - duplicate-controller
+  /api/duplicates/decisions:
+    get:
+      operationId: duplicateDecisions
+      parameters:
+      - in: query
+        name: vacancyId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: otherId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DecisionBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - duplicate-controller
+  /api/duplicates/recheck:
+    post:
+      operationId: duplicateRecheck
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecheckResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - duplicate-controller
+  /api/export:
+    get:
+      operationId: exportExport
+      parameters:
+      - in: query
+        name: scope
+        required: true
+        schema:
+          type: string
+          enum:
+          - config
+          - full
+      responses:
+        "200":
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - export-controller
+  /api/import:
+    post:
+      operationId: importImportArchive
+      requestBody:
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - import-controller
+  /api/import/preview:
+    post:
+      operationId: importPreview
+      requestBody:
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportPreviewResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - import-controller
+  /api/pipeline:
+    get:
+      operationId: pipelinePipeline
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - pipeline-controller
+  /api/place-aliases/{key}:
+    delete:
+      operationId: placeUnmark
+      parameters:
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpellingBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places:
+    get:
+      operationId: placePlaces
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlacesResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+    post:
+      operationId: placeCreate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places/resolve:
+    post:
+      operationId: placeResolve
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpellingBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places/search:
+    get:
+      operationId: placeSearch
+      parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: kinds
+        required: false
+        schema:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/PlaceKind"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceSearchResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places/unresolved:
+    get:
+      operationId: placeUnresolved
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SpellingCountResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places/{id}:
+    delete:
+      operationId: placeDelete
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: version
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+    patch:
+      operationId: placePatch
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlacePatchRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places/{id}/merge:
+    post:
+      operationId: placeMerge
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceMergeRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlaceResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/places/{id}/towns:
+    post:
+      operationId: placeDownloadTowns
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - place-controller
+  /api/reject-reasons:
+    get:
+      operationId: rejectReasonReasons
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RejectReasonBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - reject-reason-controller
+  /api/review:
+    get:
+      operationId: reviewReview
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - review-controller
+  /api/rule-proposals:
+    get:
+      operationId: ruleProposalList
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/ProposalStatus"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RuleProposalResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - rule-proposal-controller
+  /api/rule-proposals/{id}/decision:
+    post:
+      operationId: ruleProposalDecide
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecisionRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuleProposalResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - rule-proposal-controller
+  /api/runs:
+    get:
+      operationId: runList
+      parameters:
+      - in: query
+        name: stage
+        required: false
+        schema:
+          $ref: "#/components/schemas/RunStage"
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseObject"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - run-controller
+    post:
+      operationId: runStart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectRequest"
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectResponse"
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - run-controller
+  /api/runs/{id}:
+    get:
+      operationId: runGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - run-controller
+  /api/settings:
+    get:
+      operationId: settingsGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - settings-controller
+    put:
+      operationId: settingsPut
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - settings-controller
+  /api/sources:
+    get:
+      operationId: sourceList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SourceBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - source-controller
+  /api/sources/{id}:
+    put:
+      operationId: sourcePut
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SourceUpdate"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - source-controller
+  /api/sources/{id}/reset-limits:
+    post:
+      operationId: sourceResetLimits
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - source-controller
+  /api/stats:
+    get:
+      operationId: pipelineStats
+      parameters:
+      - in: query
+        name: from
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: to
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - pipeline-controller
+  /api/title-rules/audit:
+    get:
+      operationId: titleRulesAudit
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TitleAuditResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - title-rules-controller
+  /api/title-rules/preview:
+    post:
+      operationId: titleRulesPreview
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TitleRulesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TitleRulesChangeResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - title-rules-controller
+  /api/vacancies:
+    get:
+      operationId: vacancySearch
+      parameters:
+      - in: query
+        name: status
+        required: false
+        schema:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/VacancyStatus"
+      - in: query
+        name: group
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: source
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: criterion
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: launchId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: q
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseVacancySummaryResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/closed:
+    get:
+      operationId: vacancyClosedInPreparation
+      parameters:
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponseVacancySummaryResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}:
+    get:
+      operationId: vacancyGet
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}/compare/{otherId}:
+    get:
+      operationId: duplicateCompare
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: otherId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComparisonResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - duplicate-controller
+  /api/vacancies/{id}/decisions:
+    post:
+      operationId: vacancyAddNote
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VacancyNoteRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: Created
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}/duplicate:
+    delete:
+      operationId: vacancyNotDuplicate
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}/merge:
+    post:
+      operationId: vacancyMerge
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VacancyMergeRequest"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}/related:
+    get:
+      operationId: duplicateRelated
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RelatedResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - duplicate-controller
+  /api/vacancies/{id}/split:
+    post:
+      operationId: vacancySplit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}/status:
+    patch:
+      operationId: vacancySetStatus
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VacancyStatusRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+  /api/vacancies/{id}/watch:
+    delete:
+      operationId: vacancyUnwatch
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+    put:
+      operationId: vacancyWatch
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VacancyDetailResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - vacancy-controller
+components:
+  schemas:
+    Actor:
+      type: string
+      enum:
+      - system
+      - agent
+      - user
+    AliasStateAliasKind:
+      type: string
+      enum:
+      - pending
+      - resolved
+      - remote
+      - unsure
+      - ambiguous
+    ApplicationMetricsResponse:
+      type: object
+      properties:
+        sentThisMonth:
+          type: integer
+          format: int32
+        statuses:
+          type: object
+          properties:
+            applied:
+              type: integer
+              format: int64
+            interview:
+              type: integer
+              format: int64
+            no_response:
+              type: integer
+              format: int64
+            offer:
+              type: integer
+              format: int64
+            rejected:
+              type: integer
+              format: int64
+            withdrawn:
+              type: integer
+              format: int64
+          required:
+          - applied
+          - interview
+          - no_response
+          - offer
+          - rejected
+          - withdrawn
+      required:
+      - sentThisMonth
+      - statuses
+    ApplicationPageResponse:
+      type: object
+      properties:
+        counts:
+          type: object
+          properties:
+            all:
+              type: integer
+              format: int64
+            closed:
+              type: integer
+              format: int64
+            follow_up:
+              type: integer
+              format: int64
+            open:
+              type: integer
+              format: int64
+          required:
+          - all
+          - closed
+          - follow_up
+          - open
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationResponse"
+        metrics:
+          $ref: "#/components/schemas/ApplicationMetricsResponse"
+        page:
+          type: integer
+          format: int32
+        q:
+          type:
+          - string
+          - "null"
+        segment:
+          $ref: "#/components/schemas/ApplicationSegment"
+        selected:
+          type:
+          - string
+          - "null"
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - counts
+      - items
+      - metrics
+      - page
+      - q
+      - segment
+      - selected
+      - size
+      - total
+    ApplicationPatchRequest:
+      type: object
+      properties:
+        appliedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        channel:
+          type:
+          - string
+          - "null"
+        event:
+          oneOf:
+          - $ref: "#/components/schemas/EventRequest"
+          - type: "null"
+        files:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/FileRequest"
+        notePath:
+          type:
+          - string
+          - "null"
+        salary:
+          type:
+          - string
+          - "null"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+    ApplicationReminder:
+      type: string
+      enum:
+      - follow_up
+      - no_answer
+    ApplicationRequest:
+      type: object
+      properties:
+        appliedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        channel:
+          type:
+          - string
+          - "null"
+        company:
+          type:
+          - string
+          - "null"
+        files:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/FileRequest"
+        link:
+          type:
+          - string
+          - "null"
+        notePath:
+          type:
+          - string
+          - "null"
+        role:
+          type:
+          - string
+          - "null"
+        salary:
+          type:
+          - string
+          - "null"
+    ApplicationResponse:
+      type: object
+      properties:
+        appliedAt:
+          type: string
+          format: date
+        channel:
+          type:
+          - string
+          - "null"
+        company:
+          type: string
+        companyId:
+          type:
+          - string
+          - "null"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventBody"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileBody"
+        id:
+          type: string
+        link:
+          type:
+          - string
+          - "null"
+        nextStatuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationStatus"
+        notePath:
+          type:
+          - string
+          - "null"
+        quietDays:
+          type:
+          - integer
+          - "null"
+          format: int32
+        reminder:
+          oneOf:
+          - $ref: "#/components/schemas/ApplicationReminder"
+          - type: "null"
+        role:
+          type: string
+        salary:
+          type:
+          - string
+          - "null"
+        status:
+          $ref: "#/components/schemas/ApplicationStatus"
+        vacancyId:
+          type:
+          - string
+          - "null"
+        version:
+          type: integer
+          format: int64
+      required:
+      - appliedAt
+      - channel
+      - company
+      - companyId
+      - events
+      - files
+      - id
+      - link
+      - nextStatuses
+      - notePath
+      - quietDays
+      - reminder
+      - role
+      - salary
+      - status
+      - vacancyId
+      - version
+    ApplicationSegment:
+      type: string
+      enum:
+      - open
+      - follow_up
+      - closed
+      - all
+    ApplicationStatus:
+      type: string
+      enum:
+      - applied
+      - interview
+      - offer
+      - rejected
+      - withdrawn
+      - no_response
+    AppliedStageBody:
+      type: object
+      properties:
+        key:
+          type: string
+        problem:
+          type: boolean
+        running:
+          type: boolean
+        thisMonth:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+        waitingForAgent:
+          type:
+          - integer
+          - "null"
+          format: int32
+        waitingForUser:
+          type: integer
+          format: int32
+      required:
+      - key
+      - problem
+      - running
+      - thisMonth
+      - total
+      - waitingForAgent
+      - waitingForUser
+    ArchiveScope:
+      type: string
+      enum:
+      - config
+      - full
+    AttentionBody:
+      type: object
+      properties:
+        at:
+          type:
+          - string
+          - "null"
+          format: date-time
+        blockedInARow:
+          type:
+          - integer
+          - "null"
+          format: int32
+        company:
+          type:
+          - string
+          - "null"
+        coolingUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
+        duplicatePlaces:
+          type:
+          - integer
+          - "null"
+          format: int32
+        error:
+          type:
+          - string
+          - "null"
+        kind:
+          type: string
+          enum:
+          - source_blocked
+          - source_empty
+          - budget_spent
+          - run_failed
+          - closed_in_preparation
+          - agent_queue
+          - duplicates_waiting
+          - proposals_waiting
+          - places_waiting
+        name:
+          type:
+          - string
+          - "null"
+        role:
+          type:
+          - string
+          - "null"
+        runId:
+          type:
+          - string
+          - "null"
+        source:
+          type:
+          - string
+          - "null"
+        stage:
+          oneOf:
+          - $ref: "#/components/schemas/RunStage"
+          - type: "null"
+        unrecognisedPlaces:
+          type:
+          - integer
+          - "null"
+          format: int32
+        vacancyId:
+          type:
+          - string
+          - "null"
+        waiting:
+          type:
+          - integer
+          - "null"
+          format: int32
+      required:
+      - at
+      - blockedInARow
+      - company
+      - coolingUntil
+      - duplicatePlaces
+      - error
+      - kind
+      - name
+      - role
+      - runId
+      - source
+      - stage
+      - unrecognisedPlaces
+      - vacancyId
+      - waiting
+    AttrsBody:
+      type: object
+      properties:
+        employmentType:
+          type:
+          - string
+          - "null"
+        language:
+          type:
+          - string
+          - "null"
+        salaryFrom:
+          type:
+          - integer
+          - "null"
+          format: int32
+        salaryTo:
+          type:
+          - integer
+          - "null"
+          format: int32
+        workplace:
+          type:
+          - string
+          - "null"
+      required:
+      - employmentType
+      - language
+      - salaryFrom
+      - salaryTo
+      - workplace
+    Band:
+      type: string
+      enum:
+      - green
+      - yellow
+      - red
+    BandBody:
+      type: object
+      properties:
+        from:
+          type: integer
+          format: int32
+        key:
+          $ref: "#/components/schemas/Band"
+        label:
+          type: string
+        to:
+          type: integer
+          format: int32
+      required:
+      - from
+      - key
+      - label
+      - to
+    CandidateStandingStatus:
+      type: string
+      enum:
+      - open
+      - closed
+      - rejected
+    ChangeBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          $ref: "#/components/schemas/Actor"
+        from:
+          oneOf:
+          - $ref: "#/components/schemas/VacancyStatus"
+          - type: "null"
+        rules:
+          type: array
+          items:
+            type: string
+        to:
+          $ref: "#/components/schemas/VacancyStatus"
+      required:
+      - at
+      - by
+      - from
+      - rules
+      - to
+    ChangeOp:
+      type: string
+      enum:
+      - add
+      - remove
+      - update
+    ChunkBody:
+      type: object
+      properties:
+        end:
+          type: integer
+          format: int32
+        kind:
+          $ref: "#/components/schemas/TextChunkKind"
+        start:
+          type: integer
+          format: int32
+      required:
+      - end
+      - kind
+      - start
+    CollectRequest:
+      type: object
+      properties:
+        dryRun:
+          type:
+          - boolean
+          - "null"
+        source:
+          type:
+          - string
+          - "null"
+    CollectResponse:
+      type: object
+      properties:
+        runIds:
+          type: array
+          items:
+            type: string
+      required:
+      - runIds
+    CollectStageBody:
+      type: object
+      properties:
+        companyBlocked:
+          type: integer
+          format: int32
+        key:
+          type: string
+        lastRunAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        merged:
+          type: integer
+          format: int32
+        problem:
+          type: boolean
+        running:
+          type: boolean
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectingSourceBody"
+        titleRejected:
+          type: integer
+          format: int32
+        waitingForAgent:
+          type:
+          - integer
+          - "null"
+          format: int32
+        waitingForText:
+          type: integer
+          format: int32
+        waitingForUser:
+          type: integer
+          format: int32
+      required:
+      - companyBlocked
+      - key
+      - lastRunAt
+      - merged
+      - problem
+      - running
+      - sources
+      - titleRejected
+      - waitingForAgent
+      - waitingForText
+      - waitingForUser
+    CollectingSourceBody:
+      type: object
+      properties:
+        badge:
+          oneOf:
+          - $ref: "#/components/schemas/SourceBadgeBody"
+          - type: "null"
+        source:
+          type: string
+      required:
+      - badge
+      - source
+    CollectionCountResponse:
+      type: object
+      properties:
+        archive:
+          type: integer
+          format: int64
+        collection:
+          type: string
+        stored:
+          type: integer
+          format: int64
+      required:
+      - archive
+      - collection
+      - stored
+    CompanyBlockBody:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+      - reason
+    CompanyBlockRequest:
+      type: object
+      properties:
+        reason:
+          type:
+          - string
+          - "null"
+    CompanyBriefBody:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          format: date
+        stale:
+          type: boolean
+        text:
+          type: string
+      required:
+      - checkedAt
+      - stale
+      - text
+    CompanyInterviewStyle:
+      type: string
+      enum:
+      - unknown
+      - practical
+      - leetcode
+    CompanyMergeRequest:
+      type: object
+      properties:
+        companyId:
+          type:
+          - string
+          - "null"
+    CompanyRequest:
+      type: object
+      properties:
+        aliases:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        blocked:
+          oneOf:
+          - $ref: "#/components/schemas/CompanyBlockRequest"
+          - type: "null"
+        name:
+          type:
+          - string
+          - "null"
+        target:
+          oneOf:
+          - $ref: "#/components/schemas/CompanyTargetRequest"
+          - type: "null"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+        watch:
+          type:
+          - boolean
+          - "null"
+    CompanyResponse:
+      type: object
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+        blocked:
+          oneOf:
+          - $ref: "#/components/schemas/CompanyBlockBody"
+          - type: "null"
+        fullBrief:
+          oneOf:
+          - $ref: "#/components/schemas/CompanyBriefBody"
+          - type: "null"
+        id:
+          type: string
+        interviewStyle:
+          $ref: "#/components/schemas/CompanyInterviewStyle"
+        logo:
+          type: boolean
+        name:
+          type: string
+        rating:
+          oneOf:
+          - $ref: "#/components/schemas/EmployerRatingBody"
+          - type: "null"
+        reapplyAfter:
+          type:
+          - string
+          - "null"
+          format: date
+        redFlags:
+          type: array
+          items:
+            $ref: "#/components/schemas/RedFlagBody"
+        shortBrief:
+          oneOf:
+          - $ref: "#/components/schemas/CompanyBriefBody"
+          - type: "null"
+        target:
+          oneOf:
+          - $ref: "#/components/schemas/CompanyTargetBody"
+          - type: "null"
+        version:
+          type: integer
+          format: int64
+        watch:
+          type: boolean
+      required:
+      - aliases
+      - blocked
+      - fullBrief
+      - id
+      - interviewStyle
+      - logo
+      - name
+      - rating
+      - reapplyAfter
+      - redFlags
+      - shortBrief
+      - target
+      - version
+      - watch
+    CompanyTargetBody:
+      type: object
+      properties:
+        careersUrl:
+          type:
+          - string
+          - "null"
+        city:
+          type:
+          - string
+          - "null"
+      required:
+      - careersUrl
+      - city
+    CompanyTargetRequest:
+      type: object
+      properties:
+        careersUrl:
+          type:
+          - string
+          - "null"
+        city:
+          type:
+          - string
+          - "null"
+    ComparedSideBody:
+      type: object
+      properties:
+        chunks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChunkBody"
+        text:
+          type:
+          - string
+          - "null"
+        vacancy:
+          $ref: "#/components/schemas/DuplicateVacancyBody"
+      required:
+      - chunks
+      - text
+      - vacancy
+    ComparisonResponse:
+      type: object
+      properties:
+        containment:
+          type: number
+          format: double
+        jaccard:
+          type: number
+          format: double
+        lengthRatio:
+          type: number
+          format: double
+        other:
+          $ref: "#/components/schemas/ComparedSideBody"
+        vacancy:
+          $ref: "#/components/schemas/ComparedSideBody"
+        words:
+          type: array
+          items:
+            type: integer
+            format: int32
+      required:
+      - containment
+      - jaccard
+      - lengthRatio
+      - other
+      - vacancy
+      - words
+    CriteriaRequest:
+      type: object
+      properties:
+        hardRules:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/HardRuleRequest"
+        minus:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/CriteriaRuleRequest"
+        notes:
+          type:
+          - string
+          - "null"
+        plus:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/CriteriaRuleRequest"
+    CriteriaResponse:
+      type: object
+      properties:
+        bands:
+          type: array
+          items:
+            $ref: "#/components/schemas/BandBody"
+        createdAt:
+          type: string
+          format: date-time
+        hardRules:
+          type: array
+          items:
+            $ref: "#/components/schemas/HardRuleBody"
+        highest:
+          type: integer
+          format: int32
+        lowest:
+          type: integer
+          format: int32
+        minus:
+          type: array
+          items:
+            $ref: "#/components/schemas/CriteriaRuleBody"
+        notes:
+          type: string
+        plus:
+          type: array
+          items:
+            $ref: "#/components/schemas/CriteriaRuleBody"
+        version:
+          type: integer
+          format: int32
+      required:
+      - bands
+      - createdAt
+      - hardRules
+      - highest
+      - lowest
+      - minus
+      - notes
+      - plus
+      - version
+    CriteriaRuleBody:
+      type: object
+      properties:
+        label:
+          type:
+          - string
+          - "null"
+        "n":
+          type: integer
+          format: int32
+        text:
+          type: string
+        weight:
+          type: integer
+          format: int32
+      required:
+      - label
+      - "n"
+      - text
+      - weight
+    CriteriaRuleRequest:
+      type: object
+      properties:
+        label:
+          type:
+          - string
+          - "null"
+        "n":
+          type:
+          - integer
+          - "null"
+          format: int32
+        text:
+          type:
+          - string
+          - "null"
+        weight:
+          type:
+          - integer
+          - "null"
+          format: int32
+    CriteriaSavedResponse:
+      type: object
+      properties:
+        reevaluated:
+          type: integer
+          format: int32
+        rescored:
+          type: integer
+          format: int32
+        version:
+          $ref: "#/components/schemas/CriteriaResponse"
+      required:
+      - reevaluated
+      - rescored
+      - version
+    CvCheckBody:
+      type: object
+      properties:
+        checkedAt:
+          type: string
+          format: date-time
+        extractability:
+          oneOf:
+          - $ref: "#/components/schemas/CvCheckExtractability"
+          - type: "null"
+        file:
+          type: string
+        gaps:
+          type: array
+          items:
+            type: string
+        method:
+          type: string
+          enum:
+          - resume_matcher
+          - keywords
+        parseIssues:
+          type: array
+          items:
+            type: string
+      required:
+      - checkedAt
+      - extractability
+      - file
+      - gaps
+      - method
+      - parseIssues
+    CvCheckExtractability:
+      type: string
+      enum:
+      - full
+      - partial
+      - none
+    DecisionBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          $ref: "#/components/schemas/Actor"
+        otherId:
+          type: string
+        pairKey:
+          type: string
+        rule:
+          type: string
+          enum:
+          - strong_reference
+          - strong_text
+          - similar_text
+          - similar_title
+          - parallel_place
+          - parallel_veto
+          - none_below
+          - none_short_text
+          - none_place
+          - user
+        runId:
+          type:
+          - string
+          - "null"
+        signals:
+          oneOf:
+          - $ref: "#/components/schemas/SignalsBody"
+          - type: "null"
+        threshold:
+          type:
+          - number
+          - "null"
+          format: double
+        vacancyId:
+          type: string
+        verdict:
+          $ref: "#/components/schemas/JournalVerdict"
+      required:
+      - at
+      - by
+      - otherId
+      - pairKey
+      - rule
+      - runId
+      - signals
+      - threshold
+      - vacancyId
+      - verdict
+    DecisionChannel:
+      type: string
+      enum:
+      - chat
+      - ui
+    DecisionRequest:
+      type: object
+      properties:
+        decision:
+          type:
+          - string
+          - "null"
+          enum:
+          - accepted
+          - rejected
+        reason:
+          type:
+          - string
+          - "null"
+    DuplicateBody:
+      type: object
+      properties:
+        city:
+          type:
+          - string
+          - "null"
+        company:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancyPlaceBody"
+        postedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        remoteSpelling:
+          type:
+          - string
+          - "null"
+        role:
+          type: string
+        similarity:
+          type: number
+          format: double
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySourceBody"
+        status:
+          $ref: "#/components/schemas/VacancyStatus"
+      required:
+      - city
+      - company
+      - id
+      - places
+      - postedAt
+      - remoteSpelling
+      - role
+      - similarity
+      - sources
+      - status
+    DuplicateLinkBody:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/DuplicateLinkKind"
+        similarity:
+          type: number
+          format: double
+        vacancyId:
+          type: string
+      required:
+      - kind
+      - similarity
+      - vacancyId
+    DuplicateLinkKind:
+      type: string
+      enum:
+      - doubtful
+      - parallel
+      - reposted
+    DuplicatePairBody:
+      type: object
+      properties:
+        checked:
+          oneOf:
+          - $ref: "#/components/schemas/DecisionBody"
+          - type: "null"
+        decision:
+          $ref: "#/components/schemas/DecisionBody"
+        other:
+          oneOf:
+          - $ref: "#/components/schemas/DuplicateVacancyBody"
+          - type: "null"
+        vacancy:
+          oneOf:
+          - $ref: "#/components/schemas/DuplicateVacancyBody"
+          - type: "null"
+      required:
+      - checked
+      - decision
+      - other
+      - vacancy
+    DuplicateVacancyBody:
+      type: object
+      properties:
+        city:
+          type:
+          - string
+          - "null"
+        company:
+          type:
+          - string
+          - "null"
+        companyId:
+          type:
+          - string
+          - "null"
+        discoveredAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancyPlaceBody"
+        postedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        remoteSpelling:
+          type:
+          - string
+          - "null"
+        role:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySourceBody"
+        status:
+          $ref: "#/components/schemas/VacancyStatus"
+      required:
+      - city
+      - company
+      - companyId
+      - discoveredAt
+      - id
+      - places
+      - postedAt
+      - remoteSpelling
+      - role
+      - sources
+      - status
+    EmployerRatingBody:
+      type: object
+      properties:
+        reviews:
+          type:
+          - integer
+          - "null"
+          format: int32
+        source:
+          type: string
+        value:
+          type: number
+          format: double
+      required:
+      - reviews
+      - source
+      - value
+    EvaluateStageBody:
+      type: object
+      properties:
+        filtered:
+          type: integer
+          format: int32
+        filteredByCriterion:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+        key:
+          type: string
+        lastSubmittedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        leased:
+          type: integer
+          format: int32
+        problem:
+          type: boolean
+        rated:
+          type: integer
+          format: int32
+        ratedByGroup:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+        running:
+          type: boolean
+        waitingForAgent:
+          type:
+          - integer
+          - "null"
+          format: int32
+        waitingForFilter:
+          type: integer
+          format: int32
+        waitingForRating:
+          type: integer
+          format: int32
+        waitingForUser:
+          type: integer
+          format: int32
+      required:
+      - filtered
+      - filteredByCriterion
+      - key
+      - lastSubmittedAt
+      - leased
+      - problem
+      - rated
+      - ratedByGroup
+      - running
+      - waitingForAgent
+      - waitingForFilter
+      - waitingForRating
+      - waitingForUser
+    EventBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date
+        note:
+          type:
+          - string
+          - "null"
+        status:
+          oneOf:
+          - $ref: "#/components/schemas/ApplicationStatus"
+          - type: "null"
+      required:
+      - at
+      - note
+      - status
+    EventRequest:
+      type: object
+      properties:
+        at:
+          type:
+          - string
+          - "null"
+          format: date
+        note:
+          type:
+          - string
+          - "null"
+        status:
+          type:
+          - string
+          - "null"
+          enum:
+          - interview
+          - offer
+          - rejected
+          - withdrawn
+          - no_response
+    ExampleBody:
+      type: object
+      properties:
+        company:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+        role:
+          type: string
+      required:
+      - company
+      - id
+      - role
+    FailWordUseResponse:
+      type: object
+      properties:
+        rejected:
+          type: integer
+          format: int32
+        sole:
+          type: integer
+          format: int32
+        word:
+          type: string
+      required:
+      - rejected
+      - sole
+      - word
+    FileBody:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/FileRefKind"
+        path:
+          type: string
+      required:
+      - kind
+      - path
+    FileRefKind:
+      type: string
+      enum:
+      - cv
+      - letter
+      - other
+    FileRequest:
+      type: object
+      properties:
+        kind:
+          oneOf:
+          - $ref: "#/components/schemas/FileRefKind"
+          - type: "null"
+        path:
+          type:
+          - string
+          - "null"
+    FilterBody:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleBody"
+        step:
+          type: string
+          enum:
+          - filter
+          - rating
+        unconfirmed:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleBody"
+        verdict:
+          $ref: "#/components/schemas/FilterResultVerdict"
+      required:
+      - rules
+      - step
+      - unconfirmed
+      - verdict
+    FilterResultVerdict:
+      type: string
+      enum:
+      - pass
+      - reject
+    FoundBody:
+      type: object
+      properties:
+        adds:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewPlaceBody"
+        code:
+          type:
+          - string
+          - "null"
+        country:
+          type: string
+        countryName:
+          type: string
+        kind:
+          type: string
+          enum:
+          - country
+          - region
+          - city
+          - district
+          - city_and_region
+        matched:
+          type:
+          - string
+          - "null"
+        name:
+          type: string
+        newCountry:
+          type: boolean
+        path:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepBody"
+        region:
+          type:
+          - string
+          - "null"
+      required:
+      - adds
+      - code
+      - country
+      - countryName
+      - kind
+      - matched
+      - name
+      - newCountry
+      - path
+      - region
+    HardRuleBody:
+      type: object
+      properties:
+        fail:
+          type:
+          - string
+          - "null"
+        key:
+          type: string
+        label:
+          type: string
+        pass:
+          type:
+          - string
+          - "null"
+        unclear:
+          type:
+          - string
+          - "null"
+      required:
+      - fail
+      - key
+      - label
+      - pass
+      - unclear
+    HardRuleRequest:
+      type: object
+      properties:
+        fail:
+          type:
+          - string
+          - "null"
+        key:
+          type:
+          - string
+          - "null"
+        label:
+          type:
+          - string
+          - "null"
+        pass:
+          type:
+          - string
+          - "null"
+        unclear:
+          type:
+          - string
+          - "null"
+    HeldByBody:
+      type: object
+      properties:
+        places:
+          type: boolean
+        sources:
+          type: array
+          items:
+            type: string
+        spellings:
+          type: boolean
+        vacancies:
+          type: boolean
+      required:
+      - places
+      - sources
+      - spellings
+      - vacancies
+    ImportPreviewResponse:
+      type: object
+      properties:
+        collections:
+          type: array
+          items:
+            $ref: "#/components/schemas/CollectionCountResponse"
+        exportedAt:
+          type:
+          - string
+          - "null"
+        reevaluation:
+          type: integer
+          format: int32
+        schemaVersion:
+          type: integer
+          format: int32
+        scope:
+          $ref: "#/components/schemas/ArchiveScope"
+      required:
+      - collections
+      - exportedAt
+      - reevaluation
+      - schemaVersion
+      - scope
+    ImportResponse:
+      type: object
+      properties:
+        schemaVersion:
+          type: integer
+          format: int32
+        scope:
+          $ref: "#/components/schemas/ArchiveScope"
+        written:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+      required:
+      - schemaVersion
+      - scope
+      - written
+    JournalVerdict:
+      type: string
+      enum:
+      - merged
+      - merged_hidden
+      - parallel
+      - reposted
+      - doubtful
+      - none
+      - not_duplicate
+      - split
+    KnownBody:
+      type: object
+      properties:
+        id:
+          type: string
+        matched:
+          type:
+          - string
+          - "null"
+      required:
+      - id
+      - matched
+    LaunchResponse:
+      type: object
+      properties:
+        dryRun:
+          type: boolean
+        finishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        launchId:
+          type: string
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunResponse"
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/RunStatus"
+        trigger:
+          $ref: "#/components/schemas/RunTrigger"
+      required:
+      - dryRun
+      - finishedAt
+      - launchId
+      - runs
+      - startedAt
+      - status
+      - trigger
+    LeaseBody:
+      type: object
+      properties:
+        batchId:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        step:
+          type: string
+          enum:
+          - filter
+          - rating
+      required:
+      - batchId
+      - expiresAt
+      - step
+    LogoRecheckResponse:
+      type: object
+      properties:
+        companies:
+          type: array
+          items:
+            type: string
+        listedAgain:
+          type: integer
+          format: int32
+      required:
+      - companies
+      - listedAgain
+    MarkBody:
+      type: object
+      properties:
+        key:
+          type: string
+        text:
+          type:
+          - string
+          - "null"
+      required:
+      - key
+      - text
+    MinusQuoteBody:
+      type: object
+      properties:
+        "n":
+          type: integer
+          format: int32
+        quote:
+          type: string
+      required:
+      - "n"
+      - quote
+    NearPassResponse:
+      type: object
+      properties:
+        failWords:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        passWords:
+          type: array
+          items:
+            type: string
+        title:
+          type: string
+      required:
+      - failWords
+      - id
+      - passWords
+      - title
+    NewPlaceBody:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        kind:
+          $ref: "#/components/schemas/PlaceKind"
+        name:
+          type: string
+      required:
+      - code
+      - kind
+      - name
+    NoteBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        text:
+          type: string
+      required:
+      - at
+      - text
+    PageResponseDuplicatePairBody:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicatePairBody"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    PageResponseObject:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            oneOf:
+            - $ref: "#/components/schemas/LaunchResponse"
+            - $ref: "#/components/schemas/RunResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    PageResponseVacancySummaryResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySummaryResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
+    PassWordUseResponse:
+      type: object
+      properties:
+        outcomes:
+          $ref: "#/components/schemas/TitleOutcomesResponse"
+        passed:
+          type: integer
+          format: int32
+        unique:
+          type: integer
+          format: int32
+        word:
+          type: string
+      required:
+      - outcomes
+      - passed
+      - unique
+      - word
+    PipelineResponse:
+      type: object
+      properties:
+        applied:
+          $ref: "#/components/schemas/AppliedStageBody"
+        attention:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttentionBody"
+        collect:
+          $ref: "#/components/schemas/CollectStageBody"
+        evaluate:
+          $ref: "#/components/schemas/EvaluateStageBody"
+        openVacancies:
+          type: integer
+          format: int32
+        prepare:
+          $ref: "#/components/schemas/PrepareStageBody"
+        review:
+          $ref: "#/components/schemas/ReviewStageBody"
+      required:
+      - applied
+      - attention
+      - collect
+      - evaluate
+      - openVacancies
+      - prepare
+      - review
+    PlaceCreateRequest:
+      type: object
+      properties:
+        path:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/StepRequest"
+    PlaceEntryResponse:
+      type: object
+      properties:
+        heldBy:
+          $ref: "#/components/schemas/HeldByBody"
+        place:
+          $ref: "#/components/schemas/PlaceResponse"
+        spellings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpellingBody"
+        towns:
+          oneOf:
+          - $ref: "#/components/schemas/TownsBody"
+          - type: "null"
+      required:
+      - heldBy
+      - place
+      - spellings
+      - towns
+    PlaceKind:
+      type: string
+      enum:
+      - country
+      - region
+      - city
+      - district
+    PlaceMergeRequest:
+      type: object
+      properties:
+        placeId:
+          type:
+          - string
+          - "null"
+    PlacePatchRequest:
+      type: object
+      properties:
+        distinct:
+          type:
+          - boolean
+          - "null"
+        name:
+          type:
+          - string
+          - "null"
+        parentId:
+          type:
+          - string
+          - "null"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+    PlaceRelation:
+      type: string
+      enum:
+      - same
+      - contains
+      - unknown
+      - same_region
+      - unresolved
+      - different
+    PlaceResponse:
+      type: object
+      properties:
+        by:
+          $ref: "#/components/schemas/Actor"
+        code:
+          type:
+          - string
+          - "null"
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+        kind:
+          $ref: "#/components/schemas/PlaceKind"
+        name:
+          type: string
+        parentId:
+          type:
+          - string
+          - "null"
+        possibleDuplicateOf:
+          type:
+          - string
+          - "null"
+        version:
+          type: integer
+          format: int64
+      required:
+      - by
+      - code
+      - createdAt
+      - id
+      - kind
+      - name
+      - parentId
+      - possibleDuplicateOf
+      - version
+    PlaceSearchResponse:
+      type: object
+      properties:
+        found:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoundBody"
+        known:
+          type: array
+          items:
+            $ref: "#/components/schemas/KnownBody"
+        more:
+          type: integer
+          format: int32
+      required:
+      - found
+      - known
+      - more
+    PlacesResponse:
+      type: object
+      properties:
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaceEntryResponse"
+      required:
+      - places
+    PreparationBody:
+      type: object
+      properties:
+        cvCheck:
+          oneOf:
+          - $ref: "#/components/schemas/CvCheckBody"
+          - type: "null"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileBody"
+        notePath:
+          type:
+          - string
+          - "null"
+        startedAt:
+          type: string
+          format: date-time
+      required:
+      - cvCheck
+      - files
+      - notePath
+      - startedAt
+    PrepareStageBody:
+      type: object
+      properties:
+        closed:
+          type: integer
+          format: int32
+        inWork:
+          type: integer
+          format: int32
+        key:
+          type: string
+        notStarted:
+          type: integer
+          format: int32
+        problem:
+          type: boolean
+        ready:
+          type: integer
+          format: int32
+        running:
+          type: boolean
+        waitingForAgent:
+          type:
+          - integer
+          - "null"
+          format: int32
+        waitingForUser:
+          type: integer
+          format: int32
+      required:
+      - closed
+      - inWork
+      - key
+      - notStarted
+      - problem
+      - ready
+      - running
+      - waitingForAgent
+      - waitingForUser
+    ProblemDetail:
+      type: object
+      additionalProperties: true
+      properties:
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        runIds:
+          type: array
+          items:
+            type: string
+        status:
+          type: integer
+          format: int32
+        title:
+          type: string
+        type:
+          type: string
+          format: uri
+      required:
+      - status
+    ProposalChangeBody:
+      type: object
+      properties:
+        after: {}
+        before: {}
+        key:
+          type:
+          - string
+          - "null"
+        op:
+          $ref: "#/components/schemas/ChangeOp"
+        target:
+          $ref: "#/components/schemas/RuleTarget"
+      required:
+      - after
+      - before
+      - key
+      - op
+      - target
+    ProposalSource:
+      type: string
+      enum:
+      - reject_reasons
+      - other_marks
+      - title_audit
+    ProposalStatus:
+      type: string
+      enum:
+      - pending
+      - accepted
+      - rejected
+      - outdated
+    RatingBody:
+      type: object
+      properties:
+        group:
+          type: string
+        minus:
+          type: array
+          items:
+            type: integer
+            format: int32
+        minusQuotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MinusQuoteBody"
+        plus:
+          type: array
+          items:
+            type: integer
+            format: int32
+        raw:
+          type:
+          - integer
+          - "null"
+          format: int32
+        score:
+          type:
+          - integer
+          - "null"
+          format: int32
+        summary:
+          type: string
+      required:
+      - group
+      - minus
+      - minusQuotes
+      - plus
+      - raw
+      - score
+      - summary
+    RecheckResponse:
+      type: object
+      properties:
+        alone:
+          type: integer
+          format: int32
+        checked:
+          type: integer
+          format: int32
+        errors:
+          type: array
+          items:
+            type: string
+        passId:
+          type: string
+        reviewed:
+          type: integer
+          format: int32
+        skipped:
+          type: integer
+          format: int32
+        verdicts:
+          type: object
+          properties:
+            doubtful:
+              type: integer
+              format: int32
+            merged:
+              type: integer
+              format: int32
+            merged_hidden:
+              type: integer
+              format: int32
+            none:
+              type: integer
+              format: int32
+            parallel:
+              type: integer
+              format: int32
+            reposted:
+              type: integer
+              format: int32
+          required:
+          - doubtful
+          - merged
+          - merged_hidden
+          - none
+          - parallel
+          - reposted
+      required:
+      - alone
+      - checked
+      - errors
+      - passId
+      - reviewed
+      - skipped
+      - verdicts
+    RedFlagBody:
+      type: object
+      properties:
+        date:
+          type: string
+        fact:
+          type: string
+        source:
+          type: string
+      required:
+      - date
+      - fact
+      - source
+    ReevaluationResponse:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+      required:
+      - count
+    ReferenceMatch:
+      type: string
+      enum:
+      - same
+      - differs
+      - none
+    RejectReasonBody:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        recent:
+          type: integer
+          format: int32
+      required:
+      - key
+      - label
+      - recent
+    RejectionBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        label:
+          type: string
+        prepared:
+          type: boolean
+        reason:
+          type: string
+      required:
+      - at
+      - label
+      - prepared
+      - reason
+    RelatedBody:
+      type: object
+      properties:
+        decision:
+          oneOf:
+          - $ref: "#/components/schemas/DecisionBody"
+          - type: "null"
+        duplicateOf:
+          oneOf:
+          - $ref: "#/components/schemas/DuplicateLinkBody"
+          - type: "null"
+        mergedInto:
+          type:
+          - string
+          - "null"
+        vacancy:
+          $ref: "#/components/schemas/DuplicateVacancyBody"
+      required:
+      - decision
+      - duplicateOf
+      - mergedInto
+      - vacancy
+    RelatedResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/RelatedBody"
+      required:
+      - id
+      - members
+    ResolveRequest:
+      type: object
+      properties:
+        key:
+          type:
+          - string
+          - "null"
+        paths:
+          type:
+          - array
+          - "null"
+          items:
+            type: array
+            items:
+              $ref: "#/components/schemas/StepRequest"
+        remote:
+          type:
+          - boolean
+          - "null"
+    ReviewApplicationsBody:
+      type: object
+      properties:
+        thisMonth:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+      required:
+      - thisMonth
+      - total
+    ReviewFlagBody:
+      type: object
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+        system:
+          type: boolean
+        unclear:
+          type:
+          - string
+          - "null"
+      required:
+      - key
+      - label
+      - system
+      - unclear
+    ReviewListBody:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        key:
+          type: string
+        name:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewRowBody"
+        rule:
+          type: string
+      required:
+      - count
+      - key
+      - name
+      - rows
+      - rule
+    ReviewResponse:
+      type: object
+      properties:
+        applications:
+          $ref: "#/components/schemas/ReviewApplicationsBody"
+        criteriaVersion:
+          type:
+          - integer
+          - "null"
+          format: int32
+        dedupThreshold:
+          type: number
+          format: double
+        lastCollects:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunResponse"
+        lists:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewListBody"
+      required:
+      - applications
+      - criteriaVersion
+      - dedupThreshold
+      - lastCollects
+      - lists
+    ReviewRowBody:
+      type: object
+      properties:
+        attrs:
+          $ref: "#/components/schemas/AttrsBody"
+        breakdown:
+          type:
+          - string
+          - "null"
+        city:
+          type:
+          - string
+          - "null"
+        company:
+          type:
+          - string
+          - "null"
+        companyId:
+          type:
+          - string
+          - "null"
+        companyWatched:
+          type: boolean
+        duplicate:
+          oneOf:
+          - $ref: "#/components/schemas/DuplicateBody"
+          - type: "null"
+        flags:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewFlagBody"
+        group:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+        minus:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewRuleBody"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancyPlaceBody"
+        plus:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewRuleBody"
+        postedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        raw:
+          type:
+          - integer
+          - "null"
+          format: int32
+        redFlags:
+          type: array
+          items:
+            $ref: "#/components/schemas/RedFlagBody"
+        rejection:
+          oneOf:
+          - $ref: "#/components/schemas/RejectionBody"
+          - type: "null"
+        remoteSpelling:
+          type:
+          - string
+          - "null"
+        role:
+          type: string
+        score:
+          type:
+          - integer
+          - "null"
+          format: int32
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySourceBody"
+        summary:
+          type:
+          - string
+          - "null"
+        watched:
+          type: boolean
+      required:
+      - attrs
+      - breakdown
+      - city
+      - company
+      - companyId
+      - companyWatched
+      - duplicate
+      - flags
+      - group
+      - id
+      - minus
+      - places
+      - plus
+      - postedAt
+      - raw
+      - redFlags
+      - rejection
+      - remoteSpelling
+      - role
+      - score
+      - sources
+      - summary
+      - watched
+    ReviewRuleBody:
+      type: object
+      properties:
+        label:
+          type:
+          - string
+          - "null"
+        "n":
+          type: integer
+          format: int32
+        text:
+          type: string
+        weight:
+          type: integer
+          format: int32
+      required:
+      - label
+      - "n"
+      - text
+      - weight
+    ReviewStageBody:
+      type: object
+      properties:
+        byGroup:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int32
+        closed:
+          type: integer
+          format: int32
+        duplicates:
+          type: integer
+          format: int32
+        key:
+          type: string
+        problem:
+          type: boolean
+        rejected:
+          type: integer
+          format: int32
+        running:
+          type: boolean
+        waitingForAgent:
+          type:
+          - integer
+          - "null"
+          format: int32
+        waitingForUser:
+          type: integer
+          format: int32
+        watched:
+          type: integer
+          format: int32
+      required:
+      - byGroup
+      - closed
+      - duplicates
+      - key
+      - problem
+      - rejected
+      - running
+      - waitingForAgent
+      - waitingForUser
+      - watched
+    RuleBody:
+      type: object
+      properties:
+        criterion:
+          type: string
+        quote:
+          type:
+          - string
+          - "null"
+      required:
+      - criterion
+      - quote
+    RuleProposalResponse:
+      type: object
+      properties:
+        alreadyInPlace:
+          type: boolean
+        appliedTo:
+          type:
+          - integer
+          - "null"
+          format: int64
+        change:
+          $ref: "#/components/schemas/ProposalChangeBody"
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        decidedVia:
+          oneOf:
+          - $ref: "#/components/schemas/DecisionChannel"
+          - type: "null"
+        evidence:
+          type: string
+        evidenceCount:
+          type: integer
+          format: int32
+        id:
+          type: string
+        previous:
+          type:
+          - string
+          - "null"
+        reason:
+          type:
+          - string
+          - "null"
+        source:
+          $ref: "#/components/schemas/ProposalSource"
+        status:
+          $ref: "#/components/schemas/ProposalStatus"
+      required:
+      - alreadyInPlace
+      - appliedTo
+      - change
+      - createdAt
+      - decidedAt
+      - decidedVia
+      - evidence
+      - evidenceCount
+      - id
+      - previous
+      - reason
+      - source
+      - status
+    RuleTarget:
+      type: string
+      enum:
+      - hard_rule
+      - plus
+      - minus
+      - title_pass
+      - title_fail
+      - title_override
+    RunCountersBody:
+      type: object
+      properties:
+        closed:
+          type: integer
+          format: int32
+        fetched:
+          type: integer
+          format: int32
+        found:
+          type: integer
+          format: int32
+        new:
+          type: integer
+          format: int32
+        requests:
+          type: integer
+          format: int32
+        saved:
+          type: integer
+          format: int32
+        submitted:
+          type: integer
+          format: int32
+        taken:
+          type: integer
+          format: int32
+        titleRejected:
+          type: integer
+          format: int32
+      required:
+      - closed
+      - fetched
+      - found
+      - new
+      - requests
+      - saved
+      - submitted
+      - taken
+      - titleRejected
+    RunMark:
+      type: string
+      enum:
+      - limit
+      - page_cap
+      - blocked
+      - skipped
+      - budget
+      - empty
+    RunRefusalBody:
+      type: object
+      properties:
+        headers:
+          type: array
+          items:
+            type: string
+        request:
+          type: integer
+          format: int32
+        secondsFromStart:
+          type: integer
+          format: int64
+      required:
+      - headers
+      - request
+      - secondsFromStart
+    RunResponse:
+      type: object
+      properties:
+        counters:
+          $ref: "#/components/schemas/RunCountersBody"
+        dryRun:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
+        finishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        id:
+          type: string
+        launchId:
+          type:
+          - string
+          - "null"
+        marks:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunMark"
+        model:
+          type:
+          - string
+          - "null"
+        refusal:
+          oneOf:
+          - $ref: "#/components/schemas/RunRefusalBody"
+          - type: "null"
+        source:
+          type:
+          - string
+          - "null"
+        stage:
+          $ref: "#/components/schemas/RunStage"
+        startedAt:
+          type: string
+          format: date-time
+        status:
+          $ref: "#/components/schemas/RunStatus"
+        trigger:
+          oneOf:
+          - $ref: "#/components/schemas/RunTrigger"
+          - type: "null"
+      required:
+      - counters
+      - dryRun
+      - errors
+      - finishedAt
+      - id
+      - launchId
+      - marks
+      - model
+      - refusal
+      - source
+      - stage
+      - startedAt
+      - status
+      - trigger
+    RunStage:
+      type: string
+      enum:
+      - collect
+      - filter
+      - rating
+    RunStatus:
+      type: string
+      enum:
+      - running
+      - ok
+      - failed
+    RunTrigger:
+      type: string
+      enum:
+      - schedule
+      - manual
+      - startup
+      - agent
+    ScheduleBody:
+      type: object
+      properties:
+        cron:
+          type: string
+        enabled:
+          type: boolean
+        zone:
+          type: string
+      required:
+      - cron
+      - enabled
+      - zone
+    ScheduleRequest:
+      type: object
+      properties:
+        cron:
+          type:
+          - string
+          - "null"
+        enabled:
+          type:
+          - boolean
+          - "null"
+        zone:
+          type:
+          - string
+          - "null"
+    SettingsBody:
+      type: object
+      properties:
+        companySuffixes:
+          type: array
+          items:
+            type: string
+        dedupLevelWords:
+          type: array
+          items:
+            type: string
+        dedupReferenceLabels:
+          type: array
+          items:
+            type: string
+        dedupThreshold:
+          type: number
+          format: double
+        reevaluateDays:
+          type: integer
+          format: int32
+        schedule:
+          $ref: "#/components/schemas/ScheduleBody"
+        titleRules:
+          $ref: "#/components/schemas/TitleRulesBody"
+        version:
+          type: integer
+          format: int64
+      required:
+      - companySuffixes
+      - dedupLevelWords
+      - dedupReferenceLabels
+      - dedupThreshold
+      - reevaluateDays
+      - schedule
+      - titleRules
+      - version
+    SettingsRequest:
+      type: object
+      properties:
+        companySuffixes:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        dedupLevelWords:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        dedupReferenceLabels:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        dedupThreshold:
+          type:
+          - number
+          - "null"
+          format: double
+        reevaluateDays:
+          type:
+          - integer
+          - "null"
+          format: int32
+        schedule:
+          oneOf:
+          - $ref: "#/components/schemas/ScheduleRequest"
+          - type: "null"
+        titleRules:
+          oneOf:
+          - $ref: "#/components/schemas/TitleRulesRequest"
+          - type: "null"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+    SignalsBody:
+      type: object
+      properties:
+        containment:
+          type: number
+          format: double
+        jaccard:
+          type: number
+          format: double
+        lengthRatio:
+          type: number
+          format: double
+        levelConflict:
+          type: boolean
+        otherListed:
+          type: boolean
+        otherStatus:
+          $ref: "#/components/schemas/CandidateStandingStatus"
+        place:
+          $ref: "#/components/schemas/PlaceRelation"
+        reference:
+          $ref: "#/components/schemas/ReferenceMatch"
+        sameSite:
+          type: boolean
+        title:
+          $ref: "#/components/schemas/TitleMatch"
+        words:
+          type: array
+          items:
+            type: integer
+            format: int32
+      required:
+      - containment
+      - jaccard
+      - lengthRatio
+      - levelConflict
+      - otherListed
+      - otherStatus
+      - place
+      - reference
+      - sameSite
+      - title
+      - words
+    SourceBadgeBody:
+      type: object
+      properties:
+        color:
+          type: string
+        letter:
+          type: string
+        name:
+          type: string
+      required:
+      - color
+      - letter
+      - name
+    SourceBody:
+      type: object
+      properties:
+        adapter:
+          type: boolean
+        badge:
+          oneOf:
+          - $ref: "#/components/schemas/SourceBadgeBody"
+          - type: "null"
+        blockedInARow:
+          type:
+          - integer
+          - "null"
+          format: int32
+        enabled:
+          type: boolean
+        id:
+          type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        limits:
+          $ref: "#/components/schemas/SourceLimitsBody"
+        limitsResetAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceLocationBody"
+        nextRunAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        nextRunReason:
+          type:
+          - string
+          - "null"
+          enum:
+          - interval
+          - blocked
+        requestsToday:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int64
+      required:
+      - adapter
+      - badge
+      - blockedInARow
+      - enabled
+      - id
+      - keywords
+      - limits
+      - limitsResetAt
+      - locations
+      - nextRunAt
+      - nextRunReason
+      - requestsToday
+      - version
+    SourceLimitsBody:
+      type: object
+      properties:
+        minIntervalMinutes:
+          type: integer
+          format: int32
+        pagesPerQuery:
+          type: integer
+          format: int32
+        pauseMs:
+          type: integer
+          format: int64
+        requestsPerDay:
+          type: integer
+          format: int32
+        textsPerRun:
+          type: integer
+          format: int32
+      required:
+      - minIntervalMinutes
+      - pagesPerQuery
+      - pauseMs
+      - requestsPerDay
+      - textsPerRun
+    SourceLimitsUpdate:
+      type: object
+      properties:
+        minIntervalMinutes:
+          type:
+          - integer
+          - "null"
+          format: int32
+        pagesPerQuery:
+          type:
+          - integer
+          - "null"
+          format: int32
+        pauseMs:
+          type:
+          - integer
+          - "null"
+          format: int64
+        requestsPerDay:
+          type:
+          - integer
+          - "null"
+          format: int32
+        textsPerRun:
+          type:
+          - integer
+          - "null"
+          format: int32
+    SourceLocationBody:
+      type: object
+      properties:
+        placeId:
+          type:
+          - string
+          - "null"
+        query:
+          type: string
+      required:
+      - placeId
+      - query
+    SourceLocationUpdate:
+      type: object
+      properties:
+        placeId:
+          type:
+          - string
+          - "null"
+        query:
+          type:
+          - string
+          - "null"
+    SourceUpdate:
+      type: object
+      properties:
+        enabled:
+          type:
+          - boolean
+          - "null"
+        keywords:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        limits:
+          oneOf:
+          - $ref: "#/components/schemas/SourceLimitsUpdate"
+          - type: "null"
+        locations:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/SourceLocationUpdate"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+    SpellingBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          $ref: "#/components/schemas/Actor"
+        key:
+          type: string
+        placeIds:
+          type: array
+          items:
+            type: string
+        raw:
+          type: string
+        state:
+          $ref: "#/components/schemas/AliasStateAliasKind"
+      required:
+      - at
+      - by
+      - key
+      - placeIds
+      - raw
+      - state
+    SpellingCountResponse:
+      type: object
+      properties:
+        example:
+          oneOf:
+          - $ref: "#/components/schemas/ExampleBody"
+          - type: "null"
+        spelling:
+          $ref: "#/components/schemas/SpellingBody"
+        vacancies:
+          type: integer
+          format: int64
+      required:
+      - example
+      - spelling
+      - vacancies
+    StatsFunnelBody:
+      type: object
+      properties:
+        applied:
+          type: integer
+          format: int32
+        fetched:
+          type: integer
+          format: int32
+        found:
+          type: integer
+          format: int32
+        passedFilters:
+          type: integer
+          format: int32
+        passedTitle:
+          type: integer
+          format: int32
+        shortlisted:
+          type: integer
+          format: int32
+      required:
+      - applied
+      - fetched
+      - found
+      - passedFilters
+      - passedTitle
+      - shortlisted
+    StatsReasonBody:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        key:
+          type: string
+        label:
+          type: string
+      required:
+      - count
+      - key
+      - label
+    StatsResponse:
+      type: object
+      properties:
+        applied:
+          type: integer
+          format: int32
+        appliedTotal:
+          type: integer
+          format: int32
+        fetched:
+          type: integer
+          format: int32
+        filteredOut:
+          type: integer
+          format: int32
+        found:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date
+        funnel:
+          $ref: "#/components/schemas/StatsFunnelBody"
+        merged:
+          type: integer
+          format: int32
+        passedFilters:
+          type: integer
+          format: int32
+        rejectReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatsReasonBody"
+        rejected:
+          type: integer
+          format: int32
+        shortlisted:
+          type: integer
+          format: int32
+        to:
+          type: string
+          format: date
+      required:
+      - applied
+      - appliedTotal
+      - fetched
+      - filteredOut
+      - found
+      - from
+      - funnel
+      - merged
+      - passedFilters
+      - rejectReasons
+      - rejected
+      - shortlisted
+      - to
+    StepBody:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        id:
+          type:
+          - string
+          - "null"
+        kind:
+          oneOf:
+          - $ref: "#/components/schemas/PlaceKind"
+          - type: "null"
+        name:
+          type:
+          - string
+          - "null"
+      required:
+      - code
+      - id
+      - kind
+      - name
+    StepRequest:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        id:
+          type:
+          - string
+          - "null"
+        kind:
+          oneOf:
+          - $ref: "#/components/schemas/PlaceKind"
+          - type: "null"
+        name:
+          type:
+          - string
+          - "null"
+    TextChunkKind:
+      type: string
+      enum:
+      - common
+      - own
+      - skipped
+    TitleAuditResponse:
+      type: object
+      properties:
+        fail:
+          type: array
+          items:
+            $ref: "#/components/schemas/FailWordUseResponse"
+        nearPasses:
+          type: array
+          items:
+            $ref: "#/components/schemas/NearPassResponse"
+        pass:
+          type: array
+          items:
+            $ref: "#/components/schemas/PassWordUseResponse"
+        passing:
+          type: integer
+          format: int32
+        titles:
+          type: integer
+          format: int32
+      required:
+      - fail
+      - nearPasses
+      - pass
+      - passing
+      - titles
+    TitleMatch:
+      type: string
+      enum:
+      - same
+      - compatible
+      - different
+    TitleOutcomesResponse:
+      type: object
+      properties:
+        filtered:
+          type: integer
+          format: int32
+        green:
+          type: integer
+          format: int32
+        red:
+          type: integer
+          format: int32
+        unrated:
+          type: integer
+          format: int32
+        yellow:
+          type: integer
+          format: int32
+      required:
+      - filtered
+      - green
+      - red
+      - unrated
+      - yellow
+    TitleRulesBody:
+      type: object
+      properties:
+        fail:
+          type: array
+          items:
+            type: string
+        overrides:
+          type: array
+          items:
+            type: string
+        pass:
+          type: array
+          items:
+            type: string
+      required:
+      - fail
+      - overrides
+      - pass
+    TitleRulesChangeResponse:
+      type: object
+      properties:
+        rejects:
+          type: integer
+          format: int32
+        returns:
+          type: integer
+          format: int32
+      required:
+      - rejects
+      - returns
+    TitleRulesRequest:
+      type: object
+      properties:
+        fail:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        overrides:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        pass:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+    TownsBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        count:
+          type:
+          - integer
+          - "null"
+          format: int32
+        reason:
+          type:
+          - string
+          - "null"
+        state:
+          type: string
+          enum:
+          - ready
+          - loading
+          - failed
+      required:
+      - at
+      - count
+      - reason
+      - state
+    TranslationBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        sourceLanguage:
+          type: string
+        text:
+          type:
+          - string
+          - "null"
+      required:
+      - at
+      - sourceLanguage
+      - text
+    VacancyDetailResponse:
+      type: object
+      properties:
+        attrs:
+          $ref: "#/components/schemas/AttrsBody"
+        city:
+          type:
+          - string
+          - "null"
+        company:
+          type:
+          - string
+          - "null"
+        companyId:
+          type:
+          - string
+          - "null"
+        criteriaVersion:
+          type:
+          - integer
+          - "null"
+          format: int32
+        decisions:
+          type: array
+          items:
+            $ref: "#/components/schemas/NoteBody"
+        duplicateOf:
+          oneOf:
+          - $ref: "#/components/schemas/DuplicateLinkBody"
+          - type: "null"
+        evaluatedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        filter:
+          oneOf:
+          - $ref: "#/components/schemas/FilterBody"
+          - type: "null"
+        flags:
+          type: array
+          items:
+            type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChangeBody"
+        id:
+          type: string
+        launchId:
+          type:
+          - string
+          - "null"
+        lease:
+          oneOf:
+          - $ref: "#/components/schemas/LeaseBody"
+          - type: "null"
+        marks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarkBody"
+        mergedInto:
+          type:
+          - string
+          - "null"
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancyPlaceBody"
+        postedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        preparation:
+          oneOf:
+          - $ref: "#/components/schemas/PreparationBody"
+          - type: "null"
+        rating:
+          oneOf:
+          - $ref: "#/components/schemas/RatingBody"
+          - type: "null"
+        rejectLabel:
+          type:
+          - string
+          - "null"
+        rejectReason:
+          type:
+          - string
+          - "null"
+        remoteSpelling:
+          type:
+          - string
+          - "null"
+        role:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySourceBody"
+        status:
+          $ref: "#/components/schemas/VacancyStatus"
+        text:
+          type:
+          - string
+          - "null"
+        titleMatch:
+          type:
+          - string
+          - "null"
+        translation:
+          oneOf:
+          - $ref: "#/components/schemas/TranslationBody"
+          - type: "null"
+        watched:
+          type: boolean
+      required:
+      - attrs
+      - city
+      - company
+      - companyId
+      - criteriaVersion
+      - decisions
+      - duplicateOf
+      - evaluatedAt
+      - filter
+      - flags
+      - history
+      - id
+      - launchId
+      - lease
+      - marks
+      - mergedInto
+      - places
+      - postedAt
+      - preparation
+      - rating
+      - rejectLabel
+      - rejectReason
+      - remoteSpelling
+      - role
+      - sources
+      - status
+      - text
+      - titleMatch
+      - translation
+      - watched
+    VacancyMergeRequest:
+      type: object
+      properties:
+        into:
+          type:
+          - string
+          - "null"
+    VacancyNoteRequest:
+      type: object
+      properties:
+        text:
+          type:
+          - string
+          - "null"
+    VacancyPlaceBody:
+      type: object
+      properties:
+        code:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+        name:
+          type: string
+        path:
+          type: array
+          items:
+            type: string
+      required:
+      - code
+      - id
+      - name
+      - path
+    VacancySourceBody:
+      type: object
+      properties:
+        externalId:
+          type: string
+        lastSeenAt:
+          type: string
+          format: date-time
+        postedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        source:
+          type: string
+        url:
+          type: string
+      required:
+      - externalId
+      - lastSeenAt
+      - postedAt
+      - source
+      - url
+    VacancyStatus:
+      type: string
+      enum:
+      - discovered
+      - title_rejected
+      - fetched
+      - passed
+      - filtered
+      - new
+      - shortlisted
+      - rejected
+      - preparing
+      - prepared
+      - applied
+      - closed
+      - merged
+    VacancyStatusRequest:
+      type: object
+      properties:
+        reason:
+          type:
+          - string
+          - "null"
+        status:
+          type:
+          - string
+          - "null"
+          enum:
+          - shortlisted
+          - rejected
+          - applied
+          - new
+          - fetched
+    VacancySummaryResponse:
+      type: object
+      properties:
+        attrs:
+          $ref: "#/components/schemas/AttrsBody"
+        breakdown:
+          type:
+          - string
+          - "null"
+        city:
+          type:
+          - string
+          - "null"
+        closedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        company:
+          type:
+          - string
+          - "null"
+        companyId:
+          type:
+          - string
+          - "null"
+        group:
+          type:
+          - string
+          - "null"
+        id:
+          type: string
+        places:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancyPlaceBody"
+        postedAt:
+          type:
+          - string
+          - "null"
+          format: date
+        remoteSpelling:
+          type:
+          - string
+          - "null"
+        role:
+          type: string
+        rules:
+          type: array
+          items:
+            type: string
+        score:
+          type:
+          - integer
+          - "null"
+          format: int32
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySourceBody"
+        status:
+          $ref: "#/components/schemas/VacancyStatus"
+        titleMatch:
+          type:
+          - string
+          - "null"
+        watched:
+          type: boolean
+      required:
+      - attrs
+      - breakdown
+      - city
+      - closedAt
+      - company
+      - companyId
+      - group
+      - id
+      - places
+      - postedAt
+      - remoteSpelling
+      - role
+      - rules
+      - score
+      - sources
+      - status
+      - titleMatch
+      - watched

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.AgentQueue;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Attention;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.BudgetSpent;
@@ -11,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Prop
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.RunFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.SourceBlocked;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.SourceEmpty;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -23,11 +25,24 @@ import org.jspecify.annotations.Nullable;
  * {@code unrecognisedPlaces} and {@code duplicatePlaces}. Fields a kind does not have are {@code null}.
  */
 record AttentionBody(
+        @KeysOf(
+                values = {
+                    "source_blocked",
+                    "source_empty",
+                    "budget_spent",
+                    "run_failed",
+                    "closed_in_preparation",
+                    "agent_queue",
+                    "duplicates_waiting",
+                    "proposals_waiting",
+                    "places_waiting"
+                })
         String kind,
+
         @Nullable String source,
         @Nullable String name,
         @Nullable String runId,
-        @Nullable String stage,
+        @KeysOf(RunStage.class) @Nullable String stage,
         @Nullable String error,
         @Nullable String vacancyId,
         @Nullable String company,

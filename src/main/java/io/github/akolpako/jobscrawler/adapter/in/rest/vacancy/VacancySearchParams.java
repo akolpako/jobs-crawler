@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
@@ -22,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  * @param q         part of the role or the company, case ignored; {@code null} for no text condition
  */
 record VacancySearchParams(
-        @Nullable List<String> status,
+        @KeysOf(VacancyStatus.class) @Nullable List<String> status,
         @Nullable String group,
         @Nullable String companyId,
         @Nullable String source,

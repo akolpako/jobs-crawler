@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
@@ -50,7 +51,7 @@ class ApplicationController {
      */
     @GetMapping
     ApplicationPageResponse list(
-            @RequestParam(defaultValue = "all") String segment,
+            @KeysOf(ApplicationSegment.class) @RequestParam(defaultValue = "all") String segment,
             @RequestParam(required = false) @Nullable String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(required = false) @Nullable String around,

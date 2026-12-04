@@ -152,7 +152,8 @@ describe('attentionItems in Russian', () => {
     ]);
 
     expect(item.text).toBe(
-      'LinkedIn отклонил запросы в 21:05, 2 раза подряд. Пауза до 22 нояб., 09:10.',
+      `LinkedIn отклонил запросы в ${RU.time('2026-11-21T20:05:00Z')}, 2 раза подряд. ` +
+        `Пауза до ${RU.dayTime('2026-11-22T08:10:00Z')}.`,
     );
   });
 

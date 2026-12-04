@@ -421,7 +421,9 @@ export class PreparePane {
   protected readonly redFlags = computed(() =>
     recentRedFlags(this.company()?.redFlags ?? [], new Date()),
   );
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.company()));
+  protected readonly reviews = computed(() =>
+    reviewsText(this.t(), this.i18n.formats(), this.company()),
+  );
   protected readonly interview = computed(() => {
     const style = this.company()?.interviewStyle;
     return style && style !== 'unknown' ? style : null;

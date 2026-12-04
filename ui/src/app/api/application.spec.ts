@@ -25,7 +25,10 @@ describe('JobsApi.applications', () => {
 
   it.each<[ApplicationQuery, string]>([
     [{ segment: 'open', q: '', page: 0 }, '/api/applications?segment=open&page=0'],
-    [{ segment: 'all', q: '  brisago ', page: 2 }, '/api/applications?segment=all&q=brisago&page=2'],
+    [
+      { segment: 'all', q: '  brisago ', page: 2 },
+      '/api/applications?segment=all&q=brisago&page=2',
+    ],
     [
       { segment: 'follow_up', q: 'pay', around: 'a1' },
       '/api/applications?segment=follow_up&q=pay&around=a1',

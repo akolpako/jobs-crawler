@@ -1,16 +1,11 @@
 import { isSkipped, Launch, Run, runMarkHint, runMarkWord } from '../api/run';
 import type { Catalog } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
 import { KvPair } from '../shared/kv/kv';
 import { RunDay, RunRow } from '../shared/run-list/run-list';
 import { StatusKind } from '../shared/status-icon/status-icon';
 
-/** Who started a collection, as the Runs list says it. */
-const TRIGGERS: Readonly<Record<string, string>> = {
-  schedule: 'schedule',
-  manual: 'Collect now',
-  startup: 'catch-up after a day without a run',
-  agent: 'the agent',
-};
+type Words = Catalog['collect'];
 
 /** One start of the collector in the Runs list. */
 export type LaunchRow = RunRow;
@@ -31,13 +26,6 @@ export interface SourceRow {
   readonly requests: number;
 }
 
-const TIME = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-
 /** `jobsch` reads as the name its adapter gives, such as `jobs.ch`. */
 export type SourceNames = (source: string | null) => string;
 
@@ -53,75 +41,77 @@ export function launchStatus(launch: Launch): StatusKind {
   return trouble ? 'warn' : 'ok';
 }
 
-const STATUS_TEXT: Record<StatusKind, string> = {
-  run: 'Running',
-  idle: 'Skipped',
-  fail: 'Failed',
-  warn: 'Finished with a problem',
-  ok: 'Succeeded',
-};
+/** The catalog and formats a list of starts is written in. */
+export interface LaunchWords {
+  readonly w: Words;
+  readonly f: Formats;
+}
 
-export function launchRow(launch: Launch, names: SourceNames): LaunchRow {
+export function launchRow({ w, f }: LaunchWords, launch: Launch, names: SourceNames): LaunchRow {
   const status = launchStatus(launch);
-  const trigger = TRIGGERS[launch.trigger] ?? launch.trigger;
+  const trigger = w.triggers[launch.trigger] ?? launch.trigger;
   return {
     id: launch.launchId,
     status,
-    statusText: STATUS_TEXT[status],
-    title: `${TIME.format(new Date(launch.startedAt))}, ${trigger}${launch.dryRun ? ', dry run' : ''}`,
-    summary: summary(launch, status, names),
-    took: launch.finishedAt === null ? 'running' : duration(launch.startedAt, launch.finishedAt),
+    statusText: w.status[status],
+    title: `${f.time(new Date(launch.startedAt))}, ${trigger}${launch.dryRun ? w.dryRunSuffix : ''}`,
+    summary: summary(w, launch, status, names),
+    took:
+      launch.finishedAt === null
+        ? w.result.running
+        : duration(w, launch.startedAt, launch.finishedAt),
   };
 }
 
-function summary(launch: Launch, status: StatusKind, names: SourceNames): string {
+function summary(w: Words, launch: Launch, status: StatusKind, names: SourceNames): string {
   if (status === 'idle') {
     const reason = launch.runs.find((run) => run.errors.length > 0)?.errors[0];
-    return reason ? `skipped: ${reason}` : 'skipped';
+    return reason ? w.skippedFor(reason) : w.result.skipped;
   }
   const fresh = sum(launch.runs, (run) => run.counters.new);
   const closed = sum(launch.runs, (run) => run.counters.closed);
-  const parts = [launch.dryRun ? `nothing saved, ${fresh} would be new` : `${fresh} new`];
+  const parts = [launch.dryRun ? w.nothingSaved(fresh) : w.fresh(fresh)];
   for (const run of launch.runs) {
     const name = names(run.source);
-    if (run.marks.includes('blocked')) parts.push(`${name} blocked`);
-    else if (run.status === 'failed' && !isSkipped(run)) parts.push(`${name} failed`);
-    if (run.marks.includes('budget')) parts.push(`${name} out of budget`);
+    if (run.marks.includes('blocked')) parts.push(w.sourceBlocked(name));
+    else if (run.status === 'failed' && !isSkipped(run)) parts.push(w.sourceFailed(name));
+    if (run.marks.includes('budget')) parts.push(w.sourceBudget(name));
   }
-  if (launch.runs.some((run) => run.marks.includes('limit'))) parts.push('text limit reached');
-  if (closed > 0) parts.push(`${closed} taken down`);
+  if (launch.runs.some((run) => run.marks.includes('limit'))) parts.push(w.textLimit);
+  if (closed > 0) parts.push(w.takenDown(closed));
   return parts.join(', ');
 }
 
 /** Starts grouped by the day they began, in the order given. */
 export function launchDays(
+  words: LaunchWords,
   launches: readonly Launch[],
   names: SourceNames,
   now: Date,
 ): LaunchDay[] {
   const days: { day: string; rows: LaunchRow[] }[] = [];
   for (const launch of launches) {
-    const day = dayLabel(new Date(launch.startedAt), now);
+    const day = dayLabel(words, new Date(launch.startedAt), now);
     const last = days.at(-1);
-    if (last?.day === day) last.rows.push(launchRow(launch, names));
-    else days.push({ day, rows: [launchRow(launch, names)] });
+    if (last?.day === day) last.rows.push(launchRow(words, launch, names));
+    else days.push({ day, rows: [launchRow(words, launch, names)] });
   }
   return days;
 }
 
-export function dayLabel(date: Date, now: Date): string {
+export function dayLabel({ w, f }: LaunchWords, date: Date, now: Date): string {
   const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  return DAY.format(date);
+  if (days === 0) return w.today;
+  if (days === 1) return w.yesterday;
+  return f.longDay(date);
 }
 
-export function sourceRows(launch: Launch, names: SourceNames): SourceRow[] {
+export function sourceRows(w: Words, launch: Launch, names: SourceNames): SourceRow[] {
   return launch.runs.map((run) => ({
     id: run.id,
     source: names(run.source),
     status: runStatus(run),
-    result: runResult(run),
+    result: runResult(w, run),
     found: run.counters.found,
     fresh: run.counters.new,
     titleRejected: run.counters.titleRejected,
@@ -138,12 +128,12 @@ export function runStatus(run: Run): StatusKind {
   return run.marks.includes('blocked') || run.marks.includes('budget') ? 'warn' : 'ok';
 }
 
-export function runResult(run: Run): string {
-  if (run.status === 'running') return 'running';
-  if (isSkipped(run)) return 'skipped';
-  if (run.marks.includes('blocked')) return 'stopped';
-  if (run.status === 'failed') return 'failed';
-  return run.dryRun ? 'dry run' : 'ok';
+export function runResult(w: Words, run: Run): string {
+  if (run.status === 'running') return w.result.running;
+  if (isSkipped(run)) return w.result.skipped;
+  if (run.marks.includes('blocked')) return w.result.stopped;
+  if (run.status === 'failed') return w.result.failed;
+  return run.dryRun ? w.result.dryRun : w.result.ok;
 }
 
 /** Marks of runs in words with what they mean; the key of each in its tooltip. */
@@ -168,9 +158,9 @@ export function launchErrors(launch: Launch, names: SourceNames): string[] {
   return launch.runs.flatMap((run) => run.errors.map((error) => `${names(run.source)}: ${error}`));
 }
 
-export function duration(from: string, to: string): string {
+export function duration(w: Words, from: string, to: string): string {
   const seconds = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
-  return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
+  return seconds < 60 ? w.seconds(seconds) : w.minutes(Math.round(seconds / 60));
 }
 
 export function sum(runs: readonly Run[], count: (run: Run) => number): number {

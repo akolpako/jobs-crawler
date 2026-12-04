@@ -1,16 +1,16 @@
-<app-sheet variant="split" [stackPane]="true" paneLabel="Selected pair">
+<app-sheet variant="split" [stackPane]="true" [paneLabel]="t().collect.pairs.pane">
   <div list>
     <div class="screen-head">
       <div>
-        <h2>Duplicates</h2>
-        <p>Pairs of postings that looked alike, by their last decision</p>
+        <h2>{{ t().titles.duplicates }}</h2>
+        <p>{{ t().collect.pairs.subtitle }}</p>
       </div>
     </div>
     <app-toolbar
       [segments]="segments()"
       [selected]="segment()"
       (selectedChange)="chooseSegment($event)"
-      segmentsLabel="Verdict"
+      [segmentsLabel]="t().collect.pairs.verdict"
     >
       @if (segment() === 'all') {
         <label class="show-none">
@@ -19,9 +19,8 @@
             type="checkbox"
             [checked]="withNone()"
             (change)="withNone.set(none.checked)"
-          />
-          No duplicate
-        </label>
+          />{{ t().collect.pairs.noDuplicate }}</label
+        >
       }
     </app-toolbar>
     @if (loadError(); as error) {
@@ -31,7 +30,7 @@
       @let result = pairs.value();
       @if (result.items.length > 0) {
         <app-duplicate-list
-          label="Pairs of postings"
+          [label]="t().collect.pairs.list"
           [rows]="rows()"
           [current]="current()"
           (picked)="pick($event)"
@@ -40,20 +39,20 @@
           [(page)]="page"
           [size]="result.size"
           [total]="result.total"
-          label="Pages"
-          order="newest first"
+          [label]="t().collect.pairs.pages"
+          [order]="t().collect.raw.newestFirst"
         />
       } @else {
         <div class="list-empty">
           <app-empty-state
-            title="No pairs here"
-            text="Pairs show up once a collection finds postings that look alike."
+            [title]="t().collect.pairs.emptyTitle"
+            [text]="t().collect.pairs.emptyText"
             kind="empty"
           />
         </div>
       }
     } @else if (pairs.isLoading()) {
-      <p class="note" role="status">Loading…</p>
+      <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>
   <div pane>
@@ -75,19 +74,21 @@
           >
             @switch (action) {
               @case ('split') {
-                Split
+                {{ t().collect.pairs.split }}
               }
               @case ('merge') {
-                Merge
+                {{ t().collect.pairs.merge }}
               }
               @case ('keep') {
-                Not a duplicate
+                {{ t().collect.pairs.keep }}
               }
             }
           </button>
         }
         @if (pair.vacancy && pair.other) {
-          <button type="button" class="btn" (click)="openCompare()">Compare…</button>
+          <button type="button" class="btn" (click)="openCompare()">
+            {{ t().collect.pairs.compare }}
+          </button>
         }
       </div>
       <div aria-live="polite">
@@ -96,7 +97,7 @@
         }
       </div>
       <section>
-        <h4>Two postings</h4>
+        <h4>{{ t().collect.pairs.twoPostings }}</h4>
         <div class="postings">
           @for (posting of postings(); track posting.id) {
             <app-posting-box [posting]="posting" (opened)="openVacancy($event)" />
@@ -104,7 +105,9 @@
         </div>
       </section>
       <section>
-        <h4>Decisions<small>newest first</small></h4>
+        <h4>
+          {{ t().collect.pairs.decisions }}<small>{{ t().collect.raw.newestFirst }}</small>
+        </h4>
         <app-timeline [events]="events()" />
       </section>
       @if (compare(); as other) {
@@ -118,7 +121,7 @@
         }
       }
     } @else {
-      <p class="pane-empty">Pick a pair to see why it was decided so.</p>
+      <p class="pane-empty">{{ t().collect.pairs.pick }}</p>
     }
   </div>
 </app-sheet>

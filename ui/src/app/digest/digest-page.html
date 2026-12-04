@@ -1,7 +1,7 @@
 <app-sheet>
   <div class="screen-head">
     <div>
-      <h2>Digest</h2>
+      <h2>{{ t().screens.digest }}</h2>
       <p>{{ subtitle() }}</p>
     </div>
   </div>
@@ -28,33 +28,35 @@
 
   <section class="block cols">
     <div class="box">
-      <h3>Needs attention</h3>
+      <h3>{{ t().digest.attention }}</h3>
       <app-attention [items]="attention()" />
     </div>
     <div class="box">
-      <h3>Funnel<small>vacancies found this week</small></h3>
+      <h3>
+        {{ t().digest.funnel }}<small>{{ t().digest.funnelNote }}</small>
+      </h3>
       <app-bar-list [bars]="funnel()" />
     </div>
     <div class="box">
-      <h3>Why you reject<small>last 30 days</small></h3>
+      <h3>
+        {{ t().digest.whyReject }}<small>{{ t().digest.whyRejectNote }}</small>
+      </h3>
       @if (reasons().length > 0) {
         <app-bar-list [bars]="reasons()" />
       } @else {
-        <p class="note">No rejections in the last 30 days.</p>
+        <p class="note">{{ t().digest.noRejections }}</p>
       }
-      <p class="note">
-        Three rejections for one reason: the agent proposes a change to the criteria.
-      </p>
+      <p class="note">{{ t().digest.threeRejections }}</p>
     </div>
   </section>
 
   <section class="block">
-    <h3>Sources today</h3>
+    <h3>{{ t().digest.sourcesToday }}</h3>
     <app-data-table
-      caption="Sources today"
-      [columns]="sourceColumns"
+      [caption]="t().digest.sourcesToday"
+      [columns]="sourceColumns()"
       [rows]="sourceRows()"
-      emptyText="No source is enabled."
+      [emptyText]="t().digest.noSource"
     >
       <ng-template appCell="name" let-row>
         <span class="cell-st"

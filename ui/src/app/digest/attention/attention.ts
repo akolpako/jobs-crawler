@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StatusIcon, StatusKind } from '../../shared/status-icon/status-icon';
+import { I18n } from '../../i18n/i18n';
 
 /** Something to look at and the screen where it is handled. */
 export interface AttentionItem {
@@ -30,7 +31,7 @@ export interface AttentionItem {
         }
       </ul>
     } @else {
-      <p class="none">Nothing needs you now.</p>
+      <p class="none">{{ t().digest.nothingNeedsYou }}</p>
     }
   `,
   styles: `
@@ -72,13 +73,14 @@ export interface AttentionItem {
   `,
 })
 export class AttentionList {
+  protected readonly t = inject(I18n).t;
   readonly items = input.required<readonly AttentionItem[]>();
 
   /** A queue that waits says so: its icon would otherwise read "Did not run". */
   protected readonly rows = computed(() =>
     this.items().map((item) => ({
       ...item,
-      label: item.status === 'idle' ? 'Waiting' : undefined,
+      label: item.status === 'idle' ? this.t().digest.waiting : undefined,
     })),
   );
 }

@@ -8,23 +8,12 @@ import { KeyHints } from '../shared/key-hints/key-hints';
 import { Kv, KvPair } from '../shared/kv/kv';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { RunDay, RunList, RunRow } from '../shared/run-list/run-list';
-import { I18n } from '../i18n/i18n';
+import { Formats, I18n } from '../i18n/i18n';
 import { Sheet } from '../shared/sheet/sheet';
 import { StatusKind } from '../shared/status-icon/status-icon';
-import { currentOf, listAction, RUN_KEYS } from './list-keys';
+import { currentOf, listAction, runKeys } from './list-keys';
+import type { Catalog } from '../i18n/en';
 
-const TIME = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-const STATUS_TEXT: Record<StatusKind, string> = {
-  run: 'Running',
-  idle: 'Did not run',
-  fail: 'Failed',
-  warn: 'Finished with a problem',
-  ok: 'Succeeded',
-};
 const PILL: Record<StatusKind, PillTone> = {
   ok: 'ok',
   warn: 'warn',
@@ -40,23 +29,27 @@ export function evaluationStatus(run: Run): StatusKind {
   return run.counters.submitted < run.counters.taken ? 'warn' : 'ok';
 }
 
-function step(run: Run): string {
-  return run.stage === 'rating' ? 'Rating' : 'Filter';
+function step(t: Catalog, run: Run): string {
+  return run.stage === 'rating' ? t.evaluate.steps.rating : t.evaluate.steps.filter;
 }
 
 /** Records of both evaluation steps, newest first, grouped by the day they began. */
-export function evaluationDays(runs: readonly Run[], now: Date): RunDay[] {
+export function evaluationDays(t: Catalog, f: Formats, runs: readonly Run[], now: Date): RunDay[] {
+  const words = { w: t.collect, f };
+  const w = t.evaluate.runs;
   const days: { day: string; rows: RunRow[] }[] = [];
   for (const run of [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))) {
-    const day = dayLabel(new Date(run.startedAt), now);
+    const day = dayLabel(words, new Date(run.startedAt), now);
     const status = evaluationStatus(run);
     const row: RunRow = {
       id: run.id,
       status,
-      statusText: STATUS_TEXT[status],
-      title: `${TIME.format(new Date(run.startedAt))}, ${step(run)}`,
-      summary: `${run.counters.submitted} of ${run.counters.taken} returned`,
-      took: run.finishedAt ? duration(run.startedAt, run.finishedAt) : 'running',
+      statusText: w.status[status],
+      title: `${f.time(new Date(run.startedAt))}, ${step(t, run)}`,
+      summary: w.returned(run.counters.submitted, run.counters.taken),
+      took: run.finishedAt
+        ? duration(t.collect, run.startedAt, run.finishedAt)
+        : t.collect.result.running,
     };
     const last = days.at(-1);
     if (last?.day === day) last.rows.push(row);
@@ -66,16 +59,22 @@ export function evaluationDays(runs: readonly Run[], now: Date): RunDay[] {
 }
 
 /** The pane of one run: what it took and returned, its marks and errors. */
-export function runFacts(run: Run): KvPair[] {
+export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
+  const w = t.evaluate.runs;
   return [
-    { label: 'Step', value: step(run) },
+    { label: w.step, value: step(t, run) },
     {
-      label: 'Duration',
-      value: run.finishedAt ? duration(run.startedAt, run.finishedAt) : 'running',
+      label: w.duration,
+      value: run.finishedAt
+        ? duration(t.collect, run.startedAt, run.finishedAt)
+        : t.collect.result.running,
     },
-    { label: 'Taken', value: run.counters.taken },
-    { label: 'Returned', value: run.counters.submitted },
-    { label: 'Not returned', value: Math.max(0, run.counters.taken - run.counters.submitted) },
+    { label: w.taken, value: f.number(run.counters.taken) },
+    { label: w.returnedLabel, value: f.number(run.counters.submitted) },
+    {
+      label: w.notReturned,
+      value: f.number(Math.max(0, run.counters.taken - run.counters.submitted)),
+    },
   ];
 }
 
@@ -84,15 +83,12 @@ export function runFacts(run: Run): KvPair[] {
   selector: 'app-evaluation-runs-view',
   imports: [Sheet, RunList, EmptyState, Kv, Pill, KeyHints],
   template: `
-    <app-sheet variant="split" [stackPane]="true" paneLabel="Selected run">
+    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.runs.pane">
       <div list>
         <div class="screen-head">
           <div>
-            <h2>Runs</h2>
-            <p>
-              A run starts when the agent takes its first batch of a step and ends when the queue is
-              empty or its last batch expires.
-            </p>
+            <h2>{{ t().evaluate.nav.runs }}</h2>
+            <p>{{ t().evaluate.runs.lead }}</p>
           </div>
         </div>
         @if (error(); as message) {
@@ -106,13 +102,13 @@ export function runFacts(run: Run): KvPair[] {
           } @else {
             <div class="list-empty">
               <app-empty-state
-                title="No evaluation runs yet"
-                text="Run /jobs evaluate in Claude Code."
+                [title]="t().evaluate.runs.emptyTitle"
+                [text]="t().evaluate.runs.emptyText"
               />
             </div>
           }
         } @else if (filter.isLoading() || rating.isLoading()) {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
@@ -120,7 +116,7 @@ export function runFacts(run: Run): KvPair[] {
           <div class="screen-head">
             <div>
               <h2>{{ title() }}</h2>
-              <p>{{ step(run) }} step, started by the agent.</p>
+              <p>{{ t().evaluate.runs.stepByAgent(step(t(), run)) }}</p>
             </div>
             <app-pill [text]="statusText(run)" [tone]="tone(run)" />
           </div>
@@ -129,23 +125,23 @@ export function runFacts(run: Run): KvPair[] {
           </section>
           @if (marks().length > 0) {
             <section>
-              <h4>Marks</h4>
+              <h4>{{ t().evaluate.runs.marks }}</h4>
               <app-kv [pairs]="marks()" />
             </section>
           }
           @if (run.errors.length > 0) {
             <section>
-              <h4>Errors</h4>
+              <h4>{{ t().evaluate.runs.errors }}</h4>
               @for (error of run.errors; track $index) {
                 <p class="notice-error message">{{ error }}</p>
               }
             </section>
           }
         } @else {
-          <p class="pane-empty">Pick a run to see it here.</p>
+          <p class="pane-empty">{{ t().evaluate.runs.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys" />
+      <app-key-hints keys [hints]="keys()" />
     </app-sheet>
   `,
   styleUrl: './evaluate.css',
@@ -158,14 +154,15 @@ export function runFacts(run: Run): KvPair[] {
 })
 export class EvaluationRunsView {
   private readonly api = inject(JobsApi);
-  private readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   /** The run selected in the query; the newest when absent or unknown. */
   readonly selected = input<string | null>(null);
   /** The id of the run to select. */
   readonly pick = output<string>();
 
-  protected readonly keys = RUN_KEYS;
+  protected readonly keys = computed(() => runKeys(this.t().evaluate.keys));
   protected readonly filter = this.api.evaluationRuns('filter');
   protected readonly rating = this.api.evaluationRuns('rating');
 
@@ -173,7 +170,9 @@ export class EvaluationRunsView {
     ...(this.filter.hasValue() ? this.filter.value().items : []),
     ...(this.rating.hasValue() ? this.rating.value().items : []),
   ]);
-  protected readonly days = computed(() => evaluationDays(this.runs(), new Date()));
+  protected readonly days = computed(() =>
+    evaluationDays(this.t(), this.i18n.formats(), this.runs(), new Date()),
+  );
   private readonly ids = computed(() => this.days().flatMap((day) => day.rows.map((r) => r.id)));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly run = computed(
@@ -184,11 +183,12 @@ export class EvaluationRunsView {
     const run = this.run();
     if (!run) return '';
     const started = new Date(run.startedAt);
-    return `${dayLabel(started, new Date())} ${TIME.format(started)}`;
+    const f = this.i18n.formats();
+    return `${dayLabel({ w: this.t().collect, f }, started, new Date())} ${f.time(started)}`;
   });
   protected readonly facts = computed(() => {
     const run = this.run();
-    return run ? runFacts(run) : [];
+    return run ? runFacts(this.t(), this.i18n.formats(), run) : [];
   });
   protected readonly marks = computed<KvPair[]>(() =>
     markPairs(this.t().shared.runMarks, this.run()?.marks ?? []),
@@ -201,7 +201,7 @@ export class EvaluationRunsView {
   });
 
   protected statusText(run: Run): string {
-    return STATUS_TEXT[evaluationStatus(run)];
+    return this.t().evaluate.runs.status[evaluationStatus(run)];
   }
 
   protected tone(run: Run): PillTone {

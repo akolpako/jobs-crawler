@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { BANDS } from '../api/criteria';
 import { keyLabel } from '../shared/key-label';
+import { I18n } from '../i18n/i18n';
 import { WATCH_LIST } from '../api/review';
 import { groupName } from './group-name';
 
@@ -43,18 +44,17 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
     EvaluationRunsView,
   ],
   template: `
-    <app-side-panel title="Evaluate">
+    <app-side-panel [title]="t().screens.evaluate">
       <app-screen-nav
-        label="Evaluate"
+        [label]="t().screens.evaluate"
         twoLevels
         [entries]="entries()"
         [selected]="selected()"
         (picked)="open($event)"
       />
-      <app-stage-hint cards title="Started from the chat">
+      <app-stage-hint cards [title]="t().evaluate.hintTitle">
         <p>
-          The server does not call a model. Run <code>/jobs evaluate</code> in Claude Code; this
-          screen shows what the agent took and returned.
+          {{ t().evaluate.hintBefore }} <code>/jobs evaluate</code> {{ t().evaluate.hintAfter }}
         </p>
       </app-stage-hint>
     </app-side-panel>
@@ -62,7 +62,7 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
       @case ('rated') {
         <app-rated-view
           [group]="key() ?? null"
-          [groupName]="key() ? groupName(key()!) : ''"
+          [groupName]="key() ? groupName(t(), key()!) : ''"
           [selected]="id() ?? null"
           (pick)="select($event)"
         />
@@ -97,6 +97,7 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
 export class EvaluatePage {
   private readonly api = inject(JobsApi);
   private readonly router = inject(Router);
+  protected readonly t = inject(I18n).t;
   protected readonly pipeline = inject(PipelineStore);
 
   /** From the query; `filtered` when absent or unknown. */
@@ -127,11 +128,13 @@ export class EvaluatePage {
     const evaluate = this.pipeline.value()?.evaluate;
     const byCriterion = Object.entries(evaluate?.filteredByCriterion ?? {});
     const groups: readonly string[] = BANDS;
+    const t = this.t();
+    const w = t.evaluate.nav;
     return [
       {
         id: 'filtered',
-        name: 'Filtered out',
-        short: 'Filtered',
+        name: w.filtered,
+        short: w.filteredShort,
         count: evaluate?.filtered ?? null,
       },
       ...byCriterion.map(([key, n]): ScreenNavItem => ({
@@ -140,22 +143,22 @@ export class EvaluatePage {
         count: n,
         level: 2,
       })),
-      { id: 'rated', name: 'Rated', count: evaluate?.rated ?? null },
+      { id: 'rated', name: w.rated, count: evaluate?.rated ?? null },
       ...[...groups, WATCH_LIST].map((key): ScreenNavItem => ({
         id: `rated:${key}`,
-        name: groupName(key),
+        name: groupName(t, key),
         count: evaluate?.ratedByGroup[key] ?? null,
         level: 2,
         dot: BAND_DOTS[key],
       })),
       {
         id: 'waiting',
-        name: 'Waiting for the agent',
-        short: 'Waiting',
+        name: w.waiting,
+        short: w.waitingShort,
         count: evaluate?.waitingForAgent ?? null,
       },
-      { label: 'History' },
-      { id: 'runs', name: 'Runs', count: null },
+      { label: w.history },
+      { id: 'runs', name: w.runs, count: null },
     ];
   });
 

@@ -8,6 +8,7 @@ import { SidePanel } from '../shared/side-panel/side-panel';
 import { StageHint } from '../shared/stage-hint/stage-hint';
 import { Usage } from '../shared/usage/usage';
 import { scheduleWords } from './schedule-words';
+import { I18n } from '../i18n/i18n';
 
 /**
  * The Collect stage: runs of the collector, the raw vacancies it found and the pairs of duplicates it decided on. The side panel holds the schedule and
@@ -17,35 +18,41 @@ import { scheduleWords } from './schedule-words';
   selector: 'app-collect-page',
   imports: [RouterOutlet, RouterLink, SidePanel, ScreenNav, StageHint, SideCard, Usage],
   template: `
-    <app-side-panel title="Collect">
+    <app-side-panel [title]="t().screens.collect">
       <app-screen-nav
-        label="Collect"
-        [entries]="views"
+        [label]="t().screens.collect"
+        [entries]="views()"
         [selected]="view()"
         (picked)="open($event)"
       />
-      <app-stage-hint cards title="Schedule" [note]="scheduleNote()">
+      <app-stage-hint cards [title]="t().collect.schedule.title" [note]="scheduleNote()">
         @if (schedule(); as words) {
-          @if (scheduleNote() === 'on') {
+          @if (scheduleOn()) {
             <p>
-              Runs <b>{{ words.runs }}</b>.
+              {{ t().collect.schedule.runs }} <b>{{ words.runs }}</b>.
             </p>
             @if (words.next) {
               <p>
-                Next run <b>{{ words.next }}</b>.
+                {{ t().collect.schedule.next }} <b>{{ words.next }}</b>.
               </p>
             }
-            <p>Starts on its own after a day without a run.</p>
+            <p>{{ t().collect.schedule.catchUp }}</p>
           } @else {
-            <p>Off: collections start only with the play button in the strip.</p>
+            <p>{{ t().collect.schedule.isOff }}</p>
           }
-          <p><a routerLink="/settings/schedule">Change in Settings</a></p>
+          <p>
+            <a routerLink="/settings/schedule">{{ t().collect.schedule.change }}</a>
+          </p>
         } @else {
-          <p>Start a collection with the play button in the strip.</p>
+          <p>{{ t().collect.schedule.unknown }}</p>
         }
       </app-stage-hint>
       @if (sources.value().length > 0) {
-        <app-side-card cards title="Requests today" note="resets at midnight">
+        <app-side-card
+          cards
+          [title]="t().collect.requests.title"
+          [note]="t().collect.requests.note"
+        >
           <ul class="usage">
             @for (source of usage(); track source.id) {
               <li>
@@ -83,22 +90,30 @@ export class CollectPage {
   private readonly router = inject(Router);
   private readonly path = injectPath();
 
-  protected readonly views = [
-    { id: 'runs', name: 'Runs' },
-    { id: 'raw', name: 'Raw vacancies' },
-    { id: 'duplicates', name: 'Duplicates' },
-  ];
+  protected readonly t = inject(I18n).t;
+
+  protected readonly views = computed(() => [
+    { id: 'runs', name: this.t().titles.runs },
+    { id: 'raw', name: this.t().titles.raw },
+    { id: 'duplicates', name: this.t().titles.duplicates },
+  ]);
   protected readonly view = computed(() => this.path()[1] ?? 'runs');
 
   protected readonly sources = this.api.sources();
   private readonly settings = this.api.settings();
 
   protected readonly schedule = computed(() =>
-    this.settings.hasValue() ? scheduleWords(this.settings.value().schedule, new Date()) : null,
+    this.settings.hasValue()
+      ? scheduleWords(this.t().collect.schedule, this.settings.value().schedule, new Date())
+      : null,
+  );
+  protected readonly scheduleOn = computed(
+    () => this.settings.hasValue() && this.settings.value().schedule.enabled,
   );
   protected readonly scheduleNote = computed(() => {
     if (!this.settings.hasValue()) return undefined;
-    return this.settings.value().schedule.enabled ? 'on' : 'off';
+    const words = this.t().collect.schedule;
+    return this.settings.value().schedule.enabled ? words.on : words.off;
   });
   protected readonly usage = computed(() =>
     this.sources

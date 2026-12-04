@@ -15,19 +15,15 @@ import { PickItem, PickList } from '../shared/pick-list/pick-list';
 import { Sheet } from '../shared/sheet/sheet';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { shortDay } from '../review/review-view';
-import { currentOf, listAction, VACANCY_KEYS } from './list-keys';
-import { I18n } from '../i18n/i18n';
+import { currentOf, listAction, vacancyKeys } from './list-keys';
+import { Formats, I18n } from '../i18n/i18n';
+import type { Catalog } from '../i18n/en';
 
 const SEGMENTS: Record<string, readonly string[]> = {
   all: ['fetched', 'passed'],
   filter: ['fetched'],
   rating: ['passed'],
 };
-const TIME = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
 /** How much of the text the pane shows. */
 export const TEXT_START = 600;
 
@@ -45,14 +41,13 @@ export function textStart(text: string | null, length = TEXT_START): string | nu
  * The batch of a waiting vacancy: `Not taken`, `In a batch until 06:42`, or `A batch ran out at 06:42; free
  * again` when its lease has expired or was taken for the other step.
  */
-export function batchText(vacancy: VacancyDetail, now: Date): string {
+export function batchText(t: Catalog, f: Formats, vacancy: VacancyDetail, now: Date): string {
+  const w = t.evaluate.waiting;
   const lease = vacancy.lease;
-  if (!lease) return 'Not taken';
+  if (!lease) return w.notTaken;
   const until = new Date(lease.expiresAt);
   const step = vacancy.status === 'passed' ? 'rating' : 'filter';
-  return lease.step === step && until > now
-    ? `In a batch until ${TIME.format(until)}`
-    : `A batch ran out at ${TIME.format(until)}; free again`;
+  return lease.step === step && until > now ? w.inBatch(f.time(until)) : w.ranOut(f.time(until));
 }
 
 /**
@@ -74,15 +69,12 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
     KeyHints,
   ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" paneLabel="Selected vacancy">
+    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.pane">
       <div list>
         <div class="screen-head">
           <div>
-            <h2>Waiting for the agent</h2>
-            <p>
-              Vacancies with text that are not evaluated yet. The filter comes first, the rating
-              second.
-            </p>
+            <h2>{{ t().evaluate.nav.waiting }}</h2>
+            <p>{{ t().evaluate.waiting.lead }}</p>
           </div>
         </div>
         <app-toolbar
@@ -97,7 +89,7 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
           @let result = vacancies.value();
           @if (result.items.length > 0) {
             <app-pick-list
-              label="Vacancies waiting for the agent"
+              [label]="t().evaluate.waiting.list"
               [items]="rows()"
               [current]="current()"
               (picked)="pick.emit($event)"
@@ -106,16 +98,19 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
               [(page)]="page"
               [size]="result.size"
               [total]="result.total"
-              label="Pages"
-              order="newest first"
+              [label]="t().evaluate.pages"
+              [order]="t().evaluate.rated.newestFirst"
             />
           } @else {
             <div class="list-empty">
-              <app-empty-state title="Nothing waits" text="The agent has evaluated everything." />
+              <app-empty-state
+                [title]="t().evaluate.waiting.emptyTitle"
+                [text]="t().evaluate.waiting.emptyText"
+              />
             </div>
           }
         } @else if (vacancies.isLoading()) {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
@@ -130,13 +125,15 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
             <div>
               <h3>{{ vacancy.role }}</h3>
               <p>
-                {{ vacancy.company ?? 'Hidden employer'
+                {{ vacancy.company ?? t().shared.hiddenEmployer
                 }}<app-place [location]="vacancy" lead=", " />
               </p>
             </div>
           </div>
           <div class="actions">
-            <a class="btn" [routerLink]="['/vacancy', vacancy.id]">Open <kbd>o</kbd></a>
+            <a class="btn" [routerLink]="['/vacancy', vacancy.id]"
+              >{{ t().evaluate.open }} <kbd>o</kbd></a
+            >
           </div>
           <section>
             <app-kv [pairs]="facts()" />
@@ -144,18 +141,19 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
           @if (start(); as text) {
             <section>
               <h4>
-                Beginning of the text<small>the first {{ textLength }} characters</small>
+                {{ t().evaluate.waiting.textStart
+                }}<small>{{ t().evaluate.waiting.firstChars(textLength()) }}</small>
               </h4>
               <p class="text-start">{{ text }}</p>
             </section>
           }
         } @else if (current()) {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         } @else {
-          <p class="pane-empty">Pick a vacancy to see what it waits for.</p>
+          <p class="pane-empty">{{ t().evaluate.waiting.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys" />
+      <app-key-hints keys [hints]="keys()" />
     </app-sheet>
   `,
   styleUrl: './evaluate.css',
@@ -172,6 +170,7 @@ export function batchText(vacancy: VacancyDetail, now: Date): string {
 export class WaitingView {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
 
@@ -182,8 +181,8 @@ export class WaitingView {
   /** The id of the row to select. */
   readonly pick = output<string>();
 
-  protected readonly keys = VACANCY_KEYS;
-  protected readonly textLength = TEXT_START;
+  protected readonly keys = computed(() => vacancyKeys(this.t().evaluate.keys));
+  protected readonly textLength = computed(() => this.i18n.formats().number(TEXT_START));
   protected readonly segment = signal('all');
   protected readonly page = linkedSignal({ source: this.segment, computation: () => 0 });
   protected readonly vacancies = this.api.vacancies(() => ({
@@ -202,14 +201,15 @@ export class WaitingView {
 
   protected readonly segments = computed<Segment[]>(() => {
     const stage = this.stage();
+    const w = this.t().evaluate;
     return [
       {
         id: 'all',
-        label: 'All',
+        label: w.waiting.all,
         count: stage ? stage.waitingForFilter + stage.waitingForRating : null,
       },
-      { id: 'filter', label: 'Filter', count: stage?.waitingForFilter ?? null },
-      { id: 'rating', label: 'Rating', count: stage?.waitingForRating ?? null },
+      { id: 'filter', label: w.steps.filter, count: stage?.waitingForFilter ?? null },
+      { id: 'rating', label: w.steps.rating, count: stage?.waitingForRating ?? null },
     ];
   });
 
@@ -220,7 +220,7 @@ export class WaitingView {
       company: vacancy.company,
       logo: this.logos.logo(vacancy.companyId),
       location: vacancy,
-      pill: vacancy.status === 'passed' ? 'Rating' : 'Filter',
+      pill: this.t().evaluate.steps[vacancy.status === 'passed' ? 'rating' : 'filter'],
       tone: vacancy.status === 'passed' ? 'violet' : 'neutral',
       date: shortDay(this.i18n.formats(), vacancy.postedAt),
     })),
@@ -231,15 +231,16 @@ export class WaitingView {
     const vacancy = this.detail.value();
     const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
     const rating = vacancy.status === 'passed';
+    const t = this.t();
+    const w = t.evaluate.waiting;
+    const f = this.i18n.formats();
     return [
-      { label: 'Status', value: rating ? 'Passed the filters' : 'Text downloaded' },
-      { label: 'Waits for', value: rating ? 'Rating' : 'Filter' },
-      { label: 'Batch', value: batchText(vacancy, new Date()) },
-      ...(vacancy.postedAt
-        ? [{ label: 'Posted', value: shortDay(this.i18n.formats(), vacancy.postedAt) }]
-        : []),
+      { label: w.status, value: rating ? w.passed : w.downloaded },
+      { label: w.waitsFor, value: t.evaluate.steps[rating ? 'rating' : 'filter'] },
+      { label: w.batch, value: batchText(t, f, vacancy, new Date()) },
+      ...(vacancy.postedAt ? [{ label: w.posted, value: shortDay(f, vacancy.postedAt) }] : []),
       {
-        label: 'Source',
+        label: t.evaluate.source,
         value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),
       },
     ];

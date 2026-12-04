@@ -1,5 +1,13 @@
 import { type Page } from '@playwright/test';
-import { expect, expectAccessible, LONG_ROLE, ReviewScreen, SERVER, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  FRIDAY_13_NOV_ZURICH,
+  LONG_ROLE,
+  ReviewScreen,
+  SERVER,
+  test,
+} from './fixtures';
 
 /** Settings → Language and the switch of the language of the interface. */
 async function open(page: Page): Promise<void> {
@@ -135,9 +143,24 @@ async function openVacancy(page: Page): Promise<void> {
   await expect(page.locator('app-company-card li').first()).toBeVisible();
 }
 
+/** The start of the line under the title of Digest once the runs are read. */
+const LAST_COLLECTION = { ru: 'Последний сбор', de: 'Letzte Sammlung' } as const;
+
 for (const language of ['ru', 'de'] as const) {
   test.describe(`screens, ${language}`, () => {
     test.use(LOOKS.light);
+
+    test('Digest looks as agreed', async ({ page, request }) => {
+      await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
+      await speak(page, language);
+      await request.post(`${SERVER}/e2e/runs`);
+      await page.goto('/digest');
+      await expect(page.getByText(LAST_COLLECTION[language])).toBeVisible();
+      await page.waitForLoadState('networkidle');
+
+      await expect(page).toHaveScreenshot(`digest-${language}-light.png`);
+      await expectAccessible(page, 'app-digest-page');
+    });
 
     test('Review with its pane looks as agreed', async ({ page }) => {
       await speak(page, language);

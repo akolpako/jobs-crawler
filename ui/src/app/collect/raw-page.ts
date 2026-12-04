@@ -3,7 +3,8 @@ import { CompanyLogos } from '../api/company-logos';
 import { Router } from '@angular/router';
 import { JobsApi, VacancyQuery } from '../api/jobs-api';
 import { COMPANY_BLOCKED, VacancySummary } from '../api/vacancy';
-import { keyLabel } from '../shared/key-label';
+import { statusPill } from '../shared/status-words';
+import type { Catalog } from '../i18n/en';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
@@ -62,30 +63,30 @@ export interface RawRow {
 }
 
 /** How the Collect stage sees a vacancy's status. */
-export function rawStatus(vacancy: VacancySummary): {
+export function rawStatus(
+  t: Catalog,
+  vacancy: VacancySummary,
+): {
   text: string;
   tone: PillTone;
   hint?: string;
 } {
-  if (vacancy.status === 'discovered') return { text: 'Waiting for text', tone: 'violet' };
-  if (vacancy.status === 'title_rejected') return { text: 'Dropped by title', tone: 'neutral' };
+  const w = t.collect.raw;
+  if (vacancy.status === 'discovered') return { text: w.segments.waiting, tone: 'violet' };
+  if (vacancy.status === 'title_rejected') return { text: w.segments.title, tone: 'neutral' };
   if (vacancy.status === 'filtered' && vacancy.rules.includes(COMPANY_BLOCKED)) {
-    return { text: 'Blocked company', tone: 'warn' };
+    return { text: w.segments.blocked, tone: 'warn' };
   }
-  if (vacancy.status === 'fetched') return { text: 'With text', tone: 'ok' };
+  if (vacancy.status === 'fetched') return { text: w.withText, tone: 'ok' };
   if (vacancy.status === 'merged') {
-    return {
-      text: 'Merged',
-      tone: 'violet',
-      hint: 'Merged with an earlier posting: part of that vacancy, not evaluated on its own',
-    };
+    return { text: w.segments.merged, tone: 'violet', hint: w.mergedHint };
   }
-  return { text: keyLabel(vacancy.status), tone: 'neutral' };
+  return { text: statusPill(t.shared, vacancy.status).text, tone: 'neutral' };
 }
 
 /** `no pass word` for a title dropped without a fail word: it has none of the pass words. */
-export function titleWhy(vacancy: VacancySummary): string {
-  return vacancy.status === 'title_rejected' && !vacancy.titleMatch ? 'no pass word' : '';
+export function titleWhy(t: Catalog, vacancy: VacancySummary): string {
+  return vacancy.status === 'title_rejected' && !vacancy.titleMatch ? t.collect.raw.noPassWord : '';
 }
 
 /** Every card the sources returned, before and after evaluation, with the status and the matched title word. */
@@ -134,6 +135,7 @@ export function titleWhy(vacancy: VacancySummary): string {
 export class RawPage {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
   protected readonly logos = inject(CompanyLogos);
@@ -170,22 +172,26 @@ export class RawPage {
       this.segment() === 'all' && this.vacancies.hasValue()
         ? this.vacancies.value().total
         : undefined;
+    const w = this.t().collect.raw.segments;
     return [
-      { id: 'all', label: 'All', count: count(total) },
-      { id: 'waiting', label: 'Waiting for text', count: count(collect?.waitingForText) },
-      { id: 'title', label: 'Dropped by title', count: count(collect?.titleRejected) },
-      { id: 'blocked', label: 'Blocked company', count: count(collect?.companyBlocked) },
-      { id: 'merged', label: 'Merged', count: count(collect?.merged) },
+      { id: 'all', label: w.all, count: count(total) },
+      { id: 'waiting', label: w.waiting, count: count(collect?.waitingForText) },
+      { id: 'title', label: w.title, count: count(collect?.titleRejected) },
+      { id: 'blocked', label: w.blocked, count: count(collect?.companyBlocked) },
+      { id: 'merged', label: w.merged, count: count(collect?.merged) },
     ];
   });
 
-  protected readonly columns: readonly Column[] = [
-    { key: 'vacancy', header: 'Vacancy' },
-    { key: 'place', header: 'Place' },
-    { key: 'sites', header: 'Source', nowrap: true },
-    { key: 'posted', header: 'Posted', muted: true, nowrap: true },
-    { key: 'status', header: 'Status' },
-  ];
+  protected readonly columns = computed<readonly Column[]>(() => {
+    const c = this.t().collect.raw.columns;
+    return [
+      { key: 'vacancy', header: c.vacancy },
+      { key: 'place', header: c.place },
+      { key: 'sites', header: c.sites, nowrap: true },
+      { key: 'posted', header: c.posted, muted: true, nowrap: true },
+      { key: 'status', header: c.status },
+    ];
+  });
 
   protected readonly rows = computed<TableRow<RawRow>[]>(() => {
     if (!this.vacancies.hasValue()) return [];
@@ -199,7 +205,7 @@ export class RawPage {
       };
     };
     return this.vacancies.value().items.map((vacancy) => {
-      const status = rawStatus(vacancy);
+      const status = rawStatus(this.t(), vacancy);
       return {
         key: vacancy.id,
         data: {
@@ -215,7 +221,7 @@ export class RawPage {
           tone: status.tone,
           hint: status.hint ?? null,
           word: vacancy.titleMatch ?? '',
-          why: titleWhy(vacancy),
+          why: titleWhy(this.t(), vacancy),
         },
       };
     });

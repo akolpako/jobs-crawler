@@ -1,9 +1,15 @@
 import { attention } from '../pipeline/test-data';
 import { attentionItems } from './attention-view';
+import { en } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
+import { ru } from '../i18n/ru';
+import { Attention } from '../api/pipeline';
+
+const F = new Formats('en-GB');
 
 describe('attentionItems', () => {
   it('says what happened and where it is handled', () => {
-    const items = attentionItems([
+    const items = attentionItems(en, F, [
       attention({ kind: 'budget_spent', source: 'jobsch', name: 'jobs.ch' }),
       attention({ kind: 'source_empty', source: 'linkedin', name: 'LinkedIn' }),
       attention({
@@ -43,7 +49,7 @@ describe('attentionItems', () => {
   });
 
   it('names a blocked source with the time it refused', () => {
-    const [item] = attentionItems([
+    const [item] = attentionItems(en, F, [
       attention({
         kind: 'source_blocked',
         name: 'LinkedIn',
@@ -55,7 +61,7 @@ describe('attentionItems', () => {
   });
 
   it('says how many blocks in a row and until when the source cools down', () => {
-    const [item] = attentionItems([
+    const [item] = attentionItems(en, F, [
       attention({
         kind: 'source_blocked',
         name: 'LinkedIn',
@@ -71,7 +77,7 @@ describe('attentionItems', () => {
   });
 
   it('says how many places wait and sends to Settings → Places', () => {
-    const [item] = attentionItems([
+    const [item] = attentionItems(en, F, [
       attention({ kind: 'places_waiting', unrecognisedPlaces: 3, duplicatePlaces: 1 }),
     ]);
 
@@ -87,7 +93,7 @@ describe('attentionItems', () => {
     [1, 0, '1 unrecognised place.'],
     [0, 2, '2 possible duplicate places.'],
   ])('names only the places that wait: %i and %i', (unrecognisedPlaces, duplicatePlaces, text) => {
-    const [item] = attentionItems([
+    const [item] = attentionItems(en, F, [
       attention({ kind: 'places_waiting', unrecognisedPlaces, duplicatePlaces }),
     ]);
 
@@ -95,7 +101,7 @@ describe('attentionItems', () => {
   });
 
   it('sends possible duplicates to their list in Review', () => {
-    const [item] = attentionItems([attention({ kind: 'duplicates_waiting', waiting: 2 })]);
+    const [item] = attentionItems(en, F, [attention({ kind: 'duplicates_waiting', waiting: 2 })]);
 
     expect(item).toEqual({
       status: 'idle',
@@ -107,7 +113,7 @@ describe('attentionItems', () => {
   });
 
   it('sends the proposals that wait to Settings', () => {
-    const [item] = attentionItems([attention({ kind: 'proposals_waiting', waiting: 2 })]);
+    const [item] = attentionItems(en, F, [attention({ kind: 'proposals_waiting', waiting: 2 })]);
 
     expect(item).toEqual({
       status: 'idle',
@@ -115,5 +121,46 @@ describe('attentionItems', () => {
       linkLabel: 'Proposals',
       link: '/settings/proposals',
     });
+  });
+});
+
+describe('attentionItems in Russian', () => {
+  const RU = new Formats('ru');
+
+  it('counts the vacancies that wait for the agent in the form of their number', () => {
+    const [item] = attentionItems(ru, RU, [attention({ kind: 'agent_queue', waiting: 5 })]);
+
+    expect(item).toEqual({
+      status: 'idle',
+      text: 'Агента ждут 5 вакансий. Запустите /jobs evaluate в Claude Code.',
+      linkLabel: 'Оценка',
+      link: '/evaluate',
+      queryParams: { view: 'waiting' },
+    });
+  });
+
+  it('names a blocked source with the day and time it cools down until', () => {
+    const [item] = attentionItems(ru, RU, [
+      attention({
+        kind: 'source_blocked',
+        source: 'linkedin',
+        name: 'LinkedIn',
+        at: '2026-11-21T20:05:00Z',
+        blockedInARow: 2,
+        coolingUntil: '2026-11-22T08:10:00Z',
+      }),
+    ]);
+
+    expect(item.text).toBe(
+      'LinkedIn отклонил запросы в 21:05, 2 раза подряд. Пауза до 22 нояб., 09:10.',
+    );
+  });
+
+  it('shows a kind it does not know as the server names it', () => {
+    const kind = 'board_moved' as Attention['kind'];
+
+    expect(attentionItems(ru, RU, [attention({ kind })])).toEqual([
+      { status: 'warn', text: 'board_moved', linkLabel: 'Сводка', link: '/digest' },
+    ]);
   });
 });

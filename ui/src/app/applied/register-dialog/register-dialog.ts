@@ -17,15 +17,12 @@ import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
 import { appliedDay } from '../applied-view';
+import { I18n } from '../../i18n/i18n';
 
 /** The longest channel or salary the server takes. */
 const TEXT_LIMIT = 100;
 
-const FILE_KINDS = [
-  { kind: 'cv', label: 'CV' },
-  { kind: 'letter', label: 'Letter' },
-  { kind: 'other', label: 'Other' },
-] as const satisfies readonly { readonly kind: ApplicationFile['kind']; readonly label: string }[];
+const FILE_KINDS = ['cv', 'letter', 'other'] as const satisfies readonly ApplicationFile['kind'][];
 
 interface RegistrationDraft {
   readonly company: string;
@@ -58,6 +55,8 @@ interface FileRow {
 })
 export class RegisterDialog {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   /** The ISO day of today in the zone of the pipeline. */
   readonly today = input.required<string>();
@@ -88,7 +87,7 @@ export class RegisterDialog {
   protected readonly existing = signal<Application | null>(null);
   protected readonly existingDay = computed(() => {
     const found = this.existing();
-    return found ? appliedDay(found.appliedAt, this.today()) : '';
+    return found ? appliedDay(this.i18n.formats(), found.appliedAt, this.today()) : '';
   });
   protected readonly ready = computed(() => {
     const { company, role } = this.draft();
@@ -132,7 +131,7 @@ export class RegisterDialog {
   }
 
   protected setKind(at: number, value: string): void {
-    const kind = FILE_KINDS.find((option) => option.kind === value)?.kind;
+    const kind = FILE_KINDS.find((option) => option === value);
     if (!kind) return;
     this.files.update((files) => files.map((file, n) => (n === at ? { ...file, kind } : file)));
   }

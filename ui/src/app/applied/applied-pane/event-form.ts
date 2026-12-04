@@ -16,7 +16,8 @@ import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { Confirm } from '../../shared/confirm/confirm';
 import { Question } from '../../shared/confirm/question';
-import { appliedDay, FINAL_STATUSES, STATUS_NAMES } from '../applied-view';
+import { appliedDay, FINAL_STATUSES } from '../applied-view';
+import { I18n } from '../../i18n/i18n';
 
 /** What the form of a new event holds; an empty status is a note. */
 export interface EventDraft {
@@ -28,9 +29,6 @@ export interface EventDraft {
 
 /** The longest note the server takes. */
 export const NOTE_LIMIT = 500;
-
-/** Said under the server's sentence of a 409, once the page reads the stored application again. */
-export const KEPT = 'The pane shows it as stored now; your note is kept.';
 
 /**
  * The form of a new event of the application: a status of `nextStatuses` or a note only, its day and a note. The day
@@ -48,22 +46,22 @@ export const KEPT = 'The pane shows it as stored now; your note is kept.';
       (submit)="send($event)"
       (keydown.escape)="cancel($event)"
     >
-      <h4 id="event-form-title">New event</h4>
+      <h4 id="event-form-title">{{ t().applied.event.title }}</h4>
       @if (error(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       }
       <div class="row2">
         <label class="field-group">
-          <span class="field-label">Status</span>
+          <span class="field-label">{{ t().applied.event.status }}</span>
           <select class="field" [formField]="eventForm.status">
-            <option value="">Note only</option>
+            <option value="">{{ t().applied.event.noteOnly }}</option>
             @for (option of options(); track option.status) {
               <option [value]="option.status">{{ option.label }}</option>
             }
           </select>
         </label>
         <label class="field-group">
-          <span class="field-label">Day</span>
+          <span class="field-label">{{ t().applied.event.day }}</span>
           <input
             #day
             class="field"
@@ -77,22 +75,25 @@ export const KEPT = 'The pane shows it as stored now; your note is kept.';
       </div>
       <label class="field-group">
         <span class="field-label"
-          >Note<span class="count" aria-hidden="true"
+          >{{ t().applied.event.note
+          }}<span class="count" aria-hidden="true"
             >{{ draft().note.length }} / {{ limit }}</span
           ></span
         >
         <textarea
           #note
           class="field"
-          placeholder="Who, which round, what was said"
+          [placeholder]="t().applied.event.notePlaceholder"
           [formField]="eventForm.note"
         ></textarea>
       </label>
       <div class="foot">
         <span class="hint">{{ hint() }}</span>
-        <button type="button" class="btn" (click)="cancelled.emit()">Cancel <kbd>Esc</kbd></button>
+        <button type="button" class="btn" (click)="cancelled.emit()">
+          {{ t().applied.event.cancel }} <kbd>Esc</kbd>
+        </button>
         <button type="submit" class="btn primary" [disabled]="!ready() || busy()">
-          Add the event
+          {{ t().applied.event.add }}
         </button>
       </div>
     </form>
@@ -104,6 +105,8 @@ export const KEPT = 'The pane shows it as stored now; your note is kept.';
 })
 export class EventForm {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   readonly application = input.required<Application>();
   /** The ISO day of today in the zone of the pipeline. */
@@ -128,9 +131,10 @@ export class EventForm {
 
   protected readonly options = computed(() => {
     const app = this.application();
+    const w = this.t().applied;
     return app.nextStatuses.map((status) => ({
       status,
-      label: status === app.status ? `${STATUS_NAMES[status]}, again` : STATUS_NAMES[status],
+      label: status === app.status ? w.event.again(w.statuses[status]) : w.statuses[status],
     }));
   });
   /** The status chosen, if the application still offers it. */
@@ -148,8 +152,8 @@ export class EventForm {
   );
   protected readonly hint = computed(() =>
     FINAL_STATUSES.includes(this.application().status)
-      ? 'A note does not change the status.'
-      : 'Events cannot be removed. A planned interview is a note of today.',
+      ? this.t().applied.event.noteKeepsStatus
+      : this.t().applied.event.cannotRemove,
   );
 
   constructor() {
@@ -192,11 +196,12 @@ export class EventForm {
       void this.store();
       return;
     }
-    const word = STATUS_NAMES[status].toLowerCase();
+    const w = this.t().applied;
+    const word = w.statuses[status].toLocaleLowerCase(this.i18n.formats().locale);
     this.question.set({
-      title: `Mark as ${word}?`,
-      text: `${app.role} at ${app.company} becomes ${word}. That is final: afterwards only notes can be added, and events cannot be removed.`,
-      confirm: 'Add the event',
+      title: w.event.markAs(word),
+      text: w.event.becomes(app.role, app.company, word),
+      confirm: w.event.add,
     });
   }
 
@@ -210,8 +215,9 @@ export class EventForm {
         version: app.version,
         event: { at, status, note: note.trim() || null },
       });
-      const day = appliedDay(at, this.today());
-      this.added.emit(status ? `Added: ${STATUS_NAMES[status]}, ${day}.` : `Note added, ${day}.`);
+      const w = this.t().applied;
+      const day = appliedDay(this.i18n.formats(), at, this.today());
+      this.added.emit(status ? w.event.added(w.statuses[status], day) : w.event.noteAdded(day));
     } catch (error) {
       this.refused(error);
     } finally {
@@ -221,7 +227,7 @@ export class EventForm {
 
   private refused(error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.error.set(`${problemMessage(error)} ${KEPT}`);
+      this.error.set(`${problemMessage(error)} ${this.t().applied.event.kept}`);
       this.stale.emit();
       return;
     }

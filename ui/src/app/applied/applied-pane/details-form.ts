@@ -14,7 +14,7 @@ import { form, FormField, maxLength } from '@angular/forms/signals';
 import { Application } from '../../api/application';
 import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
-import { KEPT } from './event-form';
+import { I18n } from '../../i18n/i18n';
 
 /** The longest channel or salary the server takes. */
 const TEXT_LIMIT = 100;
@@ -42,12 +42,12 @@ interface DetailsDraft {
       (submit)="save($event)"
       (keydown.escape)="cancel($event)"
     >
-      <h4 id="details-form-title">Details</h4>
+      <h4 id="details-form-title">{{ t().applied.details.title }}</h4>
       @if (error(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       }
       <label class="field-group">
-        <span class="field-label">Sent</span>
+        <span class="field-label">{{ t().applied.details.sent }}</span>
         <input
           #sent
           class="field"
@@ -58,26 +58,30 @@ interface DetailsDraft {
         />
       </label>
       <label class="field-group">
-        <span class="field-label">Channel</span>
+        <span class="field-label">{{ t().applied.details.channel }}</span>
         <input
           #channel
           class="field"
-          placeholder="Employer site, LinkedIn, a recruiter…"
+          [placeholder]="t().applied.details.channelPlaceholder"
           [formField]="detailsForm.channel"
         />
       </label>
       <label class="field-group">
-        <span class="field-label">Salary</span>
+        <span class="field-label">{{ t().applied.details.salary }}</span>
         <input
           class="field"
-          placeholder="What you asked or were offered"
+          [placeholder]="t().applied.details.salaryPlaceholder"
           [formField]="detailsForm.salary"
         />
       </label>
       <div class="foot">
-        <span class="hint">An empty field erases it. Paths change in Claude Code.</span>
-        <button type="button" class="btn" (click)="cancelled.emit()">Cancel <kbd>Esc</kbd></button>
-        <button type="submit" class="btn primary" [disabled]="busy()">Save</button>
+        <span class="hint">{{ t().applied.details.hint }}</span>
+        <button type="button" class="btn" (click)="cancelled.emit()">
+          {{ t().applied.details.cancel }} <kbd>Esc</kbd>
+        </button>
+        <button type="submit" class="btn primary" [disabled]="busy()">
+          {{ t().applied.details.save }}
+        </button>
       </div>
     </form>
   `,
@@ -85,6 +89,7 @@ interface DetailsDraft {
 })
 export class DetailsForm {
   private readonly api = inject(JobsApi);
+  protected readonly t = inject(I18n).t;
 
   readonly application = input.required<Application>();
   /** The ISO day of today in the zone of the pipeline. */
@@ -149,7 +154,7 @@ export class DetailsForm {
 
   private refused(error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.error.set(`${problemMessage(error)} ${KEPT}`);
+      this.error.set(`${problemMessage(error)} ${this.t().applied.event.kept}`);
       this.stale.emit();
       return;
     }

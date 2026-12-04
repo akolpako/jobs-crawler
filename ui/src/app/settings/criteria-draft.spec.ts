@@ -106,7 +106,10 @@ describe('criteria draft', () => {
     const older: CriteriaVersion = {
       ...VERSION,
       version: 2,
-      hardRules: [VERSION.hardRules[0], { key: 'contract', label: 'Contract', fail: 'Temporary', unclear: null, pass: null }],
+      hardRules: [
+        VERSION.hardRules[0],
+        { key: 'contract', label: 'Contract', fail: 'Temporary', unclear: null, pass: null },
+      ],
       plus: [{ n: 1, text: 'Lead', weight: 1, label: null }],
       minus: [],
     };

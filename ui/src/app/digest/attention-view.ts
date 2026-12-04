@@ -1,145 +1,118 @@
 import { Attention } from '../api/pipeline';
+import type { Catalog } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
 import { AttentionItem } from './attention/attention';
 
-const TIME = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-const UNTIL = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
+/** The catalog and formats the cards are written in. */
+interface Words {
+  readonly t: Catalog;
+  readonly f: Formats;
 }
 
-/** What `GET /api/pipeline` says needs attention, in words and with the screen where it is handled. */
-export function attentionItems(attention: readonly Attention[]): AttentionItem[] {
-  return attention.map(attentionItem);
+/**
+ * What `GET /api/pipeline` says needs attention, in words of the catalog by its kind and with the screen where it is
+ * handled; a kind the catalog does not know reads as the server names it.
+ */
+export function attentionItems(
+  t: Catalog,
+  f: Formats,
+  attention: readonly Attention[],
+): AttentionItem[] {
+  return attention.map((item) => attentionItem({ t, f }, item));
 }
 
-function attentionItem(item: Attention): AttentionItem {
-  switch (item.kind) {
+function attentionItem({ t, f }: Words, item: Attention): AttentionItem {
+  const w = t.digest.kinds;
+  const kind: string = item.kind;
+  switch (kind) {
     case 'source_blocked':
-      return sourceBlocked(item);
+      return sourceBlocked({ t, f }, item);
     case 'source_empty':
-      return {
-        status: 'warn',
-        text: `${sourceName(item)} found nothing where it used to find vacancies; the site may have changed.`,
-        linkLabel: 'Collect',
-        link: '/collect/runs',
-      };
+      return toCollect(t, 'warn', w.source_empty(sourceName(t, item)));
     case 'budget_spent':
-      return {
-        status: 'warn',
-        text: `${sourceName(item)} spent its request budget for today.`,
-        linkLabel: 'Collect',
-        link: '/collect/runs',
-      };
+      return toCollect(t, 'warn', w.budget_spent(sourceName(t, item)));
     case 'run_failed':
-      return item.stage === 'collect' ? collectFailed(item) : evaluationFailed(item);
+      return item.stage === 'collect' ? collectFailed(t, item) : evaluationFailed(t, item);
     case 'closed_in_preparation':
       return {
         status: 'fail',
-        text: `${item.company ?? 'The employer'} took down ${item.role ?? 'a vacancy'} you are preparing.`,
-        linkLabel: 'Vacancy',
+        text: w.closed_in_preparation(item.company, item.role),
+        linkLabel: t.digest.links.vacancy,
         link: `/vacancy/${item.vacancyId ?? ''}`,
       };
     case 'agent_queue':
       return {
         status: 'idle',
-        text: `${plural(item.waiting ?? 0, 'vacancy waits', 'vacancies wait')} for the agent. Run /jobs evaluate in Claude Code.`,
-        linkLabel: 'Evaluate',
+        text: w.agent_queue(item.waiting ?? 0),
+        linkLabel: t.screens.evaluate,
         link: '/evaluate',
         queryParams: { view: 'waiting' },
       };
     case 'duplicates_waiting':
       return {
         status: 'idle',
-        text: `${plural(item.waiting ?? 0, 'possible duplicate waits', 'possible duplicates wait')} for you to merge or keep apart.`,
-        linkLabel: 'Review',
+        text: w.duplicates_waiting(item.waiting ?? 0),
+        linkLabel: t.screens.review,
         link: '/review',
         queryParams: { list: 'duplicates' },
       };
     case 'places_waiting':
       return {
         status: 'idle',
-        text: `${placesWaiting(item)}.`,
-        linkLabel: 'Places',
+        text: `${placesWaiting(t, item)}.`,
+        linkLabel: t.digest.links.places,
         link: '/settings/places',
       };
     case 'proposals_waiting':
       return {
         status: 'idle',
-        text: `${plural(item.waiting ?? 0, 'proposal', 'proposals')} to change the criteria and the title rules.`,
-        linkLabel: 'Proposals',
+        text: w.proposals_waiting(item.waiting ?? 0),
+        linkLabel: t.digest.links.proposals,
         link: '/settings/proposals',
       };
     default:
-      return { status: 'warn', text: item.kind, linkLabel: 'Digest', link: '/digest' };
+      return { status: 'warn', text: kind, linkLabel: t.screens.digest, link: '/digest' };
   }
 }
 
+function toCollect(t: Catalog, status: AttentionItem['status'], text: string): AttentionItem {
+  return { status, text, linkLabel: t.screens.collect, link: '/collect/runs' };
+}
+
 /** "3 unrecognised places, 1 possible duplicate place": only the parts that wait. */
-function placesWaiting(item: Attention): string {
+function placesWaiting(t: Catalog, item: Attention): string {
+  const w = t.digest.kinds;
   const unrecognised = item.unrecognisedPlaces ?? 0;
   const duplicates = item.duplicatePlaces ?? 0;
   return [
-    ...(unrecognised > 0
-      ? [plural(unrecognised, 'unrecognised place', 'unrecognised places')]
-      : []),
-    ...(duplicates > 0
-      ? [plural(duplicates, 'possible duplicate place', 'possible duplicate places')]
-      : []),
+    ...(unrecognised > 0 ? [w.unrecognisedPlaces(unrecognised)] : []),
+    ...(duplicates > 0 ? [w.duplicatePlaces(duplicates)] : []),
   ].join(', ');
 }
 
-function sourceName(item: Attention): string {
-  return item.name ?? item.source ?? 'A source';
+function sourceName(t: Catalog, item: Attention): string {
+  return item.name ?? item.source ?? t.digest.kinds.aSource;
 }
 
-function sourceBlocked(item: Attention): AttentionItem {
-  const at = item.at ? ` at ${TIME.format(new Date(item.at))}` : '';
-  const inARow =
-    item.blockedInARow !== null && item.blockedInARow > 1
-      ? `, ${item.blockedInARow} times in a row`
-      : '';
-  const cooling = item.coolingUntil
-    ? ` Cooling down until ${UNTIL.format(new Date(item.coolingUntil))}.`
-    : '';
-  return {
-    status: 'warn',
-    text: `${sourceName(item)} refused the requests${at}${inARow}.${cooling}`,
-    linkLabel: 'Collect',
-    link: '/collect/runs',
-  };
+function sourceBlocked({ t, f }: Words, item: Attention): AttentionItem {
+  const w = t.digest.kinds;
+  const at = item.at ? f.time(item.at) : null;
+  const inARow = item.blockedInARow !== null && item.blockedInARow > 1 ? item.blockedInARow : null;
+  const cooling = item.coolingUntil ? ` ${w.coolingUntil(f.dayTime(item.coolingUntil))}` : '';
+  return toCollect(t, 'warn', `${w.source_blocked(sourceName(t, item), at, inARow)}${cooling}`);
 }
 
-/** `: <error>` after the sentence, or the full stop when the run gave none. */
-function errorTail(item: Attention): string {
-  return item.error ? `: ${item.error}` : '.';
+function collectFailed(t: Catalog, item: Attention): AttentionItem {
+  return toCollect(t, 'fail', t.digest.kinds.collectFailed(sourceName(t, item), item.error));
 }
 
-function collectFailed(item: Attention): AttentionItem {
+function evaluationFailed(t: Catalog, item: Attention): AttentionItem {
+  const w = t.digest.kinds;
+  const step = item.stage ? (w.steps[item.stage] ?? item.stage) : w.evaluation;
   return {
     status: 'fail',
-    text: `The run of ${sourceName(item)} failed${errorTail(item)}`,
-    linkLabel: 'Collect',
-    link: '/collect/runs',
-  };
-}
-
-function evaluationFailed(item: Attention): AttentionItem {
-  return {
-    status: 'fail',
-    text: `The ${item.stage ?? 'evaluation'} step failed${errorTail(item)}`,
-    linkLabel: 'Evaluate',
+    text: w.evaluationFailed(step, item.error),
+    linkLabel: t.screens.evaluate,
     link: '/evaluate',
     queryParams: { view: 'runs' },
   };

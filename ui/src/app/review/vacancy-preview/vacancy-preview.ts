@@ -411,7 +411,9 @@ export class VacancyPreview {
       this.placeFact(),
     ),
   );
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.company()));
+  protected readonly reviews = computed(() =>
+    reviewsText(this.t(), this.i18n.formats(), this.company()),
+  );
   protected readonly breakdown = computed(() => {
     const row = this.row();
     return row.raw === null || row.score === null

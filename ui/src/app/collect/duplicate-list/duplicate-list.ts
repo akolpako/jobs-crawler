@@ -1,5 +1,6 @@
 import { afterRenderEffect, Component, ElementRef, inject, input, output } from '@angular/core';
 import { VacancyLocation } from '../../api/place';
+import { I18n } from '../../i18n/i18n';
 import { Pill, PillTone } from '../../shared/pill/pill';
 import { PlaceName } from '../../shared/place/place';
 import { SiteBadge } from '../../shared/site-badge/site-badge';
@@ -39,7 +40,7 @@ export interface DuplicateRow {
   selector: 'app-duplicate-list',
   imports: [Pill, PlaceName, SiteBadge],
   template: `
-    <ol class="rows" [attr.aria-label]="label()">
+    <ol class="rows" [attr.aria-label]="label() ?? t().collect.pairs.rows">
       @for (row of rows(); track row.key) {
         <li class="row" [class.is-current]="row.key === current()">
           <button
@@ -59,12 +60,14 @@ export interface DuplicateRow {
                 <app-pill [text]="row.verdict" [tone]="row.tone" />
               </span>
               @if (row.otherRole) {
-                <span class="and" [title]="row.otherRole">and {{ row.otherRole }}</span>
+                <span class="and" [title]="row.otherRole"
+                  >{{ t().collect.pairs.and }} {{ row.otherRole }}</span
+                >
               }
               <span class="where"
                 >{{ row.company }} · <app-place [location]="row.location" />
                 @if (row.otherLocation) {
-                  and <app-place [location]="row.otherLocation" />
+                  {{ t().collect.pairs.and }} <app-place [location]="row.otherLocation" />
                 }
               </span>
               <span class="nums">{{ row.numbers }} · {{ row.when }}</span>
@@ -158,10 +161,11 @@ export interface DuplicateRow {
 })
 export class DuplicateList {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly t = inject(I18n).t;
 
   readonly rows = input.required<readonly DuplicateRow[]>();
   /** For screen readers: what the list holds. */
-  readonly label = input('Pairs');
+  readonly label = input<string>();
   /** Key of the current row; `null` for none. */
   readonly current = input<string | null>(null);
   readonly picked = output<string>();

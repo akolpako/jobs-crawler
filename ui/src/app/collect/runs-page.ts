@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { isSkipped, Run } from '../api/run';
 import { I18n } from '../i18n/i18n';
+import type { Catalog } from '../i18n/en';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -48,12 +49,6 @@ const PILL: Record<StatusKind, PillTone> = {
   idle: 'neutral',
   run: 'violet',
 };
-const TRIGGER_BY: Readonly<Record<string, string>> = {
-  schedule: 'the schedule',
-  manual: 'Collect now',
-  startup: 'the server after a day without a run',
-  agent: 'the agent',
-};
 
 /**
  * Every start of the collector with its runs by source, and starting one by hand, for one source or dry, once the user
@@ -79,7 +74,8 @@ const TRIGGER_BY: Readonly<Record<string, string>> = {
 })
 export class RunsPage {
   private readonly api = inject(JobsApi);
-  private readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
 
@@ -106,7 +102,10 @@ export class RunsPage {
   private readonly items = computed(() =>
     this.launches.hasValue() ? this.launches.value().items : [],
   );
-  protected readonly days = computed(() => launchDays(this.items(), this.names(), new Date()));
+  private readonly words = computed(() => ({ w: this.t().collect, f: this.i18n.formats() }));
+  protected readonly days = computed(() =>
+    launchDays(this.words(), this.items(), this.names(), new Date()),
+  );
 
   /** The first start until the user picks one; kept while it is on the page. */
   protected readonly current = linkedSignal<readonly { launchId: string }[], string | null>({
@@ -121,26 +120,35 @@ export class RunsPage {
     const launch = this.items().find((item) => item.launchId === this.current());
     if (!launch) return null;
     const names = this.names();
-    const row = launchRow(launch, names);
+    const words = this.words();
+    const w = words.w;
+    const row = launchRow(words, launch, names);
     const started = new Date(launch.startedAt);
     return {
       launch,
-      title: `${dayLabel(started, new Date())} ${row.title.split(',')[0]}`,
-      startedBy: TRIGGER_BY[launch.trigger] ?? launch.trigger,
+      title: `${dayLabel(words, started, new Date())} ${row.title.split(',')[0]}`,
+      startedLine:
+        w.runs.startedBy(w.startedBy[launch.trigger] ?? launch.trigger) +
+        (launch.dryRun ? w.dryRunSuffix : ''),
       status: row.statusText,
       tone: PILL[row.status],
       facts: [
         {
-          label: 'Duration',
-          value: launch.finishedAt ? duration(launch.startedAt, launch.finishedAt) : 'running',
+          label: w.runs.duration,
+          value: launch.finishedAt
+            ? duration(w, launch.startedAt, launch.finishedAt)
+            : w.result.running,
         },
         {
-          label: launch.dryRun ? 'Would be new' : 'New vacancies',
-          value: sum(launch.runs, (run) => run.counters.new),
+          label: launch.dryRun ? w.runs.wouldBeNew : w.runs.newVacancies,
+          value: this.i18n.formats().number(sum(launch.runs, (run) => run.counters.new)),
         },
-        { label: 'Requests', value: sum(launch.runs, (run) => run.counters.requests) },
+        {
+          label: w.runs.requests,
+          value: this.i18n.formats().number(sum(launch.runs, (run) => run.counters.requests)),
+        },
       ],
-      sources: sourceRows(launch, names).map((data): TableRow<SourceRow> => ({
+      sources: sourceRows(w, launch, names).map((data): TableRow<SourceRow> => ({
         key: data.id,
         data,
       })),
@@ -149,15 +157,18 @@ export class RunsPage {
     };
   });
 
-  protected readonly sourceColumns: readonly Column[] = [
-    { key: 'source', header: 'Source' },
-    { key: 'found', header: 'Found', num: true },
-    { key: 'fresh', header: 'New', num: true },
-    { key: 'titleRejected', header: 'By title', num: true },
-    { key: 'fetched', header: 'Texts', num: true },
-    { key: 'closed', header: 'Taken down', num: true },
-    { key: 'requests', header: 'Requests', num: true },
-  ];
+  protected readonly sourceColumns = computed<readonly Column[]>(() => {
+    const c = this.t().collect.runs.columns;
+    return [
+      { key: 'source', header: c.source },
+      { key: 'found', header: c.found, num: true },
+      { key: 'fresh', header: c.fresh, num: true },
+      { key: 'titleRejected', header: c.titleRejected, num: true },
+      { key: 'fetched', header: c.fetched, num: true },
+      { key: 'closed', header: c.closed, num: true },
+      { key: 'requests', header: c.requests, num: true },
+    ];
+  });
 
   private readonly running = computed(() =>
     this.items().some((launch) => launch.status === 'running'),
@@ -182,15 +193,16 @@ export class RunsPage {
       const { source, dryRun } = this.collect();
       const ask = { source: source || null, dryRun };
       this.collectMessage.set(null);
-      if (!(await this.confirmation.ask(await collectQuestionNow(this.api, ask)))) return;
+      const words = { t: this.t(), f: this.i18n.formats() };
+      if (!(await this.confirmation.ask(await collectQuestionNow(words, this.api, ask)))) return;
       try {
         const started = await this.api.startCollection(ask);
         const runs = await Promise.all(started.runIds.map((id) => this.api.run(id)));
-        this.collectMessage.set(collectMessage(runs, this.t().shared.runMarks.hints.budget));
+        this.collectMessage.set(collectMessage(this.t(), runs));
       } catch (error) {
         const text =
           error instanceof HttpErrorResponse && error.status === 409 && error.error?.runIds
-            ? 'A collection is already running. Wait until it finishes.'
+            ? this.t().collect.runs.alreadyRunning
             : problemMessage(error);
         this.collectMessage.set({ kind: 'error', text, skipped: [] });
       }
@@ -209,20 +221,21 @@ interface CollectMessage {
 }
 
 /** Says how many of the new runs started and why the others were skipped. */
-function collectMessage(runs: readonly Run[], budgetHint: string): CollectMessage {
+function collectMessage(t: Catalog, runs: readonly Run[]): CollectMessage {
+  const w = t.collect.runs;
   const skipped = runs.filter(isSkipped).map((run) => ({
     source: run.source ?? '—',
-    reason: run.errors[0] ?? skipReason(run, budgetHint),
+    reason: run.errors[0] ?? skipReason(t, run),
   }));
   const started = runs.length - skipped.length;
-  const startedText = started === 1 ? '1 run' : `${started} runs`;
+  const startedText = w.startedRuns(started);
   const text =
-    skipped.length === 0
-      ? `Collection started: ${startedText}.`
-      : `Collection started: ${startedText}, skipped: ${skipped.length}.`;
+    skipped.length === 0 ? w.started(startedText) : w.startedSkipped(startedText, skipped.length);
   return { kind: started > 0 ? 'ok' : 'warn', text, skipped };
 }
 
-function skipReason(run: Run, budgetHint: string): string {
-  return run.marks.includes('budget') ? budgetHint : 'There was nothing to request.';
+function skipReason(t: Catalog, run: Run): string {
+  return run.marks.includes('budget')
+    ? t.shared.runMarks.hints.budget
+    : t.collect.runs.nothingToRequest;
 }

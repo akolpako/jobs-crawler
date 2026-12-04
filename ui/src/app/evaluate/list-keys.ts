@@ -1,15 +1,21 @@
 import { KeyHint } from '../shared/key-hints/key-hints';
 import { ignoredKey } from '../shared/keys';
+import type { Catalog } from '../i18n/en';
 
 /** What a key asks of a list with a current row. */
 export type ListAction =
   { readonly kind: 'select'; readonly id: string } | { readonly kind: 'open'; readonly id: string };
 
-export const VACANCY_KEYS: readonly KeyHint[] = [
-  { keys: ['j', 'k'], label: 'move' },
-  { keys: ['o'], label: 'open' },
-];
-export const RUN_KEYS: readonly KeyHint[] = [{ keys: ['j', 'k'], label: 'move' }];
+/** The key hints of a list of vacancies in the words of the catalog. */
+export function vacancyKeys(w: Catalog['evaluate']['keys']): readonly KeyHint[] {
+  return [
+    { keys: ['j', 'k'], label: w.move },
+    { keys: ['o'], label: w.open },
+  ];
+}
+export function runKeys(w: Catalog['evaluate']['keys']): readonly KeyHint[] {
+  return [{ keys: ['j', 'k'], label: w.move }];
+}
 
 /**
  * The current row of a list: the selected one when the list has it, else the first; `null` for an empty list. So a

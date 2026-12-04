@@ -26,6 +26,7 @@ import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { KeyHint, KeyHints } from '../shared/key-hints/key-hints';
+import { I18n } from '../i18n/i18n';
 import { ignoredKey } from '../shared/keys';
 import { Metrics } from '../shared/metrics/metrics';
 import { Pager } from '../shared/pager/pager';
@@ -46,17 +47,7 @@ import {
 /** The zone of the pipeline on a server without settings, as there. */
 const DEFAULT_ZONE = 'Europe/Zurich';
 
-const SEGMENTS: readonly { id: ApplicationSegment; label: string }[] = [
-  { id: 'open', label: 'Open' },
-  { id: 'follow_up', label: 'Follow up' },
-  { id: 'closed', label: 'Closed' },
-  { id: 'all', label: 'All' },
-];
-
-const KEYS: readonly KeyHint[] = [
-  { keys: ['j', 'k'], label: 'move' },
-  { keys: ['o'], label: 'open vacancy' },
-];
+const SEGMENTS: readonly ApplicationSegment[] = ['open', 'follow_up', 'closed', 'all'];
 
 /** An application in the table. */
 export interface AppliedRow {
@@ -65,6 +56,8 @@ export interface AppliedRow {
   /** The company's logo; `null` for the initials. */
   readonly logo: string | null;
   readonly sent: string;
+  /** ` · sent 6 Nov`, after the company on a narrow screen. */
+  readonly sentNarrow: string;
   readonly status: { readonly text: string; readonly tone: PillTone };
   /** Follow up or No answer; `null` for none. */
   readonly reminder: { readonly text: string; readonly tone: PillTone } | null;
@@ -102,6 +95,8 @@ export class AppliedPage {
   private readonly api = inject(JobsApi);
   private readonly router = inject(Router);
   private readonly logos = inject(CompanyLogos);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The selected application, from the query; the first row when absent or unknown. */
@@ -158,20 +153,26 @@ export class AppliedPage {
   protected readonly nothingSent = computed(() => this.found()?.counts.all === 0);
   protected readonly metrics = computed(() => {
     const found = this.found();
-    return found ? appliedMetrics(found) : [];
+    return found ? appliedMetrics(this.t().applied, this.i18n.formats(), found) : [];
   });
   protected readonly segments = computed<Segment[]>(() => {
     const counts = this.found()?.counts;
-    return SEGMENTS.map((segment) => ({ ...segment, count: counts?.[segment.id] ?? null }));
+    const w = this.t().applied.page.segments;
+    return SEGMENTS.map((id) => ({ id, label: w[id], count: counts?.[id] ?? null }));
   });
-  protected readonly empty = computed(() => emptyText(this.segment(), this.q() || null));
+  protected readonly empty = computed(() =>
+    emptyText(this.t().applied, this.segment(), this.q() || null),
+  );
 
-  protected readonly columns: readonly Column[] = [
-    { key: 'application', header: 'Application' },
-    { key: 'sent', header: 'Sent', muted: true, nowrap: true, wide: true, besidePane: true },
-    { key: 'status', header: 'Status' },
-    { key: 'last', header: 'Last activity', wide: true },
-  ];
+  protected readonly columns = computed<readonly Column[]>(() => {
+    const c = this.t().applied.page.columns;
+    return [
+      { key: 'application', header: c.application },
+      { key: 'sent', header: c.sent, muted: true, nowrap: true, wide: true, besidePane: true },
+      { key: 'status', header: c.status },
+      { key: 'last', header: c.last, wide: true },
+    ];
+  });
 
   private readonly items = computed(() => this.found()?.items ?? []);
   private readonly ids = computed(() => this.items().map((item) => item.id));
@@ -184,24 +185,33 @@ export class AppliedPage {
   );
   protected readonly rows = computed<TableRow<AppliedRow>[]>(() => {
     const today = this.today();
+    const w = this.t().applied;
+    const f = this.i18n.formats();
     return this.items().map((item) => {
-      const last = lastActivity(item, today);
+      const last = lastActivity({ w, f }, item, today);
       return {
         key: item.id,
         data: {
           role: item.role,
           company: item.company,
           logo: this.logos.logo(item.companyId),
-          sent: appliedDay(item.appliedAt, today),
-          status: statusPill(item.status),
-          reminder: reminderPill(item),
+          sent: appliedDay(f, item.appliedAt, today),
+          sentNarrow: ` · ${w.page.sentOn(appliedDay(f, item.appliedAt, today))}`,
+          status: statusPill(w, item.status),
+          reminder: reminderPill(w, item),
           what: last.what,
           when: last.when,
         },
       };
     });
   });
-  protected readonly keys = KEYS;
+  protected readonly keys = computed<readonly KeyHint[]>(() => {
+    const w = this.t().applied.page.keys;
+    return [
+      { keys: ['j', 'k'], label: w.move },
+      { keys: ['o'], label: w.open },
+    ];
+  });
   protected readonly registering = signal(false);
   /** The line above the table after a registration; `null` for none. */
   protected readonly registered = signal<string | null>(null);
@@ -261,8 +271,10 @@ export class AppliedPage {
 
   protected onRegistered(application: Application): void {
     this.registering.set(false);
-    const day = appliedDay(application.appliedAt, this.today());
-    this.registered.set(`${application.company}, ${application.role}, sent ${day}.`);
+    const day = appliedDay(this.i18n.formats(), application.appliedAt, this.today());
+    this.registered.set(
+      this.t().applied.page.registeredText(application.company, application.role, day),
+    );
     this.show(application.id);
   }
 

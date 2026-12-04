@@ -15,15 +15,12 @@ import { StatusIcon, StatusKind } from '../shared/status-icon/status-icon';
 import { Usage } from '../shared/usage/usage';
 import { AttentionList } from './attention/attention';
 import { attentionItems } from './attention-view';
+import type { Catalog } from '../i18n/en';
+import { Formats, I18n } from '../i18n/i18n';
+import { reasonLabel } from '../shared/mark-words';
 
 /** The zone of the pipeline on a server without settings, as there. */
 const DEFAULT_ZONE = 'Europe/Zurich';
-const LONG_DAY = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-});
-const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** The ISO day `days` before `now` in `zone`, the zone of the pipeline (`schedule.zone` of the settings). */
 export function isoDay(now: Date, zone: string, days = 0): string {
@@ -56,6 +53,8 @@ interface SourceToday {
 export class DigestPage {
   private readonly api = inject(JobsApi);
   protected readonly pipeline = inject(PipelineStore);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
 
   private readonly now = new Date();
   private readonly settings = this.api.settings();
@@ -71,13 +70,18 @@ export class DigestPage {
 
   protected readonly subtitle = computed(() => {
     const pipeline = this.pipeline.value();
-    const day = LONG_DAY.format(this.now);
-    const parts = [pipeline ? `${day} · ${openWords(pipeline.openVacancies)}.` : `${day}.`];
+    const t = this.t();
+    const f = this.i18n.formats();
+    const day = f.longDay(this.now);
+    const open = pipeline?.openVacancies;
+    const parts = [
+      open === undefined ? `${day}.` : `${day} · ${t.digest.open(f.number(open), open)}.`,
+    ];
     const last = pipeline?.collect.lastRunAt;
-    if (last) parts.push(`Last collection ${AT.format(new Date(last))}.`);
+    if (last) parts.push(t.digest.lastCollection(f.dateTime(last)));
     if (this.settings.hasValue()) {
-      const words = scheduleWords(this.settings.value().schedule, this.now);
-      parts.push(words.next ? `Next one ${words.next}.` : 'No collection is scheduled.');
+      const words = scheduleWords(t.collect.schedule, this.settings.value().schedule, this.now);
+      parts.push(words.next ? t.digest.nextOne(words.next) : t.digest.noneScheduled);
     }
     return parts.join(' ');
   });
@@ -85,35 +89,40 @@ export class DigestPage {
   protected readonly funnel = computed<Bar[]>(() => {
     if (!this.week.hasValue()) return [];
     const funnel = this.week.value().funnel;
+    const w = this.t().digest.bars;
     return [
-      { label: 'Found', value: funnel.found },
-      { label: 'Passed the title rules', value: funnel.passedTitle },
-      { label: 'With text', value: funnel.fetched },
-      { label: 'Passed the filters', value: funnel.passedFilters },
-      { label: 'Shortlisted', value: funnel.shortlisted },
-      { label: 'Applied', value: funnel.applied },
+      { label: w.found, value: funnel.found },
+      { label: w.passedTitle, value: funnel.passedTitle },
+      { label: w.fetched, value: funnel.fetched },
+      { label: w.passedFilters, value: funnel.passedFilters },
+      { label: w.shortlisted, value: funnel.shortlisted },
+      { label: w.applied, value: funnel.applied },
     ];
   });
 
   protected readonly reasons = computed<Bar[]>(() => {
     if (!this.month.hasValue()) return [];
-    return this.month
-      .value()
-      .rejectReasons.map((reason) => ({ label: reason.label, value: reason.count }));
+    return this.month.value().rejectReasons.map((reason) => ({
+      label: reasonLabel(this.t().shared.marks, reason),
+      value: reason.count,
+    }));
   });
 
   protected readonly attention = computed(() =>
-    attentionItems(this.pipeline.value()?.attention ?? []),
+    attentionItems(this.t(), this.i18n.formats(), this.pipeline.value()?.attention ?? []),
   );
 
-  protected readonly sourceColumns: readonly Column[] = [
-    { key: 'name', header: 'Source' },
-    { key: 'result', header: 'Last run', muted: true },
-    { key: 'found', header: 'Found', num: true },
-    { key: 'fresh', header: 'New', num: true },
-    { key: 'usage', header: 'Requests today' },
-    { key: 'next', header: 'Next run allowed', muted: true },
-  ];
+  protected readonly sourceColumns = computed<readonly Column[]>(() => {
+    const c = this.t().digest.columns;
+    return [
+      { key: 'name', header: c.name },
+      { key: 'result', header: c.result, muted: true },
+      { key: 'found', header: c.found, num: true },
+      { key: 'fresh', header: c.fresh, num: true },
+      { key: 'usage', header: c.usage },
+      { key: 'next', header: c.next, muted: true },
+    ];
+  });
 
   protected readonly sourceRows = computed<TableRow<SourceToday>[]>(() => {
     const launches = this.launches.hasValue() ? this.launches.value().items : [];
@@ -124,6 +133,7 @@ export class DigestPage {
       .map((source) => ({
         key: source.id,
         data: sourceToday(
+          { t: this.t(), f: this.i18n.formats() },
           source,
           runs.find((run) => run.source === source.id),
           this.now,
@@ -143,31 +153,36 @@ export class DigestPage {
   });
 }
 
-function openWords(count: number): string {
-  return `${count} open ${count === 1 ? 'vacancy' : 'vacancies'}`;
-}
-
 /** A source with its last run; without one, dashes. */
-function sourceToday(source: SourceConfig, last: Run | undefined, now: Date): SourceToday {
+function sourceToday(
+  { t, f }: { t: Catalog; f: Formats },
+  source: SourceConfig,
+  last: Run | undefined,
+  now: Date,
+): SourceToday {
   const usage = {
     name: source.badge?.name ?? source.id,
     used: source.requestsToday,
     limit: source.limits.requestsPerDay,
-    next: [nextRun(source.nextRunAt, now), blockedWords(source)].filter(Boolean).join(', '),
+    next: [nextRun(t, f, source.nextRunAt, now), blockedWords(t.collect, source)]
+      .filter(Boolean)
+      .join(', '),
   };
-  if (!last) return { ...usage, status: 'idle', result: 'no run yet', found: '—', fresh: '—' };
+  if (!last) {
+    return { ...usage, status: 'idle', result: t.digest.noRunYet, found: '—', fresh: '—' };
+  }
   return {
     ...usage,
     status: runStatus(last),
-    result: runResult(last),
+    result: runResult(t.collect, last),
     found: last.counters.found,
     fresh: last.counters.new,
   };
 }
 
-function nextRun(at: string | null, now: Date): string {
-  if (at === null || Date.parse(at) <= now.getTime()) return 'any time';
+function nextRun(t: Catalog, f: Formats, at: string | null, now: Date): string {
+  if (at === null || Date.parse(at) <= now.getTime()) return t.digest.anyTime;
   const date = new Date(at);
-  const words = timeWords(date, now);
-  return date.toDateString() === now.toDateString() ? `after ${words}` : words;
+  const words = timeWords(f, date, now);
+  return date.toDateString() === now.toDateString() ? t.digest.after(words) : words;
 }

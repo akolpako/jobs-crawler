@@ -20,11 +20,9 @@ import { VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { shortDay } from '../review/review-view';
 import { markChip, markLabel } from '../vacancy/vacancy-view';
 import { CriteriaVersion } from '../api/criteria';
-import { currentOf, listAction, VACANCY_KEYS } from './list-keys';
+import { currentOf, listAction, vacancyKeys } from './list-keys';
 import type { Catalog } from '../i18n/en';
-import { I18n } from '../i18n/i18n';
-
-const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+import { Formats, I18n } from '../i18n/i18n';
 
 /**
  * Vacancies a hard rule took out, all or of one criterion: a list and the selected one with the quote the filter
@@ -46,12 +44,12 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
     KeyHints,
   ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" paneLabel="Selected vacancy">
+    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.pane">
       <div list>
         <div class="screen-head">
           <div>
-            <h2>{{ criterion() ? label(criterion()!) : 'Filtered out' }}</h2>
-            <p>Taken out by a hard rule, each with a quote from the vacancy.</p>
+            <h2>{{ criterion() ? label(criterion()!) : t().evaluate.nav.filtered }}</h2>
+            <p>{{ t().evaluate.filtered.lead }}</p>
           </div>
         </div>
         <div aria-live="polite">
@@ -63,24 +61,29 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
           @let result = vacancies.value();
           @if (result.items.length > 0) {
             <app-pick-list
-              label="Vacancies filtered out"
+              [label]="t().evaluate.filtered.list"
               [items]="rows()"
               [current]="current()"
               (picked)="pick.emit($event)"
             />
-            <app-pager [(page)]="page" [size]="result.size" [total]="result.total" label="Pages" />
+            <app-pager
+              [(page)]="page"
+              [size]="result.size"
+              [total]="result.total"
+              [label]="t().evaluate.pages"
+            />
           } @else {
             <div class="list-empty">
               <app-empty-state
-                title="Nothing filtered out"
-                text="The filters took out no vacancy here."
+                [title]="t().evaluate.filtered.emptyTitle"
+                [text]="t().evaluate.filtered.emptyText"
               />
             </div>
           }
         } @else if (vacancies.error()) {
           <p class="notice-error message" role="alert">{{ loadError() }}</p>
         } @else {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
@@ -95,7 +98,7 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
             <div>
               <h3>{{ vacancy.role }}</h3>
               <p>
-                {{ vacancy.company ?? 'Hidden employer'
+                {{ vacancy.company ?? t().shared.hiddenEmployer
                 }}<app-place [location]="vacancy" lead=", " />
               </p>
             </div>
@@ -108,14 +111,16 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
                 [disabled]="returning()"
                 (click)="returnToQueue(vacancy.id)"
               >
-                Return to the queue
+                {{ t().evaluate.filtered.returnToQueue }}
               </button>
             }
-            <a class="btn" [routerLink]="['/vacancy', vacancy.id]">Open <kbd>o</kbd></a>
+            <a class="btn" [routerLink]="['/vacancy', vacancy.id]"
+              >{{ t().evaluate.open }} <kbd>o</kbd></a
+            >
           </div>
           @if (quotes().length > 0) {
             <section>
-              <h4>Why it was filtered out</h4>
+              <h4>{{ t().evaluate.filtered.why }}</h4>
               @for (rule of quotes(); track rule.criterion) {
                 <app-quote
                   [text]="rule.quote"
@@ -128,7 +133,7 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
             <app-kv [pairs]="facts()" />
           </section>
           <section>
-            <h4>Vacancy text</h4>
+            <h4>{{ t().evaluate.vacancyText }}</h4>
             <app-vacancy-text
               [text]="vacancy.text"
               [quotes]="quoteTexts()"
@@ -136,12 +141,12 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
             />
           </section>
         } @else if (current()) {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         } @else {
-          <p class="pane-empty">Pick a vacancy to see why it was filtered out.</p>
+          <p class="pane-empty">{{ t().evaluate.filtered.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys" />
+      <app-key-hints keys [hints]="keys()" />
     </app-sheet>
   `,
   styleUrl: './evaluate.css',
@@ -150,6 +155,7 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
 export class FilteredView {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
@@ -191,7 +197,7 @@ export class FilteredView {
   protected quoteCite(criterion: string, step: 'filter' | 'rating' | undefined): string {
     return quoteCite(this.i18n.t().shared, criterion, step);
   }
-  protected readonly keys = VACANCY_KEYS;
+  protected readonly keys = computed(() => vacancyKeys(this.t().evaluate.keys));
 
   protected readonly rows = computed<PickItem[]>(() =>
     this.items().map((vacancy) => ({
@@ -216,14 +222,15 @@ export class FilteredView {
     if (!this.detail.hasValue()) return [];
     const vacancy = this.detail.value();
     const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
+    const t = this.t();
     return [
-      rulesFact(vacancy.filter?.rules ?? []),
-      { label: 'Decided by', value: decidedBy(this.i18n.t().shared, vacancy.filter) },
-      ...marksFact(this.i18n.t().shared, vacancy, this.version()),
-      ...evaluatedFact(vacancy),
-      ...criteriaFact(vacancy.criteriaVersion, this.criteriaVersion()),
+      rulesFact(t, vacancy.filter?.rules ?? []),
+      { label: t.evaluate.filtered.decidedBy, value: decidedBy(t.shared, vacancy.filter) },
+      ...marksFact(t, vacancy, this.version()),
+      ...evaluatedFact(t, this.i18n.formats(), vacancy),
+      ...criteriaFact(t, vacancy.criteriaVersion, this.criteriaVersion()),
       {
-        label: 'Source',
+        label: t.evaluate.source,
         value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),
       },
     ];
@@ -241,7 +248,7 @@ export class FilteredView {
       const vacancy = await this.api.setStatus(id, { status: 'fetched' });
       this.message.set({
         kind: 'ok',
-        text: `${vacancy.role} is back in the queue of the filters.`,
+        text: this.t().evaluate.filtered.backInQueue(vacancy.role),
       });
       this.vacancies.reload();
       this.pipeline.reload();
@@ -261,40 +268,36 @@ export class FilteredView {
   }
 }
 
-function rulesFact(rules: readonly { readonly criterion: string }[]): KvPair {
+function rulesFact(t: Catalog, rules: readonly { readonly criterion: string }[]): KvPair {
+  const w = t.evaluate.filtered;
   return {
-    label: rules.length > 1 ? 'Rules' : 'Rule',
+    label: rules.length > 1 ? w.rules : w.rule,
     value:
-      rules.length > 0
-        ? rules.map((rule) => keyLabel(rule.criterion)).join(', ')
-        : keyLabel('unknown'),
+      rules.length > 0 ? rules.map((rule) => keyLabel(rule.criterion)).join(', ') : w.unknownRule,
   };
 }
 
-function marksFact(
-  words: Catalog['shared'],
-  vacancy: VacancyDetail,
-  version: CriteriaVersion | null,
-): KvPair[] {
+function marksFact(t: Catalog, vacancy: VacancyDetail, version: CriteriaVersion | null): KvPair[] {
   if (vacancy.marks.length === 0) return [];
   return [
     {
-      label: 'Marks',
+      label: t.evaluate.filtered.marks,
       value: vacancy.marks.map((mark) => markLabel(mark, version)).join(', '),
-      chips: vacancy.marks.map((mark) => markChip(words, mark, version)),
+      chips: vacancy.marks.map((mark) => markChip(t.shared, mark, version)),
     },
   ];
 }
 
-function evaluatedFact(vacancy: VacancyDetail): KvPair[] {
+function evaluatedFact(t: Catalog, f: Formats, vacancy: VacancyDetail): KvPair[] {
   return vacancy.evaluatedAt
-    ? [{ label: 'Evaluated', value: AT.format(new Date(vacancy.evaluatedAt)) }]
+    ? [{ label: t.evaluate.filtered.evaluated, value: f.dateTime(vacancy.evaluatedAt) }]
     : [];
 }
 
 /** The criteria version the vacancy was judged by, and whether a newer one is active. */
-function criteriaFact(version: number | null, active: number | null): KvPair[] {
+function criteriaFact(t: Catalog, version: number | null, active: number | null): KvPair[] {
   if (version === null) return [];
-  const older = active !== null && version < active ? ', older than the current one' : '';
-  return [{ label: 'Criteria', value: `version ${version}${older}` }];
+  const w = t.evaluate;
+  const older = active !== null && version < active;
+  return [{ label: w.criteria, value: older ? w.olderVersion(version) : w.version(version) }];
 }

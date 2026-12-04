@@ -7,6 +7,11 @@ import { PIPELINE } from '../pipeline/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
+import { en } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
+import { ru } from '../i18n/ru';
+
+const F = new Formats('en-GB');
 
 function page<T>(items: T[]) {
   return { items, page: 0, size: 50, total: items.length };
@@ -15,7 +20,9 @@ function page<T>(items: T[]) {
 const CRITERIA = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
-  hardRules: [{ key: 'language', label: 'Language', fail: 'German C1', pass: 'English', unclear: null }],
+  hardRules: [
+    { key: 'language', label: 'Language', fail: 'German C1', pass: 'English', unclear: null },
+  ],
   plus: [],
   minus: [],
   lowest: 0,
@@ -27,7 +34,15 @@ const CRITERIA = {
 const VERSION_2 = {
   ...CRITERIA,
   version: 2,
-  hardRules: [{ key: 'office', label: 'Office', unclear: 'The office mode is not stated', fail: null, pass: null }],
+  hardRules: [
+    {
+      key: 'office',
+      label: 'Office',
+      unclear: 'The office mode is not stated',
+      fail: null,
+      pass: null,
+    },
+  ],
 };
 
 describe('EvaluatePage', () => {
@@ -208,7 +223,10 @@ describe('EvaluatePage', () => {
           unconfirmed: [],
           step: 'filter',
         },
-        marks: [{ key: 'office', text: null }, { key: 'other', text: 'Client name not given' }],
+        marks: [
+          { key: 'office', text: null },
+          { key: 'other', text: 'Client name not given' },
+        ],
         text: 'Profil\n- Deutsch zwingend erforderlich',
       }),
     );
@@ -426,6 +444,8 @@ describe('evaluationDays', () => {
   it('puts the runs of both steps newest first under their day, and warns when batches came back short', () => {
     const now = new Date(2026, 10, 16, 20);
     const days = evaluationDays(
+      en,
+      F,
       [
         run({
           id: 'f1',
@@ -460,5 +480,41 @@ describe('evaluationDays', () => {
       ['Yesterday', '06:10, Rating warn 34 min'],
     ]);
     expect(days[1].rows[0].summary).toBe('6 of 9 returned');
+  });
+});
+
+describe('evaluationDays in Russian', () => {
+  it('says the step, the status and how many came back', () => {
+    const now = new Date(2026, 10, 16, 20);
+    const days = evaluationDays(
+      ru,
+      new Formats('ru'),
+      [
+        run({
+          id: 'r1',
+          stage: 'rating',
+          startedAt: new Date(2026, 10, 16, 18, 40).toISOString(),
+          finishedAt: new Date(2026, 10, 16, 18, 42).toISOString(),
+          counters: { ...run().counters, taken: 9, submitted: 6 },
+        }),
+      ],
+      now,
+    );
+
+    expect(days).toEqual([
+      {
+        day: 'Сегодня',
+        rows: [
+          {
+            id: 'r1',
+            status: 'warn',
+            statusText: 'Завершён с проблемой',
+            title: '18:40, Оценка',
+            summary: 'возвращено 6 из 9',
+            took: '2 мин',
+          },
+        ],
+      },
+    ]);
   });
 });

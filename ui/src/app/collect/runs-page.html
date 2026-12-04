@@ -1,36 +1,34 @@
-<app-sheet variant="split" [stackPane]="true" paneLabel="Selected run">
+<app-sheet variant="split" [stackPane]="true" [paneLabel]="t().collect.runs.pane">
   <div list>
     <div class="screen-head">
       <div>
-        <h2>Runs</h2>
-        <p>Every start of the collector, newest first</p>
+        <h2>{{ t().titles.runs }}</h2>
+        <p>{{ t().collect.runs.subtitle }}</p>
       </div>
     </div>
 
-    <form class="collect" (submit)="start($event)" aria-label="Collect now">
+    <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
       <label class="field-group">
-        <span class="field-label">Source</span>
+        <span class="field-label">{{ t().collect.runs.source }}</span>
         <select class="field" [formField]="collectForm.source">
-          <option value="">All enabled</option>
+          <option value="">{{ t().collect.runs.allEnabled }}</option>
           @for (source of sources.value(); track source.id) {
             <option [value]="source.id">
-              {{ source.id }}{{ source.enabled ? '' : ' (disabled)' }}
+              {{ source.id }}{{ source.enabled ? '' : t().collect.runs.disabled }}
             </option>
           }
         </select>
       </label>
       <label class="check">
-        <input type="checkbox" [formField]="collectForm.dryRun" />
-        Dry run
-      </label>
+        <input type="checkbox" [formField]="collectForm.dryRun" />{{
+          t().collect.runs.dryRun
+        }}</label
+      >
       <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
-        Collect now
+        {{ t().collect.runs.collectNow }}
       </button>
     </form>
-    <p class="hint">
-      A dry run only searches and counts: it saves nothing. A source run too soon after its previous
-      run, or out of its daily request budget, is skipped.
-    </p>
+    <p class="hint">{{ t().collect.runs.hint }}</p>
     <div aria-live="polite">
       @if (collectMessage(); as message) {
         <div class="message" [class]="'notice-' + message.kind">
@@ -56,12 +54,20 @@
         @if (result.items.length > 0) {
           <app-run-list [days]="days()" [current]="current()" (picked)="current.set($event)" />
         } @else {
-          <app-empty-state title="No runs yet" text="Start a collection to see its runs here." />
+          <app-empty-state
+            [title]="t().collect.runs.emptyTitle"
+            [text]="t().collect.runs.emptyText"
+          />
         }
       </div>
-      <app-pager [(page)]="page" [size]="result.size" [total]="result.total" label="Run pages" />
+      <app-pager
+        [(page)]="page"
+        [size]="result.size"
+        [total]="result.total"
+        [label]="t().collect.runs.pages"
+      />
     } @else if (launches.isLoading()) {
-      <p class="note" role="status">Loading…</p>
+      <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>
 
@@ -70,7 +76,7 @@
       <div class="screen-head">
         <div>
           <h2>{{ run.title }}</h2>
-          <p>Started by {{ run.startedBy }}{{ run.launch.dryRun ? ', dry run' : '' }}</p>
+          <p>{{ run.startedLine }}</p>
         </div>
         <app-pill [text]="run.status" [tone]="run.tone" />
       </div>
@@ -78,10 +84,10 @@
         <app-kv [pairs]="run.facts" />
       </section>
       <section class="section">
-        <h4>By source</h4>
+        <h4>{{ t().collect.runs.bySource }}</h4>
         <app-data-table
-          caption="Runs of this start by source"
-          [columns]="sourceColumns"
+          [caption]="t().collect.runs.tableCaption"
+          [columns]="sourceColumns()"
           [rows]="run.sources"
         >
           <ng-template appCell="source" let-row>
@@ -95,13 +101,13 @@
       </section>
       @if (run.marks.length > 0) {
         <section class="section">
-          <h4>Marks</h4>
+          <h4>{{ t().collect.runs.marks }}</h4>
           <app-kv [pairs]="run.marks" />
         </section>
       }
       @if (run.errors.length > 0) {
         <section class="section">
-          <h4>Errors</h4>
+          <h4>{{ t().collect.runs.errors }}</h4>
           @for (error of run.errors; track $index) {
             <p class="notice-error message">{{ error }}</p>
           }
@@ -109,13 +115,13 @@
       }
       @if (!run.launch.dryRun) {
         <p class="note">
-          <a routerLink="/collect/raw" [queryParams]="{ run: run.launch.launchId }"
-            >Raw vacancies of this run</a
-          >
+          <a routerLink="/collect/raw" [queryParams]="{ run: run.launch.launchId }">{{
+            t().collect.runs.rawOfRun
+          }}</a>
         </p>
       }
     } @else {
-      <p class="pane-empty">Pick a run to see it here.</p>
+      <p class="pane-empty">{{ t().collect.runs.pick }}</p>
     }
   </div>
 </app-sheet>

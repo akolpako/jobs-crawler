@@ -80,10 +80,7 @@ describe('RawPage', () => {
       .flush([source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#000' } })]);
   }
 
-  async function answer(
-    result: VacancyPage,
-    url = '/api/vacancies?page=0',
-  ): Promise<void> {
+  async function answer(result: VacancyPage, url = '/api/vacancies?page=0'): Promise<void> {
     await vi.waitFor(() => {
       TestBed.tick();
       http.expectOne(url).flush(result);

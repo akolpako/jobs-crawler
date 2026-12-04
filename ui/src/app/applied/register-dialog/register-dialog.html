@@ -1,3 +1,4 @@
+@let r = t().applied.register;
 <dialog
   #dialog
   aria-modal="true"
@@ -5,36 +6,40 @@
   aria-describedby="register-text"
   (cancel)="cancel($event)"
 >
-  <h2 id="register-title">Register an application</h2>
-  <p id="register-text" class="lead">
-    One you sent outside the pipeline. A vacancy marked as applied in Prepare is here already.
-  </p>
+  <h2 id="register-title">{{ t().applied.register.title }}</h2>
+  <p id="register-text" class="lead">{{ t().applied.register.lead }}</p>
   @if (existing(); as found) {
     <div class="state-note" role="status">
-      <app-status-icon kind="ok" label="Stored already" />
+      <app-status-icon kind="ok" [label]="t().applied.register.storedAlready" />
       <div>
-        <b>Stored already:</b> {{ found.company }}, {{ found.role }}, sent {{ existingDay() }}.
-        Nothing was written; change it in its pane.<br />
-        <button #showIt type="button" class="btn" (click)="show()">Show it</button>
+        <b>{{ t().applied.register.storedAlreadyColon }}</b>
+        {{ t().applied.register.storedText(found.company, found.role, existingDay()) }}<br />
+        <button #showIt type="button" class="btn" (click)="show()">{{ r.showIt }}</button>
       </div>
     </div>
   }
   <form (submit)="send($event)">
     <div class="grid">
       <label class="field-group">
-        <span class="field-label">Company <span class="req">(required)</span></span>
+        <span class="field-label"
+          >{{ t().applied.register.company }}
+          <span class="req">{{ t().applied.register.required }}</span></span
+        >
         <input #company class="field" [formField]="registration.company" />
       </label>
       <label class="field-group">
-        <span class="field-label">Role <span class="req">(required)</span></span>
+        <span class="field-label"
+          >{{ t().applied.register.role }}
+          <span class="req">{{ t().applied.register.required }}</span></span
+        >
         <input class="field" [formField]="registration.role" />
       </label>
       <label class="field-group full">
-        <span class="field-label">Posting link</span>
+        <span class="field-label">{{ t().applied.register.link }}</span>
         <input class="field" type="url" placeholder="https://" [formField]="registration.link" />
       </label>
       <label class="field-group">
-        <span class="field-label">Sent</span>
+        <span class="field-label">{{ t().applied.register.sent }}</span>
         <input
           #sent
           class="field"
@@ -45,18 +50,21 @@
         />
       </label>
       <label class="field-group">
-        <span class="field-label">Channel</span>
+        <span class="field-label">{{ t().applied.register.channel }}</span>
         <input class="field" [formField]="registration.channel" />
       </label>
       <label class="field-group full">
-        <span class="field-label">Salary</span>
+        <span class="field-label">{{ t().applied.register.salary }}</span>
         <input class="field" [formField]="registration.salary" />
       </label>
     </div>
     <details>
-      <summary>Note and files<small>full paths on this computer; optional</small></summary>
+      <summary>
+        {{ t().applied.register.noteAndFiles
+        }}<small>{{ t().applied.register.noteAndFilesHint }}</small>
+      </summary>
       <label class="field-group note">
-        <span class="field-label">Note</span>
+        <span class="field-label">{{ t().applied.register.note }}</span>
         <input class="field mono-in" [formField]="registration.notePath" />
       </label>
       @for (file of files(); track $index; let n = $index) {
@@ -64,41 +72,47 @@
           <select
             #kind
             class="field"
-            [attr.aria-label]="'Kind of file ' + (n + 1)"
+            [attr.aria-label]="t().applied.register.kindOf(n + 1)"
             (change)="setKind(n, kind.value)"
           >
-            @for (option of kinds; track option.kind) {
-              <option [value]="option.kind" [selected]="option.kind === file.kind">
-                {{ option.label }}
+            @for (option of kinds; track option) {
+              <option [value]="option" [selected]="option === file.kind">
+                {{ t().applied.register.kinds[option] }}
               </option>
             }
           </select>
           <input
             #path
             class="field path mono-in"
-            [attr.aria-label]="'Path of file ' + (n + 1)"
-            placeholder="Full path"
+            [attr.aria-label]="t().applied.register.pathOf(n + 1)"
+            [placeholder]="t().applied.register.fullPath"
             [value]="file.path"
             (input)="setPath(n, path.value)"
           />
           <button
             type="button"
             class="btn"
-            [attr.aria-label]="'Remove file ' + (n + 1)"
+            [attr.aria-label]="t().applied.register.removeFile(n + 1)"
             (click)="removeFile(n)"
           >
-            Remove
+            {{ t().applied.register.remove }}
           </button>
         </div>
       }
-      <button type="button" class="btn add" (click)="addFile()">+ Add a file</button>
+      <button type="button" class="btn add" (click)="addFile()">
+        {{ t().applied.register.addFile }}
+      </button>
     </details>
     @if (error(); as message) {
       <p class="notice-error" role="alert">{{ message }}</p>
     }
     <div class="foot">
-      <button type="button" class="btn" (click)="closed.emit()">Cancel</button>
-      <button type="submit" class="btn primary" [disabled]="!ready() || busy()">Register</button>
+      <button type="button" class="btn" (click)="closed.emit()">
+        {{ t().applied.register.cancel }}
+      </button>
+      <button type="submit" class="btn primary" [disabled]="!ready() || busy()">
+        {{ t().applied.register.submit }}
+      </button>
     </div>
   </form>
 </dialog>

@@ -10,7 +10,13 @@ const ACTIVE: CriteriaVersion = {
   createdAt: '2026-11-15T10:00:00Z',
   hardRules: [
     { key: 'language', label: 'Language', fail: 'German C1', pass: 'English', unclear: null },
-    { key: 'client', label: 'Client', unclear: 'Agency without the client', fail: null, pass: null },
+    {
+      key: 'client',
+      label: 'Client',
+      unclear: 'Agency without the client',
+      fail: null,
+      pass: null,
+    },
   ],
   plus: [
     { n: 1, text: 'Lead scope', weight: 2, label: 'Role scope' },

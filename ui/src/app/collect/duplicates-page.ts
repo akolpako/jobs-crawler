@@ -33,14 +33,14 @@ import type { Catalog } from '../i18n/en';
 type SegmentId =
   'all' | 'merged' | 'doubtful' | 'parallel' | 'reposted' | 'not_duplicate' | 'split';
 
-const SEGMENTS: readonly { readonly id: SegmentId; readonly label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'merged', label: 'Merged' },
-  { id: 'doubtful', label: 'Possible' },
-  { id: 'parallel', label: 'Parallel' },
-  { id: 'reposted', label: 'Reposted' },
-  { id: 'not_duplicate', label: 'Not a duplicate' },
-  { id: 'split', label: 'Split' },
+const SEGMENTS: readonly SegmentId[] = [
+  'all',
+  'merged',
+  'doubtful',
+  'parallel',
+  'reposted',
+  'not_duplicate',
+  'split',
 ];
 
 /** Every verdict but `none`: the checks that found no duplicate are shown only on demand. */
@@ -72,22 +72,23 @@ export function duplicateRow(
   const placeOf = (vacancy: DuplicateVacancy | null) =>
     vacancy?.places.map((place) => place.id).join() || (vacancy?.city ?? '');
   const pill = verdictPill(t.duplicates, pair.decision.verdict);
-  const you = pair.decision.by === 'system' ? '' : 'you, ';
+  const w = t.collect.pairs;
+  const day = decisionDay(f, pair.decision.at);
   return {
     key: pair.decision.pairKey,
     sites: [
       siteOf(t.shared.unknownSite, sites, first?.sources[0]?.source),
       siteOf(t.shared.unknownSite, sites, second?.sources[0]?.source),
     ],
-    role: first?.role ?? 'A vacancy no longer stored',
+    role: first?.role ?? w.noLongerStored,
     otherRole: second && second.role !== first?.role ? second.role : null,
-    company: first?.company ?? second?.company ?? 'Hidden employer',
+    company: first?.company ?? second?.company ?? t.shared.hiddenEmployer,
     location: first ?? { city: null, places: [], remoteSpelling: null },
     otherLocation: second && placeOf(second) !== placeOf(first) ? second : null,
     verdict: pill.text,
     tone: pill.tone,
-    numbers: signals ? `${percent(signals.containment)} contained` : 'decided by you',
-    when: `${you}${decisionDay(f, pair.decision.at)}`,
+    numbers: signals ? w.contained(percent(signals.containment)) : w.byYou,
+    when: pair.decision.by === 'system' ? day : w.youOn(day),
   };
 }
 
@@ -113,6 +114,7 @@ function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacanc
 export class DuplicatesPage {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
   private readonly compareRoute = injectCompareRoute();
@@ -149,10 +151,10 @@ export class DuplicatesPage {
 
   /** Counts only on the segment shown: the server counts the pages of one filter. */
   protected readonly segments = computed<Segment[]>(() =>
-    SEGMENTS.map((segment) => ({
-      ...segment,
-      count:
-        segment.id === this.segment() && this.pairs.hasValue() ? this.pairs.value().total : null,
+    SEGMENTS.map((id) => ({
+      id,
+      label: this.t().collect.pairs.segments[id],
+      count: id === this.segment() && this.pairs.hasValue() ? this.pairs.value().total : null,
     })),
   );
 
@@ -183,10 +185,11 @@ export class DuplicatesPage {
   protected readonly heading = computed(() => {
     const pair = this.selected();
     if (!pair) return null;
-    const who = pair.decision.by === 'system' ? 'the system' : 'you';
+    const w = this.t().collect.pairs;
+    const at = decisionTime(this.i18n.formats(), pair.decision.at);
     return {
-      verdict: verdictPill(this.i18n.t().duplicates, pair.decision.verdict).text,
-      line: `Last decided by ${who}, ${decisionTime(this.i18n.formats(), pair.decision.at)}.`,
+      verdict: verdictPill(this.t().duplicates, pair.decision.verdict).text,
+      line: pair.decision.by === 'system' ? w.lastBySystem(at) : w.lastByYou(at),
     };
   });
 
@@ -195,9 +198,10 @@ export class DuplicatesPage {
     if (!pair) return [];
     const [first, second] = ordered(pair);
     const merged = pair.decision.verdict === 'merged' || pair.decision.verdict === 'merged_hidden';
+    const w = this.t().collect.pairs;
     return [
-      first && this.posting(first, 'earlier'),
-      second && this.posting(second, merged ? 'merged into the earlier' : 'later'),
+      first && this.posting(first, w.earlier),
+      second && this.posting(second, merged ? w.mergedInto : w.later),
     ].filter((posting): posting is PostingView => posting !== null);
   });
 
@@ -269,7 +273,7 @@ export class DuplicatesPage {
       date: shortDay(this.i18n.formats(), vacancy.postedAt ?? vacancy.discoveredAt.slice(0, 10)),
       label,
       role: vacancy.role,
-      company: vacancy.company ?? 'Hidden employer',
+      company: vacancy.company ?? this.t().shared.hiddenEmployer,
       location: vacancy,
       status: status.text,
       tone: status.tone,

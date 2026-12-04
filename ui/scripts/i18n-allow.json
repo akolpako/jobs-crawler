@@ -1,8 +1,11 @@
 {
   "words": [
+    "/jobs evaluate",
     "/jobs prepare",
+    "/jobs status",
     "AI",
     "Esc",
+    "https://",
     "jobs.ch",
     "LinkedIn",
     "o",
@@ -12,10 +15,6 @@
     "x"
   ],
   "folders": [
-    "src/app/applied",
-    "src/app/collect",
-    "src/app/digest",
-    "src/app/evaluate",
     "src/app/settings/criteria-page.ts",
     "src/app/settings/criteria-part",
     "src/app/settings/export-page.ts",

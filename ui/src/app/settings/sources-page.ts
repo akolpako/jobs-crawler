@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
+import { I18n } from '../i18n/i18n';
 import { blockedWords } from '../collect/cooldown-words';
 import { SourceConfig } from '../api/source';
 import { problemMessage } from '../api/problem';
@@ -95,6 +96,7 @@ const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
 })
 export class SourcesPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   private readonly pipeline = inject(PipelineStore);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -201,7 +203,7 @@ export class SourcesPage implements HasUnsavedChanges {
   }
 
   protected blocked(draft: SourceDraft): string | null {
-    return blockedWords(draft.saved);
+    return blockedWords(this.i18n.t().collect, draft.saved);
   }
 
   protected isEditingWord(source: string, item: WordItem): boolean {

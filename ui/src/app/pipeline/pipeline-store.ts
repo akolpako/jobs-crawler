@@ -78,7 +78,12 @@ export class PipelineStore {
     this.startFailure.set(null);
     try {
       const ask = { source: null, dryRun: false };
-      if (!(await this.confirmation.ask(await collectQuestionNow(this.api, ask)))) return;
+      if (
+        !(await this.confirmation.ask(
+          await collectQuestionNow({ t: this.i18n.t(), f: this.i18n.formats() }, this.api, ask),
+        ))
+      )
+        return;
       await this.collect();
     } finally {
       this.starting.set(false);

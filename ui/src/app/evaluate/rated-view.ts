@@ -31,10 +31,8 @@ import { MinusMark, minusMarks, VacancyText } from '../shared/vacancy-text/vacan
 import { shortDay } from '../review/review-view';
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../vacancy/vacancy-view';
 import { groupName } from './group-name';
-import { currentOf, listAction, VACANCY_KEYS } from './list-keys';
+import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { I18n } from '../i18n/i18n';
-
-const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /** Statuses a rated vacancy can have: new, then decided by the user or taken down. */
 export const RATED_STATUSES = [
@@ -85,20 +83,20 @@ export function bandRule(
     KeyHints,
   ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" paneLabel="Selected vacancy">
+    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.pane">
       <div list>
         <div class="screen-head">
           <div>
-            <h2>{{ group() ? groupName() : 'Rated' }}</h2>
+            <h2>{{ group() ? groupName() : t().evaluate.nav.rated }}</h2>
             <p>{{ rule() }}</p>
           </div>
         </div>
         <app-toolbar
-          [segments]="segments"
+          [segments]="segments()"
           [selected]="segment()"
           (selectedChange)="segment.set($event)"
           [(search)]="search"
-          searchLabel="Search role or company"
+          [searchLabel]="t().evaluate.rated.search"
         />
         @if (error(); as message) {
           <p class="notice-error message" role="alert">{{ message }}</p>
@@ -107,7 +105,7 @@ export function bandRule(
           @let result = vacancies.value();
           @if (result.items.length > 0) {
             <app-pick-list
-              label="Rated vacancies"
+              [label]="t().evaluate.rated.list"
               [items]="rows()"
               [current]="current()"
               (picked)="pick.emit($event)"
@@ -116,16 +114,19 @@ export function bandRule(
               [(page)]="page"
               [size]="result.size"
               [total]="result.total"
-              label="Pages"
-              [order]="group() ? 'highest score first' : 'newest first'"
+              [label]="t().evaluate.pages"
+              [order]="group() ? t().evaluate.rated.highestFirst : t().evaluate.rated.newestFirst"
             />
           } @else {
             <div class="list-empty">
-              <app-empty-state title="No rated vacancies" text="Nothing rated matches here." />
+              <app-empty-state
+                [title]="t().evaluate.rated.emptyTitle"
+                [text]="t().evaluate.rated.emptyText"
+              />
             </div>
           }
         } @else if (vacancies.isLoading()) {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
@@ -140,18 +141,20 @@ export function bandRule(
             <div>
               <h3>{{ vacancy.role }}</h3>
               <p>
-                {{ vacancy.company ?? 'Hidden employer'
+                {{ vacancy.company ?? t().shared.hiddenEmployer
                 }}<app-place [location]="vacancy" lead=", " />
               </p>
             </div>
           </div>
           <div class="actions">
-            <a class="btn" [routerLink]="['/vacancy', vacancy.id]">Open <kbd>o</kbd></a>
+            <a class="btn" [routerLink]="['/vacancy', vacancy.id]"
+              >{{ t().evaluate.open }} <kbd>o</kbd></a
+            >
           </div>
           @if (vacancy.rating; as rating) {
             <section>
               <app-rating-why
-                [title]="'Why ' + bandName(rating.group)"
+                [title]="t().review.why(bandName(t(), rating.group))"
                 [note]="paneRule()"
                 [score]="rating.score"
                 [band]="rating.group"
@@ -166,7 +169,9 @@ export function bandRule(
             </section>
             @if (rating.summary) {
               <section>
-                <h4>Summary<small>by the agent</small></h4>
+                <h4>
+                  {{ t().evaluate.rated.summary }}<small>{{ t().evaluate.rated.byAgent }}</small>
+                </h4>
                 <p class="summary">{{ rating.summary }}</p>
               </section>
             }
@@ -175,7 +180,7 @@ export function bandRule(
             <app-kv [pairs]="facts()" />
           </section>
           <section>
-            <h4>Vacancy text</h4>
+            <h4>{{ t().evaluate.vacancyText }}</h4>
             <app-vacancy-text
               [text]="vacancy.text"
               [minuses]="minuses()"
@@ -183,12 +188,12 @@ export function bandRule(
             />
           </section>
         } @else if (current()) {
-          <p class="note" role="status">Loading…</p>
+          <p class="note" role="status">{{ t().common.loading }}</p>
         } @else {
-          <p class="pane-empty">Pick a vacancy to see why it is in its band.</p>
+          <p class="pane-empty">{{ t().evaluate.rated.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys" />
+      <app-key-hints keys [hints]="keys()" />
     </app-sheet>
   `,
   styleUrl: './evaluate.css',
@@ -207,6 +212,7 @@ export function bandRule(
 export class RatedView {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
 
@@ -219,7 +225,7 @@ export class RatedView {
   /** The id of the row to select. */
   readonly pick = output<string>();
 
-  protected readonly keys = VACANCY_KEYS;
+  protected readonly keys = computed(() => vacancyKeys(this.t().evaluate.keys));
   protected readonly bandName = groupName;
   protected readonly segment = signal('all');
   protected readonly search = signal('');
@@ -248,11 +254,14 @@ export class RatedView {
   private readonly sources = this.api.sources();
   protected readonly text = viewChild(VacancyText);
 
-  protected readonly segments: readonly Segment[] = [
-    { id: 'all', label: 'All' },
-    { id: 'new', label: 'Still new' },
-    { id: 'decided', label: 'Decided' },
-  ];
+  protected readonly segments = computed<readonly Segment[]>(() => {
+    const w = this.t().evaluate.rated.segments;
+    return [
+      { id: 'all', label: w.all },
+      { id: 'new', label: w.new },
+      { id: 'decided', label: w.decided },
+    ];
+  });
 
   /** The newest version: its bands name the rule of a band in the list head. */
   private readonly latest = computed(() =>
@@ -268,11 +277,10 @@ export class RatedView {
 
   protected readonly rule = computed(() => {
     const group = this.group();
-    if (group === WATCH_LIST) return 'Companies and vacancies on hold.';
-    const band = group ? bandRule(this.i18n.t().shared.score.range, this.latest(), group) : null;
-    return band
-      ? `${band}. Highest score first.`
-      : "Passed the filters, with the score the server counted from the agent's pluses and minuses.";
+    const w = this.t().evaluate.rated;
+    if (group === WATCH_LIST) return w.watchRule;
+    const band = group ? bandRule(this.t().shared.score.range, this.latest(), group) : null;
+    return band ? w.bandRule(band) : w.allRule;
   });
   protected readonly paneRule = computed(() => {
     const rating = this.loaded()?.rating;
@@ -322,16 +330,17 @@ export class RatedView {
     const vacancy = this.loaded();
     if (!vacancy) return [];
     const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
+    const w = this.t().evaluate;
     return [
-      { label: 'Now', value: statusPill(this.i18n.t().shared, vacancy.status).text },
+      { label: w.rated.now, value: statusPill(this.t().shared, vacancy.status).text },
       ...(vacancy.evaluatedAt
-        ? [{ label: 'Rated', value: AT.format(new Date(vacancy.evaluatedAt)) }]
+        ? [{ label: w.rated.rated, value: this.i18n.formats().dateTime(vacancy.evaluatedAt) }]
         : []),
       ...(vacancy.criteriaVersion !== null
-        ? [{ label: 'Criteria', value: `version ${vacancy.criteriaVersion}` }]
+        ? [{ label: w.criteria, value: w.version(vacancy.criteriaVersion) }]
         : []),
       {
-        label: 'Source',
+        label: w.source,
         value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),
       },
     ];

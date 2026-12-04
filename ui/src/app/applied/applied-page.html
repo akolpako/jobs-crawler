@@ -1,30 +1,32 @@
-<app-sheet variant="wide" [stackPane]="selected() !== null" paneLabel="Selected application">
+<app-sheet variant="wide" [stackPane]="selected() !== null" [paneLabel]="t().applied.page.pane">
   <div list>
     <div class="screen-head">
       <div>
-        <h2>Applied</h2>
-        <p>
-          What you sent and what happened since. Events are yours to add; nothing is read from mail.
-        </p>
+        <h2>{{ t().screens.applied }}</h2>
+        <p>{{ t().applied.page.lead }}</p>
       </div>
-      <button type="button" class="btn" (click)="register()">Register an application</button>
+      <button type="button" class="btn" (click)="register()">
+        {{ t().applied.page.register }}
+      </button>
     </div>
 
     @if (loadError(); as message) {
       <div class="load-error" role="alert">
-        <h3>Could not read the applications</h3>
+        <h3>{{ t().applied.page.readFailed }}</h3>
         <p>{{ message }}</p>
-        <button type="button" class="btn" (click)="tryAgain()">Try again</button>
+        <button type="button" class="btn" (click)="tryAgain()">
+          {{ t().applied.page.tryAgain }}
+        </button>
       </div>
     } @else if (nothingSent()) {
       <div class="list-empty">
         <app-empty-state
           kind="empty"
-          title="Nothing sent yet"
-          text="An application comes here when you mark a vacancy as applied in Prepare, or when you register one you sent yourself."
-          actionLabel="Go to Prepare"
+          [title]="t().applied.page.nothingSentTitle"
+          [text]="t().applied.page.nothingSentText"
+          [actionLabel]="t().applied.page.goToPrepare"
           (action)="goToPrepare()"
-          secondaryLabel="Register an application"
+          [secondaryLabel]="t().applied.page.register"
           (secondary)="register()"
         />
       </div>
@@ -35,15 +37,16 @@
         [selected]="segment()"
         (selectedChange)="chooseSegment($event)"
         [(search)]="search"
-        searchLabel="Search company or role"
+        [searchLabel]="t().applied.page.search"
       />
       @if (registered(); as text) {
-        <p class="line-msg" role="status"><b>Registered:</b> {{ text }}</p>
+        <!-- prettier-ignore -->
+        <p class="line-msg" role="status"><b>{{ t().applied.page.registered }}</b> {{ text }}</p>
       }
       @if (rows().length > 0) {
         <app-data-table
-          caption="Applications"
-          [columns]="columns"
+          [caption]="t().applied.page.caption"
+          [columns]="columns()"
           [rows]="rows()"
           [selectable]="true"
           [current]="current()"
@@ -56,7 +59,7 @@
               <span class="text">
                 <b class="role" [title]="row.role">{{ row.role }}</b>
                 <span class="company"
-                  >{{ row.company }}<span class="sent-narrow"> · sent {{ row.sent }}</span></span
+                  >{{ row.company }}<span class="sent-narrow">{{ row.sentNarrow }}</span></span
                 >
               </span>
             </span>
@@ -81,8 +84,8 @@
           (pageChange)="turnPage($event)"
           [size]="result.size"
           [total]="result.total"
-          label="Pages of applications"
-          order="newest sent first"
+          [label]="t().applied.page.pages"
+          [order]="t().applied.page.newestSentFirst"
         />
       } @else {
         <div class="list-empty">
@@ -90,7 +93,7 @@
         </div>
       }
     } @else {
-      <p class="note" role="status">Loading…</p>
+      <p class="note" role="status">{{ t().common.loading }}</p>
     }
     @if (registering()) {
       <app-register-dialog
@@ -111,8 +114,8 @@
         (changed)="readAgain()"
       />
     } @else {
-      <p class="pane-empty">Nothing selected</p>
+      <p class="pane-empty">{{ t().applied.page.nothingSelected }}</p>
     }
   </div>
-  <app-key-hints keys [hints]="keys" [from]="1180" />
+  <app-key-hints keys [hints]="keys()" [from]="1180" />
 </app-sheet>

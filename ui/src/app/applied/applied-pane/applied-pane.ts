@@ -1,4 +1,4 @@
-import { Component, computed, input, linkedSignal, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Application } from '../../api/application';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
@@ -6,11 +6,10 @@ import { FileRef, Files } from '../../shared/files/files';
 import { KvPair, Kv } from '../../shared/kv/kv';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
 import { Timeline, TimelineEvent } from '../../shared/timeline/timeline';
-import { ago, appliedDay, FINAL_STATUSES, STATUS_NAMES, statusPill } from '../applied-view';
+import { ago, appliedDay, FINAL_STATUSES, statusPill } from '../applied-view';
+import { I18n } from '../../i18n/i18n';
 import { DetailsForm } from './details-form';
 import { EventDraft, EventForm } from './event-form';
-
-const FILE_KINDS: Readonly<Record<string, string>> = { cv: 'CV', letter: 'letter', other: 'other' };
 
 /** What the pane shows in place of its actions or its information. */
 type Mode = { kind: 'read' } | { kind: 'event'; preset: Partial<EventDraft> } | { kind: 'edit' };
@@ -31,6 +30,7 @@ const FOLLOW_UP = 'Follow-up sent';
   imports: [RouterLink, CompanyAvatar, Kv, Timeline, Files, StatusIcon, EventForm, DetailsForm],
   template: `
     @let app = application();
+    @let w = t().applied.pane;
     <div class="pane-head">
       <app-company-avatar [name]="app.company" [size]="48" [logo]="logo()" />
       <div>
@@ -40,7 +40,7 @@ const FOLLOW_UP = 'Follow-up sent';
             <a
               routerLink="/companies"
               [queryParams]="{ id: companyId }"
-              [title]="app.company + ' in Companies'"
+              [title]="t().applied.pane.inCompanies(app.company)"
               >{{ app.company }}</a
             >
           } @else {
@@ -56,36 +56,42 @@ const FOLLOW_UP = 'Follow-up sent';
     @if (mode().kind === 'read') {
       @if (app.reminder === 'follow_up') {
         <div class="state-note" role="note">
-          <app-status-icon kind="idle" label="Quiet" />
+          <app-status-icon kind="idle" [label]="t().applied.pane.quiet" />
           <div>
-            <b>No answer for {{ quiet() }}.</b> Time for a follow-up: send it yourself, then note it
-            here.<br />
-            <button type="button" class="btn" (click)="noteFollowUp()">Note a follow-up</button>
+            <b>{{ t().applied.pane.noAnswerFor(quiet()) }}</b>
+            {{ t().applied.pane.timeForFollowUp }}<br />
+            <button type="button" class="btn" (click)="noteFollowUp()">{{ w.noteFollowUp }}</button>
           </div>
         </div>
       } @else if (app.reminder === 'no_answer') {
         <div class="state-note" role="note">
-          <app-status-icon kind="idle" label="Quiet" />
+          <app-status-icon kind="idle" [label]="t().applied.pane.quiet" />
           <div>
-            <b>No answer {{ quiet() }} after the follow-up.</b> You may close it as No response.<br />
-            <button type="button" class="btn" (click)="markNoResponse()">Mark no response…</button>
+            <b>{{ t().applied.pane.noAnswerAfter(quiet()) }}</b> {{ t().applied.pane.mayClose
+            }}<br />
+            <button type="button" class="btn" (click)="noResponse()">{{ w.markNoResponse }}</button>
           </div>
         </div>
       }
       <div class="actions">
         <button type="button" class="btn primary" (click)="addEvent()">
-          {{ final() ? 'Add a note' : 'Add an event' }}
+          {{ final() ? t().applied.pane.addNote : t().applied.pane.addEvent }}
         </button>
-        <button type="button" class="btn" (click)="edit()">Edit details</button>
+        <button type="button" class="btn" (click)="edit()">
+          {{ t().applied.pane.editDetails }}
+        </button>
         @if (app.vacancyId) {
-          <button type="button" class="btn" (click)="open.emit()">Open vacancy <kbd>o</kbd></button>
+          <button type="button" class="btn" (click)="open.emit()">
+            {{ t().applied.pane.openVacancy }} <kbd>o</kbd>
+          </button>
         }
       </div>
       @if (final()) {
         <p class="state-note" role="note">
-          <app-status-icon kind="idle" label="Final" />
+          <app-status-icon kind="idle" [label]="t().applied.pane.final" />
           <span
-            ><b>{{ statusName() }} is final.</b> Only notes can be added now.</span
+            ><b>{{ t().applied.pane.isFinal(statusName()) }}</b>
+            {{ t().applied.pane.onlyNotes }}</span
           >
         </p>
       }
@@ -108,34 +114,36 @@ const FOLLOW_UP = 'Follow-up sent';
         <app-details-form
           [application]="app"
           [today]="today()"
-          (saved)="stored('Saved.')"
+          (saved)="stored(t().applied.pane.saved)"
           (stale)="changed.emit()"
           (cancelled)="close()"
         />
       </section>
     } @else {
       <section>
-        <h4>Information</h4>
+        <h4>{{ t().applied.pane.information }}</h4>
         <app-kv [pairs]="information()" />
       </section>
     }
     <section>
-      <h4>Events {{ ' ' }}<small>newest first</small></h4>
+      <h4>
+        {{ t().applied.pane.events }} {{ ' ' }}<small>{{ t().applied.pane.newestFirst }}</small>
+      </h4>
       <app-timeline layout="events" [events]="events()" />
     </section>
     <section>
       <h4>
-        Files
+        {{ t().applied.pane.files }}
         @if (files().length > 0) {
-          <small>click a path to copy it</small>
+          <small>{{ t().applied.pane.clickToCopy }}</small>
         }
       </h4>
       @if (files().length > 0) {
         <app-files [files]="files()" />
       } @else {
         <p class="no-files">
-          No note or files recorded. <code class="mono">/jobs status</code> in Claude Code records
-          them with the application.
+          {{ t().applied.pane.noFiles }} <code class="mono">/jobs status</code>
+          {{ w.noFilesAfter }}
         </p>
       }
     </section>
@@ -219,6 +227,8 @@ const FOLLOW_UP = 'Follow-up sent';
   `,
 })
 export class AppliedPane {
+  protected readonly t = inject(I18n).t;
+  private readonly f = inject(I18n).formats;
   readonly application = input.required<Application>();
   /** The ISO day of today in the zone of the pipeline. */
   readonly today = input.required<string>();
@@ -243,51 +253,57 @@ export class AppliedPane {
   });
 
   protected readonly final = computed(() => FINAL_STATUSES.includes(this.application().status));
-  protected readonly statusName = computed(() => STATUS_NAMES[this.application().status]);
+  protected readonly statusName = computed(
+    () => this.t().applied.statuses[this.application().status],
+  );
   protected readonly quiet = computed(() => {
-    const days = this.application().quietDays ?? 0;
-    return days === 1 ? '1 day' : `${days} days`;
+    return this.t().applied.pane.days(this.application().quietDays ?? 0);
   });
 
   protected readonly information = computed((): KvPair[] => {
     const app = this.application();
     const today = this.today();
     const since = app.events.filter((event) => event.status !== null).at(-1);
+    const a = this.t().applied;
+    const w = a.pane;
+    const f = this.f();
     return [
       {
-        label: 'Status',
-        value: since ? `since ${appliedDay(since.at, today)}` : '',
-        pill: statusPill(app.status),
+        label: w.status,
+        value: since ? w.since(appliedDay(f, since.at, today)) : '',
+        pill: statusPill(a, app.status),
       },
       {
-        label: 'Sent',
-        value: `${appliedDay(app.appliedAt, today)} · ${ago(app.appliedAt, today)}`,
+        label: w.sent,
+        value: `${appliedDay(f, app.appliedAt, today)} · ${ago(a, app.appliedAt, today)}`,
       },
-      { label: 'Channel', value: app.channel ?? 'not recorded', faint: app.channel === null },
-      { label: 'Salary', value: app.salary ?? 'not recorded', faint: app.salary === null },
+      { label: w.channel, value: app.channel ?? w.notRecorded, faint: app.channel === null },
+      { label: w.salary, value: app.salary ?? w.notRecorded, faint: app.salary === null },
       app.link
-        ? { label: 'Posting', value: host(app.link), href: app.link }
-        : { label: 'Posting', value: 'no link', faint: true },
-      { label: 'Recorded', value: app.vacancyId ? 'from Prepare' : 'registered by you' },
+        ? { label: w.posting, value: host(app.link), href: app.link }
+        : { label: w.posting, value: w.noLink, faint: true },
+      { label: w.recorded, value: app.vacancyId ? w.fromPrepare : w.byYou },
     ];
   });
 
   protected readonly events = computed((): TimelineEvent[] => {
     const app = this.application();
     const today = this.today();
+    const a = this.t().applied;
+    const f = this.f();
     const changes = [...app.events].reverse().map((event): TimelineEvent =>
       event.status
         ? {
             date: event.at,
-            when: appliedDay(event.at, today),
+            when: appliedDay(f, event.at, today),
             kind: 'status',
-            status: STATUS_NAMES[event.status],
-            tone: statusPill(event.status).tone,
+            status: a.statuses[event.status],
+            tone: statusPill(a, event.status).tone,
             text: event.note ?? '',
           }
         : {
             date: event.at,
-            when: appliedDay(event.at, today),
+            when: appliedDay(f, event.at, today),
             kind: 'note',
             text: event.note ?? '',
           },
@@ -296,18 +312,19 @@ export class AppliedPane {
       ...changes,
       {
         date: app.appliedAt,
-        when: appliedDay(app.appliedAt, today),
+        when: appliedDay(f, app.appliedAt, today),
         kind: 'sent',
-        text: app.channel ? `Sent through ${app.channel}.` : 'Sent.',
+        text: app.channel ? a.pane.sentThrough(app.channel) : a.pane.sentPlain,
       },
     ];
   });
 
   protected readonly files = computed((): FileRef[] => {
     const app = this.application();
+    const kinds = this.t().applied.pane.fileKinds;
     return [
-      ...(app.notePath ? [{ kind: 'note', path: app.notePath }] : []),
-      ...app.files.map((file) => ({ kind: FILE_KINDS[file.kind] ?? file.kind, path: file.path })),
+      ...(app.notePath ? [{ kind: kinds['note'], path: app.notePath }] : []),
+      ...app.files.map((file) => ({ kind: kinds[file.kind] ?? file.kind, path: file.path })),
     ];
   });
 
@@ -319,8 +336,8 @@ export class AppliedPane {
     this.openForm({ kind: 'event', preset: { note: `${FOLLOW_UP} ` } });
   }
 
-  protected markNoResponse(): void {
-    const note = `No response ${this.quiet()} after the follow-up`;
+  protected noResponse(): void {
+    const note = this.t().applied.pane.noResponseNote(this.quiet());
     this.openForm({ kind: 'event', preset: { status: 'no_response', note } });
   }
 

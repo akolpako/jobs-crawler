@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { JobsApi } from '../api/jobs-api';
+import { I18n } from '../i18n/i18n';
 import { Schedule } from '../api/settings';
 import { problemMessage } from '../api/problem';
 import { EVERY_HOURS, readRepeat, RepeatKind, repeatCron } from '../collect/schedule-repeat';
@@ -235,6 +236,7 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
 })
 export class SchedulePage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
 
   protected readonly settings = this.api.settings();
   protected readonly loadError = computed(() => {
@@ -260,7 +262,9 @@ export class SchedulePage implements HasUnsavedChanges {
   readonly unsavedChanges = unsavedChanges(() =>
     this.settings.hasValue() ? scheduleChanges(this.draft(), this.settings.value().schedule) : 0,
   );
-  protected readonly words = computed(() => scheduleWords(this.schedule(), new Date()));
+  protected readonly words = computed(() =>
+    scheduleWords(this.i18n.t().collect.schedule, this.schedule(), new Date()),
+  );
 
   /** A switch to Custom keeps the cron of the choice in the field to edit. */
   protected pick(kind: RepeatKind): void {

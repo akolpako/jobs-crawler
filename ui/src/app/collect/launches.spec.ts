@@ -10,13 +10,18 @@ import {
 } from './launches';
 import { en } from '../i18n/en';
 import { at, launch, run } from './test-data';
+import { Formats } from '../i18n/i18n';
+import { ru } from '../i18n/ru';
+
+const F = new Formats('en-GB');
+const WORDS = { w: en.collect, f: F };
 
 const names = (source: string | null) =>
   ({ jobsch: 'jobs.ch', linkedin: 'LinkedIn' })[source ?? ''] ?? '—';
 
 describe('launchRow', () => {
   it('says when, who and what came of a good start', () => {
-    expect(launchRow(launch(), names)).toEqual({
+    expect(launchRow(WORDS, launch(), names)).toEqual({
       id: 'l1',
       status: 'ok',
       statusText: 'Succeeded',
@@ -28,6 +33,7 @@ describe('launchRow', () => {
 
   it('names a blocked source and a problem status', () => {
     const row = launchRow(
+      WORDS,
       launch({
         trigger: 'manual',
         runs: [
@@ -50,6 +56,7 @@ describe('launchRow', () => {
 
   it('is failed when every run failed', () => {
     const row = launchRow(
+      WORDS,
       launch({ status: 'failed', runs: [run({ status: 'failed', errors: ['timed out'] })] }),
       names,
     );
@@ -60,6 +67,7 @@ describe('launchRow', () => {
 
   it('succeeds when the other sources were skipped and only the text limit was reached', () => {
     const row = launchRow(
+      WORDS,
       launch({
         runs: [
           run({ marks: ['page_cap', 'limit'] }),
@@ -82,6 +90,7 @@ describe('launchRow', () => {
 
   it('is skipped with the reason when no run sent a request', () => {
     const row = launchRow(
+      WORDS,
       launch({
         runs: [
           run({ status: 'failed', marks: ['skipped'], errors: ['jobs.ch ran 12 minutes ago'] }),
@@ -97,6 +106,7 @@ describe('launchRow', () => {
 
   it('counts what a dry run would add and the budget, limit and taken down', () => {
     const row = launchRow(
+      WORDS,
       launch({
         dryRun: true,
         runs: [run({ marks: ['budget', 'limit'], counters: { ...run().counters, closed: 2 } })],
@@ -112,7 +122,7 @@ describe('launchRow', () => {
   });
 
   it('is running until the last run ends', () => {
-    const row = launchRow(launch({ status: 'running', finishedAt: null }), names);
+    const row = launchRow(WORDS, launch({ status: 'running', finishedAt: null }), names);
 
     expect(row.status).toBe('run');
     expect(row.took).toBe('running');
@@ -122,6 +132,7 @@ describe('launchRow', () => {
 describe('launchDays', () => {
   it('groups the starts by their day', () => {
     const days = launchDays(
+      WORDS,
       [
         launch({ launchId: 'a', startedAt: at(6) }),
         launch({ launchId: 'b', startedAt: at(18, 30, 15) }),
@@ -142,13 +153,14 @@ describe('launchDays', () => {
 
 describe('dayLabel', () => {
   it('reads the day before midnight as yesterday', () => {
-    expect(dayLabel(new Date(at(23, 59, 15)), new Date(at(0, 1)))).toBe('Yesterday');
+    expect(dayLabel(WORDS, new Date(at(23, 59, 15)), new Date(at(0, 1)))).toBe('Yesterday');
   });
 });
 
 describe('sourceRows', () => {
   it('gives each run its source name, status and result', () => {
     const rows = sourceRows(
+      en.collect,
       launch({
         runs: [
           run(),
@@ -204,7 +216,20 @@ describe('markPairs', () => {
 
 describe('duration', () => {
   it('counts seconds under a minute and minutes above', () => {
-    expect(duration(at(6), at(6))).toBe('0 s');
-    expect(duration(at(6), at(6, 2))).toBe('2 min');
+    expect(duration(en.collect, at(6), at(6))).toBe('0 s');
+    expect(duration(en.collect, at(6), at(6, 2))).toBe('2 min');
+  });
+});
+
+describe('launchRow in Russian', () => {
+  it('says when, who and what came of a good start', () => {
+    expect(launchRow({ w: ru.collect, f: new Formats('ru') }, launch(), names)).toEqual({
+      id: 'l1',
+      status: 'ok',
+      statusText: 'Успешно',
+      title: '06:00, по расписанию',
+      summary: 'новых: 9',
+      took: '4 мин',
+    });
   });
 });

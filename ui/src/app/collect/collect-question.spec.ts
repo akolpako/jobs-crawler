@@ -1,6 +1,11 @@
 import { SourceConfig } from '../api/source';
 import { collectQuestion } from './collect-question';
 import { at, source } from './test-data';
+import { en } from '../i18n/en';
+import { Formats } from '../i18n/i18n';
+import { ru } from '../i18n/ru';
+
+const F = new Formats('en-GB');
 
 const NOON = new Date(at(12));
 const LIVE = { source: null, dryRun: false };
@@ -32,7 +37,7 @@ function sourceWith(overrides: Partial<SourceConfig>): SourceConfig {
 
 describe('collectQuestion', () => {
   it('counts every enabled source and the pages, texts and checks each may request', () => {
-    expect(collectQuestion([JOBS_CH, SWISSDEVJOBS], LIVE, NOON)).toEqual({
+    expect(collectQuestion({ t: en, f: F }, [JOBS_CH, SWISSDEVJOBS], LIVE, NOON)).toEqual({
       title: 'Collect from 2 sources, up to 341 requests?',
       text: '',
       confirm: 'Collect',
@@ -43,13 +48,13 @@ describe('collectQuestion', () => {
     const off = source('off', { enabled: false, keywords: ['java'] });
     const unknown = source('unknown', { adapter: false, keywords: ['java'] });
 
-    expect(collectQuestion([SWISSDEVJOBS, off, unknown], LIVE, NOON).title).toBe(
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, off, unknown], LIVE, NOON).title).toBe(
       'Collect from swissdevjobs, up to 21 requests?',
     );
   });
 
   it('names a resting source and does not count its requests', () => {
-    expect(collectQuestion([SWISSDEVJOBS, LINKEDIN_RESTING], LIVE, NOON)).toEqual({
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, LINKEDIN_RESTING], LIVE, NOON)).toEqual({
       title: 'Collect from swissdevjobs, up to 21 requests?',
       text: 'LinkedIn is resting until 18:00 (blocked 2× in a row).',
       confirm: 'Collect',
@@ -59,7 +64,7 @@ describe('collectQuestion', () => {
   it('gives the day of a rest that ends on another day', () => {
     const tomorrow = sourceWith({ nextRunAt: at(9, 10, 17), nextRunReason: 'interval' });
 
-    expect(collectQuestion([tomorrow], LIVE, NOON).text).toBe(
+    expect(collectQuestion({ t: en, f: F }, [tomorrow], LIVE, NOON).text).toBe(
       'jobsch is resting until 17 Nov 2026, 09:10.',
     );
   });
@@ -67,7 +72,7 @@ describe('collectQuestion', () => {
   it('counts a rest that is over as no rest', () => {
     const rested = sourceWith({ nextRunAt: at(11), nextRunReason: 'interval' });
 
-    expect(collectQuestion([rested], LIVE, NOON).title).toBe(
+    expect(collectQuestion({ t: en, f: F }, [rested], LIVE, NOON).title).toBe(
       'Collect from jobsch, up to 230 requests?',
     );
   });
@@ -75,7 +80,7 @@ describe('collectQuestion', () => {
   it('counts no more than the budget left today', () => {
     const nearlySpent = sourceWith({ requestsToday: 390 });
 
-    expect(collectQuestion([nearlySpent], LIVE, NOON).title).toBe(
+    expect(collectQuestion({ t: en, f: F }, [nearlySpent], LIVE, NOON).title).toBe(
       'Collect from jobsch, up to 10 requests?',
     );
   });
@@ -83,13 +88,15 @@ describe('collectQuestion', () => {
   it('names a source with its budget spent', () => {
     const spent = sourceWith({ requestsToday: 400 });
 
-    expect(collectQuestion([SWISSDEVJOBS, spent], LIVE, NOON).text).toBe(
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, spent], LIVE, NOON).text).toBe(
       'jobsch has no requests left today.',
     );
   });
 
   it('asks a dry run for the pages of its searches only', () => {
-    expect(collectQuestion([JOBS_CH], { source: null, dryRun: true }, NOON)).toEqual({
+    expect(
+      collectQuestion({ t: en, f: F }, [JOBS_CH], { source: null, dryRun: true }, NOON),
+    ).toEqual({
       title: 'Search jobs.ch without saving, up to 120 requests?',
       text: '',
       confirm: 'Search',
@@ -99,25 +106,44 @@ describe('collectQuestion', () => {
   it('asks for the one source picked, even one that is off', () => {
     const off = source('off', { enabled: false, keywords: ['java'] });
 
-    expect(collectQuestion([JOBS_CH, off], { source: 'off', dryRun: false }, NOON).title).toBe(
-      'Collect from off, up to 230 requests?',
-    );
+    expect(
+      collectQuestion({ t: en, f: F }, [JOBS_CH, off], { source: 'off', dryRun: false }, NOON)
+        .title,
+    ).toBe('Collect from off, up to 230 requests?');
   });
 
   it('says when no source would send a request', () => {
-    expect(collectQuestion([LINKEDIN_RESTING], LIVE, NOON)).toEqual({
+    expect(collectQuestion({ t: en, f: F }, [LINKEDIN_RESTING], LIVE, NOON)).toEqual({
       title: 'No source sends requests now',
       text: 'LinkedIn is resting until 18:00 (blocked 2× in a row).',
       confirm: 'Start anyway',
     });
-    expect(collectQuestion([], LIVE, NOON).text).toBe('No source is enabled.');
+    expect(collectQuestion({ t: en, f: F }, [], LIVE, NOON).text).toBe('No source is enabled.');
   });
 
   it('still asks when the sources could not be read', () => {
-    expect(collectQuestion(null, LIVE, NOON)).toEqual({
+    expect(collectQuestion({ t: en, f: F }, null, LIVE, NOON)).toEqual({
       title: 'Collect from every enabled source?',
       text: 'The sources could not be read, so how many requests it sends is not known.',
       confirm: 'Collect',
     });
+  });
+});
+
+describe('collectQuestion in Russian', () => {
+  const RU = { t: ru, f: new Formats('ru') };
+
+  it('counts sources and requests in the forms of their numbers', () => {
+    expect(collectQuestion(RU, [JOBS_CH, SWISSDEVJOBS], LIVE, NOON)).toEqual({
+      title: 'Собрать: 2 источника, не больше 341 запроса?',
+      text: '',
+      confirm: 'Собрать',
+    });
+  });
+
+  it('names a resting source with the time it rests until', () => {
+    expect(collectQuestion(RU, [SWISSDEVJOBS, LINKEDIN_RESTING], LIVE, NOON).text).toBe(
+      'LinkedIn отдыхает до 18:00 (заблокирован 2× подряд).',
+    );
   });
 });

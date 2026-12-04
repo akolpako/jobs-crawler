@@ -269,7 +269,12 @@ describe('PlacesPage', () => {
       expect(words(credits)).toBe('Cities: GeoNames, CC BY 4.0. Regions: Unicode CLDR');
       expect(sourceLinks(credits)).toEqual([
         ['GeoNames', 'https://www.geonames.org', '_blank', 'noopener noreferrer'],
-        ['CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', '_blank', 'noopener noreferrer'],
+        [
+          'CC BY 4.0',
+          'https://creativecommons.org/licenses/by/4.0/',
+          '_blank',
+          'noopener noreferrer',
+        ],
         ['Unicode CLDR', 'https://cldr.unicode.org', '_blank', 'noopener noreferrer'],
       ]);
     });

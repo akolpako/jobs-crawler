@@ -1280,7 +1280,7 @@ export const de: Catalog = {
     title: 'Firmen',
     paneLabel: 'Ausgewählte Firma',
     lead: 'Jeder Arbeitgeber, den die Quellen nannten, nach Name. Sperre, Beobachtung und Ziel setzen Sie.',
-    searchLabel: 'Name oder Alias suchen',
+    searchLabel: 'Name oder Alias',
     empty: 'Keine Firmen.',
     addLabel: 'Firma hinzufügen',
     addByHand: 'Firma von Hand hinzufügen',
@@ -1539,7 +1539,7 @@ export const de: Catalog = {
     raw: {
       subtitle:
         'Jede Karte, die die Quellen lieferten, neueste zuerst. Die Titelregeln sind in den Einstellungen',
-      search: 'Rolle oder Firma suchen',
+      search: 'Rolle oder Firma',
       source: 'Quelle',
       allSources: 'Alle Quellen',
       oneRun: 'Nur ein Lauf',
@@ -1649,7 +1649,7 @@ export const de: Catalog = {
     },
     rated: {
       list: 'Bewertete Stellen',
-      search: 'Rolle oder Firma suchen',
+      search: 'Rolle oder Firma',
       highestFirst: 'höchste Punktzahl zuerst',
       newestFirst: 'neueste zuerst',
       emptyTitle: 'Keine bewerteten Stellen',
@@ -1825,7 +1825,7 @@ export const de: Catalog = {
       nothingSentText:
         'Eine Bewerbung erscheint hier, wenn Sie eine Stelle in Vorbereiten als beworben markieren oder eine selbst gesendete erfassen.',
       goToPrepare: 'Zu Vorbereiten',
-      search: 'Firma oder Rolle suchen',
+      search: 'Firma oder Rolle',
       registered: 'Erfasst:',
       registeredText: (company, role, day) => `${company}, ${role}, gesendet am ${end(day)}`,
       caption: 'Bewerbungen',

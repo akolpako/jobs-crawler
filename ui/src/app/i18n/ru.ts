@@ -1713,7 +1713,7 @@ export const ru: Catalog = {
     noRejections: 'За последние 30 дней отказов нет.',
     threeRejections: 'Три отказа по одной причине: агент предлагает изменить критерии.',
     sourcesToday: 'Источники сегодня',
-    noSource: 'Ни один источник не включён.',
+    noSource: 'Нет источников',
     bars: {
       found: 'Найдено',
       passedTitle: 'Прошли по названию',

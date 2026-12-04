@@ -258,8 +258,12 @@ function cutPlaceholders(page: Page): Promise<string[]> {
       .filter((input) => {
         const style = getComputedStyle(input);
         context.font = style.font;
+        const clearButton = input.type === 'search' ? parseFloat(style.fontSize) * 1.25 : 0;
         const room =
-          input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+          input.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight) -
+          clearButton;
         return context.measureText(input.placeholder).width > room;
       })
       .map((input) => input.placeholder);

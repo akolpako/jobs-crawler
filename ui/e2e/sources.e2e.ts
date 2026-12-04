@@ -6,6 +6,10 @@ function card(page: Page, name: string) {
   return page.locator(`section[aria-label="${name}"]`);
 }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test.describe('Settings, sources', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/settings/sources');

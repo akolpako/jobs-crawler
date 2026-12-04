@@ -12,6 +12,10 @@ const LOOKS = {
   phone: { colorScheme: 'light', viewport: { width: 390, height: 844 } },
 } as const;
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 const JOBS_CH = { name: 'jobs.ch', letter: 'J', color: '#0a66c2' };
 
 async function openWhileCollecting(page: Page, path: string): Promise<void> {

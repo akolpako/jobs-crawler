@@ -98,6 +98,10 @@ async function storedPlace(
   return found[0];
 }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test.describe('Settings, places', () => {
   let screen: PlacesScreen;
 

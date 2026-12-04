@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { exportUrl, ImportPreview as Preview } from '../api/archive';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
+import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -79,8 +80,19 @@ export class ExportPage {
   private readonly router = inject(Router);
   private readonly pageLoad = inject(PAGE_LOAD);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly i18n = inject(I18n);
+  /** A configuration was imported: the language of its settings is taken once they are read again. */
+  private readonly takeLanguage = signal(false);
 
   protected readonly settings = this.api.settings();
+
+  constructor() {
+    effect(() => {
+      if (!this.takeLanguage() || this.settings.status() !== 'resolved') return;
+      this.takeLanguage.set(false);
+      void this.i18n.use(this.settings.value()?.language ?? 'en');
+    });
+  }
   /** No settings yet (404): the configuration cannot be exported, the rest of the page works. */
   protected readonly unconfigured = computed(() => {
     const error = this.settings.error();
@@ -142,6 +154,7 @@ export class ExportPage {
       if (result.scope === 'full') {
         this.reloadSoon();
       } else {
+        this.takeLanguage.set(true);
         this.settings.reload();
         this.pipeline.reload();
       }

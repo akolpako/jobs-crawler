@@ -3,6 +3,8 @@ import { RouterOutlet } from '@angular/router';
 import { CompanyLogos } from './api/company-logos';
 import { PipelineStore } from './pipeline/pipeline-store';
 import { STAGE_KEYS } from './pipeline/stage-views';
+import { Catalog, en } from './i18n/en';
+import { I18n } from './i18n/i18n';
 import { injectPath } from './routing/current-url';
 import { Confirm } from './shared/confirm/confirm';
 import { Confirmation } from './shared/confirm/confirmation';
@@ -19,6 +21,7 @@ export class App {
   protected readonly pipeline = inject(PipelineStore);
   protected readonly confirmation = inject(Confirmation);
   private readonly path = injectPath();
+  private readonly t = inject(I18n).t;
 
   constructor() {
     inject(CompanyLogos).load();
@@ -28,17 +31,18 @@ export class App {
   protected readonly menu = computed<readonly RailItem[]>(() => {
     const places = this.pipeline.placesWaiting();
     const proposals = this.pipeline.proposalsWaiting();
+    const t = this.t();
     return [
-      { id: 'digest', label: 'Digest', link: '/digest', icon: 'digest' },
-      { id: 'companies', label: 'Companies', link: '/companies', icon: 'companies' },
+      { id: 'digest', label: t.screens.digest, link: '/digest', icon: 'digest' },
+      { id: 'companies', label: t.screens.companies, link: '/companies', icon: 'companies' },
       {
         id: 'settings',
-        label: 'Settings',
+        label: t.screens.settings,
         link: '/settings',
         icon: 'settings',
         bottom: true,
         count: places + proposals,
-        countWords: waitingWords(places, proposals),
+        countWords: waitingWords(places, proposals, t.shell),
       },
     ];
   });
@@ -55,11 +59,14 @@ export class App {
 }
 
 /** "6 wait for you: 4 places, 2 proposals": only the parts that wait. */
-export function waitingWords(places: number, proposals: number): string {
-  const total = places + proposals;
+export function waitingWords(
+  places: number,
+  proposals: number,
+  words: Catalog['shell'] = en.shell,
+): string {
   const parts = [
-    ...(places > 0 ? [`${places} ${places === 1 ? 'place' : 'places'}`] : []),
-    ...(proposals > 0 ? [`${proposals} ${proposals === 1 ? 'proposal' : 'proposals'}`] : []),
+    ...(places > 0 ? [words.places(places)] : []),
+    ...(proposals > 0 ? [words.proposals(proposals)] : []),
   ];
-  return `${total} ${total === 1 ? 'waits' : 'wait'} for you: ${parts.join(', ')}`;
+  return words.waiting(places + proposals, parts.join(', '));
 }

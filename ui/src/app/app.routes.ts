@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { pageTitle } from './routing/page-title';
 import { discardUnsavedChanges } from './routing/unsaved-changes';
 
 /**
@@ -9,7 +10,7 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'digest' },
   {
     path: 'digest',
-    title: 'Digest · jobs-crawler',
+    title: pageTitle((t) => t.screens.digest),
     loadComponent: () => import('./digest/digest-page').then((m) => m.DigestPage),
   },
   {
@@ -19,39 +20,48 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'runs' },
       {
         path: 'runs',
-        title: 'Runs · Collect · jobs-crawler',
+        title: pageTitle(
+          (t) => t.titles.runs,
+          (t) => t.screens.collect,
+        ),
         loadComponent: () => import('./collect/runs-page').then((m) => m.RunsPage),
       },
       {
         path: 'raw',
-        title: 'Raw vacancies · Collect · jobs-crawler',
+        title: pageTitle(
+          (t) => t.titles.raw,
+          (t) => t.screens.collect,
+        ),
         loadComponent: () => import('./collect/raw-page').then((m) => m.RawPage),
       },
       {
         path: 'duplicates',
-        title: 'Duplicates · Collect · jobs-crawler',
+        title: pageTitle(
+          (t) => t.titles.duplicates,
+          (t) => t.screens.collect,
+        ),
         loadComponent: () => import('./collect/duplicates-page').then((m) => m.DuplicatesPage),
       },
     ],
   },
   {
     path: 'evaluate',
-    title: 'Evaluate · jobs-crawler',
+    title: pageTitle((t) => t.screens.evaluate),
     loadComponent: () => import('./evaluate/evaluate-page').then((m) => m.EvaluatePage),
   },
   {
     path: 'review',
-    title: 'Review · jobs-crawler',
+    title: pageTitle((t) => t.screens.review),
     loadComponent: () => import('./review/review-page').then((m) => m.ReviewPage),
   },
   {
     path: 'prepare',
-    title: 'Prepare · jobs-crawler',
+    title: pageTitle((t) => t.screens.prepare),
     loadComponent: () => import('./prepare/prepare-page').then((m) => m.PreparePage),
   },
   {
     path: 'applied',
-    title: 'Applied · jobs-crawler',
+    title: pageTitle((t) => t.screens.applied),
     loadComponent: () => import('./applied/applied-page').then((m) => m.AppliedPage),
   },
   {
@@ -62,7 +72,7 @@ export const routes: Routes = [
   },
   {
     path: 'companies',
-    title: 'Companies · jobs-crawler',
+    title: pageTitle((t) => t.screens.companies),
     canDeactivate: [discardUnsavedChanges],
     // Another company is a change of the query only; the form of the open one asks before it goes.
     runGuardsAndResolvers: 'paramsOrQueryParamsChange',
@@ -75,42 +85,71 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'criteria' },
       {
         path: 'proposals',
-        title: 'Proposals · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.proposals,
+          (t) => t.screens.settings,
+        ),
         loadComponent: () => import('./settings/proposals-page').then((m) => m.ProposalsPage),
       },
       {
         path: 'criteria',
-        title: 'Criteria · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.criteria,
+          (t) => t.screens.settings,
+        ),
         canDeactivate: [discardUnsavedChanges],
         loadComponent: () => import('./settings/criteria-page').then((m) => m.CriteriaPage),
       },
       {
         path: 'sources',
-        title: 'Sources · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.sources,
+          (t) => t.screens.settings,
+        ),
         canDeactivate: [discardUnsavedChanges],
         loadComponent: () => import('./settings/sources-page').then((m) => m.SourcesPage),
       },
       {
         path: 'schedule',
-        title: 'Schedule · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.schedule,
+          (t) => t.screens.settings,
+        ),
         canDeactivate: [discardUnsavedChanges],
         loadComponent: () => import('./settings/schedule-page').then((m) => m.SchedulePage),
       },
       {
         path: 'places',
-        title: 'Places · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.places,
+          (t) => t.screens.settings,
+        ),
         loadComponent: () => import('./settings/places-page').then((m) => m.PlacesPage),
       },
       {
         path: 'export',
-        title: 'Export / import · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.export,
+          (t) => t.screens.settings,
+        ),
         loadComponent: () => import('./settings/export-page').then((m) => m.ExportPage),
       },
       {
         path: 'title-rules',
-        title: 'Title filter · Settings · jobs-crawler',
+        title: pageTitle(
+          (t) => t.settings.parts.titleRules,
+          (t) => t.screens.settings,
+        ),
         canDeactivate: [discardUnsavedChanges],
         loadComponent: () => import('./settings/title-rules-page').then((m) => m.TitleRulesPage),
+      },
+      {
+        path: 'language',
+        title: pageTitle(
+          (t) => t.settings.parts.language,
+          (t) => t.screens.settings,
+        ),
+        loadComponent: () => import('./settings/language-page').then((m) => m.LanguagePage),
       },
     ],
   },

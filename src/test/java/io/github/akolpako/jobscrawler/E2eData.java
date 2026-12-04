@@ -179,9 +179,19 @@ final class E2eData {
             mongo.getCollection("criteria").deleteMany(new Document("_id", new Document("$gt", first.get("_id"))));
         }
         restoreSources();
+        restoreLanguage();
         seed();
         seedPlaces();
         settleTowns();
+    }
+
+    /** The interface goes back to English, the language of the preset, so a test that picked another does not leave it. */
+    private void restoreLanguage() {
+        mongo.getCollection("settings")
+                .updateMany(
+                        new Document(),
+                        new Document("$set", new Document("language", "en"))
+                                .append("$inc", new Document("version", 1)));
     }
 
     /**

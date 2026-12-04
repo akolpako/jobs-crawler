@@ -38,7 +38,7 @@ describe('SettingsPage', () => {
     );
   }
 
-  it('puts Proposals first, then groups what the search uses and the data, the open one marked', async () => {
+  it('puts Proposals first, then groups what the search uses, the data and the language, the open one marked', async () => {
     await open('/settings/sources', PIPELINE);
 
     expect(nav()).toEqual([
@@ -51,6 +51,8 @@ describe('SettingsPage', () => {
       'Data',
       'Places',
       'Export / import',
+      'General',
+      'Language',
     ]);
     expect(element.querySelector('[aria-current=page] .name')?.textContent).toBe('Sources');
   });
@@ -61,7 +63,7 @@ describe('SettingsPage', () => {
       attention: [attention({ kind: 'places_waiting', unrecognisedPlaces: 3, duplicatePlaces: 1 })],
     });
 
-    expect(nav().at(-2)).toBe('Places 4');
+    expect(nav().at(-4)).toBe('Places 4');
     expect(element.querySelector('[aria-current=page] .name')?.textContent).toBe('Places');
   });
 
@@ -81,6 +83,6 @@ describe('SettingsPage', () => {
     [...element.querySelectorAll<HTMLButtonElement>('nav button')].at(-1)!.click();
     await fixture.whenStable();
 
-    expect(TestBed.inject(Router).url).toBe('/settings/export');
+    expect(TestBed.inject(Router).url).toBe('/settings/language');
   });
 });

@@ -10,9 +10,10 @@
     "test": "ng test",
     "e2e": "playwright test",
     "e2e:docker": "e2e/browser-in-docker.sh",
-    "lint": "npm run api:check && ng lint",
+    "lint": "npm run api:check && npm run i18n:check && ng lint",
     "api:types": "openapi-typescript ../api/openapi.yaml -o src/app/api/generated/openapi.ts --immutable",
-    "api:check": "npm run api:types -- --check"
+    "api:check": "npm run api:types -- --check",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "private": true,
   "packageManager": "npm@11.20.0",

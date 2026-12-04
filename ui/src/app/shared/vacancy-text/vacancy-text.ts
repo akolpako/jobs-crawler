@@ -8,6 +8,7 @@ import {
   input,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { I18n } from '../../i18n/i18n';
 import { TextLanguage } from './text-language';
 import { lineBlocks } from '../text-lines';
 
@@ -131,46 +132,47 @@ export function textBlocks(
   );
 }
 
-/** The agent's English translation of the text; `text` is `null` when the original is in English. */
+/** The agent's translation of the text into `targetLanguage`; `text` is `null` when the original is in that language. */
 export interface TextTranslation {
   readonly sourceLanguage: string;
+  readonly targetLanguage: string;
   readonly text: string | null;
 }
 
 /**
  * The text of a vacancy as paragraphs and lists. The quotes of the filter are marked where they stand; the quotes of the
  * minuses are marked red, focusable, and name their minus on hover and focus. With a translation, a switch shows the
- * original or the English text, English first; the choice is one for the app ({@link TextLanguage}). Only the
- * original is marked.
+ * original or the translation, named by its language in the language of the interface, the translation first; the
+ * choice is one for the app ({@link TextLanguage}). Only the original is marked.
  */
 @Component({
   selector: 'app-vacancy-text',
   template: `
     @if (text() === null) {
-      <div class="text-empty">{{ emptyText() }}</div>
+      <div class="text-empty">{{ emptyText() ?? words().empty }}</div>
     } @else {
       @if (translated(); as translation) {
-        <div class="seg" role="group" aria-label="Language of the text">
+        <div class="seg" role="group" [attr.aria-label]="words().group">
           <button
             type="button"
-            [attr.aria-pressed]="!english()"
-            (click)="language.english.set(false)"
+            [attr.aria-pressed]="!shown()"
+            (click)="language.translated.set(false)"
           >
-            Original <b>{{ translation.sourceLanguage.toUpperCase() }}</b>
+            {{ words().original }} <b>{{ translation.sourceLanguage.toUpperCase() }}</b>
           </button>
           <button
             type="button"
-            [attr.aria-pressed]="english()"
-            (click)="language.english.set(true)"
+            [attr.aria-pressed]="shown()"
+            (click)="language.translated.set(true)"
           >
-            English
+            {{ targetName() }}
           </button>
         </div>
-        @if (english()) {
-          <p class="hint">Translated by the agent. Quotes are marked in the original.</p>
+        @if (shown()) {
+          <p class="hint">{{ words().hint }}</p>
         }
       }
-      <div class="text" [attr.lang]="english() ? 'en' : null">
+      <div class="text" [attr.lang]="shown() ? translated()?.targetLanguage : null">
         @for (block of blocks(); track $index) {
           @if (block.kind === 'p') {
             <p>
@@ -202,7 +204,7 @@ export interface TextTranslation {
             tabindex="0"
             [attr.data-minus]="minus.n"
             [attr.data-label]="minus.label"
-            >{{ piece.text }}<span class="sr-only"> (minus: {{ minus.label }})</span></mark
+            >{{ piece.text }}<span class="sr-only"> {{ words().minus(minus.label) }}</span></mark
           >
         } @else {
           <span>{{ piece.text }}</span>
@@ -333,41 +335,46 @@ export class VacancyText {
   readonly quotes = input<readonly string[]>([]);
   /** The quotes of the minuses to mark. */
   readonly minuses = input<readonly MinusMark[]>([]);
-  readonly emptyText = input('No text yet. The next collection downloads it.');
-  /** The agent's translation; none when `null`, or when the original is in English. */
+  /** What stands in place of a text not downloaded yet; `null` for the usual sentence. */
+  readonly emptyText = input<string | null>(null);
+  /** The agent's translation; none when `null`, or when the original is in the language of the translation. */
   readonly translation = input<TextTranslation | null>(null);
 
   protected readonly language = inject(TextLanguage);
+  private readonly i18n = inject(I18n);
+  protected readonly words = computed(() => this.i18n.t().shared.vacancyText);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
   /** The translation when there is a text to show. */
   protected readonly translated = computed(() => {
     const translation = this.translation();
-    return translation?.text
-      ? { sourceLanguage: translation.sourceLanguage, text: translation.text }
-      : null;
+    return translation?.text ? { ...translation, text: translation.text } : null;
   });
-  /** Whether the English text is shown instead of the original. */
-  protected readonly english = computed(
-    () => this.translated() !== null && this.language.english(),
+  /** The language of the translation by its name in the language of the interface: `English`, `Английский`. */
+  protected readonly targetName = computed(() =>
+    this.i18n.formats().languageName(this.translated()?.targetLanguage ?? ''),
+  );
+  /** Whether the translation is shown instead of the original. */
+  protected readonly shown = computed(
+    () => this.translated() !== null && this.language.translated(),
   );
 
   protected readonly blocks = computed(() => {
     const translated = this.translated();
-    return this.english() && translated
+    return this.shown() && translated
       ? textBlocks(translated.text, [])
       : textBlocks(this.text() ?? '', this.quotes(), this.minuses());
   });
 
   /**
    * Scrolls the quote of minus `n` into view and focuses it, which shows its minus; `false` when it is not marked.
-   * Over the English text it switches to the original first, where the quotes are.
+   * Over the translation it switches to the original first, where the quotes are.
    */
   reveal(n: number): boolean {
-    if (this.english()) {
+    if (this.shown()) {
       if (!this.minuses().some((minus) => minus.n === n)) return false;
-      this.language.english.set(false);
+      this.language.translated.set(false);
       afterNextRender(() => this.scrollTo(n), { injector: this.injector });
       return true;
     }

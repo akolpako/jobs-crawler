@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { markLine, markQuote, minusMarks, textBlocks, VacancyText } from './vacancy-text';
+import { I18n } from '../../i18n/i18n';
 import { TextLanguage } from './text-language';
 
 describe('textBlocks', () => {
@@ -160,7 +161,9 @@ describe('VacancyText', () => {
 
     beforeEach(() => localStorage.clear());
 
-    function translated(translation = { sourceLanguage: 'de', text: english as string | null }) {
+    function translated(
+      translation = { sourceLanguage: 'de', targetLanguage: 'en', text: english as string | null },
+    ) {
       const fixture = TestBed.createComponent(VacancyText);
       fixture.componentRef.setInput('text', german);
       fixture.componentRef.setInput('quotes', ['Deutsch zwingend']);
@@ -190,6 +193,32 @@ describe('VacancyText', () => {
       ]);
     });
 
+    it('names the language of the translation in the language of the interface', async () => {
+      await TestBed.inject(I18n).use('ru');
+
+      const element: HTMLElement = translated().nativeElement;
+
+      expect(buttons(element).map((button) => button.textContent?.trim())).toEqual([
+        'Оригинал DE',
+        'Английский',
+      ]);
+      expect(element.querySelector('.seg')?.getAttribute('aria-label')).toBe('Язык текста');
+      expect(element.querySelector('.hint')?.textContent).toBe(
+        'Перевёл агент. Цитаты отмечены в оригинале.',
+      );
+    });
+
+    it('marks the text with the language it is shown in', () => {
+      const element: HTMLElement = translated({
+        sourceLanguage: 'de',
+        targetLanguage: 'ru',
+        text: 'Мы консалтинговая фирма.',
+      }).nativeElement;
+
+      expect(buttons(element)[1].textContent?.trim()).toBe('Russian');
+      expect(element.querySelector('.text')?.getAttribute('lang')).toBe('ru');
+    });
+
     it('switches to the marked original and remembers the choice', async () => {
       const fixture = translated();
       const element: HTMLElement = fixture.nativeElement;
@@ -200,7 +229,7 @@ describe('VacancyText', () => {
 
       expect(element.querySelector('.text')?.textContent).toContain('Wir sind eine');
       expect(element.querySelector('mark:not(.minus)')?.textContent).toBe('Deutsch zwingend');
-      expect(TestBed.inject(TextLanguage).english()).toBe(false);
+      expect(TestBed.inject(TextLanguage).translated()).toBe(false);
       expect(localStorage.getItem('jobs.vacancyText.english')).toBe('false');
     });
 
@@ -218,7 +247,11 @@ describe('VacancyText', () => {
     });
 
     it('shows no switch for a text in English', () => {
-      const element: HTMLElement = translated({ sourceLanguage: 'en', text: null }).nativeElement;
+      const element: HTMLElement = translated({
+        sourceLanguage: 'en',
+        targetLanguage: 'en',
+        text: null,
+      }).nativeElement;
 
       expect(element.querySelector('.seg')).toBeNull();
       expect(element.querySelector('mark:not(.minus)')?.textContent).toBe('Deutsch zwingend');

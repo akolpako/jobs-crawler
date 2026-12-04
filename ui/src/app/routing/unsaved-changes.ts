@@ -1,5 +1,7 @@
 import { computed, DestroyRef, DOCUMENT, inject, Signal } from '@angular/core';
 import { CanDeactivateFn } from '@angular/router';
+import { Catalog, en } from '../i18n/en';
+import { I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
 
@@ -9,12 +11,8 @@ export interface HasUnsavedChanges {
   readonly unsavedChanges: Signal<number>;
 }
 
-export function discardQuestion(count: number): Question {
-  return {
-    title: `Discard ${count} unsaved ${count === 1 ? 'change' : 'changes'}?`,
-    text: 'They are lost when you leave the page.',
-    confirm: 'Discard',
-  };
+export function discardQuestion(count: number, words: Catalog['unsaved'] = en.unsaved): Question {
+  return { title: words.title(count), text: words.text, confirm: words.confirm };
 }
 
 /**
@@ -36,5 +34,5 @@ export function unsavedChanges(count: () => number): Signal<number> {
 /** Leaving a page with unsaved changes asks first; without them it leaves at once. */
 export const discardUnsavedChanges: CanDeactivateFn<HasUnsavedChanges> = (page) => {
   const count = page.unsavedChanges();
-  return count === 0 || inject(Confirmation).ask(discardQuestion(count));
+  return count === 0 || inject(Confirmation).ask(discardQuestion(count, inject(I18n).t().unsaved));
 };

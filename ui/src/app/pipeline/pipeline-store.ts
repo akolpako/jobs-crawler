@@ -3,15 +3,14 @@ import { computed, effect, inject, Service, signal } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { collectQuestionNow } from '../collect/collect-question';
+import { I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
-import { EMPTY_STAGES, stageViews } from './stage-views';
+import { emptyStages, stageViews } from './stage-views';
 
 /** How often the strip reads the pipeline again while a stage works. */
 export const PIPELINE_RUNNING_POLL_MS = 2000;
 /** How often it reads it again otherwise, to see the agent's work in the chat. */
 export const PIPELINE_IDLE_POLL_MS = 30000;
-
-const LAST_RUN = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
 /**
  * The pipeline for the strip, which every stage screen shows; and starting a collection from its play button.
@@ -21,16 +20,19 @@ const LAST_RUN = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeSty
 export class PipelineStore {
   private readonly api = inject(JobsApi);
   private readonly confirmation = inject(Confirmation);
+  private readonly i18n = inject(I18n);
   private readonly resource = this.api.pipeline();
 
   /** The pipeline as read; `null` until the first answer. */
   readonly value = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
 
-  readonly stages = computed(() =>
-    this.resource.hasValue()
-      ? stageViews(this.resource.value(), (at) => LAST_RUN.format(new Date(at)))
-      : EMPTY_STAGES,
-  );
+  readonly stages = computed(() => {
+    const words = this.i18n.t().pipeline;
+    const formats = this.i18n.formats();
+    return this.resource.hasValue()
+      ? stageViews(this.resource.value(), (at) => formats.dateTime(at), words)
+      : emptyStages(words);
+  });
   readonly working = computed(() => this.stages().some((stage) => stage.running));
   /** The places that wait for the user in Settings: spellings the agent could not mark and look-alike places. */
   readonly placesWaiting = computed(() => {
@@ -78,10 +80,11 @@ export class PipelineStore {
     try {
       await this.api.startCollection({ source: null, dryRun: false });
     } catch (error) {
+      const t = this.i18n.t();
       this.startError.set(
         error instanceof HttpErrorResponse && error.status === 409
-          ? 'A collection is already running.'
-          : problemMessage(error),
+          ? t.pipeline.alreadyRunning
+          : problemMessage(error, t.problem),
       );
     } finally {
       this.refresh();

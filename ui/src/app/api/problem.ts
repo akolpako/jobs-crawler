@@ -1,15 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { Catalog, en } from '../i18n/en';
 
 /**
- * A message for the user from a failed request. The server answers errors as RFC 9457 problem details, whose
- * `detail` says what went wrong.
+ * A message for the user from a failed request. A refusal (4xx) is the `detail` of the server's RFC 9457 problem,
+ * already in the main language; a fault of the server (5xx), no answer and anything else are a sentence of the
+ * catalog: the English `detail` of a 500 is for the log, not for the user.
+ *
+ * @param words the texts of the language of the interface
  */
-export function problemMessage(error: unknown): string {
+export function problemMessage(error: unknown, words: Catalog['problem'] = en.problem): string {
   if (!(error instanceof HttpErrorResponse)) {
-    return 'Something went wrong.';
+    return words.unknown;
   }
   if (error.status === 0) {
-    return 'The server is not reachable.';
+    return words.unreachable;
+  }
+  if (error.status >= 500) {
+    return words.serverFailed;
   }
   const body: unknown = error.error;
   if (
@@ -20,5 +27,5 @@ export function problemMessage(error: unknown): string {
   ) {
     return body.detail;
   }
-  return `The server answered ${error.status} ${error.statusText}.`.trim();
+  return words.answered(error.status);
 }

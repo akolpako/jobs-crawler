@@ -42,7 +42,7 @@ module.exports = defineConfig([
       '@angular-eslint/prefer-output-emitter-ref': 'error',
       '@angular-eslint/prefer-signal-model': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true, argsIgnorePattern: '^_' }],
       // SonarJS reports above the threshold, PMD on the server at it and above: 14 here is PMD's reportLevel 15.
       'sonarjs/cognitive-complexity': ['error', 14],
     },

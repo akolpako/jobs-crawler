@@ -484,7 +484,7 @@ test.describe('Settings, places', () => {
     await page.goto('/settings/places');
 
     await expect(page.locator('app-places-page').getByRole('alert')).toHaveText(
-      'Internal error, see the server log',
+      'The server failed; its log says why.',
     );
     await expectAccessible(page, 'app-places-page');
   });

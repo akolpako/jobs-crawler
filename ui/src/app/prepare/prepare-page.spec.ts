@@ -483,6 +483,6 @@ describe('PreparePage', () => {
     failing = 'shortlisted';
     await open('/prepare?list=todo', {});
 
-    expect(texts('.notice-error')).toEqual(['The server answered 503 Down.']);
+    expect(texts('.notice-error')).toEqual(['The server failed; its log says why.']);
   });
 });

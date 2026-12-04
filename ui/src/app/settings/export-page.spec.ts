@@ -130,7 +130,9 @@ describe('ExportPage', () => {
   it('says when the settings cannot be read and reads them again on Try again', async () => {
     await opened('down');
 
-    expect(words(element.querySelector('[role=alert]'))).toBe('The server answered 503 Down.');
+    expect(words(element.querySelector('[role=alert]'))).toBe(
+      'The server failed; its log says why.',
+    );
     button('Try again').click();
     TestBed.tick();
     http.expectOne('/api/settings').flush(SETTINGS);
@@ -269,13 +271,11 @@ describe('ExportPage', () => {
     TestBed.inject(Confirmation).answer(true);
     await turn();
 
-    http
-      .expectOne('/api/import')
-      .flush({
-        scope: 'config',
-        schemaVersion: 4,
-        written: { settings: 1, sources: 3, criteria: 1, companies: 2 },
-      });
+    http.expectOne('/api/import').flush({
+      scope: 'config',
+      schemaVersion: 4,
+      written: { settings: 1, sources: 3, criteria: 1, companies: 2 },
+    });
     await new Promise((resolve) => setTimeout(resolve));
     TestBed.tick();
     http.expectOne('/api/settings').flush(SETTINGS);

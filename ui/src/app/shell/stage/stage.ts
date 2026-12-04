@@ -1,5 +1,6 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../../i18n/i18n';
 import { StagePicture } from '../../shared/stage-picture/stage-picture';
 import { stageTip, StageView } from './stage-view';
 
@@ -97,8 +98,8 @@ import { stageTip, StageView } from './stage-view';
       <button
         class="run"
         type="button"
-        title="Collect now"
-        aria-label="Collect now"
+        [title]="t().shell.collectNow"
+        [attr.aria-label]="t().shell.collectNow"
         [disabled]="stage().running || startDisabled()"
         (click)="start.emit()"
       >
@@ -126,12 +127,16 @@ export class Stage {
   /** The play button of Collect was pressed. */
   readonly start = output();
 
+  protected readonly t = inject(I18n).t;
   protected readonly tip = computed(() => stageTip(this.stage()));
   protected readonly aiText = computed(() => {
     const waiting = this.stage().waitingForAgent;
-    return waiting ? `${waiting} wait for the agent` : 'The agent works here, nothing waits';
+    const words = this.t().shell;
+    return waiting ? words.waitForAgent(waiting) : words.agentIdle;
   });
-  protected readonly youText = computed(() => `${this.stage().waitingForUser} wait for you`);
+  protected readonly youText = computed(() =>
+    this.t().shell.waitForYou(this.stage().waitingForUser),
+  );
   protected readonly aiCount = computed(() => {
     const waiting = this.stage().waitingForAgent;
     return waiting ? ` ${stripCount(waiting)}` : '';

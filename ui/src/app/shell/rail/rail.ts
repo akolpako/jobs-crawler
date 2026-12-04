@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { I18n } from '../../i18n/i18n';
 
 export type RailIcon = 'digest' | 'companies' | 'settings';
 
@@ -25,7 +26,7 @@ export interface RailItem {
   selector: 'app-rail',
   imports: [RouterLink, NgTemplateOutlet],
   template: `
-    <a class="logo" [routerLink]="home()" aria-label="Jobs crawler, home">
+    <a class="logo" [routerLink]="home()" [attr.aria-label]="t().shell.home">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
         <path d="M16 0V11" stroke-width="1.4" stroke-linecap="butt" />
         <path
@@ -75,7 +76,7 @@ export interface RailItem {
       </a>
     </ng-template>
   `,
-  host: { role: 'navigation', 'aria-label': 'Main' },
+  host: { role: 'navigation', '[attr.aria-label]': 't().shell.main' },
   styles: `
     :host {
       position: sticky;
@@ -172,6 +173,7 @@ export interface RailItem {
   `,
 })
 export class Rail {
+  protected readonly t = inject(I18n).t;
   readonly items = input.required<readonly RailItem[]>();
   /** Id of the current item; `null` on a screen of the strip. */
   readonly current = input<string | null>(null);

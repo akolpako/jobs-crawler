@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 import { Stage } from '../stage/stage';
 import { StageView } from '../stage/stage-view';
 
@@ -10,7 +11,7 @@ import { StageView } from '../stage/stage-view';
   selector: 'app-pipeline',
   imports: [Stage],
   template: `
-    <ol [class]="size()" aria-label="Pipeline">
+    <ol [class]="size()" [attr.aria-label]="t().shell.pipeline">
       @for (stage of stages(); track stage.key; let last = $last) {
         <li
           app-stage
@@ -167,6 +168,7 @@ import { StageView } from '../stage/stage-view';
   `,
 })
 export class Pipeline {
+  protected readonly t = inject(I18n).t;
   readonly stages = input.required<readonly StageView[]>();
   /** Key of the open stage; `null` on a screen outside the pipeline. */
   readonly current = input<string | null>(null);

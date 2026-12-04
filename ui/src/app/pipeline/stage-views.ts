@@ -1,23 +1,19 @@
 import { Attention, Pipeline } from '../api/pipeline';
+import { Catalog, en } from '../i18n/en';
 import { StageFact, StageView } from '../shell/stage/stage-view';
 
-const NAMES = {
-  collect: 'Collect',
-  evaluate: 'Evaluate',
-  review: 'Review',
-  prepare: 'Prepare',
-  applied: 'Applied',
-} as const;
+/** The texts of the stages in the language of the interface. */
+export type StageWords = Catalog['pipeline'];
 
-type Key = keyof typeof NAMES;
+type Key = keyof StageWords['stages'];
 
 /** Stage keys in pipeline order. */
-export const STAGE_KEYS = Object.keys(NAMES) as Key[];
+export const STAGE_KEYS: readonly Key[] = ['collect', 'evaluate', 'review', 'prepare', 'applied'];
 
-function base(key: Key): StageView {
+function base(key: Key, words: StageWords): StageView {
   return {
     key,
-    name: NAMES[key],
+    name: words.stages[key],
     link: '/' + key,
     running: false,
     problem: null,
@@ -31,14 +27,21 @@ function base(key: Key): StageView {
 }
 
 /** The stages before the pipeline is read: names and links only, so the strip still navigates. */
-export const EMPTY_STAGES: readonly StageView[] = STAGE_KEYS.map(base);
+export function emptyStages(words: StageWords = en.pipeline): StageView[] {
+  return STAGE_KEYS.map((key) => base(key, words));
+}
 
 /**
  * The stages of `GET /api/pipeline` for the strip and the Digest.
  *
  * @param lastRun formats the start of the last collect run
+ * @param w the texts of the language of the interface
  */
-export function stageViews(pipeline: Pipeline, lastRun: (at: string) => string): StageView[] {
+export function stageViews(
+  pipeline: Pipeline,
+  lastRun: (at: string) => string,
+  w: StageWords = en.pipeline,
+): StageView[] {
   const { collect, evaluate, review, prepare, applied, attention } = pipeline;
   const source = collect.sources.find((s) => s.badge !== null)?.badge ?? null;
   const groups = Object.entries(review.byGroup)
@@ -46,86 +49,91 @@ export function stageViews(pipeline: Pipeline, lastRun: (at: string) => string):
     .join(', ');
   return [
     {
-      ...base('collect'),
+      ...base('collect', w),
       running: collect.running,
-      problem: collect.problem ? collectProblem(attention) : null,
+      problem: collect.problem ? collectProblem(attention, w) : null,
       facts: [
-        { count: collect.waitingForText, text: 'waiting for text' },
-        ...(collect.lastRunAt ? [{ text: `last run ${lastRun(collect.lastRunAt)}` }] : []),
+        { count: collect.waitingForText, text: w.waitingForText(collect.waitingForText) },
+        ...(collect.lastRunAt ? [{ text: w.lastRun(lastRun(collect.lastRunAt)) }] : []),
       ],
       drop: [
-        `${collect.titleRejected} dropped by title`,
-        ...(collect.companyBlocked > 0 ? [`${collect.companyBlocked} by a blocked company`] : []),
-        ...(collect.merged > 0 ? [`${collect.merged} merged with an earlier posting`] : []),
+        w.droppedByTitle(collect.titleRejected),
+        ...(collect.companyBlocked > 0 ? [w.byBlockedCompany(collect.companyBlocked)] : []),
+        ...(collect.merged > 0 ? [w.merged(collect.merged)] : []),
       ].join(', '),
       source: collect.running && source ? { letter: source.letter, color: source.color } : null,
     },
     {
-      ...base('evaluate'),
+      ...base('evaluate', w),
       running: evaluate.running,
-      problem: evaluate.problem ? evaluateProblem(attention) : null,
+      problem: evaluate.problem ? evaluateProblem(attention, w) : null,
       waitingForAgent: evaluate.waitingForAgent,
       facts: [
-        { count: evaluate.waitingForAgent ?? 0, text: 'waiting for the agent' },
-        ...(evaluate.leased > 0 ? [{ count: evaluate.leased, text: 'with the agent now' }] : []),
+        {
+          count: evaluate.waitingForAgent ?? 0,
+          text: w.waitingForAgent(evaluate.waitingForAgent ?? 0),
+        },
+        ...(evaluate.leased > 0
+          ? [{ count: evaluate.leased, text: w.withAgent(evaluate.leased) }]
+          : []),
       ],
-      drop: `${evaluate.filtered} filtered out`,
+      drop: w.filteredOut(evaluate.filtered),
     },
     {
-      ...base('review'),
+      ...base('review', w),
       waitingForUser: review.waitingForUser,
       facts: [
         {
           count: review.waitingForUser - review.duplicates,
-          text: groups ? `new: ${groups}` : 'new',
+          text: w.fresh(review.waitingForUser - review.duplicates, groups),
         },
         ...(review.duplicates > 0
-          ? [{ count: review.duplicates, text: 'possible duplicates' }]
+          ? [{ count: review.duplicates, text: w.duplicates(review.duplicates) }]
           : []),
-        ...(review.watched > 0 ? [{ count: review.watched, text: 'on the watch list' }] : []),
+        ...(review.watched > 0 ? [{ count: review.watched, text: w.watched(review.watched) }] : []),
       ],
-      drop: `${review.rejected} rejected by you`,
+      drop: w.rejectedByYou(review.rejected),
     },
     {
-      ...base('prepare'),
+      ...base('prepare', w),
       waitingForUser: prepare.waitingForUser,
       waitingForAgent: prepare.waitingForAgent,
       facts: [
-        { count: prepare.notStarted, text: 'not started' },
-        { count: prepare.inWork, text: 'in work' },
-        { count: prepare.ready, text: 'ready to apply' },
+        { count: prepare.notStarted, text: w.notStarted(prepare.notStarted) },
+        { count: prepare.inWork, text: w.inWork(prepare.inWork) },
+        { count: prepare.ready, text: w.ready(prepare.ready) },
       ],
-      drop: `${prepare.closed} closed by the employer`,
+      drop: w.closed(prepare.closed),
     },
     {
-      ...base('applied'),
+      ...base('applied', w),
       facts: [
-        { count: applied.total, text: 'sent' } satisfies StageFact,
-        { count: applied.thisMonth, text: 'this month' },
+        { count: applied.total, text: w.sent(applied.total) } satisfies StageFact,
+        { count: applied.thisMonth, text: w.thisMonth(applied.thisMonth) },
       ],
     },
   ];
 }
 
-function collectProblem(attention: readonly Attention[]): string {
+function collectProblem(attention: readonly Attention[], w: StageWords): string {
   const parts = attention.flatMap((item) => {
     switch (item.kind) {
       case 'source_blocked':
-        return [`${item.name ?? item.source} blocked`];
+        return [w.sourceBlocked(item.name ?? item.source ?? w.aSource)];
       case 'source_empty':
-        return [`${item.name ?? item.source} found nothing`];
+        return [w.sourceEmpty(item.name ?? item.source ?? w.aSource)];
       case 'budget_spent':
-        return [`${item.name ?? item.source} out of budget`];
+        return [w.budgetSpent(item.name ?? item.source ?? w.aSource)];
       case 'run_failed':
-        return item.stage === 'collect' ? [`${item.source ?? 'a source'} failed`] : [];
+        return item.stage === 'collect' ? [w.sourceFailed(item.source ?? w.aSource)] : [];
       default:
         return [];
     }
   });
-  return parts.length > 0 ? parts.join(', ') : 'The last run had a problem';
+  return parts.length > 0 ? parts.join(', ') : w.runProblem;
 }
 
-function evaluateProblem(attention: readonly Attention[]): string {
+function evaluateProblem(attention: readonly Attention[], w: StageWords): string {
   const failed = attention.find((item) => item.kind === 'run_failed' && item.stage !== 'collect');
-  return failed?.error ? `Evaluation failed: ${failed.error}` : 'The last evaluation run failed';
+  return failed?.error ? w.evaluationFailed(failed.error) : w.evaluationRunFailed;
 }

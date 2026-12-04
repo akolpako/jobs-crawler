@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Route, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
+import { I18n } from './i18n/i18n';
 import { attention, PIPELINE } from './pipeline/test-data';
 import { discardUnsavedChanges, HasUnsavedChanges } from './routing/unsaved-changes';
 import { Confirmation } from './shared/confirm/confirmation';
@@ -104,6 +105,34 @@ describe('App', () => {
 
     expect(settings?.querySelector('.rail-n')?.textContent).toBe('6');
     expect(settings?.getAttribute('title')).toBe('Settings: 6 wait for you: 4 places, 2 proposals');
+  });
+
+  it('names the rail and what waits in the language of the interface', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), provideRouter([{ path: '**', component: Blank }])],
+    });
+    http = TestBed.inject(HttpTestingController);
+    await TestBed.inject(I18n).use('ru');
+    const fixture = TestBed.createComponent(App);
+    await TestBed.inject(Router).navigateByUrl('/review');
+    TestBed.tick();
+    flushLogos();
+    http.expectOne('/api/pipeline').flush({
+      ...PIPELINE,
+      attention: [
+        attention({ kind: 'places_waiting', unrecognisedPlaces: 1, duplicatePlaces: 0 }),
+        attention({ kind: 'proposals_waiting', waiting: 2 }),
+      ],
+    });
+    await fixture.whenStable();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('app-rail a[href="/settings"]')?.getAttribute('title')).toBe(
+      'Настройки: ждут вас: 3 (1 место, 2 предложения)',
+    );
+    expect(element.querySelector('app-rail')?.getAttribute('aria-label')).toBe('Главное меню');
+    expect(element.querySelector('[aria-current=page] .word')?.textContent).toBe('Просмотр');
+    document.documentElement.setAttribute('lang', 'en');
   });
 
   it('shows the strip with the open stage on a stage screen', async () => {

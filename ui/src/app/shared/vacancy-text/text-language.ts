@@ -1,5 +1,6 @@
 import { effect, Service, signal } from '@angular/core';
 
+/** The key of the time when every translation was English; kept, so the choice the user made stays. */
 const KEY = 'jobs.vacancyText.english';
 
 function stored(): boolean {
@@ -11,18 +12,18 @@ function stored(): boolean {
 }
 
 /**
- * Whether vacancy texts show the agent's English translation, where there is one, or the original. One choice for the
- * whole app, remembered in this browser; English until the user picks the original.
+ * Whether vacancy texts show the agent's translation, where there is one, or the original. One choice for the whole
+ * app, remembered in this browser; the translation until the user picks the original.
  */
 @Service()
 export class TextLanguage {
-  readonly english = signal(stored());
+  readonly translated = signal(stored());
 
   constructor() {
     effect(() => {
-      const english = this.english();
+      const translated = this.translated();
       try {
-        globalThis.localStorage?.setItem(KEY, String(english));
+        globalThis.localStorage?.setItem(KEY, String(translated));
       } catch {
         // Storage blocked: the choice lasts for this visit only.
       }

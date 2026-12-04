@@ -472,7 +472,7 @@ export const en = {
     rejectedBack: 'Back to Review puts it into its list again and forgets the reason.',
     rejectedHint: (reason: string) => `Rejected: ${reason}`,
     /** "4.1 of 5, 86 reviews on kununu". */
-    reviews: (value: number, reviews: number | null, source: string) =>
+    reviews: (value: string, reviews: number | null, source: string) =>
       reviews === null
         ? `${value} of 5 on ${source}`
         : `${value} of 5, ${reviews} ${reviews === 1 ? 'review' : 'reviews'} on ${source}`,

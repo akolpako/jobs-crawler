@@ -218,7 +218,7 @@ export class VacancyPage {
   protected readonly companyData = computed(() =>
     this.company.hasValue() ? this.company.value() : null,
   );
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.companyData()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.companyData()));
   /** Watch on a rated new vacancy, Unwatch on one on the watch list. */
   protected readonly watchAction = computed<'watch' | 'unwatch' | null>(() => {
     const vacancy = this.loaded();

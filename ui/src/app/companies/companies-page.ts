@@ -225,7 +225,7 @@ export class CompaniesPage implements HasUnsavedChanges {
     required(path.name);
   });
 
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.selected()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.selected()));
   protected readonly logoOf = logoOf;
   protected day(at: string): string {
     return this.i18n.formats().date(at);

@@ -15,7 +15,7 @@ import { RedFlag } from '../../shared/red-flag/red-flag';
 import { Score, scoreBreakdown } from '../../shared/score/score';
 import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
 import { shortDay, vacancyFacts } from '../review-view';
-import { I18n } from '../../i18n/i18n';
+import { Formats, I18n } from '../../i18n/i18n';
 
 /** The list a previewed row belongs to. */
 export interface PreviewList {
@@ -39,10 +39,10 @@ export type WatchAction = 'watch' | 'unwatch' | null;
 /**
  * `4.1 of 5, 86 reviews on kununu`; `null` without a rating, when the brief itself says the reviews were not checked.
  */
-export function reviewsText(t: Catalog, company: Company | null): string | null {
+export function reviewsText(t: Catalog, f: Formats, company: Company | null): string | null {
   const rating = company?.rating;
   if (!rating) return null;
-  return t.review.reviews(rating.value, rating.reviews, rating.source);
+  return t.review.reviews(f.number(rating.value), rating.reviews, rating.source);
 }
 
 /**
@@ -411,7 +411,7 @@ export class VacancyPreview {
       this.placeFact(),
     ),
   );
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.company()));
+  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.company()));
   protected readonly breakdown = computed(() => {
     const row = this.row();
     return row.raw === null || row.score === null

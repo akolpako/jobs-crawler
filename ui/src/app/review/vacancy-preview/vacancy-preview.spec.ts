@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReviewRow } from '../../api/review';
 import { company, detail, row } from '../test-data';
 import { en } from '../../i18n/en';
+import { ru } from '../../i18n/ru';
+import { Formats } from '../../i18n/i18n';
 import { reviewsText, VacancyPreview } from './vacancy-preview';
 
 const REASONS = [
@@ -311,12 +313,16 @@ function buttonNamed(element: HTMLElement, name: string): HTMLButtonElement | un
 
 describe('reviewsText', () => {
   it('spells out the rating of the company', () => {
-    expect(reviewsText(en, company())).toBe('4.1 of 5, 86 reviews on kununu');
+    expect(reviewsText(en, new Formats('en-GB'), company())).toBe('4.1 of 5, 86 reviews on kununu');
+  });
+
+  it('writes the rating with the decimal comma of Russian', () => {
+    expect(reviewsText(ru, new Formats('ru'), company())).toBe('4,1 из 5, 86 отзывов на kununu');
   });
 
   it('has no line without a rating, though the company has a brief', () => {
     expect(company({ rating: null }).shortBrief).not.toBeNull();
-    expect(reviewsText(en, company({ rating: null }))).toBeNull();
-    expect(reviewsText(en, null)).toBeNull();
+    expect(reviewsText(en, new Formats('en-GB'), company({ rating: null }))).toBeNull();
+    expect(reviewsText(en, new Formats('en-GB'), null)).toBeNull();
   });
 });

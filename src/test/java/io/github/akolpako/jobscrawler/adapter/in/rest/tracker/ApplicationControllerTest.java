@@ -23,6 +23,7 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
@@ -510,7 +511,7 @@ class ApplicationControllerTest {
                             HttpStatus.CONFLICT,
                             "Application 'a1' is rejected: its status no longer changes, record a note instead"),
                     Arguments.of(
-                            new ConcurrentUpdateException("Application a1 changed since it was read, or is gone"),
+                            new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with("a1")),
                             HttpStatus.CONFLICT,
                             "Application a1 changed since it was read, or is gone"),
                     Arguments.of(

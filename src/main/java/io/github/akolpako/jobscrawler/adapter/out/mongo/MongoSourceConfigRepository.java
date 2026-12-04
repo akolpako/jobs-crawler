@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import java.util.List;
 import java.util.Optional;
@@ -35,12 +36,12 @@ class MongoSourceConfigRepository implements SourceConfigRepository {
 
     @Override
     public SourceConfig save(SourceConfig config) {
-        String what = "Source config " + config.id();
         try {
-            return Versioned.replace(mongo, SourceConfigDocument.from(config), what)
+            return Versioned.replace(
+                            mongo, SourceConfigDocument.from(config), StoreRefusal.SOURCE_CHANGED.with(config.id()))
                     .toDomain();
         } catch (DuplicateKeyException e) {
-            throw new ConcurrentUpdateException(what + " is stored already", e);
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_STORED.with(config.id()), e);
         }
     }
 }

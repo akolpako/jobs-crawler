@@ -29,6 +29,7 @@ class MessageCatalogTest {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d+)[^}]*}");
     private static final Pattern CYRILLIC = Pattern.compile("\\p{IsCyrillic}");
+    private static final Pattern LATIN = Pattern.compile("[A-Za-z]");
 
     private static final List<MessageKey> KEYS = new ClassFileImporter()
                     .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -73,8 +74,11 @@ class MessageCatalogTest {
     @Test
     void russian_isWrittenInCyrillic() {
         assertThat(templates("messages_ru.properties"))
-                .allSatisfy((key, template) ->
-                        assertThat(CYRILLIC.matcher(template).find()).as(key).isTrue());
+                .allSatisfy(
+                        (key, template) -> assertThat(CYRILLIC.matcher(template).find()
+                                        || !LATIN.matcher(template).find())
+                                .as(key)
+                                .isTrue());
     }
 
     private static Map<String, Set<String>> placeholders(String file) {

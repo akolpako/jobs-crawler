@@ -9,6 +9,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -17,10 +18,13 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import io.github.akolpako.jobscrawler.domain.shared.Localized;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 
 @AnalyzeClasses(packages = "io.github.akolpako.jobscrawler", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
@@ -137,6 +141,23 @@ class ArchitectureTest {
             .should(haveASimpleNameNoOtherHas())
             .because("the OpenAPI document of the API names a schema by the simple name of its record");
 
+    @ArchTest
+    static final ArchRule rest_answers_only_localized_refusals = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .haveSimpleName("RestExceptionHandler")
+            .and()
+            .areAnnotatedWith(ExceptionHandler.class)
+            .should(handleLocalizedOrAnyException())
+            .because("a refusal reaches the client in the main language; see CONTRIBUTING.md \"Design\"");
+
+    @ArchTest
+    static final ArchRule mcp_answers_only_localized_refusals = classes()
+            .that()
+            .haveSimpleName("ToolResults")
+            .should(catchLocalizedOrAnyRuntimeException())
+            .because("a refusal reaches the agent in the main language; see CONTRIBUTING.md \"Design\"");
+
     /** Each layer splits into packages by resource; within a layer they depend on each other one way only. */
     private static ArchRule resourcesOf(String pattern) {
         return slices().matching(pattern)
@@ -160,6 +181,33 @@ class ArchitectureTest {
                     events.add(SimpleConditionEvent.violated(
                             javaClass, javaClass.getName() + " shares its simple name with another record"));
                 }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaMethod> handleLocalizedOrAnyException() {
+        return new ArchCondition<>("handle only exceptions that are Localized, or any exception as a fault") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                Arrays.stream(method.getAnnotationOfType(ExceptionHandler.class).value())
+                        .filter(handled -> handled != Exception.class && !Localized.class.isAssignableFrom(handled))
+                        .forEach(handled -> events.add(SimpleConditionEvent.violated(
+                                method, method.getFullName() + " answers " + handled.getName() + ", not Localized")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> catchLocalizedOrAnyRuntimeException() {
+        return new ArchCondition<>("catch only exceptions that are Localized, or any runtime exception as a fault") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                javaClass.getCodeUnits().stream()
+                        .flatMap(unit -> unit.getTryCatchBlocks().stream())
+                        .flatMap(block -> block.getCaughtThrowables().stream())
+                        .filter(caught -> !caught.isEquivalentTo(RuntimeException.class)
+                                && !caught.isAssignableTo(Localized.class))
+                        .forEach(caught -> events.add(SimpleConditionEvent.violated(
+                                javaClass, javaClass.getName() + " answers " + caught.getName() + ", not Localized")));
             }
         };
     }

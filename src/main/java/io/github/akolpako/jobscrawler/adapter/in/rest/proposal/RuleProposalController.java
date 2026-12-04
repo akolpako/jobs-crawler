@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.proposal;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ManageRuleProposalsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.UnknownProposalException;
 import io.github.akolpako.jobscrawler.domain.proposal.DecisionChannel;
@@ -55,7 +56,7 @@ class RuleProposalController {
         try {
             return RuleProposalResponse.from(proposals.decide(id, request.toAnswer(DecisionChannel.UI)));
         } catch (UnknownProposalException e) {
-            throw new NotFoundException("No proposal " + id);
+            throw new NotFoundException(RestRefusal.NO_PROPOSAL.with(id));
         }
     }
 }

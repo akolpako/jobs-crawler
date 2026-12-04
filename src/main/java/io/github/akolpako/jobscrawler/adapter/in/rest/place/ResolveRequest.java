@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.place;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -23,10 +24,10 @@ record ResolveRequest(
             return new PlaceAnswer.Remote();
         }
         if (Boolean.TRUE.equals(remote) || given == null || given.isEmpty()) {
-            throw new InvalidRequestException("Give either paths or remote");
+            throw new InvalidRequestException(RestRefusal.PATHS_OR_REMOTE.with());
         }
         return Requests.build(
-                "path",
+                RestRefusal.INVALID_PATH,
                 () -> new PlaceAnswer.Located(given.stream()
                         .map(path -> path.stream().map(StepRequest::toStep).toList())
                         .toList()));

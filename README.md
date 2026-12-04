@@ -57,6 +57,8 @@ A posting keeps the employer's logo the site shows with it (`sources[].logoUrl`:
 
 The UI talks to the server over REST under `/api`; errors are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem details.
 
+A refusal, something the client can fix (REST 400, 404 or 409 with its `detail`, an MCP error result with its text), comes in the main language of the settings (`language`: `en`, `ru` or `de`; English without settings). A fault of the server (REST 500 "Internal error, see the server log", the general MCP error text), Spring's own errors (an unreadable body, an unknown path) and the server log stay English.
+
 | Request | Does |
 |---|---|
 | `GET /api/review` | the Review screen: new vacancies by band of the score (green, yellow, red), the highest score first, then the watch list (the rated vacancies on it, `watched`: rated for the first time while their company was watched, or put there by the user, in none of the bands; `companyWatched` says whether the company is watched now), the possible duplicates and the vacancies rejected in the last 30 days (latest rejection first, with reason and time); last collect run per source, applications this month and in total |

@@ -238,7 +238,7 @@ class EvaluationToolsTest {
     @Test
     void nextBatch_unknownStage_answersErrorWithTheStages() {
         ToolCallAssert.assertThat(mcp.call("evaluation_next_batch", Map.of("stage", "rate")))
-                .isError("Unknown stage 'rate', expected one of [filter, rating]");
+                .isError("Unbekannter Wert für stage: „rate“, erwartet einer von [filter, rating]");
         verify(evaluate, never()).nextBatch(any(), any(int.class), any());
     }
 
@@ -403,7 +403,8 @@ class EvaluationToolsTest {
                                 "b1",
                                 "verdicts",
                                 List.of(Map.of("vacancyId", "v1", "verdict", "pass", "marks", List.of("other"))))))
-                .isError("Vacancy v1: The mark 'other' goes in other, with your own words of at most 30 characters");
+                .isError(
+                        "Stelle v1: Die Markierung „other“ gehört in other, in eigenen Worten mit höchstens 30 Zeichen");
         verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
     }
 
@@ -416,8 +417,8 @@ class EvaluationToolsTest {
                                 "b1",
                                 "verdicts",
                                 List.of(Map.of("vacancyId", "v1", "verdict", "pass", "other", "x".repeat(31))))))
-                .isError("Vacancy v1: The text of the mark 'other' has 31 characters, at most 30 are allowed: \""
-                        + "x".repeat(31) + "\"");
+                .isError("Stelle v1: Der Text der Markierung 'other' hat 31 Zeichen, erlaubt sind höchstens 30: „"
+                        + "x".repeat(31) + "“");
         verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
     }
 
@@ -465,10 +466,10 @@ class EvaluationToolsTest {
         return Stream.of(
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "reject"),
-                        "Vacancy v1: A rejection names every hard rule that fails in rules"),
+                        "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of()),
-                        "Vacancy v1: A rejection names every hard rule that fails in rules"),
+                        "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"),
                 Arguments.of(
                         Map.of(
                                 "vacancyId",
@@ -477,7 +478,7 @@ class EvaluationToolsTest {
                                 "pass",
                                 "rules",
                                 List.of(Map.of("criterion", "language", "quote", "German C1"))),
-                        "Vacancy v1: A pass names no rule; unclear rules go to marks"),
+                        "Stelle v1: Ein Durchlass nennt keine Regel; unklare Regeln gehören in marks"),
                 Arguments.of(
                         Map.of(
                                 "vacancyId",
@@ -486,7 +487,7 @@ class EvaluationToolsTest {
                                 "reject",
                                 "rules",
                                 List.of(Map.of("criterion", "language"))),
-                        "Vacancy v1: Rule 'language' has no quote: copy the sentence that shows it"),
+                        "Stelle v1: Regel „language“ hat kein Zitat: kopieren Sie den Satz, der sie zeigt"),
                 Arguments.of(
                         Map.of(
                                 "vacancyId",
@@ -495,7 +496,7 @@ class EvaluationToolsTest {
                                 "reject",
                                 "rules",
                                 List.of(Map.of("criterion", "language", "quote", ""))),
-                        "Vacancy v1: Rule 'language' has no quote: copy the sentence that shows it"),
+                        "Stelle v1: Regel „language“ hat kein Zitat: kopieren Sie den Satz, der sie zeigt"),
                 Arguments.of(
                         Map.of(
                                 "vacancyId",
@@ -506,20 +507,20 @@ class EvaluationToolsTest {
                                 List.of(
                                         Map.of("criterion", "language", "quote", "German C1"),
                                         Map.of("criterion", "language", "quote", "Deutsch"))),
-                        "Vacancy v1: Rule 'language' is named twice"),
+                        "Stelle v1: Regel „language“ ist zweimal genannt"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of(Map.of("quote", "German C1"))),
-                        "Vacancy v1: A rule of rules names its hard rule in criterion"),
+                        "Stelle v1: Eine Regel in rules nennt ihre harte Regel in criterion"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "reject", "rules", Arrays.asList((Object) null)),
                         "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema "
                                 + "validation errors: [/verdicts/1/rules/0: null found, object expected]"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of(ruleWithNulls())),
-                        "Vacancy v1: A rule of rules names its hard rule in criterion"),
+                        "Stelle v1: Eine Regel in rules nennt ihre harte Regel in criterion"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "reject", "criterion", "language", "quote", "German C1"),
-                        "Vacancy v1: A rejection names every hard rule that fails in rules"));
+                        "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"));
     }
 
     private static Map<String, @Nullable Object> ruleWithNulls() {
@@ -566,7 +567,8 @@ class EvaluationToolsTest {
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_filter",
                         Map.of("batchId", "gone", "verdicts", List.of(Map.of("vacancyId", "v1", "verdict", "pass")))))
-                .isError("Batch 'gone' is unknown, of the other stage or its lease ran out: take a new batch");
+                .isError(
+                        "Der Stapel „gone“ ist unbekannt, gehört zur anderen Stufe oder seine Reservierung ist abgelaufen: nehmen Sie einen neuen Stapel");
     }
 
     @Test
@@ -679,7 +681,7 @@ class EvaluationToolsTest {
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_rating",
                         Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1", "plus", List.of(1))))))
-                .isError("Vacancy v1: a rating needs a summary");
+                .isError("Stelle v1: eine Bewertung braucht summary");
         verify(evaluate, never()).submitRating(any(), anyList());
     }
 
@@ -705,6 +707,6 @@ class EvaluationToolsTest {
         given(criteria.active()).willReturn(Optional.empty());
 
         ToolCallAssert.assertThat(mcp.call("criteria_get"))
-                .isError("Criteria are not configured: load a preset with criteria or save them first");
+                .isError("Die Kriterien fehlen: laden Sie zuerst ein Preset mit Kriterien oder speichern Sie sie");
     }
 }

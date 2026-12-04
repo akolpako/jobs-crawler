@@ -19,7 +19,6 @@ import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateComp
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
-import io.github.akolpako.jobscrawler.domain.shared.Localized;
 import io.github.akolpako.jobscrawler.domain.shared.RefusedException;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.function.Supplier;
@@ -31,8 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Turns what a tool returns into its result: JSON written by the application's mapper, the same dates and numbers as
  * the REST API, without {@code null} fields. A refusal of the domain or of a use case becomes an error result with
- * its message for the agent to read and act on, in the main language when it has a key; any other exception is a fault of the server: an error result with a
- * general text, the exception goes to the log with the stack. The server does not answer with a protocol error.
+ * its message for the agent to read and act on, in the main language; any other exception is a fault of the server:
+ * an error result with a general text, the exception goes to the log with the stack. The server does not answer with
+ * a protocol error.
  */
 @Component
 public class ToolResults {
@@ -75,19 +75,11 @@ public class ToolResults {
                 | DuplicateCompanyException
                 | DuplicatePlaceException e) {
             log.info("Tool {} refused: {}", tool, e.toString());
-            return error(text(e));
+            return error(e.message().in(language.mainLanguage()));
         } catch (RuntimeException e) {
             log.error("Tool {} failed", tool, e);
             return error(INTERNAL_ERROR);
         }
-    }
-
-    private String text(RuntimeException e) {
-        if (e instanceof Localized localized) {
-            return localized.message().in(language.mainLanguage());
-        }
-        String message = e.getMessage();
-        return message == null ? e.getClass().getSimpleName() : message;
     }
 
     private static CallToolResult error(String text) {

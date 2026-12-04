@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.in.config.PresetLoad;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchive;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchiveReader;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
@@ -186,7 +187,7 @@ class PresetServiceTest {
     @Test
     void load_unreadablePreset_savesNothing() {
         PresetService failing = service(preset -> {
-            throw new InvalidArchiveException("broken");
+            throw new InvalidArchiveException(ArchiveRefusal.FILE_NOT_FOUND.with("broken"));
         });
 
         assertThatThrownBy(() -> failing.load(PRESET)).isInstanceOf(InvalidArchiveException.class);

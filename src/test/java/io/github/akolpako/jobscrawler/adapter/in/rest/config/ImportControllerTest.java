@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.in.config.CollectionCount;
 import io.github.akolpako.jobscrawler.application.port.in.config.ImportArchiveUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ImportPreview;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -90,7 +91,7 @@ class ImportControllerTest {
     @Test
     void importArchive_invalidArchive_returnsBadRequest() throws IOException {
         given(importArchive.importArchive(any()))
-                .willThrow(new InvalidArchiveException("towns.jsonl holds 1 documents, the manifest counts 2"));
+                .willThrow(new InvalidArchiveException(ArchiveRefusal.COUNT_MISMATCH.with("towns.jsonl", 1, 2)));
 
         ProblemAssert.assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive()))
                 .isProblem(HttpStatus.BAD_REQUEST, "towns.jsonl holds 1 documents, the manifest counts 2");

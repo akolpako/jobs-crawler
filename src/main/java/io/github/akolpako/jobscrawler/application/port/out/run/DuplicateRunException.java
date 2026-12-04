@@ -1,13 +1,18 @@
 package io.github.akolpako.jobscrawler.application.port.out.run;
 
-/** A running run of the same stage and source is already stored: one is open at a time on all instances. */
-public class DuplicateRunException extends RuntimeException {
+import io.github.akolpako.jobscrawler.domain.shared.LocalizedException;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 
-    public DuplicateRunException(String message, Throwable cause) {
-        super(message, cause);
+/**
+ * A running run of the same stage and source is already stored: one is open at a time on all instances.
+ */
+public class DuplicateRunException extends LocalizedException {
+
+    public DuplicateRunException(Message message) {
+        super(message, null);
     }
 
-    public DuplicateRunException(String message) {
-        super(message);
+    public DuplicateRunException(Message message, Throwable cause) {
+        super(message, cause);
     }
 }

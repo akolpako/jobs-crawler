@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.fake;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateCompanyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import java.util.Collection;
 import java.util.Comparator;
@@ -44,7 +45,7 @@ public final class FakeCompanyRepository implements CompanyRepository {
         }
         Company current = companies.get(id);
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Company " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.COMPANY_CHANGED.with(id));
         }
         requireKeyFree(company, id);
         Company stored = company.stored(id, version + 1);
@@ -64,7 +65,7 @@ public final class FakeCompanyRepository implements CompanyRepository {
             return;
         }
         if (!version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Company " + id + " changed since it was read");
+            throw new ConcurrentUpdateException(StoreRefusal.COMPANY_CHANGED.with(id));
         }
         companies.remove(id);
     }

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
@@ -41,13 +42,13 @@ public class SourceController {
         try {
             configure.saveSource(body.toDomain(id, configure::locationAt));
         } catch (UnknownSourceException e) {
-            throw new NotFoundException("No source " + id);
+            throw new NotFoundException(RestRefusal.NO_SOURCE.with(id));
         }
         return configure.sources().stream()
                 .filter(overview -> overview.config().id().equals(id))
                 .findFirst()
                 .map(SourceBody::from)
-                .orElseThrow(() -> new NotFoundException("No source " + id));
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_SOURCE.with(id)));
     }
 
     /**

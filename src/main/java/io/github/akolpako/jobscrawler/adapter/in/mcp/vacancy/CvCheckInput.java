@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -44,7 +45,7 @@ record CvCheckInput(
         return switch (McpKeys.parse(Method.class, method, "cvCheck.method")) {
             case RESUME_MATCHER -> {
                 if (parsed == null) {
-                    throw new InvalidValueException("cvCheck by resume_matcher needs extractability");
+                    throw new InvalidValueException(McpRefusal.CV_NEEDS_EXTRACTABILITY.with());
                 }
                 yield new CvCheck.Parsed(
                         file,
@@ -54,8 +55,7 @@ record CvCheckInput(
             }
             case KEYWORDS -> {
                 if (parsed != null || issues != null && !issues.isEmpty()) {
-                    throw new InvalidValueException(
-                            "cvCheck by keywords parses nothing: leave out extractability and parseIssues");
+                    throw new InvalidValueException(McpRefusal.CV_KEYWORDS_PARSE.with());
                 }
                 yield new CvCheck.WordsOnly(file, words);
             }

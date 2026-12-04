@@ -84,7 +84,8 @@ class CompanyToolsTest {
     void get_unknownCompany_answersError() {
         given(query.find("nope")).willReturn(Optional.empty());
 
-        ToolCallAssert.assertThat(mcp.call("company_get", Map.of("id", "nope"))).isError("Unknown company 'nope'");
+        ToolCallAssert.assertThat(mcp.call("company_get", Map.of("id", "nope")))
+                .isError("Unbekanntes Unternehmen „nope“");
     }
 
     @Test
@@ -154,7 +155,7 @@ class CompanyToolsTest {
                                                 "https://example.org",
                                                 "date",
                                                 "March"))))))
-                .isError("A red flag's date must be a month such as 2026-03");
+                .isError("Das Datum einer Warnung muss ein Monat wie 2026-03 sein");
         verifyNoInteractions(manage);
     }
 
@@ -220,7 +221,7 @@ class CompanyToolsTest {
     void saveLogo_notFoundWithALink_answersError() {
         ToolCallAssert.assertThat(mcp.call(
                         "company_save_logo", Map.of("companyId", "company-1", "notFound", true, "logoUrl", LOGO_URL)))
-                .isError("notFound comes without logoUrl and website");
+                .isError("notFound kommt ohne logoUrl und website");
         verifyNoInteractions(logos);
     }
 
@@ -236,7 +237,7 @@ class CompanyToolsTest {
         given(logos.fromAgent(any(), any())).willThrow(new UnknownCompanyException("nope"));
 
         ToolCallAssert.assertThat(mcp.call("company_save_logo", Map.of("companyId", "nope", "logoUrl", LOGO_URL)))
-                .isError("Unknown company 'nope'");
+                .isError("Unbekanntes Unternehmen „nope“");
     }
 
     @Test
@@ -245,7 +246,7 @@ class CompanyToolsTest {
 
         ToolCallAssert.assertThat(mcp.call(
                         "company_save_brief", Map.of("companyId", "nope", "kind", "short", "text", "## Summary")))
-                .isError("Unknown company 'nope'");
+                .isError("Unbekanntes Unternehmen „nope“");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -19,7 +20,7 @@ record SourceLocationUpdate(
             return new SourceLocation(sent, place);
         }
         if (place == null) {
-            throw new InvalidRequestException("locations[] needs a query or a placeId");
+            throw new InvalidRequestException(RestRefusal.LOCATION_NEEDS_PLACE.with());
         }
         return atPlace.apply(place);
     }

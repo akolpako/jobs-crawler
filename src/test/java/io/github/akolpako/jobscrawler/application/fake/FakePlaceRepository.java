@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.out.place.DuplicateAliasE
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
@@ -46,7 +47,7 @@ public final class FakePlaceRepository implements PlaceRepository {
         }
         Place current = places.get(id);
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Place " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.PLACE_CHANGED.with(id));
         }
         requireFree(place, id);
         Place stored = place.stored(id, version + 1);
@@ -66,7 +67,7 @@ public final class FakePlaceRepository implements PlaceRepository {
             return;
         }
         if (!version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Place " + id + " changed since it was read");
+            throw new ConcurrentUpdateException(StoreRefusal.PLACE_CHANGED.with(id));
         }
         places.remove(id);
     }
@@ -109,7 +110,7 @@ public final class FakePlaceRepository implements PlaceRepository {
         }
         PlaceAlias current = aliases.get(alias.key());
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Spelling " + alias.key() + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.SPELLING_CHANGED.with(alias.key()));
         }
         PlaceAlias stored = alias.stored(version + 1);
         aliases.put(alias.key(), stored);

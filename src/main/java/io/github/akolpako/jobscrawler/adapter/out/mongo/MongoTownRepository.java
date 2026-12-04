@@ -5,6 +5,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import java.util.Collection;
@@ -51,14 +52,14 @@ class MongoTownRepository implements TownRepository {
         try {
             return mongo.insert(TownFileDocument.from(file)).toDomain();
         } catch (DuplicateKeyException e) {
-            throw new ConcurrentUpdateException("The towns of " + file.country() + " are stored already", e);
+            throw new ConcurrentUpdateException(StoreRefusal.TOWNS_STORED.with(file.country()), e);
         }
     }
 
     @Override
     public TownFile updateFile(TownFile file) {
         Versioned.require(file.version(), "Town file " + file.country());
-        return Versioned.replace(mongo, TownFileDocument.from(file), "Town file " + file.country())
+        return Versioned.replace(mongo, TownFileDocument.from(file), StoreRefusal.TOWNS_CHANGED.with(file.country()))
                 .toDomain();
     }
 

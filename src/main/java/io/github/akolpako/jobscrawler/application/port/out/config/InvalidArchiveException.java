@@ -1,13 +1,16 @@
 package io.github.akolpako.jobscrawler.application.port.out.config;
 
-/** An archive or preset cannot be read; the message names the file and, where it applies, the line. */
-public class InvalidArchiveException extends RuntimeException {
+import io.github.akolpako.jobscrawler.domain.shared.LocalizedException;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 
-    public InvalidArchiveException(String message) {
-        super(message);
+/** An archive or preset cannot be read; the message names the file and, where it applies, the line. */
+public class InvalidArchiveException extends LocalizedException {
+
+    public InvalidArchiveException(Message message) {
+        super(message, null);
     }
 
-    public InvalidArchiveException(String message, Throwable cause) {
+    public InvalidArchiveException(Message message, Throwable cause) {
         super(message, cause);
     }
 }

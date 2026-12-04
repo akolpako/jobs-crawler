@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -44,7 +45,7 @@ record PlaceInput(
                 .filter(Boolean::booleanValue)
                 .count();
         if (answers != 1) {
-            throw new InvalidValueException("Give exactly one of paths, remote, unsure or ambiguous");
+            throw new InvalidValueException(McpRefusal.ONE_PLACE_ANSWER.with());
         }
         return new SpellingAnswer(Objects.requireNonNull(key, "key"), answer(given));
     }

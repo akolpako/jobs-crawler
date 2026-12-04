@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.StatsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
@@ -47,7 +48,7 @@ class PipelineController {
         LocalDate last = to == null || to.isBlank() ? today() : day(to, "to");
         LocalDate first = from == null || from.isBlank() ? last.minusDays(DEFAULT_DAYS - 1) : day(from, "from");
         if (first.isAfter(last)) {
-            throw new InvalidRequestException("from must not be after to");
+            throw new InvalidRequestException(RestRefusal.FROM_AFTER_TO.with());
         }
         return StatsResponse.from(stats.stats(first, last));
     }
@@ -60,7 +61,7 @@ class PipelineController {
         try {
             return LocalDate.parse(value.strip());
         } catch (DateTimeParseException e) {
-            throw new InvalidRequestException(parameter + " must be an ISO date such as 2026-11-15");
+            throw new InvalidRequestException(RestRefusal.ISO_DATE.with(parameter));
         }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,7 +25,8 @@ record CriteriaRequest(
         List<@Nullable CriteriaRuleRequest> minuses = Requests.required(minus, "minus");
         String text = notes == null ? "" : notes;
         return Requests.build(
-                "criteria", () -> new Criteria(hardRules(rules), rules(pluses, "plus"), rules(minuses, "minus"), text));
+                RestRefusal.INVALID_CRITERIA,
+                () -> new Criteria(hardRules(rules), rules(pluses, "plus"), rules(minuses, "minus"), text));
     }
 
     /** The rules as given; a rule without a key gets one made of its label, unlike the keys of the others. */

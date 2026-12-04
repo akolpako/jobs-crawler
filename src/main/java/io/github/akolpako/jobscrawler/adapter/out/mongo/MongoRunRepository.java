@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunExcep
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
@@ -47,9 +48,12 @@ class MongoRunRepository implements RunRepository {
             return mongo.insert(RunDocument.from(run, new ObjectId().toHexString()))
                     .toDomain();
         } catch (DuplicateKeyException e) {
+            String source = run.source();
             throw new DuplicateRunException(
-                    "A " + run.stage() + " run" + (run.source() == null ? "" : " of " + run.source())
-                            + " is already running",
+                    source == null
+                            ? StoreRefusal.DUPLICATE_RUN.with(run.stage().toString())
+                            : StoreRefusal.DUPLICATE_RUN_OF_SOURCE.with(
+                                    run.stage().toString(), source),
                     e);
         }
     }
@@ -61,7 +65,8 @@ class MongoRunRepository implements RunRepository {
             throw new IllegalArgumentException("Run is not stored yet");
         }
         Versioned.require(run.version(), "Run " + id);
-        return Versioned.replace(mongo, RunDocument.from(run, id), "Run " + id).toDomain();
+        return Versioned.replace(mongo, RunDocument.from(run, id), StoreRefusal.RUN_CHANGED.with(id))
+                .toDomain();
     }
 
     @Override

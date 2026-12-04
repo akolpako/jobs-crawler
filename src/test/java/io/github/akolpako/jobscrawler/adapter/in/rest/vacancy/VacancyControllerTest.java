@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
+import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
@@ -41,6 +42,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.StatusChange;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancySnapshot;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyState;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -529,27 +531,30 @@ class VacancyControllerTest {
     }
 
     @Test
-    void setStatus_unknownReason_returnsBadRequest() {
+    void setStatus_invalidValue_returnsBadRequest() {
         given(decide.decide("v1", new Decision.Reject("far"), Actor.USER))
-                .willThrow(new InvalidValueException("Unknown reject reason 'far', use one of: other"));
+                .willThrow(new InvalidValueException(VacancyRefusal.SOURCE_LANGUAGE.with("far")));
 
         ProblemAssert.assertThat(mvc.patch()
                         .uri("/api/vacancies/v1/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"rejected\", \"reason\": \"far\"}"))
-                .isProblem(HttpStatus.BAD_REQUEST, "Unknown reject reason 'far', use one of: other");
+                .isProblem(
+                        HttpStatus.BAD_REQUEST,
+                        "sourceLanguage must be an ISO 639-1 code such as de or fr, not \"far\"");
     }
 
     @Test
     void setStatus_transitionNotAllowed_returnsConflict() {
         given(decide.decide("v1", new Decision.Shortlist(), Actor.USER))
-                .willThrow(new IllegalTransitionException("Vacancy v1 is FETCHED"));
+                .willThrow(new IllegalTransitionException(
+                        VacancyRefusal.UNEXPECTED_STATUS.with("v1", "FETCHED", "[NEW]")));
 
         ProblemAssert.assertThat(mvc.patch()
                         .uri("/api/vacancies/v1/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"shortlisted\"}"))
-                .isProblem(HttpStatus.CONFLICT, "Vacancy v1 is FETCHED");
+                .isProblem(HttpStatus.CONFLICT, "Vacancy v1 is FETCHED, expected [NEW]");
     }
 
     @Test
@@ -616,10 +621,12 @@ class VacancyControllerTest {
 
     @Test
     void watch_notNew_returnsConflict() {
-        given(decide.watch("v1", true)).willThrow(new IllegalTransitionException("Vacancy v1 is SHORTLISTED"));
+        given(decide.watch("v1", true))
+                .willThrow(new IllegalTransitionException(
+                        VacancyRefusal.UNEXPECTED_STATUS.with("v1", "SHORTLISTED", "[NEW]")));
 
         ProblemAssert.assertThat(mvc.put().uri("/api/vacancies/v1/watch"))
-                .isProblem(HttpStatus.CONFLICT, "Vacancy v1 is SHORTLISTED");
+                .isProblem(HttpStatus.CONFLICT, "Vacancy v1 is SHORTLISTED, expected [NEW]");
     }
 
     @Test
@@ -687,8 +694,7 @@ class VacancyControllerTest {
     @Test
     void merge_notLinked_returnsBadRequest() {
         given(duplicates.merge("v2", null, Actor.USER))
-                .willThrow(new InvalidValueException(
-                        "Vacancy v2 is linked to no duplicate: name the vacancy to merge it into"));
+                .willThrow(new InvalidValueException(DuplicateRefusal.NOT_LINKED.with("v2")));
 
         ProblemAssert.assertThat(mvc.post().uri("/api/vacancies/v2/merge"))
                 .isProblem(
@@ -699,9 +705,7 @@ class VacancyControllerTest {
     @Test
     void merge_vacancyTheUserWorksOn_returnsConflict() {
         given(duplicates.merge("v2", null, Actor.USER))
-                .willThrow(
-                        new IllegalTransitionException(
-                                "Vacancy v2 is SHORTLISTED: the user works on it, so it is not merged away; reject it instead"));
+                .willThrow(new IllegalTransitionException(VacancyRefusal.IN_USER_WORK.with("v2", "SHORTLISTED")));
 
         ProblemAssert.assertThat(mvc.post().uri("/api/vacancies/v2/merge"))
                 .isProblem(
@@ -735,7 +739,8 @@ class VacancyControllerTest {
     @Test
     void split_notMerged_returnsConflict() {
         given(duplicates.split("v2", Actor.USER))
-                .willThrow(new IllegalTransitionException("Vacancy v2 is NEW, expected [MERGED]"));
+                .willThrow(
+                        new IllegalTransitionException(VacancyRefusal.UNEXPECTED_STATUS.with("v2", "NEW", "[MERGED]")));
 
         ProblemAssert.assertThat(mvc.post().uri("/api/vacancies/v2/split"))
                 .isProblem(HttpStatus.CONFLICT, "Vacancy v2 is NEW, expected [MERGED]");
@@ -774,7 +779,7 @@ class VacancyControllerTest {
     @Test
     void notDuplicate_notLinked_returnsConflict() {
         given(duplicates.notDuplicate("v2", Actor.USER))
-                .willThrow(new IllegalTransitionException("Vacancy v2 is not linked to a duplicate"));
+                .willThrow(new IllegalTransitionException(VacancyRefusal.NOT_LINKED.with("v2")));
 
         ProblemAssert.assertThat(mvc.delete().uri("/api/vacancies/v2/duplicate"))
                 .isProblem(HttpStatus.CONFLICT, "Vacancy v2 is not linked to a duplicate");

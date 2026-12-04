@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceExce
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
@@ -145,7 +146,7 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
     public void delete(String id, long version) {
         Place place = find(id);
         if (!Objects.equals(place.version(), version)) {
-            throw new ConcurrentUpdateException("Place " + place.name() + " changed since it was read");
+            throw new ConcurrentUpdateException(StoreRefusal.PLACE_CHANGED.with(place.name()));
         }
         PlaceHolders holders = PlaceHolders.read(stores, names);
         PlaceHolds holds = holders.of(place);

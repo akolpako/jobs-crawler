@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import org.jspecify.annotations.Nullable;
@@ -21,8 +22,7 @@ record ScheduleRequest(
         boolean on = Requests.required(enabled, "schedule.enabled");
         String expression = Requests.required(cron, "schedule.cron");
         if (!CronExpression.isValidExpression(expression.strip())) {
-            throw new InvalidValueException("schedule.cron '" + expression
-                    + "' is not a cron expression of six fields, seconds first, such as '0 0 7 * * *'");
+            throw new InvalidValueException(RestRefusal.CRON.with(expression));
         }
         return new Schedule(on, expression, Requests.required(zone, "schedule.zone"));
     }

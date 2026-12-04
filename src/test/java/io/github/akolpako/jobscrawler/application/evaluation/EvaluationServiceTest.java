@@ -36,6 +36,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
@@ -1043,7 +1044,7 @@ class EvaluationServiceTest {
             Vacancy taken = super.findById(Objects.requireNonNull(vacancy.id())).orElseThrow();
             taken.lease(new Lease("another-batch", VacancyStatus.FETCHED, 1, NOW.plus(PAST_LEASE)));
             super.update(taken);
-            throw new ConcurrentUpdateException("Vacancy " + vacancy.id() + " was leased by another instance");
+            throw new ConcurrentUpdateException(StoreRefusal.VACANCY_CHANGED.with(String.valueOf(vacancy.id())));
         }
     }
 

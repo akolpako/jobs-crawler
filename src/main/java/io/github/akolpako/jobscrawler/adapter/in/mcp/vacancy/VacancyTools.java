@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpViews;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
@@ -64,15 +65,14 @@ public class VacancyTools {
                 case SHORTLISTED -> new Decision.Shortlist();
                 case REJECTED -> {
                     if (reason == null || reason.isBlank()) {
-                        throw new InvalidValueException("A rejection needs the user's reason");
+                        throw new InvalidValueException(McpRefusal.REJECTION_NEEDS_REASON.with());
                     }
                     yield new Decision.Reject(reason.strip());
                 }
                 case APPLIED -> new Decision.Applied();
                 case NEW -> new Decision.BackToReview();
                 case FETCHED -> new Decision.ReturnToQueue();
-                default ->
-                    throw new InvalidValueException("status must be shortlisted, rejected, applied, new or fetched");
+                default -> throw new InvalidValueException(McpRefusal.STATUS.with());
             };
             Vacancy decided = decide.decide(id, decision, Actor.AGENT);
             return new StatusView(

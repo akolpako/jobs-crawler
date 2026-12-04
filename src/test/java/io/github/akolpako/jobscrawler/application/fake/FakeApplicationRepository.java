@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
@@ -44,7 +45,7 @@ public final class FakeApplicationRepository implements ApplicationRepository {
         }
         int index = indexOf(id);
         if (index < 0 || !version.equals(applications.get(index).version())) {
-            throw new ConcurrentUpdateException("Application " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with(id));
         }
         requireUnique(application, id);
         Application stored = stored(application, id, version + 1);

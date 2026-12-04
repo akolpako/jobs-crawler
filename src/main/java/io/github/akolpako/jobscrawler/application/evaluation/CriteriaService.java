@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.SettingsReposi
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.DuplicateCriteriaVersionException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.EvaluatedVacancy;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
@@ -87,12 +88,12 @@ public class CriteriaService implements ManageCriteriaUseCase {
     public CriteriaSaved saveOver(int over, Criteria changed) {
         CriteriaVersion active = criteria.findActive().orElse(null);
         if ((active == null ? 0 : active.version()) != over) {
-            throw new ConcurrentUpdateException("Criteria version " + over + " is no longer the active one");
+            throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_NOT_ACTIVE.with(over));
         }
         try {
             return save(active, changed, true);
         } catch (DuplicateCriteriaVersionException e) {
-            throw new ConcurrentUpdateException("Another save of the criteria came first", e);
+            throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_SAVED_FIRST.with(), e);
         }
     }
 

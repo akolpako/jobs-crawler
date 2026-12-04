@@ -48,6 +48,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -265,19 +266,21 @@ class VacancyToolsTest {
     @Test
     void saveTranslation_refused_answersError() {
         given(translate.translate("v1", "de", "en", "Short."))
-                .willThrow(new InvalidValueException("translate the whole text"));
+                .willThrow(new InvalidValueException(VacancyRefusal.TRANSLATION_TOO_SHORT.with(6, 800)));
 
         ToolCallAssert.assertThat(mcp.call(
                         "vacancy_save_translation",
                         Map.of("id", "v1", "sourceLanguage", "de", "targetLanguage", "en", "text", "Short.")))
-                .isError("translate the whole text");
+                .isError(
+                        "Die Übersetzung hat 6 Zeichen für einen Text von 800: übersetzen Sie den ganzen Text mit seinen Absätzen und Listen, fassen Sie ihn nicht zusammen");
     }
 
     @Test
     void search_unknownStatus_answersErrorWithTheStatuses() {
         ToolCallAssert.assertThat(mcp.call("vacancies_search", Map.of("filter", Map.of("status", List.of("open")))))
                 .isError(
-                        "Unknown status 'open', expected one of [discovered, title_rejected, fetched, passed, filtered, "
+                        "Unbekannter Wert für status: „open“, erwartet einer von [discovered, title_rejected, fetched, passed, "
+                                + "filtered, "
                                 + "new, shortlisted, rejected, preparing, prepared, applied, closed, merged]");
         verifyNoInteractions(query);
     }
@@ -285,7 +288,7 @@ class VacancyToolsTest {
     @Test
     void search_evaluatedSinceNotAnInstant_answersError() {
         ToolCallAssert.assertThat(mcp.call("vacancies_search", Map.of("filter", Map.of("evaluatedSince", "yesterday"))))
-                .isError("evaluatedSince must be an ISO instant such as 2026-11-15T08:00:00Z");
+                .isError("evaluatedSince muss ein ISO-Zeitpunkt wie 2026-11-15T08:00:00Z sein");
     }
 
     @Test
@@ -346,7 +349,7 @@ class VacancyToolsTest {
     void get_unknownVacancy_answersError() {
         given(query.find("nope")).willReturn(Optional.empty());
 
-        ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "nope"))).isError("Unknown vacancy 'nope'");
+        ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "nope"))).isError("Unbekannte Stelle „nope“");
     }
 
     @Test
@@ -387,23 +390,25 @@ class VacancyToolsTest {
     @Test
     void setStatus_rejectedWithoutReason_answersError() {
         ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v1", "status", "rejected")))
-                .isError("A rejection needs the user's reason");
+                .isError("Eine Ablehnung braucht den Grund des Nutzers");
         verifyNoInteractions(decide);
     }
 
     @Test
     void setStatus_statusNotForTheUser_answersError() {
         ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v1", "status", "passed")))
-                .isError("status must be shortlisted, rejected, applied, new or fetched");
+                .isError("status muss shortlisted, rejected, applied, new oder fetched sein");
         verifyNoInteractions(decide);
     }
 
     @Test
     void setStatus_transitionNotAllowed_answersTheDomainError() {
-        given(decide.decide(any(), any(), any())).willThrow(new IllegalTransitionException("Vacancy v1 is FETCHED"));
+        given(decide.decide(any(), any(), any()))
+                .willThrow(new IllegalTransitionException(
+                        VacancyRefusal.UNEXPECTED_STATUS.with("v1", "FETCHED", "[NEW]")));
 
         ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v1", "status", "shortlisted")))
-                .isError("Vacancy v1 is FETCHED");
+                .isError("Stelle v1 ist FETCHED, erwartet [NEW]");
     }
 
     @Test
@@ -588,8 +593,8 @@ class VacancyToolsTest {
     @Test
     void setPreparation_checkOfAFileNotAmongTheCvFiles_answersTheRefusal() {
         given(decide.prepare(any(), any(), any()))
-                .willThrow(new InvalidValueException(
-                        "cvCheck.file /cv/old.pdf is not a cv file of the preparation; cv files: [/cv/new.pdf]"));
+                .willThrow(
+                        new InvalidValueException(VacancyRefusal.CV_FILE_UNKNOWN.with("/cv/old.pdf", "[/cv/new.pdf]")));
 
         ToolCallAssert.assertThat(mcp.call(
                         "vacancy_set_preparation",
@@ -600,30 +605,30 @@ class VacancyToolsTest {
                                 "preparing",
                                 "cvCheck",
                                 Map.of("method", "keywords", "file", "/cv/old.pdf"))))
-                .isError("cvCheck.file /cv/old.pdf is not a cv file of the preparation; cv files: [/cv/new.pdf]");
+                .isError("cvCheck.file /cv/old.pdf ist keine CV-Datei der Vorbereitung; CV-Dateien: [/cv/new.pdf]");
     }
 
     static Stream<Arguments> wrongChecks() {
         return Stream.of(
                 Arguments.of(
                         Map.of("method", "ats", "file", "/cv/CV.pdf"),
-                        "Unknown cvCheck.method 'ats', expected one of [resume_matcher, keywords]"),
+                        "Unbekannter Wert für cvCheck.method: „ats“, erwartet einer von [resume_matcher, keywords]"),
                 Arguments.of(
                         Map.of("method", "resume_matcher", "file", "/cv/CV.pdf", "extractability", "most"),
-                        "Unknown cvCheck.extractability 'most', expected one of [full, partial, none]"),
+                        "Unbekannter Wert für cvCheck.extractability: „most“, erwartet einer von [full, partial, none]"),
                 Arguments.of(
                         Map.of("method", "resume_matcher", "file", "/cv/CV.pdf"),
-                        "cvCheck by resume_matcher needs extractability"),
+                        "cvCheck mit resume_matcher braucht extractability"),
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "extractability", "full"),
-                        "cvCheck by keywords parses nothing: leave out extractability and parseIssues"),
+                        "cvCheck mit keywords liest nichts aus: lassen Sie extractability und parseIssues weg"),
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "parseIssues", List.of("Photo")),
-                        "cvCheck by keywords parses nothing: leave out extractability and parseIssues"),
+                        "cvCheck mit keywords liest nichts aus: lassen Sie extractability und parseIssues weg"),
                 Arguments.of(Map.of("method", "keywords", "file", " "), "cvCheck.file darf nicht leer sein"),
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "gaps", List.of(" ")),
-                        "cvCheck.gaps entry darf nicht leer sein"),
+                        "Ein Eintrag in cvCheck.gaps darf nicht leer sein"),
                 Arguments.of(
                         Map.of("method", "keywords", "file", "/cv/CV.pdf", "gaps", List.of("x".repeat(41))),
                         "Eintrag „" + "x".repeat(41) + "“ in cvCheck.gaps ist länger als 40 Zeichen"),
@@ -648,7 +653,7 @@ class VacancyToolsTest {
                                 "full",
                                 "parseIssues",
                                 List.of("")),
-                        "cvCheck.parseIssues entry darf nicht leer sein"),
+                        "Ein Eintrag in cvCheck.parseIssues darf nicht leer sein"),
                 Arguments.of(
                         Map.of(
                                 "method",
@@ -747,7 +752,7 @@ class VacancyToolsTest {
                                 "preparing",
                                 "files",
                                 List.of(Map.of("kind", "photo", "path", "/tmp/a.png")))))
-                .isError("Unknown kind 'photo', expected one of [cv, letter, other]");
+                .isError("Unbekannter Wert für kind: „photo“, erwartet einer von [cv, letter, other]");
         verifyNoInteractions(decide);
     }
 

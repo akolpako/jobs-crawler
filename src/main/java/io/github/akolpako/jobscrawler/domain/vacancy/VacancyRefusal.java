@@ -8,6 +8,7 @@ public enum VacancyRefusal implements MessageKey {
     CV_TOO_MANY_GAPS,
     CV_TOO_MANY_LINES,
     CV_LINE_TOO_LONG,
+    CV_BLANK_LINE,
     CV_FILE_UNKNOWN,
     SOURCE_LANGUAGE,
     TRANSLATION_NOT_NEEDED,

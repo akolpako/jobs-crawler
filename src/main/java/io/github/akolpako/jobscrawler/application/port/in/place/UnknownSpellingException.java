@@ -1,9 +1,12 @@
 package io.github.akolpako.jobscrawler.application.port.in.place;
 
-/** A request names a spelling of a place that is not stored. */
-public class UnknownSpellingException extends RuntimeException {
+import io.github.akolpako.jobscrawler.application.port.in.shared.RequestRefusal;
+import io.github.akolpako.jobscrawler.domain.shared.LocalizedException;
 
-    public UnknownSpellingException(String key) {
-        super("Unknown spelling '" + key + "'");
+/** A request names a spelling of a place that is not stored. */
+public class UnknownSpellingException extends LocalizedException {
+
+    public UnknownSpellingException(String id) {
+        super(RequestRefusal.UNKNOWN_SPELLING.with(id), null);
     }
 }

@@ -22,8 +22,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
  * Answers errors as RFC 9457 problem details, like Spring's own errors with {@code spring.mvc.problemdetails}. A
- * refusal of the domain or of a use case is the client's to fix and keeps its message, written in the main language
- * when it has a key; any other exception is a fault of the server: 500 without its message, which goes to the log
+ * refusal of the domain or of a use case is the client's to fix and keeps its message, written in the main language;
+ * any other exception is a fault of the server: 500 without its message, which goes to the log
  * with the stack, in English.
  */
 @RestControllerAdvice
@@ -122,9 +122,7 @@ class RestExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR);
     }
 
-    private ProblemDetail problem(HttpStatus status, RuntimeException e) {
-        String detail =
-                e instanceof Localized localized ? localized.message().in(language.mainLanguage()) : e.getMessage();
-        return ProblemDetail.forStatusAndDetail(status, detail);
+    private ProblemDetail problem(HttpStatus status, Localized e) {
+        return ProblemDetail.forStatusAndDetail(status, e.message().in(language.mainLanguage()));
     }
 }

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.DuplicateVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.EvaluatedVacancy;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.OtherMark;
@@ -74,7 +75,7 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
         }
         Vacancy current = vacancies.get(id);
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Vacancy " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.VACANCY_CHANGED.with(id));
         }
         requireSourcesFree(vacancy, id);
         Vacancy stored = copy(vacancy, id, vacancy.sources(), version + 1);
@@ -526,7 +527,7 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
                             && other.externalId().equals(ref.externalId()));
             if (taken) {
                 throw new DuplicateVacancyException(
-                        "A vacancy with the source " + ref.source() + ":" + ref.externalId() + " is already stored");
+                        StoreRefusal.DUPLICATE_VACANCY.with(ref.source() + ":" + ref.externalId()));
             }
         }
     }

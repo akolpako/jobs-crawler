@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.tracker;
 
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.FileInput;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
@@ -185,7 +186,7 @@ public class ApplicationTools {
         try {
             return LocalDate.parse(given);
         } catch (DateTimeParseException e) {
-            throw new InvalidValueException(parameter + " must be an ISO date such as 2026-11-15");
+            throw new InvalidValueException(McpRefusal.ISO_DATE.with(parameter, "2026-11-15"));
         }
     }
 

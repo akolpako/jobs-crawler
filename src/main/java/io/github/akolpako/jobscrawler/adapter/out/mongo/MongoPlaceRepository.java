@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.place.DuplicateAliasE
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
@@ -56,7 +57,7 @@ class MongoPlaceRepository implements PlaceRepository {
         }
         Versioned.require(place.version(), "Place " + id);
         try {
-            return Versioned.replace(mongo, PlaceDocument.from(place, id), "Place " + id)
+            return Versioned.replace(mongo, PlaceDocument.from(place, id), StoreRefusal.PLACE_CHANGED.with(id))
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw new DuplicatePlaceException(place.name(), e);
@@ -74,7 +75,7 @@ class MongoPlaceRepository implements PlaceRepository {
                         query(where("_id").is(id).and(Versioned.FIELD).is(version)), PlaceDocument.class)
                 .getDeletedCount();
         if (removed == 0 && mongo.exists(query(where("_id").is(id)), PlaceDocument.class)) {
-            throw new ConcurrentUpdateException("Place " + id + " changed since it was read");
+            throw new ConcurrentUpdateException(StoreRefusal.PLACE_CHANGED.with(id));
         }
     }
 
@@ -115,7 +116,7 @@ class MongoPlaceRepository implements PlaceRepository {
     @Override
     public PlaceAlias updateAlias(PlaceAlias alias) {
         Versioned.require(alias.version(), "Spelling " + alias.key());
-        return Versioned.replace(mongo, PlaceAliasDocument.from(alias), "Spelling " + alias.key())
+        return Versioned.replace(mongo, PlaceAliasDocument.from(alias), StoreRefusal.SPELLING_CHANGED.with(alias.key()))
                 .toDomain();
     }
 

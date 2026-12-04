@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.company;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ConflictException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
@@ -68,7 +69,7 @@ class CompanyController {
     CompanyResponse get(@PathVariable String id) {
         return query.find(id)
                 .map(company -> CompanyResponse.from(company, calendar.today()))
-                .orElseThrow(() -> new NotFoundException("No company " + id));
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_COMPANY.with(id)));
     }
 
     /** The ids of the companies with a logo: the UI asks only for those and shows the letters of the others. */
@@ -90,13 +91,13 @@ class CompanyController {
     @GetMapping("/{id}/logo")
     ResponseEntity<byte[]> logo(@PathVariable String id) {
         try {
-            byte[] png = logos.logo(id).orElseThrow(() -> new NotFoundException("Company " + id + " has no logo"));
+            byte[] png = logos.logo(id).orElseThrow(() -> new NotFoundException(RestRefusal.NO_LOGO.with(id)));
             return ResponseEntity.ok()
                     .contentType(MediaType.IMAGE_PNG)
                     .cacheControl(LOGO_CACHE)
                     .body(png);
         } catch (UnknownCompanyException e) {
-            throw new NotFoundException(e.getMessage() == null ? "No company " + id : e.getMessage());
+            throw new NotFoundException(e.message());
         }
     }
 
@@ -128,9 +129,9 @@ class CompanyController {
         try {
             return CompanyResponse.from(change.get(), calendar.today());
         } catch (UnknownCompanyException e) {
-            throw new NotFoundException(e.getMessage() == null ? "No company " + id : e.getMessage());
+            throw new NotFoundException(e.message());
         } catch (DuplicateCompanyException e) {
-            throw new ConflictException(String.valueOf(e.getMessage()));
+            throw new ConflictException(e.message());
         }
     }
 }

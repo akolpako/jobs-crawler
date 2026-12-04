@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
+import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateRefusal;
 import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
 import io.github.akolpako.jobscrawler.domain.duplicate.PairRule;
 import io.github.akolpako.jobscrawler.domain.duplicate.PairVerdict;
@@ -256,7 +257,7 @@ class DuplicateControllerTest {
     @Test
     void compare_itself_isRefused() {
         given(duplicates.compare("vacancy-1", "vacancy-1"))
-                .willThrow(new InvalidValueException("Vacancy vacancy-1 is compared with another vacancy, not itself"));
+                .willThrow(new InvalidValueException(DuplicateRefusal.SELF_COMPARE.with("vacancy-1")));
 
         ProblemAssert.assertThat(mvc.get().uri("/api/vacancies/vacancy-1/compare/vacancy-1"))
                 .isProblem(HttpStatus.BAD_REQUEST, "Vacancy vacancy-1 is compared with another vacancy, not itself");

@@ -51,14 +51,6 @@ class MessageTest {
     }
 
     @Test
-    void in_verbatim_isTheSameInEveryLanguage() {
-        Message message = Message.verbatim("Vacancy v1 is FETCHED: {0}");
-
-        assertThat(List.of(message.in(MainLanguage.EN), message.in(MainLanguage.RU)))
-                .containsOnly("Vacancy v1 is FETCHED: {0}");
-    }
-
-    @Test
     void new_dateValue_isRefused() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> SharedRefusal.BLANK.with(LocalDate.of(2026, 11, 15)))

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigExport;
 import io.github.akolpako.jobscrawler.application.port.in.config.ExportConfigUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ExportFullUseCase;
@@ -48,8 +49,7 @@ class ExportController {
     @GetMapping
     ResponseEntity<byte[]> export(@RequestParam String scope) {
         if (!CONFIG.equals(scope)) {
-            throw new InvalidRequestException(
-                    "Unknown scope '" + scope + "': only '" + CONFIG + "' and '" + FULL + "' are exported");
+            throw new InvalidRequestException(RestRefusal.UNKNOWN_SCOPE.with(scope, CONFIG, FULL));
         }
         ConfigExport export = exportConfig.exportConfig();
         String name =

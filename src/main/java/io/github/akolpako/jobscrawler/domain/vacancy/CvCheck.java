@@ -101,8 +101,10 @@ public record CvCheck(Instant checkedAt, Result result) {
         }
         List<String> stripped = new ArrayList<>(given.size());
         for (String line : given) {
-            String text =
-                    Texts.requireNonBlank(line, "cvCheck." + name + " entry").strip();
+            if (line == null || line.isBlank()) {
+                throw new InvalidValueException(VacancyRefusal.CV_BLANK_LINE.with(name));
+            }
+            String text = line.strip();
             if (text.length() > maxLength) {
                 throw new InvalidValueException(VacancyRefusal.CV_LINE_TOO_LONG.with(name, text, maxLength));
             }

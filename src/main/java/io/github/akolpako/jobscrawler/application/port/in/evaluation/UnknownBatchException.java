@@ -1,9 +1,12 @@
 package io.github.akolpako.jobscrawler.application.port.in.evaluation;
 
-/** A submission names a batch that does not exist, belongs to the other stage or whose lease ran out. */
-public class UnknownBatchException extends RuntimeException {
+import io.github.akolpako.jobscrawler.application.port.in.shared.RequestRefusal;
+import io.github.akolpako.jobscrawler.domain.shared.LocalizedException;
 
-    public UnknownBatchException(String batchId) {
-        super("Batch '" + batchId + "' is unknown, of the other stage or its lease ran out: take a new batch");
+/** A submission names a batch that does not exist, belongs to the other stage or whose lease ran out. */
+public class UnknownBatchException extends LocalizedException {
+
+    public UnknownBatchException(String id) {
+        super(RequestRefusal.UNKNOWN_BATCH.with(id), null);
     }
 }

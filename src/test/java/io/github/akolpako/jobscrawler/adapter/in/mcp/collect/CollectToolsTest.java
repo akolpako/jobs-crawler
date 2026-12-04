@@ -73,7 +73,7 @@ class CollectToolsTest {
     void collectRun_collectionInProgress_answersErrorWithItsRuns() {
         given(collect.start(any())).willThrow(new CollectionInProgressException(List.of("r1")));
 
-        ToolCallAssert.assertThat(mcp.call("collect_run")).isError("A collection is already running: runs r1");
+        ToolCallAssert.assertThat(mcp.call("collect_run")).isError("Eine Sammlung läuft bereits: Läufe r1");
     }
 
     @Test
@@ -135,7 +135,8 @@ class CollectToolsTest {
 
     @Test
     void runsLast_limitOutOfRange_answersError() {
-        ToolCallAssert.assertThat(mcp.call("runs_last", Map.of("limit", 51))).isError("limit must be from 1 to 50");
+        ToolCallAssert.assertThat(mcp.call("runs_last", Map.of("limit", 51)))
+                .isError("limit muss zwischen 1 und 50 liegen");
         verifyNoInteractions(runs);
     }
 }

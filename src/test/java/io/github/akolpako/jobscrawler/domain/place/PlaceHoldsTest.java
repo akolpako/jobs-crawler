@@ -34,6 +34,22 @@ class PlaceHoldsTest {
     }
 
     @Test
+    void refusal_fourLocationsInGerman_listsThemWithCommasAndUnd() {
+        PlaceHolds holds = new PlaceHolds(false, false, false, List.of("LinkedIn", "jobs.ch", "Indeed", "Example"));
+
+        assertThat(holds.refusal("Schweiz").in(MainLanguage.DE)).contains("LinkedIn, jobs.ch, Indeed und Example");
+    }
+
+    @Test
+    void refusal_everythingHoldsAndFourLocations_listsEveryKind() {
+        PlaceHolds holds = new PlaceHolds(true, true, true, List.of("A", "B", "C", "D"));
+
+        assertThat(holds.refusal("Zürich").in(MainLanguage.EN))
+                .isEqualTo("Zürich cannot be deleted: it has vacancies, spellings and "
+                        + "places in it and is used by a location of A, B, C and D.");
+    }
+
+    @Test
     void and_cityAndItsRegion_holdWhatEitherHolds() {
         PlaceHolds city = new PlaceHolds(true, false, false, List.of("LinkedIn"));
 

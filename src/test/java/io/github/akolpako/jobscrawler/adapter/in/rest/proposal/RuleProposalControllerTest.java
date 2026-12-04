@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.in.proposal.ProposalAnswe
 import io.github.akolpako.jobscrawler.application.port.in.proposal.UnknownProposalException;
 import io.github.akolpako.jobscrawler.domain.fixture.RuleProposalFixture;
 import io.github.akolpako.jobscrawler.domain.proposal.DecisionChannel;
+import io.github.akolpako.jobscrawler.domain.proposal.ProposalRefusal;
 import io.github.akolpako.jobscrawler.domain.proposal.ProposalStatus;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -127,10 +128,10 @@ class RuleProposalControllerTest {
     @Test
     void decide_rejectedWithoutReason_isBadRequest() {
         given(proposals.decide("p1", new ProposalAnswer(false, DecisionChannel.UI, null)))
-                .willThrow(new InvalidValueException("A rejection needs the user's reason"));
+                .willThrow(new InvalidValueException(ProposalRefusal.REASON_NEEDED.with()));
 
         ProblemAssert.assertThat(decide("p1", "{\"decision\": \"rejected\"}"))
-                .isProblem(HttpStatus.BAD_REQUEST, "A rejection needs the user's reason");
+                .isProblem(HttpStatus.BAD_REQUEST, "A rejection needs the user's reason, in the user's words");
     }
 
     @Test
@@ -142,7 +143,7 @@ class RuleProposalControllerTest {
     @Test
     void decide_answeredAlready_isConflict() {
         given(proposals.decide("p1", new ProposalAnswer(true, DecisionChannel.UI, null)))
-                .willThrow(new IllegalTransitionException("Proposal p1 is accepted already"));
+                .willThrow(new IllegalTransitionException(ProposalRefusal.DECIDED.with("p1", "accepted")));
 
         ProblemAssert.assertThat(decide("p1", "{\"decision\": \"accepted\"}"))
                 .isProblem(HttpStatus.CONFLICT, "Proposal p1 is accepted already");

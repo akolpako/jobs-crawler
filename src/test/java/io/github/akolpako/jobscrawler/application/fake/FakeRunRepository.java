@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
@@ -56,7 +57,7 @@ public final class FakeRunRepository implements RunRepository {
         }
         Run current = runs.get(id);
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Run " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.RUN_CHANGED.with(id));
         }
         Run stored = copy(run, id, version + 1);
         runs.put(id, stored);
@@ -203,7 +204,8 @@ public final class FakeRunRepository implements RunRepository {
                         && other.stage() == run.stage()
                         && Objects.equals(other.source(), run.source()));
         if (twin) {
-            throw new DuplicateRunException("A " + run.stage() + " run of " + run.source() + " is already running");
+            throw new DuplicateRunException(
+                    StoreRefusal.DUPLICATE_RUN_OF_SOURCE.with(run.stage().toString(), String.valueOf(run.source())));
         }
     }
 

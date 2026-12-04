@@ -16,7 +16,6 @@ import java.util.ResourceBundle;
 public record Message(MessageKey key, List<Object> args) {
 
     private static final String BUNDLE = "i18n/messages";
-    private static final MessageKey VERBATIM = () -> "verbatim";
 
     public Message {
         Objects.requireNonNull(key, "key");
@@ -29,15 +28,7 @@ public record Message(MessageKey key, List<Object> args) {
         }
     }
 
-    /** A text without a key, the same in every language: for refusals not yet moved to keys. */
-    public static Message verbatim(String text) {
-        return new Message(VERBATIM, List.of(text));
-    }
-
     public String in(MainLanguage language) {
-        if (key == VERBATIM) {
-            return (String) args.getFirst();
-        }
         Locale locale = Locale.of(language.key());
         ResourceBundle bundle = ResourceBundle.getBundle(
                 BUNDLE,

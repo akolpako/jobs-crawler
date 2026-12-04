@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.evaluation;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaSaved;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import java.util.List;
@@ -31,7 +32,7 @@ class CriteriaController {
     CriteriaResponse active() {
         return criteria.active()
                 .map(CriteriaResponse::from)
-                .orElseThrow(() -> new NotFoundException("Criteria are not configured yet"));
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_CRITERIA.with()));
     }
 
     /** Newest first. */

@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ConflictException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.QueryPlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.SearchPlacesUseCase;
@@ -98,7 +99,8 @@ class PlaceController {
     PlaceResponse create(@RequestBody PlaceCreateRequest request) {
         List<StepRequest> path = Requests.required(request.path(), "path");
         List<PlaceStep> steps = Requests.build(
-                "path", () -> path.stream().map(StepRequest::toStep).toList());
+                RestRefusal.INVALID_PATH,
+                () -> path.stream().map(StepRequest::toStep).toList());
         return respond(() -> PlaceResponse.from(manage.create(steps, Actor.USER)));
     }
 
@@ -155,9 +157,9 @@ class PlaceController {
         try {
             return change.get();
         } catch (UnknownPlaceException | UnknownSpellingException e) {
-            throw new NotFoundException(String.valueOf(e.getMessage()));
+            throw new NotFoundException(e.message());
         } catch (DuplicatePlaceException e) {
-            throw new ConflictException(String.valueOf(e.getMessage()));
+            throw new ConflictException(e.message());
         }
     }
 }

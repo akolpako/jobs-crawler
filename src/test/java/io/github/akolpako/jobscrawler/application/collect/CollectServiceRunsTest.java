@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceEx
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
@@ -129,14 +130,14 @@ class CollectServiceRunsTest extends CollectHarness {
         @Test
         void start_conflictOutsideRunRecord_failsRun() {
             twoEngineersAndAJunior();
-            jobsch.failOn("text a2", new ConcurrentUpdateException("Vacancy v1 changed since it was read"));
+            jobsch.failOn("text a2", new ConcurrentUpdateException(StoreRefusal.VACANCY_CHANGED.with("v1")));
 
             List<String> runIds = service().start(CollectCommand.ALL);
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasFailedWith(
-                            ConcurrentUpdateException.class.getName() + ": Vacancy v1 changed since it was read");
+                    .hasFailedWith(ConcurrentUpdateException.class.getName()
+                            + ": Vacancy v1 changed since it was read, or is gone");
         }
 
         @Test

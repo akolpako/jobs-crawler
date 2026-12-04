@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.ArrayList;
@@ -17,8 +18,8 @@ final class AgentMarks {
             for (String key : keys) {
                 if (Criteria.OTHER.equals(key)) {
                     if (other == null || other.isBlank()) {
-                        throw new InvalidValueException("The mark '" + Criteria.OTHER + "' goes in other, with your "
-                                + "own words of at most " + Criteria.OTHER_MAX_LENGTH + " characters");
+                        throw new InvalidValueException(
+                                McpRefusal.OTHER_MARK.with(Criteria.OTHER, Criteria.OTHER_MAX_LENGTH));
                     }
                     continue;
                 }

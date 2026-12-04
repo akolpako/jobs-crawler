@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
@@ -46,7 +47,7 @@ record FilterInput(
                             breaches(),
                             AgentMarks.of(marks, other)));
         } catch (InvalidValueException e) {
-            throw new InvalidValueException("Vacancy " + id + ": " + e.getMessage(), e);
+            throw new InvalidValueException(McpRefusal.VACANCY_PREFIX.with(id, e.message()), e);
         }
     }
 
@@ -60,7 +61,7 @@ record FilterInput(
 
     private static RuleBreach breach(@Nullable RuleInput rule) {
         if (rule == null) {
-            throw new InvalidValueException("A rule of rules is empty: give its criterion and quote");
+            throw new InvalidValueException(McpRefusal.EMPTY_RULE.with());
         }
         return rule.toDomain();
     }

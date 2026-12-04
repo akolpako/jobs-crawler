@@ -10,14 +10,4 @@ public final class InvalidValueException extends RefusedException {
     public InvalidValueException(Message message, Throwable cause) {
         super(message, cause);
     }
-
-    /** A text without a key, the same in every language. */
-    public InvalidValueException(String message) {
-        super(Message.verbatim(message), null);
-    }
-
-    /** A text without a key, the same in every language. */
-    public InvalidValueException(String message, Throwable cause) {
-        super(Message.verbatim(message), cause);
-    }
 }

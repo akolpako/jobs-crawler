@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchive;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchiveReader;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
@@ -68,7 +69,7 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
     @Override
     public ConfigArchive read(Path directory) {
         if (!Files.isDirectory(directory)) {
-            throw new InvalidArchiveException("Archive directory not found: " + directory);
+            throw new InvalidArchiveException(ArchiveRefusal.DIRECTORY_NOT_FOUND.with(directory.toString()));
         }
         Map<String, Long> counts = readManifest(directory);
         checkCollections(directory, counts);
@@ -96,12 +97,12 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
 
         checkUniqueIds(sources, directory);
         if (settings.size() != 1) {
-            throw new InvalidArchiveException(file(directory, SettingsDocument.COLLECTION)
-                    + " must hold exactly one document, found " + settings.size());
+            throw new InvalidArchiveException(ArchiveRefusal.ONE_SETTINGS.with(
+                    file(directory, SettingsDocument.COLLECTION).toString(), settings.size()));
         }
         if (criteria.size() > 1) {
-            throw new InvalidArchiveException(file(directory, CriteriaDocument.COLLECTION)
-                    + " must hold at most one document, the active " + "version, found " + criteria.size());
+            throw new InvalidArchiveException(ArchiveRefusal.ONE_CRITERIA.with(
+                    file(directory, CriteriaDocument.COLLECTION).toString(), criteria.size()));
         }
         checkUniqueCompanies(companies, settings.getFirst().companyNames(), directory);
         Criteria active = criteria.isEmpty() ? null : criteria.getFirst();
@@ -111,8 +112,10 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
     private static Map<String, Long> readManifest(Path directory) {
         ArchiveManifest manifest = ManifestFile.read(directory);
         if (manifest.scope() != ArchiveScope.CONFIG) {
-            throw new InvalidArchiveException(directory.resolve(MANIFEST) + ": scope must be '" + CONFIG_SCOPE
-                    + "', got " + manifest.scope().key());
+            throw new InvalidArchiveException(ArchiveRefusal.CONFIG_SCOPE.with(
+                    directory.resolve(MANIFEST).toString(),
+                    CONFIG_SCOPE,
+                    manifest.scope().key()));
         }
         return manifest.counts();
     }
@@ -122,8 +125,8 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
         collections.addAll(collectionFiles(directory));
         collections.removeAll(COLLECTIONS);
         if (!collections.isEmpty()) {
-            throw new InvalidArchiveException(directory + ": unsupported collections " + collections
-                    + "; this server reads " + new TreeSet<>(COLLECTIONS));
+            throw new InvalidArchiveException(ArchiveRefusal.UNSUPPORTED_COLLECTIONS.with(
+                    directory.toString(), collections.toString(), new TreeSet<>(COLLECTIONS).toString()));
         }
     }
 
@@ -138,20 +141,21 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
                 if (line.isBlank()) {
                     continue;
                 }
-                String location = path + " line " + (index + 1);
+                int number = index + 1;
                 try {
-                    result.add(mapper.apply(parse(line, location)));
+                    result.add(mapper.apply(parse(line, path, number)));
                 } catch (InvalidArchiveException e) {
                     throw e;
                 } catch (RuntimeException e) {
-                    throw new InvalidArchiveException(location + ": " + e.getMessage(), e);
+                    throw new InvalidArchiveException(
+                            ArchiveRefusal.LINE.with(path.toString(), number, ArchiveRefusal.reason(e)), e);
                 }
             }
         }
         long expected = counts.getOrDefault(collection, 0L);
         if (result.size() != expected) {
             throw new InvalidArchiveException(
-                    path + " holds " + result.size() + " documents, the manifest counts " + expected);
+                    ArchiveRefusal.COUNT_MISMATCH.with(path.toString(), result.size(), expected));
         }
         return result;
     }
@@ -160,8 +164,8 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
         Set<String> ids = new HashSet<>();
         for (SourceConfig source : sources) {
             if (!ids.add(source.id())) {
-                throw new InvalidArchiveException(file(directory, SourceConfigDocument.COLLECTION) + ": source '"
-                        + source.id() + "' appears more than once");
+                throw new InvalidArchiveException(ArchiveRefusal.SOURCE_TWICE.with(
+                        file(directory, SourceConfigDocument.COLLECTION).toString(), source.id()));
             }
         }
     }
@@ -174,8 +178,11 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
                         .filter(name -> earlier.knownAs(name, names))
                         .toList();
                 if (!clashing.isEmpty()) {
-                    throw new InvalidArchiveException(file(directory, CompanyDocument.COLLECTION) + ": company '"
-                            + company.name() + "' is known as '" + earlier.name() + "' already: " + clashing);
+                    throw new InvalidArchiveException(ArchiveRefusal.COMPANY_TWICE.with(
+                            file(directory, CompanyDocument.COLLECTION).toString(),
+                            company.name(),
+                            earlier.name(),
+                            clashing.toString()));
                 }
             }
         }
@@ -193,17 +200,18 @@ class JsonlConfigArchiveReader implements ConfigArchiveReader {
         }
     }
 
-    private static Document parse(String json, String location) {
+    private static Document parse(String json, Path path, int number) {
         try {
             return Document.parse(json);
         } catch (RuntimeException e) {
-            throw new InvalidArchiveException(location + ": not valid Extended JSON: " + e.getMessage(), e);
+            throw new InvalidArchiveException(
+                    ArchiveRefusal.NOT_JSON_LINE.with(path.toString(), number, String.valueOf(e.getMessage())), e);
         }
     }
 
     private static String readString(Path path) {
         if (!Files.isRegularFile(path)) {
-            throw new InvalidArchiveException("File not found: " + path);
+            throw new InvalidArchiveException(ArchiveRefusal.FILE_NOT_FOUND.with(path.toString()));
         }
         try {
             return Files.readString(path, StandardCharsets.UTF_8);

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
@@ -53,7 +54,8 @@ class MongoApplicationRepository implements ApplicationRepository {
         }
         Versioned.require(application.version(), "Application " + id);
         try {
-            return Versioned.replace(mongo, ApplicationDocument.from(application, id), "Application " + id)
+            return Versioned.replace(
+                            mongo, ApplicationDocument.from(application, id), StoreRefusal.APPLICATION_CHANGED.with(id))
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw DuplicateApplicationException.of(application, e);

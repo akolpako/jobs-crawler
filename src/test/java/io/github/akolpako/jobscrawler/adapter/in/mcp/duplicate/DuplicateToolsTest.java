@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyRefusal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -110,8 +111,9 @@ class DuplicateToolsTest {
     @Test
     void list_unknownVerdict_isAnError() {
         ToolCallAssert.assertThat(mcp.call("duplicates_list", Map.of("verdicts", List.of("maybe"))))
-                .isError("Unknown verdict 'maybe', expected one of [merged, merged_hidden, parallel, reposted, "
-                        + "doubtful, none, not_duplicate, split]");
+                .isError(
+                        "Unbekannter Wert für verdict: „maybe“, erwartet einer von [merged, merged_hidden, parallel, reposted, "
+                                + "doubtful, none, not_duplicate, split]");
     }
 
     @Test
@@ -138,9 +140,11 @@ class DuplicateToolsTest {
     @Test
     void merge_vacancyTheUserWorksOn_isAnErrorWithTheReason() {
         given(duplicates.merge("v2", null, Actor.AGENT))
-                .willThrow(new IllegalTransitionException("Vacancy v2 is SHORTLISTED"));
+                .willThrow(new IllegalTransitionException(VacancyRefusal.IN_USER_WORK.with("v2", "SHORTLISTED")));
 
-        ToolCallAssert.assertThat(mcp.call("vacancy_merge", Map.of("id", "v2"))).isError("Vacancy v2 is SHORTLISTED");
+        ToolCallAssert.assertThat(mcp.call("vacancy_merge", Map.of("id", "v2")))
+                .isError(
+                        "Stelle v2 ist SHORTLISTED: der Benutzer arbeitet an ihr, sie wird nicht zusammengeführt; lehnen Sie sie stattdessen ab");
     }
 
     @Test
@@ -154,8 +158,11 @@ class DuplicateToolsTest {
 
     @Test
     void split_notMerged_isAnErrorWithTheReason() {
-        given(duplicates.split("v2", Actor.AGENT)).willThrow(new IllegalTransitionException("Vacancy v2 is NEW"));
+        given(duplicates.split("v2", Actor.AGENT))
+                .willThrow(
+                        new IllegalTransitionException(VacancyRefusal.UNEXPECTED_STATUS.with("v2", "NEW", "[MERGED]")));
 
-        ToolCallAssert.assertThat(mcp.call("vacancy_split", Map.of("id", "v2"))).isError("Vacancy v2 is NEW");
+        ToolCallAssert.assertThat(mcp.call("vacancy_split", Map.of("id", "v2")))
+                .isError("Stelle v2 ist NEW, erwartet [MERGED]");
     }
 }

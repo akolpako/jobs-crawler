@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.PlaceHolds;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
@@ -196,8 +197,7 @@ class PlaceControllerTest {
 
     @Test
     void search_noLetter_isRefused() {
-        given(search.search("1", Set.of()))
-                .willThrow(new InvalidValueException("Type a letter of the name of a place"));
+        given(search.search("1", Set.of())).willThrow(new InvalidValueException(PlaceRefusal.EMPTY_SEARCH.with()));
 
         ProblemAssert.assertThat(mvc.get().uri("/api/places/search?q=1"))
                 .isProblem(HttpStatus.BAD_REQUEST, "Type a letter of the name of a place");
@@ -212,7 +212,7 @@ class PlaceControllerTest {
 
     @Test
     void delete_somethingHoldsIt_answersConflictWithWhat() {
-        willThrow(new IllegalTransitionException("Switzerland is used by a location of LinkedIn."))
+        willThrow(new IllegalTransitionException(PlaceRefusal.USED.with("Switzerland", "LinkedIn")))
                 .given(manage)
                 .delete(PlaceFixture.SWITZERLAND, 0L);
 
@@ -236,7 +236,7 @@ class PlaceControllerTest {
 
     @Test
     void towns_downloadingAlready_answersConflict() {
-        willThrow(new IllegalTransitionException("The towns of Switzerland are downloading already"))
+        willThrow(new IllegalTransitionException(PlaceRefusal.TOWNS_DOWNLOADING.with("Switzerland")))
                 .given(towns)
                 .download(PlaceFixture.SWITZERLAND);
 
@@ -338,7 +338,8 @@ class PlaceControllerTest {
 
     @Test
     void resolve_wrongPath_answersBadRequest() {
-        given(manage.resolve(anyString(), any(), any())).willThrow(new InvalidValueException("No place p9"));
+        given(manage.resolve(anyString(), any(), any()))
+                .willThrow(new InvalidValueException(PlaceRefusal.UNKNOWN_PLACE.with("p9")));
 
         ProblemAssert.assertThat(resolve("{\"key\": \"cham\", \"paths\": [[{\"id\": \"p9\"}]]}"))
                 .isProblem(HttpStatus.BAD_REQUEST, "No place p9");
@@ -395,7 +396,7 @@ class PlaceControllerTest {
 
     @Test
     void create_wrongPath_answersBadRequest() {
-        given(manage.create(any(), any())).willThrow(new InvalidValueException("No place p9"));
+        given(manage.create(any(), any())).willThrow(new InvalidValueException(PlaceRefusal.UNKNOWN_PLACE.with("p9")));
 
         ProblemAssert.assertThat(mvc.post()
                         .uri("/api/places")

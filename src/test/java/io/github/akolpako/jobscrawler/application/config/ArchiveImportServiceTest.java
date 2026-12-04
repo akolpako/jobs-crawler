@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.ImportPreview;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchive;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchiveReader;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveLoader;
@@ -137,7 +138,7 @@ class ArchiveImportServiceTest {
     @Test
     void preview_invalidConfigArchive_isRefused() {
         given(loader.manifest(ARCHIVE)).willReturn(CONFIG);
-        willThrow(new InvalidArchiveException("settings.jsonl must hold exactly one document, found 0"))
+        willThrow(new InvalidArchiveException(ArchiveRefusal.ONE_SETTINGS.with("settings.jsonl", 0)))
                 .given(configReader)
                 .read(ARCHIVE);
 

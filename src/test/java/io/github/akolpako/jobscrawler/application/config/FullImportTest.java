@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInPr
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveLoader;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
@@ -104,7 +105,7 @@ class FullImportTest {
 
     @Test
     void apply_archiveRefusedWhileStaging_replacesNothingAndDiscardsStaged() {
-        willThrow(new InvalidArchiveException("towns.jsonl line 3: the document has no _id"))
+        willThrow(new InvalidArchiveException(ArchiveRefusal.NO_ID.with("towns.jsonl", 3)))
                 .given(loader)
                 .stage(ARCHIVE, SCHEMA_4_ARCHIVE);
 

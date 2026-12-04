@@ -6,6 +6,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateCompanyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import java.util.Collection;
 import java.util.Comparator;
@@ -51,7 +52,7 @@ class MongoCompanyRepository implements CompanyRepository {
         }
         Versioned.require(company.version(), "Company " + id);
         try {
-            return Versioned.replace(mongo, CompanyDocument.from(company, id), "Company " + id)
+            return Versioned.replace(mongo, CompanyDocument.from(company, id), StoreRefusal.COMPANY_CHANGED.with(id))
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw new DuplicateCompanyException(company.name(), e);
@@ -73,7 +74,7 @@ class MongoCompanyRepository implements CompanyRepository {
                         CompanyDocument.class)
                 .getDeletedCount();
         if (removed == 0 && mongo.exists(new Query(Criteria.where("_id").is(id)), CompanyDocument.class)) {
-            throw new ConcurrentUpdateException("Company " + id + " changed since it was read");
+            throw new ConcurrentUpdateException(StoreRefusal.COMPANY_CHANGED.with(id));
         }
     }
 

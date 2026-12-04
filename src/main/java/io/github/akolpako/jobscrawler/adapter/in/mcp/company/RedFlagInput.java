@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.company;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.YearMonth;
@@ -22,7 +23,7 @@ record RedFlagInput(
         try {
             month = YearMonth.parse(Objects.requireNonNull(date, "date").strip());
         } catch (DateTimeParseException e) {
-            throw new InvalidValueException("A red flag's date must be a month such as 2026-03");
+            throw new InvalidValueException(McpRefusal.RED_FLAG_MONTH.with());
         }
         return new Company.RedFlag(fact, source, month);
     }

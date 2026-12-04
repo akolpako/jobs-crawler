@@ -8,6 +8,7 @@ import com.mongodb.client.model.RenameCollectionOptions;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveLoader;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
 import java.io.BufferedReader;
@@ -126,8 +127,8 @@ class MongoArchiveLoader implements DatabaseArchiveLoader {
         unknown.addAll(collectionFiles(archive));
         JsonlFullArchiveWriter.COLLECTIONS.forEach(unknown::remove);
         if (!unknown.isEmpty()) {
-            throw new InvalidArchiveException("The archive holds unknown collections " + unknown
-                    + "; this server imports " + JsonlFullArchiveWriter.COLLECTIONS);
+            throw new InvalidArchiveException(ArchiveRefusal.UNKNOWN_COLLECTIONS.with(
+                    unknown.toString(), JsonlFullArchiveWriter.COLLECTIONS.toString()));
         }
     }
 
@@ -150,7 +151,7 @@ class MongoArchiveLoader implements DatabaseArchiveLoader {
         long read = Files.exists(path) ? readLines(path, file, consumer) : 0;
         long expected = manifest.count(collection);
         if (read != expected) {
-            throw new InvalidArchiveException(file + " holds " + read + " documents, the manifest counts " + expected);
+            throw new InvalidArchiveException(ArchiveRefusal.COUNT_MISMATCH.with(file, read, expected));
         }
     }
 
@@ -186,10 +187,10 @@ class MongoArchiveLoader implements DatabaseArchiveLoader {
             document = Document.parse(line);
         } catch (RuntimeException e) {
             throw new InvalidArchiveException(
-                    file + " line " + number + ": not valid Extended JSON: " + e.getMessage(), e);
+                    ArchiveRefusal.NOT_JSON_LINE.with(file, number, String.valueOf(e.getMessage())), e);
         }
         if (!document.containsKey("_id")) {
-            throw new InvalidArchiveException(file + " line " + number + ": the document has no _id");
+            throw new InvalidArchiveException(ArchiveRefusal.NO_ID.with(file, number));
         }
         return document;
     }
@@ -200,8 +201,10 @@ class MongoArchiveLoader implements DatabaseArchiveLoader {
         } catch (MongoBulkWriteException e) {
             int index = e.getWriteErrors().getFirst().getIndex();
             throw new InvalidArchiveException(
-                    batch.file + " line " + batch.lines.get(index) + ": "
-                            + e.getWriteErrors().getFirst().getMessage(),
+                    ArchiveRefusal.LINE.with(
+                            batch.file,
+                            batch.lines.get(index),
+                            e.getWriteErrors().getFirst().getMessage()),
                     e);
         }
     }
@@ -211,7 +214,7 @@ class MongoArchiveLoader implements DatabaseArchiveLoader {
             indexes.create(MongoArchiveLoader::staged);
             openRuns.create(staged(RunDocument.COLLECTION));
         } catch (DataAccessException | MongoException e) {
-            throw new InvalidArchiveException("The archive breaks an index of the store: " + e.getMessage(), e);
+            throw new InvalidArchiveException(ArchiveRefusal.INDEX.with(String.valueOf(e.getMessage())), e);
         }
     }
 

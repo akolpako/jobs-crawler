@@ -12,7 +12,7 @@ public final class Requests {
 
     public static <T> T required(@Nullable T value, String field) {
         if (value == null) {
-            throw new InvalidRequestException(field + " is required");
+            throw new InvalidRequestException(RestRefusal.REQUIRED.with(field));
         }
         return value;
     }
@@ -21,18 +21,19 @@ public final class Requests {
      * Builds domain values from request data and turns their refusals into {@link InvalidRequestException}.
      * A {@link NullPointerException} here comes from a {@code null} inside a list of the request.
      */
-    public static <T> T build(String what, Supplier<T> builder) {
+    public static <T> T build(RestRefusal invalid, Supplier<T> builder) {
         try {
             return builder.get();
-        } catch (InvalidValueException | NullPointerException e) {
-            String reason = e.getMessage() == null ? "a value is missing" : e.getMessage();
-            throw new InvalidRequestException("Invalid " + what + ": " + reason);
+        } catch (InvalidValueException e) {
+            throw new InvalidRequestException(invalid.with(e.message()));
+        } catch (NullPointerException e) {
+            throw new InvalidRequestException(invalid.with(RestRefusal.VALUE_MISSING.with()));
         }
     }
 
     public static Paging paging(int page, int size) {
         if (page < 0) {
-            throw new InvalidRequestException("page must not be negative");
+            throw new InvalidRequestException(RestRefusal.NEGATIVE_PAGE.with());
         }
         return new Paging(page, size);
     }

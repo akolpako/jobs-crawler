@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.company;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
@@ -141,7 +142,7 @@ public class CompanyTools {
         return results.call("company_save_logo", () -> {
             if (Boolean.TRUE.equals(notFound)) {
                 if (logoUrl != null || website != null) {
-                    throw new InvalidValueException("notFound comes without logoUrl and website");
+                    throw new InvalidValueException(McpRefusal.NOT_FOUND_ALONE.with());
                 }
                 logos.notFound(companyId);
                 return view(query.find(companyId).orElseThrow(() -> new UnknownCompanyException(companyId)), null);
@@ -201,7 +202,7 @@ public class CompanyTools {
         try {
             return LocalDate.parse(value.strip());
         } catch (DateTimeParseException e) {
-            throw new InvalidValueException("date must be an ISO date such as 2027-05-01");
+            throw new InvalidValueException(McpRefusal.ISO_DATE.with("date", "2027-05-01"));
         }
     }
 }

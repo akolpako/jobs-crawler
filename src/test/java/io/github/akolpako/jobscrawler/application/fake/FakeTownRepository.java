@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.place.TownFileService;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import java.time.Clock;
@@ -45,7 +46,7 @@ public final class FakeTownRepository implements TownRepository {
             throw new IllegalArgumentException("A new town file has no version");
         }
         if (files.containsKey(file.country())) {
-            throw new ConcurrentUpdateException("The towns of " + file.country() + " are stored already");
+            throw new ConcurrentUpdateException(StoreRefusal.TOWNS_STORED.with(file.country()));
         }
         TownFile stored = file.stored(0L);
         files.put(file.country(), stored);
@@ -60,7 +61,7 @@ public final class FakeTownRepository implements TownRepository {
         }
         TownFile current = files.get(file.country());
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Town file " + file.country() + " changed since it was read");
+            throw new ConcurrentUpdateException(StoreRefusal.TOWNS_CHANGED.with(file.country()));
         }
         TownFile stored = file.stored(version + 1);
         files.put(file.country(), stored);

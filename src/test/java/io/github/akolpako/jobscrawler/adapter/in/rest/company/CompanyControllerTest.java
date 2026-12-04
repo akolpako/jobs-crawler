@@ -17,8 +17,10 @@ import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompany
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateCompanyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.company.CompanyEdit;
+import io.github.akolpako.jobscrawler.domain.company.CompanyRefusal;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
@@ -211,13 +213,14 @@ class CompanyControllerTest {
 
     @Test
     void put_staleVersion_returnsConflict() {
-        given(manage.edit(eq("c1"), any(), anyLong())).willThrow(new ConcurrentUpdateException("Company c1 changed"));
+        given(manage.edit(eq("c1"), any(), anyLong()))
+                .willThrow(new ConcurrentUpdateException(StoreRefusal.COMPANY_CHANGED.with("c1")));
 
         ProblemAssert.assertThat(mvc.put()
                         .uri("/api/companies/c1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\": \"Example Post\", \"version\": 3}"))
-                .isProblem(HttpStatus.CONFLICT, "Company c1 changed");
+                .isProblem(HttpStatus.CONFLICT, "Company c1 changed since it was read, or is gone");
     }
 
     @Test
@@ -246,13 +249,14 @@ class CompanyControllerTest {
     }
 
     @Test
-    void merge_itself_returnsBadRequest() {
-        given(manage.merge("c1", "c1")).willThrow(new InvalidValueException("A company cannot be merged into itself"));
+    void merge_refused_returnsBadRequest() {
+        given(manage.merge("c1", "c1"))
+                .willThrow(new InvalidValueException(CompanyRefusal.INVALID_SUFFIX.with("Self")));
 
         ProblemAssert.assertThat(mvc.post()
                         .uri("/api/companies/c1/merge")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"companyId\": \"c1\"}"))
-                .isProblem(HttpStatus.BAD_REQUEST, "A company cannot be merged into itself");
+                .isProblem(HttpStatus.BAD_REQUEST, "Invalid company suffix: 'Self'");
     }
 }

@@ -1,14 +1,16 @@
 package io.github.akolpako.jobscrawler.application.port.in.collect;
 
+import io.github.akolpako.jobscrawler.application.port.in.shared.RequestRefusal;
+import io.github.akolpako.jobscrawler.domain.shared.LocalizedException;
 import java.util.List;
 
 /** A collection was requested while another one is still running. */
-public class CollectionInProgressException extends RuntimeException {
+public class CollectionInProgressException extends LocalizedException {
 
     private final List<String> runIds;
 
     public CollectionInProgressException(List<String> runIds) {
-        super("A collection is already running: runs " + String.join(", ", runIds));
+        super(RequestRefusal.COLLECTION_IN_PROGRESS.with(String.join(", ", runIds)), null);
         this.runIds = List.copyOf(runIds);
     }
 

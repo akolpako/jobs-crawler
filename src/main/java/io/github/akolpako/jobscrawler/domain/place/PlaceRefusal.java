@@ -47,6 +47,7 @@ public enum PlaceRefusal implements MessageKey {
     HAS_PLACES,
     LIST_TWO,
     LIST_THREE,
+    LIST_HEAD,
     KIND_COUNTRY,
     KIND_REGION,
     KIND_CITY,

@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.domain.place;
 import io.github.akolpako.jobscrawler.domain.shared.Message;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * What keeps a place from being deleted. Said in words, never in numbers.
@@ -60,13 +59,7 @@ public record PlaceHolds(boolean vacancies, boolean spellings, boolean places, L
             case 1 -> words.getFirst();
             case 2 -> PlaceRefusal.LIST_TWO.with(words.getFirst(), words.getLast());
             case 3 -> PlaceRefusal.LIST_THREE.with(words.getFirst(), words.get(1), words.getLast());
-            default ->
-                PlaceRefusal.LIST_THREE.with(
-                        words.subList(0, words.size() - 2).stream()
-                                .map(String.class::cast)
-                                .collect(Collectors.joining(", ")),
-                        words.get(words.size() - 2),
-                        words.getLast());
+            default -> PlaceRefusal.LIST_HEAD.with(words.getFirst(), and(words.subList(1, words.size())));
         };
     }
 }

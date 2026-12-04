@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import java.util.List;
@@ -29,7 +30,7 @@ record SourceUpdate(
         SourceLimitsUpdate budget = Requests.required(limits, "limits");
         long read = Requests.required(version, "version");
         return Requests.build(
-                "source config",
+                RestRefusal.INVALID_SOURCE,
                 () -> new SourceConfig(
                         id,
                         on,

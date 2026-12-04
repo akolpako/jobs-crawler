@@ -16,9 +16,11 @@ import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAd
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
@@ -185,7 +187,7 @@ class SourceControllerTest {
 
     @Test
     void put_staleVersion_returnsConflict() {
-        willThrow(new ConcurrentUpdateException("Source config jobsch changed"))
+        willThrow(new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with("jobsch")))
                 .given(configure)
                 .saveSource(JOBSCH);
 
@@ -193,7 +195,7 @@ class SourceControllerTest {
                         .uri("/api/sources/jobsch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(JOBSCH_AS_UI_SENDS_IT))
-                .isProblem(HttpStatus.CONFLICT, "Source config jobsch changed");
+                .isProblem(HttpStatus.CONFLICT, "Source config jobsch changed since it was read, or is gone");
     }
 
     @Test
@@ -255,7 +257,7 @@ class SourceControllerTest {
 
     @Test
     void put_unknownPlace_returnsBadRequest() {
-        willThrow(new InvalidValueException("No place place-gone"))
+        willThrow(new InvalidValueException(PlaceRefusal.UNKNOWN_PLACE.with("place-gone")))
                 .given(configure)
                 .locationAt("place-gone");
 

@@ -141,8 +141,10 @@ class RuleProposalToolsTest {
                                 3,
                                 "change",
                                 Map.of("target", "notes", "op", "add", "after", Map.of("word", "x")))))
-                .isError("Unknown target 'notes', expected one of [hard_rule, plus, minus, title_pass, title_fail, "
-                        + "title_override]");
+                .isError(
+                        "Unbekannter Wert für target: „notes“, erwartet einer von [hard_rule, plus, minus, title_pass, "
+                                + "title_fail, "
+                                + "title_override]");
     }
 
     @Test
@@ -197,7 +199,7 @@ class RuleProposalToolsTest {
     @Test
     void decide_unknownDecision_isError() {
         ToolCallAssert.assertThat(mcp.call("rule_proposal_decide", Map.of("id", "p1", "decision", "maybe")))
-                .isError("Unknown decision 'maybe', expected accepted or rejected");
+                .isError("Unbekannte Entscheidung „maybe“, erwartet accepted oder rejected");
     }
 
     @Test
@@ -206,6 +208,6 @@ class RuleProposalToolsTest {
                 .willThrow(new UnknownProposalException("p9"));
 
         ToolCallAssert.assertThat(mcp.call("rule_proposal_decide", Map.of("id", "p9", "decision", "accepted")))
-                .isError("Unknown proposal 'p9'");
+                .isError("Unbekannter Vorschlag „p9“");
     }
 }

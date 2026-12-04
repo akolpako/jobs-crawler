@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.DuplicateLinkBody;
 import io.github.akolpako.jobscrawler.application.port.in.collect.RecheckDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.DuplicatePair;
@@ -168,7 +169,7 @@ class DuplicateController {
         try {
             return read.get();
         } catch (UnknownVacancyException e) {
-            throw new NotFoundException("No vacancy " + e.id());
+            throw new NotFoundException(RestRefusal.NO_VACANCY.with(e.id()));
         }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.proposal;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleTarget;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleValue;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -48,7 +49,7 @@ record RuleInput(
 
     private static <T> T required(@Nullable T value, String field) {
         if (value == null) {
-            throw new InvalidValueException("The rule needs " + field);
+            throw new InvalidValueException(McpRefusal.PROPOSAL_FIELD.with(field));
         }
         return value;
     }

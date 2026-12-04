@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.run.QueryRunsUseCase;
@@ -58,7 +59,9 @@ class RunController {
 
     @GetMapping("/{id}")
     RunResponse get(@PathVariable String id) {
-        return runs.find(id).map(RunResponse::from).orElseThrow(() -> new NotFoundException("No run " + id));
+        return runs.find(id)
+                .map(RunResponse::from)
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_RUN.with(id)));
     }
 
     /**

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.fake;
 
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import java.util.Objects;
 import java.util.Optional;
@@ -20,7 +21,7 @@ public final class FakeSettingsRepository implements SettingsRepository {
         Long stored = settings == null ? null : settings.version();
         if (!Objects.equals(stored, changed.version())) {
             throw new ConcurrentUpdateException(
-                    stored == null ? "Settings are gone" : "Settings changed or are stored");
+                    stored == null ? StoreRefusal.SETTINGS_CHANGED.with() : StoreRefusal.SETTINGS_STORED.with());
         }
         settings = changed.withVersion(stored == null ? 0L : stored + 1);
         return settings;

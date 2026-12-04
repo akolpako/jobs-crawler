@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.fake;
 
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import java.util.List;
 import java.util.Objects;
@@ -27,7 +28,7 @@ public final class FakeSourceConfigRepository implements SourceConfigRepository 
         SourceConfig current = configs.get(config.id());
         Long stored = current == null ? null : current.version();
         if (!Objects.equals(stored, config.version())) {
-            throw new ConcurrentUpdateException("Source config " + config.id() + " changed, is stored or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with(config.id()));
         }
         SourceConfig saved = config.withVersion(stored == null ? 0L : stored + 1);
         configs.put(config.id(), saved);

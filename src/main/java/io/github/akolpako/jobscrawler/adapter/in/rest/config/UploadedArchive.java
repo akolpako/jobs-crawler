@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -44,7 +45,7 @@ final class UploadedArchive implements AutoCloseable {
             return archive;
         } catch (ZipException e) {
             archive.close();
-            throw new InvalidRequestException("The body is not a zip archive: " + e.getMessage());
+            throw new InvalidRequestException(RestRefusal.NOT_ZIP.with(String.valueOf(e.getMessage())));
         } catch (IOException e) {
             archive.close();
             throw new UncheckedIOException("Cannot unpack the archive", e);
@@ -72,8 +73,7 @@ final class UploadedArchive implements AutoCloseable {
     private long write(ZipEntry entry, InputStream content, long left) throws IOException {
         String name = entry.getName();
         if (entry.isDirectory() || !FILE_NAME.matcher(name).matches()) {
-            throw new InvalidRequestException(
-                    "The archive holds '" + name + "': only files at the top of the archive are read");
+            throw new InvalidRequestException(RestRefusal.NESTED_FILE.with(name));
         }
         long written = 0;
         byte[] buffer = new byte[BUFFER];
@@ -81,7 +81,7 @@ final class UploadedArchive implements AutoCloseable {
             for (int read = content.read(buffer); read >= 0; read = content.read(buffer)) {
                 written += read;
                 if (written > left) {
-                    throw new InvalidRequestException("The archive unpacks to more than " + (MAX_BYTES >> 20) + " MB");
+                    throw new InvalidRequestException(RestRefusal.TOO_BIG.with(MAX_BYTES >> 20));
                 }
                 file.write(buffer, 0, read);
             }

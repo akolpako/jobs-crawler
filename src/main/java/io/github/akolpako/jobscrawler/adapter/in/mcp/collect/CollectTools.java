@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.collect;
 
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
@@ -83,7 +84,7 @@ public class CollectTools {
         return results.call("runs_last", () -> {
             int size = limit == null ? DEFAULT_RUNS : limit;
             if (size < 1 || size > MAX_RUNS) {
-                throw new InvalidValueException("limit must be from 1 to " + MAX_RUNS);
+                throw new InvalidValueException(McpRefusal.LIMIT.with(MAX_RUNS));
             }
             return runs.list(new Paging(0, size)).items().stream()
                     .map(RunView::from)

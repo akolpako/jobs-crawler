@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.DuplicateVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.EvaluatedVacancy;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.OtherMark;
@@ -84,7 +85,7 @@ class MongoVacancyRepository implements VacancyRepository, VacancyTraces {
         }
         Versioned.require(vacancy.version(), "Vacancy " + id);
         try {
-            return Versioned.replace(mongo, VacancyDocument.from(vacancy, id), "Vacancy " + id)
+            return Versioned.replace(mongo, VacancyDocument.from(vacancy, id), StoreRefusal.VACANCY_CHANGED.with(id))
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw duplicate(vacancy, e);
@@ -572,7 +573,6 @@ class MongoVacancyRepository implements VacancyRepository, VacancyTraces {
         String sources = vacancy.sources().stream()
                 .map(ref -> ref.source() + ":" + ref.externalId())
                 .collect(Collectors.joining(", "));
-        return new DuplicateVacancyException(
-                "A vacancy with one of the sources " + sources + " is already stored", cause);
+        return new DuplicateVacancyException(StoreRefusal.DUPLICATE_VACANCY.with(sources.toString()), cause);
     }
 }

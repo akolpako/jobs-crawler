@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 class ProblemAssertTest {
 
-    private static final String RUN_NOT_FOUND = "Run r9 not found";
+    private static final String RUN_NOT_FOUND = "No run r9";
 
     private final MockMvcTester mvc = MockMvcTester.of(
             List.of(new Endpoints()),
@@ -26,7 +26,7 @@ class ProblemAssertTest {
 
         @GetMapping("/problem")
         void problem() {
-            throw new NotFoundException(RUN_NOT_FOUND);
+            throw new NotFoundException(RestRefusal.NO_RUN.with("r9"));
         }
 
         @GetMapping("/plain-json")

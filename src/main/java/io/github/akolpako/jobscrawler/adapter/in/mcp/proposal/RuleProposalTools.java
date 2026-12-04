@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.proposal;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ManageRuleProposalsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ProposalAnswer;
@@ -136,9 +137,7 @@ public class RuleProposalTools {
         return switch (decision) {
             case ACCEPTED -> true;
             case REJECTED -> false;
-            default ->
-                throw new InvalidValueException(
-                        "Unknown decision '" + decision + "', expected " + ACCEPTED + " or " + REJECTED);
+            default -> throw new InvalidValueException(McpRefusal.UNKNOWN_DECISION.with(decision, ACCEPTED, REJECTED));
         };
     }
 }

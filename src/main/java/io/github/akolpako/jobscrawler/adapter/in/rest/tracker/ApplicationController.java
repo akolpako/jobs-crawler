@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.InvalidRequestExcep
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationAnchor;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationQuery;
@@ -74,7 +75,7 @@ class ApplicationController {
         String role = Requests.required(request.role(), "role");
         List<FileRef> files = FileRequest.toDomain(request.files());
         ApplicationRegistration registration = Requests.build(
-                "application",
+                RestRefusal.INVALID_APPLICATION,
                 () -> new ApplicationRegistration(
                         company.strip(),
                         role.strip(),
@@ -100,13 +101,13 @@ class ApplicationController {
         try {
             return ApplicationResponse.from(applications.update(id, update, version), calendar.today());
         } catch (UnknownVacancyException e) {
-            throw new NotFoundException("No vacancy " + e.id());
+            throw new NotFoundException(RestRefusal.NO_VACANCY.with(e.id()));
         }
     }
 
     private static @Nullable ApplicationAnchor anchor(@Nullable String around, @Nullable String aroundVacancy) {
         if (around != null && aroundVacancy != null) {
-            throw new InvalidRequestException("around and aroundVacancy cannot be given together");
+            throw new InvalidRequestException(RestRefusal.AROUND_TWICE.with());
         }
         if (around != null) {
             return new ApplicationAnchor.ById(around);

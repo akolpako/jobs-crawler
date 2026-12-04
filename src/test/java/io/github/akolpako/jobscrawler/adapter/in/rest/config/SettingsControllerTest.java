@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
@@ -108,13 +109,14 @@ class SettingsControllerTest {
 
     @Test
     void put_staleVersion_returnsConflict() {
-        given(configure.saveSettings(SETTINGS)).willThrow(new ConcurrentUpdateException("Settings changed"));
+        given(configure.saveSettings(SETTINGS))
+                .willThrow(new ConcurrentUpdateException(StoreRefusal.SETTINGS_CHANGED.with()));
 
         ProblemAssert.assertThat(mvc.put()
                         .uri("/api/settings")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(SETTINGS_JSON))
-                .isProblem(HttpStatus.CONFLICT, "Settings changed");
+                .isProblem(HttpStatus.CONFLICT, "Settings changed since it was read, or is gone");
     }
 
     @ParameterizedTest

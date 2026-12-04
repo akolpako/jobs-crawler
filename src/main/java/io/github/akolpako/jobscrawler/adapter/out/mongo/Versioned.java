@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -20,11 +21,11 @@ final class Versioned {
     /**
      * @throws ConcurrentUpdateException when the stored document has another version or is gone
      */
-    static <D> D replace(MongoOperations mongo, D document, String what) {
+    static <D> D replace(MongoOperations mongo, D document, Message changed) {
         try {
             return mongo.save(document);
         } catch (OptimisticLockingFailureException e) {
-            throw new ConcurrentUpdateException(what + " changed since it was read, or is gone", e);
+            throw new ConcurrentUpdateException(changed, e);
         }
     }
 

@@ -28,7 +28,9 @@ public final class McpKeys {
                 return constant;
             }
         }
-        throw new InvalidValueException("Unknown " + parameter + " '" + key + "', expected one of "
-                + Arrays.stream(type.getEnumConstants()).map(McpKeys::of).toList());
+        throw new InvalidValueException(McpRefusal.UNKNOWN_KEY.with(
+                parameter,
+                key,
+                Arrays.stream(type.getEnumConstants()).map(McpKeys::of).toList().toString()));
     }
 }

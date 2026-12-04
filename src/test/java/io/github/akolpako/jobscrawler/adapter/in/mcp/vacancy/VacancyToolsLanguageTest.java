@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpSliceTest;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyRefusal;
@@ -83,12 +84,22 @@ class VacancyToolsLanguageTest {
     }
 
     @Test
-    void setStatus_refusalWithoutKey_answersItAsItIs() {
+    void setStatus_unknownVacancyInRussian_answersInRussian() {
         given(language.mainLanguage()).willReturn(MainLanguage.RU);
-        given(decide.decide(any(), any(), any())).willThrow(new IllegalTransitionException("Vacancy v1 is FETCHED"));
+        given(decide.decide(any(), any(), any())).willThrow(new UnknownVacancyException("v9"));
 
-        ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v1", "status", "shortlisted")))
-                .isError("Vacancy v1 is FETCHED");
+        ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v9", "status", "shortlisted")))
+                .isError("Неизвестная вакансия «v9»");
+    }
+
+    @Test
+    void setStatus_unknownKeyInRussian_answersInRussian() {
+        given(language.mainLanguage()).willReturn(MainLanguage.RU);
+
+        ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v1", "status", "maybe")))
+                .isError("Неизвестное значение status: «maybe», допустимы: "
+                        + "[discovered, title_rejected, fetched, passed, filtered, new, shortlisted, rejected, preparing, prepared, applied, "
+                        + "closed, merged]");
     }
 
     @Test

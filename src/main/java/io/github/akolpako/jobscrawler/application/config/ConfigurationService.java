@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.SettingsReposi
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
@@ -59,7 +60,7 @@ public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery
     @Override
     public Settings saveSettings(Settings settings) {
         if (settings.version() == null) {
-            throw new ConcurrentUpdateException("Settings without a version would replace the stored ones unseen");
+            throw new ConcurrentUpdateException(StoreRefusal.SETTINGS_UNVERSIONED.with());
         }
         return this.settings.save(settings);
     }
@@ -84,8 +85,7 @@ public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery
             throw new SourceWithoutAdapterException(config.id());
         }
         if (config.version() == null) {
-            throw new ConcurrentUpdateException(
-                    "A source config without a version would replace the stored one unseen");
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_UNVERSIONED.with());
         }
         requireNewPlaces(config, stored);
         return sources.save(config);

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.fake;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.DuplicateProposalException;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.proposal.ProposalStatus;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleProposal;
 import java.util.Collection;
@@ -43,7 +44,7 @@ public final class FakeRuleProposalRepository implements RuleProposalRepository 
         }
         RuleProposal current = proposals.get(id);
         if (current == null || !version.equals(current.version())) {
-            throw new ConcurrentUpdateException("Proposal " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.PROPOSAL_CHANGED.with(id));
         }
         requireNoOtherPending(proposal, id);
         RuleProposal stored = proposal.stored(id, version + 1);

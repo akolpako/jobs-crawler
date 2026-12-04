@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
@@ -47,7 +48,7 @@ record SettingsRequest(
         String key = language;
         MainLanguage chosen = key == null ? storedLanguage : MainLanguage.of(key);
         return Requests.build(
-                "settings",
+                RestRefusal.INVALID_SETTINGS,
                 () -> new Settings(
                         rules.toDomain(),
                         suffixes,

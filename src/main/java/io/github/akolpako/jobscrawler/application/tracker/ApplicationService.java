@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
@@ -137,7 +138,7 @@ public class ApplicationService implements TrackApplicationsUseCase {
     private Application write(String id, ApplicationUpdate update, @Nullable Long expectedVersion) {
         Application stored = applications.findById(id).orElseThrow(() -> new UnknownApplicationException(id));
         if (expectedVersion != null && !expectedVersion.equals(stored.version())) {
-            throw new ConcurrentUpdateException("Application " + id + " changed since it was read, or is gone");
+            throw new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with(id));
         }
         return applications.update(changed(stored, update));
     }

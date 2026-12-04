@@ -8,6 +8,9 @@ import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplica
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
@@ -21,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -80,12 +84,44 @@ class VacancyControllerLanguageTest {
     }
 
     @Test
-    void watch_refusalWithoutKey_answersItAsItIs() {
+    void watch_writeLostInRussian_answersConflictInRussian() {
         given(language.mainLanguage()).willReturn(MainLanguage.RU);
-        given(decide.watch("v1", true)).willThrow(new IllegalTransitionException("Vacancy v1 is SHORTLISTED"));
+        given(decide.watch("v1", true))
+                .willThrow(new ConcurrentUpdateException(StoreRefusal.VACANCY_CHANGED.with("v1")));
 
         ProblemAssert.assertThat(mvc.put().uri("/api/vacancies/v1/watch"))
-                .isProblem(HttpStatus.CONFLICT, "Vacancy v1 is SHORTLISTED");
+                .isProblem(HttpStatus.CONFLICT, "Вакансия v1 изменилась после чтения или удалена");
+    }
+
+    @Test
+    void watch_unknownVacancyInRussian_answersNotFoundInRussian() {
+        given(language.mainLanguage()).willReturn(MainLanguage.RU);
+        given(decide.watch("v9", true)).willThrow(new UnknownVacancyException("v9"));
+
+        ProblemAssert.assertThat(mvc.put().uri("/api/vacancies/v9/watch"))
+                .isProblem(HttpStatus.NOT_FOUND, "Нет вакансии v9");
+    }
+
+    @Test
+    void setStatus_rejectionWithoutReasonInRussian_answersBadRequestInRussian() {
+        given(language.mainLanguage()).willReturn(MainLanguage.RU);
+
+        ProblemAssert.assertThat(mvc.patch()
+                        .uri("/api/vacancies/v1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"rejected\"}"))
+                .isProblem(HttpStatus.BAD_REQUEST, "Для отказа нужна причина");
+    }
+
+    @Test
+    void setStatus_unknownStatusInRussian_answersBadRequestInRussian() {
+        given(language.mainLanguage()).willReturn(MainLanguage.RU);
+
+        ProblemAssert.assertThat(mvc.patch()
+                        .uri("/api/vacancies/v1/status")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\": \"maybe\"}"))
+                .isProblem(HttpStatus.BAD_REQUEST, "Неизвестное значение status: «maybe»");
     }
 
     @Test

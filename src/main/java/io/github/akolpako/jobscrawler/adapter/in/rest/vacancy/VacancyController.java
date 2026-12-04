@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
@@ -91,7 +92,10 @@ class VacancyController {
     /** The vacancy with its text, evaluation, notes and history. */
     @GetMapping("/{id}")
     VacancyDetailResponse get(@PathVariable String id) {
-        return vacancies.find(id).map(this::detail).orElseThrow(() -> new NotFoundException("No vacancy " + id));
+        return vacancies
+                .find(id)
+                .map(this::detail)
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_VACANCY.with(id)));
     }
 
     /**
@@ -163,7 +167,7 @@ class VacancyController {
         try {
             return change.get();
         } catch (UnknownVacancyException e) {
-            throw new NotFoundException("No vacancy " + e.id());
+            throw new NotFoundException(RestRefusal.NO_VACANCY.with(e.id()));
         }
     }
 }

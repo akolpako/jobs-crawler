@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import org.jspecify.annotations.Nullable;
@@ -21,7 +22,7 @@ record RuleInput(
     RuleBreach toDomain() {
         String key = criterion;
         if (key == null || key.isBlank()) {
-            throw new InvalidValueException("A rule of rules names its hard rule in criterion");
+            throw new InvalidValueException(McpRefusal.RULE_CRITERION.with());
         }
         return new RuleBreach(key, quote);
     }

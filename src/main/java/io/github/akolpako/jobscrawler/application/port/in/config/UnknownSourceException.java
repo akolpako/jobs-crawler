@@ -1,9 +1,12 @@
 package io.github.akolpako.jobscrawler.application.port.in.config;
 
-/** A request names a source that has no configuration. */
-public class UnknownSourceException extends RuntimeException {
+import io.github.akolpako.jobscrawler.application.port.in.shared.RequestRefusal;
+import io.github.akolpako.jobscrawler.domain.shared.LocalizedException;
 
-    public UnknownSourceException(String source) {
-        super("Unknown source '" + source + "'");
+/** A request names a source that has no configuration. */
+public class UnknownSourceException extends LocalizedException {
+
+    public UnknownSourceException(String id) {
+        super(RequestRefusal.UNKNOWN_SOURCE.with(id), null);
     }
 }

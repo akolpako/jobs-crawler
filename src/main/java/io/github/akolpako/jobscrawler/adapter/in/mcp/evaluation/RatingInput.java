@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -60,7 +61,7 @@ record RatingInput(
         List<Integer> givenMinus = minus;
         String line = summary;
         if (line == null) {
-            throw new InvalidValueException("Vacancy " + id + ": a rating needs a summary");
+            throw new InvalidValueException(McpRefusal.SUMMARY_NEEDED.with(id));
         }
         List<MinusQuoteInput> givenQuotes = minusQuotes;
         return new RatingSubmission(

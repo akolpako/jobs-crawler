@@ -23,6 +23,6 @@ public final class ApiKeys {
                 return constant;
             }
         }
-        throw new InvalidRequestException("Unknown " + parameter + " '" + key + "'");
+        throw new InvalidRequestException(RestRefusal.UNKNOWN_KEY.with(parameter, key));
     }
 }

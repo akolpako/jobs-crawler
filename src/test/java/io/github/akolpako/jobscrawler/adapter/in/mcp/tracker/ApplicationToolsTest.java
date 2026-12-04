@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.in.tracker.TrackApplicati
 import io.github.akolpako.jobscrawler.application.port.in.tracker.UnknownApplicationException;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
@@ -348,10 +349,10 @@ class ApplicationToolsTest {
         @Test
         void update_lostToAnotherWriteEveryTime_answersConflict() {
             given(applications.update("a1", eventOnly(ApplicationStatus.INTERVIEW), null))
-                    .willThrow(new ConcurrentUpdateException("Application a1 changed since it was read, or is gone"));
+                    .willThrow(new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with("a1")));
 
             ToolCallAssert.assertThat(mcp.call("application_update", Map.of("id", "a1", "status", "interview")))
-                    .isError("Application a1 changed since it was read, or is gone");
+                    .isError("Die Bewerbung a1 wurde seit dem Lesen geändert oder ist weg");
         }
 
         @ParameterizedTest
@@ -380,13 +381,13 @@ class ApplicationToolsTest {
                                     + "withdrawn, no_response"),
                     Arguments.of(
                             Map.of("id", "a1", "note", "Call", "at", "12.11.2026"),
-                            "at must be an ISO date such as 2026-11-15"),
+                            "at muss ein ISO-Datum wie 2026-11-15 sein"),
                     Arguments.of(
                             Map.of("id", "a1", "appliedAt", "yesterday"),
-                            "appliedAt must be an ISO date such as 2026-11-15"),
+                            "appliedAt muss ein ISO-Datum wie 2026-11-15 sein"),
                     Arguments.of(
                             Map.of("id", "a1", "files", List.of(Map.of("kind", "photo", "path", CV.path()))),
-                            "Unknown kind 'photo', expected one of [cv, letter, other]"),
+                            "Unbekannter Wert für kind: „photo“, erwartet einer von [cv, letter, other]"),
                     Arguments.of(
                             Map.of("id", "a1", "files", List.of(Map.of("kind", "cv", "path", " "))),
                             "path darf nicht leer sein"));
@@ -450,10 +451,10 @@ class ApplicationToolsTest {
                             "Bewerbung „a1“ ist withdrawn: ihr Status ändert sich nicht mehr, halten Sie stattdessen eine Notiz fest"),
                     Arguments.of(
                             DuplicateApplicationException.of(BRISAGO),
-                            "Another application to BRISAGO as Senior Software Engineer sent on 2026-11-10 is "
-                                    + "already stored"),
-                    Arguments.of(new UnknownApplicationException("a1"), "Unknown application 'a1'"),
-                    Arguments.of(new UnknownVacancyException("vacancy-1"), "Unknown vacancy 'vacancy-1'"));
+                            "Eine andere Bewerbung bei BRISAGO als Senior Software Engineer vom 2026-11-10 ist "
+                                    + "bereits gespeichert"),
+                    Arguments.of(new UnknownApplicationException("a1"), "Unbekannte Bewerbung „a1“"),
+                    Arguments.of(new UnknownVacancyException("vacancy-1"), "Unbekannte Stelle „vacancy-1“"));
         }
     }
 }

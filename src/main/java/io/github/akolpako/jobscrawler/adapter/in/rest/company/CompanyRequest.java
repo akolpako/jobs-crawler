@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.company;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.company.CompanyEdit;
 import java.util.List;
@@ -24,7 +25,7 @@ record CompanyRequest(
         CompanyBlockRequest block = blocked;
         CompanyTargetRequest targeted = target;
         return Requests.build(
-                "company",
+                RestRefusal.INVALID_COMPANY,
                 () -> new CompanyEdit(
                         named.strip(),
                         also.stream().map(String::strip).toList(),

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
@@ -29,7 +30,7 @@ class SettingsController {
         return configure
                 .settings()
                 .map(SettingsBody::from)
-                .orElseThrow(() -> new NotFoundException("Settings are not configured yet"));
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_SETTINGS.with()));
     }
 
     /**

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -71,7 +72,7 @@ class CvCheckTest {
                     Arguments.of(
                             "blank gap",
                             CvCheckFixture.wordsOnly().withGaps(List.of("Kotlin", " ")),
-                            "cvCheck.gaps entry must not be blank"),
+                            "An entry of cvCheck.gaps must not be blank"),
                     Arguments.of(
                             "gap of 41",
                             CvCheckFixture.parsed().withGaps(List.of(WORD_OF_40 + "x")),
@@ -83,7 +84,7 @@ class CvCheckTest {
                     Arguments.of(
                             "blank issue",
                             CvCheckFixture.parsed().withParseIssues(List.of("")),
-                            "cvCheck.parseIssues entry must not be blank"),
+                            "An entry of cvCheck.parseIssues must not be blank"),
                     Arguments.of(
                             "issue of 121",
                             CvCheckFixture.parsed().withParseIssues(List.of(LINE_OF_120 + "y")),
@@ -100,6 +101,15 @@ class CvCheckTest {
             assertThatThrownBy(check::result)
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageContaining(message);
+        }
+
+        @Test
+        void blankGap_inRussian_namesTheEntryInRussian() {
+            assertThatThrownBy(CvCheckFixture.wordsOnly().withGaps(List.of(" "))::result)
+                    .isInstanceOfSatisfying(
+                            InvalidValueException.class,
+                            e -> assertThat(e.message().in(MainLanguage.RU))
+                                    .isEqualTo("Строка в cvCheck.gaps не может быть пустой"));
         }
     }
 

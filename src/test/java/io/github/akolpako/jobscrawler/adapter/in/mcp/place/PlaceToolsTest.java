@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceException;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
+import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,17 +47,17 @@ class PlaceToolsTest {
         given(places.merge(PlaceFixture.ZUG, "place-unknown")).willThrow(new UnknownPlaceException("place-unknown"));
 
         ToolCallAssert.assertThat(mcp.call("place_merge", Map.of("id", "place-unknown", "into", PlaceFixture.ZUG)))
-                .isError("Unknown place 'place-unknown'");
+                .isError("Unbekannter Ort „place-unknown“");
     }
 
     @Test
     void merge_placesOfDifferentKinds_isAnErrorWithItsMessage() {
         given(places.merge(PlaceFixture.ZUG, PlaceFixture.ZUG_REGION))
-                .willThrow(new InvalidValueException(
-                        "Zug is a region and Zug a city: only places of one kind are merged"));
+                .willThrow(new InvalidValueException(PlaceRefusal.MERGE_KINDS.with("Zug", "region", "Zug", "city")));
 
         ToolCallAssert.assertThat(
                         mcp.call("place_merge", Map.of("id", PlaceFixture.ZUG_REGION, "into", PlaceFixture.ZUG)))
-                .isError("Zug is a region and Zug a city: only places of one kind are merged");
+                .isError(
+                        "Zug ist von der Art „region“ und Zug von der Art „city“: nur Orte einer Art werden zusammengeführt");
     }
 }

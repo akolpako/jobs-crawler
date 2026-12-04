@@ -5,6 +5,7 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 
 import io.github.akolpako.jobscrawler.application.port.out.proposal.DuplicateProposalException;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.proposal.ProposalStatus;
 import io.github.akolpako.jobscrawler.domain.proposal.RuleProposal;
 import java.util.Collection;
@@ -51,7 +52,8 @@ class MongoRuleProposalRepository implements RuleProposalRepository {
         }
         Versioned.require(proposal.version(), "Proposal " + id);
         try {
-            return Versioned.replace(mongo, RuleProposalDocument.from(proposal, id), "Proposal " + id)
+            return Versioned.replace(
+                            mongo, RuleProposalDocument.from(proposal, id), StoreRefusal.PROPOSAL_CHANGED.with(id))
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw new DuplicateProposalException(proposal.change().fingerprint(), e);

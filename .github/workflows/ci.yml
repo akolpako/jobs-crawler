@@ -70,7 +70,7 @@ jobs:
 
       - name: "UI: lint"
         working-directory: ui
-        run: npx ng lint
+        run: npm run lint
 
       - name: "UI: unit tests"
         working-directory: ui

@@ -32,8 +32,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 class OpenApiDocumentTest {
 
     private static final Path DOCUMENT = Path.of("api", "openapi.yaml");
-    private static final String STALE = "api/openapi.yaml differs from what the server describes: run "
-            + "mvn -q test -Dtest=OpenApiDocumentTest -Dopenapi.update=true";
+    private static final String STALE =
+            "api/openapi.yaml differs from what the server describes: run scripts/openapi.sh";
     private static final String PROBLEM = "#/components/schemas/ProblemDetail";
 
     @Autowired

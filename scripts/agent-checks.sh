@@ -82,7 +82,7 @@ ui_changed() {
 
 ui_lint_files() {
     local file
-    grep -E '^ui/src/.*\.(ts|html)$' <<<"$1" | while read -r file; do
+    grep -E '^ui/src/.*\.(ts|html)$' <<<"$1" | grep -v '^ui/src/app/api/generated/' | while read -r file; do
         [[ -f "$file" ]] && echo "${file#ui/}"
     done
 }
@@ -103,6 +103,15 @@ run_maven() {
 run_ui() {
     # ng lint lints the whole project; ESLint with the same config takes only the changed files.
     (cd ui && xargs npx --no-install eslint --max-warnings 0) <<<"$1" 2>&1
+}
+
+api_contract_changed() {
+    grep -qE '^(api/openapi\.yaml$|ui/src/app/api/generated/)' <<<"$1"
+}
+
+# The generated UI types must match api/openapi.yaml.
+run_api_check() {
+    (cd ui && npm run --silent api:check) 2>&1
 }
 
 run_ui_tests() {
@@ -168,6 +177,9 @@ stop() {
     lint_files="$(ui_lint_files "$changed")"
     if [[ -n "$lint_files" ]]; then
         output="$(run_ui "$lint_files")" || failures+="$(report 'eslint (ui)' "$output")"$'\n'
+    fi
+    if api_contract_changed "$changed"$'\n'"$committed"; then
+        output="$(run_api_check)" || failures+="$(report 'api:check (ui)' "$output")"$'\n'
     fi
     if [[ -n "$committed" ]] && ui_changed "$committed"$'\n'"$changed"; then
         output="$(run_ui_tests)" || failures+="$(report 'ng test (ui)' "$output")"$'\n'

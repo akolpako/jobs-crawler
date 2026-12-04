@@ -10,7 +10,9 @@
     "test": "ng test",
     "e2e": "playwright test",
     "e2e:docker": "e2e/browser-in-docker.sh",
-    "lint": "ng lint"
+    "lint": "npm run api:check && ng lint",
+    "api:types": "openapi-typescript ../api/openapi.yaml -o src/app/api/generated/openapi.ts --immutable",
+    "api:check": "npm run api:types -- --check"
   },
   "private": true,
   "packageManager": "npm@11.20.0",
@@ -37,11 +39,17 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-sonarjs": "^4.2.3",
     "jsdom": "^31.0.1",
+    "openapi-typescript": "7.13.0",
     "postcss": "^8.5.3",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.1.12",
     "typescript": "~6.0.2",
     "typescript-eslint": "8.73.0",
     "vitest": "^5.1.1"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

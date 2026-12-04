@@ -179,7 +179,8 @@ good once the page is saved. ...
 
 ## Checks before a push
 
-- **Everything passes locally first:** `mvn verify`, and in `ui/` `ng lint`, `ng test`, `ng build` and the whole `npm run e2e:docker`. While working run only the e2e files you touched (`npm run e2e:docker -- review.e2e.ts`); the whole set runs once, before the push.
+- **Everything passes locally first:** `mvn verify`, and in `ui/` `npm run lint` (`api:check`, then `ng lint`), `ng test`, `ng build` and the whole `npm run e2e:docker`. While working run only the e2e files you touched (`npm run e2e:docker -- review.e2e.ts`); the whole set runs once, before the push.
+- **A changed REST DTO is regenerated:** `scripts/openapi.sh` rewrites `api/openapi.yaml` and `ui/src/app/api/generated/openapi.ts`; both go into the same commit. `mvn verify` and `npm run lint` fail on a stale one.
 - **One piece of work, one push,** after the checks and the review, review fixes included. Every push starts a whole CI run of about 13 minutes, so the commits of one piece of work go out together. A commit that changes only `design/` and `*.md` starts no CI (`paths-ignore` in `ci.yml`).
 - **Surefire shows 0 tests for a class with `@Nested`** in its `.txt` report: read the lines of the nested classes. The contract tests of the repositories are flat, because `@Nested` in an abstract contract breaks the Spring context.
 - **In Angular tests `whenStable` waits for open HTTP requests:** call `TestBed.tick()` and answer the request first, then `whenStable`.

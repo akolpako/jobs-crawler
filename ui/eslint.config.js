@@ -7,6 +7,8 @@ const sonarjs = require('eslint-plugin-sonarjs');
 const prettier = require('eslint-config-prettier');
 
 module.exports = defineConfig([
+  // Written by openapi-typescript from api/openapi.yaml (npm run api:types); not edited by hand.
+  { ignores: ['src/app/api/generated/**'] },
   {
     files: ['**/*.ts'],
     extends: [

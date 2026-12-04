@@ -83,6 +83,16 @@
   done-config; bad; busy; offline.
 -->
 <style>
+  /* Language: one card of three radio rows, saved at once; under it what follows the language and what stays. */
+  .lang { max-width: 760px; }
+  .lrow { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: var(--t-body); }
+  .sec-head + .lrow { border-top: 0; }
+  .lrow:hover { background: var(--panel-2); }
+  .lrow input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+  .lrow .own { color: var(--muted); }
+  .lrow[aria-disabled="true"] { color: var(--muted); cursor: default; }
+  .lnotes { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; color: var(--muted); font-size: var(--t-body); line-height: 1.5; }
+  .lnotes b { color: var(--text); font-weight: 500; }
   /* Export / import: as narrow as Places, one card for each way, a line per archive. */
   .xport { max-width: 760px; }
   .xline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); }
@@ -1930,6 +1940,42 @@
     if (XSTATE === 'ask' || XSTATE === 'ask-config') askImport();
   }
 
+  // ================= Language =================
+  // The main language: saved at once on a pick (PUT /api/settings with the whole settings); the radios are inactive
+  // while the request runs. Without settings (404) they are inactive with the line of Export / import.
+  const L_STATES = ['lang-none', 'lang-error', 'lang-saving', 'lang-conflict', 'lang-saved'];
+  const LSTATE = L_STATES.includes(PSTATE) ? PSTATE : '';
+  const LANGS = [['en', 'English', 'English'], ['de', 'Deutsch', 'German'], ['ru', 'Русский', 'Russian']];
+  let lang = LSTATE === 'lang-saved' ? 'de' : 'en';
+  let lMsg = LSTATE === 'lang-conflict'
+    ? 'The settings changed since you opened them. The page shows the settings as stored now; choose again.'
+    : LSTATE === 'lang-saved' ? 'Saved. The interface is in Deutsch now.' : '';
+  function languageView() {
+    sheet.className = 'sheet one';
+    const head = `<div class="screen-head"><div><h2>Language</h2><p>The language of the interface, of the server's messages and of what the agent writes.</p></div></div>`;
+    if (LSTATE === 'lang-error') {
+      sheet.innerHTML = `<div class="lang">${head}<div class="xload" role="alert"><h3>Could not read the settings</h3><p>The server did not answer.</p><button type="button" class="btn">Retry</button></div></div>`;
+      return;
+    }
+    const off = LSTATE === 'lang-none' || LSTATE === 'lang-saving';
+    const rows = LANGS.map(([code, own, here]) => `<label class="lrow" ${off ? 'aria-disabled="true"' : ''}><input type="radio" name="lang" value="${code}" ${lang === code ? 'checked' : ''} ${off ? 'disabled' : ''}>
+      <span>${own}${own === here ? '' : ` <span class="own">· ${here}</span>`}</span></label>`).join('');
+    const none = LSTATE === 'lang-none' ? '<p class="note">Nothing to choose yet: there are no settings. Import a configuration in Export / import or start the server with a preset.</p>' : '';
+    sheet.innerHTML = `<div class="lang">${head}
+      <section class="sec" aria-label="Main language"><div class="sec-head"><h3>Main language</h3></div>
+        <div role="radiogroup" aria-label="Main language">${rows}</div></section>
+      ${none}${lMsg ? `<p class="note" role="status">${lMsg}</p>` : ''}
+      <ul class="lnotes"><li><b>Follow the language:</b> the interface, the server's messages, new translations of vacancies, new company briefs, the agent's texts of the evaluation.</li>
+        <li><b>Stay as they are:</b> saved translations, briefs and evaluations, the texts of vacancies and their quotes, your criteria and the names of places.</li></ul>
+      <p class="mock-note">The pick is saved at once, there is no Save. Try ?state=lang-none (no settings yet), lang-error, lang-saving (the radios inactive while the request runs), lang-conflict (409), lang-saved.</p></div>`;
+  }
+  sheet.addEventListener('change', (e) => {
+    if (e.target.name !== 'lang') return;
+    lang = e.target.value;
+    lMsg = '';
+    languageView();
+  });
+
   // The whole navigation of Settings. Proposals is first while proposals wait; with none it stays,
   // with a grey count. The counts in violet wait for you and add up to the count on the rail.
   App.sideNav(document.getElementById('nav'), [
@@ -1942,6 +1988,8 @@
     { label: 'Data' },
     { id: 'places', name: 'Places', n: EMPTY ? undefined : 4 },
     { id: 'export', name: 'Export / import' },
+    { label: 'General' },
+    { id: 'language', name: 'Language' },
   ], (it) => {
     if (it.id === 'criteria') criteriaView();
     else if (it.id === 'sources') { sourcesView(); setTimeout(pickDemo); }
@@ -1954,6 +2002,7 @@
     else if (it.id === 'proposals') { proposalsView(); proposalsDemo(); }
     else if (it.id === 'title') otherView('Title filter', 'Applied by the collector before any text is downloaded.', 'The page stays as it is; under the lists the audit (what each word let through or dropped, and the near passes) is a block of three tables, see design/README.md, Title audit.');
     else if (it.id === 'export') { exportView(); exportDemo(); }
+    else if (it.id === 'language') languageView();
     else scheduleView();
   });
   propCounts();

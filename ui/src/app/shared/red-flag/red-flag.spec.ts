@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../i18n/i18n';
 import { RedFlag } from './red-flag';
 
 describe('RedFlag', () => {
@@ -36,5 +37,17 @@ describe('RedFlag', () => {
 
   it('shows a month without a day', () => {
     expect(text(render(null, '2026-03'))).toContain('March. Mar 2026');
+  });
+
+  describe('in Russian', () => {
+    beforeEach(() => TestBed.inject(I18n).use('ru'));
+
+    afterEach(() => document.documentElement.setAttribute('lang', 'en'));
+
+    it('says the date and the words in the language of the interface', () => {
+      expect(text(render('https://news.example/cut'))).toBe(
+        'Тревожный знак. Cut 200 jobs in March. news.example, 12 мар. 2026 г.',
+      );
+    });
   });
 });

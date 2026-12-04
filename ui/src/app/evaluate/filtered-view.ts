@@ -21,6 +21,8 @@ import { shortDay } from '../review/review-view';
 import { markChip, markLabel } from '../vacancy/vacancy-view';
 import { CriteriaVersion } from '../api/criteria';
 import { currentOf, listAction, VACANCY_KEYS } from './list-keys';
+import type { Catalog } from '../i18n/en';
+import { I18n } from '../i18n/i18n';
 
 const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -147,6 +149,7 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
 })
 export class FilteredView {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
@@ -185,7 +188,9 @@ export class FilteredView {
   protected readonly returning = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   protected readonly label = keyLabel;
-  protected readonly quoteCite = quoteCite;
+  protected quoteCite(criterion: string, step: 'filter' | 'rating' | undefined): string {
+    return quoteCite(this.i18n.t().shared, criterion, step);
+  }
   protected readonly keys = VACANCY_KEYS;
 
   protected readonly rows = computed<PickItem[]>(() =>
@@ -195,7 +200,7 @@ export class FilteredView {
       company: vacancy.company,
       logo: this.logos.logo(vacancy.companyId),
       location: vacancy,
-      pill: rulesBadge(vacancy.rules),
+      pill: rulesBadge(this.i18n.t().shared, vacancy.rules),
       tone: 'warn',
       date: shortDay(vacancy.postedAt),
     })),
@@ -213,8 +218,8 @@ export class FilteredView {
     const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
     return [
       rulesFact(vacancy.filter?.rules ?? []),
-      { label: 'Decided by', value: decidedBy(vacancy.filter) },
-      ...marksFact(vacancy, this.version()),
+      { label: 'Decided by', value: decidedBy(this.i18n.t().shared, vacancy.filter) },
+      ...marksFact(this.i18n.t().shared, vacancy, this.version()),
       ...evaluatedFact(vacancy),
       ...criteriaFact(vacancy.criteriaVersion, this.criteriaVersion()),
       {
@@ -266,13 +271,17 @@ function rulesFact(rules: readonly { readonly criterion: string }[]): KvPair {
   };
 }
 
-function marksFact(vacancy: VacancyDetail, version: CriteriaVersion | null): KvPair[] {
+function marksFact(
+  words: Catalog['shared'],
+  vacancy: VacancyDetail,
+  version: CriteriaVersion | null,
+): KvPair[] {
   if (vacancy.marks.length === 0) return [];
   return [
     {
       label: 'Marks',
       value: vacancy.marks.map((mark) => markLabel(mark, version)).join(', '),
-      chips: vacancy.marks.map((mark) => markChip(mark, version)),
+      chips: vacancy.marks.map((mark) => markChip(words, mark, version)),
     },
   ];
 }

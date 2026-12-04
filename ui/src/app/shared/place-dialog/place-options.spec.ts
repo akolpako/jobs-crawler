@@ -5,12 +5,20 @@ import {
   cityOfRegion,
   fold,
   foundHint,
-  listed,
   optionsOf,
   ownText,
   placeOptions,
+  PlaceWords,
   townsText,
 } from './place-options';
+import { en } from '../../i18n/en';
+import { Formats } from '../../i18n/i18n';
+
+const ENGLISH = new Formats('en-GB');
+const WORDS: PlaceWords = {
+  words: en.shared.placeDialog,
+  list: (names) => ENGLISH.list(names),
+};
 
 const LUZERN: FoundPlace = {
   ...MAGENWIL,
@@ -33,8 +41,8 @@ describe('placeOptions', () => {
       ['ch', 'country'],
       ['vd', 'region'],
       ['winterthur', 'city'],
-      ['zug', 'city and region'],
-      ['zurich', 'city and region'],
+      ['zug', 'city_and_region'],
+      ['zurich', 'city_and_region'],
     ]);
   });
 
@@ -84,33 +92,23 @@ describe('fold', () => {
   });
 });
 
-describe('listed', () => {
-  it('joins words with commas and a last "and"', () => {
-    expect([listed(['a']), listed(['a', 'b']), listed(['a', 'b', 'c'])]).toEqual([
-      'a',
-      'a and b',
-      'a, b and c',
-    ]);
-  });
-});
-
 describe('foundHint', () => {
   it('says what a found place is and where it stands', () => {
-    expect([foundHint(MAGENWIL), foundHint(GERMANY), foundHint(LUZERN)]).toEqual([
-      'city · Aargau · CH',
-      'country',
-      'city and region · Switzerland',
-    ]);
+    expect([
+      foundHint(WORDS, MAGENWIL),
+      foundHint(WORDS, GERMANY),
+      foundHint(WORDS, LUZERN),
+    ]).toEqual(['city · Aargau · CH', 'country', 'city and region · Switzerland']);
   });
 });
 
 describe('addsText', () => {
   it('says what a choice stores above the place', () => {
-    expect(addsText(MAGENWIL)).toBe('Adds Mägenwil and, above it, Aargau (CH-AG)');
+    expect(addsText(WORDS, MAGENWIL)).toBe('Adds Mägenwil and, above it, Aargau (CH-AG)');
   });
 
   it('names a city and its region as one, a country with its code', () => {
-    expect([addsText(LUZERN, 'Added'), addsText(GERMANY)]).toEqual([
+    expect([addsText(WORDS, LUZERN, 'Added'), addsText(WORDS, GERMANY)]).toEqual([
       'Added Luzern, the city and its region (CH-LU) and, above it, Switzerland',
       'Adds Germany (DE)',
     ]);
@@ -119,7 +117,7 @@ describe('addsText', () => {
 
 describe('townsText', () => {
   it('says that the towns of a new country are downloaded', () => {
-    expect([townsText(GERMANY), townsText(MAGENWIL)]).toEqual([
+    expect([townsText(WORDS, GERMANY), townsText(WORDS, MAGENWIL)]).toEqual([
       ' The towns of Germany are then downloaded, so its smaller ones are found too.',
       '',
     ]);
@@ -129,8 +127,8 @@ describe('townsText', () => {
 describe('ownText', () => {
   it('says where a place of one’s own goes', () => {
     expect([
-      ownText('Suurstoffi', { id: 'zug', name: 'Zug' }),
-      ownText('', { found: MAGENWIL }, 'Added'),
+      ownText(WORDS, 'Suurstoffi', { id: 'zug', name: 'Zug' }),
+      ownText(WORDS, '', { found: MAGENWIL }, 'Added'),
     ]).toEqual([
       'Adds Suurstoffi in Zug.',
       'Added the place and, above it, Mägenwil and Aargau (CH-AG).',

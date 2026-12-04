@@ -1,10 +1,11 @@
-import { Component, computed, input, output, TemplateRef, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, TemplateRef, viewChild } from '@angular/core';
 import { Company } from '../../api/company';
 import { FlagText, Rejection, RejectReason, ReviewRow } from '../../api/review';
 import { Pill } from '../../shared/pill/pill';
 import { VacancyDetail } from '../../api/vacancy';
 import { Chip, ChipText } from '../../shared/chip/chip';
-import { markHint, SYSTEM_FLAG_HINT } from '../../shared/mark-words';
+import type { Catalog } from '../../i18n/en';
+import { markHint, systemFlagLabel } from '../../shared/mark-words';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { CompanyCard } from '../../shared/company-card/company-card';
 import { FactGrid } from '../../shared/fact-grid/fact-grid';
@@ -14,6 +15,7 @@ import { RedFlag } from '../../shared/red-flag/red-flag';
 import { Score, scoreBreakdown } from '../../shared/score/score';
 import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
 import { shortDay, vacancyFacts } from '../review-view';
+import { I18n } from '../../i18n/i18n';
 
 /** The list a previewed row belongs to. */
 export interface PreviewList {
@@ -313,6 +315,7 @@ export function reviewsText(company: Company | null): string | null {
   host: { '[class.compact]': 'compact()' },
 })
 export class VacancyPreview {
+  private readonly i18n = inject(I18n);
   readonly row = input.required<ReviewRow>();
   /** The company's logo; `null` for the initials. */
   readonly logo = input<string | null>(null);
@@ -381,7 +384,9 @@ export class VacancyPreview {
   });
   protected readonly quoted = computed(() => new Set(this.minuses().map((mark) => mark.n)));
   /** The agent's marks (a hard rule's label, or its own words for `other`), then the server's flags. */
-  protected readonly flags = computed(() => this.row().flags.map(flagChip));
+  protected readonly flags = computed(() =>
+    this.row().flags.map((flag) => flagChip(this.i18n.t().shared.marks, flag)),
+  );
 
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
   protected readonly facts = computed(() =>
@@ -392,7 +397,7 @@ export class VacancyPreview {
     const row = this.row();
     return row.raw === null || row.score === null
       ? ''
-      : scoreBreakdown(row.plus, row.minus, row.raw, row.score);
+      : scoreBreakdown(this.i18n.t().shared.score, row.plus, row.minus, row.raw, row.score);
   });
   protected readonly interview = computed(() => {
     const style = this.company()?.interviewStyle;
@@ -401,7 +406,13 @@ export class VacancyPreview {
 }
 
 /** A mark as `? <rule>` explained by the rule's `unclear` text, a server flag as a grey note. */
-function flagChip(flag: FlagText): ChipText {
-  if (flag.system) return { kind: 'system', text: flag.label, hint: SYSTEM_FLAG_HINT };
-  return { kind: 'mark', text: flag.label, hint: markHint(flag.key, flag.unclear) };
+function flagChip(words: Catalog['shared']['marks'], flag: FlagText): ChipText {
+  if (flag.system) {
+    return {
+      kind: 'system',
+      text: systemFlagLabel(words, flag.key, flag.label),
+      hint: words.systemHint,
+    };
+  }
+  return { kind: 'mark', text: flag.label, hint: markHint(words, flag.key, flag.unclear) };
 }

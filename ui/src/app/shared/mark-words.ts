@@ -1,13 +1,7 @@
 import { OTHER_MARK } from '../api/criteria';
+import type { Catalog } from '../i18n/en';
 
-/** What the badge of an `other` mark says on hover: its text is not a rule of the criteria. */
-export const OTHER_MARK_HINT = "The agent's own words: no hard rule fit.";
-
-/** What the badge of a server flag says on hover. */
-export const SYSTEM_FLAG_HINT = 'Set by the server; it does not change the score.';
-
-/** What the badge of a mark says when the criteria it was made with no longer have its rule. */
-export const GONE_RULE_HINT = 'The criteria of this evaluation no longer have this rule.';
+type MarkWords = Catalog['shared']['marks'];
 
 /**
  * What the badge of a mark says on hover and focus: the rule's `unclear` text, or that an `other` mark is the agent's
@@ -16,7 +10,24 @@ export const GONE_RULE_HINT = 'The criteria of this evaluation no longer have th
  * @param unclear the `unclear` text of the rule in the criteria the vacancy was evaluated by; `null` or absent when
  *                they do not have the rule
  */
-export function markHint(key: string, unclear: string | null | undefined): string {
-  if (key === OTHER_MARK) return OTHER_MARK_HINT;
-  return unclear ?? GONE_RULE_HINT;
+export function markHint(
+  words: MarkWords,
+  key: string,
+  unclear: string | null | undefined,
+): string {
+  if (key === OTHER_MARK) return words.otherHint;
+  return unclear ?? words.goneRuleHint;
+}
+
+/** A flag of the server in words of the catalog; the server's label for a flag the catalog does not know. */
+export function systemFlagLabel(words: MarkWords, key: string, label: string): string {
+  return words.system[key] ?? label;
+}
+
+/** A reason to turn a vacancy down: `other` in words of the catalog, the others as the criteria name them. */
+export function reasonLabel(
+  words: MarkWords,
+  reason: { readonly key: string; readonly label: string },
+): string {
+  return reason.key === OTHER_MARK ? words.other : reason.label;
 }

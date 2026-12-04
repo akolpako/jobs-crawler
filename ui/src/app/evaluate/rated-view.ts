@@ -32,6 +32,7 @@ import { shortDay } from '../review/review-view';
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../vacancy/vacancy-view';
 import { groupName } from './group-name';
 import { currentOf, listAction, VACANCY_KEYS } from './list-keys';
+import { I18n } from '../i18n/i18n';
 
 const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -201,6 +202,7 @@ export function bandRule(version: CriteriaVersion | null, band: string): string 
 })
 export class RatedView {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
 
@@ -275,7 +277,7 @@ export class RatedView {
 
   protected readonly rows = computed<PickItem[]>(() =>
     this.items().map((vacancy) => {
-      const pill = statusPill(vacancy.status);
+      const pill = statusPill(this.i18n.t().shared, vacancy.status);
       return {
         key: vacancy.id,
         role: vacancy.role,
@@ -294,11 +296,11 @@ export class RatedView {
 
   protected readonly chips = computed(() => {
     const vacancy = this.loaded();
-    return vacancy ? ratingChips(vacancy, this.version()) : [];
+    return vacancy ? ratingChips(this.i18n.t().shared, vacancy, this.version()) : [];
   });
   protected readonly breakdown = computed(() => {
     const vacancy = this.loaded();
-    return vacancy ? ratingBreakdown(vacancy, this.version()) : null;
+    return vacancy ? ratingBreakdown(this.i18n.t().shared, vacancy, this.version()) : null;
   });
   protected readonly minuses = computed((): MinusMark[] => {
     const quotes = this.loaded()?.rating?.minusQuotes ?? [];
@@ -317,7 +319,7 @@ export class RatedView {
     if (!vacancy) return [];
     const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
     return [
-      { label: 'Now', value: statusPill(vacancy.status).text },
+      { label: 'Now', value: statusPill(this.i18n.t().shared, vacancy.status).text },
       ...(vacancy.evaluatedAt
         ? [{ label: 'Rated', value: AT.format(new Date(vacancy.evaluatedAt)) }]
         : []),

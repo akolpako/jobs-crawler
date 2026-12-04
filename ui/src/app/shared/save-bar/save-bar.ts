@@ -1,4 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /** What a draft changes: items changed, added and removed. */
 export interface DraftChanges {
@@ -16,11 +17,10 @@ export interface DraftChanges {
   selector: 'app-save-bar',
   template: `
     @if (total() > 0) {
-      <div class="bar" role="region" [attr.aria-label]="label()">
+      <div class="bar" role="region" [attr.aria-label]="label() ?? t().shared.saveBar.label">
         <div class="top">
           <p class="what">
-            <b>{{ total() }} unsaved {{ total() === 1 ? 'change' : 'changes' }}</b
-            >&ngsp;<span>{{ parts() }}</span>
+            <b>{{ t().shared.saveBar.unsaved(total()) }}</b>&ngsp;<span>{{ parts() }}</span>
           </p>
           <button
             type="button"
@@ -29,7 +29,7 @@ export interface DraftChanges {
             [disabled]="busy()"
             (click)="discard.emit()"
           >
-            Discard
+            {{ t().shared.actions.discard }}
           </button>
           <button
             type="button"
@@ -38,7 +38,7 @@ export interface DraftChanges {
             [disabled]="busy() || holdSave()"
             (click)="save.emit()"
           >
-            {{ saveLabel() }}
+            {{ saveLabel() ?? t().shared.actions.save }}
           </button>
         </div>
         <ng-content />
@@ -87,12 +87,13 @@ export interface DraftChanges {
   host: { '[class.stuck]': 'sticky()' },
 })
 export class SaveBar {
+  protected readonly t = inject(I18n).t;
   readonly changes = input.required<DraftChanges>();
   /** Said after the counts, such as "from version 3"; nothing when empty. */
   readonly context = input('');
-  readonly saveLabel = input('Save');
+  readonly saveLabel = input<string>();
   /** Name of the bar for screen readers. */
-  readonly label = input('Unsaved changes');
+  readonly label = input<string>();
   /** While a save runs: both buttons wait. */
   readonly busy = input(false);
   /** The save waits for an answer to the projected question. */
@@ -109,10 +110,11 @@ export class SaveBar {
   });
   protected readonly parts = computed(() => {
     const { changed, added, removed } = this.changes();
+    const words = this.t().shared.saveBar;
     const parts = [
-      changed ? `${changed} changed` : '',
-      added ? `${added} new` : '',
-      removed ? `${removed} removed` : '',
+      changed ? words.changed(changed) : '',
+      added ? words.added(added) : '',
+      removed ? words.removed(removed) : '',
       this.context(),
     ].filter(Boolean);
     return parts.join(', ');

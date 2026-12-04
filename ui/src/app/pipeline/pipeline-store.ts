@@ -47,8 +47,17 @@ export class PipelineStore {
 
   /** A start request from the strip is on its way. */
   readonly starting = signal(false);
+  /** Why the last start from the strip did not happen, kept as the error so its text follows the language. */
+  private readonly startFailure = signal<{ readonly error: unknown } | null>(null);
   /** Why the last start from the strip did not happen; `null` after a good one. */
-  readonly startError = signal<string | null>(null);
+  readonly startError = computed(() => {
+    const failure = this.startFailure();
+    if (!failure) return null;
+    const t = this.i18n.t();
+    return failure.error instanceof HttpErrorResponse && failure.error.status === 409
+      ? t.pipeline.alreadyRunning
+      : problemMessage(failure.error, t.problem);
+  });
   /** Grows with every collection started from the UI. */
   readonly started = signal(0);
 
@@ -66,7 +75,7 @@ export class PipelineStore {
   /** Collects every enabled source once the user agreed to the requests it sends. */
   async start(): Promise<void> {
     this.starting.set(true);
-    this.startError.set(null);
+    this.startFailure.set(null);
     try {
       const ask = { source: null, dryRun: false };
       if (!(await this.confirmation.ask(await collectQuestionNow(this.api, ask)))) return;
@@ -80,12 +89,7 @@ export class PipelineStore {
     try {
       await this.api.startCollection({ source: null, dryRun: false });
     } catch (error) {
-      const t = this.i18n.t();
-      this.startError.set(
-        error instanceof HttpErrorResponse && error.status === 409
-          ? t.pipeline.alreadyRunning
-          : problemMessage(error, t.problem),
-      );
+      this.startFailure.set({ error });
     } finally {
       this.refresh();
     }

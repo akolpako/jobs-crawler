@@ -1,4 +1,4 @@
-import { Component, computed, input, output, TemplateRef, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, TemplateRef, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { RejectReason } from '../../api/review';
 import { Company, logoAddress } from '../../api/company';
@@ -30,6 +30,7 @@ import {
   preparationFiles,
   PrepareOutcome,
 } from '../prepare-view';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * The selected vacancy of a Prepare list: the head with the menu of similar postings (`[similar]`), the actions, the
@@ -312,6 +313,7 @@ import {
   `,
 })
 export class PreparePane {
+  private readonly i18n = inject(I18n);
   readonly vacancy = input.required<VacancyDetail>();
   /** The company with its brief; `null` while it is read or for a hidden employer. */
   readonly company = input<Company | null>(null);
@@ -388,8 +390,12 @@ export class PreparePane {
     const rating = this.vacancy().rating;
     return rating ? bandRule(this.version(), rating.group) : null;
   });
-  protected readonly chips = computed(() => ratingChips(this.vacancy(), this.version()));
-  protected readonly breakdown = computed(() => ratingBreakdown(this.vacancy(), this.version()));
+  protected readonly chips = computed(() =>
+    ratingChips(this.i18n.t().shared, this.vacancy(), this.version()),
+  );
+  protected readonly breakdown = computed(() =>
+    ratingBreakdown(this.i18n.t().shared, this.vacancy(), this.version()),
+  );
   protected readonly minuses = computed((): MinusMark[] => {
     const rules = this.chips().flatMap((chip) =>
       chip.n === undefined ? [] : [{ n: chip.n, text: chip.text }],

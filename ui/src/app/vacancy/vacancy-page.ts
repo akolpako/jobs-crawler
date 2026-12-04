@@ -55,6 +55,7 @@ import {
   recentRedFlags,
   statusActions,
 } from './vacancy-view';
+import { I18n } from '../i18n/i18n';
 
 const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -89,6 +90,7 @@ const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 's
 })
 export class VacancyPage {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   protected readonly logos = inject(CompanyLogos);
   private readonly pipeline = inject(PipelineStore);
   private readonly router = inject(Router);
@@ -126,7 +128,7 @@ export class VacancyPage {
   protected readonly reasons = computed(() => this.rejectReasons.value());
   protected readonly status = computed(() => {
     const vacancy = this.loaded();
-    return vacancy ? statusPill(vacancy.status) : null;
+    return vacancy ? statusPill(this.i18n.t().shared, vacancy.status) : null;
   });
   protected readonly actions = computed(() => {
     const vacancy = this.loaded();
@@ -153,7 +155,7 @@ export class VacancyPage {
   );
   protected readonly chips = computed(() => {
     const vacancy = this.loaded();
-    return vacancy ? ratingChips(vacancy, this.version()) : [];
+    return vacancy ? ratingChips(this.i18n.t().shared, vacancy, this.version()) : [];
   });
   protected readonly vacancyText = viewChild(VacancyText);
   /** The quotes of the minuses with the texts of the version it was rated by. */
@@ -171,7 +173,7 @@ export class VacancyPage {
   }
   protected readonly breakdown = computed(() => {
     const vacancy = this.loaded();
-    return vacancy ? ratingBreakdown(vacancy, this.version()) : null;
+    return vacancy ? ratingBreakdown(this.i18n.t().shared, vacancy, this.version()) : null;
   });
   protected readonly evaluation = computed(() => {
     const vacancy = this.loaded();
@@ -259,8 +261,13 @@ export class VacancyPage {
       };
     });
   });
-  protected readonly quoteCite = quoteCite;
-  protected readonly rulesBadge = rulesBadge;
+  protected quoteCite(criterion: string, step: 'filter' | 'rating' | undefined): string {
+    return quoteCite(this.i18n.t().shared, criterion, step);
+  }
+
+  protected rulesBadge(rules: readonly string[]): string {
+    return rulesBadge(this.i18n.t().shared, rules);
+  }
   /** The quotes of the rules it was filtered out by, one per rule. */
   protected readonly filterQuotes = computed(() => filterQuotes(this.loaded()?.filter ?? null));
   protected readonly filterQuoteTexts = computed(() =>

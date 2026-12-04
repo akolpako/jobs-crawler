@@ -8,6 +8,7 @@ import { KeyHints } from '../shared/key-hints/key-hints';
 import { Kv, KvPair } from '../shared/kv/kv';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { RunDay, RunList, RunRow } from '../shared/run-list/run-list';
+import { I18n } from '../i18n/i18n';
 import { Sheet } from '../shared/sheet/sheet';
 import { StatusKind } from '../shared/status-icon/status-icon';
 import { currentOf, listAction, RUN_KEYS } from './list-keys';
@@ -157,6 +158,7 @@ export function runFacts(run: Run): KvPair[] {
 })
 export class EvaluationRunsView {
   private readonly api = inject(JobsApi);
+  private readonly t = inject(I18n).t;
 
   /** The run selected in the query; the newest when absent or unknown. */
   readonly selected = input<string | null>(null);
@@ -188,7 +190,9 @@ export class EvaluationRunsView {
     const run = this.run();
     return run ? runFacts(run) : [];
   });
-  protected readonly marks = computed<KvPair[]>(() => markPairs(this.run()?.marks ?? []));
+  protected readonly marks = computed<KvPair[]>(() =>
+    markPairs(this.t().shared.runMarks, this.run()?.marks ?? []),
+  );
   protected readonly step = step;
 
   protected readonly error = computed(() => {

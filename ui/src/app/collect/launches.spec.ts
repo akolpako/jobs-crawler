@@ -8,6 +8,7 @@ import {
   launchRow,
   sourceRows,
 } from './launches';
+import { en } from '../i18n/en';
 import { at, launch, run } from './test-data';
 
 const names = (source: string | null) =>
@@ -182,7 +183,7 @@ describe('launchMarks and launchErrors', () => {
       ],
     });
 
-    expect(launchMarks(value)).toEqual([
+    expect(launchMarks(en.shared.runMarks, value)).toEqual([
       {
         label: 'Text budget ran out',
         value: 'The text budget of the run ran out; the next run fetches the rest.',
@@ -195,7 +196,9 @@ describe('launchMarks and launchErrors', () => {
 
 describe('markPairs', () => {
   it('names a mark it does not know by its key', () => {
-    expect(markPairs(['new_mark'])).toEqual([{ label: 'New mark', value: '', hint: 'new_mark' }]);
+    expect(markPairs(en.shared.runMarks, ['new_mark'])).toEqual([
+      { label: 'New mark', value: '', hint: 'new_mark' },
+    ]);
   });
 });
 

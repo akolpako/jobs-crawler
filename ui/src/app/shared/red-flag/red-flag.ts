@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /** A red flag of the company under a vacancy: the fact, where it comes from and when. */
 @Component({
@@ -9,7 +10,7 @@ import { Component, computed, input } from '@angular/core';
         <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
       </span>
       <span>
-        <b>Red flag.</b> {{ fact() }}
+        <b>{{ t().shared.redFlag }}</b> {{ fact() }}
         <span class="src">
           @if (source(); as url) {
             <a [href]="url" target="_blank" rel="noopener noreferrer">{{ host() }}</a>
@@ -59,6 +60,8 @@ import { Component, computed, input } from '@angular/core';
   `,
 })
 export class RedFlag {
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   readonly fact = input.required<string>();
   /** `null` when the fact has no link. */
   readonly source = input<string | null>(null);
@@ -79,11 +82,8 @@ export class RedFlag {
   protected readonly when = computed(() => {
     const date = this.date();
     const day = new Date(date + (date.length === 7 ? '-15' : '') + 'T12:00');
-    const text = new Intl.DateTimeFormat('en-GB', {
-      ...(date.length === 7 ? {} : { day: 'numeric' }),
-      month: 'short',
-      year: 'numeric',
-    }).format(day);
+    const formats = this.i18n.formats();
+    const text = date.length === 7 ? formats.month(day) : formats.date(day);
     return (this.source() ? ', ' : '') + text;
   });
 }

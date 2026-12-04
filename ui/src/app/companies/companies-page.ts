@@ -20,6 +20,7 @@ import { SidePanel } from '../shared/side-panel/side-panel';
 import { Toolbar } from '../shared/toolbar/toolbar';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { formChanges, toEdit, toForm } from './company-form';
+import { I18n } from '../i18n/i18n';
 
 type Filter = 'all' | 'target' | 'watch' | 'blocked';
 const FILTERS: Record<Filter, (company: Company) => boolean> = {
@@ -89,6 +90,7 @@ export function companyMarks(company: Company): { text: string; tone: PillTone }
 })
 export class CompaniesPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly confirmation = inject(Confirmation);
 
@@ -153,7 +155,7 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly vacancyRows = computed<TableRow<VacancyRow>[]>(() =>
     this.vacancies.hasValue()
       ? this.vacancies.value().items.map((vacancy) => {
-          const pill = statusPill(vacancy.status);
+          const pill = statusPill(this.i18n.t().shared, vacancy.status);
           return {
             key: vacancy.id,
             data: {

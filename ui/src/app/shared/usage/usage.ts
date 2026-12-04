@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /** Requests of a source today out of its daily limit; amber once the limit is reached. */
 @Component({
@@ -8,7 +9,9 @@ import { Component, computed, input } from '@angular/core';
       <span class="track" aria-hidden="true"
         ><span class="fill" [style.width.%]="percent()"></span
       ></span>
-      <span>{{ used() }} / {{ limit() }}<span class="sr-only"> requests today</span></span>
+      <span
+        >{{ used() }} / {{ limit() }}<span class="sr-only">{{ t().shared.usage.today }}</span></span
+      >
     </span>
   `,
   styles: `
@@ -42,6 +45,7 @@ import { Component, computed, input } from '@angular/core';
   `,
 })
 export class Usage {
+  protected readonly t = inject(I18n).t;
   readonly used = input.required<number>();
   readonly limit = input.required<number>();
 
@@ -49,5 +53,5 @@ export class Usage {
   protected readonly percent = computed(() =>
     this.limit() <= 0 ? 100 : Math.min(100, (100 * this.used()) / this.limit()),
   );
-  protected readonly text = computed(() => `${this.used()} of ${this.limit()} requests today`);
+  protected readonly text = computed(() => this.t().shared.usage.title(this.used(), this.limit()));
 }

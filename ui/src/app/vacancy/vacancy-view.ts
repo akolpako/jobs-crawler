@@ -1,6 +1,7 @@
 import { CriteriaVersion, Mark, RuleText } from '../api/criteria';
 import { keyLabel } from '../shared/key-label';
-import { markHint, SYSTEM_FLAG_HINT } from '../shared/mark-words';
+import type { Catalog } from '../i18n/en';
+import { markHint } from '../shared/mark-words';
 import { RedFlagFact } from '../api/company';
 import { DuplicateLink, StatusChange, VacancyDetail, VacancyStatus } from '../api/vacancy';
 import { scoreBreakdown } from '../shared/score/score';
@@ -53,27 +54,39 @@ export function markLabel(mark: Mark, version: CriteriaVersion | null): string {
  * The badge of a mark: `? <rule>` or the agent's words, explained on hover by the rule's `unclear` text in the
  * criteria version (see `markHint`).
  */
-export function markChip(mark: Mark, version: CriteriaVersion | null): RuleChip {
+export function markChip(
+  words: Catalog['shared'],
+  mark: Mark,
+  version: CriteriaVersion | null,
+): RuleChip {
   const rule = version?.hardRules.find((item) => item.key === mark.key);
-  return { kind: 'mark', text: markLabel(mark, version), hint: markHint(mark.key, rule?.unclear) };
+  return {
+    kind: 'mark',
+    text: markLabel(mark, version),
+    hint: markHint(words.marks, mark.key, rule?.unclear),
+  };
 }
 
 /** The badge of a flag of the server. */
-export function systemChip(key: string): RuleChip {
-  return { kind: 'system', text: keyLabel(key), hint: SYSTEM_FLAG_HINT };
+export function systemChip(words: Catalog['shared'], key: string): RuleChip {
+  return { kind: 'system', text: keyLabel(key), hint: words.marks.systemHint };
 }
 
 /**
  * The pluses and minuses of a vacancy as the texts of the criteria version it was rated by (see `ratedRules`), then
  * the agent's marks and the server's system flags. Marks do not change the score.
  */
-export function ratingChips(vacancy: VacancyDetail, version: CriteriaVersion | null): RuleChip[] {
+export function ratingChips(
+  words: Catalog['shared'],
+  vacancy: VacancyDetail,
+  version: CriteriaVersion | null,
+): RuleChip[] {
   const { plus, minus } = ratedRules(vacancy, version);
   return [
     ...plus.map((rule): RuleChip => ({ kind: 'plus', text: rule.text })),
     ...minus.map((rule): RuleChip => ({ kind: 'minus', text: rule.text, n: rule.n })),
-    ...vacancy.marks.map((mark) => markChip(mark, version)),
-    ...vacancy.flags.map(systemChip),
+    ...vacancy.marks.map((mark) => markChip(words, mark, version)),
+    ...vacancy.flags.map((key) => systemChip(words, key)),
   ];
 }
 
@@ -82,13 +95,14 @@ export function ratingChips(vacancy: VacancyDetail, version: CriteriaVersion | n
  * (`+2 Role scope, −1 Commute = 1, 58/100`); `null` without a score. A number the version does not know weighs 0.
  */
 export function ratingBreakdown(
+  words: Catalog['shared'],
   vacancy: VacancyDetail,
   version: CriteriaVersion | null,
 ): string | null {
   const rating = vacancy.rating;
   if (!rating || rating.score === null || rating.raw === null) return null;
   const { plus, minus } = ratedRules(vacancy, version);
-  return scoreBreakdown(plus, minus, rating.raw, rating.score);
+  return scoreBreakdown(words.score, plus, minus, rating.raw, rating.score);
 }
 
 const BY: Readonly<Record<string, string>> = { user: 'you', agent: 'agent', system: 'system' };

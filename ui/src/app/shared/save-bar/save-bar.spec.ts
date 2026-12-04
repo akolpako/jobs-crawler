@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { I18n } from '../../i18n/i18n';
 import { DraftChanges, SaveBar } from './save-bar';
 
 @Component({
@@ -85,5 +86,23 @@ describe('SaveBar', () => {
     await fixture.whenStable();
     expect(button('Save as version 4').disabled).toBe(true);
     expect(button('Discard').disabled).toBe(true);
+  });
+
+  describe('in Russian', () => {
+    beforeEach(() => TestBed.inject(I18n).use('ru'));
+
+    afterEach(() => document.documentElement.setAttribute('lang', 'en'));
+
+    it.each([
+      [1, '1 несохранённое изменение'],
+      [3, '3 несохранённых изменения'],
+      [5, '5 несохранённых изменений'],
+    ])('counts %i changes in the form of the number', async (changed, words) => {
+      host.changes.set({ changed, added: 0, removed: 0 });
+      await fixture.whenStable();
+
+      expect(element.querySelector('.what b')?.textContent).toBe(words);
+      expect(button('Отбросить')).toBeDefined();
+    });
   });
 });

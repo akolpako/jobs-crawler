@@ -1,4 +1,5 @@
-import { booleanAttribute, Component, computed, input, output } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export interface ScreenNavItem {
   readonly id: string;
@@ -31,7 +32,11 @@ export interface ScreenNavLabel {
 @Component({
   selector: 'app-screen-nav',
   template: `
-    <nav class="rows" [class.wide-only]="twoLevels()" [attr.aria-label]="label()">
+    <nav
+      class="rows"
+      [class.wide-only]="twoLevels()"
+      [attr.aria-label]="label() ?? t().shared.screenNav.label"
+    >
       @for (entry of entries(); track $index) {
         @if (isLabel(entry)) {
           <p class="label">{{ entry.label }}</p>
@@ -50,7 +55,7 @@ export interface ScreenNavLabel {
       }
     </nav>
     @if (twoLevels()) {
-      <nav class="levels" [attr.aria-label]="label()">
+      <nav class="levels" [attr.aria-label]="label() ?? t().shared.screenNav.label">
         <div class="segments">
           @for (group of groups(); track group.item.id) {
             <button
@@ -75,7 +80,7 @@ export interface ScreenNavLabel {
                 [attr.aria-current]="group.item.id === selected() ? 'page' : null"
                 (click)="picked.emit(group.item.id)"
               >
-                All
+                {{ t().shared.screenNav.all }}
                 @if (group.item.count !== undefined && group.item.count !== null) {
                   <span class="n">{{ group.item.count }}</span>
                 }
@@ -273,9 +278,10 @@ export interface ScreenNavLabel {
   `,
 })
 export class ScreenNav {
+  protected readonly t = inject(I18n).t;
   readonly entries = input.required<readonly (ScreenNavItem | ScreenNavLabel)[]>();
   readonly selected = input.required<string>();
-  readonly label = input('Lists');
+  readonly label = input<string>();
   /** Under 900px: segments for the first level and chips for the items under the open one. */
   readonly twoLevels = input(false, { transform: booleanAttribute });
   /** The id of the clicked item. */

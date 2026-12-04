@@ -9,6 +9,7 @@ import {
   output,
   TemplateRef,
 } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export interface Column {
   readonly key: string;
@@ -102,7 +103,7 @@ export class CellTemplate {
             }
           } @empty {
             <tr>
-              <td class="empty" [attr.colspan]="columns().length">{{ emptyText() }}</td>
+              <td class="empty" [attr.colspan]="columns().length">{{ empty() }}</td>
             </tr>
           }
         </tbody>
@@ -188,6 +189,7 @@ export class CellTemplate {
   `,
 })
 export class DataTable {
+  private readonly t = inject(I18n).t;
   readonly columns = input.required<readonly Column[]>();
   readonly rows = input.required<readonly TableRow<unknown>[]>();
   /** For screen readers: what the table holds. */
@@ -196,7 +198,8 @@ export class DataTable {
   /** Key of the current row; `null` for none. */
   readonly current = input<string | null>(null);
   readonly busy = input(false);
-  readonly emptyText = input('Nothing here.');
+  readonly emptyText = input<string>();
+  protected readonly empty = computed(() => this.emptyText() ?? this.t().shared.table.empty);
   /** Key of the row chosen by a click or Enter. */
   readonly picked = output<string>();
 

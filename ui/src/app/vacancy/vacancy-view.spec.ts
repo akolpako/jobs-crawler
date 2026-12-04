@@ -1,7 +1,7 @@
 import { CriteriaVersion } from '../api/criteria';
 import { StatusChange, VacancyStatus } from '../api/vacancy';
 import { detail } from '../review/test-data';
-import { GONE_RULE_HINT, OTHER_MARK_HINT, SYSTEM_FLAG_HINT } from '../shared/mark-words';
+import { en } from '../i18n/en';
 import {
   historyEvents,
   ratingBreakdown,
@@ -10,10 +10,14 @@ import {
   statusActions,
 } from './vacancy-view';
 
+const MARKS = en.shared.marks;
+
 const VERSION: CriteriaVersion = {
   version: 3,
   createdAt: '2026-11-15T10:00:00Z',
-  hardRules: [{ key: 'language', label: 'Language', fail: 'German B2+', unclear: 'German text', pass: null }],
+  hardRules: [
+    { key: 'language', label: 'Language', fail: 'German B2+', unclear: 'German text', pass: null },
+  ],
   plus: [
     { n: 1, text: 'Lead scope', weight: 2, label: null },
     { n: 2, text: 'Java, Spring, Kafka', weight: 3, label: null },
@@ -37,18 +41,22 @@ describe('ratingChips', () => {
         score: 25,
         minusQuotes: [],
       },
-      marks: [{ key: 'language', text: null }, { key: 'other', text: 'Start date unclear' }, { key: 'office', text: null }],
+      marks: [
+        { key: 'language', text: null },
+        { key: 'other', text: 'Start date unclear' },
+        { key: 'office', text: null },
+      ],
       flags: ['quote_not_found'],
     });
 
-    expect(ratingChips(vacancy, VERSION)).toEqual([
+    expect(ratingChips(en.shared, vacancy, VERSION)).toEqual([
       { kind: 'plus', text: 'Lead scope' },
       { kind: 'plus', text: 'Plus 7' },
       { kind: 'minus', text: 'Consulting: body leasing', n: 2 },
       { kind: 'mark', text: 'Language', hint: 'German text' },
-      { kind: 'mark', text: 'Start date unclear', hint: OTHER_MARK_HINT },
-      { kind: 'mark', text: 'Office', hint: GONE_RULE_HINT },
-      { kind: 'system', text: 'Quote not found', hint: SYSTEM_FLAG_HINT },
+      { kind: 'mark', text: 'Start date unclear', hint: MARKS.otherHint },
+      { kind: 'mark', text: 'Office', hint: MARKS.goneRuleHint },
+      { kind: 'system', text: 'Quote not found', hint: MARKS.systemHint },
     ]);
   });
 });
@@ -78,7 +86,7 @@ describe('ratingBreakdown', () => {
       },
     });
 
-    expect(ratingBreakdown(vacancy, VERSION)).toBe(
+    expect(ratingBreakdown(en.shared, vacancy, VERSION)).toBe(
       '+2 Lead scope, 0 Plus 7, −3 Consulting = −1, 25/100',
     );
   });
@@ -96,7 +104,7 @@ describe('ratingBreakdown', () => {
       },
     });
 
-    expect(ratingBreakdown(vacancy, VERSION)).toBeNull();
+    expect(ratingBreakdown(en.shared, vacancy, VERSION)).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
-const NAMES = ['Shortlisted', 'In work', 'Ready', 'Applied'] as const;
+const NAMES = ['shortlisted', 'inWork', 'ready', 'applied'] as const;
 
 /** Where the current step is for each status of an application in the pipeline; past the last, all are done. */
 const AT: Readonly<Record<string, number>> = {
@@ -25,9 +26,9 @@ const AT: Readonly<Record<string, number>> = {
               <svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>
             }
           </span>
-          {{ step.name }}
+          {{ t().shared.steps[step.name] }}
           @if (step.state === 'done') {
-            <span class="sr-only">(done)</span>
+            <span class="sr-only">{{ t().shared.steps.done }}</span>
           }
         </li>
       }
@@ -106,6 +107,7 @@ const AT: Readonly<Record<string, number>> = {
   `,
 })
 export class Steps {
+  protected readonly t = inject(I18n).t;
   /** Status of the vacancy: `shortlisted`, `preparing`, `prepared` or `applied`. */
   readonly status = input.required<string>();
 

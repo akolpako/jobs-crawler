@@ -1,4 +1,5 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * `mark`: something the text leaves unclear, a mark of the criteria or the agent's own words (`?`, blue);
@@ -29,18 +30,18 @@ export interface ChipText {
         [attr.title]="hint() ?? label"
         (click)="pressed.emit()"
       >
-        <span class="sr-only">{{ prefix[kind()] }}</span>{{ text()
+        <span class="sr-only">{{ t().shared.chip[kind()] }}</span>{{ text()
         }}<span class="sr-only">. {{ label }}</span>
       </button>
     } @else if (hint(); as tip) {
       <span class="chip tipped" [class]="kind()" tabindex="0"
-        ><span class="sr-only">{{ prefix[kind()] }}</span
+        ><span class="sr-only">{{ t().shared.chip[kind()] }}</span
         >{{ text() }}<span class="sr-only">. {{ tip }}</span
         ><span class="tip" aria-hidden="true">{{ tip }}</span></span
       >
     } @else {
       <span class="chip" [class]="kind()"
-        ><span class="sr-only">{{ prefix[kind()] }}</span
+        ><span class="sr-only">{{ t().shared.chip[kind()] }}</span
         >{{ text() }}</span
       >
     }`,
@@ -139,6 +140,7 @@ export interface ChipText {
   `,
 })
 export class Chip {
+  protected readonly t = inject(I18n).t;
   readonly text = input.required<string>();
   readonly kind = input.required<ChipKind>();
   /** With an action, the button's tooltip; without one, the text of the bubble on hover and focus. */
@@ -146,11 +148,4 @@ export class Chip {
   /** What pressing the chip does, such as `Show in the text`; a plain chip without it. */
   readonly action = input<string | null>(null);
   readonly pressed = output();
-
-  protected readonly prefix: Record<ChipKind, string> = {
-    plus: 'Plus: ',
-    minus: 'Minus: ',
-    mark: 'Unclear: ',
-    system: 'Note: ',
-  };
 }

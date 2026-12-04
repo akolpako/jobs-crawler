@@ -1,4 +1,5 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * The surface of a screen: from 1180px a region of the page parted by hairlines on top and left, under it a card
@@ -15,7 +16,11 @@ import { Component, input } from '@angular/core';
         <ng-content />
       } @else {
         <div class="listcol"><ng-content select="[list]" /></div>
-        <section class="pane" [class.stack]="stackPane()" [attr.aria-label]="paneLabel()">
+        <section
+          class="pane"
+          [class.stack]="stackPane()"
+          [attr.aria-label]="paneLabel() ?? t().shared.sheet.pane"
+        >
           <ng-content select="[pane]" />
         </section>
       }
@@ -138,11 +143,12 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class Sheet {
+  protected readonly t = inject(I18n).t;
   readonly variant = input<'split' | 'one' | 'wide'>('one');
   /** Under 1180px the pane goes under the list instead of hiding, for a list whose rows do not expand. */
   readonly stackPane = input(false);
   /** Two columns, list and pane, from 900px rather than 1180px (Review: decided by the user 19 Nov 2026). */
   readonly early = input(false);
   /** Name of the reading pane for screen readers. */
-  readonly paneLabel = input('Details');
+  readonly paneLabel = input<string>();
 }

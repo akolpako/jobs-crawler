@@ -1,5 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RuleText } from '../../api/criteria';
+import type { Catalog } from '../../i18n/en';
+import { I18n } from '../../i18n/i18n';
 
 /** The name of a rule in a breakdown: its label, or else its text up to the first colon, or all of it. */
 export function ruleName(rule: RuleText): string {
@@ -18,6 +20,7 @@ export function signed(n: number): string {
  * the criteria version the vacancy was rated by.
  */
 export function scoreBreakdown(
+  words: Catalog['shared']['score'],
   plus: readonly RuleText[],
   minus: readonly RuleText[],
   raw: number,
@@ -25,7 +28,7 @@ export function scoreBreakdown(
 ): string {
   const parts = [...plus, ...minus].map((rule) => `${signed(rule.weight)} ${ruleName(rule)}`);
   const sum = raw < 0 ? `−${-raw}` : `${raw}`;
-  return `${parts.length > 0 ? parts.join(', ') : 'nothing'} = ${sum}, ${score}/100`;
+  return `${parts.length > 0 ? parts.join(', ') : words.nothing} = ${sum}, ${score}/100`;
 }
 
 /**
@@ -96,6 +99,8 @@ export class Score {
   readonly breakdown = input<string | null>(null);
   readonly tile = input(false);
 
-  protected readonly label = computed(() => `Score ${this.score()} of 100, ${this.band()}`);
+  private readonly t = inject(I18n).t;
+
+  protected readonly label = computed(() => this.t().shared.score.label(this.score(), this.band()));
   protected readonly title = computed(() => this.breakdown() ?? this.label());
 }

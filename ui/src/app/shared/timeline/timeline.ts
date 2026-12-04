@@ -1,6 +1,6 @@
-import { DatePipe } from '@angular/common';
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { Pill, PillTone } from '../pill/pill';
+import { I18n } from '../../i18n/i18n';
 
 export interface TimelineEvent {
   /** ISO date or instant. */
@@ -24,7 +24,7 @@ export interface TimelineEvent {
  */
 @Component({
   selector: 'app-timeline',
-  imports: [DatePipe, Pill],
+  imports: [Pill],
   template: `
     <ol class="timeline" [class.events]="layout() === 'events'">
       @for (event of sorted(); track $index) {
@@ -32,13 +32,13 @@ export interface TimelineEvent {
           <li [class]="event.kind ?? 'note'">
             <span class="ev-head">
               <time [attr.datetime]="event.date">{{
-                event.when ?? (event.date | date: 'd MMM y')
+                event.when ?? formats().date(event.date)
               }}</time>
               {{ ' ' }}
               @if (event.kind === 'status' && event.status) {
                 <app-pill [text]="event.status" [tone]="event.tone ?? 'neutral'" />
               } @else {
-                <span class="kind">{{ event.kind ?? 'note' }}</span>
+                <span class="kind">{{ t().shared.timeline[event.kind ?? 'note'] }}</span>
               }
             </span>
             {{ ' ' }}
@@ -50,12 +50,12 @@ export interface TimelineEvent {
           <li>
             <b>{{ event.status }}</b>,
             <time class="inline" [attr.datetime]="event.date">{{
-              event.date | date: 'd MMM HH:mm'
+              formats().dayMonth(event.date) + ' ' + formats().time(event.date)
             }}</time>, {{ event.text }}
           </li>
         } @else {
           <li>
-            <time [attr.datetime]="event.date">{{ event.date | date: 'd MMM y' }}</time>
+            <time [attr.datetime]="event.date">{{ formats().date(event.date) }}</time>
             @if (event.status) {
               <b>{{ event.status }}</b>.
             }
@@ -143,6 +143,9 @@ export interface TimelineEvent {
   `,
 })
 export class Timeline {
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly formats = this.i18n.formats;
   readonly events = input.required<readonly TimelineEvent[]>();
   readonly layout = input<'stacked' | 'line' | 'events'>('stacked');
 

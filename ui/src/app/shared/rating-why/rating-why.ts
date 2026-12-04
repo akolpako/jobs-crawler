@@ -1,6 +1,7 @@
-import { Component, input, output } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { Chip, ChipText } from '../chip/chip';
 import { Score } from '../score/score';
+import { I18n } from '../../i18n/i18n';
 
 /** A plus, a minus, a mark or a flag of a rated vacancy as a chip. */
 export interface RuleChip extends ChipText {
@@ -35,7 +36,9 @@ export interface RuleChip extends ChipText {
             [kind]="chip.kind"
             [text]="chip.text"
             [hint]="chip.hint"
-            [action]="chip.n !== undefined && quoted().has(chip.n) ? 'Show in the text' : null"
+            [action]="
+              chip.n !== undefined && quoted().has(chip.n) ? t().shared.chip.showInText : null
+            "
             (pressed)="reveal.emit(chip.n!)"
           />
         }
@@ -81,6 +84,7 @@ export interface RuleChip extends ChipText {
   `,
 })
 export class RatingWhy {
+  protected readonly t = inject(I18n).t;
   /** Such as `Green band`. */
   readonly title = input.required<string>();
   /** Small text after the title; `null` for none. */

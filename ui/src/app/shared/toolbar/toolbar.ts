@@ -1,4 +1,5 @@
-import { Component, input, model } from '@angular/core';
+import { Component, inject, input, model } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export interface Segment {
   readonly id: string;
@@ -16,7 +17,11 @@ export interface Segment {
   template: `
     <div class="toolbar">
       @if (segments().length > 0) {
-        <div class="seg" role="group" [attr.aria-label]="segmentsLabel()">
+        <div
+          class="seg"
+          role="group"
+          [attr.aria-label]="segmentsLabel() ?? t().shared.toolbar.segments"
+        >
           @for (segment of segments(); track segment.id) {
             <button
               type="button"
@@ -129,8 +134,9 @@ export interface Segment {
   `,
 })
 export class Toolbar {
+  protected readonly t = inject(I18n).t;
   readonly segments = input.required<readonly Segment[]>();
-  readonly segmentsLabel = input('Show');
+  readonly segmentsLabel = input<string>();
   /** Id of the pressed segment. */
   readonly selected = model.required<string>();
   /** Placeholder and label of the search; empty for no search. */

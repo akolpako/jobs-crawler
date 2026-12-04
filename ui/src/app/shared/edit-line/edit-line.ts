@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { IconButton } from '../icon-button/icon-button';
+import { I18n } from '../../i18n/i18n';
 
 export type EditLineState = '' | 'changed' | 'new' | 'removed';
 
@@ -26,13 +27,6 @@ export interface EditLineTools {
  * would lose the click.
  */
 export const HANDOFF = 'data-edit-handoff';
-
-const WORDS: Record<EditLineState, string> = {
-  '': '',
-  changed: 'changed',
-  new: 'new',
-  removed: 'removed',
-};
 
 /**
  * One item of a list read as a line of text, edited in place. The whole line is a button: a click or Enter asks to
@@ -53,17 +47,21 @@ const WORDS: Record<EditLineState, string> = {
           #box
           class="edit"
           role="group"
-          [attr.aria-label]="'Edit ' + name()"
+          [attr.aria-label]="t().shared.editLine.edit(name())"
           (keydown.escape)="escape($event)"
           (focusout)="leave($event)"
         >
           <ng-content select="[fields]" />
           <div class="bar">
-            <button type="button" class="btn small" (click)="done()">Done</button>
-            <span class="hint"><kbd>Esc</kbd> {{ hint() }}</span>
+            <button type="button" class="btn small" (click)="done()">
+              {{ t().shared.actions.done }}
+            </button>
+            <span class="hint"><kbd>Esc</kbd> {{ hint() ?? t().shared.editLine.hint }}</span>
             <span class="grow"></span>
             @if (removable()) {
-              <button type="button" class="btn small danger" (click)="drop()">Remove</button>
+              <button type="button" class="btn small danger" (click)="drop()">
+                {{ t().shared.actions.remove }}
+              </button>
             }
           </div>
         </div>
@@ -110,10 +108,10 @@ const WORDS: Record<EditLineState, string> = {
                 #undoButton
                 type="button"
                 class="undo"
-                [attr.aria-label]="'Undo removing ' + name()"
+                [attr.aria-label]="t().shared.editLine.undoRemoving(name())"
                 (click)="restore()"
               >
-                Undo
+                {{ t().shared.actions.undo }}
               </button>
             }
           </span>
@@ -130,7 +128,8 @@ const WORDS: Record<EditLineState, string> = {
         >
           <ng-container *ngTemplateOutlet="lineContent" />
           <span class="sr-only"
-            >{{ word() ? ', ' + word() : '' }}{{ state() === 'removed' ? '' : '. Edit' }}</span
+            >{{ word() ? ', ' + word() : ''
+            }}{{ state() === 'removed' ? '' : t().shared.editLine.editSuffix }}</span
           >
         </button>
         @if (word()) {
@@ -141,10 +140,10 @@ const WORDS: Record<EditLineState, string> = {
                 #undoButton
                 type="button"
                 class="undo"
-                [attr.aria-label]="'Undo removing ' + name()"
+                [attr.aria-label]="t().shared.editLine.undoRemoving(name())"
                 (click)="restore()"
               >
-                Undo
+                {{ t().shared.actions.undo }}
               </button>
             }
           </span>
@@ -288,6 +287,7 @@ const WORDS: Record<EditLineState, string> = {
   `,
 })
 export class EditLine {
+  protected readonly t = inject(I18n).t;
   private readonly document = inject(DOCUMENT);
 
   /** What the item is called, for screen readers: "Edit Language", "Undo removing Language". */
@@ -305,8 +305,8 @@ export class EditLine {
   readonly reserveTag = input(false);
   /** The pencil and the bin of a line read as text; without them the whole line is the button that opens it. */
   readonly tools = input<EditLineTools | null>(null);
-  /** What `Esc` and leaving do, after the key. */
-  readonly hint = input('cancels this item; leaving it keeps the change in the draft');
+  /** What `Esc` and leaving do, after the key; the usual words of a draft when absent. */
+  readonly hint = input<string>();
 
   /** The user asks to open the item. */
   readonly edit = output<void>();
@@ -326,7 +326,10 @@ export class EditLine {
   /** Set when the user's action should put the focus back on this item once it renders again. */
   private returnFocus = false;
 
-  protected readonly word = computed(() => WORDS[this.state()]);
+  protected readonly word = computed(() => {
+    const state = this.state();
+    return state === '' ? '' : this.t().shared.editLine[state];
+  });
   protected readonly tagged = computed(
     () => this.reserveTag() || this.word() !== '' || this.fixedTag() !== null,
   );

@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   output,
   signal,
@@ -13,6 +14,7 @@ import { Pill } from '../pill/pill';
 import { PlaceName } from '../place/place';
 import { SiteBadge } from '../site-badge/site-badge';
 import { statusPill } from '../status-words';
+import { I18n } from '../../i18n/i18n';
 
 /** A site by its id, as its adapter declares it. */
 export type SiteMarks = Readonly<
@@ -58,10 +60,12 @@ export function textParts(side: ComparedSide): Part[] {
     <dialog #dialog class="cmp" aria-labelledby="cmp-title" (close)="closed.emit()">
       <div class="cmp-head">
         <div>
-          <h2 id="cmp-title">Compare</h2>
+          <h2 id="cmp-title">{{ t().shared.compare.title }}</h2>
           <p class="cmp-sig">{{ line() }}</p>
         </div>
-        <button type="button" class="btn" (click)="close()">Close <kbd>Esc</kbd></button>
+        <button type="button" class="btn" (click)="close()">
+          {{ t().shared.actions.close }} <kbd>Esc</kbd>
+        </button>
       </div>
       <div class="cmp-actions" aria-live="polite">
         @if (done(); as text) {
@@ -75,36 +79,43 @@ export function textParts(side: ComparedSide): Part[] {
                 [disabled]="busy()"
                 (click)="splitted.emit()"
               >
-                Split
+                {{ t().shared.compare.split }}
               </button>
-              <span class="cmp-note"
-                >Two vacancies again; the merged one goes back to the agent.</span
-              >
+              <span class="cmp-note">{{ t().shared.compare.splitNote }}</span>
             }
             @case ('merge-or-keep') {
               <button type="button" class="btn primary" [disabled]="busy()" (click)="merged.emit()">
-                Merge
+                {{ t().shared.compare.merge }}
               </button>
               <button type="button" class="btn" [disabled]="busy()" (click)="kept.emit()">
-                Not a duplicate
+                {{ t().shared.compare.keep }}
               </button>
-              <span class="cmp-note">Split undoes a merge.</span>
+              <span class="cmp-note">{{ t().shared.compare.mergeNote }}</span>
             }
             @case ('merge') {
               <button type="button" class="btn primary" [disabled]="busy()" (click)="merged.emit()">
-                Merge
+                {{ t().shared.compare.merge }}
               </button>
-              <span class="cmp-note">Split undoes a merge.</span>
+              <span class="cmp-note">{{ t().shared.compare.mergeNote }}</span>
             }
           }
         }
       </div>
       <div class="cmp-legend">
-        <span><span class="own">marked</span> only here</span>
-        <span><span class="common">grey</span> in both</span>
-        <span><span class="skipped">struck</span> not compared</span>
+        <span
+          ><span class="own">{{ t().shared.compare.marked }}</span>
+          {{ t().shared.compare.onlyHere }}</span
+        >
+        <span
+          ><span class="common">{{ t().shared.compare.grey }}</span>
+          {{ t().shared.compare.inBoth }}</span
+        >
+        <span
+          ><span class="skipped">{{ t().shared.compare.struck }}</span>
+          {{ t().shared.compare.notCompared }}</span
+        >
       </div>
-      <div class="cmp-tabs" role="tablist" aria-label="Posting">
+      <div class="cmp-tabs" role="tablist" [attr.aria-label]="t().shared.compare.posting">
         @for (side of sides(); track side.key) {
           <button
             type="button"
@@ -128,7 +139,7 @@ export function textParts(side: ComparedSide): Part[] {
               <div>
                 <b class="cmp-role">{{ side.vacancy.role }}</b>
                 <span class="cmp-where"
-                  >{{ side.vacancy.company ?? 'Hidden employer' }} ·
+                  >{{ side.vacancy.company ?? t().shared.hiddenEmployer }} ·
                   <app-place [location]="side.vacancy" /> · {{ side.site.name }},
                   {{ side.date }}</span
                 >
@@ -142,15 +153,13 @@ export function textParts(side: ComparedSide): Part[] {
                 @for (part of side.parts; track $index) {
                   <span
                     [class]="part.kind"
-                    [attr.title]="
-                      part.kind === 'skipped' ? 'Added by our adapter; not compared' : null
-                    "
+                    [attr.title]="part.kind === 'skipped' ? t().shared.compare.skipped : null"
                     >{{ part.text }}</span
                   >
                 }
               </div>
             } @else {
-              <p class="note">No text downloaded yet.</p>
+              <p class="note">{{ t().shared.compare.noText }}</p>
             }
           </div>
         }
@@ -160,6 +169,8 @@ export function textParts(side: ComparedSide): Part[] {
   styleUrl: './compare.css',
 })
 export class Compare {
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   readonly comparison = input.required<Comparison>();
   /** The sites by id, for the badges. */
   readonly sites = input<SiteMarks>({});
@@ -179,6 +190,8 @@ export class Compare {
 
   protected readonly sides = computed(() => {
     const comparison = this.comparison();
+    const words = this.t().shared;
+    const formats = this.i18n.formats();
     return [
       { key: 'a' as const, side: comparison.vacancy },
       { key: 'b' as const, side: comparison.other },
@@ -187,9 +200,13 @@ export class Compare {
       return {
         key,
         vacancy: side.vacancy,
-        site: this.sites()[source] ?? { name: source || 'Unknown site', letter: null, color: null },
-        date: day(side.vacancy.postedAt ?? side.vacancy.discoveredAt),
-        status: statusPill(side.vacancy.status),
+        site: this.sites()[source] ?? {
+          name: source || words.unknownSite,
+          letter: null,
+          color: null,
+        },
+        date: formats.dayMonth(side.vacancy.postedAt ?? side.vacancy.discoveredAt),
+        status: statusPill(words, side.vacancy.status),
         parts: textParts(side),
       };
     });
@@ -207,10 +224,4 @@ export class Compare {
     if (dialog.open && dialog.close) dialog.close();
     else this.closed.emit();
   }
-}
-
-const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
-
-function day(iso: string): string {
-  return DAY.format(new Date(iso.length === 10 ? iso + 'T12:00' : iso));
 }

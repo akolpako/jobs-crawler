@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
 import { CompanyAvatar } from '../company-avatar/company-avatar';
+import { I18n } from '../../i18n/i18n';
 
 /** A vacancy in a table cell: avatar, the role in up to two lines (whole in its tooltip), company and city. */
 @Component({
@@ -16,7 +17,7 @@ import { CompanyAvatar } from '../company-avatar/company-avatar';
         <b class="role" [title]="role()">{{ role() }}</b>
       }
       <span class="where"
-        >{{ company() ?? 'Hidden employer' }}{{ city() ? ', ' + city() : '' }}</span
+        >{{ company() ?? t().shared.hiddenEmployer }}{{ city() ? ', ' + city() : '' }}</span
       >
     </span>
   `,
@@ -55,6 +56,7 @@ import { CompanyAvatar } from '../company-avatar/company-avatar';
   `,
 })
 export class Who {
+  protected readonly t = inject(I18n).t;
   readonly role = input.required<string>();
   /** `null` for a hidden employer. */
   readonly company = input.required<string | null>();

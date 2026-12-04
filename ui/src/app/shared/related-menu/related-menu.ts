@@ -1,8 +1,18 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, ElementRef, input, output, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { VacancyLocation } from '../../api/place';
 import { PlaceName } from '../place/place';
 import { SiteBadge } from '../site-badge/site-badge';
+import { I18n } from '../../i18n/i18n';
 
 /** Where a vacancy of a group stands for the one it is shown from. */
 export type SimilarSection = 'this' | 'primary' | 'merged' | 'similar';
@@ -28,10 +38,13 @@ export interface SimilarItem {
   readonly why: string | null;
 }
 
-const SECTIONS: readonly { readonly key: SimilarSection; readonly title: string }[] = [
-  { key: 'primary', title: 'Merged into' },
-  { key: 'merged', title: 'Merged into this' },
-  { key: 'similar', title: 'Similar' },
+const SECTIONS: readonly {
+  readonly key: SimilarSection;
+  readonly title: 'mergedInto' | 'mergedIntoThis' | 'similarSection';
+}[] = [
+  { key: 'primary', title: 'mergedInto' },
+  { key: 'merged', title: 'mergedIntoThis' },
+  { key: 'similar', title: 'similarSection' },
 ];
 
 /**
@@ -53,14 +66,15 @@ const SECTIONS: readonly { readonly key: SimilarSection; readonly title: string 
         [attr.aria-expanded]="menuOpen()"
         (click)="open()"
       >
-        {{ others() }} similar <span aria-hidden="true">▾</span> <kbd>r</kbd>
+        {{ t().shared.related.similar(others()) }} <span aria-hidden="true">▾</span>
+        <kbd>{{ key }}</kbd>
       </button>
       <div
         #menu
         class="rel-menu"
         popover
         role="menu"
-        aria-label="Similar postings"
+        [attr.aria-label]="t().shared.related.label"
         tabindex="-1"
         (toggle)="onToggle($event)"
         (keydown)="onKey($event)"
@@ -90,7 +104,7 @@ const SECTIONS: readonly { readonly key: SimilarSection; readonly title: string 
         }
         <div class="rel-foot" role="none">
           <button type="button" role="menuitem" class="btn" tabindex="-1" (click)="compare()">
-            Compare…
+            {{ t().shared.related.compare }}
           </button>
         </div>
       </div>
@@ -117,7 +131,7 @@ const SECTIONS: readonly { readonly key: SimilarSection; readonly title: string 
       </span>
       <span class="rel-st">
         @if (self) {
-          <span class="this">this</span>
+          <span class="this">{{ t().shared.related.self }}</span>
         }
         {{ item.status }}
       </span>
@@ -259,6 +273,9 @@ const SECTIONS: readonly { readonly key: SimilarSection; readonly title: string 
   `,
 })
 export class RelatedMenu {
+  protected readonly t = inject(I18n).t;
+  /** The key that opens the menu on a page; the same in every language. */
+  protected readonly key = 'r';
   /** The whole group, the vacancy itself (`section: 'this'`) included. */
   readonly items = input.required<readonly SimilarItem[]>();
   /** The id of a vacancy to open. */
@@ -279,7 +296,8 @@ export class RelatedMenu {
   );
   protected readonly sections = computed(() =>
     SECTIONS.map((section) => ({
-      ...section,
+      key: section.key,
+      title: this.t().shared.related[section.title],
       items: this.items().filter((item) => item.section === section.key),
     })).filter((section) => section.items.length > 0),
   );

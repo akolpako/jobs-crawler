@@ -1,5 +1,7 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RejectReason } from '../../api/review';
+import { reasonLabel } from '../mark-words';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * The reasons to turn a vacancy down, from the criteria in the order the server gives (most used first, `Other`
@@ -10,7 +12,9 @@ import { RejectReason } from '../../api/review';
   selector: 'app-reason-picker',
   template: `
     <div class="reasons" role="group" aria-labelledby="reasons-title">
-      <p id="reasons-title">Why not? <span>Press a number or Esc</span></p>
+      <p id="reasons-title">
+        {{ t().shared.reasonPicker.title }} <span>{{ t().shared.reasonPicker.hint }}</span>
+      </p>
       <ul>
         @for (reason of numbered(); track reason.key) {
           <li>
@@ -18,13 +22,13 @@ import { RejectReason } from '../../api/review';
               @if (reason.number) {
                 <kbd>{{ reason.number }}</kbd>
               }
-              {{ reason.label }}
+              {{ label(reason) }}
             </button>
           </li>
         }
         <li>
           <button type="button" class="btn" (click)="cancelled.emit()">
-            <kbd>Esc</kbd> Cancel
+            <kbd>Esc</kbd> {{ t().shared.actions.cancel }}
           </button>
         </li>
       </ul>
@@ -59,6 +63,7 @@ import { RejectReason } from '../../api/review';
   `,
 })
 export class ReasonPicker {
+  protected readonly t = inject(I18n).t;
   readonly reasons = input.required<readonly RejectReason[]>();
   /** The key of the chosen reason. */
   readonly chosen = output<string>();
@@ -68,6 +73,10 @@ export class ReasonPicker {
   protected readonly numbered = computed(() =>
     this.reasons().map((reason, i) => ({ ...reason, number: i < 9 ? i + 1 : null })),
   );
+
+  protected label(reason: RejectReason): string {
+    return reasonLabel(this.t().shared.marks, reason);
+  }
 
   protected onKey(event: KeyboardEvent): void {
     if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;

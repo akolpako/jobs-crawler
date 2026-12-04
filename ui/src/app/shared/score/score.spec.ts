@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ruleName, Score, scoreBreakdown, signed } from './score';
+import { en } from '../../i18n/en';
 
 describe('Score', () => {
   function render(
@@ -42,6 +43,7 @@ describe('Score', () => {
 describe('scoreBreakdown', () => {
   it('lists every plus and minus with its weight and the name of its rule', () => {
     const text = scoreBreakdown(
+      en.shared.score,
       [
         { n: 1, text: 'Role scope: Lead or Staff', weight: 2, label: null },
         { n: 2, text: 'Stack: Java, Spring, Kafka', weight: 3, label: null },
@@ -55,7 +57,7 @@ describe('scoreBreakdown', () => {
   });
 
   it('says nothing applied without pluses and minuses', () => {
-    expect(scoreBreakdown([], [], 0, 53)).toBe('nothing = 0, 53/100');
+    expect(scoreBreakdown(en.shared.score, [], [], 0, 53)).toBe('nothing = 0, 53/100');
   });
 
   it('signs weights', () => {

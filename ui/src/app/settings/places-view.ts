@@ -1,13 +1,14 @@
 import { HeldBy, Place, PlaceEntry, PlaceKind, Spelling, SpellingCount, Towns } from '../api/place';
-import {
-  cityOfRegion,
-  fold,
-  listed,
-  optionsOf,
-  PlaceOption,
-} from '../shared/place-dialog/place-options';
+import { cityOfRegion, fold, optionsOf, PlaceOption } from '../shared/place-dialog/place-options';
 import { Question } from '../shared/confirm/question';
 import { StatusKind } from '../shared/status-icon/status-icon';
+
+/** "a", "a and b", "a, b and c". */
+function listed(words: readonly string[]): string {
+  return words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 /** What each kind of place can stand in. */

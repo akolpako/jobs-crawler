@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ReviewRow } from '../../api/review';
 import { company, detail, row } from '../test-data';
-import { OTHER_MARK_HINT, SYSTEM_FLAG_HINT } from '../../shared/mark-words';
+import { en } from '../../i18n/en';
 import { reviewsText, VacancyPreview } from './vacancy-preview';
 
 const REASONS = [
@@ -75,7 +75,9 @@ describe('VacancyPreview', () => {
       {},
       row({
         minus: [{ n: 6, text: 'Company red flag', weight: -2, label: null }],
-        flags: [{ key: 'applied_before', label: 'Applied here before', system: true, unclear: null }],
+        flags: [
+          { key: 'applied_before', label: 'Applied here before', system: true, unclear: null },
+        ],
         redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
       }),
     );
@@ -109,9 +111,11 @@ describe('VacancyPreview', () => {
       ]),
     ).toEqual([
       ['Office', 'The office mode is not stated'],
-      ['Start date unclear', OTHER_MARK_HINT],
+      ['Start date unclear', en.shared.marks.otherHint],
     ]);
-    expect(element.querySelector('app-chip .system .tip')?.textContent).toBe(SYSTEM_FLAG_HINT);
+    expect(element.querySelector('app-chip .system .tip')?.textContent).toBe(
+      en.shared.marks.systemHint,
+    );
   });
 
   it('marks the quotes of the minuses in the text, and a minus chip shows its quote', () => {

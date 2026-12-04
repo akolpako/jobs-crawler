@@ -27,6 +27,7 @@ import { Timeline, TimelineEvent } from '../shared/timeline/timeline';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { DuplicateList, DuplicateRow } from './duplicate-list/duplicate-list';
 import { PostingBox, PostingView } from './posting-box/posting-box';
+import { I18n } from '../i18n/i18n';
 
 type SegmentId =
   'all' | 'merged' | 'doubtful' | 'parallel' | 'reposted' | 'not_duplicate' | 'split';
@@ -102,6 +103,7 @@ function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacanc
 })
 export class DuplicatesPage {
   private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
   private readonly compareRoute = injectCompareRoute();
@@ -249,7 +251,7 @@ export class DuplicatesPage {
   }
 
   private posting(vacancy: DuplicateVacancy, label: string): PostingView {
-    const status = statusPill(vacancy.status);
+    const status = statusPill(this.i18n.t().shared, vacancy.status);
     return {
       id: vacancy.id,
       site: siteOf(this.sites(), vacancy.sources[0]?.source),

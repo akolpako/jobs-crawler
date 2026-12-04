@@ -11,7 +11,8 @@ import {
 import { form, FormField, submit } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
-import { isSkipped, Run, RUN_MARK_HINTS } from '../api/run';
+import { isSkipped, Run } from '../api/run';
+import { I18n } from '../i18n/i18n';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -78,6 +79,7 @@ const TRIGGER_BY: Readonly<Record<string, string>> = {
 })
 export class RunsPage {
   private readonly api = inject(JobsApi);
+  private readonly t = inject(I18n).t;
   private readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
 
@@ -142,7 +144,7 @@ export class RunsPage {
         key: data.id,
         data,
       })),
-      marks: launchMarks(launch),
+      marks: launchMarks(this.t().shared.runMarks, launch),
       errors: launchErrors(launch, names),
     };
   });
@@ -184,7 +186,7 @@ export class RunsPage {
       try {
         const started = await this.api.startCollection(ask);
         const runs = await Promise.all(started.runIds.map((id) => this.api.run(id)));
-        this.collectMessage.set(collectMessage(runs));
+        this.collectMessage.set(collectMessage(runs, this.t().shared.runMarks.hints.budget));
       } catch (error) {
         const text =
           error instanceof HttpErrorResponse && error.status === 409 && error.error?.runIds
@@ -207,10 +209,10 @@ interface CollectMessage {
 }
 
 /** Says how many of the new runs started and why the others were skipped. */
-function collectMessage(runs: readonly Run[]): CollectMessage {
+function collectMessage(runs: readonly Run[], budgetHint: string): CollectMessage {
   const skipped = runs.filter(isSkipped).map((run) => ({
     source: run.source ?? '—',
-    reason: run.errors[0] ?? skipReason(run),
+    reason: run.errors[0] ?? skipReason(run, budgetHint),
   }));
   const started = runs.length - skipped.length;
   const startedText = started === 1 ? '1 run' : `${started} runs`;
@@ -221,6 +223,6 @@ function collectMessage(runs: readonly Run[]): CollectMessage {
   return { kind: started > 0 ? 'ok' : 'warn', text, skipped };
 }
 
-function skipReason(run: Run): string {
-  return run.marks.includes('budget') ? RUN_MARK_HINTS['budget'] : 'There was nothing to request.';
+function skipReason(run: Run, budgetHint: string): string {
+  return run.marks.includes('budget') ? budgetHint : 'There was nothing to request.';
 }

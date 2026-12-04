@@ -1,4 +1,5 @@
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export interface FileRef {
   /** What the file is, such as `CV` or `Letter`. */
@@ -25,7 +26,8 @@ export const COPIED_MS = 1200;
             type="button"
             class="mono path"
             [class.copied]="copied() === file.path"
-            title="Copy the path"
+            [attr.data-copied]="t().shared.files.copied"
+            [title]="t().shared.files.copy"
             (click)="copy(file.path)"
           >
             {{ file.path }}
@@ -33,7 +35,7 @@ export const COPIED_MS = 1200;
         </li>
       }
     </ul>
-    <span class="sr-only" aria-live="polite">{{ copied() ? 'Copied' : '' }}</span>
+    <span class="sr-only" aria-live="polite">{{ copied() ? t().shared.files.copied : '' }}</span>
   `,
   styles: `
     .files {
@@ -67,7 +69,7 @@ export const COPIED_MS = 1200;
       border-color: var(--accent-line);
     }
     .copied::after {
-      content: 'Copied';
+      content: attr(data-copied);
       position: absolute;
       right: 4px;
       top: 50%;
@@ -81,6 +83,7 @@ export const COPIED_MS = 1200;
   `,
 })
 export class Files {
+  protected readonly t = inject(I18n).t;
   readonly files = input.required<readonly FileRef[]>();
   /** The path just copied. */
   readonly pathCopied = output<string>();

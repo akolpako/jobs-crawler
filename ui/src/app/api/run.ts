@@ -1,3 +1,5 @@
+import type { Catalog } from '../i18n/en';
+import { keyLabel } from '../shared/key-label';
 import { Narrows, Schemas } from './schemas';
 
 export type RunCounters = Schemas['RunCountersBody'];
@@ -11,33 +13,30 @@ export type Launch = Schemas['LaunchResponse'];
 type RunsPage = Schemas['PageResponseObject'];
 
 /** A page of `GET /api/runs` with `stage=collect`: the starts of the collector. */
-export type LaunchPage = Narrows<Omit<RunsPage, 'items'> & { readonly items: readonly Launch[] }, RunsPage>;
+export type LaunchPage = Narrows<
+  Omit<RunsPage, 'items'> & { readonly items: readonly Launch[] },
+  RunsPage
+>;
 
 /** A page of `GET /api/runs` with `stage=filter` or `rating`: the records of the stage. */
-export type RunPage = Narrows<Omit<RunsPage, 'items'> & { readonly items: readonly Run[] }, RunsPage>;
+export type RunPage = Narrows<
+  Omit<RunsPage, 'items'> & { readonly items: readonly Run[] },
+  RunsPage
+>;
 
 /** A run that sent no request: held off by the interval, out of budget, without adapter or never started. */
 export function isSkipped(run: Run): boolean {
   return run.marks.includes('skipped');
 }
 
-/** The marks of a run in words; the key itself stays in the tooltip. */
-export const RUN_MARK_WORDS: Readonly<Record<string, string>> = {
-  limit: 'Text budget ran out',
-  page_cap: 'Page budget reached',
-  blocked: 'Blocked by the site',
-  skipped: 'Sent no request',
-  budget: 'Daily budget spent',
-  empty: 'Found nothing',
-} satisfies Record<Schemas['RunMark'], string>;
+export type RunMark = Schemas['RunMark'];
 
-/** What the marks of a run mean, for a hint in the journal. */
-export const RUN_MARK_HINTS: Readonly<Record<string, string>> = {
-  limit: 'The text budget of the run ran out; the next run fetches the rest.',
-  page_cap: 'A query reached its page budget before the last page.',
-  blocked: 'The source refused the requests.',
-  skipped: 'The run sent no request and does not hold off the next one.',
-  budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
-  empty:
-    'The searches found nothing where the last ones found vacancies; the site may have changed.',
-} satisfies Record<Schemas['RunMark'], string>;
+/** The mark of a run in words of the catalog; the key in words for a mark the catalog does not know. */
+export function runMarkWord(words: Catalog['shared']['runMarks'], mark: string): string {
+  return (words.words as Readonly<Record<string, string>>)[mark] ?? keyLabel(mark);
+}
+
+/** What the mark of a run means, for a hint in the journal; empty for a mark the catalog does not know. */
+export function runMarkHint(words: Catalog['shared']['runMarks'], mark: string): string {
+  return (words.hints as Readonly<Record<string, string>>)[mark] ?? '';
+}

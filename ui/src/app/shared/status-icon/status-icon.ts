@@ -1,14 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export type StatusKind = 'ok' | 'fail' | 'warn' | 'run' | 'idle';
-
-const WORDS: Record<StatusKind, string> = {
-  ok: 'Succeeded',
-  fail: 'Failed',
-  warn: 'Finished with a problem',
-  run: 'Running',
-  idle: 'Did not run',
-};
 
 /** A ring with its own glyph per state, so the state is never colour alone; the word is in `title` and for readers. */
 @Component({
@@ -78,9 +71,10 @@ const WORDS: Record<StatusKind, string> = {
   `,
 })
 export class StatusIcon {
+  private readonly t = inject(I18n).t;
   readonly kind = input.required<StatusKind>();
   /** Replaces the default word of the state. */
   readonly label = input<string>();
 
-  protected readonly text = computed(() => this.label() ?? WORDS[this.kind()]);
+  protected readonly text = computed(() => this.label() ?? this.t().shared.statusIcon[this.kind()]);
 }

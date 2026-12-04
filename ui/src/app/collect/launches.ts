@@ -1,5 +1,5 @@
-import { isSkipped, Launch, Run, RUN_MARK_HINTS, RUN_MARK_WORDS } from '../api/run';
-import { keyLabel } from '../shared/key-label';
+import { isSkipped, Launch, Run, runMarkHint, runMarkWord } from '../api/run';
+import type { Catalog } from '../i18n/en';
 import { KvPair } from '../shared/kv/kv';
 import { RunDay, RunRow } from '../shared/run-list/run-list';
 import { StatusKind } from '../shared/status-icon/status-icon';
@@ -147,17 +147,20 @@ export function runResult(run: Run): string {
 }
 
 /** Marks of runs in words with what they mean; the key of each in its tooltip. */
-export function markPairs(marks: readonly string[]): KvPair[] {
+export function markPairs(
+  words: Catalog['shared']['runMarks'],
+  marks: readonly string[],
+): KvPair[] {
   return marks.map((mark) => ({
-    label: RUN_MARK_WORDS[mark] ?? keyLabel(mark),
-    value: RUN_MARK_HINTS[mark] ?? '',
+    label: runMarkWord(words, mark),
+    value: runMarkHint(words, mark),
     hint: mark,
   }));
 }
 
 /** The marks of all runs of a start with what they mean. */
-export function launchMarks(launch: Launch): KvPair[] {
-  return markPairs([...new Set(launch.runs.flatMap((run) => run.marks))]);
+export function launchMarks(words: Catalog['shared']['runMarks'], launch: Launch): KvPair[] {
+  return markPairs(words, [...new Set(launch.runs.flatMap((run) => run.marks))]);
 }
 
 /** Errors of all runs, each with the source it came from. */

@@ -1,4 +1,5 @@
-import { Component, input } from '@angular/core';
+import { Component, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 export interface KeyHint {
   /** Keys that do the same, such as `j` and `k`. */
@@ -14,7 +15,7 @@ export interface KeyHint {
   selector: 'app-key-hints',
   host: { '[class.from-wide]': 'from() === 1180' },
   template: `
-    <p class="keys" aria-label="Keys">
+    <p class="keys" [attr.aria-label]="t().shared.keyHints">
       @for (hint of hints(); track hint.label) {
         <span>
           @for (key of hint.keys; track key) {
@@ -62,6 +63,7 @@ export interface KeyHint {
   `,
 })
 export class KeyHints {
+  protected readonly t = inject(I18n).t;
   readonly hints = input.required<readonly KeyHint[]>();
   /** The narrowest screen, in pixels, that shows the strip. */
   readonly from = input<900 | 1180>(900);

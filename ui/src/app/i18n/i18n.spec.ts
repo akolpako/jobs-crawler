@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { I18n } from './i18n';
+import { Formats, I18n } from './i18n';
 
 describe('I18n', () => {
   let i18n: I18n;
@@ -58,5 +58,28 @@ describe('I18n', () => {
 
   it('formats a moment as the app always did in English', () => {
     expect(i18n.formats().dateTime(new Date(2026, 10, 16, 6, 0))).toBe('16 Nov 2026, 06:00');
+  });
+
+  it('formats days the way the app always did in English', () => {
+    const at = new Date(2026, 10, 16, 6, 0);
+
+    expect(i18n.formats().dayMonth(at)).toBe('16 Nov');
+    expect(i18n.formats().dayTime(at)).toBe('16 Nov, 06:00');
+    expect(i18n.formats().longDay(at)).toBe('Monday 16 November');
+  });
+
+  it('formats days in Russian', async () => {
+    await i18n.use('ru');
+
+    expect(i18n.formats().longDay(new Date(2026, 10, 16, 6, 0))).toBe('понедельник, 16 ноября');
+  });
+
+  it('joins a list with a last "and" in the language of the interface', async () => {
+    const list = (formats: Formats) =>
+      [['a'], ['a', 'b'], ['a', 'b', 'c']].map((names) => formats.list(names));
+
+    expect(list(i18n.formats())).toEqual(['a', 'a and b', 'a, b and c']);
+    await i18n.use('ru');
+    expect(list(i18n.formats())).toEqual(['a', 'a и b', 'a, b и c']);
   });
 });

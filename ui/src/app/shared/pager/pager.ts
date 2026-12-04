@@ -1,12 +1,16 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, inject, input, model } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /** The foot of a table: which rows of how many, previous and next for a zero-based page. */
 @Component({
   selector: 'app-pager',
   template: `
     @if (total() > 0) {
-      <nav class="dt-foot" [attr.aria-label]="label()">
-        <span>{{ first() }}–{{ last() }} of {{ total() }}{{ order() ? ', ' + order() : '' }}</span>
+      <nav class="dt-foot" [attr.aria-label]="label() ?? t().shared.pager.label">
+        <span
+          >{{ t().shared.pager.range(first(), last(), total())
+          }}{{ order() ? ', ' + order() : '' }}</span
+        >
         <span class="buttons">
           <button
             type="button"
@@ -14,7 +18,7 @@ import { Component, computed, input, model } from '@angular/core';
             [disabled]="page() === 0"
             (click)="page.set(page() - 1)"
           >
-            Previous
+            {{ t().shared.actions.previous }}
           </button>
           <button
             type="button"
@@ -22,7 +26,7 @@ import { Component, computed, input, model } from '@angular/core';
             [disabled]="last() >= total()"
             (click)="page.set(page() + 1)"
           >
-            Next
+            {{ t().shared.actions.next }}
           </button>
         </span>
       </nav>
@@ -46,10 +50,12 @@ import { Component, computed, input, model } from '@angular/core';
   `,
 })
 export class Pager {
+  protected readonly t = inject(I18n).t;
   readonly page = model.required<number>();
   readonly size = input.required<number>();
   readonly total = input.required<number>();
-  readonly label = input('Pages');
+  /** The name of the navigation; `Pages` in the language of the interface when absent. */
+  readonly label = input<string>();
   /** Such as `newest first`; none when empty. */
   readonly order = input('');
 

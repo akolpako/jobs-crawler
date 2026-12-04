@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { ReviewRow } from '../../api/review';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { Pill, PillTone } from '../../shared/pill/pill';
@@ -6,6 +6,7 @@ import { Score, scoreBreakdown } from '../../shared/score/score';
 import { duplicatePill, shortDay } from '../review-view';
 import { PlaceName } from '../../shared/place/place';
 import { RowCounts } from '../row-counts/row-counts';
+import { I18n } from '../../i18n/i18n';
 
 /** What the user decided on a row in this visit; the row stays, dimmed, until the list is left. */
 export interface Outcome {
@@ -219,6 +220,7 @@ export interface Outcome {
   `,
 })
 export class VacancyRow {
+  private readonly i18n = inject(I18n);
   readonly row = input.required<ReviewRow>();
   readonly current = input(false);
   /** The company's logo, shown in a row without a score; `null` for the initials. */
@@ -267,7 +269,7 @@ export class VacancyRow {
     const row = this.row();
     return row.raw === null || row.score === null
       ? null
-      : scoreBreakdown(row.plus, row.minus, row.raw, row.score);
+      : scoreBreakdown(this.i18n.t().shared.score, row.plus, row.minus, row.raw, row.score);
   });
 
   /**

@@ -1,5 +1,6 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { lineBlocks } from '../text-lines';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * The brief of the company the agent wrote, as paragraphs and lists the way a vacancy text is split; empty until one
@@ -32,9 +33,7 @@ import { lineBlocks } from '../text-lines';
           </dl>
         }
       } @else {
-        <p class="none">
-          No brief yet. The agent writes one when it rates a vacancy that can reach a better group.
-        </p>
+        <p class="none">{{ t().shared.companyCard.none }}</p>
       }
     </div>
   `,
@@ -80,6 +79,7 @@ import { lineBlocks } from '../text-lines';
   `,
 })
 export class CompanyCard {
+  protected readonly t = inject(I18n).t;
   /** `null` until the agent wrote a brief; lines that start with `- ` are a list. */
   readonly brief = input.required<string | null>();
   /** Headcount; `null` when unknown. */
@@ -92,9 +92,9 @@ export class CompanyCard {
   protected readonly blocks = computed(() => lineBlocks(this.brief() ?? '', (line) => line));
   protected readonly details = computed(() =>
     [
-      { label: 'Size', value: this.size() },
-      { label: 'Reviews', value: this.reviews() },
-      { label: 'Interviews', value: this.interviewStyle() },
+      { label: this.t().shared.companyCard.size, value: this.size() },
+      { label: this.t().shared.companyCard.reviews, value: this.reviews() },
+      { label: this.t().shared.companyCard.interviews, value: this.interviewStyle() },
     ].filter((detail): detail is { label: string; value: string } => detail.value !== null),
   );
 }

@@ -1,10 +1,9 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { VacancyLocation } from '../../api/place';
+import { I18n } from '../../i18n/i18n';
 
 /** Where a place is shown: a line of a list, or the fact of a vacancy. */
 export type PlaceMode = 'row' | 'fact';
-
-const UNRECOGNISED = 'Place not recognised yet: shown as the site wrote it';
 
 /**
  * Where a vacancy is: the name of the lowest place its city stands for and nothing above it (`Cham`), several places
@@ -25,7 +24,7 @@ const UNRECOGNISED = 'Place not recognised yet: shown as the site wrote it';
           @if (link(); as address) {
             <a
               [href]="address(place.id)"
-              [title]="place.name + ' in Settings → Places'"
+              [title]="t().shared.place.inPlaces(place.name)"
               (click)="follow($event, place.id)"
               >{{ place.name }}</a
             >
@@ -40,11 +39,11 @@ const UNRECOGNISED = 'Place not recognised yet: shown as the site wrote it';
         <span [title]="names()">{{ short() }}</span>
       }
     } @else if (where.remoteSpelling) {
-      <span>Remote</span>
+      <span>{{ t().shared.place.remote }}</span>
     } @else if (where.city) {
-      <span class="unrec" [title]="unrecognised">{{ where.city }}</span>
+      <span class="unrec" [title]="t().shared.place.unrecognizedHint">{{ where.city }}</span>
       @if (mode() === 'fact') {
-        <span class="tag">unrecognized</span>
+        <span class="tag">{{ t().shared.place.unrecognized }}</span>
       }
     }
   `,
@@ -83,6 +82,7 @@ const UNRECOGNISED = 'Place not recognised yet: shown as the site wrote it';
   `,
 })
 export class PlaceName {
+  protected readonly t = inject(I18n).t;
   readonly location = input.required<VacancyLocation>();
   readonly mode = input<PlaceMode>('row');
   /** Text before the place, such as `, ` after the company; nothing without a place to show. */
@@ -93,7 +93,6 @@ export class PlaceName {
   /** A place of a fact was clicked to be opened; a click with a modifier key is left to the browser. */
   readonly opened = output<string>();
 
-  protected readonly unrecognised = UNRECOGNISED;
   protected readonly names = computed(() =>
     this.location()
       .places.map((place) => place.name)

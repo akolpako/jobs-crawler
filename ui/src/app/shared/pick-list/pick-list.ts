@@ -4,6 +4,7 @@ import { CompanyAvatar } from '../company-avatar/company-avatar';
 import { Pill, PillTone } from '../pill/pill';
 import { PlaceName } from '../place/place';
 import { Score } from '../score/score';
+import { I18n } from '../../i18n/i18n';
 
 /** One vacancy in a pick list. */
 export interface PickItem {
@@ -59,7 +60,7 @@ export interface PickItem {
             <span class="title">
               <b class="role" [title]="item.role">{{ item.role }}</b>
               <span class="where"
-                >{{ item.company ?? 'Hidden employer'
+                >{{ item.company ?? t().shared.hiddenEmployer
                 }}<app-place [location]="item.location" lead=", "
               /></span>
             </span>
@@ -187,6 +188,7 @@ export interface PickItem {
   `,
 })
 export class PickList {
+  protected readonly t = inject(I18n).t;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly items = input.required<readonly PickItem[]>();

@@ -4,6 +4,7 @@ import { PipelineStore } from './pipeline-store';
 import { attention, PIPELINE } from './test-data';
 import { flushProblem } from '../api/problem-testing';
 import { source } from '../collect/test-data';
+import { I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
 
 describe('PipelineStore', () => {
@@ -92,5 +93,22 @@ describe('PipelineStore', () => {
     await done;
 
     expect(store.startError()).toBe('A collection is already running.');
+  });
+
+  it('says why the start failed in the language chosen after it', async () => {
+    const done = store.start();
+    await askedToCollect();
+    confirmation.answer(true);
+    flushProblem(
+      await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/runs' })),
+      409,
+      'A collection is already running: runs r1',
+      { runIds: ['r1'] },
+    );
+    await done;
+
+    await TestBed.inject(I18n).use('ru');
+
+    expect(store.startError()).toBe('Сбор уже идёт.');
   });
 });

@@ -1,12 +1,13 @@
 import { FoundPlace, PlaceEntry, PlaceKind } from '../../api/place';
+import type { Catalog } from '../../i18n/en';
 
 /** A known place to choose in the place dialog. */
 export interface PlaceOption {
   readonly id: string;
   readonly name: string;
-  /** `city and region` for a city with the region of its name, one line. */
-  readonly kind: PlaceKind | 'city and region';
-  /** The region of a `city and region` line, which a new city stands in; `null` otherwise. */
+  /** `city_and_region` for a city with the region of its name, one line. */
+  readonly kind: PlaceKind | 'city_and_region';
+  /** The region of a `city_and_region` line, which a new city stands in; `null` otherwise. */
   readonly regionId: string | null;
   /** The place it stands in; empty for a country. */
   readonly where: string;
@@ -20,7 +21,7 @@ export function fold(text: string): string {
 }
 
 /**
- * The places to choose from, by name. A region named like a city in it is that city: one option `city and region`.
+ * The places to choose from, by name. A region named like a city in it is that city: one option `city_and_region`.
  */
 export function placeOptions(entries: readonly PlaceEntry[]): PlaceOption[] {
   return optionsOf(
@@ -50,7 +51,7 @@ export function optionsOf(shown: readonly PlaceEntry[], all: readonly PlaceEntry
       return {
         id: place.id,
         name: place.name,
-        kind: region ? ('city and region' as const) : place.kind,
+        kind: region ? ('city_and_region' as const) : place.kind,
         regionId: region?.id ?? null,
         where,
         hint: (names.get(fold(place.name)) ?? 0) > 1 && where ? where : null,
@@ -73,28 +74,27 @@ export function cityOfRegion(
   );
 }
 
-/** "a", "a and b", "a, b and c". */
-export function listed(words: readonly string[]): string {
-  return words.length < 2
-    ? words.join('')
-    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+/** The words of the place dialog and how a list of names is joined, in the language of the interface. */
+export interface PlaceWords {
+  readonly words: Catalog['shared']['placeDialog'];
+  /** "a", "a and b", "a, b and c". */
+  readonly list: (names: readonly string[]) => string;
 }
 
 /**
  * What a place the server knows is and where it stands: `city · Aargau · CH`, `region · Netherlands`, `country`.
- * `as` is how it is offered where a new place looks for where it stands: a region with a city of its name is a
- * region for a city and a city for a district.
  */
-export function foundHint(found: FoundPlace): string {
+export function foundHint({ words }: PlaceWords, found: FoundPlace): string {
+  const kinds = words.kinds;
   switch (found.kind) {
     case 'country':
-      return 'country';
+      return kinds.country;
     case 'region':
-      return `region · ${found.countryName}`;
+      return `${kinds.region} · ${found.countryName}`;
     case 'city_and_region':
-      return `city and region · ${found.countryName}`;
+      return `${kinds.cityAndRegion} · ${found.countryName}`;
     case 'city':
-      return `city · ${found.region ? `${found.region} · ${found.country}` : found.countryName}`;
+      return `${kinds.city} · ${found.region ? `${found.region} · ${found.country}` : found.countryName}`;
   }
 }
 
@@ -105,28 +105,25 @@ function above(found: FoundPlace): string[] {
   );
 }
 
-function label(found: FoundPlace): string {
+function label({ words }: PlaceWords, found: FoundPlace): string {
   switch (found.kind) {
     case 'city':
       return found.name;
     case 'city_and_region':
-      return `${found.name}, the city and its region (${found.code})`;
+      return words.cityAndItsRegion(found.name, found.code ?? '');
     default:
       return `${found.name} (${found.code})`;
   }
 }
 
 /** "Adds Mägenwil and, above it, Aargau (CH-AG)", or with `verb` "Added …". */
-export function addsText(found: FoundPlace, verb = 'Adds'): string {
-  const up = above(found);
-  return `${verb} ${label(found)}${up.length > 0 ? ` and, above it, ${listed(up)}` : ''}`;
+export function addsText(place: PlaceWords, found: FoundPlace, verb = place.words.adds): string {
+  return place.words.addsAbove(verb, label(place, found), place.list(above(found)));
 }
 
 /** What a new country brings: the download of its towns. */
-export function townsText(found: FoundPlace): string {
-  return found.newCountry
-    ? ` The towns of ${found.countryName} are then downloaded, so its smaller ones are found too.`
-    : '';
+export function townsText({ words }: PlaceWords, found: FoundPlace): string {
+  return found.newCountry ? words.towns(found.countryName) : '';
 }
 
 /** Where a place of one's own stands: a place there is, or one the server knows that is stored with it. */
@@ -134,13 +131,19 @@ export type StandsIn =
   { readonly id: string; readonly name: string } | { readonly found: FoundPlace };
 
 /** "Adds Suurstoffi in Zug." or "Adds Suurstoffi and, above it, Rotkreuz." */
-export function ownText(name: string, at: StandsIn, verb = 'Adds'): string {
-  const named = name.trim() || 'the place';
-  if ('id' in at) return `${verb} ${named} in ${at.name}.`;
+export function ownText(
+  place: PlaceWords,
+  name: string,
+  at: StandsIn,
+  verb = place.words.adds,
+): string {
+  const words = place.words;
+  const named = name.trim() || words.thePlace;
+  if ('id' in at) return words.addsIn(verb, named, at.name);
   const { found } = at;
   const first =
     found.kind === 'city' || found.kind === 'city_and_region'
       ? found.name
       : `${found.name} (${found.code})`;
-  return `${verb} ${named} and, above it, ${listed([first, ...above(found)])}.`;
+  return `${words.addsAbove(verb, named, place.list([first, ...above(found)]))}.`;
 }

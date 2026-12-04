@@ -1,4 +1,5 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * How much of the shorter text of two postings the other one holds, with a mark at the threshold from which they merge
@@ -11,7 +12,7 @@ import { Component, computed, input } from '@angular/core';
       <div
         class="bar"
         role="meter"
-        aria-label="Text contained"
+        [attr.aria-label]="t().shared.similarity.label"
         aria-valuemin="0"
         aria-valuemax="100"
         [attr.aria-valuenow]="percent()"
@@ -21,10 +22,11 @@ import { Component, computed, input } from '@angular/core';
       </div>
       <div class="legend">
         <span
-          >Text <b>{{ percent() }}%</b> contained</span
+          >{{ t().shared.similarity.before }} <b>{{ percent() }}%</b>
+          {{ t().shared.similarity.after }}</span
         >
         <span
-          >merges from <b>{{ thresholdPercent() }}%</b></span
+          >{{ t().shared.similarity.merges }} <b>{{ thresholdPercent() }}%</b></span
         >
       </div>
     </div>
@@ -68,6 +70,7 @@ import { Component, computed, input } from '@angular/core';
   `,
 })
 export class Similarity {
+  protected readonly t = inject(I18n).t;
   /** The containment, from 0 to 1; links made before it hold the Jaccard similarity. */
   readonly similarity = input.required<number>();
   /** From 0 to 1: `settings.dedupThreshold`. */

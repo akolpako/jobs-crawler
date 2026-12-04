@@ -14,16 +14,25 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { FoundPlace, PathStep, PlaceKind, PlaceQuery, PlaceSearch, PlaceStep } from '../../api/place';
+import {
+  FoundPlace,
+  PathStep,
+  PlaceKind,
+  PlaceQuery,
+  PlaceSearch,
+  PlaceStep,
+} from '../../api/place';
 import {
   addsText,
   fold,
   foundHint,
   ownText,
+  PlaceWords,
   PlaceOption,
   StandsIn,
   townsText,
 } from './place-options';
+import { I18n } from '../../i18n/i18n';
 
 /** What is ticked in the dialog: places, or remote work instead of them. */
 export interface PlaceChoice {
@@ -66,9 +75,6 @@ interface OwnPlace {
 const ALL: readonly PlaceKind[] = [];
 const IN_CITY: readonly PlaceKind[] = ['country', 'region'];
 const IN_DISTRICT: readonly PlaceKind[] = ['city'];
-const ADD_IDLE =
-  'Type a few letters of a country, a region or a city. Any of its names finds it: Zurich or Zürich, Geneva, Genève or Genf.';
-const MORE_IDLE = 'Not here? Type its name: any country, region or city can be added.';
 
 /**
  * The place dialog, modal, with one search for every way to name a place. It lists the places there are by name,
@@ -87,10 +93,10 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
     <dialog #dialog aria-labelledby="place-dialog-title" (cancel)="cancel($event)">
       <h2 id="place-dialog-title">{{ title() }}</h2>
       @if (own(); as form) {
-        <div class="edit" role="group" aria-label="A place of your own">
+        <div class="edit" role="group" [attr.aria-label]="t().shared.placeDialog.own">
           <div class="ownplace">
             <label class="fg"
-              ><span>Name</span
+              ><span>{{ t().shared.placeDialog.name }}</span
               ><input
                 #nameField
                 class="f"
@@ -99,34 +105,34 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
                 (input)="changeOwn({ name: nameField.value })"
             /></label>
             <div class="fg">
-              <span id="place-dialog-kind">Kind</span>
+              <span id="place-dialog-kind">{{ t().shared.placeDialog.kind }}</span>
               <div class="seg" role="group" aria-labelledby="place-dialog-kind">
                 <button
                   type="button"
                   [attr.aria-pressed]="form.kind === 'city'"
                   (click)="ownKind('city')"
                 >
-                  City
+                  {{ t().shared.placeDialog.city }}
                 </button>
                 <button
                   type="button"
                   [attr.aria-pressed]="form.kind === 'district'"
                   (click)="ownKind('district')"
                 >
-                  District
+                  {{ t().shared.placeDialog.district }}
                 </button>
               </div>
             </div>
           </div>
           <div class="fg">
-            <span id="place-dialog-in">Stands in</span>
+            <span id="place-dialog-in">{{ t().shared.placeDialog.standsIn }}</span>
             @if (form.at; as at) {
               <div class="chosen-in">
                 <span
                   >{{ atName(at) }}<span class="hint">{{ atHint(at) }}</span></span
                 >
                 <button type="button" class="btn small" (click)="changeOwn({ at: null })">
-                  Change
+                  {{ t().shared.actions.change }}
                 </button>
               </div>
             } @else {
@@ -161,10 +167,10 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
               [disabled]="busy() || !form.name.trim() || !form.at"
               (click)="createOwn(form)"
             >
-              Create
+              {{ t().shared.actions.create }}
             </button>
             <button type="button" class="btn small" [disabled]="busy()" (click)="back()">
-              Back
+              {{ t().shared.actions.back }}
             </button>
           </div>
         </div>
@@ -178,8 +184,8 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
             #searchField
             type="search"
             data-first
-            placeholder="Find a place"
-            aria-label="Find a place"
+            [placeholder]="t().shared.placeDialog.find"
+            [attr.aria-label]="t().shared.placeDialog.find"
             role="combobox"
             aria-autocomplete="list"
             aria-controls="place-dialog-list"
@@ -198,7 +204,7 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
           id="place-dialog-list"
           class="dlist"
           role="listbox"
-          aria-label="Places"
+          [attr.aria-label]="t().shared.placeDialog.places"
           [attr.aria-multiselectable]="multi() && !own()"
         >
           @for (line of lines(); track line.id) {
@@ -246,7 +252,9 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
         <p class="notice-error" role="alert">{{ message }}</p>
       }
       <div class="dfoot">
-        <button type="button" class="btn" (click)="closed.emit()">Cancel</button>
+        <button type="button" class="btn" (click)="closed.emit()">
+          {{ t().shared.actions.cancel }}
+        </button>
         @if (multi() && !own()) {
           <button
             type="button"
@@ -254,7 +262,7 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
             [disabled]="busy() || nothingChosen()"
             (click)="saved.emit(chosen())"
           >
-            Save
+            {{ t().shared.actions.save }}
           </button>
         }
       </div>
@@ -264,6 +272,8 @@ const MORE_IDLE = 'Not here? Type its name: any country, region or city can be a
   styleUrl: './place-dialog.css',
 })
 export class PlaceDialog {
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   readonly title = input.required<string>();
   /** The known places to choose from, by name. */
   readonly options = input<readonly PlaceOption[]>([]);
@@ -337,16 +347,15 @@ export class PlaceDialog {
   });
   protected readonly say = computed(() => {
     const own = this.own();
-    if (own?.at) return ownText(own.name, own.at);
+    const words = this.t().shared.placeDialog;
+    if (own?.at) return ownText(this.placeWords(), own.name, own.at);
     const line = this.lines().find((it) => it.id === this.active());
     if (line?.say) return line.say;
     if (own) {
-      return own.kind === 'district'
-        ? 'A district stands in a city.'
-        : 'A city stands in a region or, where there is none, in a country.';
+      return own.kind === 'district' ? words.districtStands : words.cityStands;
     }
     if (this.text().trim() || !this.beyond()) return '';
-    return this.add() ? ADD_IDLE : MORE_IDLE;
+    return this.add() ? words.addIdle : words.moreIdle;
   });
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -369,6 +378,8 @@ export class PlaceDialog {
   }
 
   private mainLines(): Line[] {
+    const place = this.placeWords();
+    const words = place.words;
     const raw = this.text().trim();
     const answer = this.answer();
     const known = this.knownLines(fold(raw), answer);
@@ -376,25 +387,23 @@ export class PlaceDialog {
     const hit = known.some((line) => line.option && !ticked.has(line.option.id));
     const lines = [...this.remoteLine(fold(raw)), ...(!this.add() || raw ? known : [])];
     if (!this.beyond() || !raw) {
-      return raw && !hit ? [...lines, note(`No known place “${raw}”`)] : lines;
+      return raw && !hit ? [...lines, note(words.noKnown(raw))] : lines;
     }
-    const end = this.add() ? '.' : this.multi() ? ' and ticks it.' : ' and chooses it.';
+    const end = this.add() ? words.endAdd : this.multi() ? words.endTick : words.endChoose;
     (answer?.found ?? []).forEach((found, index) =>
-      lines.push(this.foundLine(found, index, `${addsText(found)}${end}${townsText(found)}`)),
-    );
-    lines.push(...moreLines(answer));
-    if (answer && answer.found.length === 0 && !hit) {
       lines.push(
-        note(
-          `No place “${raw}” found. A small town is found once its country is among your places.`,
-        ),
-      );
+        this.foundLine(found, index, `${addsText(place, found)}${end}${townsText(place, found)}`),
+      ),
+    );
+    lines.push(...moreLines(words, answer));
+    if (answer && answer.found.length === 0 && !hit) {
+      lines.push(note(words.notFound(raw)));
     }
     lines.push({
       id: 'create',
       kind: 'create',
-      name: `+ Create “${raw}” as a new place…`,
-      say: 'For a place that is not found: you name it, say whether it is a city or a district and where it stands.',
+      name: words.createLine(raw),
+      say: words.createSay,
     });
     return lines;
   }
@@ -405,7 +414,15 @@ export class PlaceDialog {
     if (!this.multi() || !this.remote() || (typed && !'remote'.includes(typed) && !chosen)) {
       return [];
     }
-    return [{ id: 'remote', kind: 'remote', name: 'Remote', ticked: chosen, say: '' }];
+    return [
+      {
+        id: 'remote',
+        kind: 'remote',
+        name: this.t().shared.place.remote,
+        ticked: chosen,
+        say: '',
+      },
+    ];
   }
 
   /** The places there are that the text names, by their name or another the server knows; ticked ones first. */
@@ -428,13 +445,13 @@ export class PlaceDialog {
         aka: fold(option.name).includes(typed) ? null : akaOf(option),
         hint: option.hint,
         ticked: this.ticks() && ticked.has(option.id),
-        say: this.add()
-          ? `${option.name} is in your places already: choosing it opens its line.`
-          : '',
+        say: this.add() ? this.t().shared.placeDialog.known(option.name) : '',
       }));
   }
 
   private ownLines(own: OwnPlace): Line[] {
+    const place = this.placeWords();
+    const words = place.words;
     const raw = own.text.trim();
     const typed = fold(raw);
     const district = own.kind === 'district';
@@ -447,22 +464,31 @@ export class PlaceDialog {
         kind: 'known' as const,
         option,
         name: option.name,
-        hint: [district ? 'city' : option.kind === 'country' ? 'country' : 'region', option.where]
+        hint: [
+          district
+            ? words.kinds.city
+            : option.kind === 'country'
+              ? words.kinds.country
+              : words.kinds.region,
+          option.where,
+        ]
           .filter(Boolean)
           .join(' · '),
-        say: ownText(own.name, { id: option.id, name: option.name }),
+        say: ownText(place, own.name, { id: option.id, name: option.name }),
       }));
     const answer = this.answer();
     (answer?.found ?? []).forEach((found, index) =>
-      lines.push(this.foundLine(found, index, ownText(own.name, { found }))),
+      lines.push(this.foundLine(found, index, ownText(place, own.name, { found }))),
     );
-    lines.push(...moreLines(answer));
+    lines.push(...moreLines(words, answer));
     if (lines.length > 0) return lines;
     return [
       note(
         raw
-          ? `No ${district ? 'city' : 'region or country'} “${raw}” found`
-          : `Type a few letters of ${district ? 'a city' : 'a region or a country'}.`,
+          ? (district ? words.noCity : words.noRegion)(raw)
+          : district
+            ? words.typeCity
+            : words.typeRegion,
       ),
     ];
   }
@@ -474,8 +500,8 @@ export class PlaceDialog {
       found,
       name: found.name,
       aka: found.matched,
-      hint: foundHint(found),
-      cap: index === 0 ? 'Not in your places yet' : undefined,
+      hint: foundHint(this.placeWords(), found),
+      cap: index === 0 ? this.t().shared.placeDialog.notYet : undefined,
       say,
     };
   }
@@ -568,7 +594,8 @@ export class PlaceDialog {
       this.changeOwn({ at: { found }, text: '' });
       return;
     }
-    this.create.emit({ path: found.path, added: `${addsText(found, 'Added')}.` });
+    const place = this.placeWords();
+    this.create.emit({ path: found.path, added: `${addsText(place, found, place.words.added)}.` });
     this.search('');
   }
 
@@ -578,7 +605,8 @@ export class PlaceDialog {
     const name = own.name.trim();
     const last: PlaceStep = { kind: own.kind, name };
     const path: PathStep[] = 'id' in at ? [{ id: at.id }, last] : [...at.found.path, last];
-    this.create.emit({ path, added: ownText(name, at, 'Added') });
+    const place = this.placeWords();
+    this.create.emit({ path, added: ownText(place, name, at, place.words.added) });
     this.back();
   }
 
@@ -592,10 +620,15 @@ export class PlaceDialog {
   }
 
   protected atHint(at: StandsIn): string {
-    if (!('id' in at)) return foundHint(at.found);
+    if (!('id' in at)) return foundHint(this.placeWords(), at.found);
     return (
       this.options().find((option) => option.id === at.id || option.regionId === at.id)?.where ?? ''
     );
+  }
+
+  private placeWords(): PlaceWords {
+    const formats = this.i18n.formats();
+    return { words: this.t().shared.placeDialog, list: (names) => formats.list(names) };
   }
 
   protected cancel(event: Event): void {
@@ -604,14 +637,14 @@ export class PlaceDialog {
   }
 }
 
-function moreLines(answer: PlaceSearch | null): Line[] {
-  return answer && answer.more > 0 ? [note(`${answer.more} more: type another letter`)] : [];
+function moreLines(words: PlaceWords['words'], answer: PlaceSearch | null): Line[] {
+  return answer && answer.more > 0 ? [note(words.more(answer.more))] : [];
 }
 
 /** Whether a new district (or city) can stand in the place: a district in a city, a city in a region or country. */
 function standsIn(option: PlaceOption, district: boolean): boolean {
-  if (district) return option.kind === 'city' || option.kind === 'city and region';
-  return option.kind === 'country' || option.kind === 'region' || option.kind === 'city and region';
+  if (district) return option.kind === 'city' || option.kind === 'city_and_region';
+  return option.kind === 'country' || option.kind === 'region' || option.kind === 'city_and_region';
 }
 
 function note(name: string): Line {

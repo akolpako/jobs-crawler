@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Question } from './question';
+import { I18n } from '../../i18n/i18n';
 
 /**
  * A modal question before something that cannot be taken back: the question, what will happen, Cancel and the button
@@ -34,7 +35,7 @@ import { Question } from './question';
       }
       <div class="actions">
         <button #cancelButton type="button" class="btn" (click)="answered.emit(false)">
-          Cancel
+          {{ t().shared.actions.cancel }}
         </button>
         <button type="button" class="btn primary" (click)="answered.emit(true)">
           {{ question().confirm }}
@@ -76,6 +77,7 @@ import { Question } from './question';
   `,
 })
 export class Confirm {
+  protected readonly t = inject(I18n).t;
   readonly question = input.required<Question>();
   /** `true` to go ahead, `false` for Cancel or `Esc`. */
   readonly answered = output<boolean>();

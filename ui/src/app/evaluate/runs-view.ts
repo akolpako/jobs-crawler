@@ -197,7 +197,7 @@ export class EvaluationRunsView {
 
   protected readonly error = computed(() => {
     const error = this.filter.error() ?? this.rating.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   protected statusText(run: Run): string {

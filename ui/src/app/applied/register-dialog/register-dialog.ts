@@ -154,7 +154,7 @@ export class RegisterDialog {
       this.existing.set(answer.application);
       queueMicrotask(() => this.showIt()?.nativeElement.focus());
     } catch (error) {
-      this.error.set(problemMessage(error));
+      this.error.set(problemMessage(error, this.t().problem));
     } finally {
       this.busy.set(false);
     }

@@ -24,7 +24,7 @@ export function systemFlagLabel(words: MarkWords, key: string, label: string): s
   return words.system[key] ?? label;
 }
 
-/** The label the server gives the reason `other` when the user wrote no words of their own. */
+/** The label the server gives the reason `other` when the user wrote no words of their own (`RejectReason.other()`); not translated there. */
 const SERVER_OTHER_LABEL = 'Other';
 
 /**

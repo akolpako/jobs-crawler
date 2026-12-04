@@ -89,7 +89,7 @@ export class RunsPage {
 
   protected readonly loadError = computed(() => {
     const error = this.launches.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   private readonly names = computed<SourceNames>(() => {
@@ -203,7 +203,7 @@ export class RunsPage {
         const text =
           error instanceof HttpErrorResponse && error.status === 409 && error.error?.runIds
             ? this.t().collect.runs.alreadyRunning
-            : problemMessage(error);
+            : problemMessage(error, this.t().problem);
         this.collectMessage.set({ kind: 'error', text, skipped: [] });
       }
       this.page.set(0);

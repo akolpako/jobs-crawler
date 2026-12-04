@@ -238,7 +238,7 @@ export class FilteredView {
 
   protected readonly loadError = computed(() => {
     const error = this.vacancies.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   protected async returnToQueue(id: string): Promise<void> {
@@ -253,7 +253,7 @@ export class FilteredView {
       this.vacancies.reload();
       this.pipeline.reload();
     } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error) });
+      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {
       this.returning.set(false);
     }

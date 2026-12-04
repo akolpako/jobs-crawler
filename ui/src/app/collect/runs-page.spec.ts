@@ -1,3 +1,4 @@
+import { I18n } from '../i18n/i18n';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -148,6 +149,17 @@ describe('RunsPage', () => {
 
     expect(element.querySelector('.pane p')?.textContent).toBe('Started by Collect now');
     expect(element.querySelector('.pane app-kv')?.textContent).toContain('4');
+  });
+
+  it('says in the language of the interface that the server failed', async () => {
+    await TestBed.inject(I18n).use('ru');
+    TestBed.tick();
+    http.expectOne(LAUNCHES_URL).flush(null, { status: 503, statusText: 'Down' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.message[role="alert"]')?.textContent).toBe(
+      'Сбой на сервере; причина в его журнале.',
+    );
   });
 
   it('says when there are no runs yet', async () => {

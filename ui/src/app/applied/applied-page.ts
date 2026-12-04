@@ -140,7 +140,7 @@ export class AppliedPage {
   });
   protected readonly loadError = computed(() => {
     const error = this.read.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   private readonly settings = this.api.settings();

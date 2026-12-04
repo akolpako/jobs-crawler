@@ -24,6 +24,10 @@ public record RejectReason(String key, String label) {
         Texts.requireNonBlank(label, "label");
     }
 
+    /**
+     * The reason {@code other} without words of the user. The UI takes the label {@code Other} as the sign that the
+     * user wrote none and shows its own word in the language of the interface, so the label stays English.
+     */
     public static RejectReason other() {
         return new RejectReason(OTHER, "Other");
     }

@@ -215,7 +215,7 @@ export class DuplicatesPage {
 
   protected readonly loadError = computed(() => {
     const error = this.pairs.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   protected chooseSegment(id: string): void {
@@ -260,7 +260,8 @@ export class DuplicatesPage {
           this.pipeline.reload();
           this.reloadAll();
         },
-        (error: unknown) => this.message.set({ kind: 'error', text: problemMessage(error) }),
+        (error: unknown) =>
+          this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) }),
       )
       .finally(() => this.busy.set(false));
   }

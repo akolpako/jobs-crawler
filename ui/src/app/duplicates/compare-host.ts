@@ -104,7 +104,7 @@ export class CompareHost {
 
   protected readonly error = computed(() => {
     const error = this.comparison.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.i18n.t().problem) : null;
   });
 
   protected merge(): void {
@@ -132,7 +132,7 @@ export class CompareHost {
       this.pipeline.reload();
       this.changed.emit();
     } catch (error) {
-      this.done.set(this.i18n.t().duplicates.notDone(problemMessage(error)));
+      this.done.set(this.i18n.t().duplicates.notDone(problemMessage(error, this.i18n.t().problem)));
     } finally {
       this.busy.set(false);
     }

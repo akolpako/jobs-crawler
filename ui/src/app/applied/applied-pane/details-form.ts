@@ -154,10 +154,10 @@ export class DetailsForm {
 
   private refused(error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.error.set(`${problemMessage(error)} ${this.t().applied.event.kept}`);
+      this.error.set(`${problemMessage(error, this.t().problem)} ${this.t().applied.event.kept}`);
       this.stale.emit();
       return;
     }
-    this.error.set(problemMessage(error));
+    this.error.set(problemMessage(error, this.t().problem));
   }
 }

@@ -189,7 +189,8 @@ export class CellTemplate {
   `,
 })
 export class DataTable {
-  private readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  private readonly t = this.i18n.t;
   readonly columns = input.required<readonly Column[]>();
   readonly rows = input.required<readonly TableRow<unknown>[]>();
   /** For screen readers: what the table holds. */
@@ -209,7 +210,9 @@ export class DataTable {
   );
 
   protected field(data: unknown, key: string): unknown {
-    return typeof data === 'object' && data !== null ? (data as Record<string, unknown>)[key] : '';
+    const value =
+      typeof data === 'object' && data !== null ? (data as Record<string, unknown>)[key] : '';
+    return typeof value === 'number' ? this.i18n.formats().number(value) : value;
   }
 
   protected pick(key: string): void {

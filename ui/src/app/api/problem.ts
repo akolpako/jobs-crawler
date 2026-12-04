@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Catalog, en } from '../i18n/en';
+import { Catalog } from '../i18n/en';
 
 /**
  * A message for the user from a failed request. A refusal (4xx) is the `detail` of the server's RFC 9457 problem,
@@ -8,7 +8,7 @@ import { Catalog, en } from '../i18n/en';
  *
  * @param words the texts of the language of the interface
  */
-export function problemMessage(error: unknown, words: Catalog['problem'] = en.problem): string {
+export function problemMessage(error: unknown, words: Catalog['problem']): string {
   if (!(error instanceof HttpErrorResponse)) {
     return words.unknown;
   }

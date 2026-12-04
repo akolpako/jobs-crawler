@@ -251,7 +251,7 @@ export class WaitingView {
 
   protected readonly error = computed(() => {
     const error = this.vacancies.error();
-    return error ? problemMessage(error) : null;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   protected onKey(event: KeyboardEvent): void {

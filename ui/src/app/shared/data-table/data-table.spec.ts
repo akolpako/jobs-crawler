@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { I18n } from '../../i18n/i18n';
 import { CellTemplate, Column, DataTable, TableRow } from './data-table';
 
 interface Row {
@@ -105,6 +106,19 @@ describe('DataTable', () => {
 
     expect(fixture.componentInstance.selected).toEqual([]);
     expect(row?.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it('writes a number of a field in the format of the language', async () => {
+    const { fixture, element } = render();
+    fixture.componentInstance.rows.set([{ key: 'a', data: { source: 'jobs.ch', found: 1204 } }]);
+    fixture.detectChanges();
+    const found = () => element.querySelectorAll('td')[1].textContent?.trim();
+    expect(found()).toBe('1 204');
+
+    await TestBed.inject(I18n).use('ru');
+    fixture.detectChanges();
+
+    expect(found()).toBe('1\u00a0204');
   });
 
   it('says when there are no rows', () => {

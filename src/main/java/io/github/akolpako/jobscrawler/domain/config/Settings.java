@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.domain.config;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
  *                        strong pair, merged when they are on different sites; above 0, at most 1
  * @param dedupWords      the level words and the labels of reference numbers that the check for duplicates reads
  * @param schedule        when collections start on their own
+ * @param language        the main language
  * @param version         the optimistic lock version of the stored settings; {@code null} until they are
  *                        saved
  */
@@ -27,6 +29,7 @@ public record Settings(
         double dedupThreshold,
         DuplicateWords dedupWords,
         Schedule schedule,
+        MainLanguage language,
         @Nullable Long version) {
 
     /** Fills settings stored before the field existed. */
@@ -49,16 +52,19 @@ public record Settings(
         }
         Objects.requireNonNull(dedupWords, "dedupWords");
         Objects.requireNonNull(schedule, "schedule");
+        Objects.requireNonNull(language, "language");
     }
 
     /** These settings written over the stored {@code version}. */
     public Settings withVersion(@Nullable Long version) {
-        return new Settings(titleRules, companySuffixes, reevaluateDays, dedupThreshold, dedupWords, schedule, version);
+        return new Settings(
+                titleRules, companySuffixes, reevaluateDays, dedupThreshold, dedupWords, schedule, language, version);
     }
 
     /** These settings with other title rules, over the same version. */
     public Settings withTitleRules(TitleRules titleRules) {
-        return new Settings(titleRules, companySuffixes, reevaluateDays, dedupThreshold, dedupWords, schedule, version);
+        return new Settings(
+                titleRules, companySuffixes, reevaluateDays, dedupThreshold, dedupWords, schedule, language, version);
     }
 
     /** Compares company names with this installation's suffixes. */

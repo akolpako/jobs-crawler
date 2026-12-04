@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.config;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import java.util.Objects;
 
@@ -10,6 +12,7 @@ import java.util.Objects;
  * @param dedupThreshold       from above 0 to 1: the containment of texts from which postings make a strong pair
  * @param dedupLevelWords      words of a title that say its level; two titles with different ones are two vacancies
  * @param dedupReferenceLabels what a text writes before the employer's number of the vacancy
+ * @param language             the main language
  * @param version              the version to send back with a save
  */
 record SettingsBody(
@@ -20,6 +23,7 @@ record SettingsBody(
         List<String> dedupLevelWords,
         List<String> dedupReferenceLabels,
         ScheduleBody schedule,
+        @KeysOf(MainLanguage.class) String language,
         long version) {
 
     static SettingsBody from(Settings settings) {
@@ -31,6 +35,7 @@ record SettingsBody(
                 settings.dedupWords().levelWords(),
                 settings.dedupWords().referenceLabels(),
                 ScheduleBody.from(settings.schedule()),
+                settings.language().key(),
                 Objects.requireNonNull(settings.version(), "stored settings have no version"));
     }
 }

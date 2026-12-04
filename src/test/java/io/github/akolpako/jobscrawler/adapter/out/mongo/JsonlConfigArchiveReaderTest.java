@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -177,7 +178,8 @@ class JsonlConfigArchiveReaderTest {
 
         assertThat(archive.settings())
                 .returns(List.of("AG", "SA", "GmbH", "Ltd", "Inc", "(Schweiz)"), Settings::companySuffixes)
-                .returns(60, Settings::reevaluateDays);
+                .returns(60, Settings::reevaluateDays)
+                .returns(MainLanguage.EN, Settings::language);
     }
 
     @Test
@@ -189,7 +191,28 @@ class JsonlConfigArchiveReaderTest {
 
         assertThat(archive.settings())
                 .returns(List.of("AG", "SA", "GmbH", "Ltd", "Inc", "(Schweiz)"), Settings::companySuffixes)
-                .returns(60, Settings::reevaluateDays);
+                .returns(60, Settings::reevaluateDays)
+                .returns(MainLanguage.EN, Settings::language);
+    }
+
+    @Test
+    void read_settingsWithLanguage_readsIt() throws IOException {
+        writeArchive(MANIFEST, SOURCE, """
+                {"_id": "settings", "titleRules": {"pass": ["java"], "fail": [], "overrides": []}, "language": "de"}""");
+
+        assertThat(reader.read(directory).settings().language()).isEqualTo(MainLanguage.DE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fr", "EN "})
+    void read_unknownLanguage_isRejectedWithLine(String language) throws IOException {
+        writeArchive(MANIFEST, SOURCE, """
+                {"_id": "settings", "titleRules": {"pass": ["java"], "fail": [], "overrides": []}, "language": "%s"}""".formatted(language));
+
+        assertThatThrownBy(() -> reader.read(directory))
+                .isInstanceOf(InvalidArchiveException.class)
+                .hasMessageContaining(
+                        "settings.jsonl line 1: Unknown language '" + language + "', use one of: en, ru, de");
     }
 
     @Test

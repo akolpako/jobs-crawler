@@ -4,6 +4,8 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import java.util.Optional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,12 +34,14 @@ class SettingsController {
 
     /**
      * Replaces the settings stored with the {@code version} of the body and answers them with the new version; 409
-     * when someone saved in between. A list of words of the duplicates the body omits keeps its stored value: the
-     * save checks the version, so the words read here belong to the settings it replaces.
+     * when someone saved in between. A list of words of the duplicates or a language the body omits keeps its stored value: the
+     * save checks the version, so the values read here belong to the settings it replaces.
      */
     @PutMapping
     SettingsBody put(@RequestBody SettingsRequest body) {
-        DuplicateWords stored = configure.settings().map(Settings::dedupWords).orElseGet(DuplicateWords::defaults);
-        return SettingsBody.from(configure.saveSettings(body.toDomain(stored)));
+        Optional<Settings> stored = configure.settings();
+        DuplicateWords words = stored.map(Settings::dedupWords).orElseGet(DuplicateWords::defaults);
+        MainLanguage language = stored.map(Settings::language).orElse(MainLanguage.EN);
+        return SettingsBody.from(configure.saveSettings(body.toDomain(words, language)));
     }
 }

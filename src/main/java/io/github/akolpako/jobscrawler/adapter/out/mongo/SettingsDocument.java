@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
@@ -22,6 +23,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param dedupReferenceLabels {@code null} in older documents, read as
  *                        {@link DuplicateWords#DEFAULT_REFERENCE_LABELS}
  * @param schedule        {@code null} in older documents, read as {@link Schedule#DEFAULT}
+ * @param language        {@code null} in older documents, read as {@link MainLanguage#EN}
  * @param version         the optimistic lock version; {@code null} before versioning until the startup sets it
  */
 @Document(SettingsDocument.COLLECTION)
@@ -34,6 +36,7 @@ record SettingsDocument(
         @Nullable List<String> dedupLevelWords,
         @Nullable List<String> dedupReferenceLabels,
         @Nullable ScheduleDocument schedule,
+        @Nullable String language,
         @Version @Nullable Long version) {
 
     static final String COLLECTION = "settings";
@@ -51,6 +54,7 @@ record SettingsDocument(
                 settings.dedupWords().levelWords(),
                 settings.dedupWords().referenceLabels(),
                 ScheduleDocument.from(settings.schedule()),
+                settings.language().key(),
                 settings.version());
     }
 
@@ -61,6 +65,7 @@ record SettingsDocument(
         List<String> levelWords = dedupLevelWords;
         List<String> referenceLabels = dedupReferenceLabels;
         ScheduleDocument storedSchedule = schedule;
+        String storedLanguage = language;
         return new Settings(
                 titleRules.toDomain(),
                 suffixes == null ? Settings.DEFAULT_COMPANY_SUFFIXES : suffixes,
@@ -70,6 +75,7 @@ record SettingsDocument(
                         levelWords == null ? DuplicateWords.DEFAULT_LEVEL_WORDS : levelWords,
                         referenceLabels == null ? DuplicateWords.DEFAULT_REFERENCE_LABELS : referenceLabels),
                 storedSchedule == null ? Schedule.DEFAULT : storedSchedule.toDomain(),
+                storedLanguage == null ? MainLanguage.EN : MainLanguage.of(storedLanguage),
                 version);
     }
 

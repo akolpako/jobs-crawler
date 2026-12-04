@@ -1364,6 +1364,8 @@ export interface components {
             /** Format: int32 */
             readonly listedAgain: number;
         };
+        /** @enum {string} */
+        readonly MainLanguage: "en" | "ru" | "de";
         readonly MarkBody: {
             readonly key: string;
             readonly text: string | null;
@@ -1782,6 +1784,7 @@ export interface components {
             readonly dedupReferenceLabels: readonly string[];
             /** Format: double */
             readonly dedupThreshold: number;
+            readonly language: components["schemas"]["MainLanguage"];
             /** Format: int32 */
             readonly reevaluateDays: number;
             readonly schedule: components["schemas"]["ScheduleBody"];
@@ -1795,6 +1798,7 @@ export interface components {
             readonly dedupReferenceLabels?: readonly string[] | null;
             /** Format: double */
             readonly dedupThreshold?: number | null;
+            readonly language?: components["schemas"]["MainLanguage"] | null;
             /** Format: int32 */
             readonly reevaluateDays?: number | null;
             readonly schedule?: components["schemas"]["ScheduleRequest"] | null;

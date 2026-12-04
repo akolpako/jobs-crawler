@@ -32,6 +32,7 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -58,6 +59,23 @@ class ConfigurationServiceTest {
                 new SourceAdapters(List.of(new FakeVacancySource("jobsch"))),
                 new SourceUsage(runs, budget, new FakeLimitResets(), new PipelineClock(settings, clock)),
                 places);
+    }
+
+    @Test
+    void mainLanguage_noSettings_isEnglish() {
+        assertThat(service.mainLanguage()).isEqualTo(MainLanguage.EN);
+    }
+
+    @Test
+    void mainLanguage_savedByAnotherInstance_isReadAtOnce() {
+        Settings stored = settings.save(SettingsFixture.create().build());
+        configurationService()
+                .saveSettings(SettingsFixture.create()
+                        .withLanguage(MainLanguage.RU)
+                        .build()
+                        .withVersion(stored.version()));
+
+        assertThat(service.mainLanguage()).isEqualTo(MainLanguage.RU);
     }
 
     @Test

@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -15,6 +16,7 @@ public final class SettingsFixture {
     private double dedupThreshold = 0.9;
     private DuplicateWords dedupWords = DuplicateWords.defaults();
     private Schedule schedule = new Schedule(true, "0 0 7 * * *", "Europe/Zurich");
+    private MainLanguage language = MainLanguage.EN;
     private @Nullable Long version;
 
     private SettingsFixture() {}
@@ -60,12 +62,18 @@ public final class SettingsFixture {
         return this;
     }
 
+    public SettingsFixture withLanguage(MainLanguage language) {
+        this.language = language;
+        return this;
+    }
+
     public SettingsFixture withVersion(long version) {
         this.version = version;
         return this;
     }
 
     public Settings build() {
-        return new Settings(titleRules, companySuffixes, reevaluateDays, dedupThreshold, dedupWords, schedule, version);
+        return new Settings(
+                titleRules, companySuffixes, reevaluateDays, dedupThreshold, dedupWords, schedule, language, version);
     }
 }

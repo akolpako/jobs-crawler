@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -124,6 +125,19 @@ class JsonlConfigArchiveWriterTest {
         assertThat(files.get("sources.jsonl")).startsWith("""
                 {"_id": "jobsch", "enabled": true, "keywords": ["java", "spring boot"], "locations": [], \
                 "limits": {""");
+    }
+
+    @Test
+    void write_settingsInGerman_writesTheLanguage() {
+        ConfigArchive german = new ConfigArchive(
+                ARCHIVE.sources(),
+                SettingsFixture.create().withLanguage(MainLanguage.DE).build(),
+                null,
+                List.of());
+
+        Map<String, String> files = writer.write(german, 4, EXPORTED_AT);
+
+        assertThat(files.get("settings.jsonl")).contains("\"language\": \"de\"");
     }
 
     @Test

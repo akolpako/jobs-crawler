@@ -3520,6 +3520,12 @@ components:
       required:
       - companies
       - listedAgain
+    MainLanguage:
+      type: string
+      enum:
+      - en
+      - ru
+      - de
     MarkBody:
       type: object
       properties:
@@ -4691,6 +4697,8 @@ components:
         dedupThreshold:
           type: number
           format: double
+        language:
+          $ref: "#/components/schemas/MainLanguage"
         reevaluateDays:
           type: integer
           format: int32
@@ -4706,6 +4714,7 @@ components:
       - dedupLevelWords
       - dedupReferenceLabels
       - dedupThreshold
+      - language
       - reevaluateDays
       - schedule
       - titleRules
@@ -4736,6 +4745,10 @@ components:
           - number
           - "null"
           format: double
+        language:
+          oneOf:
+          - $ref: "#/components/schemas/MainLanguage"
+          - type: "null"
         reevaluateDays:
           type:
           - integer

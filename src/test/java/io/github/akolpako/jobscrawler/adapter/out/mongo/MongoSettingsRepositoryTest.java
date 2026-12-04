@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
@@ -95,5 +96,26 @@ class MongoSettingsRepositoryTest extends SettingsRepositoryContract {
         repository.save(stored);
 
         documents.assertThat(SettingsDocument.COLLECTION, "settings").hasNoFields("rejectReasons");
+    }
+
+    @Test
+    void find_storedBeforeLanguage_readsEnglish() {
+        mongo.insert(
+                new Document("_id", "settings")
+                        .append(
+                                "titleRules",
+                                new Document("pass", List.of("java"))
+                                        .append("fail", List.of())
+                                        .append("overrides", List.of())),
+                SettingsDocument.COLLECTION);
+
+        assertThat(repository.find()).get().extracting(Settings::language).isEqualTo(MainLanguage.EN);
+    }
+
+    @Test
+    void save_language_writesItsKey() {
+        repository.save(SettingsFixture.create().withLanguage(MainLanguage.DE).build());
+
+        documents.assertThat(SettingsDocument.COLLECTION, "settings").hasField("language", "de");
     }
 }

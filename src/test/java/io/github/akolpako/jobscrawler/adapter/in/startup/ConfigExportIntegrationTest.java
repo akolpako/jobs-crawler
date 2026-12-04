@@ -33,6 +33,7 @@ import org.springframework.data.mongodb.core.query.Query;
 class ConfigExportIntegrationTest {
 
     private static final Path EXAMPLE_PRESET = Path.of("presets/example");
+    private static final String LANGUAGE_EN = "\"language\": \"en\"";
     private static final List<String> CONFIG_COLLECTIONS = List.of("sources", "settings", "criteria", "companies");
 
     @Autowired
@@ -70,6 +71,15 @@ class ConfigExportIntegrationTest {
         unpack(exportConfig.exportConfig().files());
 
         assertThat(reader.read(exported)).isEqualTo(reader.read(EXAMPLE_PRESET));
+    }
+
+    @Test
+    void exportConfig_loadedFromPreset_writesTheLanguageOfThePreset() throws IOException {
+        String preset = Files.readString(EXAMPLE_PRESET.resolve("settings.jsonl"));
+
+        assertThat(exportConfig.exportConfig().files().get("settings.jsonl"))
+                .contains(LANGUAGE_EN)
+                .satisfies(exported -> assertThat(preset).contains(LANGUAGE_EN));
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.config;
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.collect.SourceUsage;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
@@ -15,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -23,7 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Saves exactly what the user sent over the version the user read, without retries: a stale save is refused. */
-public class ConfigurationService implements ConfigureUseCase {
+public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery {
 
     private final SettingsRepository settings;
     private final SourceConfigRepository sources;
@@ -47,6 +49,11 @@ public class ConfigurationService implements ConfigureUseCase {
     @Override
     public Optional<Settings> settings() {
         return settings.find();
+    }
+
+    @Override
+    public MainLanguage mainLanguage() {
+        return settings.find().map(Settings::language).orElse(MainLanguage.EN);
     }
 
     @Override

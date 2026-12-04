@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class SettingsControllerTest {
              "companySuffixes": ["AG", "(Schweiz)"], "reevaluateDays": 30, "dedupThreshold": 0.9,
              "dedupLevelWords": ["junior", "senior"], "dedupReferenceLabels": ["Job ID"],
              "schedule": {"enabled": true, "cron": "0 0 7 * * *", "zone": "Europe/Zurich"},
-             "version": 4}""";
+             "language": "ru", "version": 4}""";
     private static final Settings SETTINGS = SettingsFixture.create()
             .withTitleRules(
                     new TitleRules(List.of("java", "entwickler"), List.of("junior", "praktik*"), List.of("java")))
@@ -42,6 +43,7 @@ class SettingsControllerTest {
             .withReevaluateDays(30)
             .withDedupWords(new DuplicateWords(List.of("junior", "senior"), List.of("Job ID")))
             .withSchedule(new Schedule(true, "0 0 7 * * *", "Europe/Zurich"))
+            .withLanguage(MainLanguage.RU)
             .withVersion(4L)
             .build();
     private static final String SCHEDULE =
@@ -172,8 +174,52 @@ class SettingsControllerTest {
                         .withReevaluateDays(30)
                         .withDedupWords(new DuplicateWords(List.of("junior", "senior"), List.of("Req ID")))
                         .withSchedule(SETTINGS.schedule())
+                        .withLanguage(MainLanguage.RU)
                         .withVersion(4L)
                         .build());
+    }
+
+    @Test
+    void put_withoutLanguage_keepsTheStoredOne() {
+        given(configure.settings()).willReturn(Optional.of(SETTINGS));
+
+        mvc.put()
+                .uri("/api/settings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SETTINGS_JSON.replace(" \"language\": \"ru\",", ""))
+                .exchange();
+
+        verify(configure).saveSettings(SETTINGS);
+    }
+
+    @Test
+    void put_withoutLanguageAndNothingStored_savesEnglish() {
+        given(configure.settings()).willReturn(Optional.empty());
+
+        mvc.put()
+                .uri("/api/settings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SETTINGS_JSON.replace(" \"language\": \"ru\",", ""))
+                .exchange();
+
+        verify(configure)
+                .saveSettings(SettingsFixture.create()
+                        .withTitleRules(SETTINGS.titleRules())
+                        .withCompanySuffixes("AG", "(Schweiz)")
+                        .withReevaluateDays(30)
+                        .withDedupWords(SETTINGS.dedupWords())
+                        .withSchedule(SETTINGS.schedule())
+                        .withVersion(4L)
+                        .build());
+    }
+
+    @Test
+    void put_unknownLanguage_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/settings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(SETTINGS_JSON.replace("\"language\": \"ru\"", "\"language\": \"fr\"")))
+                .isProblem(HttpStatus.BAD_REQUEST, "Unknown language 'fr', use one of: en, ru, de");
     }
 
     @Test

@@ -1,13 +1,26 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * The provider of the end-to-end server ({@code E2eServer}): it answers the check of a key from the key itself and never leaves the
@@ -21,8 +34,21 @@ import java.util.List;
  *   <li>{@code …nomodel}: only Sonnet 5.7;
  *   <li>any other key: Haiku 5.5, Sonnet 5.5, Sonnet 5 and Opus 5.5.
  * </ul>
+ *
+ * <p>As the model of the built-in evaluation it judges a filter batch by fixed sentences: a line of the text naming
+ * fluent German, a fixed term, a junior position or an office in Germany fails the hard rule of the example preset it
+ * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure.
  */
-public final class E2eModelClient implements ModelCatalog {
+public final class E2eModelClient implements ModelCatalog, EvaluationModel {
+
+    /** What each call reports it used. */
+    public static final TokenUsage USAGE = new TokenUsage(2_400, 350, 0, 0, 0);
+
+    private static final Map<String, String> FAILING_LINES = Map.of(
+            "Fliessend Deutsch", "language",
+            "fixed term", "employment",
+            "junior position", "level",
+            "Munich, Germany", "country");
 
     private static final OfferedModel HAIKU = offered("claude-haiku-5-5", "Claude Haiku 5.5", "haiku");
     private static final OfferedModel SONNET = offered("claude-sonnet-5-5", "Claude Sonnet 5.5", "sonnet");
@@ -49,6 +75,32 @@ public final class E2eModelClient implements ModelCatalog {
             return List.of(NEW_SONNET);
         }
         return List.of(HAIKU, SONNET, SONNET_OLD, OPUS);
+    }
+
+    @Override
+    public FilterReply filter(FilterCall call) {
+        List<FilterSubmission> verdicts =
+                call.batch().vacancies().stream().map(E2eModelClient::verdict).toList();
+        List<SpellingAnswer> places = call.batch().places().spellings().stream()
+                .map(task -> new SpellingAnswer(task.spelling().key(), new PlaceAnswer.Unsure()))
+                .toList();
+        return new FilterReply.Answered(verdicts, places, USAGE, "e2e answer of " + verdicts.size() + " verdicts");
+    }
+
+    private static FilterSubmission verdict(Vacancy vacancy) {
+        String text = vacancy.text();
+        List<RuleBreach> breaches = text == null
+                ? List.of()
+                : text.lines()
+                        .map(String::strip)
+                        .flatMap(line -> FAILING_LINES.entrySet().stream()
+                                .filter(failing -> line.contains(failing.getKey()))
+                                .map(failing -> new RuleBreach(failing.getValue(), line)))
+                        .toList();
+        return new FilterSubmission(
+                Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
+                vacancy.role(),
+                new FilterVerdict(breaches.isEmpty() ? Verdict.PASS : Verdict.REJECT, breaches, List.of()));
     }
 
     private static OfferedModel offered(String id, String name, String line) {

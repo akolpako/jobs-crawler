@@ -5,7 +5,6 @@ import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseC
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
@@ -95,10 +94,13 @@ public final class E2eServer {
             return new E2eFilterBatch(vacancies, companies);
         }
 
-        /** Takes the place of the providers' clients, so a check of a key never leaves the machine. */
+        /**
+         * Takes the place of the providers' clients, so neither a check of a key nor a call of the built-in evaluation
+         * leaves the machine.
+         */
         @Bean
         @Primary
-        ModelCatalog e2eModelClient() {
+        E2eModelClient e2eModelClient() {
             return new E2eModelClient();
         }
 

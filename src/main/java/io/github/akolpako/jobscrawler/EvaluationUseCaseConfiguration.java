@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInSteps;
 import io.github.akolpako.jobscrawler.application.evaluation.CriteriaService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
@@ -12,9 +13,11 @@ import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
@@ -72,14 +75,24 @@ class EvaluationUseCaseConfiguration {
         return new WaitingWork(evaluation, spellings);
     }
 
+    @Bean
+    BuiltInSteps builtInSteps(
+            WaitingWork waiting,
+            EvaluationModel model,
+            EvaluationGuideQuery guides,
+            CriteriaRepository criteria,
+            SettingsRepository settings) {
+        return new BuiltInSteps(waiting, model, guides, criteria, settings);
+    }
+
     /** Runs go on Spring Boot's application task executor, as collections do. */
     @Bean
     BuiltInEvaluationService builtInEvaluationService(
             ModelAccess models,
-            WaitingWork waiting,
+            BuiltInSteps steps,
             EvaluateLock lock,
             BuiltInJournal journal,
             @Qualifier("applicationTaskExecutor") Executor executor) {
-        return new BuiltInEvaluationService(models, waiting, lock, journal, executor);
+        return new BuiltInEvaluationService(models, steps, lock, journal, executor);
     }
 }

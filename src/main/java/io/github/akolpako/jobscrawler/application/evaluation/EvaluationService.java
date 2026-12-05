@@ -93,7 +93,7 @@ public class EvaluationService implements EvaluateUseCase {
     }
 
     @Override
-    public Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model) {
+    public Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model, Set<String> exclude) {
         if (size < 1 || size > MAX_BATCH) {
             throw new InvalidValueException(EvaluationServiceRefusal.BATCH_SIZE.with(MAX_BATCH, size));
         }
@@ -108,7 +108,7 @@ public class EvaluationService implements EvaluateUseCase {
                 ? spellings.lease(new SpellingLease(id, until), SPELLINGS)
                 : SpellingBatch.NONE;
         List<Vacancy> taken =
-                takeFromQueue(stage, active, new Room(size, MAX_BATCH_TEXT - charactersOf(places)), lease);
+                takeFromQueue(stage, active, new Room(size, MAX_BATCH_TEXT - charactersOf(places), exclude), lease);
         if (taken.isEmpty() && places.spellings().isEmpty()) {
             journal.settle(stage, active, now);
             return Optional.empty();
@@ -125,6 +125,18 @@ public class EvaluationService implements EvaluateUseCase {
             return run;
         });
         return Optional.of(new Batch(id, stage, until, active, taken, companies.of(taken), places));
+    }
+
+    @Override
+    public int release(String batchId, List<String> vacancyIds) {
+        Set<String> named = Set.copyOf(vacancyIds);
+        int released = 0;
+        for (Vacancy member : vacancies.findByLeaseBatchId(batchId)) {
+            if (named.isEmpty() || named.contains(idOf(member))) {
+                released += release(member, batchId) ? 1 : 0;
+            }
+        }
+        return released;
     }
 
     @Override
@@ -341,11 +353,22 @@ public class EvaluationService implements EvaluateUseCase {
      */
     private List<Vacancy> takeFromQueue(EvaluationStage stage, CriteriaVersion active, Room room, Lease lease) {
         for (int read = 1; read <= READS; read++) {
-            List<Vacancy> window = queue.takeable(stage, active, clock.instant(), window(room.size()));
-            if (window.isEmpty()) {
+            List<Vacancy> window = queue.takeable(
+                    stage,
+                    active,
+                    clock.instant(),
+                    window(room.size()) + room.exclude().size());
+            if (window.stream().allMatch(vacancy -> room.exclude().contains(idOf(vacancy)))) {
                 return List.of();
             }
-            List<Vacancy> taken = take(groups(stage, window), room, lease);
+            List<Vacancy> taken = take(
+                    groups(
+                            stage,
+                            window.stream()
+                                    .filter(vacancy -> !room.exclude().contains(idOf(vacancy)))
+                                    .toList()),
+                    room,
+                    lease);
             if (!taken.isEmpty()) {
                 return taken;
             }
@@ -409,8 +432,8 @@ public class EvaluationService implements EvaluateUseCase {
         return text == null ? 0 : text.length();
     }
 
-    private void release(Vacancy found, String batchId) {
-        VacancyChanges.change(vacancies, found, vacancy -> vacancy.leasedTo(batchId), Vacancy::releaseLease);
+    private boolean release(Vacancy found, String batchId) {
+        return VacancyChanges.change(vacancies, found, vacancy -> vacancy.leasedTo(batchId), Vacancy::releaseLease);
     }
 
     private static String idOf(Vacancy vacancy) {
@@ -422,8 +445,9 @@ public class EvaluationService implements EvaluateUseCase {
      *
      * @param size       vacancies
      * @param characters of their texts, {@link #MAX_BATCH_TEXT} less what the spellings of places take
+     * @param exclude    ids of vacancies the batch passes over
      */
-    private record Room(int size, int characters) {}
+    private record Room(int size, int characters, Set<String> exclude) {}
 
     /** What one stage does with a submission: whose vacancy it is and how it changes the vacancy. */
     private record Verdicts<S>(EvaluationStage stage, Function<S, String> vacancyId, Verdict<S> verdict) {}

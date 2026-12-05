@@ -24,6 +24,10 @@ import org.jspecify.annotations.Nullable;
  * @param smallFallback whether the tier gave another model than the first of its list
  * @param usage         by model, in the order of first use
  * @param costUsd       of every call together, in dollars; {@code null} when the price of a model used is unknown
+ * @param passed        vacancies that passed the hard rules in this run
+ * @param filtered      vacancies the hard rules rejected in this run
+ * @param places        spellings of places answered in this run
+ * @param refused       vacancies the run gave up on; the agent evaluates them
  * @param stopRequested the user asked the run to stop; it ends after the call in progress
  * @param stopReason    why the run ended; {@code null} while it goes
  */
@@ -38,6 +42,10 @@ record BuiltInRunBody(
         RunLimitsBody limits,
         List<RunUsageBody> usage,
         @Nullable BigDecimal costUsd,
+        int passed,
+        int filtered,
+        int places,
+        List<RunRefusedBody> refused,
         boolean stopRequested,
         @KeysOf(StopReason.class) @Nullable String stopReason) {
 
@@ -57,6 +65,10 @@ record BuiltInRunBody(
                         evaluation.limits().costUsd()),
                 evaluation.usage().stream().map(RunUsageBody::from).toList(),
                 evaluation.costUsd(),
+                evaluation.counters().passed(),
+                evaluation.counters().filtered(),
+                evaluation.counters().places(),
+                evaluation.refused().stream().map(RunRefusedBody::from).toList(),
                 evaluation.stopRequested(),
                 evaluation.progress() instanceof Progress.Ended ended ? ApiKeys.of(ended.reason()) : null);
     }

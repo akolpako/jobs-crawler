@@ -1076,11 +1076,18 @@ export interface components {
         };
         readonly BuiltInRunBody: {
             readonly costUsd: number | null;
+            /** Format: int32 */
+            readonly filtered: number;
             readonly large: string | null;
             readonly largeFallback: boolean;
             readonly limits: components["schemas"]["RunLimitsBody"];
             readonly mode: components["schemas"]["ModelMode"];
+            /** Format: int32 */
+            readonly passed: number;
+            /** Format: int32 */
+            readonly places: number;
             readonly provider: components["schemas"]["ProviderKind"];
+            readonly refused: readonly components["schemas"]["RunRefusedBody"][];
             readonly small: string | null;
             readonly smallFallback: boolean;
             readonly stopReason: components["schemas"]["StopReason"] | null;
@@ -1994,6 +2001,13 @@ export interface components {
             readonly request: number;
             /** Format: int64 */
             readonly secondsFromStart: number;
+        };
+        readonly RunRefusedBody: {
+            /** Format: int32 */
+            readonly criteriaVersion: number;
+            readonly reason: string;
+            readonly stage: components["schemas"]["RunStage"];
+            readonly vacancyId: string;
         };
         readonly RunResponse: {
             readonly builtIn: components["schemas"]["BuiltInRunBody"] | null;

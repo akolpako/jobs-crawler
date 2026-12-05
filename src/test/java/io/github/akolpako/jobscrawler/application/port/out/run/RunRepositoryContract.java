@@ -11,7 +11,9 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -55,6 +57,8 @@ public abstract class RunRepositoryContract {
         run.chooseModels(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", false, true));
         run.used("claude-haiku-5-5", new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"));
         run.used("claude-x", new TokenUsage(10, 1, 0, 0, 2), null);
+        run.counted(new BuiltInCounters(3, 2, 1));
+        run.refused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "Vacancy vacancy-1: the role does not match"));
         run.requestStop();
         run.end(StopReason.STOPPED, null, FINISHED_AT);
 

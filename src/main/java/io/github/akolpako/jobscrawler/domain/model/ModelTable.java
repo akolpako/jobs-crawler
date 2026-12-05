@@ -62,6 +62,23 @@ public record ModelTable(
                 cost(model, profile.briefs(), profile.brief()));
     }
 
+    /**
+     * What one call cost: tokens of each kind at the price of the call's length of prompt, and the web searches. Not
+     * rounded, so that the sum of many calls stays exact.
+     */
+    public BigDecimal costOf(KnownModel model, TokenUsage used) {
+        TokenPrice price = model.priceFor(used.input() + used.cacheWrite() + used.cacheRead());
+        BigDecimal tokens = price.input()
+                .multiply(BigDecimal.valueOf(used.input()))
+                .add(price.output().multiply(BigDecimal.valueOf(used.output())))
+                .add(price.cacheWrite().multiply(BigDecimal.valueOf(used.cacheWrite())))
+                .add(price.cacheRead().multiply(BigDecimal.valueOf(used.cacheRead())))
+                .divide(MILLION, MathContext.DECIMAL64);
+        return tokens.add(webSearchPer1000
+                .multiply(BigDecimal.valueOf(used.webSearches()))
+                .divide(THOUSAND, MathContext.DECIMAL64));
+    }
+
     private BigDecimal cost(KnownModel model, int units, StepTokens step) {
         TokenPrice price = model.priceFor(step.input());
         BigDecimal tokens = price.input()

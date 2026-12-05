@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -25,15 +26,17 @@ import org.jspecify.annotations.Nullable;
 public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
 
     private final ModelAccess models;
+    private final BuiltInSteps steps;
     private final WaitingWork waiting;
     private final EvaluateLock lock;
     private final BuiltInJournal journal;
     private final Executor executor;
 
     public BuiltInEvaluationService(
-            ModelAccess models, WaitingWork waiting, EvaluateLock lock, BuiltInJournal journal, Executor executor) {
+            ModelAccess models, BuiltInSteps steps, EvaluateLock lock, BuiltInJournal journal, Executor executor) {
         this.models = models;
-        this.waiting = waiting;
+        this.steps = steps;
+        this.waiting = steps.waiting();
         this.lock = lock;
         this.journal = journal;
         this.executor = executor;
@@ -59,7 +62,7 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
             journal.closeInterrupted();
             Run stored = journal.insert(
                     Run.startBuiltIn(settings.provider(), settings.choice(), settings.limits(), journal.now()));
-            run = new BuiltInRun(stored, key.key(), models, journal, held);
+            run = new BuiltInRun(stored, key.key(), new RunParts(models, steps, journal), held);
         } catch (DuplicateRunException e) {
             held.release();
             throw new EvaluationRunningException(journal.runningIds());
@@ -107,10 +110,20 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                     run.startedAt(),
                     run.counters().taken(),
                     evaluation.costUsd(),
-                    0,
+                    skipped(),
                     null);
         }
-        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, 0, blocker());
+        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, skipped(), blocker());
+    }
+
+    /** The vacancies runs of the last days gave up on with the active criteria, which wait for the agent. */
+    private int skipped() {
+        return steps.criteria()
+                .findActive()
+                .map(active -> journal.refusedSince(
+                                journal.now().minus(BuiltInRun.REFUSED_FOR), RunStage.FILTER, active.version())
+                        .size())
+                .orElse(0);
     }
 
     private @Nullable Blocker blocker() {

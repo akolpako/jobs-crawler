@@ -1,46 +1,17 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
-import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
-import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
-import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
-import io.github.akolpako.jobscrawler.application.fake.MutableClock;
-import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
-import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
-import io.github.akolpako.jobscrawler.application.place.PlaceStores;
-import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
-import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
-import io.github.akolpako.jobscrawler.domain.fixture.Journey;
-import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
-import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -51,94 +22,11 @@ import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
-import java.time.Instant;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-class BuiltInEvaluationServiceTest {
-
-    private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
-    private static final OfferedModel HAIKU = OfferedModelFixture.of(
-                    ModelTableFixture.HAIKU, "Claude Haiku 5.5", "haiku")
-            .build();
-    private static final OfferedModel SONNET = OfferedModelFixture.of(
-                    ModelTableFixture.SONNET, "Claude Sonnet 5.5", "sonnet")
-            .build();
-    private static final OfferedModel OPUS = OfferedModelFixture.of(ModelTableFixture.OPUS, "Claude Opus 5.5", "opus")
-            .build();
-    private static final OfferedModel UNKNOWN_SONNET = OfferedModelFixture.of(
-                    "claude-sonnet-5-7", "Claude Sonnet 5.7", "sonnet")
-            .build();
-
-    private final Journeys journeys = new Journeys();
-    private final MutableClock clock = new MutableClock(NOW);
-    private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
-    private final FakeRunRepository runs = new FakeRunRepository();
-    private final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
-    private final FakePlaceRepository places = new FakePlaceRepository();
-    private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
-    private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
-    private final FakeModelTables tables =
-            new FakeModelTables(ModelTableFixture.create().build());
-    private final FakeModelCatalog catalog = new FakeModelCatalog();
-    private final FakeEvaluateLock lock = new FakeEvaluateLock();
-    private final QueuedExecutor executor = new QueuedExecutor();
-    private final BuiltInJournal journal = new BuiltInJournal(runs, clock);
-    private final BuiltInEvaluationService service = service(executor, vacancies);
-
-    private BuiltInEvaluationService service(Executor runsOn, FakeVacancyRepository vacanciesOf) {
-        SpellingQueue spellings = new SpellingQueue(
-                new PlaceStores(places, vacanciesOf, new FakeSourceConfigRepository()),
-                new FakeTownRepository().downloads(places, clock),
-                clock);
-        EvaluationService evaluation = new EvaluationService(
-                new EvaluationStores(vacanciesOf, criteria, runs),
-                new CompanyFacts(
-                        new FakeCompanyRepository(),
-                        new FakeApplicationRepository(),
-                        new PipelineClock(new FakeSettingsRepository(), clock)),
-                spellings,
-                clock);
-        ModelKeyService keyModels = new ModelKeyService(
-                keys,
-                new ModelSettingsService(settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                catalog,
-                new UnknownModelsLine(tables),
-                clock);
-        return new BuiltInEvaluationService(
-                new ModelAccess(settings, keys, tables, keyModels),
-                new WaitingWork(evaluation, spellings),
-                lock,
-                journal,
-                runsOn);
-    }
-
-    @BeforeEach
-    void keyCriteriaAndWork() {
-        criteria.insert(Journey.CRITERIA);
-        keys.save(ModelKeyFixture.create().build());
-        store(vacancies, journeys.discovered(NOW).fetched());
-        catalog.offers(List.of(HAIKU, SONNET, OPUS));
-    }
-
-    private Run startedAndRun() {
-        String runId = service.start();
-        executor.runAll();
-        return runs.get(runId);
-    }
-
-    private static final class RejectingExecutor implements Executor {
-
-        @Override
-        public void execute(Runnable task) {
-            throw new RejectedExecutionException("shut down");
-        }
-    }
+class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
     @Nested
     class Start {

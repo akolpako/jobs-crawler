@@ -2621,6 +2621,9 @@ components:
           type:
           - number
           - "null"
+        filtered:
+          type: integer
+          format: int32
         large:
           type:
           - string
@@ -2631,8 +2634,18 @@ components:
           $ref: "#/components/schemas/RunLimitsBody"
         mode:
           $ref: "#/components/schemas/ModelMode"
+        passed:
+          type: integer
+          format: int32
+        places:
+          type: integer
+          format: int32
         provider:
           $ref: "#/components/schemas/ProviderKind"
+        refused:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunRefusedBody"
         small:
           type:
           - string
@@ -2655,11 +2668,15 @@ components:
             $ref: "#/components/schemas/RunUsageBody"
       required:
       - costUsd
+      - filtered
       - large
       - largeFallback
       - limits
       - mode
+      - passed
+      - places
       - provider
+      - refused
       - small
       - smallFallback
       - stopReason
@@ -5246,6 +5263,23 @@ components:
       - headers
       - request
       - secondsFromStart
+    RunRefusedBody:
+      type: object
+      properties:
+        criteriaVersion:
+          type: integer
+          format: int32
+        reason:
+          type: string
+        stage:
+          $ref: "#/components/schemas/RunStage"
+        vacancyId:
+          type: string
+      required:
+      - criteriaVersion
+      - reason
+      - stage
+      - vacancyId
     RunResponse:
       type: object
       properties:

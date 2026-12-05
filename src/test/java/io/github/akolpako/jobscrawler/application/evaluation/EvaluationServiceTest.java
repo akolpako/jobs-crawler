@@ -74,6 +74,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -1250,6 +1251,91 @@ class EvaluationServiceTest {
 
             assertThatThrownBy(() -> service.submitFilter(batch.id(), List.of(), List.of()))
                     .isInstanceOf(InvalidValueException.class);
+        }
+    }
+
+    @Nested
+    class Release {
+
+        @Test
+        void release_named_putsOnlyThemBack() {
+            String kept = fetched(LocalDate.of(2026, 11, 14));
+            String released = fetched(LocalDate.of(2026, 11, 13));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            int count = service.release(batch.id(), List.of(released));
+
+            assertThat(count).isEqualTo(1);
+            assertThat(vacancies.get(released).lease()).isNull();
+            assertThat(vacancies.get(kept).leasedTo(batch.id())).isTrue();
+        }
+
+        @Test
+        void release_none_putsBackEveryUnsubmitted() {
+            String submitted = fetched(LocalDate.of(2026, 11, 14));
+            String waiting = fetched(LocalDate.of(2026, 11, 13));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            service.submitFilter(batch.id(), List.of(pass(submitted)));
+
+            int count = service.release(batch.id(), List.of());
+
+            assertThat(count).isEqualTo(1);
+            VacancyAssert.assertThat(vacancies.get(submitted)).hasStatus(VacancyStatus.PASSED);
+            assertThat(vacancies.get(waiting).lease()).isNull();
+        }
+
+        @Test
+        void release_released_isHandedOutAgain() {
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            service.release(batch.id(), List.of());
+
+            assertThat(ids(batch(EvaluationStage.FILTER, 10))).containsExactly(id);
+        }
+
+        @Test
+        void release_unknownBatch_putsNothingBack() {
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            assertThat(service.release("another-batch", List.of())).isZero();
+            assertThat(vacancies.get(id).leasedTo(batch.id())).isTrue();
+        }
+    }
+
+    @Nested
+    class Exclude {
+
+        @Test
+        void nextBatch_exclude_passesThemOver() {
+            String excluded = fetched(LocalDate.of(2026, 11, 14));
+            String taken = fetched(LocalDate.of(2026, 11, 13));
+
+            Batch batch = service.nextBatch(EvaluationStage.FILTER, 10, null, Set.of(excluded))
+                    .orElseThrow();
+
+            assertThat(ids(batch)).containsExactly(taken);
+            assertThat(vacancies.get(excluded).lease()).isNull();
+        }
+
+        @Test
+        void nextBatch_excludeFillsWindow_takesThoseBehind() {
+            String first = fetched(LocalDate.of(2026, 11, 14));
+            String second = fetched(LocalDate.of(2026, 11, 13));
+            String behind = fetched(LocalDate.of(2026, 11, 12));
+
+            Batch batch = service.nextBatch(EvaluationStage.FILTER, 1, null, Set.of(first, second))
+                    .orElseThrow();
+
+            assertThat(ids(batch)).containsExactly(behind);
+        }
+
+        @Test
+        void nextBatch_everyWaitingExcluded_isEmpty() {
+            String only = fetched();
+
+            assertThat(service.nextBatch(EvaluationStage.FILTER, 10, null, Set.of(only)))
+                    .isEmpty();
         }
     }
 }

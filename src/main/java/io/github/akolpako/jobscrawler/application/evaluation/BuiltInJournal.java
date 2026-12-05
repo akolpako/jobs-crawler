@@ -2,17 +2,21 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,13 +72,30 @@ public final class BuiltInJournal {
         return runs.findById(id).filter(run -> run.stage() == RunStage.EVALUATE);
     }
 
+    Run read(String id) {
+        return runs.findById(id).orElseThrow(() -> new IllegalStateException("Run " + id + " is gone"));
+    }
+
+    /**
+     * The vacancies runs of the built-in evaluation started since {@code since} gave up on at {@code stage} with the
+     * criteria of {@code criteriaVersion}.
+     */
+    Set<String> refusedSince(Instant since, RunStage stage, int criteriaVersion) {
+        return runs.findStartedSince(RunStage.EVALUATE, since).stream()
+                .flatMap(run -> run.builtIn().stream())
+                .flatMap(evaluation -> evaluation.refused().stream())
+                .filter(refused -> refused.stage() == stage && refused.criteriaVersion() == criteriaVersion)
+                .map(RefusedVacancy::vacancyId)
+                .collect(Collectors.toCollection(HashSet::new));
+    }
+
     Run insert(Run run) {
         return runs.insert(run);
     }
 
     Run change(String id, Consumer<Run> change) {
         return OptimisticRetry.call(() -> {
-            Run run = runs.findById(id).orElseThrow(() -> new IllegalStateException("Run " + id + " is gone"));
+            Run run = read(id);
             change.accept(run);
             return runs.update(run);
         });

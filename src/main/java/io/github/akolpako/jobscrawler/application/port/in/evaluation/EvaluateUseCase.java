@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,7 +30,24 @@ public interface EvaluateUseCase {
      * @throws CriteriaNotConfiguredException when no criteria are saved
      * @throws InvalidValueException       when {@code size} is out of range or {@code model} is blank or too long
      */
-    Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model);
+    default Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model) {
+        return nextBatch(stage, size, model, Set.of());
+    }
+
+    /**
+     * Leases the next waiting vacancies as {@link #nextBatch(EvaluationStage, int, String)} does, passing over the
+     * vacancies of {@code exclude}: the server's own run leaves out those it gave up on.
+     */
+    Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model, Set<String> exclude);
+
+    /**
+     * Puts vacancies of a batch back in the queue without verdicts, so that a batch given up on is not left to run
+     * out its lease. A vacancy no longer leased to the batch is left as it is.
+     *
+     * @param vacancyIds the vacancies to put back; empty for every vacancy of the batch still without a verdict
+     * @return how many went back
+     */
+    int release(String batchId, List<String> vacancyIds);
 
     /**
      * Records verdicts of the hard filters for vacancies of a {@link EvaluationStage#FILTER} batch. Every verdict

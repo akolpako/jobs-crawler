@@ -1,9 +1,11 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -147,6 +149,22 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     /** A run of the built-in evaluation that used exactly this, by model in the order of first use. */
     public RunAssert hasUsage(ModelUsage... expected) {
         Assertions.assertThat(builtIn().usage()).as("usage of %s", subject()).containsExactly(expected);
+        return this;
+    }
+
+    /** A run of the built-in evaluation that gave up on exactly these vacancies, in this order. */
+    public RunAssert hasRefused(RefusedVacancy... expected) {
+        Assertions.assertThat(builtIn().refused())
+                .as("refused of %s", subject())
+                .containsExactly(expected);
+        return this;
+    }
+
+    /** A run of the built-in evaluation whose steps stored this. */
+    public RunAssert hasStepCounters(BuiltInCounters expected) {
+        Assertions.assertThat(builtIn().counters())
+                .as("step counters of %s", subject())
+                .isEqualTo(expected);
         return this;
     }
 

@@ -310,6 +310,18 @@ public final class Run {
         builtIn = requireBuiltIn().used(model, tokens, costUsd);
     }
 
+    /** Adds what a step of the built-in evaluation stored. */
+    public void counted(BuiltInCounters more) {
+        requireRunning();
+        builtIn = requireBuiltIn().counted(more);
+    }
+
+    /** Records a vacancy the built-in evaluation gave up on. */
+    public void refused(RefusedVacancy vacancy) {
+        requireRunning();
+        builtIn = requireBuiltIn().refused(vacancy);
+    }
+
     /**
      * Asks a run of the built-in evaluation to stop: it ends after the call to the provider in progress.
      *

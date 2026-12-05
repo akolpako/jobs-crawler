@@ -1,0 +1,455 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.answered;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.malformed;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.pass;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.reject;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.wrongRole;
+import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
+import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
+import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.Journey;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunCounters;
+import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
+
+    private static final TokenUsage TWO_CALLS = FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE);
+    private static final TokenUsage THREE_CALLS = TWO_CALLS.plus(FakeEvaluationModel.USAGE);
+    private static final BigDecimal HAIKU_CALL = new BigDecimal("0.0002");
+    private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
+
+    private Vacancy fetched() {
+        return store(vacancies, journeys.discovered(NOW).fetched());
+    }
+
+    private void fetched(int count) {
+        IntStream.range(0, count).forEach(i -> fetched());
+    }
+
+    private static Function<FilterCall, FilterReply> rejectingFirst(String rule) {
+        return call -> answered(List.of(reject(call.batch().vacancies().getFirst(), rule)), List.of());
+    }
+
+    private static FilterReply wrongRoleOfFirstPassOfRest(FilterCall call) {
+        List<Vacancy> batch = call.batch().vacancies();
+        return answered(
+                IntStream.range(0, batch.size())
+                        .mapToObj(i -> i == 0 ? wrongRole(batch.get(i)) : pass(batch.get(i)))
+                        .toList(),
+                List.of());
+    }
+
+    private static FilterReply costly(FilterCall call) {
+        return new FilterReply.Answered(
+                call.batch().vacancies().stream().map(FakeEvaluationModel::pass).toList(),
+                List.of(),
+                EXPENSIVE,
+                "answer");
+    }
+
+    @Nested
+    class Filters {
+
+        @Test
+        void run_verdictsAndPlaces_storesThemAndEndsDone() {
+            Vacancy second = fetched();
+            places.insertAlias(
+                    PlaceAliasFixture.create().unsaved().withRaw("Bern").build());
+            model.then(call -> answered(
+                    List.of(pass(first), reject(second, "level")),
+                    List.of(new SpellingAnswer("bern", new PlaceAnswer.Unsure()))));
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasStopReason(StopReason.DONE)
+                    .hasCounters(RunCounters.evaluation(2, 2))
+                    .hasStepCounters(new BuiltInCounters(1, 1, 1))
+                    .hasRefused();
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+            VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.FILTERED);
+        }
+
+        @Test
+        void run_call_carriesGuideBatchAndSmallModel() {
+            startedAndRun();
+
+            FilterCall call = model.calls().getFirst();
+            assertThat(call.guide()).isEqualTo(new EvaluationGuides().guide(EvaluationStage.FILTER));
+            assertThat(call.target())
+                    .isEqualTo(new ModelTarget(
+                            ProviderKind.ANTHROPIC,
+                            ModelKeyFixture.create().build().key(),
+                            ModelTableFixture.HAIKU,
+                            true));
+            assertThat(call.batch().criteria()).isEqualTo(Journey.CRITERIA);
+            assertThat(call.corrections()).isEmpty();
+        }
+
+        @Test
+        void run_call_recordsUsageWithCost() {
+            RunAssert.assertThat(startedAndRun())
+                    .hasUsage(new ModelUsage(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE, HAIKU_CALL));
+        }
+
+        @Test
+        void run_moreThanBatchWaits_takesBatchesOfTen() {
+            fetched(11);
+
+            startedAndRun();
+
+            assertThat(model.batches()).extracting(List::size).containsExactly(10, 2);
+        }
+
+        @Test
+        void run_filterStage_closesWithoutLeaseExpired() {
+            startedAndRun();
+
+            assertThat(runs.findLatest(RunStage.FILTER))
+                    .get(RunAssert.RUN)
+                    .isOk()
+                    .hasModel(ModelTableFixture.HAIKU);
+        }
+    }
+
+    @Nested
+    class Corrections {
+
+        @Test
+        void run_serverRefusesFirstAnswer_handsRefusalBackAndStoresSecond() {
+            model.then(call -> answered(List.of(wrongRole(first)), List.of()));
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(2);
+            assertThat(model.calls().get(1).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem)
+                    .asString()
+                    .startsWith("Vacancy " + first.id() + ":");
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run)
+                    .hasRefused()
+                    .hasUsage(new ModelUsage(ModelTableFixture.HAIKU, TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)));
+        }
+
+        @Test
+        void run_malformedAnswer_handsProblemBack() {
+            model.then(call -> malformed("The field verdict is missing"));
+
+            startedAndRun();
+
+            assertThat(model.calls().get(1).corrections())
+                    .containsExactly(
+                            new ModelCorrection("a text without the tool call", "The field verdict is missing"));
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+        }
+
+        @Test
+        void run_verdictMissing_asksForIt() {
+            Vacancy second = fetched();
+            model.then(call -> answered(List.of(pass(first)), List.of()));
+
+            startedAndRun();
+
+            assertThat(model.calls().get(1).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem)
+                    .isEqualTo("Give one verdict for every vacancy of the batch; missing: [" + second.id() + "]");
+        }
+    }
+
+    @Nested
+    class Hopeless {
+
+        private Run hopelessRun() {
+            fetched();
+            model.always(BuiltInEvaluationServiceFilterTest::wrongRoleOfFirstPassOfRest);
+            return startedAndRun();
+        }
+
+        @Test
+        void run_refusedAfterTwoCorrections_storesOthersOneByOne() {
+            Run run = hopelessRun();
+
+            assertThat(model.calls()).hasSize(3);
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStopReason(StopReason.DONE)
+                    .hasStepCounters(new BuiltInCounters(1, 0, 0))
+                    .hasUsage(new ModelUsage(
+                            ModelTableFixture.HAIKU, THREE_CALLS, HAIKU_CALL.multiply(BigDecimal.valueOf(3))));
+        }
+
+        @Test
+        void run_refusedVacancy_isRecordedWithRefusal() {
+            Run run = hopelessRun();
+            String id = model.calls().getFirst().batch().vacancies().getFirst().id();
+
+            assertThat(run.builtIn().orElseThrow().refused()).singleElement().satisfies(refused -> {
+                assertThat(refused.vacancyId()).isEqualTo(id);
+                assertThat(refused.stage()).isEqualTo(RunStage.FILTER);
+                assertThat(refused.criteriaVersion()).isEqualTo(Journey.CRITERIA.version());
+                assertThat(refused.reason()).startsWith("Vacancy " + id + ":");
+            });
+            assertThat(run.errors()).singleElement().asString().startsWith("Vacancy " + id + ":");
+        }
+
+        @Test
+        void run_refusedVacancy_goesBackToQueueAtOnce() {
+            hopelessRun();
+            String id = model.calls().getFirst().batch().vacancies().getFirst().id();
+
+            Vacancy refused = vacancies.get(id);
+            VacancyAssert.assertThat(refused).hasStatus(VacancyStatus.FETCHED);
+            assertThat(refused.lease()).isNull();
+        }
+
+        @Test
+        void run_refusedVacancy_filterStageDoesNotFailAfterLease() {
+            hopelessRun();
+            clock.advance(Duration.ofMinutes(31));
+
+            agent().activity();
+
+            assertThat(runs.findLatest(RunStage.FILTER).orElseThrow().errors())
+                    .doesNotContain(StageJournal.LEASE_EXPIRED);
+        }
+
+        @Test
+        void run_nextRunSameCriteria_passesRefusedOver() {
+            hopelessRun();
+
+            RunAssert.assertThat(startedAndRun()).hasStopReason(StopReason.DONE).hasCounters(RunCounters.ZERO);
+            assertThat(model.calls()).hasSize(3);
+        }
+
+        @Test
+        void run_refusedVacancy_skippedInStatus() {
+            hopelessRun();
+
+            assertThat(service.status().skipped()).isEqualTo(1);
+        }
+
+        @Test
+        void run_nextRunAfterWeek_takesRefusedAgain() {
+            hopelessRun();
+            clock.advance(Duration.ofDays(8));
+            model.always(FakeEvaluationModel::passingAll);
+
+            startedAndRun();
+
+            assertThat(model.calls()).hasSize(4);
+        }
+
+        @Test
+        void run_nextRunOtherCriteria_takesRefusedAgain() {
+            hopelessRun();
+            criteria.insert(Journey.CRITERIA.next(
+                    CriteriaFixture.create().withNotes("changed").build(), NOW));
+            model.always(FakeEvaluationModel::passingAll);
+
+            startedAndRun();
+
+            assertThat(model.calls()).hasSize(4);
+        }
+
+        @Test
+        void agent_refusedVacancy_getsIt() {
+            hopelessRun();
+            String id = model.calls().getFirst().batch().vacancies().getFirst().id();
+
+            Batch batch = agent().nextBatch(EvaluationStage.FILTER, 10, null).orElseThrow();
+
+            assertThat(batch.vacancies()).extracting(Vacancy::id).containsExactly(id);
+        }
+
+        @Test
+        void run_alwaysMalformed_refusesWholeBatch() {
+            Vacancy second = fetched();
+            model.always(call -> malformed("The field verdict is missing"));
+
+            Run run = startedAndRun();
+
+            assertThat(run.builtIn().orElseThrow().refused())
+                    .extracting(RefusedVacancy::vacancyId)
+                    .containsExactlyInAnyOrder(first.id(), second.id());
+            assertThat(model.calls()).hasSize(3);
+        }
+
+        @Test
+        void run_batchOfOneTooLarge_refusesItAndGoesOn() {
+            settings.save(ModelSettingsFixture.create().withLimits(1, "2.00").build());
+            model.thenFails(ProviderFailure.TOO_LARGE);
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasRefused(new RefusedVacancy(
+                            first.id(),
+                            RunStage.FILTER,
+                            Journey.CRITERIA.version(),
+                            "The provider refused the request as too large"));
+        }
+    }
+
+    @Nested
+    class Limits {
+
+        @Test
+        void run_vacancyLimit_takesNoMoreAndEndsLimit() {
+            fetched(2);
+            settings.save(ModelSettingsFixture.create().withLimits(2, "2.00").build());
+
+            Run run = startedAndRun();
+
+            assertThat(model.batches()).extracting(List::size).containsExactly(2);
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasMarks(RunMark.LIMIT)
+                    .hasStopReason(StopReason.LIMIT_VACANCIES)
+                    .hasCounters(RunCounters.evaluation(2, 2));
+        }
+
+        @Test
+        void run_costLimit_callsNoMoreAndEndsLimit() {
+            fetched(10);
+            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            model.always(BuiltInEvaluationServiceFilterTest::costly);
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(1);
+            RunAssert.assertThat(run).hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+        }
+
+        @Test
+        void run_costLimitMidCorrection_releasesBatch() {
+            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            model.then(call -> new FilterReply.Malformed("no tool call", EXPENSIVE, ""));
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST).hasRefused();
+            assertThat(vacancies.get(first).lease()).isNull();
+        }
+    }
+
+    @Nested
+    class Ends {
+
+        @Test
+        void run_stoppedDuringCall_submitsAnswerThenEndsStopped() {
+            fetched(10);
+            model.then(call -> {
+                service.stop(runs.findLatest(RunStage.EVALUATE).orElseThrow().id());
+                return FakeEvaluationModel.passingAll(call);
+            });
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(1);
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasMarks(RunMark.STOPPED)
+                    .hasStopReason(StopReason.STOPPED)
+                    .hasCounters(RunCounters.evaluation(10, 10));
+        }
+
+        @Test
+        void run_keyRejected_releasesBatchAndEndsKeyRejected() {
+            model.thenFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run)
+                    .hasFailedWith("Anthropic answered with KEY_REJECTED")
+                    .hasStopReason(StopReason.KEY_REJECTED);
+            assertThat(vacancies.get(first).lease()).isNull();
+        }
+
+        @Test
+        void run_keyRejected_filterStageDoesNotFailAfterLease() {
+            model.thenFails(ProviderFailure.KEY_REJECTED);
+            startedAndRun();
+            clock.advance(Duration.ofMinutes(31));
+
+            agent().activity();
+
+            assertThat(runs.findLatest(RunStage.FILTER).orElseThrow().errors())
+                    .doesNotContain(StageJournal.LEASE_EXPIRED);
+        }
+
+        @Test
+        void run_criteriaChangeDuringCall_takesBatchAgainWithNewCriteria() {
+            model.then(call -> {
+                criteria.insert(Journey.CRITERIA.next(CriteriaFixture.create().build(), NOW));
+                return FakeEvaluationModel.passingAll(call);
+            });
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls())
+                    .extracting(call -> call.batch().criteria().version())
+                    .containsExactly(1, 2);
+            RunAssert.assertThat(run).hasStopReason(StopReason.DONE);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+        }
+
+        @Test
+        void run_unknownModelChosenByHand_isMadeToCallTool() {
+            settings.save(ModelSettingsFixture.create()
+                    .withModels("claude-haiku-9", ModelTableFixture.SONNET)
+                    .withLimits(100, "0")
+                    .build());
+            catalog.offers(List.of(
+                    HAIKU,
+                    SONNET,
+                    OfferedModelFixture.of("claude-haiku-9", "Claude Haiku 9", "haiku")
+                            .build()));
+
+            RunAssert.assertThat(startedAndRun())
+                    .hasUsage(new ModelUsage("claude-haiku-9", FakeEvaluationModel.USAGE, null));
+            assertThat(model.calls().getFirst().target().forcedToolChoice()).isTrue();
+        }
+    }
+}

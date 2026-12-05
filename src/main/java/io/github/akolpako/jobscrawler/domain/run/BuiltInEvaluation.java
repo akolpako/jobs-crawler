@@ -17,7 +17,9 @@ import org.jspecify.annotations.Nullable;
  *
  * @param choice the choice of the AI settings at the start
  * @param chosen {@code null} until the run chose its models; read through {@link #findModels()}
- * @param usage  by model, in the order of first use
+ * @param usage    by model, in the order of first use
+ * @param counters what the steps stored
+ * @param refused  the vacancies the run gave up on, in the order it did
  */
 public record BuiltInEvaluation(
         ProviderKind provider,
@@ -25,6 +27,8 @@ public record BuiltInEvaluation(
         ModelLimits limits,
         @Nullable ChosenModels chosen,
         List<ModelUsage> usage,
+        BuiltInCounters counters,
+        List<RefusedVacancy> refused,
         Progress progress) {
 
     public BuiltInEvaluation {
@@ -33,10 +37,20 @@ public record BuiltInEvaluation(
         Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(progress, "progress");
         usage = List.copyOf(usage);
+        Objects.requireNonNull(counters, "counters");
+        refused = List.copyOf(refused);
     }
 
     static BuiltInEvaluation started(ProviderKind provider, ModelChoice choice, ModelLimits limits) {
-        return new BuiltInEvaluation(provider, choice, limits, null, List.of(), new Progress.Running(false));
+        return new BuiltInEvaluation(
+                provider,
+                choice,
+                limits,
+                null,
+                List.of(),
+                BuiltInCounters.ZERO,
+                List.of(),
+                new Progress.Running(false));
     }
 
     /** The models of the run; empty until it chose them, and for a run that found none. */
@@ -66,7 +80,8 @@ public record BuiltInEvaluation(
         if (chosen != null) {
             throw new IllegalStateException("The models of a run are chosen once");
         }
-        return new BuiltInEvaluation(provider, choice, limits, Objects.requireNonNull(models), usage, progress);
+        return new BuiltInEvaluation(
+                provider, choice, limits, Objects.requireNonNull(models), usage, counters, refused, progress);
     }
 
     BuiltInEvaluation used(String model, TokenUsage tokens, @Nullable BigDecimal cost) {
@@ -77,15 +92,27 @@ public record BuiltInEvaluation(
         } else {
             changed.set(index, changed.get(index).plus(tokens, cost));
         }
-        return new BuiltInEvaluation(provider, choice, limits, chosen, changed, progress);
+        return new BuiltInEvaluation(provider, choice, limits, chosen, changed, counters, refused, progress);
+    }
+
+    BuiltInEvaluation counted(BuiltInCounters more) {
+        return new BuiltInEvaluation(provider, choice, limits, chosen, usage, counters.plus(more), refused, progress);
+    }
+
+    BuiltInEvaluation refused(RefusedVacancy vacancy) {
+        List<RefusedVacancy> changed = new ArrayList<>(refused);
+        changed.add(Objects.requireNonNull(vacancy, "vacancy"));
+        return new BuiltInEvaluation(provider, choice, limits, chosen, usage, counters, changed, progress);
     }
 
     BuiltInEvaluation stopping() {
-        return new BuiltInEvaluation(provider, choice, limits, chosen, usage, new Progress.Running(true));
+        return new BuiltInEvaluation(
+                provider, choice, limits, chosen, usage, counters, refused, new Progress.Running(true));
     }
 
     BuiltInEvaluation ended(StopReason reason) {
-        return new BuiltInEvaluation(provider, choice, limits, chosen, usage, new Progress.Ended(reason));
+        return new BuiltInEvaluation(
+                provider, choice, limits, chosen, usage, counters, refused, new Progress.Ended(reason));
     }
 
     private int indexOf(String model) {

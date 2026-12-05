@@ -8,6 +8,8 @@ import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInSteps;
+import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
@@ -17,6 +19,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
@@ -140,12 +143,17 @@ class PipelineServiceTest {
                             new FakeModelCatalog(),
                             new UnknownModelsLine(modelTables),
                             clock)),
-            new WaitingWork(
-                    evaluation,
-                    new SpellingQueue(
-                            new PlaceStores(places, vacancies, sources),
-                            new FakeTownRepository().downloads(places, clock),
-                            clock)),
+            new BuiltInSteps(
+                    new WaitingWork(
+                            evaluation,
+                            new SpellingQueue(
+                                    new PlaceStores(places, vacancies, sources),
+                                    new FakeTownRepository().downloads(places, clock),
+                                    clock)),
+                    new FakeEvaluationModel(),
+                    new EvaluationGuides(),
+                    criteria,
+                    new FakeSettingsRepository()),
             new FakeEvaluateLock(),
             new BuiltInJournal(runs, clock),
             new QueuedExecutor());

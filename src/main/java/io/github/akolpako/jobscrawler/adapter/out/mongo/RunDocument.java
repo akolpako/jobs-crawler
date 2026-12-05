@@ -6,10 +6,12 @@ import io.github.akolpako.jobscrawler.domain.model.ModelMode;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -154,6 +156,10 @@ record RunDocument(
             LimitsDocument limits,
             List<UsageDocument> usage,
             @Nullable Decimal128 costUsd,
+            int passed,
+            int filtered,
+            int places,
+            @Nullable List<RefusedDocument> refused,
             boolean stopRequested,
             @Nullable String stopReason) {
 
@@ -174,6 +180,10 @@ record RunDocument(
                     LimitsDocument.from(evaluation.limits()),
                     evaluation.usage().stream().map(UsageDocument::from).toList(),
                     cost == null ? null : new Decimal128(cost),
+                    evaluation.counters().passed(),
+                    evaluation.counters().filtered(),
+                    evaluation.counters().places(),
+                    evaluation.refused().stream().map(RefusedDocument::from).toList(),
                     evaluation.stopRequested(),
                     evaluation.progress() instanceof Progress.Ended ended ? Keys.of(ended.reason()) : null);
         }
@@ -191,6 +201,12 @@ record RunDocument(
                         limits.toDomain(),
                         chosen(runId),
                         usage.stream().map(UsageDocument::toDomain).toList(),
+                        new BuiltInCounters(passed, filtered, places),
+                        refused == null
+                                ? List.of()
+                                : refused.stream()
+                                        .map(RefusedDocument::toDomain)
+                                        .toList(),
                         progress());
             } catch (InvalidValueException e) {
                 throw new IllegalStateException("Run " + runId + ": " + e.getMessage(), e);
@@ -213,6 +229,19 @@ record RunDocument(
             return reason == null
                     ? new Progress.Running(stopRequested)
                     : new Progress.Ended(Keys.parse(StopReason.class, reason));
+        }
+    }
+
+    /** A vacancy the run gave up on. */
+    record RefusedDocument(String vacancyId, String stage, int criteriaVersion, String reason) {
+
+        static RefusedDocument from(RefusedVacancy refused) {
+            return new RefusedDocument(
+                    refused.vacancyId(), Keys.of(refused.stage()), refused.criteriaVersion(), refused.reason());
+        }
+
+        RefusedVacancy toDomain() {
+            return new RefusedVacancy(vacancyId, Keys.parse(RunStage.class, stage), criteriaVersion, reason);
         }
     }
 

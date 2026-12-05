@@ -1,0 +1,72 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdicts", "places"],
+  "properties": {
+    "verdicts": {
+      "type": "array",
+      "description": "One verdict per vacancy of the batch",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vacancyId", "role", "verdict"],
+        "properties": {
+          "vacancyId": {"type": "string", "description": "A vacancy of the batch"},
+          "role": {"type": "string", "description": "The role of this vacancy, copied from the batch"},
+          "verdict": {"type": "string", "enum": ["pass", "reject"]},
+          "rules": {
+            "type": "array",
+            "description": "For a rejection: every hard rule whose fail the vacancy plainly shows, each once, each with its own quote; leave out for a pass",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["criterion", "quote"],
+              "properties": {
+                "criterion": {"type": "string", "description": "The key of a hard rule whose fail the vacancy plainly shows"},
+                "quote": {"type": "string", "description": "The sentence that shows this rule failing, word for word, from the text, the role, the city or the company"}
+              }
+            }
+          },
+          "marks": {
+            "type": "array",
+            "description": "Keys of hard rules whose unclear fits the vacancy",
+            "items": {"type": "string"}
+          },
+          "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"}
+        }
+      }
+    },
+    "places": {
+      "type": "array",
+      "description": "One answer per place of the batch; empty when the batch has no places",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key"],
+        "properties": {
+          "key": {"type": "string", "description": "The key of a spelling of the batch, from places[].key"},
+          "paths": {
+            "type": "array",
+            "description": "One path per place the spelling names, most often one. A path is a known place alone, [{id}], or steps from the country down, or from a known place down",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {"type": "string", "description": "The id of a known place; alone in the step"},
+                  "kind": {"type": "string", "enum": ["country", "region", "city", "district"], "description": "Without id"},
+                  "code": {"type": "string", "description": "ISO 3166 code of a country (CH) or ISO 3166-2 code of a region (CH-ZG)"},
+                  "name": {"type": "string", "description": "The name as in the country itself (Genève, Zürich); not for a country"}
+                }
+              }
+            }
+          },
+          "remote": {"type": "boolean", "description": "true when the spelling means remote work"},
+          "unsure": {"type": "boolean", "description": "true when you do not know where it is"},
+          "ambiguous": {"type": "boolean", "description": "true when the name is in several regions and neither the spelling nor the example says which"}
+        }
+      }
+    }
+  }
+}

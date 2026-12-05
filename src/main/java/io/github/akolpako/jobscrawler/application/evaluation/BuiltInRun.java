@@ -1,22 +1,30 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
+import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
 import io.github.akolpako.jobscrawler.domain.model.TierChoice;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -32,21 +40,28 @@ final class BuiltInRun implements Runnable {
 
     private static final Logger log = LoggerFactory.getLogger(BuiltInRun.class);
 
+    /** How long the runs pass over a vacancy one of them gave up on, while the criteria stay the same. */
+    static final Duration REFUSED_FOR = Duration.ofDays(7);
+
     private final String runId;
     private final ProviderKind provider;
     private final ApiKey key;
     private final ModelChoice choice;
+    private final ModelLimits limits;
     private final ModelAccess models;
+    private final BuiltInSteps steps;
     private final BuiltInJournal journal;
     private final EvaluateLock.Held held;
 
-    BuiltInRun(Run run, ApiKey key, ModelAccess models, BuiltInJournal journal, EvaluateLock.Held held) {
+    BuiltInRun(Run run, ApiKey key, RunParts service, EvaluateLock.Held held) {
         this.runId = Objects.requireNonNull(run.id(), "stored run has no id");
         this.provider = run.builtIn().orElseThrow().provider();
         this.choice = run.builtIn().orElseThrow().choice();
+        this.limits = run.builtIn().orElseThrow().limits();
         this.key = key;
-        this.models = models;
-        this.journal = journal;
+        this.models = service.models();
+        this.steps = service.steps();
+        this.journal = service.journal();
         this.held = held;
     }
 
@@ -88,8 +103,27 @@ final class BuiltInRun implements Runnable {
         if (chosen == null) {
             return;
         }
-        Run run = journal.change(runId, found -> found.chooseModels(chosen));
-        journal.end(runId, run.builtIn().orElseThrow().stopRequested() ? StopReason.STOPPED : StopReason.DONE, null);
+        journal.change(runId, found -> found.chooseModels(chosen));
+        ModelTable table = models.tables().table(provider).orElse(null);
+        RunMeter meter = new RunMeter(runId, journal, limits, table);
+        StopReason reason = filter(meter, table, chosen.small()).orElse(StopReason.DONE);
+        journal.end(runId, reason, null);
+    }
+
+    private Optional<StopReason> filter(RunMeter meter, @Nullable ModelTable table, String model) {
+        Set<String> excluded = steps.criteria()
+                .findActive()
+                .map(active ->
+                        journal.refusedSince(journal.now().minus(REFUSED_FOR), RunStage.FILTER, active.version()))
+                .orElseGet(HashSet::new);
+        return new BuiltInFilter(meter, steps, target(table, model), excluded).run();
+    }
+
+    /** A model the table does not know is one the user chose by hand; it is made to call the tool of its answer. */
+    private ModelTarget target(@Nullable ModelTable table, String model) {
+        boolean forced = table == null
+                || table.find(model).map(KnownModel::forcedToolChoice).orElse(true);
+        return new ModelTarget(provider, key, model, forced);
     }
 
     private @Nullable ChosenModels byTier(ModelChoice.Auto auto, Set<String> offered, ModelTables tables) {

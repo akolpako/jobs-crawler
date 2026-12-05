@@ -28,10 +28,13 @@ import io.github.akolpako.jobscrawler.application.config.SourceLimitsReset;
 import io.github.akolpako.jobscrawler.application.duplicate.DuplicateChecks;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInSteps;
+import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
 import io.github.akolpako.jobscrawler.application.fake.FakeLogoDownloader;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
@@ -449,7 +452,12 @@ class TwoInstancesTest {
                                     new FakeModelCatalog(),
                                     new UnknownModelsLine(tables),
                                     Clock.systemUTC())),
-                    new WaitingWork(evaluation, spellings),
+                    new BuiltInSteps(
+                            new WaitingWork(evaluation, spellings),
+                            new FakeEvaluationModel(),
+                            new EvaluationGuides(),
+                            criteria,
+                            settings),
                     new MongoEvaluateLock(locks),
                     new BuiltInJournal(runs, Clock.systemUTC()),
                     executor);

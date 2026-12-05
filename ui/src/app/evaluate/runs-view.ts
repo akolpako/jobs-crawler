@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { Run } from '../api/run';
 import { problemMessage } from '../api/problem';
@@ -13,6 +22,13 @@ import { Sheet } from '../shared/sheet/sheet';
 import { StatusKind } from '../shared/status-icon/status-icon';
 import { currentOf, listAction, runKeys } from './list-keys';
 import type { Catalog } from '../i18n/en';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { Segment, Toolbar } from '../shared/toolbar/toolbar';
+import { BuiltInPane } from './built-in-pane';
+import { builtInMarks, builtInSummary, Preferred } from './built-in-run';
+
+/** Which runs the list shows. */
+export type RunKind = 'all' | 'agent' | 'builtIn';
 
 const PILL: Record<StatusKind, PillTone> = {
   ok: 'ok',
@@ -22,10 +38,11 @@ const PILL: Record<StatusKind, PillTone> = {
   run: 'violet',
 };
 
-/** Running, failed, short (fewer returned than taken: a batch ran out) or ok. */
+/** Running, failed, short (fewer returned than taken: a batch ran out) or ok; a built-in run is never short. */
 export function evaluationStatus(run: Run): StatusKind {
   if (run.status === 'running') return 'run';
   if (run.status === 'failed') return 'fail';
+  if (run.builtIn) return 'ok';
   return run.counters.submitted < run.counters.taken ? 'warn' : 'ok';
 }
 
@@ -33,24 +50,47 @@ function step(t: Catalog, run: Run): string {
   return run.stage === 'rating' ? t.evaluate.steps.rating : t.evaluate.steps.filter;
 }
 
-/** Records of both evaluation steps, newest first, grouped by the day they began. */
-export function evaluationDays(t: Catalog, f: Formats, runs: readonly Run[], now: Date): RunDay[] {
-  const words = { w: t.collect, f };
+function runRow(t: Catalog, f: Formats, run: Run): RunRow {
   const w = t.evaluate.runs;
-  const days: { day: string; rows: RunRow[] }[] = [];
-  for (const run of [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))) {
-    const day = dayLabel(words, new Date(run.startedAt), now);
-    const status = evaluationStatus(run);
-    const row: RunRow = {
+  const status = evaluationStatus(run);
+  const took = run.finishedAt
+    ? duration(t.collect, run.startedAt, run.finishedAt)
+    : t.collect.result.running;
+  const at = f.time(new Date(run.startedAt));
+  const builtIn = run.builtIn;
+  if (!builtIn) {
+    return {
       id: run.id,
       status,
       statusText: w.status[status],
-      title: `${f.time(new Date(run.startedAt))}, ${step(t, run)}`,
+      title: `${at}, ${step(t, run)}`,
       summary: w.returned(run.counters.submitted, run.counters.taken),
-      took: run.finishedAt
-        ? duration(t.collect, run.startedAt, run.finishedAt)
-        : t.collect.result.running,
+      took,
     };
+  }
+  return {
+    id: run.id,
+    status,
+    statusText: w.status[status],
+    title: `${at},`,
+    badge: {
+      text: w.builtIn,
+      hint: w.builtInHint,
+      after: t.settings.ai.providers[builtIn.provider],
+    },
+    summary: builtInSummary(t, run, builtIn),
+    marks: builtInMarks(t, run),
+    took,
+  };
+}
+
+/** Records of the evaluation steps and built-in runs, newest first, grouped by the day they began. */
+export function evaluationDays(t: Catalog, f: Formats, runs: readonly Run[], now: Date): RunDay[] {
+  const words = { w: t.collect, f };
+  const days: { day: string; rows: RunRow[] }[] = [];
+  for (const run of [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))) {
+    const day = dayLabel(words, new Date(run.startedAt), now);
+    const row = runRow(t, f, run);
     const last = days.at(-1);
     if (last?.day === day) last.rows.push(row);
     else days.push({ day, rows: [row] });
@@ -81,7 +121,7 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
 /** The evaluation runs as a list by day; one starts when the agent takes its first batch of a step. */
 @Component({
   selector: 'app-evaluation-runs-view',
-  imports: [Sheet, RunList, EmptyState, Kv, Pill, KeyHints],
+  imports: [Sheet, RunList, EmptyState, Kv, Pill, KeyHints, Toolbar, BuiltInPane],
   template: `
     <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.runs.pane">
       <div list>
@@ -94,7 +134,12 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
         @if (error(); as message) {
           <p class="notice-error message" role="alert">{{ message }}</p>
         }
-        @if (filter.hasValue() && rating.hasValue()) {
+        <app-toolbar
+          [segments]="segments()"
+          [segmentsLabel]="t().evaluate.runs.kindsLabel"
+          [(selected)]="kind"
+        />
+        @if (filter.hasValue() && rating.hasValue() && builtIns.hasValue()) {
           @if (days().length > 0) {
             <div class="list">
               <app-run-list [days]="days()" [current]="current()" (picked)="pick.emit($event)" />
@@ -107,12 +152,22 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
               />
             </div>
           }
-        } @else if (filter.isLoading() || rating.isLoading()) {
+        } @else if (filter.isLoading() || rating.isLoading() || builtIns.isLoading()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
-        @if (run(); as run) {
+        @if (run()?.builtIn; as builtIn) {
+          <app-built-in-pane
+            [run]="run()!"
+            [builtIn]="builtIn"
+            [title]="title()"
+            [preferred]="preferred()"
+            [pricesAsOf]="pricesAsOf()"
+            [stopping]="pipeline.starting()"
+            (stop)="pipeline.stopEvaluation(run()!.id)"
+          />
+        } @else if (run(); as run) {
           <div class="screen-head">
             <div>
               <h2>{{ title() }}</h2>
@@ -163,16 +218,61 @@ export class EvaluationRunsView {
   readonly pick = output<string>();
 
   protected readonly keys = computed(() => runKeys(this.t().evaluate.keys));
+  protected readonly pipeline = inject(PipelineStore);
   protected readonly filter = this.api.evaluationRuns('filter');
   protected readonly rating = this.api.evaluationRuns('rating');
+  protected readonly builtIns = this.api.evaluationRuns('evaluate');
+  private readonly choices = this.api.modelChoices(() => 0);
+  protected readonly kind = signal<string>('all' satisfies RunKind);
 
-  private readonly runs = computed(() => [
+  private readonly agentRuns = computed(() => [
     ...(this.filter.hasValue() ? this.filter.value().items : []),
     ...(this.rating.hasValue() ? this.rating.value().items : []),
   ]);
+  private readonly builtInRuns = computed(() =>
+    this.builtIns.hasValue() ? this.builtIns.value().items : [],
+  );
+  private readonly runs = computed(() => {
+    const kind = this.kind();
+    if (kind === 'agent') return this.agentRuns();
+    if (kind === 'builtIn') return this.builtInRuns();
+    return [...this.agentRuns(), ...this.builtInRuns()];
+  });
+  protected readonly segments = computed<Segment[]>(() => {
+    const w = this.t().evaluate.runs.kinds;
+    const agent = this.agentRuns().length;
+    const builtIn = this.builtInRuns().length;
+    return [
+      { id: 'all', label: w.all, count: agent + builtIn },
+      { id: 'agent', label: w.agent, count: agent },
+      { id: 'builtIn', label: w.builtIn, count: builtIn },
+    ];
+  });
   protected readonly days = computed(() =>
     evaluationDays(this.t(), this.i18n.formats(), this.runs(), new Date()),
   );
+  protected readonly preferred = computed<Preferred>(() => {
+    const run = this.run();
+    const tier = run?.builtIn?.tier;
+    const choice = this.choices.hasValue()
+      ? this.choices.value().tiers.find((candidate) => candidate.tier === tier)
+      : undefined;
+    return { small: choice?.smallPreferred ?? null, large: choice?.largePreferred ?? null };
+  });
+  protected readonly pricesAsOf = computed(() => {
+    const day = this.choices.hasValue() ? this.choices.value().pricesAsOf : null;
+    return day ? this.i18n.formats().date(day) : null;
+  });
+
+  constructor() {
+    effect(() => {
+      const builtIn = this.pipeline.value()?.evaluate.builtIn;
+      if (!builtIn) return;
+      untracked(() => {
+        if (this.builtIns.hasValue()) this.builtIns.reload();
+      });
+    });
+  }
   private readonly ids = computed(() => this.days().flatMap((day) => day.rows.map((r) => r.id)));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly run = computed(
@@ -196,7 +296,7 @@ export class EvaluationRunsView {
   protected readonly step = step;
 
   protected readonly error = computed(() => {
-    const error = this.filter.error() ?? this.rating.error();
+    const error = this.filter.error() ?? this.rating.error() ?? this.builtIns.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
 

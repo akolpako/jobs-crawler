@@ -147,6 +147,26 @@ export class JobsApi {
     return httpResource<ModelSettings>(() => '/api/model/settings');
   }
 
+  /** The AI settings as stored now, for the question before a built-in run. */
+  readModelSettings(): Promise<ModelSettings> {
+    return firstValueFrom(this.http.get<ModelSettings>('/api/model/settings'));
+  }
+
+  /**
+   * Starts the built-in evaluation. Rejects with a 409 while one runs or nothing waits, a 400 without a key or with a
+   * model of unknown price.
+   */
+  startBuiltIn(): Promise<{ runId: string }> {
+    return firstValueFrom(this.http.post<{ runId: string }>('/api/evaluation/runs', null));
+  }
+
+  /** Asks the built-in run to stop after the call under way; rejects with a 409 when it no longer runs. */
+  stopBuiltIn(id: string): Promise<Run> {
+    return firstValueFrom(
+      this.http.post<Run>(`/api/evaluation/runs/${encodeURIComponent(id)}/stop`, null),
+    );
+  }
+
   /** Answers 409 when `version` is not the stored one. */
   saveModelSettings(settings: ModelSettings): Promise<ModelSettings> {
     return firstValueFrom(this.http.put<ModelSettings>('/api/model/settings', settings));
@@ -196,8 +216,8 @@ export class JobsApi {
     return httpResource<RejectReason[]>(() => '/api/reject-reasons', { defaultValue: [] });
   }
 
-  /** Records of one evaluation stage, `filter` or `rating`, latest first. */
-  evaluationRuns(stage: 'filter' | 'rating') {
+  /** Records of one evaluation stage, latest first: `filter` and `rating` of the agent, `evaluate` of the built-in run. */
+  evaluationRuns(stage: 'filter' | 'rating' | 'evaluate') {
     return httpResource<RunPage>(() => ({ url: '/api/runs', params: { stage, page: 0 } }));
   }
 

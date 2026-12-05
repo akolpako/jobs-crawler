@@ -1,7 +1,7 @@
 import { Component, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Stage } from '../stage/stage';
-import { StageView } from '../stage/stage-view';
+import { StageAct, StageView } from '../stage/stage-view';
 
 /**
  * The five stages. `strip`: a line of tabs on top of the stage screens, the navigation between them. `large`
@@ -19,7 +19,7 @@ import { StageView } from '../stage/stage-view';
           [size]="size()"
           [current]="stage.key === current()"
           [startDisabled]="starting()"
-          (start)="start.emit()"
+          (act)="act.emit($event)"
         ></li>
         @if (!last) {
           <li class="sep" [class.moving]="stage.running" aria-hidden="true">
@@ -175,6 +175,6 @@ export class Pipeline {
   readonly size = input<'strip' | 'large'>('strip');
   /** A start request is on its way. */
   readonly starting = input(false);
-  /** The play button of Collect was pressed. */
-  readonly start = output();
+  /** The round button of a stage was pressed. */
+  readonly act = output<StageAct>();
 }

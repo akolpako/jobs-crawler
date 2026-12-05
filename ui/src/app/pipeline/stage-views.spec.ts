@@ -1,4 +1,4 @@
-import { PIPELINE } from './test-data';
+import { attention, PIPELINE, withBuiltIn } from './test-data';
 import { stageViews } from './stage-views';
 import { ru } from '../i18n/ru';
 import { de } from '../i18n/de';
@@ -21,7 +21,7 @@ describe('stageViews', () => {
 
     expect(collect.problem).toBe('LinkedIn blocked, swissdevjobs failed, jobs.ch found nothing');
     expect(collect.source).toEqual({ letter: 'J', color: '#e30613' });
-    expect(collect.startable).toBe(true);
+    expect(collect.run).toEqual({ act: 'collect', tip: 'Collect now' });
     expect(collect.facts).toEqual([
       { count: 14, text: 'waiting for text' },
       { text: 'last run 16 Nov 2026, 06:00' },
@@ -87,5 +87,90 @@ describe('stageViews', () => {
 
     expect(rest.problem).toBeNull();
     expect(rest.source).toBeNull();
+  });
+
+  describe('built-in evaluation', () => {
+    const READY = { blockedBy: null, canStart: true } as const;
+    const RUNNING = {
+      ...READY,
+      state: 'running',
+      runId: 'run-7',
+      taken: 24,
+      costUsd: 0.31,
+    } as const;
+    const evaluate = (
+      builtIn: Parameters<typeof withBuiltIn>[0],
+      extra: Parameters<typeof withBuiltIn>[1] = [],
+      costLimit: number | null = 2,
+    ) => stageViews(withBuiltIn(builtIn, extra), () => '', undefined, costLimit)[1];
+
+    it.each([
+      ['ready', READY, 'evaluate', 'Evaluate with Claude now'],
+      [
+        'nokey',
+        { blockedBy: 'key_missing' },
+        'settings',
+        'Set an API key in Settings → AI to evaluate here',
+      ],
+      ['empty', { blockedBy: 'nothing_waits' }, 'off', 'Nothing to evaluate: the queues are empty'],
+      [
+        'price',
+        { blockedBy: 'price_unknown' },
+        'off',
+        'The price of a model chosen under Manual is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI',
+      ],
+      ['running', RUNNING, 'stop', 'Stop the evaluation: evaluated 24 · $0.31 of $2.00'],
+      [
+        'stopping',
+        { ...RUNNING, state: 'stopping' },
+        'stopping',
+        'stopping… evaluated 24 · $0.31 of $2.00',
+      ],
+    ] as const)('%s: the button is %s', (_state, builtIn, act, tip) => {
+      expect(evaluate(builtIn).run).toEqual({ act: act, tip });
+    });
+
+    it('says the progress under the tile while running and moves the stage', () => {
+      const stage = evaluate(RUNNING);
+
+      expect(stage.state).toBe('evaluated 24 · $0.31 of $2.00');
+      expect(stage.running).toBe(true);
+      expect(stage.problem).toBeNull();
+    });
+
+    it('leaves the limit out while it is unknown and the cost while the server cannot price it', () => {
+      expect(evaluate({ ...RUNNING, costUsd: null }, [], null).state).toBe('evaluated 24 · —');
+    });
+
+    it('says how many vacancies wait for the agent after the built-in run refused them', () => {
+      expect(evaluate({ ...READY, skipped: 2 }).state).toBe(
+        'the built-in evaluation could not evaluate 2 vacancies; /jobs evaluate evaluates them',
+      );
+    });
+
+    it.each([
+      ['key-error', 'key_rejected', 'Anthropic did not accept the key'],
+      ['billing', 'billing', 'Anthropic refused because of billing'],
+      ['model', 'model_unavailable', 'No model available to the key'],
+      ['overloaded', 'unavailable', 'Anthropic was not available'],
+    ] as const)(
+      '%s: an amber problem with the reason and play stays',
+      (_state, reason, problem) => {
+        const stage = evaluate(READY, [attention({ kind: 'evaluation_failed', reason })]);
+
+        expect(stage.problem).toBe(problem);
+        expect(stage.run?.act).toBe('evaluate');
+      },
+    );
+
+    it('has no problem after a run that ended at its limit', () => {
+      expect(evaluate(READY).problem).toBeNull();
+    });
+
+    it('speaks the language of the interface', () => {
+      const stage = stageViews(withBuiltIn(RUNNING), () => '', ru.pipeline, 2)[1];
+
+      expect(stage.run?.tip).toBe('Остановить оценку: оценено 24 · $0.31 из $2.00');
+    });
   });
 });

@@ -103,3 +103,21 @@ export const PIPELINE: Pipeline = {
   ],
   openVacancies: 251,
 };
+
+/** `PIPELINE` with the built-in evaluation of Evaluate changed and these needs for attention added. */
+export function withBuiltIn(
+  builtIn: Partial<Pipeline['evaluate']['builtIn']>,
+  extra: readonly Attention[] = [],
+): Pipeline {
+  const running = builtIn.state !== undefined && builtIn.state !== 'idle';
+  return {
+    ...PIPELINE,
+    evaluate: {
+      ...PIPELINE.evaluate,
+      running: running || PIPELINE.evaluate.running,
+      problem: extra.some((item) => item.kind === 'evaluation_failed'),
+      builtIn: { ...PIPELINE.evaluate.builtIn, ...builtIn },
+    },
+    attention: [...PIPELINE.attention, ...extra],
+  };
+}

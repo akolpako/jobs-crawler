@@ -95,6 +95,44 @@ export const en = {
     evaluationFailed: (error: string) => `Evaluation failed: ${error}`,
     evaluationRunFailed: 'The last evaluation run failed',
     alreadyRunning: 'A collection is already running.',
+    collectNow: 'Collect now',
+    evaluationRunning: 'Evaluation is already running: it was started from another tab.',
+    builtIn: {
+      start: 'Evaluate with Claude now',
+      noKey: 'Set an API key in Settings → AI to evaluate here',
+      empty: 'Nothing to evaluate: the queues are empty',
+      price:
+        'The price of a model chosen under Manual is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI',
+      progress: (n: number, cost: string, limit: string | null) =>
+        `evaluated ${num(n)} · ${cost}${limit ? ` of ${limit}` : ''}`,
+      stopTip: (progress: string) => `Stop the evaluation: ${progress}`,
+      stopping: (progress: string) => `stopping… ${progress}`,
+      skipped: (n: number) =>
+        `the built-in evaluation could not evaluate ${num(n)} ${n === 1 ? 'vacancy' : 'vacancies'}; /jobs evaluate evaluates them`,
+      failedRun: 'The last built-in evaluation failed',
+      reasons: {
+        done: 'Done: nothing left in the queues',
+        limit_vacancies: 'Limit of vacancies reached',
+        limit_cost: 'Limit of money reached',
+        stopped: 'Stopped by you',
+        key_rejected: 'Anthropic did not accept the key',
+        billing: 'Anthropic refused because of billing',
+        rejected_request: 'Anthropic rejected the request',
+        rate_limited: 'Anthropic limited the rate of requests',
+        unavailable: 'Anthropic was not available',
+        model_unavailable: 'No model available to the key',
+        interrupted: 'The server stopped during the run',
+        fault: 'Server error, see the log',
+      } as Readonly<Record<string, string>>,
+      question: {
+        title: 'Evaluate with Claude?',
+        text: (vacancies: number, cost: string | null) =>
+          `Evaluate up to ${num(vacancies)} vacancies a step with Claude (Anthropic)${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
+        queues: (filter: number, rating: number) =>
+          `${num(filter)} wait for the filter, ${num(rating)} for the rating. Limits and models are in Settings → AI.`,
+        confirm: 'Evaluate',
+      },
+    },
   },
   unsaved: {
     title: (n: number) => `Discard ${num(n)} unsaved ${n === 1 ? 'change' : 'changes'}?`,
@@ -1729,9 +1767,10 @@ export const en = {
     },
   },
   evaluate: {
-    hintTitle: 'Started from the chat',
-    hintBefore: 'The server does not call a model. Run',
-    hintAfter: 'in Claude Code; this screen shows what the agent took and returned.',
+    hintTitle: 'Two ways to start',
+    hintBefore: 'Run',
+    hintAfter:
+      'in Claude Code, or press play on Evaluate above: the server evaluates with your key from Settings → AI.',
     nav: {
       filtered: 'Filtered out',
       filteredShort: 'Filtered',
@@ -1806,9 +1845,9 @@ export const en = {
     },
     runs: {
       pane: 'Selected run',
-      lead: 'A run starts when the agent takes its first batch of a step and ends when the queue is empty or its last batch expires.',
+      lead: 'One run per step of the agent, from its first batch until the queue is empty or its last batch expires; one per built-in run.',
       emptyTitle: 'No evaluation runs yet',
-      emptyText: 'Run /jobs evaluate in Claude Code.',
+      emptyText: 'Run /jobs evaluate in Claude Code or press play on Evaluate.',
       stepByAgent: (step: string) => `${step} step, started by the agent.`,
       marks: 'Marks',
       errors: 'Errors',
@@ -1826,6 +1865,64 @@ export const en = {
       taken: 'Taken',
       returnedLabel: 'Returned',
       notReturned: 'Not returned',
+      kinds: { all: 'All', agent: 'Agent', builtIn: 'Built-in' },
+      kindsLabel: 'Kind of run',
+      markTags: { limit: 'limit', stopped: 'stopped' },
+      builtIn: 'Built-in',
+      builtInHint: 'The server called the model with your key',
+      builtInSummary: (n: number, cost: string, end: string) =>
+        `${num(n)} evaluated · ${cost} · ${end}`,
+      running: 'running',
+      stopping: 'stopping…',
+      statusStopping: 'Stopping…',
+      builtInLead: 'Built-in run: the server evaluated with your key, started by you.',
+      provider: 'Provider',
+      models: 'Models',
+      limits: 'Limits',
+      ended: 'Ended',
+      automatic: (tier: string) => `Automatic · ${tier}`,
+      manual: 'Manual',
+      noModel: 'no model available to the key; no token spent',
+      notChosen: 'not chosen yet',
+      smallDoes: (id: string) => `${id} for the filter, places and translation`,
+      largeDoes: (id: string) => `${id} for the rating and briefs`,
+      instead: (name: string | null) =>
+        name
+          ? `instead of ${name}: not available to this key`
+          : 'a second choice of the tier: the first is not available to this key',
+      limitsValue: (vacancies: number, cost: string | null) =>
+        `up to ${num(vacancies)} vacancies a step, ${cost ? `up to ${cost}` : 'no limit on money'}`,
+      vacancies: 'Vacancies',
+      filterLine: (taken: number, passed: number, filtered: number) =>
+        `${num(taken)} taken: ${num(passed)} passed, ${num(filtered)} filtered out`,
+      places: 'Places',
+      placesLine: (n: number) => `${num(n)} ${n === 1 ? 'spelling' : 'spellings'} marked`,
+      ratingLine: (taken: number, rated: number, rejected: number) =>
+        `${num(taken)} taken: ${num(rated)} rated, ${num(rejected)} rejected by a red flag`,
+      briefs: 'Company briefs',
+      briefsLine: (written: number, skipped: number) =>
+        `${num(written)} written${skipped > 0 ? `, ${num(skipped)} skipped` : ''}`,
+      translated: 'Translated',
+      refused: 'Refused',
+      refusedNote: (n: number) =>
+        `${num(n)}: the agent evaluates them; the built-in run tries again in 7 days or with new criteria`,
+      refusedAt: (step: string) => `at the step ${step}`,
+      tokens: 'Tokens and cost',
+      total: (cost: string) => `total ${cost}`,
+      noTokens: 'No tokens spent.',
+      columns: {
+        model: 'Model',
+        input: 'Input',
+        output: 'Output',
+        cacheWrite: 'Cache write',
+        cacheRead: 'Cache read',
+        searches: 'Searches',
+        cost: 'Cost',
+      },
+      notes: 'Notes',
+      stop: 'Stop',
+      stopNote: 'The call under way is finished and kept.',
+      stopFailed: 'The run could not be stopped:',
     },
   },
   digest: {
@@ -1893,12 +1990,29 @@ export const en = {
         Record<string, string>
       >,
       evaluation: 'evaluation',
+      builtInFailed: {
+        key_rejected:
+          'Built-in evaluation stopped: Anthropic did not accept the key. Replace it in Settings → AI.',
+        billing:
+          'Built-in evaluation stopped: Anthropic refused because of billing. Check the balance in the Anthropic console.',
+        model_unavailable:
+          'Built-in evaluation stopped: none of the models the server knows is available to this Anthropic key. Choose the models under Manual or update the server.',
+        rate_limited:
+          'Built-in evaluation stopped: Anthropic limited the rate of requests. Start it later.',
+        unavailable: 'Built-in evaluation stopped: Anthropic is not available now. Start it later.',
+        interrupted: 'Built-in evaluation stopped: the server stopped during the run.',
+        fault: 'Built-in evaluation stopped by a server error; see the log.',
+      } as Readonly<Record<string, string>>,
+      builtInRejected: (error: string | null) =>
+        `Built-in evaluation stopped: Anthropic rejected the request${error ? `: ${error}` : '.'}`,
+      builtInFailedOther: 'The built-in evaluation failed.',
       aSource: 'A source',
     },
     links: {
       vacancy: 'Vacancy',
       places: 'Places',
       proposals: 'Proposals',
+      ai: 'Settings → AI',
     },
   },
   applied: {

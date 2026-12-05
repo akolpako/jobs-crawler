@@ -7,6 +7,8 @@ import { PIPELINE } from '../pipeline/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
+import { builtInRunOf } from './test-data';
+import { EXPECTED } from '../settings/ai/ai-testing';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
@@ -425,6 +427,8 @@ describe('EvaluatePage', () => {
       ]),
     );
     await answer('/api/runs?stage=rating&page=0', page([]));
+    await answer('/api/runs?stage=evaluate&page=0', page([]));
+    await answer('/api/model/choices', EXPECTED);
     await render();
 
     expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);
@@ -437,6 +441,145 @@ describe('EvaluatePage', () => {
     const mark = element.querySelectorAll('[pane] app-kv')[1];
     expect(mark.querySelector('dt')?.textContent?.trim()).toBe('Text budget ran out');
     expect(mark.querySelector('dt [title]')?.getAttribute('title')).toBe('limit');
+  });
+  async function openRuns(agent: object[], builtIns: object[]): Promise<void> {
+    await open('/evaluate?view=runs');
+    await answer('/api/runs?stage=filter&page=0', page(agent));
+    await answer('/api/runs?stage=rating&page=0', page([]));
+    await answer('/api/runs?stage=evaluate&page=0', page(builtIns));
+    await answer('/api/model/choices', EXPECTED);
+    await render();
+  }
+
+  function rows(): string[] {
+    return [...element.querySelectorAll('app-run-list .runrow')].map(
+      (row) => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    );
+  }
+
+  async function pickKind(label: string): Promise<void> {
+    const button = [...element.querySelectorAll<HTMLButtonElement>('app-toolbar button')].find(
+      (candidate) => candidate.textContent?.includes(label),
+    );
+    button?.click();
+    await render();
+  }
+
+  const AGENT_RUN = run({
+    id: 'f1',
+    stage: 'filter',
+    startedAt: new Date(2026, 10, 16, 8, 0).toISOString(),
+    finishedAt: new Date(2026, 10, 16, 8, 2).toISOString(),
+    counters: { ...run().counters, taken: 4, submitted: 4 },
+  });
+
+  it('tells built-in runs from the steps of the agent and filters them', async () => {
+    await openRuns([AGENT_RUN], [builtInRunOf()]);
+
+    expect(
+      [...element.querySelectorAll('app-toolbar button')].map((b) =>
+        b.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    ).toEqual(['All 2', 'Agent 1', 'Built-in 1']);
+    expect(element.querySelector('app-run-list b')?.textContent?.replace(/\s+/g, ' ')).toBe(
+      '09:12, Built-in Anthropic',
+    );
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
+      '19 evaluated · $0.37 · Done: nothing left in the queues',
+    );
+
+    await pickKind('Agent');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('Filter');
+
+    await pickKind('Built-in');
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('Built-in');
+  });
+
+  it('shows the models, the steps, tokens and cost of a built-in run in the pane', async () => {
+    await openRuns([], [builtInRunOf({}, { largeFallback: true, large: 'claude-sonnet-5' })]);
+    const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    expect(pane).toContain('Automatic · Balanced');
+    expect(pane).toContain(
+      'claude-sonnet-5 for the rating and briefs (instead of claude-sonnet-5-5: not available to this key)',
+    );
+    expect(pane).toContain('up to 100 vacancies a step, up to $2.00');
+    expect(pane).toContain('12 taken: 7 passed, 5 filtered out');
+    expect(pane).toContain('7 taken: 6 rated, 1 rejected by a red flag');
+    expect(pane).toContain('total $0.37');
+    expect(pane).toContain('At the prices of');
+    expect(element.querySelectorAll('[pane] app-data-table tbody tr')).toHaveLength(2);
+    expect(element.querySelector('[pane] app-data-table tbody tr')?.textContent).toContain('61.8k');
+  });
+
+  it('marks a run stopped at its limit and lists the vacancies it refused', async () => {
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          { marks: ['limit'] },
+          {
+            stopReason: 'limit_cost',
+            refused: [
+              {
+                vacancyId: 'vacancy-1',
+                stage: 'filter',
+                criteriaVersion: 3,
+                reason: 'Vacancy vacancy-1: quote not found',
+              },
+            ],
+          },
+        ),
+      ],
+    );
+
+    expect(element.querySelector('app-run-list .end app-pill')?.textContent?.trim()).toBe('limit');
+    expect(element.querySelector('[pane] .refused a')?.getAttribute('href')).toBe(
+      '/vacancy/vacancy-1',
+    );
+    expect(element.querySelector('[pane] .refused span')?.textContent).toBe(
+      'Vacancy vacancy-1: quote not found',
+    );
+  });
+
+  it('says a run that found no model spent no tokens', async () => {
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          { status: 'failed', errors: ['No model was called.'] },
+          { small: null, large: null, usage: [], costUsd: 0, stopReason: 'model_unavailable' },
+        ),
+      ],
+    );
+    const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    expect(pane).toContain('Automatic · Balanced: no model available to the key; no token spent');
+    expect(pane).toContain('No tokens spent.');
+    expect(pane).toContain('No model available to the key');
+    expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('No model was called.');
+  });
+
+  it('stops a running built-in run from its pane', async () => {
+    await openRuns(
+      [],
+      [builtInRunOf({ status: 'running', finishedAt: null }, { stopReason: null })],
+    );
+    expect(rows()[0]).toContain('running');
+
+    (element.querySelector('[pane] .actions button') as HTMLButtonElement).click();
+
+    http
+      .expectOne({ method: 'POST', url: '/api/evaluation/runs/e1/stop' })
+      .flush(
+        builtInRunOf(
+          { status: 'running', finishedAt: null },
+          { stopRequested: true, stopReason: null },
+        ),
+      );
+    expect(element.querySelector('[pane] app-pill')?.textContent).toContain('Running');
   });
 });
 

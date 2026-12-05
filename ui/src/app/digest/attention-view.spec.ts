@@ -164,4 +164,48 @@ describe('attentionItems in Russian', () => {
       { status: 'warn', text: 'board_moved', linkLabel: 'Сводка', link: '/digest' },
     ]);
   });
+
+  it.each([
+    [
+      'key_rejected',
+      'Built-in evaluation stopped: Anthropic did not accept the key. Replace it in Settings → AI.',
+      '/settings/ai',
+    ],
+    [
+      'billing',
+      'Built-in evaluation stopped: Anthropic refused because of billing. Check the balance in the Anthropic console.',
+      '/settings/ai',
+    ],
+    [
+      'model_unavailable',
+      'Built-in evaluation stopped: none of the models the server knows is available to this Anthropic key. Choose the models under Manual or update the server.',
+      '/settings/ai',
+    ],
+    [
+      'rate_limited',
+      'Built-in evaluation stopped: Anthropic limited the rate of requests. Start it later.',
+      '/evaluate',
+    ],
+    [
+      'unavailable',
+      'Built-in evaluation stopped: Anthropic is not available now. Start it later.',
+      '/evaluate',
+    ],
+  ] as const)(
+    'a built-in run that ended %s says why and where it is fixed',
+    (reason, text, link) => {
+      const [item] = attentionItems(en, F, [attention({ kind: 'evaluation_failed', reason })]);
+
+      expect([item.status, item.text, item.link]).toEqual(['fail', text, link]);
+    },
+  );
+
+  it('quotes the provider when it rejected the request of a built-in run', () => {
+    const [item] = attentionItems(ru, F, [
+      attention({ kind: 'evaluation_failed', reason: 'rejected_request', error: 'spend limit' }),
+    ]);
+
+    expect(item.text).toBe('Встроенная оценка остановлена: Anthropic отклонил запрос: spend limit');
+    expect(item.queryParams).toEqual({ view: 'runs' });
+  });
 });

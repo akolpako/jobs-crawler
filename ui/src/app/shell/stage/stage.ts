@@ -2,11 +2,12 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../i18n/i18n';
 import { StagePicture } from '../../shared/stage-picture/stage-picture';
-import { stageTip, StageView } from './stage-view';
+import { StageAct, stageTip, StageView } from './stage-view';
 
 /**
  * One stage: picture, name and marks, a link to its screen. Marks: `AI` with the number waiting for the agent (pale
- * when nothing waits), amber `!` on a problem, violet number waiting for the user, green play button on Collect.
+ * when nothing waits), amber `!` on a problem, violet number waiting for the user, the round button of Collect and
+ * Evaluate (play, Stop while the built-in evaluation runs, grey when it cannot start).
  * `strip` is a tab; `large` (Digest) a tile with the marks on its corners and the numbers under it. In the strip a
  * count over 99 reads `99+`, the exact one is in the tooltip; under 900px only the open stage shows its name, so all
  * five fit on a phone.
@@ -80,8 +81,8 @@ import { stageTip, StageView } from './stage-view';
       </span>
       <span class="name" aria-hidden="true">{{ stage().name }}</span>
       <span class="stage-facts">
-        @if (stage().problem; as problem) {
-          <span class="state">{{ problem }}</span><br />
+        @if (stage().problem ?? stage().state; as state) {
+          <span class="state">{{ state }}</span><br />
         }
         @for (fact of stage().facts; track $index) {
           @if (fact.count !== undefined) {
@@ -94,17 +95,55 @@ import { stageTip, StageView } from './stage-view';
         <span class="drop">{{ drop }}</span>
       }
     }
-    @if (stage().startable) {
-      <button
-        class="run"
-        type="button"
-        [title]="t().shell.collectNow"
-        [attr.aria-label]="t().shell.collectNow"
-        [disabled]="stage().running || startDisabled()"
-        (click)="start.emit()"
-      >
-        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg>
-      </button>
+    @if (stage().run; as run) {
+      @switch (run.act) {
+        @case ('settings') {
+          <a class="run off" routerLink="/settings/ai" [title]="run.tip" [attr.aria-label]="run.tip"
+            ><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg
+          ></a>
+        }
+        @case ('stop') {
+          <button
+            class="run stop"
+            type="button"
+            [title]="run.tip"
+            [attr.aria-label]="run.tip"
+            [disabled]="startDisabled()"
+            (click)="act.emit('stop')"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <rect x="2" y="2" width="8" height="8" rx="1" />
+            </svg>
+          </button>
+        }
+        @case ('stopping') {
+          <button
+            class="run stop"
+            type="button"
+            [title]="run.tip"
+            [attr.aria-label]="run.tip"
+            disabled
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <rect x="2" y="2" width="8" height="8" rx="1" />
+            </svg>
+          </button>
+        }
+        @default {
+          <button
+            class="run"
+            type="button"
+            [title]="run.tip"
+            [attr.aria-label]="run.tip"
+            [disabled]="
+              run.act === 'off' || startDisabled() || (run.act === 'collect' && stage().running)
+            "
+            (click)="act.emit(run.act)"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg>
+          </button>
+        }
+      }
     }
   `,
   host: {
@@ -124,8 +163,8 @@ export class Stage {
   readonly size = input<'strip' | 'large'>('strip');
   /** Greys out the play button, such as while a start request is on its way. */
   readonly startDisabled = input(false);
-  /** The play button of Collect was pressed. */
-  readonly start = output();
+  /** The round button was pressed: start a collection, start the built-in evaluation or stop it. */
+  readonly act = output<StageAct>();
 
   protected readonly t = inject(I18n).t;
   protected readonly tip = computed(() => stageTip(this.stage()));

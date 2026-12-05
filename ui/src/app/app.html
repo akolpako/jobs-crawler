@@ -7,7 +7,7 @@
           [stages]="pipeline.stages()"
           [current]="stage()"
           [starting]="pipeline.starting()"
-          (start)="pipeline.start()"
+          (act)="pipeline.act($event)"
         />
         <span class="start-error" aria-live="polite">
           @if (pipeline.startError(); as error) {

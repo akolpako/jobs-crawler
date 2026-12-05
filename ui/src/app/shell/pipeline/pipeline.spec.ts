@@ -15,7 +15,8 @@ function stage(key: StageView['key'], overrides: Partial<StageView> = {}): Stage
     facts: [],
     drop: null,
     source: null,
-    startable: key === 'collect',
+    run: key === 'collect' ? { act: 'collect', tip: 'Collect now' } : null,
+    state: null,
     ...overrides,
   };
 }
@@ -69,14 +70,14 @@ describe('Pipeline', () => {
 
   it('passes the play button of Collect on', () => {
     const { element, fixture } = render('strip', null);
-    let started = 0;
-    fixture.componentInstance.start.subscribe(() => started++);
+    const started: string[] = [];
+    fixture.componentInstance.act.subscribe((act) => started.push(act));
     fixture.componentRef.setInput('stages', [stage('collect'), ...STAGES.slice(1)]);
     fixture.detectChanges();
 
     (element.querySelector('button.run') as HTMLButtonElement).click();
 
-    expect(started).toBe(1);
+    expect(started).toEqual(['collect']);
     expect(element.querySelector('[aria-current]')).toBeNull();
   });
 });

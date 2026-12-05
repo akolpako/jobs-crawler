@@ -1,6 +1,7 @@
 import { Attention, Pipeline } from '../api/pipeline';
 import { Catalog, en } from '../i18n/en';
-import { StageFact, StageView } from '../shell/stage/stage-view';
+import { usd } from '../api/money';
+import { StageFact, StageRun, StageView } from '../shell/stage/stage-view';
 
 /** The texts of the stages in the language of the interface. */
 export type StageWords = Catalog['pipeline'];
@@ -22,7 +23,8 @@ function base(key: Key, words: StageWords): StageView {
     facts: [],
     drop: null,
     source: null,
-    startable: key === 'collect',
+    run: key === 'collect' ? { act: 'collect', tip: words.collectNow } : null,
+    state: null,
   };
 }
 
@@ -36,11 +38,13 @@ export function emptyStages(words: StageWords = en.pipeline): StageView[] {
  *
  * @param lastRun formats the start of the last collect run
  * @param w the texts of the language of the interface
+ * @param costLimit the money limit of a built-in run from Settings → AI, for its progress; `null` while unknown
  */
 export function stageViews(
   pipeline: Pipeline,
   lastRun: (at: string) => string,
   w: StageWords = en.pipeline,
+  costLimit: number | null = null,
 ): StageView[] {
   const { collect, evaluate, review, prepare, applied, attention } = pipeline;
   const source = collect.sources.find((s) => s.badge !== null)?.badge ?? null;
@@ -67,6 +71,8 @@ export function stageViews(
       ...base('evaluate', w),
       running: evaluate.running,
       problem: evaluate.problem ? evaluateProblem(attention, w) : null,
+      run: builtInRun(evaluate.builtIn, w, costLimit),
+      state: builtInState(evaluate.builtIn, w, costLimit),
       waitingForAgent: evaluate.waitingForAgent,
       facts: [
         {
@@ -133,7 +139,51 @@ function collectProblem(attention: readonly Attention[], w: StageWords): string 
   return parts.length > 0 ? parts.join(', ') : w.runProblem;
 }
 
+type BuiltIn = Pipeline['evaluate']['builtIn'];
+
+/** "evaluated 24 · $0.31 of $2.00"; the limit is left out while unknown or 0 (no limit). */
+function progress(builtIn: BuiltIn, w: StageWords, costLimit: number | null): string {
+  const limit = costLimit !== null && costLimit > 0 ? usd(costLimit) : null;
+  return w.builtIn.progress(builtIn.taken, usd(builtIn.costUsd), limit);
+}
+
+function builtInState(builtIn: BuiltIn, w: StageWords, costLimit: number | null): string | null {
+  switch (builtIn.state) {
+    case 'running':
+      return progress(builtIn, w, costLimit);
+    case 'stopping':
+      return w.builtIn.stopping(progress(builtIn, w, costLimit));
+    case 'idle':
+      return builtIn.skipped > 0 ? w.builtIn.skipped(builtIn.skipped) : null;
+  }
+}
+
+/** Play, Stop or a grey button by `builtIn` of Evaluate. */
+function builtInRun(builtIn: BuiltIn, w: StageWords, costLimit: number | null): StageRun {
+  const words = w.builtIn;
+  if (builtIn.state === 'running') {
+    return { act: 'stop', tip: words.stopTip(progress(builtIn, w, costLimit)) };
+  }
+  if (builtIn.state === 'stopping') {
+    return { act: 'stopping', tip: words.stopping(progress(builtIn, w, costLimit)) };
+  }
+  switch (builtIn.blockedBy) {
+    case 'key_missing':
+      return { act: 'settings', tip: words.noKey };
+    case 'nothing_waits':
+      return { act: 'off', tip: words.empty };
+    case 'price_unknown':
+      return { act: 'off', tip: words.price };
+    case null:
+      return { act: 'evaluate', tip: words.start };
+  }
+}
+
 function evaluateProblem(attention: readonly Attention[], w: StageWords): string {
+  const builtIn = attention.find((item) => item.kind === 'evaluation_failed');
+  if (builtIn) {
+    return (builtIn.reason ? w.builtIn.reasons[builtIn.reason] : undefined) ?? w.builtIn.failedRun;
+  }
   const failed = attention.find((item) => item.kind === 'run_failed' && item.stage !== 'collect');
   return failed?.error ? w.evaluationFailed(failed.error) : w.evaluationRunFailed;
 }

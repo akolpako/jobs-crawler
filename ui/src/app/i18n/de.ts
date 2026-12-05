@@ -86,6 +86,44 @@ export const de: Catalog = {
     evaluationFailed: (error) => `Bewertung fehlgeschlagen: ${error}`,
     evaluationRunFailed: 'Der letzte Bewertungslauf ist fehlgeschlagen',
     alreadyRunning: 'Es läuft bereits eine Sammlung.',
+    collectNow: 'Jetzt sammeln',
+    evaluationRunning: 'Die Bewertung läuft bereits: Sie wurde in einem anderen Tab gestartet.',
+    builtIn: {
+      start: 'Jetzt mit Claude bewerten',
+      noKey: 'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest, um hier zu bewerten',
+      empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
+      price:
+        'Der Preis eines manuell gewählten Modells ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0',
+      progress: (n: number, cost: string, limit: string | null) =>
+        `bewertet: ${num(n)} · ${cost}${limit ? ` von ${limit}` : ''}`,
+      stopTip: (progress: string) => `Bewertung anhalten: ${progress}`,
+      stopping: (progress: string) => `wird angehalten… ${progress}`,
+      skipped: (n: number) =>
+        `die eingebaute Bewertung konnte Stellen nicht bewerten: ${num(n)}; /jobs evaluate bewertet sie`,
+      failedRun: 'Die letzte eingebaute Bewertung ist fehlgeschlagen',
+      reasons: {
+        done: 'Fertig: Die Warteschlangen sind leer',
+        limit_vacancies: 'Stellenlimit erreicht',
+        limit_cost: 'Geldlimit erreicht',
+        stopped: 'Von Ihnen angehalten',
+        key_rejected: 'Anthropic hat den Schlüssel nicht angenommen',
+        billing: 'Anthropic hat wegen der Abrechnung abgelehnt',
+        rejected_request: 'Anthropic hat die Anfrage abgelehnt',
+        rate_limited: 'Anthropic hat die Anfragerate begrenzt',
+        unavailable: 'Anthropic war nicht erreichbar',
+        model_unavailable: 'Kein Modell für den Schlüssel verfügbar',
+        interrupted: 'Der Server wurde während des Laufs angehalten',
+        fault: 'Serverfehler, siehe Protokoll',
+      } as Readonly<Record<string, string>>,
+      question: {
+        title: 'Mit Claude bewerten?',
+        text: (vacancies: number, cost: string | null) =>
+          `Bis zu ${num(vacancies)} Stellen pro Schritt mit Claude (Anthropic) bewerten${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
+        queues: (filter: number, rating: number) =>
+          `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}. Limits und Modelle stehen unter Einstellungen → KI.`,
+        confirm: 'Bewerten',
+      },
+    },
   },
   unsaved: {
     title: (n) => `${num(n)} ungespeicherte ${n === 1 ? 'Änderung' : 'Änderungen'} verwerfen?`,
@@ -1699,10 +1737,10 @@ export const de: Catalog = {
     },
   },
   evaluate: {
-    hintTitle: 'Aus dem Chat gestartet',
-    hintBefore: 'Der Server ruft kein Modell auf. Führen Sie',
+    hintTitle: 'Zwei Wege zu starten',
+    hintBefore: 'Führen Sie',
     hintAfter:
-      'in Claude Code aus; diese Ansicht zeigt, was der Agent genommen und zurückgegeben hat.',
+      'in Claude Code aus, oder drücken Sie oben Play bei Evaluate: Der Server bewertet mit Ihrem Schlüssel aus Einstellungen → KI.',
     nav: {
       filtered: 'Aussortiert',
       filteredShort: 'Aussortiert',
@@ -1777,9 +1815,9 @@ export const de: Catalog = {
     },
     runs: {
       pane: 'Gewählter Lauf',
-      lead: 'Ein Lauf beginnt, wenn der Agent den ersten Stapel eines Schritts nimmt, und endet, wenn die Warteschlange leer ist oder sein letzter Stapel abläuft.',
+      lead: 'Ein Lauf pro Schritt des Agenten, vom ersten Stapel, bis die Warteschlange leer ist oder sein letzter Stapel abläuft; einer pro eingebautem Lauf.',
       emptyTitle: 'Noch keine Bewertungsläufe',
-      emptyText: 'Führen Sie /jobs evaluate in Claude Code aus.',
+      emptyText: 'Führen Sie /jobs evaluate in Claude Code aus oder drücken Sie Play bei Evaluate.',
       stepByAgent: (step) => `Schritt ${step}, vom Agenten gestartet.`,
       marks: 'Markierungen',
       errors: 'Fehler',
@@ -1797,6 +1835,65 @@ export const de: Catalog = {
       taken: 'Genommen',
       returnedLabel: 'Zurückgegeben',
       notReturned: 'Nicht zurückgegeben',
+      kinds: { all: 'Alle', agent: 'Agent', builtIn: 'Eingebaut' },
+      kindsLabel: 'Art des Laufs',
+      markTags: { limit: 'Limit', stopped: 'angehalten' },
+      builtIn: 'Eingebaut',
+      builtInHint: 'Der Server hat das Modell mit Ihrem Schlüssel aufgerufen',
+      builtInSummary: (n: number, cost: string, end: string) =>
+        `bewertet: ${num(n)} · ${cost} · ${end}`,
+      running: 'läuft',
+      stopping: 'wird angehalten…',
+      statusStopping: 'Wird angehalten…',
+      builtInLead:
+        'Eingebauter Lauf: Der Server hat mit Ihrem Schlüssel bewertet, gestartet von Ihnen.',
+      provider: 'Anbieter',
+      models: 'Modelle',
+      limits: 'Limits',
+      ended: 'Ende',
+      automatic: (tier: string) => `Automatisch · ${tier}`,
+      manual: 'Manuell',
+      noModel: 'kein Modell für den Schlüssel verfügbar; keine Tokens verbraucht',
+      notChosen: 'noch nicht gewählt',
+      smallDoes: (id: string) => `${id} für Filter, Orte und Übersetzung`,
+      largeDoes: (id: string) => `${id} für Rating und Firmenprofile`,
+      instead: (name: string | null) =>
+        name
+          ? `statt ${name}: für diesen Schlüssel nicht verfügbar`
+          : 'Ersatzmodell der Stufe: das erste ist für diesen Schlüssel nicht verfügbar',
+      limitsValue: (vacancies: number, cost: string | null) =>
+        `bis zu ${num(vacancies)} Stellen pro Schritt, ${cost ? `bis zu ${cost}` : 'ohne Geldlimit'}`,
+      vacancies: 'Stellen',
+      filterLine: (taken: number, passed: number, filtered: number) =>
+        `genommen: ${num(taken)}, durchgelassen: ${num(passed)}, ausgefiltert: ${num(filtered)}`,
+      places: 'Orte',
+      placesLine: (n: number) => `markierte Schreibweisen: ${num(n)}`,
+      ratingLine: (taken: number, rated: number, rejected: number) =>
+        `genommen: ${num(taken)}, bewertet: ${num(rated)}, durch rote Flagge abgelehnt: ${num(rejected)}`,
+      briefs: 'Firmenprofile',
+      briefsLine: (written: number, skipped: number) =>
+        `geschrieben: ${num(written)}${skipped > 0 ? `, übersprungen: ${num(skipped)}` : ''}`,
+      translated: 'Übersetzt',
+      refused: 'Zurückgestellt',
+      refusedNote: (n: number) =>
+        `${num(n)}: Der Agent bewertet sie; der eingebaute Lauf versucht es in 7 Tagen oder mit neuen Kriterien erneut`,
+      refusedAt: (step: string) => `im Schritt „${step}“`,
+      tokens: 'Tokens und Kosten',
+      total: (cost: string) => `gesamt ${cost}`,
+      noTokens: 'Keine Tokens verbraucht.',
+      columns: {
+        model: 'Modell',
+        input: 'Eingabe',
+        output: 'Ausgabe',
+        cacheWrite: 'Cache schreiben',
+        cacheRead: 'Cache lesen',
+        searches: 'Suchen',
+        cost: 'Kosten',
+      },
+      notes: 'Hinweise',
+      stop: 'Anhalten',
+      stopNote: 'Der laufende Aufruf wird beendet und behalten.',
+      stopFailed: 'Der Lauf konnte nicht angehalten werden:',
     },
   },
   digest: {
@@ -1858,6 +1955,24 @@ export const de: Catalog = {
       evaluationFailed: (step, error) =>
         `Der Schritt ${step} ist fehlgeschlagen${error ? `: ${error}` : '.'}`,
       steps: { filter: 'Filter', rating: 'Bewertung', collect: 'Sammeln' },
+      builtInFailed: {
+        key_rejected:
+          'Eingebaute Bewertung angehalten: Anthropic hat den Schlüssel nicht angenommen. Ersetzen Sie ihn unter Einstellungen → KI.',
+        billing:
+          'Eingebaute Bewertung angehalten: Anthropic hat wegen der Abrechnung abgelehnt. Prüfen Sie das Guthaben in der Anthropic-Konsole.',
+        model_unavailable:
+          'Eingebaute Bewertung angehalten: Keines der Modelle, die der Server kennt, ist für diesen Anthropic-Schlüssel verfügbar. Wählen Sie die Modelle manuell oder aktualisieren Sie den Server.',
+        rate_limited:
+          'Eingebaute Bewertung angehalten: Anthropic hat die Anfragerate begrenzt. Starten Sie später.',
+        unavailable:
+          'Eingebaute Bewertung angehalten: Anthropic ist gerade nicht erreichbar. Starten Sie später.',
+        interrupted:
+          'Eingebaute Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
+        fault: 'Eingebaute Bewertung durch einen Serverfehler angehalten; siehe Protokoll.',
+      } as Readonly<Record<string, string>>,
+      builtInRejected: (error: string | null) =>
+        `Eingebaute Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? `: ${error}` : '.'}`,
+      builtInFailedOther: 'Die eingebaute Bewertung ist fehlgeschlagen.',
       evaluation: 'Bewertung',
       aSource: 'Eine Quelle',
     },
@@ -1865,6 +1980,7 @@ export const de: Catalog = {
       vacancy: 'Stelle',
       places: 'Orte',
       proposals: 'Vorschläge',
+      ai: 'Einstellungen → KI',
     },
   },
   applied: {

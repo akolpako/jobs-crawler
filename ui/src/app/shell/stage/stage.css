@@ -100,6 +100,22 @@ a {
   cursor: default;
   filter: none;
 }
+.run.stop,
+:host(.strip) .run.stop,
+:host(.large) .run.stop {
+  padding: 0;
+  background: var(--accent);
+}
+.run.stop:disabled {
+  background: var(--line-strong);
+}
+a.run.off {
+  background: var(--line-strong);
+}
+a.run.off:hover {
+  background: var(--muted);
+  filter: none;
+}
 :host(.strip) .run {
   width: 20px;
   height: 20px;

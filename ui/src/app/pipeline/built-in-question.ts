@@ -1,0 +1,31 @@
+import { ModelSettings } from '../api/model';
+import { usd } from '../api/money';
+import type { Catalog } from '../i18n/en';
+import { Question } from '../shared/confirm/question';
+
+/** How many vacancies wait for each step of the evaluation. */
+export interface Queues {
+  readonly filter: number;
+  readonly rating: number;
+}
+
+/**
+ * The question before a built-in run: up to how many vacancies a step and how much money, that the texts go to the
+ * provider, and the queues. Without the settings (they could not be read) the server's defaults stand: 100 and $2.
+ */
+export function builtInQuestion(
+  w: Catalog['pipeline']['builtIn']['question'],
+  settings: ModelSettings | null,
+  queues: Queues,
+): Question {
+  const vacancies = settings?.limits.vacanciesPerStage ?? DEFAULT_VACANCIES;
+  const cost = settings?.limits.costUsd ?? DEFAULT_COST;
+  return {
+    title: w.title,
+    text: `${w.text(vacancies, cost > 0 ? usd(cost) : null)} ${w.queues(queues.filter, queues.rating)}`,
+    confirm: w.confirm,
+  };
+}
+
+const DEFAULT_VACANCIES = 100;
+const DEFAULT_COST = 2;

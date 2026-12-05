@@ -5,6 +5,8 @@ import { problemMessage } from '../api/problem';
 import { collectQuestionNow } from '../collect/collect-question';
 import { I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
+import { StageAct } from '../shell/stage/stage-view';
+import { builtInQuestion } from './built-in-question';
 import { emptyStages, stageViews } from './stage-views';
 
 /** How often the strip reads the pipeline again while a stage works. */
@@ -22,6 +24,8 @@ export class PipelineStore {
   private readonly confirmation = inject(Confirmation);
   private readonly i18n = inject(I18n);
   private readonly resource = this.api.pipeline();
+  /** The money limit of a built-in run, read with the question before a start; `null` until then. */
+  private readonly costLimit = signal<number | null>(null);
 
   /** The pipeline as read; `null` until the first answer. */
   readonly value = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
@@ -30,7 +34,7 @@ export class PipelineStore {
     const words = this.i18n.t().pipeline;
     const formats = this.i18n.formats();
     return this.resource.hasValue()
-      ? stageViews(this.resource.value(), (at) => formats.dateTime(at), words)
+      ? stageViews(this.resource.value(), (at) => formats.dateTime(at), words, this.costLimit())
       : emptyStages(words);
   });
   readonly working = computed(() => this.stages().some((stage) => stage.running));
@@ -48,14 +52,21 @@ export class PipelineStore {
   /** A start request from the strip is on its way. */
   readonly starting = signal(false);
   /** Why the last start from the strip did not happen, kept as the error so its text follows the language. */
-  private readonly startFailure = signal<{ readonly error: unknown } | null>(null);
+  private readonly startFailure = signal<{
+    readonly error: unknown;
+    readonly what: 'collect' | 'evaluate' | 'stop';
+  } | null>(null);
   /** Why the last start from the strip did not happen; `null` after a good one. */
   readonly startError = computed(() => {
     const failure = this.startFailure();
     if (!failure) return null;
     const t = this.i18n.t();
-    return failure.error instanceof HttpErrorResponse && failure.error.status === 409
-      ? t.pipeline.alreadyRunning
+    if (!(failure.error instanceof HttpErrorResponse) || failure.error.status !== 409) {
+      return problemMessage(failure.error, t.problem);
+    }
+    if (failure.what === 'collect') return t.pipeline.alreadyRunning;
+    return failure.what === 'evaluate' && isRunRunning(failure.error)
+      ? t.pipeline.evaluationRunning
       : problemMessage(failure.error, t.problem);
   });
   /** Grows with every collection started from the UI. */
@@ -70,6 +81,61 @@ export class PipelineStore {
       );
       onCleanup(() => clearTimeout(timer));
     });
+  }
+
+  /** The round button of a stage: collect, start the built-in evaluation or stop it. */
+  async act(act: StageAct): Promise<void> {
+    switch (act) {
+      case 'collect':
+        return this.start();
+      case 'evaluate':
+        return this.startEvaluation();
+      case 'stop':
+        return this.stopEvaluation();
+      case 'stopping':
+      case 'off':
+      case 'settings':
+        return;
+    }
+  }
+
+  /** Starts the built-in evaluation once the user agreed to its limits and to the texts going to the provider. */
+  async startEvaluation(): Promise<void> {
+    this.starting.set(true);
+    this.startFailure.set(null);
+    try {
+      const settings = await this.api.readModelSettings().catch(() => null);
+      if (settings) this.costLimit.set(settings.limits.costUsd);
+      const evaluate = this.value()?.evaluate;
+      const question = builtInQuestion(this.i18n.t().pipeline.builtIn.question, settings, {
+        filter: evaluate?.waitingForFilter ?? 0,
+        rating: evaluate?.waitingForRating ?? 0,
+      });
+      if (!(await this.confirmation.ask(question))) return;
+      await this.api.startBuiltIn();
+    } catch (error) {
+      this.startFailure.set({ error, what: 'evaluate' });
+    } finally {
+      this.starting.set(false);
+      this.reload();
+    }
+  }
+
+  /** Asks the built-in run to stop; the strip shows it stopping until the call under way ends. */
+  async stopEvaluation(
+    runId: string | null | undefined = this.value()?.evaluate.builtIn.runId,
+  ): Promise<void> {
+    if (!runId) return;
+    this.starting.set(true);
+    this.startFailure.set(null);
+    try {
+      await this.api.stopBuiltIn(runId);
+    } catch (error) {
+      this.startFailure.set({ error, what: 'stop' });
+    } finally {
+      this.starting.set(false);
+      this.reload();
+    }
   }
 
   /** Collects every enabled source once the user agreed to the requests it sends. */
@@ -94,7 +160,7 @@ export class PipelineStore {
     try {
       await this.api.startCollection({ source: null, dryRun: false });
     } catch (error) {
-      this.startFailure.set({ error });
+      this.startFailure.set({ error, what: 'collect' });
     } finally {
       this.refresh();
     }
@@ -110,4 +176,10 @@ export class PipelineStore {
     this.started.update((n) => n + 1);
     this.resource.reload();
   }
+}
+
+/** A 409 of a start that names the runs under way, as opposed to one that says nothing waits. */
+function isRunRunning(error: HttpErrorResponse): boolean {
+  const body: unknown = error.error;
+  return typeof body === 'object' && body !== null && 'runIds' in body;
 }

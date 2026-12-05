@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Stage } from './stage';
-import { StageView } from './stage-view';
+import { StageAct, StageRun, StageView } from './stage-view';
 
 const REST: StageView = {
   key: 'evaluate',
@@ -14,8 +14,11 @@ const REST: StageView = {
   facts: [{ count: 0, text: 'waiting for the agent' }],
   drop: '31 filtered out',
   source: null,
-  startable: false,
+  run: null,
+  state: null,
 };
+
+const COLLECT: StageRun = { act: 'collect', tip: 'Collect now' };
 
 describe('Stage', () => {
   function render(stage: Partial<StageView>, size: 'strip' | 'large' = 'strip', current = false) {
@@ -77,11 +80,11 @@ describe('Stage', () => {
     it('starts a collection from the play button, grey while running', () => {
       const { element, fixture } = render({
         key: 'collect',
-        startable: true,
+        run: COLLECT,
         waitingForAgent: null,
       });
       let started = 0;
-      fixture.componentInstance.start.subscribe(() => started++);
+      fixture.componentInstance.act.subscribe(() => started++);
       const play = element.querySelector('button.run') as HTMLButtonElement;
 
       play.click();
@@ -90,7 +93,7 @@ describe('Stage', () => {
       fixture.componentRef.setInput('stage', {
         ...REST,
         key: 'collect',
-        startable: true,
+        run: COLLECT,
         running: true,
       });
       fixture.detectChanges();
@@ -119,6 +122,61 @@ describe('Stage', () => {
       expect(render({}).element.querySelector('.word')?.textContent).toBe('Evaluate');
     });
 
+    it('starts the built-in evaluation from its play button', () => {
+      const { element, fixture } = render({
+        run: { act: 'evaluate', tip: 'Evaluate with Claude now' },
+      });
+      const acts: StageAct[] = [];
+      fixture.componentInstance.act.subscribe((act) => acts.push(act));
+      const play = element.querySelector('button.run') as HTMLButtonElement;
+
+      play.click();
+
+      expect(acts).toEqual(['evaluate']);
+      expect(play.getAttribute('aria-label')).toBe('Evaluate with Claude now');
+      expect(play.classList).not.toContain('stop');
+    });
+
+    it('turns into a violet Stop while the built-in evaluation runs', () => {
+      const { element, fixture } = render({
+        running: true,
+        run: { act: 'stop', tip: 'Stop the evaluation: evaluated 24 · $0.31 of $2.00' },
+      });
+      const acts: StageAct[] = [];
+      fixture.componentInstance.act.subscribe((act) => acts.push(act));
+      const stop = element.querySelector('button.run.stop') as HTMLButtonElement;
+
+      stop.click();
+
+      expect(acts).toEqual(['stop']);
+      expect(stop.disabled).toBe(false);
+      expect(stop.querySelector('rect')).not.toBeNull();
+    });
+
+    it('greys Stop out while the run is stopping', () => {
+      const { element } = render({
+        running: true,
+        run: { act: 'stopping', tip: 'stopping… evaluated 24 · $0.31 of $2.00' },
+      });
+
+      expect((element.querySelector('button.run.stop') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('greys play out when nothing waits', () => {
+      const { element } = render({ run: { act: 'off', tip: 'Nothing to evaluate' } });
+
+      expect((element.querySelector('button.run') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('links a grey play to Settings → AI without a key', () => {
+      const { element } = render({ run: { act: 'settings', tip: 'Set an API key' } });
+      const link = element.querySelector('a.run.off');
+
+      expect(link?.getAttribute('href')).toBe('/settings/ai');
+      expect(link?.getAttribute('aria-label')).toBe('Set an API key');
+      expect(element.querySelector('button.run')).toBeNull();
+    });
+
     it('has no play button on other stages', () => {
       expect(render({}).element.querySelector('button.run')).toBeNull();
     });
@@ -142,6 +200,20 @@ describe('Stage', () => {
 
       expect(marks(element)).toEqual(['bdg warn', 'bdg ai']);
       expect(element.querySelector('.state')?.textContent).toBe('Run failed');
+    });
+
+    it('says how the built-in run goes under the tile', () => {
+      const { element } = render(
+        {
+          running: true,
+          state: 'evaluated 24 · $0.31 of $2.00',
+          run: { act: 'stop', tip: 'Stop' },
+        },
+        'large',
+      );
+
+      expect(element.querySelector('.state')?.textContent).toBe('evaluated 24 · $0.31 of $2.00');
+      expect(element.querySelector('button.run.stop')).not.toBeNull();
     });
 
     it('shows the violet mark when the user has something waiting', () => {

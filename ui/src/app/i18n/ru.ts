@@ -92,6 +92,44 @@ export const ru: Catalog = {
     evaluationFailed: (error) => `Оценка не удалась: ${error}`,
     evaluationRunFailed: 'Последний запуск оценки не удался',
     alreadyRunning: 'Сбор уже идёт.',
+    collectNow: 'Собрать сейчас',
+    evaluationRunning: 'Оценка уже идёт: её запустили из другой вкладки.',
+    builtIn: {
+      start: 'Оценить моделью Claude сейчас',
+      noKey: 'Задайте ключ в Настройках → ИИ, чтобы оценивать здесь',
+      empty: 'Оценивать нечего: очереди пусты',
+      price:
+        'Цена модели, выбранной вручную, неизвестна: выберите другую модель или уровень либо поставьте лимит по деньгам 0 в Настройках → ИИ',
+      progress: (count: number, cost: string, limit: string | null) =>
+        `оценено ${num(count)} · ${cost}${limit ? ` из ${limit}` : ''}`,
+      stopTip: (progress: string) => `Остановить оценку: ${progress}`,
+      stopping: (progress: string) => `останавливается… ${progress}`,
+      skipped: (count: number) =>
+        `встроенная оценка не смогла оценить ${n(count, 'вакансию', 'вакансии', 'вакансий')}, их оценит /jobs evaluate`,
+      failedRun: 'Последняя встроенная оценка не удалась',
+      reasons: {
+        done: 'Готово: очереди пусты',
+        limit_vacancies: 'Исчерпан лимит вакансий',
+        limit_cost: 'Исчерпан лимит по деньгам',
+        stopped: 'Остановлено вами',
+        key_rejected: 'Anthropic не принял ключ',
+        billing: 'Anthropic отказал из-за оплаты',
+        rejected_request: 'Anthropic отклонил запрос',
+        rate_limited: 'Anthropic ограничил частоту запросов',
+        unavailable: 'Anthropic был недоступен',
+        model_unavailable: 'Ключу недоступна ни одна модель',
+        interrupted: 'Сервер остановился посреди запуска',
+        fault: 'Ошибка сервера, см. журнал',
+      } as Readonly<Record<string, string>>,
+      question: {
+        title: 'Оценить моделью Claude?',
+        text: (vacancies: number, cost: string | null) =>
+          `Оценить до ${num(vacancies)} вакансий на шаг моделью Claude (Anthropic)${cost ? `, не дороже ${cost}` : ''}? Тексты вакансий и ваши критерии уйдут в Anthropic.`,
+        queues: (filter: number, rating: number) =>
+          `Ждут фильтра: ${num(filter)}, рейтинга: ${num(rating)}. Лимиты и модели — в Настройках → ИИ.`,
+        confirm: 'Оценить',
+      },
+    },
   },
   unsaved: {
     title: (count) => `Уйти со страницы? Не сохранено изменений: ${num(count)}`,
@@ -1691,9 +1729,10 @@ export const ru: Catalog = {
     },
   },
   evaluate: {
-    hintTitle: 'Запускается из чата',
-    hintBefore: 'Сервер не вызывает модель. Запустите',
-    hintAfter: 'в Claude Code; этот экран показывает, что агент взял и вернул.',
+    hintTitle: 'Два способа запуска',
+    hintBefore: 'Запустите',
+    hintAfter:
+      'в Claude Code или нажмите play на Evaluate вверху: сервер оценит с вашим ключом из Настроек → ИИ.',
     nav: {
       filtered: 'Отсеяны',
       filteredShort: 'Отсеяны',
@@ -1767,9 +1806,9 @@ export const ru: Catalog = {
     },
     runs: {
       pane: 'Выбранный запуск',
-      lead: 'Запуск начинается, когда агент берёт первую пачку шага, и заканчивается, когда очередь пуста или истекла его последняя пачка.',
+      lead: 'Один запуск на шаг агента, от первой пачки до пустой очереди или истечения последней пачки; один на встроенный запуск.',
       emptyTitle: 'Запусков оценки ещё нет',
-      emptyText: 'Запустите /jobs evaluate в Claude Code.',
+      emptyText: 'Запустите /jobs evaluate в Claude Code или нажмите play на Evaluate.',
       stepByAgent: (step) => `Шаг «${step}», запустил агент.`,
       marks: 'Пометки',
       errors: 'Ошибки',
@@ -1787,6 +1826,64 @@ export const ru: Catalog = {
       taken: 'Взято',
       returnedLabel: 'Возвращено',
       notReturned: 'Не возвращено',
+      kinds: { all: 'Все', agent: 'Агент', builtIn: 'Встроенные' },
+      kindsLabel: 'Вид запуска',
+      markTags: { limit: 'лимит', stopped: 'остановлен' },
+      builtIn: 'Встроенный',
+      builtInHint: 'Сервер вызывал модель с вашим ключом',
+      builtInSummary: (count: number, cost: string, end: string) =>
+        `оценено: ${num(count)} · ${cost} · ${end}`,
+      running: 'идёт',
+      stopping: 'останавливается…',
+      statusStopping: 'Останавливается…',
+      builtInLead: 'Встроенный запуск: сервер оценивал с вашим ключом, запустили вы.',
+      provider: 'Провайдер',
+      models: 'Модели',
+      limits: 'Лимиты',
+      ended: 'Конец',
+      automatic: (tier: string) => `Автоматически · ${tier}`,
+      manual: 'Вручную',
+      noModel: 'ключу недоступна ни одна модель; токены не потрачены',
+      notChosen: 'ещё не выбраны',
+      smallDoes: (id: string) => `${id} для фильтра, мест и перевода`,
+      largeDoes: (id: string) => `${id} для рейтинга и справок`,
+      instead: (name: string | null) =>
+        name
+          ? `вместо ${name}: недоступна этому ключу`
+          : 'запасная модель уровня: первая недоступна этому ключу',
+      limitsValue: (vacancies: number, cost: string | null) =>
+        `до ${num(vacancies)} вакансий на шаг, ${cost ? `до ${cost}` : 'без лимита по деньгам'}`,
+      vacancies: 'Вакансии',
+      filterLine: (taken: number, passed: number, filtered: number) =>
+        `взято: ${num(taken)}, прошли: ${num(passed)}, отсеяно: ${num(filtered)}`,
+      places: 'Места',
+      placesLine: (count: number) => `отмечено написаний: ${num(count)}`,
+      ratingLine: (taken: number, rated: number, rejected: number) =>
+        `взято: ${num(taken)}, оценено: ${num(rated)}, отклонено красным флагом: ${num(rejected)}`,
+      briefs: 'Справки о компаниях',
+      briefsLine: (written: number, skipped: number) =>
+        `написано: ${num(written)}${skipped > 0 ? `, пропущено: ${num(skipped)}` : ''}`,
+      translated: 'Переведено',
+      refused: 'Отложено',
+      refusedNote: (count: number) =>
+        `${num(count)}: их оценит агент; встроенный запуск попробует снова через 7 дней или с новыми критериями`,
+      refusedAt: (step: string) => `на шаге «${step}»`,
+      tokens: 'Токены и стоимость',
+      total: (cost: string) => `итого ${cost}`,
+      noTokens: 'Токены не потрачены.',
+      columns: {
+        model: 'Модель',
+        input: 'Ввод',
+        output: 'Вывод',
+        cacheWrite: 'Запись кэша',
+        cacheRead: 'Чтение кэша',
+        searches: 'Поиски',
+        cost: 'Стоимость',
+      },
+      notes: 'Заметки',
+      stop: 'Остановить',
+      stopNote: 'Идущий вызов доходит до конца, его результат сохраняется.',
+      stopFailed: 'Запуск не удалось остановить:',
     },
   },
   digest: {
@@ -1848,12 +1945,29 @@ export const ru: Catalog = {
       evaluationFailed: (step, error) => `Шаг «${step}» не удался${error ? `: ${error}` : '.'}`,
       steps: { filter: 'фильтр', rating: 'оценка', collect: 'сбор' },
       evaluation: 'оценка',
+      builtInFailed: {
+        key_rejected:
+          'Встроенная оценка остановлена: Anthropic не принял ключ. Замените его в Настройках → ИИ.',
+        billing:
+          'Встроенная оценка остановлена: Anthropic отказал из-за оплаты. Проверьте баланс в консоли Anthropic.',
+        model_unavailable:
+          'Встроенная оценка остановлена: ни одна модель, которую знает сервер, не доступна этому ключу Anthropic. Выберите модели вручную или обновите сервер.',
+        rate_limited:
+          'Встроенная оценка остановлена: Anthropic ограничил частоту запросов. Запустите позже.',
+        unavailable: 'Встроенная оценка остановлена: Anthropic сейчас недоступен. Запустите позже.',
+        interrupted: 'Встроенная оценка остановлена: сервер остановился посреди запуска.',
+        fault: 'Встроенная оценка остановлена ошибкой сервера, см. журнал.',
+      } as Readonly<Record<string, string>>,
+      builtInRejected: (error: string | null) =>
+        `Встроенная оценка остановлена: Anthropic отклонил запрос${error ? `: ${error}` : '.'}`,
+      builtInFailedOther: 'Встроенная оценка не удалась.',
       aSource: 'Источник',
     },
     links: {
       vacancy: 'Вакансия',
       places: 'Места',
       proposals: 'Предложения',
+      ai: 'Настройки → ИИ',
     },
   },
   applied: {

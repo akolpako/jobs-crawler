@@ -12,7 +12,7 @@
         [stages]="pipeline.stages()"
         size="large"
         [starting]="pipeline.starting()"
-        (start)="pipeline.start()"
+        (act)="pipeline.act($event)"
       />
     </div>
     <div aria-live="polite">

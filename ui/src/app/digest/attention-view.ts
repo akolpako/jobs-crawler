@@ -33,6 +33,8 @@ function attentionItem({ t, f }: Words, item: Attention): AttentionItem {
       return toCollect(t, 'warn', w.budget_spent(sourceName(t, item)));
     case 'run_failed':
       return item.stage === 'collect' ? collectFailed(t, item) : evaluationFailed(t, item);
+    case 'evaluation_failed':
+      return builtInFailed(t, item);
     case 'closed_in_preparation':
       return {
         status: 'fail',
@@ -116,4 +118,29 @@ function evaluationFailed(t: Catalog, item: Attention): AttentionItem {
     link: '/evaluate',
     queryParams: { view: 'runs' },
   };
+}
+
+/** Reasons the user fixes in Settings → AI; the others only wait, so their line leads to the runs. */
+const FIXED_IN_SETTINGS: ReadonlySet<string> = new Set([
+  'key_rejected',
+  'billing',
+  'model_unavailable',
+]);
+
+function builtInFailed(t: Catalog, item: Attention): AttentionItem {
+  const w = t.digest.kinds;
+  const reason = item.reason ?? '';
+  const text =
+    reason === 'rejected_request'
+      ? w.builtInRejected(item.error)
+      : (w.builtInFailed[reason] ?? w.builtInFailedOther);
+  return FIXED_IN_SETTINGS.has(reason)
+    ? { status: 'fail', text, linkLabel: t.digest.links.ai, link: '/settings/ai' }
+    : {
+        status: 'fail',
+        text,
+        linkLabel: t.screens.evaluate,
+        link: '/evaluate',
+        queryParams: { view: 'runs' },
+      };
 }

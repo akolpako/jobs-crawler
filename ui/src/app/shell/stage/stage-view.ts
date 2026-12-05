@@ -6,6 +6,18 @@ export interface StageFact {
   readonly text: string;
 }
 
+/**
+ * The round button of a stage. `collect` and `evaluate` start, `stop` stops the built-in evaluation; `stopping` and
+ * `off` are grey and inactive; `settings` is a grey link to Settings → AI, where the missing key is set.
+ */
+export type StageAct = 'collect' | 'evaluate' | 'stop' | 'stopping' | 'off' | 'settings';
+
+/** The round button of a stage and what its tooltip says. */
+export interface StageRun {
+  readonly act: StageAct;
+  readonly tip: string;
+}
+
 /** What a stage of the pipeline shows in the strip and on the Digest. */
 export interface StageView {
   readonly key: StageKey;
@@ -23,8 +35,10 @@ export interface StageView {
   readonly drop: string | null;
   /** The source collecting now; `null` when none or not Collect. */
   readonly source: SourceMark | null;
-  /** Only Collect is started from the UI. */
-  readonly startable: boolean;
+  /** The round button; `null` at a stage the UI does not start. */
+  readonly run: StageRun | null;
+  /** How a run of the stage goes or went, such as `evaluated 24 · $0.31 of $2.00`; `null` when there is nothing to say. */
+  readonly state: string | null;
 }
 
 /** The tooltip of a stage: the problem and the numbers. */
@@ -32,5 +46,7 @@ export function stageTip(stage: StageView): string {
   const facts = stage.facts.map((fact) =>
     fact.count === undefined ? fact.text : `${fact.count} ${fact.text}`,
   );
-  return [stage.problem, ...facts].filter((part): part is string => !!part).join('; ');
+  return [stage.problem ?? stage.state, ...facts]
+    .filter((part): part is string => !!part)
+    .join('; ');
 }

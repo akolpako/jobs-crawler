@@ -1,0 +1,139 @@
+import { type APIRequestContext, type Page } from '@playwright/test';
+import { expect, expectAccessible, SERVER, test } from './fixtures';
+
+/**
+ * The built-in evaluation end to end on the provider of the end-to-end server (`E2eModelClient`): the word a key ends
+ * with picks how the provider answers, and nothing leaves the machine.
+ */
+const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
+const NO_MODEL_KEY = 'sk-ant-e2e-invented-nomodel';
+
+async function saveKey(request: APIRequestContext, key: string): Promise<void> {
+  const response = await request.put(`${SERVER}/api/model/key`, { data: { key } });
+  expect(response.ok()).toBe(true);
+}
+
+/** The key that takes every model and the vacancies of `E2eFilterBatch` waiting for the filter. */
+async function readyToEvaluate(request: APIRequestContext): Promise<void> {
+  await saveKey(request, KEY);
+  expect((await request.post(`${SERVER}/e2e/filter-batch`)).ok()).toBe(true);
+}
+
+function tile(page: Page) {
+  return page.locator('app-digest-page li.stage[data-stage="evaluate"]');
+}
+
+function stripButton(page: Page) {
+  return page.locator('header li.stage[data-stage="evaluate"] .run');
+}
+
+/** Presses play on the Evaluate tile of Digest, agrees and waits until the run has ended. */
+async function evaluateFromDigest(page: Page): Promise<void> {
+  await page.goto('/digest');
+  await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toContainText('Evaluate up to 100 vacancies a step with Claude');
+  await question.getByRole('button', { name: 'Evaluate' }).click();
+  await expect(tile(page).getByRole('button', { name: 'Evaluate with Claude now' })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
+test.describe('Built-in evaluation', () => {
+  test('without a key play is a grey link to Settings → AI', async ({ page }) => {
+    await page.goto('/evaluate');
+
+    const play = stripButton(page);
+    await expect(play).toHaveAttribute('title', 'Set an API key in Settings → AI to evaluate here');
+    await play.click();
+
+    await expect(page).toHaveURL(/\/settings\/ai$/);
+  });
+
+  test('evaluates the queues from Digest and lists the run in Evaluate → Runs', async ({
+    page,
+    request,
+  }) => {
+    await readyToEvaluate(request);
+
+    await evaluateFromDigest(page);
+
+    await expect(tile(page).locator('.bdg.warn')).toHaveCount(0);
+    await page.goto('/evaluate?view=runs');
+    await page.getByRole('button', { name: /^Built-in/ }).click();
+    const row = page.locator('app-run-list .runrow').first();
+    await expect(row).toContainText('Built-in');
+    await expect(row).toContainText('Done: nothing left in the queues');
+    const pane = page.locator('app-sheet [pane]');
+    await expect(pane).toContainText('Automatic · Balanced');
+    await expect(pane).toContainText('claude-haiku-5-5 for the filter, places and translation');
+    await expect(pane.locator('app-data-table tbody tr').first()).toContainText('claude-haiku-5-5');
+    await expect(pane).toContainText('At the prices of');
+    await expect(pane).not.toContainText('0 taken: 0 passed');
+    await expectAccessible(page, 'app-evaluate-page');
+  });
+
+  test('says on Digest when no model is available to the key', async ({ page, request }) => {
+    await saveKey(request, NO_MODEL_KEY);
+
+    await evaluateFromDigest(page);
+
+    await expect(tile(page).locator('.bdg.warn')).toBeVisible();
+    const line = page
+      .locator('app-attention li')
+      .filter({ hasText: 'Built-in evaluation stopped' });
+    await expect(line).toContainText(
+      'none of the models the server knows is available to this Anthropic key',
+    );
+    await line.getByRole('link', { name: 'Settings → AI' }).click();
+    await expect(page).toHaveURL(/\/settings\/ai$/);
+  });
+});
+
+const LOOKS = {
+  light: { colorScheme: 'light', viewport: { width: 1440, height: 900 } },
+  dark: { colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
+  phone: { colorScheme: 'light', viewport: { width: 390, height: 844 } },
+} as const;
+
+for (const [look, use] of Object.entries(LOOKS)) {
+  test.describe(`Built-in evaluation, ${look}`, () => {
+    test.use(use);
+
+    test('the failed run looks as agreed on Digest and passes the accessibility checks', async ({
+      page,
+      request,
+    }) => {
+      await saveKey(request, NO_MODEL_KEY);
+      await evaluateFromDigest(page);
+      await expect(tile(page).locator('.bdg.warn')).toBeVisible();
+
+      await expect(page.locator('app-digest-page .flow')).toHaveScreenshot(
+        `built-in-failed-flow-${look}.png`,
+      );
+      await expectAccessible(page, 'app-digest-page');
+    });
+
+    test('the pane of a built-in run looks as agreed and passes the accessibility checks', async ({
+      page,
+      request,
+    }) => {
+      await readyToEvaluate(request);
+      await evaluateFromDigest(page);
+      await page.goto('/evaluate?view=runs');
+      await page.getByRole('button', { name: /^Built-in/ }).click();
+      const pane = page.locator('app-sheet [pane]');
+      await expect(pane).toContainText('Automatic · Balanced');
+      await page.waitForLoadState('networkidle');
+
+      await expect(pane).toHaveScreenshot(`built-in-pane-${look}.png`, {
+        mask: [
+          pane.locator('.screen-head h2'),
+          pane.locator('app-kv').first().locator('dd').nth(4),
+          pane.locator('section').filter({ hasText: 'At the prices of' }).locator('p.note'),
+        ],
+      });
+      await expectAccessible(page, 'app-evaluate-page');
+    });
+  });
+}

@@ -11,8 +11,10 @@ import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompany
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateCompanyException;
 import io.github.akolpako.jobscrawler.domain.company.Company;
-import java.time.Duration;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.http.CacheControl;
@@ -36,9 +38,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/companies")
 class CompanyController {
 
-    /** A stored logo never changes: the server downloads one per company. */
-    private static final CacheControl LOGO_CACHE =
-            CacheControl.maxAge(Duration.ofDays(7)).cachePrivate();
+    /**
+     * The logo agent may replace a stored logo, so the browser asks each time and gets 304 while the picture's ETag
+     * still matches.
+     */
+    private static final CacheControl LOGO_CACHE = CacheControl.noCache().cachePrivate();
 
     private final QueryCompaniesUseCase query;
     private final ManageCompaniesUseCase manage;
@@ -95,9 +99,20 @@ class CompanyController {
             return ResponseEntity.ok()
                     .contentType(MediaType.IMAGE_PNG)
                     .cacheControl(LOGO_CACHE)
+                    .eTag(eTag(png))
                     .body(png);
         } catch (UnknownCompanyException e) {
             throw new NotFoundException(e.message());
+        }
+    }
+
+    private static String eTag(byte[] png) {
+        try {
+            return "\""
+                    + HexFormat.of()
+                            .formatHex(MessageDigest.getInstance("SHA-256").digest(png), 0, 16) + "\"";
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is missing", e);
         }
     }
 

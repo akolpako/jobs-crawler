@@ -25,7 +25,11 @@ public final class FakeLogoDownloader implements LogoDownloader {
     private final Set<String> temporary = new HashSet<>();
 
     public FakeLogoDownloader withPicture(String link) {
-        pictures.put(link, PICTURE);
+        return withPicture(link, PICTURE);
+    }
+
+    public FakeLogoDownloader withPicture(String link, LogoPng picture) {
+        pictures.put(link, picture);
         return this;
     }
 

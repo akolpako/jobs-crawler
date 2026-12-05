@@ -79,7 +79,8 @@ public class CompanyTools {
                     @Nullable
                     BriefFindingsInput findings) {
         return results.call(
-                "company_save_brief", () -> view(manage.saveBrief(companyId, update(kind, text, findings)), null));
+                "company_save_brief",
+                () -> view(manage.saveBrief(companyId, update(kind, text, findings)), LogoAnswer.NONE));
     }
 
     @McpTool(
@@ -113,7 +114,9 @@ public class CompanyTools {
             not a wide logo, not SVG); it is tried first. At most three requests a call. The answer is the company \
             with logo: stored, or logoRefused with the reasons. When you found neither, call it with \
             notFound true and nothing else: the company is not listed again. After a refusal a new logoUrl is \
-            tried; the same link again is refused without a request.""",
+            tried; the same link again is refused without a request. For a company that has a logo, a call with \
+            another link replaces it; when no link gives a picture the stored logo stays, and the answer says so in \
+            logoNote with the reasons in logoRefused. The link the stored logo came from is not downloaded again.""",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = false,
@@ -145,11 +148,13 @@ public class CompanyTools {
                     throw new InvalidValueException(McpRefusal.NOT_FOUND_ALONE.with());
                 }
                 logos.notFound(companyId);
-                return view(query.find(companyId).orElseThrow(() -> new UnknownCompanyException(companyId)), null);
+                return view(
+                        query.find(companyId).orElseThrow(() -> new UnknownCompanyException(companyId)),
+                        LogoAnswer.NONE);
             }
             LogoOutcome outcome = logos.fromAgent(companyId, new LogoHint(logoUrl, website));
             Company company = query.find(companyId).orElseThrow(() -> new UnknownCompanyException(companyId));
-            return view(company, outcome instanceof LogoOutcome.Refused(String reason) ? reason : null);
+            return view(company, LogoAnswer.of(outcome));
         });
     }
 
@@ -169,8 +174,8 @@ public class CompanyTools {
                         : McpKeys.parse(Company.InterviewStyle.class, interviewStyle, "interviewStyle"));
     }
 
-    private CompanyView view(Company company, @Nullable String logoRefused) {
-        return CompanyView.from(company, calendar.today(), logoRefused);
+    private CompanyView view(Company company, LogoAnswer logo) {
+        return CompanyView.from(company, calendar.today(), logo);
     }
 
     @McpTool(

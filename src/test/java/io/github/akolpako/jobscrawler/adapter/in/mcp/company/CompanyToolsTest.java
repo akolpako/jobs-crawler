@@ -208,6 +208,37 @@ class CompanyToolsTest {
     }
 
     @Test
+    void saveLogo_companyWithLogoAndANewLink_answersTheReplacedLogoWithoutNote() {
+        given(logos.fromAgent(any(), any())).willReturn(new LogoOutcome.Stored(LOGO_URL));
+        given(query.find("company-1")).willReturn(Optional.of(WITH_LOGO));
+
+        ToolCallAssert.assertThat(mcp.call("company_save_logo", Map.of("companyId", "company-1", "logoUrl", LOGO_URL)))
+                .containsJson("{\"logo\": \"stored\"}")
+                .hasNoFields("logoRefused", "logoNote");
+    }
+
+    @Test
+    void saveLogo_noLinkReplacesTheStoredLogo_saysItStaysWithTheReasons() {
+        given(logos.fromAgent(any(), any())).willReturn(new LogoOutcome.NotReplaced(LOGO_URL + ": answered HTTP 404"));
+        given(query.find("company-1")).willReturn(Optional.of(WITH_LOGO));
+
+        ToolCallAssert.assertThat(mcp.call("company_save_logo", Map.of("companyId", "company-1", "logoUrl", LOGO_URL)))
+                .containsJson("""
+                        {"logo": "stored", "logoRefused": "%s: answered HTTP 404",
+                         "logoNote": "not replaced: no link gave a picture, the stored logo stays"}""".formatted(LOGO_URL));
+    }
+
+    @Test
+    void saveLogo_linkOfTheStoredLogo_saysItIsAlreadyStoredFromIt() {
+        given(logos.fromAgent(any(), any())).willReturn(new LogoOutcome.AlreadyFrom(LOGO_URL));
+        given(query.find("company-1")).willReturn(Optional.of(WITH_LOGO));
+
+        ToolCallAssert.assertThat(mcp.call("company_save_logo", Map.of("companyId", "company-1", "logoUrl", LOGO_URL)))
+                .containsJson("""
+                        {"logo": "stored", "logoNote": "already stored from %s; nothing was downloaded"}""".formatted(LOGO_URL));
+    }
+
+    @Test
     void saveLogo_notFound_marksTheCompany() {
         given(query.find("company-1")).willReturn(Optional.of(STORED));
 

@@ -5,6 +5,7 @@ import org.assertj.core.api.AbstractAssert;
 import org.assertj.core.api.Assertions;
 import org.springframework.test.json.JsonAssert;
 import org.springframework.test.json.JsonCompareMode;
+import tools.jackson.databind.json.JsonMapper;
 
 public final class ToolCallAssert extends AbstractAssert<ToolCallAssert, ToolCall> {
 
@@ -27,6 +28,16 @@ public final class ToolCallAssert extends AbstractAssert<ToolCallAssert, ToolCal
     public ToolCallAssert containsJson(String expected) {
         succeeded();
         JsonAssert.comparator(JsonCompareMode.LENIENT).assertIsMatch(expected, actual.text());
+        return this;
+    }
+
+    /** Succeeded with a JSON object that has none of these fields; a {@code null} field is left out of an answer. */
+    public ToolCallAssert hasNoFields(String... names) {
+        succeeded();
+        Assertions.assertThat(
+                        JsonMapper.builder().build().readTree(actual.text()).propertyNames())
+                .as("fields of the answer of %s", subject())
+                .doesNotContain(names);
         return this;
     }
 

@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
  * @param fullBrief  {@code null} until an application is prepared
  * @param logo       {@code stored} when the server holds the company's logo; {@code null} otherwise
  * @param logoRefused only in the answer of {@code company_save_logo}: why the logo given was not taken
+ * @param logoNote    only in the answer of {@code company_save_logo} for a company that had a logo: that it stays
+ *                    and why
  * @param language    only in the answer of {@code company_get}: the user's main language the agent writes the full
  *                    brief in
  */
@@ -34,26 +36,26 @@ public record CompanyView(
         @Nullable LocalDate reapplyAfter,
         @Nullable String logo,
         @Nullable String logoRefused,
+        @Nullable String logoNote,
         @Nullable String language) {
 
     private static final String STORED = "stored";
 
     public static CompanyView from(Company company, LocalDate today) {
-        return from(company, today, null);
+        return of(company, today, LogoAnswer.NONE, null);
     }
 
     /** The answer of {@code company_get}, which tells the agent the language to write the full brief in. */
     static CompanyView withLanguage(Company company, LocalDate today, MainLanguage language) {
-        return of(company, today, null, language.key());
+        return of(company, today, LogoAnswer.NONE, language.key());
     }
 
-    /** @param logoRefused why the logo the agent gave was not taken; {@code null} when it was or none was given */
-    static CompanyView from(Company company, LocalDate today, @Nullable String logoRefused) {
-        return of(company, today, logoRefused, null);
+    /** The answer of {@code company_save_logo}. */
+    static CompanyView from(Company company, LocalDate today, LogoAnswer logo) {
+        return of(company, today, logo, null);
     }
 
-    private static CompanyView of(
-            Company company, LocalDate today, @Nullable String logoRefused, @Nullable String language) {
+    private static CompanyView of(Company company, LocalDate today, LogoAnswer logo, @Nullable String language) {
         Company.Block blocked = company.blocked();
         return new CompanyView(
                 Objects.requireNonNull(company.id(), "stored company has no id"),
@@ -69,7 +71,8 @@ public record CompanyView(
                 BriefView.from(company.brief().fullBrief(), today),
                 company.reapplyAfter(),
                 company.logo().stored() ? STORED : null,
-                logoRefused,
+                logo.refused(),
+                logo.note(),
                 language);
     }
 }

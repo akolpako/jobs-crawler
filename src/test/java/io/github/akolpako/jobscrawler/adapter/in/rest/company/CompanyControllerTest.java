@@ -44,6 +44,8 @@ class CompanyControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
+    private static final byte[] OTHER_PNG = {(byte) 0x89, 'P', 'N', 'G', 2};
+    private static final String PNG_ETAG = "\"0f4636c78f65d3639ece5a064b5ae753\"";
     private static final Company POST = CompanyFixture.create()
             .withId("c1")
             .withName("Example Post")
@@ -111,15 +113,34 @@ class CompanyControllerTest {
     }
 
     @Test
-    void logo_stored_returnsThePngToKeepForAWeek() {
+    void logo_stored_returnsThePngToRevalidateByItsETag() {
         given(logos.logo("c1")).willReturn(Optional.of(PNG));
 
         assertThat(mvc.get().uri("/api/companies/c1/logo"))
                 .hasStatusOk()
                 .hasContentType(MediaType.IMAGE_PNG)
-                .hasHeader("Cache-Control", "max-age=604800, private")
+                .hasHeader("Cache-Control", "no-cache, private")
+                .hasHeader("ETag", PNG_ETAG)
                 .body()
                 .isEqualTo(PNG);
+    }
+
+    @Test
+    void logo_unchangedSinceTheBrowserCachedIt_returnsNotModified() {
+        given(logos.logo("c1")).willReturn(Optional.of(PNG));
+
+        assertThat(mvc.get().uri("/api/companies/c1/logo").header("If-None-Match", PNG_ETAG))
+                .hasStatus(HttpStatus.NOT_MODIFIED);
+    }
+
+    @Test
+    void logo_replacedSinceTheBrowserCachedIt_returnsTheNewPng() {
+        given(logos.logo("c1")).willReturn(Optional.of(OTHER_PNG));
+
+        assertThat(mvc.get().uri("/api/companies/c1/logo").header("If-None-Match", PNG_ETAG))
+                .hasStatusOk()
+                .body()
+                .isEqualTo(OTHER_PNG);
     }
 
     @Test

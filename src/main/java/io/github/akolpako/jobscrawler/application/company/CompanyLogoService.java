@@ -22,7 +22,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * Downloads logos once per company: from the link a site showed with a posting, after a collection, and from what
- * the logo agent found: at most {@value #REQUESTS_PER_HINT} requests a hint, its link, the company's home page and
+ * the logo agent found, which also replaces a stored logo when the agent gives another link: at most {@value #REQUESTS_PER_HINT} requests a hint, its link, the company's home page and
  * the icon the page declares or the {@code apple-touch-icon.png} of the site. A link that failed for a while only is
  * tried again at a later collection, up to three times. The picture is stored before the company says it has one, so
  * a company that says so always has it; a download is never inside a retried write, so a conflict does not repeat a
@@ -74,8 +74,8 @@ public class CompanyLogoService implements CompanyLogoUseCase {
     public LogoOutcome fromAgent(String companyId, LogoHint hint) {
         Company company =
                 stores.companies().findById(companyId).orElseThrow(() -> new UnknownCompanyException(companyId));
-        if (company.logo().stored()) {
-            return new LogoOutcome.Kept();
+        if (company.logo() instanceof CompanyLogo.Stored stored) {
+            return replace(companyId, stored, hint);
         }
         String given = hint.logoUrl();
         String primary = given != null ? given : Objects.requireNonNull(hint.website());
@@ -89,6 +89,22 @@ public class CompanyLogoService implements CompanyLogoUseCase {
         }
         refuse(companyId, primary, failures);
         return new LogoOutcome.Refused(failures.reason());
+    }
+
+    /**
+     * A new link replaces a stored logo, so a wrong one can be put right; the link it came from is not downloaded
+     * again, and a failure keeps the stored logo without a refusal.
+     */
+    private LogoOutcome replace(String companyId, CompanyLogo.Stored stored, LogoHint hint) {
+        if (stored.from().equals(hint.logoUrl()) || stored.from().equals(hint.website())) {
+            return new LogoOutcome.AlreadyFrom(stored.from());
+        }
+        LogoFailures failures = new LogoFailures();
+        Optional<String> replaced = fromHint(companyId, hint, failures);
+        if (replaced.isPresent()) {
+            return new LogoOutcome.Stored(replaced.get());
+        }
+        return new LogoOutcome.NotReplaced(failures.reason());
     }
 
     /**

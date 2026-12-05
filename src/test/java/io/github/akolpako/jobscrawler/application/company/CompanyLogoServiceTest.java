@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.company.LogoHint;
 import io.github.akolpako.jobscrawler.application.port.in.company.LogoOutcome;
 import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompanyException;
+import io.github.akolpako.jobscrawler.application.port.out.company.LogoPng;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.company.CompanyLogo;
@@ -295,16 +296,6 @@ class CompanyLogoServiceTest {
         }
 
         @Test
-        void fromAgent_companyWithLogo_keepsItWithoutRequest() {
-            Company company = company(CompanyFixture.create().withLogoStored(POSTING_LOGO, EARLIER));
-
-            LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, null));
-
-            assertThat(outcome).isEqualTo(new LogoOutcome.Kept());
-            assertThat(downloader.asked()).isEmpty();
-        }
-
-        @Test
         void fromAgent_websiteNotAnAddress_isRefusedWithoutRequest() {
             Company company = company();
 
@@ -324,6 +315,73 @@ class CompanyLogoServiceTest {
             assertThatThrownBy(() -> new LogoHint(" ", null))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessage("logo needs a logoUrl, a website or both");
+        }
+    }
+
+    @Nested
+    class ReplacingAStoredLogo {
+
+        private static final LogoPng OLD_PICTURE = new LogoPng(new byte[] {(byte) 0x89, 'P', 'N', 'G', 1});
+        private static final LogoPng NEW_PICTURE = new LogoPng(new byte[] {(byte) 0x89, 'P', 'N', 'G', 2});
+
+        private Company companyWithLogo() {
+            Company company = company(CompanyFixture.create().withLogoStored(POSTING_LOGO, EARLIER));
+            logos.save(company.id(), OLD_PICTURE);
+            return company;
+        }
+
+        private byte[] pictureOf(Company company) {
+            return logos.find(company.id()).orElseThrow().bytes();
+        }
+
+        @Test
+        void fromAgent_newLogoUrl_replacesThePictureAndTheLink() {
+            Company company = companyWithLogo();
+            downloader.withPicture(AGENT_LOGO, NEW_PICTURE);
+
+            LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, null));
+
+            assertThat(outcome).isEqualTo(new LogoOutcome.Stored(AGENT_LOGO));
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(AGENT_LOGO, NOW));
+            assertThat(pictureOf(company)).isEqualTo(NEW_PICTURE.bytes());
+        }
+
+        @Test
+        void fromAgent_websiteOnly_replacesWithItsIcon() {
+            Company company = companyWithLogo();
+            downloader.withPicture(TOUCH_ICON, NEW_PICTURE);
+
+            LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
+
+            assertThat(outcome).isEqualTo(new LogoOutcome.Stored(TOUCH_ICON));
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(TOUCH_ICON, NOW));
+        }
+
+        @Test
+        void fromAgent_noLinkGivesAPicture_keepsTheStoredLogoAndAnswersTheReasons() {
+            Company company = companyWithLogo();
+            downloader.withRefusal(AGENT_LOGO, "the file is an SVG");
+
+            LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, "example.com"));
+
+            String reasons = AGENT_LOGO + ": the file is an SVG; " + NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING;
+            assertThat(outcome).isEqualTo(new LogoOutcome.NotReplaced(reasons));
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(POSTING_LOGO, EARLIER));
+            assertThat(pictureOf(company)).isEqualTo(OLD_PICTURE.bytes());
+            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON);
+            assertThat(pages.asked()).containsExactly(WEBSITE);
+        }
+
+        @Test
+        void fromAgent_theLinkOfTheStoredLogo_sendsNoRequest() {
+            Company company = companyWithLogo();
+
+            LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(POSTING_LOGO, "example.com"));
+
+            assertThat(outcome).isEqualTo(new LogoOutcome.AlreadyFrom(POSTING_LOGO));
+            assertThat(downloader.asked()).isEmpty();
+            assertThat(pages.asked()).isEmpty();
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(POSTING_LOGO, EARLIER));
         }
     }
 

@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.source.linkedin;
 
+import io.github.akolpako.jobscrawler.adapter.out.source.BrowserUserAgent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -19,19 +20,11 @@ import org.springframework.http.HttpHeaders;
  */
 final class ChromeHeaders {
 
-    static final String VERSION = "158";
-    static final String USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-            + "(KHTML, like Gecko) Chrome/" + VERSION + ".0.0.0 Safari/537.36";
+    static final String USER_AGENT = BrowserUserAgent.VALUE;
     static final String ACCEPT = "text/html, */*; q=0.01";
-    static final String ACCEPT_LANGUAGE = "en-US,en;q=0.9,de;q=0.8";
+    static final String ACCEPT_LANGUAGE = BrowserUserAgent.ACCEPT_LANGUAGE;
     static final String ACCEPT_ENCODING = "gzip, deflate, br, zstd";
-    /**
-     * Chromium derives the GREASE brand, its version and the order of the brands from the major version
-     * ({@code GenerateBrandVersionList} in {@code components/embedder_support/user_agent_utils.cc}): for 158 the
-     * brand is {@code Not.A/Brand}, version 24, second of three.
-     */
-    static final String SEC_CH_UA = "\"Chromium\";v=\"" + VERSION + "\", \"Not.A/Brand\";v=\"24\", "
-            + "\"Google Chrome\";v=\"" + VERSION + "\"";
+    static final String SEC_CH_UA = BrowserUserAgent.SEC_CH_UA;
 
     /** What comes before {@code Referer}. */
     private static final List<Map.Entry<String, String>> BEFORE_REFERER = List.of(

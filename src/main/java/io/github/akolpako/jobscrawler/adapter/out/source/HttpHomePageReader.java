@@ -15,8 +15,6 @@ class HttpHomePageReader implements HomePageReader {
     /** Read of a page at most; the rest is left unread. */
     static final int MAX_BYTES = 1024 * 1024;
 
-    private static final String ACCEPT = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8";
-
     private final GuardedGet get;
 
     HttpHomePageReader(RestClient.Builder builder) {
@@ -25,7 +23,7 @@ class HttpHomePageReader implements HomePageReader {
 
     @Override
     public HomePage read(String website) {
-        GuardedGet.Fetched page = get.get(website, ACCEPT, MAX_BYTES);
+        GuardedGet.Fetched page = get.get(website, BrowserHeaders.PAGE, MAX_BYTES);
         String address = page.address().toString();
         return new HomePage(
                 address, HomePageIcons.declared(page.body(), address).orElse(null));

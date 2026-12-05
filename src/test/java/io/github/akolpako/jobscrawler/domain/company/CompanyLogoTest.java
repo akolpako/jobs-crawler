@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -145,5 +146,80 @@ class CompanyLogoTest {
                         "https://example.com/apple-touch-icon.png: "
                                 + "https://example.com/apple-touch-icon.png answered HTTP 404",
                         false));
+    }
+
+    @ParameterizedTest
+    @MethodSource("siteTurnedAway")
+    void turnedAwayBySite_finalRefusal_onlyWhenTheSiteItselfAnswered400Or401Or403(
+            String link, String reason, boolean expected) {
+        assertThat(new CompanyLogo.Refused(link, reason, AT).turnedAwayBySite()).isEqualTo(expected);
+    }
+
+    static Stream<Arguments> siteTurnedAway() {
+        return Stream.of(
+                Arguments.of(
+                        "https://www.felsbank.example/",
+                        "https://www.felsbank.example/: https://www.felsbank.example/ answered HTTP 403; "
+                                + "https://www.felsbank.example/apple-touch-icon.png: "
+                                + "https://www.felsbank.example/apple-touch-icon.png answered HTTP 403",
+                        true),
+                Arguments.of(
+                        "https://www.giessen.example",
+                        "https://www.giessen.example: https://www.giessen.example/cookie-check-d973?l=%2F&v=1 "
+                                + "answered HTTP 400; https://www.giessen.example/apple-touch-icon.png: "
+                                + "https://www.giessen.example/apple-touch-icon.png answered HTTP 404",
+                        true),
+                Arguments.of(
+                        "https://www.zinne.example",
+                        "https://www.zinne.example: https://zinne.example/ answered HTTP 401; "
+                                + "https://www.zinne.example/apple-touch-icon.png: "
+                                + "https://www.zinne.example/apple-touch-icon.png answered HTTP 404",
+                        true),
+                Arguments.of(
+                        "https://img.logoservice.example/felsbank.example",
+                        "https://img.logoservice.example/felsbank.example: "
+                                + "https://img.logoservice.example/felsbank.example answered HTTP 401; "
+                                + "https://felsbank.example: the page declares no apple-touch-icon and no icon of "
+                                + "32 pixels or more; https://felsbank.example/apple-touch-icon.png: "
+                                + "https://felsbank.example/apple-touch-icon.png answered HTTP 404",
+                        false),
+                Arguments.of(
+                        "https://www.felsbank.example",
+                        "https://www.felsbank.example: https://login.othersite.example/ answered HTTP 403; "
+                                + "https://www.felsbank.example/apple-touch-icon.png: "
+                                + "https://www.felsbank.example/apple-touch-icon.png answered HTTP 404",
+                        false),
+                Arguments.of(
+                        "https://www.felsbank.example",
+                        "https://www.felsbank.example/icon.png (declared by https://www.felsbank.example): "
+                                + "https://www.felsbank.example/icon.png answered HTTP 403; "
+                                + "https://www.felsbank.example/apple-touch-icon.png: the file is not an image",
+                        false),
+                Arguments.of(
+                        "https://www.felsbank.example",
+                        "https://www.felsbank.example: https://www.felsbank.example/ answered HTTP 404; "
+                                + "https://www.felsbank.example/apple-touch-icon.png: "
+                                + "https://www.felsbank.example/apple-touch-icon.png answered HTTP 404",
+                        false),
+                Arguments.of(
+                        "https://example.com/apple-touch-icon.png",
+                        "https://example.com/apple-touch-icon.png: "
+                                + "https://example.com/apple-touch-icon.png answered HTTP 403",
+                        false),
+                Arguments.of(
+                        "https://example.com/logo.png", "https://example.com/logo.png: the file is an SVG", false));
+    }
+
+    @Test
+    void turnedAwayBySite_temporaryRefusal_isNot() {
+        CompanyLogo.Refused refused = new CompanyLogo.Refused(
+                "https://www.felsbank.example",
+                "https://www.felsbank.example/apple-touch-icon.png: "
+                        + "https://www.felsbank.example/apple-touch-icon.png answered HTTP 403",
+                AT,
+                true,
+                1);
+
+        assertThat(refused.turnedAwayBySite()).isFalse();
     }
 }

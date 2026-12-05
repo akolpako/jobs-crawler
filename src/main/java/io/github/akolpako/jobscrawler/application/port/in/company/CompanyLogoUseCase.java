@@ -46,8 +46,9 @@ public interface CompanyLogoUseCase {
 
     /**
      * Lists again for the logo agent the companies whose hint gave a site alone and whose site had no
-     * {@code apple-touch-icon.png} at its root, refused before the server read home pages: their refusal is
-     * forgotten. A refusal of a picture itself stays. Sends no request.
+     * {@code apple-touch-icon.png} at its root, refused before the server read home pages, and those whose site
+     * answered 400, 401 or 403 to its home page or root icon: their refusal is forgotten. A refusal of a picture
+     * itself or of a link on another service stays. Sends no request.
      *
      * @return the names of those companies; empty on a second call
      */

@@ -430,6 +430,43 @@ class CompanyLogoServiceTest {
     class RecheckSiteRefusals {
 
         private static final String ROOT_ONLY_REFUSAL = TOUCH_ICON + ": " + TOUCH_ICON + " answered HTTP 404";
+        private static final String HOME_PAGE_FORBIDDEN = WEBSITE + ": " + WEBSITE + " answered HTTP 403; " + TOUCH_ICON
+                + ": " + TOUCH_ICON + " answered HTTP 403";
+        private static final String LOGO_SERVICE = "https://img.logoservice.example/example.com";
+        private static final String LOGO_SERVICE_UNAUTHORIZED = LOGO_SERVICE + ": " + LOGO_SERVICE
+                + " answered HTTP 401; " + WEBSITE + ": the page declares no apple-touch-icon and no icon of 32 "
+                + "pixels or more; " + TOUCH_ICON + ": " + TOUCH_ICON + " answered HTTP 404";
+
+        @Test
+        void recheckSiteRefusals_homePageForbidden_listsTheCompanyAgain() {
+            Company company = company(CompanyFixture.create()
+                    .withName("Brienz Banking")
+                    .withLogoRefused(WEBSITE, HOME_PAGE_FORBIDDEN, EARLIER));
+
+            List<String> listed = service.recheckSiteRefusals();
+
+            assertThat(listed).containsExactly("Brienz Banking");
+            assertThat(service.logosToFind(20)).extracting(Company::id).containsExactly(company.id());
+        }
+
+        @Test
+        void recheckSiteRefusals_homePageForbiddenSecondCall_listsNone() {
+            company(CompanyFixture.create().withLogoRefused(WEBSITE, HOME_PAGE_FORBIDDEN, EARLIER));
+            service.recheckSiteRefusals();
+
+            assertThat(service.recheckSiteRefusals()).isEmpty();
+        }
+
+        @Test
+        void recheckSiteRefusals_logoServiceUnauthorized_keepsTheRefusal() {
+            Company company =
+                    company(CompanyFixture.create().withLogoRefused(LOGO_SERVICE, LOGO_SERVICE_UNAUTHORIZED, EARLIER));
+
+            service.recheckSiteRefusals();
+
+            assertThat(logoOf(company))
+                    .isEqualTo(new CompanyLogo.Refused(LOGO_SERVICE, LOGO_SERVICE_UNAUTHORIZED, EARLIER));
+        }
 
         @Test
         void recheckSiteRefusals_siteRootRefusedBeforePagesWereRead_listsTheCompanyAgain() {

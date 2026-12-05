@@ -80,7 +80,7 @@ class CompanyController {
 
     /**
      * Lists again for the logo agent the companies whose site alone was refused before the server read home pages for
-     * their icon; a refusal of a picture stays. Sends no request; a second call lists none.
+     * their icon or whose site answered 400, 401 or 403; a refusal of a picture stays. Sends no request; a second call lists none.
      */
     @PostMapping("/logos/recheck")
     LogoRecheckResponse recheckLogos() {

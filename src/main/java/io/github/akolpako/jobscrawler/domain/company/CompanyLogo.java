@@ -2,10 +2,13 @@ package io.github.akolpako.jobscrawler.domain.company;
 
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -89,6 +92,13 @@ public sealed interface CompanyLogo {
 
         private static final Pattern SITE_ROOT = Pattern.compile("^(https?://[^/?#]+)");
         private static final String ROOT_ICON = "/apple-touch-icon.png";
+        /** What follows an icon a page declares in a reason: such an icon is a picture, not a page. */
+        private static final String DECLARED = " (declared by ";
+
+        private static final Pattern SITE_HOST = Pattern.compile("^https?://([^/?#:\\s]+)");
+        private static final Pattern ROOT_ICON_LINK =
+                Pattern.compile("https?://([^/?#:\\s]+)(?::\\d+)?/apple-touch-icon\\.png");
+        private static final Pattern SITE_REFUSAL = Pattern.compile("(\\S+) answered HTTP 40[013]");
 
         public Refused {
             Texts.requireNonBlank(link, "link");
@@ -119,6 +129,71 @@ public sealed interface CompanyLogo {
             String site = tried.group(1).toLowerCase(Locale.ROOT);
             return root.group(1).equals(site)
                     && !link.strip().toLowerCase(Locale.ROOT).equals(site + ROOT_ICON);
+        }
+
+        /**
+         * Whether the company's own site turned the server away before any picture: its home page or the
+         * {@code apple-touch-icon.png} at its root answered 400, 401 or 403, itself or after a redirect within the
+         * site. Such a site may let a request through that looks more like a browser, so the company is worth another
+         * search. A refusal of a picture, of an icon the page declares or of a link on another service is none: the
+         * page counts only when the root icon of the same site follows it in the reason, as it always does after a
+         * page that could not be read.
+         */
+        public boolean turnedAwayBySite() {
+            if (temporary) {
+                return false;
+            }
+            List<String[]> steps = Arrays.stream(reason.split("; "))
+                    .map(step -> step.split(": ", 2))
+                    .filter(step -> step.length == 2)
+                    .toList();
+            String given = link.strip().toLowerCase(Locale.ROOT);
+            return IntStream.range(0, steps.size()).anyMatch(i -> siteTurnedAway(steps, i, given));
+        }
+
+        /** Whether step {@code i} is a refusal of the site's root icon or of a page followed by that icon. */
+        private static boolean siteTurnedAway(List<String[]> steps, int i, String given) {
+            String[] step = steps.get(i);
+            String rootIconHost = rootIconHost(step[0]);
+            if (rootIconHost != null) {
+                return !step[0].toLowerCase(Locale.ROOT).equals(given) && siteRefused(rootIconHost, step[1]);
+            }
+            if (i + 1 == steps.size() || step[0].contains(DECLARED)) {
+                return false;
+            }
+            String nextRoot = rootIconHost(steps.get(i + 1)[0]);
+            String pageHost = host(step[0]);
+            return nextRoot != null && pageHost != null && nextRoot.equals(pageHost) && siteRefused(pageHost, step[1]);
+        }
+
+        private static boolean siteRefused(String siteHost, String message) {
+            Matcher answered = SITE_REFUSAL.matcher(message);
+            return answered.matches() && sameSite(siteHost, host(answered.group(1)));
+        }
+
+        private static boolean sameSite(String host, @Nullable String other) {
+            return other != null && withoutWww(host).equals(withoutWww(other));
+        }
+
+        private static String withoutWww(String host) {
+            return host.startsWith("www.") ? host.substring(4) : host;
+        }
+
+        /** @return the host of an {@code apple-touch-icon.png} at a site's root; {@code null} for any other link */
+        private static @Nullable String rootIconHost(String label) {
+            Matcher icon = ROOT_ICON_LINK.matcher(label.toLowerCase(Locale.ROOT));
+            return icon.matches() ? icon.group(1) : null;
+        }
+
+        /** @return {@code null} when {@code address} is no web address with a host */
+        private static @Nullable String host(String address) {
+            Matcher site = SITE_HOST.matcher(address.strip().toLowerCase(Locale.ROOT));
+            return site.find() ? site.group(1) : null;
+        }
+
+        /** Whether the logo agent should be given the company again: {@link #missedAtTheSiteRoot()} or {@link #turnedAwayBySite()}. */
+        public boolean worthAnotherSearch() {
+            return missedAtTheSiteRoot() || turnedAwayBySite();
         }
 
         /** Whether the same link is worth another attempt. */

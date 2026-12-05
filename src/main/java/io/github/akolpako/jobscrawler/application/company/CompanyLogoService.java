@@ -92,9 +92,10 @@ public class CompanyLogoService implements CompanyLogoUseCase {
     }
 
     /**
-     * Forgets the refusals of hints that gave a site alone whose root had no {@code apple-touch-icon.png}, from before
-     * the server read home pages, so that the logo agent lists those companies again. Refusals of a picture and of a
-     * home page read stay; a second call finds none of the first.
+     * Forgets the refusals worth another search ({@link CompanyLogo.Refused#worthAnotherSearch()}): a site alone whose
+     * root had no {@code apple-touch-icon.png} before the server read home pages, and a site that answered 400, 401
+     * or 403 to its home page or root icon. The logo agent lists those companies again. Refusals of a picture stay; a
+     * second call finds none of the first.
      *
      * @return the names of the companies listed again
      */
@@ -102,7 +103,7 @@ public class CompanyLogoService implements CompanyLogoUseCase {
     public List<String> recheckSiteRefusals() {
         return stores.companies().findAll().stream()
                 .filter(company ->
-                        company.logo() instanceof CompanyLogo.Refused refused && refused.missedAtTheSiteRoot())
+                        company.logo() instanceof CompanyLogo.Refused refused && refused.worthAnotherSearch())
                 .filter(company -> forgetSiteRefusal(Objects.requireNonNull(company.id(), "stored company has no id")))
                 .map(Company::name)
                 .toList();
@@ -112,7 +113,7 @@ public class CompanyLogoService implements CompanyLogoUseCase {
         return OptimisticRetry.call(() -> {
             Company company =
                     stores.companies().findById(companyId).orElseThrow(() -> new UnknownCompanyException(companyId));
-            if (!(company.logo() instanceof CompanyLogo.Refused refused && refused.missedAtTheSiteRoot())) {
+            if (!(company.logo() instanceof CompanyLogo.Refused refused && refused.worthAnotherSearch())) {
                 return false;
             }
             stores.companies().update(company.withLogo(CompanyLogo.NONE));

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.out.source;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -42,9 +43,23 @@ class HttpLogoDownloaderTest {
     }
 
     @Test
-    void download_request_asksImagesAsABrowser() {
+    void download_request_asksAsTheImageOfAnotherSitesPageInChrome() {
         server.expect(requestTo(LOGO_URL))
-                .andExpect(header(HttpHeaders.USER_AGENT, BrowserUserAgent.VALUE))
+                .andExpect(header(
+                        HttpHeaders.USER_AGENT,
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                                + "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"))
+                .andExpect(
+                        header(HttpHeaders.ACCEPT, "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"))
+                .andExpect(header(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9,de;q=0.8"))
+                .andExpect(header("sec-ch-ua-platform", "\"macOS\""))
+                .andExpect(header("sec-ch-ua-mobile", "?0"))
+                .andExpect(header("Sec-Fetch-Site", "cross-site"))
+                .andExpect(header("Sec-Fetch-Mode", "no-cors"))
+                .andExpect(header("Sec-Fetch-Dest", "image"))
+                .andExpect(headerDoesNotExist("Upgrade-Insecure-Requests"))
+                .andExpect(headerDoesNotExist("Sec-Fetch-User"))
+                .andExpect(headerDoesNotExist(HttpHeaders.ACCEPT_ENCODING))
                 .andRespond(withSuccess(LogoFiles.read("square-200.jpg"), JPEG));
 
         downloader.download(LOGO_URL);

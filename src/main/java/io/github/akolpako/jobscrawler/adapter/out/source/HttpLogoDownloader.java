@@ -15,8 +15,6 @@ import org.springframework.web.client.RestClient;
 @Component
 class HttpLogoDownloader implements LogoDownloader {
 
-    private static final String ACCEPT = "image/png,image/jpeg,image/gif,image/webp,image/x-icon,image/*;q=0.8";
-
     private final GuardedGet get;
 
     HttpLogoDownloader(RestClient.Builder builder) {
@@ -28,6 +26,7 @@ class HttpLogoDownloader implements LogoDownloader {
     /** One byte over the limit is read, enough to tell the file is too large. */
     @Override
     public LogoPng download(String link) {
-        return LogoImages.toPng(get.get(link, ACCEPT, LogoImages.MAX_BYTES + 1).body());
+        return LogoImages.toPng(
+                get.get(link, BrowserHeaders.IMAGE, LogoImages.MAX_BYTES + 1).body());
     }
 }

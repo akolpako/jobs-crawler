@@ -6,7 +6,9 @@ import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -18,7 +20,8 @@ import org.springframework.web.client.RestClientException;
  * One GET for a logo or a company's home page. The link comes from a site's answer or from the agent's web search, so
  * only web addresses are followed, a few redirects at most, and none that names this machine or its local network by
  * name or number; the body is read up to a limit. Whatever goes wrong is a {@link LogoRefusedException} with the
- * reason: no answer in time, 408, 429 and 5xx are temporary, the rest is final.
+ * reason: no answer in time, 408, 429 and 5xx are temporary, the rest is final. The cookies an answer with a redirect
+ * sets go on to the next steps of the same call ({@link RedirectCookies}); nothing is kept between calls.
  */
 final class GuardedGet {
 
@@ -28,20 +31,19 @@ final class GuardedGet {
     private final RestClient client;
 
     GuardedGet(RestClient.Builder builder) {
-        this.client = builder.clone()
-                .defaultHeader(HttpHeaders.USER_AGENT, BrowserUserAgent.VALUE)
-                .build();
+        this.client = builder.clone().build();
     }
 
     /**
-     * @param accept   the {@code Accept} header
+     * @param headers  the headers of a browser, in their order: {@link BrowserHeaders}
      * @param maxBytes the body is read up to this many bytes, the rest is left unread
      * @return the address answered after redirects with the body
      */
-    Fetched get(String link, String accept, int maxBytes) {
+    Fetched get(String link, List<Map.Entry<String, String>> headers, int maxBytes) {
         URI target = webAddress(link);
+        RedirectCookies cookies = new RedirectCookies();
         for (int redirects = 0; ; redirects++) {
-            Answer answer = exchange(target, accept, maxBytes);
+            Answer answer = exchange(target, headers, cookies.header(target).orElse(null), maxBytes);
             if (!answer.status().is3xxRedirection()) {
                 return answer.fetched(target);
             }
@@ -52,6 +54,7 @@ final class GuardedGet {
             if (next == null) {
                 throw new LogoRefusedException(target + " redirects nowhere");
             }
+            cookies.store(target, answer.setCookies());
             target = webAddress(target.resolve(next).toString());
         }
     }
@@ -102,15 +105,22 @@ final class GuardedGet {
         return host.startsWith("[") || host.chars().allMatch(c -> c == '.' || Character.isDigit(c));
     }
 
-    private Answer exchange(URI target, String accept, int maxBytes) {
+    private Answer exchange(
+            URI target, List<Map.Entry<String, String>> headers, @Nullable String cookie, int maxBytes) {
         try {
             return client.get()
                     .uri(target)
-                    .header(HttpHeaders.ACCEPT, accept)
+                    .headers(request -> {
+                        headers.forEach(header -> request.add(header.getKey(), header.getValue()));
+                        if (cookie != null) {
+                            request.add(HttpHeaders.COOKIE, cookie);
+                        }
+                    })
                     .exchange(
                             (request, response) -> new Answer(
                                     response.getStatusCode(),
                                     response.getHeaders().getLocation(),
+                                    response.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE),
                                     readLimited(response.getBody(), maxBytes)),
                             false);
         } catch (RestClientException e) {
@@ -125,7 +135,7 @@ final class GuardedGet {
     /** @param address where the answer came from, after redirects */
     record Fetched(URI address, byte[] body) {}
 
-    private record Answer(HttpStatusCode status, @Nullable URI location, byte[] body) {
+    private record Answer(HttpStatusCode status, @Nullable URI location, List<String> setCookies, byte[] body) {
 
         private static final int REQUEST_TIMEOUT = 408;
         private static final int TOO_MANY_REQUESTS = 429;

@@ -133,6 +133,19 @@ class AnthropicClientTest extends ProviderClientContract {
     }
 
     @Override
+    protected void givenCallCutThenToolCall(String tool) {
+        server.expect(requestTo(MESSAGES)).andRespond(json("message-max-tokens-tool.json"));
+        server.expect(requestTo(MESSAGES))
+                .andExpect(jsonPath("$.max_tokens").value(8000))
+                .andRespond(toolCall(tool));
+    }
+
+    @Override
+    protected void givenCallCutTwice(String tool) {
+        server.expect(times(2), requestTo(MESSAGES)).andRespond(json("message-max-tokens-tool.json"));
+    }
+
+    @Override
     protected void givenFailure(ProviderFailure failure, int times) {
         Failing failing = FAILURES.get(failure);
         server.expect(times(times), anything()).andRespond(error(failing.status(), failing.file()));
@@ -147,6 +160,17 @@ class AnthropicClientTest extends ProviderClientContract {
     @AfterEach
     void allExpectedRequestsSent() {
         server.verify();
+    }
+
+    @Test
+    void models_samePageAgain_failsUnavailable() {
+        server.expect(requestTo(API + "/v1/models?limit=1000")).andRespond(json("models-page-1.json"));
+        server.expect(requestTo(API + "/v1/models?limit=1000&after_id=claude-sonnet-5-5"))
+                .andRespond(json("models-page-1.json"));
+
+        assertThatThrownBy(() -> client.models(KEY))
+                .isInstanceOfSatisfying(
+                        ProviderException.class, e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
     }
 
     @Test

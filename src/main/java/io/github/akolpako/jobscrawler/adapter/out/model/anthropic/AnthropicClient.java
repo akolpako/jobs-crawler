@@ -6,6 +6,8 @@ import io.github.akolpako.jobscrawler.adapter.out.model.ProviderReply;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
 import io.github.akolpako.jobscrawler.adapter.out.model.ReplyTool;
 import io.github.akolpako.jobscrawler.adapter.out.model.SystemBlock;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelLifecycle;
@@ -94,10 +96,15 @@ public class AnthropicClient implements ProviderClient {
                     models.add(offered);
                 }
             }
-            after = string(page.path("last_id"));
-            if (!page.path("has_more").asBoolean(false) || after == null) {
+            String last = string(page.path("last_id"));
+            if (!page.path("has_more").asBoolean(false) || last == null) {
                 return List.copyOf(models);
             }
+            if (last.equals(after)) {
+                throw new ProviderException(
+                        ProviderFailure.UNAVAILABLE, "Anthropic gave the same page of models twice: " + last);
+            }
+            after = last;
         }
     }
 

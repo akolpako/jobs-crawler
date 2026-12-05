@@ -53,6 +53,10 @@ public abstract class ProviderClientContract {
     protected abstract void givenCutThenToolCall(String tool);
 
     /** The provider refuses the next request as it does for {@code failure}, every time it is asked. */
+    protected abstract void givenCallCutThenToolCall(String tool);
+
+    protected abstract void givenCallCutTwice(String tool);
+
     protected abstract void givenFailure(ProviderFailure failure, int times);
 
     /** The provider answers once without any answer at all, then with a call of {@code tool}. */
@@ -131,6 +135,24 @@ public abstract class ProviderClientContract {
         ProviderReply reply = client().send(KEY, request("submit_rating", true));
 
         assertThat(reply.toolInput()).isNotNull();
+    }
+
+    @Test
+    void send_callCutAtLimit_triesOnceMore() {
+        givenCallCutThenToolCall("submit_filter");
+
+        ProviderReply reply = client().send(KEY, request("submit_filter", true));
+
+        assertThat(reply.stopReason()).isEqualTo("tool_use");
+    }
+
+    @Test
+    void send_callCutTwice_givesNoCall() {
+        givenCallCutTwice("submit_filter");
+
+        ProviderReply reply = client().send(KEY, request("submit_filter", true));
+
+        assertThat(reply.toolInput()).isNull();
     }
 
     @ParameterizedTest

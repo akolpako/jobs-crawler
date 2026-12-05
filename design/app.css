@@ -525,6 +525,11 @@ kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid 
 .run svg { width: 11px; height: 11px; fill: var(--panel); }
 .run:hover { filter: brightness(1.1); }
 .run:disabled { background: var(--line-strong); cursor: default; filter: none; }
+/* Evaluate: Stop while a built-in run goes (grey while it stops); a link to Settings → AI while no key is set. */
+.run.stop { padding: 0; background: var(--accent); }
+.run.stop:disabled { background: var(--line-strong); }
+a.run.off { background: var(--line-strong); }
+a.run.off:hover { background: var(--muted); filter: none; }
 .arrow { position: relative; flex: 1; min-width: 28px; height: var(--tile); }
 .arrow::before { content: ""; position: absolute; left: 4px; right: 6px; top: 50%; border-top: 1.5px solid var(--line-strong); }
 .arrow::after { content: ""; position: absolute; right: 5px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-top: 1.5px solid var(--line-strong); border-right: 1.5px solid var(--line-strong); transform: rotate(45deg); translate: 0 0.75px; }
@@ -730,6 +735,7 @@ mark { padding: 1px 2px; border-radius: var(--r-s); background: var(--minus-soft
 .cnt.ai.none { color: var(--faint); box-shadow: none; }
 .strip .run { position: static; width: 20px; height: 20px; margin-left: 2px; padding: 0 0 0 1px; border: 0; }
 .strip .run svg { width: 8px; height: 8px; }
+.strip .run.stop { padding: 0; }
 /* Digest has the large flow in the sheet and no strip */
 .work.no-top { --top: 8px; grid-template-rows: minmax(0, 1fr); }
 .work.no-top .main { padding-top: 8px; }
@@ -843,3 +849,12 @@ dialog.cmp::backdrop { background: rgba(20, 18, 34, 0.45); }
   .work.no-top { --top: 0px; }
   .work.no-top .sheet { border-top: 0; }
 }
+
+/* The question before a built-in evaluation (app-confirm) and the toast of a refused start */
+dialog.ask { width: min(440px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); color: var(--text); box-shadow: var(--float); }
+dialog.ask::backdrop { background: rgba(20, 18, 34, 0.45); }
+dialog.ask h2 { margin-bottom: 8px; font-size: var(--t-head); font-weight: 500; }
+dialog.ask p { color: var(--text); font-size: var(--t-body); line-height: 1.5; }
+dialog.ask p.fine { margin-top: 8px; color: var(--muted); font-size: var(--t-meta); }
+dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.toast { position: fixed; left: 50%; bottom: 24px; z-index: 20; max-width: calc(100vw - 32px); padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); color: var(--text); box-shadow: var(--float); font-size: var(--t-body); translate: -50% 0; }

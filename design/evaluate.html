@@ -40,7 +40,24 @@
     .evnav .dot { width: 8px; height: 8px; border-radius: 50%; }
     .evnav .dot.green { background: var(--plus); } .evnav .dot.yellow { background: var(--yellow-fill); } .evnav .dot.red { background: var(--red); } .evnav .dot.watch { background: var(--faint); }
   }
+  /* Runs: a built-in run carries its pill in the line; its pane lists the vacancies it refused. */
+  .runrow .bline { display: flex; align-items: center; gap: 6px; }
+  .runrow .date { display: inline-flex; align-items: center; gap: 6px; }
+  .pane .dt .model { font-family: var(--font-num); font-size: var(--t-meta); white-space: nowrap; }
+  /* `.run` is also the play button in app.css: the status icon of a run under way takes its own look back. */
+  .runrow .st.run { position: static; width: 18px; height: 18px; padding: 0; border: 1.5px dashed currentColor; background: none; cursor: default; }
+  .runrow .st.run svg { width: 10px; height: 10px; fill: none; }
+  .refused { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--t-body); }
+  .refused span { display: block; color: var(--muted); font-size: var(--t-meta); }
+  .pane .actions .small { font-size: var(--t-meta); color: var(--muted); }
 </style>
+<!--
+  Built-in evaluation: Runs (#runs) holds the steps of the agent and the built-in runs, told apart by the pill
+  "Built-in" and the provider; All / Agent / Built-in above the list. The pane of a built-in run: provider, models,
+  limits, why it ended, vacancies by step, tokens and cost by model, refused vacancies, errors.
+  Try #runs; ?eval=running#runs (a run under way, Stop in its pane); ?eval=stopping#runs. The play button of
+  Evaluate in the strip takes every ?eval= state, see digest.html.
+-->
 </head>
 <body>
 <div class="app">
@@ -53,8 +70,8 @@
       <div class="evnav" id="evnav"></div>
       <div class="grow"></div>
       <section class="card collect" aria-label="How it starts">
-        <div class="top"><h2>Started from the chat</h2></div>
-        <p class="hint" style="margin:8px 0 0">Run <code class="mono">/jobs evaluate</code> in Claude Code.</p>
+        <div class="top"><h2>Two ways to start</h2></div>
+        <p class="hint" style="margin:8px 0 0">Run <code class="mono">/jobs evaluate</code> in Claude Code, or press play on Evaluate above: the server evaluates with your key from <a href="settings.html#ai">Settings → AI</a>.</p>
       </section>
     </aside>
     <div class="main"><div class="sheet" id="sheet"></div></div>
@@ -211,7 +228,29 @@
   }
 
   // ---------- Runs ----------
+  // Two kinds of rows: a step of the agent (filter or rating, the agent took batches over MCP) and a built-in run
+  // (stage `evaluate`: the server called the model with the user's key, all steps in one run). A built-in row
+  // carries the pill "Built-in" and its provider, the models, the vacancies by step, tokens, cost and why it ended.
+  const PRICED = 'At the prices of 5 Dec 2026; the bill is in the Anthropic console.';
+  const SMALL = 'claude-haiku-5-5', LARGE = 'claude-sonnet-5-5';
   const ERUNS = [
+    { day: 'Today', st: 'fail', at: '09:40', builtIn: true, took: '1 min', why: 'key_rejected',
+      steps: { filter: [3, 0, 0], places: 0, rating: [0, 0, 0], briefs: [0, 0], translated: 0 }, refused: [],
+      usage: [[SMALL, 4210, 0, 0, 0, 0, 0.0004]], cost: 0.0004,
+      errors: ['Anthropic did not accept the key (401 authentication_error). Its batch of 3 went back to the queue.'] },
+    { day: 'Today', st: 'ok', at: '09:12', builtIn: true, took: '6 min', why: 'done',
+      steps: { filter: [12, 7, 5], places: 2, rating: [7, 6, 1], briefs: [2, 0], translated: 6 }, refused: [],
+      usage: [[SMALL, 61840, 4120, 9800, 41200, 0, 0.0136], [LARGE, 88400, 9310, 12400, 52000, 3, 0.3606]], cost: 0.3742, errors: [] },
+    { day: 'Yesterday', st: 'ok', at: '20:05', builtIn: true, took: '14 min', why: 'limit_cost', marks: ['limit'],
+      steps: { filter: [40, 22, 18], places: 4, rating: [22, 19, 3], briefs: [9, 1], translated: 19 }, refused: [],
+      usage: [[SMALL, 214300, 15900, 9800, 198000, 0, 0.0476], [LARGE, 402100, 51200, 12400, 380000, 27, 1.9591]], cost: 2.0067,
+      errors: ['Stopped at the limit of the run: $2.00. 6 vacancies wait for the next run.'] },
+    { day: 'Yesterday', st: 'ok', at: '19:30', builtIn: true, took: '3 min', why: 'stopped', marks: ['stopped'],
+      steps: { filter: [8, 5, 1], places: 0, rating: [3, 3, 0], briefs: [0, 0], translated: 3 },
+      refused: [['Senior Developer Java / Spring', 'Emmental Energie AG', 'Filter', 'Vacancy vacancy-4471: the quote of rule office was not found in the text.'],
+        ['Backend Engineer Kotlin', 'Nordhang Software GmbH', 'Filter', 'Vacancy vacancy-4475: role "Kotlin Engineer" does not match the title.']],
+      usage: [[SMALL, 30200, 2100, 9800, 18000, 0, 0.0064], [LARGE, 35800, 4020, 12400, 16000, 0, 0.1474]], cost: 0.1538,
+      errors: ['Stopped by you after the call under way.', '2 vacancies were refused after two corrections; the agent evaluates them with /jobs evaluate.'] },
     { day: 'Yesterday', st: 'ok', at: '18:34', stage: 'Rating', taken: 8, done: 8, took: '11 min', marks: [], errors: [] },
     { day: 'Yesterday', st: 'ok', at: '18:32', stage: 'Filter', taken: 12, done: 12, took: '2 min', marks: [], errors: [] },
     { day: 'Yesterday', st: 'warn', at: '06:10', stage: 'Rating', taken: 9, done: 6, took: '34 min', marks: [], errors: ['A batch of 3 was not returned in 30 minutes; its vacancies went back to the queue.'] },
@@ -219,28 +258,98 @@
     { day: 'Friday 13 November', st: 'ok', at: '19:02', stage: 'Rating', taken: 5, done: 5, took: '8 min', marks: [], errors: [] },
     { day: 'Friday 13 November', st: 'ok', at: '19:00', stage: 'Filter', taken: 10, done: 10, took: '2 min', marks: [], errors: [] },
   ];
+  // stopReason: a key the catalogs of the UI translate (runs.evaluate.stopReason.*).
+  const WHY = { done: 'Done: nothing left in the queues', limit_vacancies: 'Limit of vacancies reached', limit_cost: 'Limit of money reached', stopped: 'Stopped by you',
+    key_rejected: 'Anthropic did not accept the key', billing: 'Anthropic refused because of billing', rejected_request: 'Anthropic rejected the request',
+    rate_limited: 'Anthropic limited the rate of requests', unavailable: 'Anthropic was not available', interrupted: 'The server stopped during the run', fault: 'Server error, see the log' };
+  const money = (x) => x === null ? '—' : x < 0.01 ? '<$0.01' : '$' + x.toFixed(2);
+  const tok = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n);
+  const evaluated = (r) => r.steps.filter[0] + r.steps.rating[0];
+  // While a run goes (?eval=running or stopping) its row is on top: the numbers grow, Stop is in the pane.
+  function liveRun() {
+    const state = App.evalState();
+    if (state !== 'running' && state !== 'stopping') return null;
+    return { day: 'Today', st: 'run', at: '10:02', builtIn: true, took: 'running', why: null, live: state,
+      steps: { filter: [15, 9, 6], places: 1, rating: [4, 4, 0], briefs: [1, 0], translated: 4 }, refused: [],
+      usage: [[SMALL, 52100, 3900, 9800, 30000, 0, 0.0118], [LARGE, 61000, 6200, 12400, 30000, 3, 0.2982]], cost: 0.31, errors: [] };
+  }
+  let runFilter = 0;
+  const builtInPill = '<span class="pill violet" title="The server called the model with your key">Built-in</span>';
+  function runLine(r) {
+    if (!r.builtIn) return `<b>${r.at}, ${r.stage}</b><span class="sub">${r.done} of ${r.taken} returned · agent</span>`;
+    const end = r.live ? (r.live === 'stopping' ? 'stopping…' : 'running') : WHY[r.why];
+    return `<b class="bline">${r.at}, ${builtInPill} Anthropic</b><span class="sub">${evaluated(r)} evaluated · ${money(r.cost)} · ${end}</span>`;
+  }
   function runsView() {
+    const live = liveRun();
+    const all = [...(live ? [live] : []), ...ERUNS];
+    const rows = all.filter((r) => runFilter === 0 || (runFilter === 1) === !r.builtIn);
     let day = '';
-    const html = ERUNS.map((r) => {
+    const html = rows.map((r) => {
       const open = r.day !== day ? `${day ? '</ol></div>' : ''}<p class="daylabel">${r.day}</p><div class="table"><ol>` : '';
       day = r.day;
-      return open + `<li class="row" tabindex="-1"><div class="runrow">${App.st(r.st)}<span><b>${r.at}, ${r.stage}</b><span class="sub">${r.done} of ${r.taken} returned</span></span><span class="date">${r.took}</span></div></li>`;
+      const marks = (r.marks ?? []).map((m) => App.pill(m, m === 'limit' ? 'warn' : '')).join(' ');
+      return open + `<li class="row" tabindex="-1"><div class="runrow">${App.st(r.st)}<span>${runLine(r)}</span><span class="date">${marks} ${r.took}</span></div></li>`;
     }).join('') + '</ol></div>';
     sheetView({
       title: 'Runs',
-      rule: 'One run per step of the agent.',
+      rule: 'One run per step of the agent; one per built-in run.',
       label: 'Selected run',
+      toolbar: `<div class="toolbar" id="runseg">${App.seg([['All', all.length], ['Agent', all.filter((r) => !r.builtIn).length], ['Built-in', all.filter((r) => r.builtIn).length]], runFilter)}</div>`,
       list: html,
-      pane: (i) => {
-        const r = ERUNS[i];
-        const tone = { ok: 'ok', warn: 'warn', fail: 'red' }[r.st];
-        const word = { ok: 'Succeeded', warn: 'Finished with a problem', fail: 'Failed' }[r.st];
-        return `<div class="screen-head"><div><h2>${r.day} ${r.at}</h2><p>${r.stage} step, started by the agent.</p></div>${App.pill(word, tone)}</div>
-          <section>${App.kv([['Step', App.pill(r.stage, r.stage === 'Rating' ? 'violet' : '')], ['Duration', r.took], ['Taken', r.taken], ['Returned', r.done], ['Not returned', r.taken - r.done]])}</section>
-          ${r.errors.length ? `<section><h4>Errors</h4>${r.errors.map((e) => `<div class="redflag" role="note" style="grid-template-columns:1fr">${e}</div>`).join('')}</section>` : ''}`;
-      },
+      pane: (i) => rows[i].builtIn ? builtInPane(rows[i]) : agentPane(rows[i]),
     });
   }
+  function agentPane(r) {
+    const tone = { ok: 'ok', warn: 'warn', fail: 'red' }[r.st];
+    const word = { ok: 'Succeeded', warn: 'Finished with a problem', fail: 'Failed' }[r.st];
+    return `<div class="screen-head"><div><h2>${r.day} ${r.at}</h2><p>${r.stage} step, started by the agent.</p></div>${App.pill(word, tone)}</div>
+      <section>${App.kv([['Step', App.pill(r.stage, r.stage === 'Rating' ? 'violet' : '')], ['Duration', r.took], ['Taken', r.taken], ['Returned', r.done], ['Not returned', r.taken - r.done]])}</section>
+      ${r.errors.length ? `<section><h4>Errors</h4>${r.errors.map((e) => `<div class="redflag" role="note" style="grid-template-columns:1fr">${e}</div>`).join('')}</section>` : ''}`;
+  }
+  function builtInPane(r) {
+    const tone = { ok: 'ok', warn: 'warn', fail: 'red', run: 'violet' }[r.st];
+    const word = r.live ? (r.live === 'stopping' ? 'Stopping…' : 'Running') : { ok: 'Succeeded', warn: 'Finished with a problem', fail: 'Failed' }[r.st];
+    const s = r.steps;
+    const stop = r.live ? `<div class="actions"><button class="btn" type="button" data-stoprun ${r.live === 'stopping' ? 'disabled' : ''}>${r.live === 'stopping' ? 'Stopping…' : 'Stop'}</button><span class="muted small">The call under way is finished and kept.</span></div>` : '';
+    const usage = App.dt([
+      { h: 'Model', cell: (u) => `<span class="model">${u[0]}</span>` },
+      { h: 'Input', cls: 'num', cell: (u) => tok(u[1]) },
+      { h: 'Output', cls: 'num', cell: (u) => tok(u[2]) },
+      { h: 'Cache write', cls: 'num', cell: (u) => tok(u[3]) },
+      { h: 'Cache read', cls: 'num', cell: (u) => tok(u[4]) },
+      { h: 'Searches', cls: 'num', cell: (u) => u[5] },
+      { h: 'Cost', cls: 'num', cell: (u) => money(u[6]) },
+    ], r.usage);
+    const refused = r.refused.length ? `<section><h4>Refused<small>${r.refused.length}: the agent evaluates them; the built-in run tries again in 7 days or with new criteria</small></h4>
+      <ul class="refused">${r.refused.map(([role, company, step, why]) => `<li><a href="#">${role}</a>, ${company} · ${step}<span>${why}</span></li>`).join('')}</ul></section>` : '';
+    const errors = r.errors.length ? `<section><h4>${r.st === 'fail' ? 'Errors' : 'Notes'}</h4>${r.errors.map((e) => `<div class="redflag" role="note" style="grid-template-columns:1fr">${e}</div>`).join('')}</section>` : '';
+    return `<div class="screen-head"><div><h2>${r.day} ${r.at}</h2><p>Built-in run: the server evaluated with your Anthropic key, started by you.</p></div>${App.pill(word, tone)}</div>
+      ${stop}
+      <section>${App.kv([
+        ['Provider', 'Anthropic'],
+        ['Models', `<code>${SMALL}</code> for the filter, places and translation; <code>${LARGE}</code> for the rating and briefs`],
+        ['Limits', 'up to 100 vacancies a step, up to $2.00'],
+        ['Ended', r.live ? '—' : WHY[r.why] + (r.marks?.length ? ' ' + r.marks.map((m) => App.pill(m, m === 'limit' ? 'warn' : '')).join(' ') : '')],
+        ['Duration', r.took],
+      ])}</section>
+      <section><h4>Vacancies</h4>${App.kv([
+        ['Filter', `${s.filter[0]} taken: ${s.filter[1]} passed, ${s.filter[2]} filtered out`],
+        ['Places', `${s.places} spellings marked`],
+        ['Rating', `${s.rating[0]} taken: ${s.rating[1]} rated, ${s.rating[2]} rejected by a red flag`],
+        ['Company briefs', `${s.briefs[0]} written${s.briefs[1] ? `, ${s.briefs[1]} skipped` : ''}`],
+        ['Translated', s.translated],
+        ['Refused', r.refused.length],
+      ])}</section>
+      <section><h4>Tokens and cost<small>total ${money(r.cost)}</small></h4>${usage}<p class="note">${PRICED}</p></section>
+      ${refused}${errors}`;
+  }
+  sheet.addEventListener('click', (e) => {
+    const seg = e.target.closest('#runseg .seg button');
+    if (seg) { runFilter = [...seg.parentElement.children].indexOf(seg); return runsView(); }
+    if (e.target.closest('[data-stoprun]')) App.stopEvaluate();
+  });
+  document.addEventListener('evalchange', () => { if (location.hash === '#runs') runsView(); });
 
   // The filter criteria come from the database; ?state=many shows a longer list of them.
   const MANY = new URLSearchParams(location.search).get('state') === 'many';

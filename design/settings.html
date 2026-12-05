@@ -81,8 +81,36 @@
     (409) keeps the preview with the sentence; after a whole database the app reloads itself.
   Try, all with #export: ?state=noconfig; load-error; checking; full; config; ask; ask-config; importing; done;
   done-config; bad; busy; offline.
+  AI (#ai): the provider (Anthropic; OpenAI-compatible and Ollama "soon"), the API key (a password field; once saved
+  "Set · …Xq7d · saved", Replace, Delete with a question, Check key with its result), the small and large model,
+  the switches of briefs and translation, the limits of a run, the spend of 30 days and the note of what leaves the
+  machine. Try, all with #ai: ?state=none; set; check-ok; check-error; check-offline; replace; delete; saving;
+  conflict; load-error.
 -->
 <style>
+  /* AI: as narrow as Language; the key is a line once set, the models and limits one form with Save. */
+  .ai { max-width: 760px; }
+  .ai .privacy { margin-top: 16px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent-line); border-radius: var(--r-l); background: var(--panel); font-size: var(--t-body); line-height: 1.5; }
+  .ai .lrow .pill { margin-left: auto; }
+  .ai .note { margin-top: 6px; }
+  .aikey { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+  .aikey .fg { flex: 1 1 260px; }
+  .ai .f.mono-in { font-family: var(--font-num); }
+  .aiset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; font-size: var(--t-body); }
+  .aiset b { font-weight: 500; color: var(--plus); }
+  .aiset code { font: var(--t-meta) var(--font-num); }
+  .aiset .acts, .aicheck { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .aicheck { margin-top: 12px; }
+  .aires { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-body); }
+  .aires.bad { color: var(--red); }
+  .aires.warn { color: color-mix(in srgb, var(--minus) 80%, var(--text)); }
+  .airows { display: grid; gap: 12px; }
+  .airows .frow { display: flex; flex-wrap: wrap; gap: 14px; }
+  .airows .frow .fg { flex: 1 1 240px; }
+  .airows .frow.ailim .fg { flex: 0 1 220px; }
+  .airows .note { margin-top: 0; }
+  .airows .note.sw { margin: 2px 0 6px 42px; font-size: var(--t-meta); }
+  .sws { display: grid; }
   /* Language: one card of three radio rows, saved at once; under it what follows the language and what stays. */
   .lang { max-width: 760px; }
   .lrow { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: var(--t-body); }
@@ -1557,7 +1585,7 @@
   ];
   const CRITERIA_VERSION = 7, SETTINGS_VERSION = 3, REEVALUATE = 86;
   const P_STATES = ['accept', 'accepted', 'in-place', 'outdated', 'decided', 'reject', 'none'];
-  const PRSTATE = P_STATES.includes(PSTATE) ? PSTATE : '';
+  const PRSTATE = P_STATES.includes(PSTATE) && location.hash !== '#ai' ? PSTATE : '';
   if (PRSTATE === 'none') for (const p of PROPS) if (p.status === 'pending') Object.assign(p, { status: 'accepted', decidedAt: '25 Nov, 23:31', decidedVia: 'chat', reason: 'да', appliedTo: p.change.target === 'hard_rule' ? 8 : 4 });
 
   const WORDS = { title_pass: 'pass words', title_fail: 'fail words', title_override: 'overrides' };
@@ -1784,7 +1812,7 @@
       ? `Six fields: <code>0 0 6 * * *</code> runs every day at 06:00. Now: <b>${esc(w.runs)}</b>${sched.enabled ? '' : ', off'}.`
       : `Collects <b>${esc(w.runs)}</b>${sched.enabled ? `, next ${esc(w.next)}` : ', off'}. Cron <code>${esc(buildCron(sched))}</code>.`;
     sheet.innerHTML = `<form class="sched" aria-label="Schedule">
-      <div class="screen-head"><div><h2>Schedule</h2><p>When collections start on their own. Evaluation still starts from the chat.</p></div></div>
+      <div class="screen-head"><div><h2>Schedule</h2><p>When collections start on their own. Evaluation starts from the chat or the play button of Evaluate.</p></div></div>
       <label class="switchrow"><input type="checkbox" id="s-on" ${sched.enabled ? 'checked' : ''}> Collect on schedule</label>
       <div class="rows">
         <div class="fg"><span id="s-repeat">Repeat</span><div class="seg" role="group" aria-labelledby="s-repeat">${REPEATS.map(([k, n]) => `<button type="button" data-repeat="${k}" aria-pressed="${sched.repeat === k}">${n}</button>`).join('')}</div></div>
@@ -1976,6 +2004,101 @@
     languageView();
   });
 
+  // ================= AI =================
+  // The provider, the key and the limits of the built-in evaluation. They belong to this machine: their own
+  // collections, not in `settings`, not exported or imported. The key is write-only: the page sees "set", the last
+  // four characters and the day saved (GET|PUT|DELETE /api/model/key); Check key lists the models of the provider
+  // (POST /api/model/key/check, no tokens spent). Models, switches and limits save with their version
+  // (GET|PUT /api/model/settings); a 409 reads them again.
+  const AI_STATES = ['none', 'set', 'check-ok', 'check-error', 'check-offline', 'replace', 'delete', 'saving', 'conflict', 'load-error'];
+  const ASTATE = location.hash === '#ai' && AI_STATES.includes(PSTATE) ? PSTATE : 'set';
+  let aiKey = ASTATE === 'none' ? null : { last4: 'Xq7d', savedAt: '05.12.2026' };
+  let aiCheck = { 'check-ok': 'ok', 'check-error': 'rejected', 'check-offline': 'offline' }[ASTATE] ?? '';
+  let aiReplace = ASTATE === 'replace';
+  let aiMsg = ASTATE === 'conflict' ? 'The settings changed since you opened them (in another tab). The page shows them as stored now; make your change again.' : '';
+  const MODELS = [['claude-haiku-5-5', 'Claude Haiku 5.5', true], ['claude-sonnet-5-5', 'Claude Sonnet 5.5', true], ['claude-opus-5-5', 'Claude Opus 5.5', true], ['claude-sonnet-5-7', 'Claude Sonnet 5.7', false]];
+  let aiSet = { small: 'claude-haiku-5-5', large: 'claude-sonnet-5-5', briefs: true, translate: true, vacancies: 100, cost: '2.00' };
+  const PRIVACY = 'Vacancy texts, your criteria and company names go to Anthropic. Your CV, letters and applications do not.';
+  function keyBlock() {
+    const busy = ASTATE === 'saving';
+    const field = (label) => `<div class="aikey"><label class="fg" for="ai-key"><span>${label}</span><input class="f mono-in" id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="ai-key-hint"></label>
+        <button type="button" class="btn primary" data-aisavekey>Save key</button>${aiKey ? '<button type="button" class="btn" data-aicancel>Cancel</button>' : ''}</div>
+      <p class="note" id="ai-key-hint">Kept on this server only. It is never shown again, never exported and never sent anywhere but to Anthropic.</p>`;
+    if (!aiKey) return field('API key');
+    if (aiReplace) return field('New API key') + '<p class="note">The key in use stays until the new one is saved.</p>';
+    const res = {
+      ok: `<span class="aires ok" role="status">${App.st('ok', 'Accepted')}Accepted · 4 models · checked 05.12.2026, 14:20</span>`,
+      rejected: `<span class="aires bad" role="status">${App.st('fail', 'Not accepted')}Anthropic did not accept the key. Replace it.</span>`,
+      offline: `<span class="aires warn" role="status">${App.st('warn', 'Not checked')}Anthropic could not be reached. Try again later.</span>`,
+    }[aiCheck] ?? '';
+    return `<div class="aiset"><span class="keyline"><b>Set</b> · <code>…${aiKey.last4}</code> · saved ${aiKey.savedAt}</span>
+        <span class="acts"><button type="button" class="btn" data-aireplace ${busy ? 'disabled' : ''}>Replace</button><button type="button" class="btn danger" data-aidelete ${busy ? 'disabled' : ''}>Delete</button></span></div>
+      <div class="aicheck"><button type="button" class="btn" data-aicheck ${busy ? 'disabled' : ''}>Check key</button>${res}</div>
+      ${aiCheck ? '' : '<p class="note">Check key asks Anthropic for its list of models: no tokens are spent.</p>'}`;
+  }
+  // Before a check the model is a field with its id; after one it is a list of the provider's models.
+  function modelField(id, label, which) {
+    const value = aiSet[which];
+    if (aiCheck !== 'ok') return `<label class="fg" for="${id}"><span>${label}</span><input class="f mono-in" id="${id}" spellcheck="false" value="${esc(value)}" ${ASTATE === 'saving' ? 'disabled' : ''}></label>`;
+    return `<label class="fg" for="${id}"><span>${label}</span><select class="f" id="${id}" ${ASTATE === 'saving' ? 'disabled' : ''}>${MODELS.map(([m, name, priced]) => `<option value="${m}" ${m === value ? 'selected' : ''}>${name}${priced ? '' : ' · price unknown'}</option>`).join('')}</select></label>`;
+  }
+  function aiView() {
+    sheet.className = 'sheet one';
+    const head = `<div class="screen-head"><div><h2>AI</h2><p>The server evaluates vacancies itself with your key: hard rules and places, the rating, company briefs and translations. <code>/jobs evaluate</code> in the chat works as before.</p></div></div>`;
+    if (ASTATE === 'load-error') {
+      sheet.innerHTML = `<div class="ai">${head}<div class="xload" role="alert"><h3>Could not read the settings of AI</h3><p>The server did not answer.</p><button type="button" class="btn">Retry</button></div></div>`;
+      return;
+    }
+    const busy = ASTATE === 'saving' ? 'disabled' : '';
+    const provider = [['anthropic', 'Anthropic', 'Claude models; web search for company briefs', false], ['openai', 'OpenAI-compatible', 'any server with the OpenAI API, at a base URL', true], ['ollama', 'Ollama', 'models on your own computer, at a base URL; no key', true]]
+      .map(([id, name, what, soon]) => `<label class="lrow" ${soon ? 'aria-disabled="true"' : ''}><input type="radio" name="provider" value="${id}" ${soon ? 'disabled' : 'checked'}>
+        <span>${name} <span class="own">· ${what}</span></span>${soon ? '<span class="pill">soon</span>' : ''}</label>`).join('');
+    const sw = (id, label, on, why) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''} ${busy}> ${label}</label><p class="note sw">${why}</p>`;
+    const usage = aiKey ? 'Last 30 days: <b>$4.12</b>, 7 runs.' : 'Last 30 days: no runs.';
+    sheet.innerHTML = `<div class="ai">${head}
+      <p class="privacy" role="note">${PRIVACY}</p>
+      <section class="sec" aria-label="Provider"><div class="sec-head"><h3>Provider</h3></div>
+        <div role="radiogroup" aria-label="Provider">${provider}</div></section>
+      <section class="sec" aria-label="API key"><div class="sec-head"><h3>API key</h3><small>Anthropic</small></div>
+        <div class="sec-body">${keyBlock()}</div></section>
+      <form class="sec" aria-label="Models and limits" id="ai-form"><div class="sec-head"><h3>Models and limits</h3><span class="grow"></span><small>version 4</small></div>
+        <div class="sec-body airows">
+          <div class="frow">${modelField('ai-small', 'Small model: filter, places, translation', 'small')}${modelField('ai-large', 'Large model: rating, company briefs', 'large')}</div>
+          ${aiCheck === 'ok' ? '<p class="note">A model marked "price unknown" runs only with no limit on money (0).</p>' : '<p class="note">Check key fills these from the models of Anthropic.</p>'}
+          <div class="sws">${sw('ai-briefs', 'Company briefs (web search)', aiSet.briefs, 'The dearest part: up to 3 searches a company. Off: the rating works without a brief.')}
+            ${sw('ai-translate', 'Translate texts', aiSet.translate, 'Into the main language, as the agent does.')}</div>
+          <div class="frow ailim"><label class="fg" for="ai-vac"><span>Up to … vacancies a step</span><input class="f" id="ai-vac" type="number" min="1" max="1000" value="${aiSet.vacancies}" ${busy}></label>
+            <label class="fg" for="ai-cost"><span>Up to … $ a run (0: no limit)</span><input class="f" id="ai-cost" inputmode="decimal" value="${aiSet.cost}" ${busy}></label></div>
+          <p class="note">A run stops after the batch under way once it reaches either limit.</p>
+        </div>
+        <div class="xfoot"><span class="what">${usage} At the prices of 5 Dec 2026; the bill is in the Anthropic console.</span>
+          <span class="acts"><button type="submit" class="btn primary" ${busy}>${ASTATE === 'saving' ? 'Saving…' : 'Save'}</button></span></div>
+      </form>
+      ${aiMsg ? `<p class="note" role="status">${aiMsg}</p>` : ''}
+      <p class="mock-note">The key saves on its own; models, switches and limits with Save. A base URL is asked only by OpenAI-compatible and Ollama, which are not there yet. Try ?state=none (no key), set, check-ok, check-error (not accepted), check-offline (Anthropic not reached), replace, delete (the question), saving, conflict (409 on Save), load-error; all with #ai.</p></div>`;
+  }
+  sheet.addEventListener('click', (e) => {
+    if (!e.target.closest('.ai')) return;
+    const b = e.target.closest('button');
+    if (!b) return;
+    if ('aisavekey' in b.dataset) {
+      if (!sheet.querySelector('#ai-key').value.trim()) return sheet.querySelector('#ai-key').focus();
+      aiKey = { last4: sheet.querySelector('#ai-key').value.trim().slice(-4), savedAt: '05.12.2026' }; aiReplace = false; aiCheck = ''; aiView();
+    }
+    else if ('aicancel' in b.dataset) { aiReplace = false; aiView(); }
+    else if ('aireplace' in b.dataset) { aiReplace = true; aiView(); sheet.querySelector('#ai-key').focus(); }
+    else if ('aicheck' in b.dataset) { aiCheck = 'ok'; aiView(); }
+    else if ('aidelete' in b.dataset) askDeleteKey();
+  });
+  sheet.addEventListener('submit', (e) => {
+    if (e.target.id !== 'ai-form') return;
+    e.preventDefault();
+    aiMsg = 'Saved as version 5.'; aiView();
+  });
+  function askDeleteKey() {
+    ask('Delete the API key?', 'The server forgets the key ending in …' + aiKey.last4 + '. Built-in evaluation stops working until a new key is set; /jobs evaluate in the chat is not affected. Anthropic keeps the key valid: revoke it in its console if you no longer need it.', 'Delete', () => { aiKey = null; aiCheck = ''; aiView(); });
+  }
+
   // The whole navigation of Settings. Proposals is first while proposals wait; with none it stays,
   // with a grey count. The counts in violet wait for you and add up to the count on the rail.
   App.sideNav(document.getElementById('nav'), [
@@ -1989,6 +2112,7 @@
     { id: 'places', name: 'Places', n: EMPTY ? undefined : 4 },
     { id: 'export', name: 'Export / import' },
     { label: 'General' },
+    { id: 'ai', name: 'AI' },
     { id: 'language', name: 'Language' },
   ], (it) => {
     if (it.id === 'criteria') criteriaView();
@@ -2003,6 +2127,7 @@
     else if (it.id === 'title') otherView('Title filter', 'Applied by the collector before any text is downloaded.', 'The page stays as it is; under the lists the audit (what each word let through or dropped, and the near passes) is a block of three tables, see design/README.md, Title audit.');
     else if (it.id === 'export') { exportView(); exportDemo(); }
     else if (it.id === 'language') languageView();
+    else if (it.id === 'ai') { aiView(); if (ASTATE === 'delete' && aiKey) askDeleteKey(); }
     else scheduleView();
   });
   propCounts();

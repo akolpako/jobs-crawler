@@ -35,22 +35,67 @@ const App = (() => {
   const PIPE = [
     { key: 'collect', name: 'Collect', you: 0, ai: null, run: true, warn: true, cls: 'warned', state: 'LinkedIn blocked, 2 sources ok',
       facts: ['<b>14</b> waiting for text', 'last run today 06:00'], drop: '187 dropped by title<br>1 merged with an earlier posting' },
-    { key: 'evaluate', name: 'Evaluate', you: 0, ai: 9, facts: ['<b>9</b> waiting for the agent'], drop: '31 filtered out' },
+    { key: 'evaluate', name: 'Evaluate', you: 0, ai: 9, run: true, facts: ['<b>9</b> waiting for the agent'], drop: '31 filtered out' },
     { key: 'review', name: 'Review', you: 6, ai: null, facts: ['<b>5</b> new: green 2, yellow 3', '<b>1</b> possible duplicate', '<b>4</b> on the watch list'], drop: '9 rejected by you' },
     { key: 'prepare', name: 'Prepare', you: 1, ai: 2, facts: ['<b>2</b> not started', '<b>1</b> in work', '<b>1</b> ready to apply'], drop: '1 closed by the employer' },
     { key: 'applied', name: 'Applied', you: 0, ai: null, facts: ['<b>4</b> sent', '1 interview, 2 waiting'] },
   ];
   const plain = (html) => html.replace(/<[^>]+>/g, '');
   const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z"/></svg>';
+  const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1"/></svg>';
+
+  // The built-in evaluation: the server calls the model with the user's key (GET /api/pipeline, `builtIn` of Evaluate).
+  // Every page with the strip or the large flow takes its state from `?eval=`: idle (default), nokey, empty, price,
+  // running, stopping, done, limit, key-error, billing, overloaded, conflict (a press answers 409).
+  const EVAL_STATES = ['idle', 'nokey', 'empty', 'price', 'running', 'stopping', 'done', 'limit', 'key-error', 'billing', 'overloaded', 'conflict'];
+  const qEval = new URLSearchParams(location.search).get('eval');
+  let evalState = EVAL_STATES.includes(qEval) ? qEval : 'idle';
+  let evalDone = 24, evalCost = 0.31;
+  const usd = (x) => '$' + x.toFixed(2);
+  // What the play button of Evaluate is, says and does in each state; `warn` is the soft amber "!" of a failed run.
+  function evalRun() {
+    const progress = `evaluated ${evalDone} · ${usd(evalCost)} of $2.00`;
+    return {
+      idle: { act: 'start', tip: 'Evaluate with Claude now', state: '' },
+      done: { act: 'start', tip: 'Evaluate with Claude now', state: 'built-in run done 09:18: 17 evaluated · $0.38' },
+      limit: { act: 'start', tip: 'Evaluate with Claude now', state: 'built-in run stopped at its limit: $2.00' },
+      nokey: { act: 'settings', tip: 'Set an API key in Settings → AI to evaluate here', state: '' },
+      empty: { act: 'off', tip: 'Nothing to evaluate: the queues are empty', state: '' },
+      price: { act: 'off', tip: 'The price of claude-sonnet-5-7 is unknown: choose another model or set the money limit to 0 in Settings → AI', state: '' },
+      running: { act: 'stop', tip: `Stop the evaluation: ${progress}`, state: progress, running: true },
+      stopping: { act: 'stopping', tip: `Stopping… ${progress}`, state: `stopping… ${progress}`, running: true },
+      'key-error': { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic did not accept the key', warn: true },
+      billing: { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic refused because of billing', warn: true },
+      overloaded: { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic is not available now', warn: true },
+      conflict: { act: 'start', tip: 'Evaluate with Claude now', state: '' },
+    }[evalState];
+  }
+  // The round button on a stage: Collect always plays; Evaluate plays, stops or stays grey.
+  function runButton(s) {
+    if (!s.run) return '';
+    if (s.key === 'collect') return `<button class="run" type="button" data-run="collect" title="Collect now" aria-label="Collect now">${PLAY}</button>`;
+    const r = evalRun();
+    if (r.act === 'stop') return `<button class="run stop" type="button" data-run="stop" title="${r.tip}" aria-label="${r.tip}">${STOP}</button>`;
+    if (r.act === 'stopping') return `<button class="run stop" type="button" disabled title="${r.tip}" aria-label="${r.tip}">${STOP}</button>`;
+    if (r.act === 'off') return `<button class="run" type="button" disabled title="${r.tip}" aria-label="${r.tip}">${PLAY}</button>`;
+    if (r.act === 'settings') return `<a class="run off" href="settings.html#ai" title="${r.tip}" aria-label="${r.tip}">${PLAY}</a>`;
+    return `<button class="run" type="button" data-run="evaluate" title="${r.tip}" aria-label="${r.tip}">${PLAY}</button>`;
+  }
+  // The stage as the strip and the flow draw it, with the built-in run folded into Evaluate.
+  function stageNow(s) {
+    if (s.key !== 'evaluate') return s;
+    const r = evalRun();
+    return { ...s, warn: !!r.warn, cls: [r.warn ? 'warned' : '', r.running ? 'running' : ''].join(' '), state: r.state || s.state };
+  }
 
   function flow(withFacts, current) {
     const arrow = '<li class="arrow" aria-hidden="true"><i></i><i></i><i></i></li>';
-    return PIPE.map((s) => {
+    return PIPE.map(stageNow).map((s) => {
       const tip = [s.state, ...s.facts.map(plain)].filter(Boolean).join('; ');
       const marks = [
         s.warn ? '<span class="bdg warn">!</span>' : s.you > 0 ? `<span class="bdg you">${s.you}</span>` : '',
         s.ai === null ? '' : `<span class="bdg ai ${s.ai > 0 ? 'has' : ''}">AI${s.ai > 0 ? `<b>${s.ai}</b>` : ''}</span>`,
-        s.run ? `<button class="run" type="button" title="Collect now" aria-label="Collect now">${PLAY}</button>` : '',
+        runButton(s),
       ].join('');
       const facts = withFacts ? `<span class="stage-facts">${s.state ? `<span class="state">${s.state}</span><br>` : ''}${s.facts.join('<br>')}</span>${s.drop ? `<span class="drop">${s.drop}</span>` : ''}` : '';
       return `<li class="stage ${s.cls || ''}" data-stage="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>
@@ -63,13 +108,13 @@ const App = (() => {
   function strip(current) {
     // A count over 99 reads 99+ in the strip; the tooltip has the number.
     const n = (x) => x > 99 ? '99+' : x;
-    return PIPE.map((s) => {
+    return PIPE.map(stageNow).map((s) => {
       const tip = [s.state, ...s.facts.map(plain)].filter(Boolean).join('; ');
       const marks = (s.ai === null ? '' : `<span class="cnt ai ${s.ai > 0 ? '' : 'none'}" title="${s.ai > 0 ? s.ai + ' wait for the agent' : 'The agent works here, nothing waits'}">AI${s.ai > 0 ? ' ' + n(s.ai) : ''}</span>`) +
         (s.warn ? `<span class="cnt warn" title="${s.state}">!</span>` : '') + (s.you > 0 ? `<span class="cnt you" title="${s.you} wait for you">${n(s.you)}</span>` : '');
       return `<li class="stage ${s.cls || ''}" data-stage="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>
           <a href="${s.key}.html" title="${tip}">${pic(s.key)}<span class="word">${s.name}</span>${marks}</a>
-          ${s.run ? `<button class="run" type="button" title="Collect now" aria-label="Collect now">${PLAY}</button>` : ''}</li>`;
+          ${runButton(s)}</li>`;
     }).join('<li class="sep" aria-hidden="true"><i></i></li>');
   }
 
@@ -87,14 +132,84 @@ const App = (() => {
       : `<a href="${r[2]}" ${r[0] === current ? 'aria-current="page"' : ''} title="${r[1]}${r[4] ? ': ' + r[5] : ''}"><svg class="i" viewBox="0 0 24 24">${r[3]}</svg><span class="sr-only">${r[1]}${r[4] ? ', ' + r[5] : ''}</span>${r[4] ? `<span class="rail-n" aria-hidden="true">${r[4]}</span>` : ''}</a>`).join('');
     const top = document.getElementById('strip');
     if (top) top.innerHTML = strip(current);
-    // "Collect now": in the mockup the stage runs for a few seconds.
+    shellCurrent = current;
     document.addEventListener('click', (e) => {
-      const b = e.target.closest('.run');
+      const b = e.target.closest('button.run');
       if (!b || b.disabled) return;
-      const stages = document.querySelectorAll('.stage[data-stage="collect"]');
-      for (const s of stages) { s.classList.add('running'); s.querySelector('.run').disabled = true; }
-      setTimeout(() => { for (const s of stages) { s.classList.remove('running'); s.querySelector('.run').disabled = false; } }, 6000);
+      if (b.dataset.run === 'collect') return collectNow();
+      if (b.dataset.run === 'evaluate') return askEvaluate();
+      if (b.dataset.run === 'stop') return stopEvaluate();
     });
+  }
+  let shellCurrent = '';
+  // "Collect now": in the mockup the stage runs for a few seconds.
+  function collectNow() {
+    const stages = document.querySelectorAll('.stage[data-stage="collect"]');
+    for (const s of stages) { s.classList.add('running'); s.querySelector('.run').disabled = true; }
+    setTimeout(() => { for (const s of stages) { s.classList.remove('running'); s.querySelector('.run').disabled = false; } }, 6000);
+  }
+
+  // Redraws what shows the built-in run: the strip, the large flow (#flow) and whoever listens to `evalchange`.
+  function evalChanged(state) {
+    evalState = state;
+    const top = document.getElementById('strip');
+    if (top) top.innerHTML = strip(shellCurrent);
+    const big = document.getElementById('flow');
+    if (big) big.innerHTML = flow(true, shellCurrent);
+    document.dispatchEvent(new CustomEvent('evalchange', { detail: state }));
+  }
+  // The question before a built-in run (app-confirm), with the limits and the provider from Settings → AI.
+  let askDlg;
+  function askEvaluate() {
+    if (!askDlg) {
+      askDlg = document.createElement('dialog');
+      askDlg.className = 'ask'; askDlg.setAttribute('role', 'alertdialog'); askDlg.setAttribute('aria-labelledby', 'ask-eval-h');
+      document.body.append(askDlg);
+      askDlg.addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        askDlg.close();
+        if ('go' in b.dataset) startEvaluate();
+      });
+    }
+    askDlg.innerHTML = `<h2 id="ask-eval-h">Evaluate with Claude?</h2>
+      <p>Evaluate up to 100 vacancies a step with Claude (Anthropic), for no more than $2.00? The texts of the vacancies and your criteria go to Anthropic.</p>
+      <p class="fine">15 wait for the filter, 4 for the rating. Limits and models are in <a href="settings.html#ai">Settings → AI</a>.</p>
+      <div class="foot"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn primary" data-go>Evaluate</button></div>`;
+    askDlg.showModal();
+    askDlg.querySelector('[data-no]').focus();
+  }
+  // In the mockup a run evaluates a vacancy a second; Stop ends it after the call under way.
+  let evalTimer;
+  function startEvaluate() {
+    if (evalState === 'conflict') return toast('Evaluation is already running: it was started from another tab.');
+    evalDone = 0; evalCost = 0;
+    evalChanged('running');
+    clearInterval(evalTimer);
+    evalTimer = setInterval(() => {
+      evalDone += 1; evalCost += 0.017;
+      if (evalDone >= 17) { clearInterval(evalTimer); return evalChanged('done'); }
+      evalChanged(evalState);
+    }, 1000);
+  }
+  function stopEvaluate() {
+    clearInterval(evalTimer);
+    evalChanged('stopping');
+    setTimeout(() => evalChanged('idle'), 2500);
+  }
+  function toast(text) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = text;
+    document.body.append(t);
+    setTimeout(() => t.remove(), 4000);
+  }
+  // The attention line of Digest while the last built-in run failed: the text of the provider's refusal, a link to
+  // Settings → AI where the user can fix it (key, billing), none where only waiting helps.
+  function evalAttention() {
+    if (evalState === 'key-error') return ['fail', 'Built-in evaluation stopped: Anthropic did not accept the key. Replace it in Settings → AI.', 'Settings → AI', 'settings.html#ai'];
+    if (evalState === 'billing') return ['fail', 'Built-in evaluation stopped: Anthropic refused because of billing. Check the balance in the Anthropic console.', 'Settings → AI', 'settings.html#ai'];
+    if (evalState === 'overloaded') return ['fail', 'Built-in evaluation stopped: Anthropic is not available now. Start it later.', 'Runs', 'evaluate.html#runs'];
+    return null;
   }
 
   // ---------- Small widgets ----------
@@ -301,5 +416,5 @@ const App = (() => {
     return { open };
   })();
 
-  return { shell, flow, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
+  return { shell, flow, evalState: () => evalState, evalRun, evalAttention, toast, startEvaluate, stopEvaluate, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
 })();

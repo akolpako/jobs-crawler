@@ -13,6 +13,7 @@ import { ImportPreview, ImportResult } from './archive';
 import { Company, CompanyEdit } from './company';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
+import { ModelChoices, ModelKey, ModelSettings } from './model';
 import { Pipeline } from './pipeline';
 import {
   Place,
@@ -139,6 +140,55 @@ export class JobsApi {
 
   settings() {
     return httpResource<Settings>(() => '/api/settings');
+  }
+
+  /** The AI settings of this machine; the defaults until they are saved. */
+  modelSettings() {
+    return httpResource<ModelSettings>(() => '/api/model/settings');
+  }
+
+  /** Answers 409 when `version` is not the stored one. */
+  saveModelSettings(settings: ModelSettings): Promise<ModelSettings> {
+    return firstValueFrom(this.http.put<ModelSettings>('/api/model/settings', settings));
+  }
+
+  /** The key of the provider, never the key itself. */
+  modelKey() {
+    return httpResource<ModelKey>(() => '/api/model/key');
+  }
+
+  readModelKey(): Promise<ModelKey> {
+    return firstValueFrom(this.http.get<ModelKey>('/api/model/key'));
+  }
+
+  saveModelKey(key: string): Promise<ModelKey> {
+    return firstValueFrom(this.http.put<ModelKey>('/api/model/key', { key }));
+  }
+
+  deleteModelKey(): Promise<ModelKey> {
+    return firstValueFrom(this.http.delete<ModelKey>('/api/model/key'));
+  }
+
+  /**
+   * Asks the provider for the models of the stored key; spends no tokens. Answers 400 when the provider refuses the
+   * key and 503 when it cannot be reached; the outcome is stored either way.
+   */
+  checkModelKey(): Promise<ModelKey> {
+    return firstValueFrom(this.http.post<ModelKey>('/api/model/key/check', null));
+  }
+
+  /**
+   * What each tier gives now, counted from the last check of the key without asking the provider. Each new value of
+   * `revision` reads them anew and drops a read still under way, which a reload would keep; the server ignores `read`.
+   */
+  modelChoices(revision: () => number) {
+    return httpResource<ModelChoices>(() => {
+      const read = revision();
+      return {
+        url: '/api/model/choices',
+        params: read ? { read: String(read) } : ({} as Record<string, string>),
+      };
+    });
   }
 
   /** The reasons to reject a vacancy, from the active criteria: the most used first, `other` last. */

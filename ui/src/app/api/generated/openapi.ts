@@ -2125,8 +2125,10 @@ export interface components {
         readonly TierChoiceBody: {
             readonly large: string | null;
             readonly largeFallback: boolean;
+            readonly largePreferred: string | null;
             readonly small: string | null;
             readonly smallFallback: boolean;
+            readonly smallPreferred: string | null;
             readonly tier: components["schemas"]["ModelTier"];
         };
         readonly TitleAuditResponse: {

@@ -43,7 +43,7 @@ class ModelChoicesServiceTest {
 
         assertThat(choices.tiers())
                 .contains(new TierChoice(
-                        ModelTier.BALANCED, new RoleChoice(HAIKU, false), new RoleChoice(SONNET, false)));
+                        ModelTier.BALANCED, new RoleChoice(HAIKU, HAIKU), new RoleChoice(SONNET, SONNET)));
         assertThat(choices.models()).extracting(ChoosableModel::available).containsOnlyNulls();
     }
 
@@ -61,7 +61,8 @@ class ModelChoicesServiceTest {
         ModelChoices choices = service.choices();
 
         assertThat(choices.tiers())
-                .contains(new TierChoice(ModelTier.BALANCED, new RoleChoice(HAIKU, false), new RoleChoice(OPUS, true)));
+                .contains(
+                        new TierChoice(ModelTier.BALANCED, new RoleChoice(HAIKU, HAIKU), new RoleChoice(OPUS, SONNET)));
         assertThat(choices.models())
                 .extracting(ChoosableModel::id, ChoosableModel::available, ChoosableModel::known)
                 .containsExactly(

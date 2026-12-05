@@ -15,13 +15,18 @@ import org.jspecify.annotations.Nullable;
  * @param large         the id of the model of the rating and the briefs; {@code null} as {@code small}
  * @param smallFallback whether {@code small} is not the first model of the tier's list
  * @param largeFallback whether {@code large} is not the first model of the tier's list
+ * @param smallPreferred the first model of the tier's list for {@code small}, which a fallback stands in for;
+ *     {@code null} when {@code small} is
+ * @param largePreferred the same for {@code large}
  */
 record TierChoiceBody(
         @KeysOf(ModelTier.class) String tier,
         @Nullable String small,
         @Nullable String large,
         boolean smallFallback,
-        boolean largeFallback) {
+        boolean largeFallback,
+        @Nullable String smallPreferred,
+        @Nullable String largePreferred) {
 
     static TierChoiceBody from(TierChoice choice) {
         RoleChoice small = choice.small();
@@ -31,6 +36,8 @@ record TierChoiceBody(
                 small == null ? null : small.model(),
                 large == null ? null : large.model(),
                 small != null && small.fallback(),
-                large != null && large.fallback());
+                large != null && large.fallback(),
+                small == null ? null : small.preferred(),
+                large == null ? null : large.preferred());
     }
 }

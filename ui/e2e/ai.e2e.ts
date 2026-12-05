@@ -1,0 +1,208 @@
+import { type Page } from '@playwright/test';
+import { dayMasks, expect, expectAccessible, SERVER, test } from './fixtures';
+
+/**
+ * Settings → AI on the provider of the end-to-end server (`E2eModelClient`): the word a key ends with picks how the
+ * provider answers its check, and nothing leaves the machine.
+ */
+const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
+
+async function open(page: Page): Promise<void> {
+  await page.goto('/settings/ai');
+  await expect(page.getByRole('radio', { name: /^Balanced/ })).toBeVisible();
+}
+
+async function saveKey(page: Page, key: string): Promise<void> {
+  await page.getByRole('textbox', { name: 'API key', exact: true }).fill(key);
+  await page.getByRole('button', { name: 'Save key' }).click();
+}
+
+function tier(page: Page, name: RegExp) {
+  return page.locator('label.tier').filter({ has: page.getByRole('radio', { name }) });
+}
+
+function result(page: Page) {
+  return page.locator('app-ai-key-card .result');
+}
+
+test.describe('Settings, AI', () => {
+  test('without a key the tiers show the expected models and can be saved', async ({ page }) => {
+    await open(page);
+
+    await expect(page.getByText('The server picks the models once the key is saved')).toBeVisible();
+    await expect(tier(page, /^Balanced/)).toContainText('Haiku 5.5 · Sonnet 5.5 · expected');
+    await page.getByRole('radio', { name: /^Economy/ }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Saved.')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('radio', { name: /^Economy/ })).toBeChecked();
+    await expectAccessible(page, 'app-ai-page');
+  });
+
+  test('a saved key is checked at once and gives the tiers their models', async ({ page }) => {
+    await open(page);
+
+    await saveKey(page, KEY);
+
+    await expect(result(page)).toContainText('Accepted · models: 4');
+    await expect(page.locator('app-ai-key-card')).toContainText('Set · …Xq7d');
+    await expect(tier(page, /^Balanced/)).not.toContainText('expected');
+    await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toHaveCount(0);
+  });
+
+  test('says when the provider refuses the key or cannot be reached', async ({ page }) => {
+    await open(page);
+
+    await saveKey(page, 'sk-ant-e2e-invented-rejected');
+    await expect(result(page)).toHaveText('Anthropic did not accept the key. Replace it.');
+    await expect(tier(page, /^Balanced/)).toContainText('expected');
+
+    await page.getByRole('button', { name: 'Replace' }).click();
+    await page.getByLabel('New API key').fill('sk-ant-e2e-invented-offline');
+    await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(result(page)).toHaveText('Anthropic could not be reached. Try again later.');
+    await expect(page.getByText('The key is not checked yet')).toBeVisible();
+    await expectAccessible(page, 'app-ai-page');
+  });
+
+  test('names the model a tier stands in for', async ({ page }) => {
+    await open(page);
+
+    await saveKey(page, 'sk-ant-e2e-invented-fallback');
+
+    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText('Haiku 5.5 · Sonnet 5');
+    await expect(tier(page, /^Balanced/).locator('.instead')).toHaveText(
+      'instead of Sonnet 5.5: not available to this key',
+    );
+  });
+
+  test('names the models the server does not know and offers them under Manual', async ({
+    page,
+  }) => {
+    await open(page);
+    await saveKey(page, 'sk-ant-e2e-invented-newmodel');
+    await expect(
+      page.getByText('Anthropic offers models the server does not know yet: Claude Sonnet 5.7.'),
+    ).toBeVisible();
+
+    await page.getByRole('radio', { name: /^Better/ }).check();
+    await page.getByRole('radio', { name: /^Manual/ }).check();
+
+    await expect(page.getByLabel('Fast model: filter, places, translation')).toHaveValue(
+      'claude-sonnet-5-5',
+    );
+    await expect(page.getByLabel('Strong model: rating, company briefs')).toHaveValue(
+      'claude-opus-5-5',
+    );
+    await page.getByLabel('Strong model: rating, company briefs').selectOption('claude-sonnet-5-7');
+    await expect(page.locator('label.manualrow')).toContainText('— price unknown');
+    await expectAccessible(page, 'app-ai-page');
+  });
+
+  test('leaves the tiers inactive when none of their models is available', async ({ page }) => {
+    await open(page);
+
+    await saveKey(page, 'sk-ant-e2e-invented-nomodel');
+
+    await expect(page.getByRole('radio', { name: /^Economy/ })).toBeDisabled();
+    await expect(tier(page, /^Better/)).toContainText('no model available');
+    await expect(
+      page.getByText('None of the models the server knows is available to this key.'),
+    ).toBeVisible();
+  });
+
+  test('says when the estimate of the choice is above the limit of a run', async ({ page }) => {
+    await open(page);
+
+    await page.getByRole('radio', { name: /^Better/ }).check();
+    await expect(page.getByText('a run stops at its limit of $2.00')).toBeVisible();
+    await page.getByLabel('Company briefs (web search)').uncheck();
+
+    await expect(page.getByText('a run stops at its limit')).toHaveCount(0);
+  });
+
+  test('deletes the key after the question', async ({ page }) => {
+    await open(page);
+    await saveKey(page, KEY);
+    await expect(result(page)).toContainText('Accepted');
+
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('alertdialog', { name: 'Delete the API key?' })).toBeVisible();
+    await expectAccessible(page, 'app-ai-page');
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+
+    await expect(page.getByText('The key is deleted.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toBeVisible();
+  });
+
+  test('reads the settings again when another tab saved first', async ({ page, request }) => {
+    await open(page);
+    const stored = await (await request.get(`${SERVER}/api/model/settings`)).json();
+    await request.put(`${SERVER}/api/model/settings`, { data: { ...stored, tier: 'quality' } });
+
+    await page.getByRole('radio', { name: /^Economy/ }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page.getByText('The settings changed since you opened them.')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /^Better/ })).toBeChecked();
+  });
+
+  test('says the settings could not be read and offers Retry', async ({ page }) => {
+    await page.route('**/api/model/choices', (route) => route.abort());
+    await page.goto('/settings/ai');
+
+    await expect(page.getByRole('alert')).toContainText('Could not read the settings of AI');
+    await expectAccessible(page, 'app-ai-page');
+    await page.unroute('**/api/model/choices');
+    await page.getByRole('button', { name: 'Retry' }).click();
+
+    await expect(page.getByRole('radio', { name: /^Balanced/ })).toBeVisible();
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 1700 } });
+
+    test('does not scroll sideways', async ({ page }) => {
+      await open(page);
+      await saveKey(page, 'sk-ant-e2e-invented-fallback');
+      await expect(result(page)).toContainText('Accepted');
+      await expect(tier(page, /^Better/)).toContainText('instead of');
+      await page.getByRole('radio', { name: /^Manual/ }).check();
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(0);
+      await expectAccessible(page, 'app-ai-page');
+      await expect(page).toHaveScreenshot('ai-phone.png', {
+        mask: await dayMasks(page, {
+          'app-ai-key-card .key-line > span:first-child': 220,
+          'app-ai-key-card .result': 300,
+        }),
+      });
+    });
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`${theme} theme`, () => {
+      test.use({ colorScheme: theme, viewport: { width: 1440, height: 1500 } });
+
+      test('looks as agreed', async ({ page }) => {
+        await open(page);
+        await saveKey(page, KEY);
+        await expect(result(page)).toContainText('Accepted');
+        await expect(tier(page, /^Better/)).not.toContainText('expected');
+        await page.getByRole('radio', { name: /^Better/ }).check();
+
+        await expect(page).toHaveScreenshot(`ai-${theme}.png`, {
+          mask: await dayMasks(page, {
+            'app-ai-key-card .key-line > span:first-child': 260,
+            'app-ai-key-card .result': 360,
+          }),
+        });
+        await expectAccessible(page, 'app-ai-page');
+      });
+    });
+  }
+});

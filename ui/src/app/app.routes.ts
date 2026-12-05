@@ -144,6 +144,15 @@ export const routes: Routes = [
         loadComponent: () => import('./settings/title-rules-page').then((m) => m.TitleRulesPage),
       },
       {
+        path: 'ai',
+        title: pageTitle(
+          (t) => t.settings.parts.ai,
+          (t) => t.screens.settings,
+        ),
+        canDeactivate: [discardUnsavedChanges],
+        loadComponent: () => import('./settings/ai/ai-page').then((m) => m.AiPage),
+      },
+      {
         path: 'language',
         title: pageTitle(
           (t) => t.settings.parts.language,

@@ -5646,19 +5646,29 @@ components:
           - "null"
         largeFallback:
           type: boolean
+        largePreferred:
+          type:
+          - string
+          - "null"
         small:
           type:
           - string
           - "null"
         smallFallback:
           type: boolean
+        smallPreferred:
+          type:
+          - string
+          - "null"
         tier:
           $ref: "#/components/schemas/ModelTier"
       required:
       - large
       - largeFallback
+      - largePreferred
       - small
       - smallFallback
+      - smallPreferred
       - tier
     TitleAuditResponse:
       type: object

@@ -1,0 +1,206 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { form, FormField, max, min, required, submit } from '@angular/forms/signals';
+import { JobsApi } from '../../api/jobs-api';
+import { ModelChoices, ModelKey, ModelTier } from '../../api/model';
+import { problemMessage } from '../../api/problem';
+import { I18n } from '../../i18n/i18n';
+import { HasUnsavedChanges, unsavedChanges } from '../../routing/unsaved-changes';
+import { AiDraft, draftChanges, toDraft, toSettings } from './ai-draft';
+import { AiKeyCard } from './ai-key-card';
+import { estimate, keyModels, TIERS, tierView, TierView, unknownModels } from './model-choice';
+
+const EMPTY: AiDraft = {
+  mode: 'auto',
+  tier: 'balanced',
+  small: '',
+  large: '',
+  briefs: true,
+  translate: true,
+  vacancies: 100,
+  cost: 2,
+};
+
+/** A model of a manual list: its id, and whether it has no price. */
+interface ListedModel {
+  readonly id: string;
+  readonly unpriced: boolean;
+}
+
+/**
+ * Settings → AI: the provider, its key and how the server evaluates with it. By default the server picks both models
+ * by a tier from its table and the models the key may use; Manual names them. The estimate of each choice follows
+ * the switches of the form before Save.
+ */
+@Component({
+  selector: 'app-ai-page',
+  imports: [FormField, AiKeyCard],
+  templateUrl: './ai-page.html',
+  styleUrl: './ai-page.css',
+})
+export class AiPage implements HasUnsavedChanges {
+  private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().settings.ai);
+  protected readonly tiers = TIERS;
+
+  protected readonly settings = this.api.modelSettings();
+  protected readonly key = this.api.modelKey();
+  /** Counts the changes of the key, each of which reads the choices anew. */
+  private readonly keyRevision = signal(0);
+  protected readonly choices = this.api.modelChoices(this.keyRevision);
+  /** The last choices read: a new read after a change of the key keeps the page as it is until it answers. */
+  protected readonly lastChoices = linkedSignal<ModelChoices | undefined, ModelChoices | undefined>(
+    {
+      source: () => (this.choices.hasValue() ? this.choices.value() : undefined),
+      computation: (choices, previous) => choices ?? previous?.value,
+    },
+  );
+
+  protected readonly loadError = computed(() => {
+    const error = this.settings.error() ?? this.key.error() ?? this.choices.error();
+    return error ? problemMessage(error, this.t().problem) : null;
+  });
+  protected readonly loaded = computed(
+    () => this.settings.hasValue() && this.key.hasValue() && !!this.lastChoices(),
+  );
+
+  protected readonly draft = linkedSignal<AiDraft>(() =>
+    this.settings.hasValue() ? toDraft(this.settings.value()) : EMPTY,
+  );
+  protected readonly aiForm = form(this.draft, (path) => {
+    const manual = ({ valueOf }: { valueOf: (p: typeof path.mode) => string }) =>
+      valueOf(path.mode) === 'manual';
+    required(path.small, { when: manual });
+    required(path.large, { when: manual });
+    required(path.vacancies);
+    min(path.vacancies, 1);
+    max(path.vacancies, 1000);
+    required(path.cost);
+    min(path.cost, 0);
+    max(path.cost, 1000);
+  });
+  readonly unsavedChanges = unsavedChanges(() =>
+    this.settings.hasValue() ? draftChanges(this.draft(), this.settings.value()) : 0,
+  );
+  protected readonly saving = signal(false);
+  protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  /** Whether the tiers show the models of a check of the key, not the first ones of their lists. */
+  protected readonly checked = computed(() => (this.lastChoices()?.checkedAt ?? null) !== null);
+  protected readonly rows = computed<readonly TierView[]>(() => {
+    const choices = this.lastChoices();
+    if (!choices) return [];
+    const draft = this.draft();
+    return choices.tiers.map((tier) => tierView(choices, tier, draft));
+  });
+  protected readonly noTableModel = computed(
+    () => this.checked() && this.rows().every((row) => !row.small || !row.large),
+  );
+  protected readonly unknown = computed(() =>
+    this.lastChoices()
+      ? unknownModels(this.lastChoices()!)
+          .map((model) => model.name)
+          .join(', ')
+      : '',
+  );
+  protected readonly listed = computed<readonly ListedModel[]>(() => {
+    const choices = this.lastChoices();
+    if (!choices) return [];
+    return keyModels(choices).map((model) => ({
+      id: model.id,
+      unpriced: !model.priced,
+    }));
+  });
+  /** The saved manual models the key may no longer use, which their list keeps so the form shows them. */
+  protected readonly missing = computed(() => {
+    const draft = this.draft();
+    if (!this.checked() || draft.mode !== 'manual') return [];
+    const ids = new Set(this.listed().map((model) => model.id));
+    return [...new Set([draft.small, draft.large])].filter((id) => id && !ids.has(id));
+  });
+  protected readonly manualEstimate = computed(() => {
+    const draft = this.draft();
+    const choices = this.lastChoices();
+    if (!choices) return null;
+    return estimate(choices, draft.small.trim(), draft.large.trim(), draft);
+  });
+  protected readonly overLimit = computed(() => {
+    const draft = this.draft();
+    const chosen =
+      draft.mode === 'manual'
+        ? this.manualEstimate()
+        : (this.rows().find((row) => row.tier === draft.tier)?.estimate ?? null);
+    return chosen !== null && draft.cost > 0 && chosen > draft.cost;
+  });
+  protected readonly keyModelCount = computed(() => this.listed().length);
+
+  protected money(value: number): string {
+    return `$${value.toFixed(2)}`;
+  }
+
+  protected modelTitle(row: TierView): string {
+    return `${row.small?.id ?? ''} · ${row.large?.id ?? ''}`;
+  }
+
+  /** Manual starts from the models of the tier chosen before it; a tier keeps the models of Manual out of a save. */
+  protected pickTier(tier: ModelTier): void {
+    this.draft.update((draft) => ({ ...draft, mode: 'auto', tier }));
+  }
+
+  protected pickManual(): void {
+    const draft = this.draft();
+    if (draft.mode === 'manual') return;
+    const row = this.rows().find((candidate) => candidate.tier === draft.tier);
+    this.draft.set({
+      ...draft,
+      mode: 'manual',
+      small: row?.small?.id ?? draft.small,
+      large: row?.large?.id ?? draft.large,
+    });
+  }
+
+  protected keyChanged(key: ModelKey): void {
+    this.key.value.set(key);
+    this.keyRevision.update((revision) => revision + 1);
+  }
+
+  protected retry(): void {
+    this.settings.reload();
+    this.key.reload();
+    this.choices.reload();
+  }
+
+  protected save(event: Event): void {
+    event.preventDefault();
+    if (!this.settings.hasValue()) return;
+    const saved = this.settings.value();
+    submit(this.aiForm, async () => {
+      this.message.set(null);
+      this.saving.set(true);
+      try {
+        this.settings.value.set(await this.api.saveModelSettings(toSettings(this.draft(), saved)));
+        this.aiForm().reset();
+        this.message.set({ kind: 'ok', text: this.w().saved });
+      } catch (error) {
+        this.refused(error);
+      } finally {
+        this.saving.set(false);
+      }
+    });
+  }
+
+  private refused(error: unknown): void {
+    if (error instanceof HttpErrorResponse && error.status === 409) {
+      this.settings.reload();
+      this.message.set({ kind: 'error', text: this.t().settings.conflict });
+      return;
+    }
+    this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+  }
+
+  protected i18nDate(day: string): string {
+    return this.i18n.formats().date(day);
+  }
+}

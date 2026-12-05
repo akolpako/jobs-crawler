@@ -207,6 +207,7 @@ describe('routes', () => {
       'settings/sources',
       'settings/schedule',
       'settings/title-rules',
+      'settings/ai',
     ]);
   });
 

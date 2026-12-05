@@ -80,9 +80,11 @@ class ModelChoicesControllerTest {
                    {"tier": "economy", "small": "claude-haiku-5-5", "large": "claude-haiku-5-5",
                     "smallFallback": false, "largeFallback": false},
                    {"tier": "balanced", "small": "claude-haiku-5-5", "large": "claude-opus-5-5",
-                    "smallFallback": false, "largeFallback": true},
+                    "smallFallback": false, "largeFallback": true,
+                    "smallPreferred": "claude-haiku-5-5", "largePreferred": "claude-sonnet-5-5"},
                    {"tier": "quality", "small": "claude-haiku-5-5", "large": "claude-opus-5-5",
-                    "smallFallback": true, "largeFallback": false}],
+                    "smallFallback": true, "largeFallback": false,
+                    "smallPreferred": "claude-sonnet-5-5", "largePreferred": "claude-opus-5-5"}],
                  "models": [
                    {"id": "claude-haiku-5-5", "lifecycle": "active", "available": true, "known": true,
                     "webSearch": true},

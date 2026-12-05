@@ -1,0 +1,366 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ModelChoices, ModelKey, ModelSettings } from '../../api/model';
+import { flushProblem } from '../../api/problem-testing';
+import { AiPage } from './ai-page';
+import {
+  ACCEPTED_KEY,
+  checked,
+  EXPECTED,
+  HAIKU,
+  KEY,
+  NEW_SONNET,
+  NO_KEY,
+  OPUS,
+  SETTINGS,
+  SONNET,
+  SONNET_OLD,
+  tier,
+  UNKNOWN_SONNET,
+} from './ai-testing';
+
+const CHECKED = checked([HAIKU, SONNET, SONNET_OLD, OPUS]);
+
+describe('AiPage', () => {
+  let fixture: ComponentFixture<AiPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function open(
+    choices: ModelChoices = CHECKED,
+    key: ModelKey = ACCEPTED_KEY,
+    settings: ModelSettings = SETTINGS,
+  ): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AiPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/model/settings').flush(settings);
+    http.expectOne('/api/model/key').flush(key);
+    http.expectOne('/api/model/choices').flush(choices);
+    await fixture.whenStable();
+  }
+
+  function text(node: Element | null): string {
+    if (!node) return '';
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const parts: string[] = [];
+    for (let current = walker.nextNode(); current; current = walker.nextNode()) {
+      parts.push(current.textContent ?? '');
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function tierRows(): string[] {
+    return [...element.querySelectorAll('.tier')].map(text);
+  }
+
+  function notes(): string[] {
+    return [...element.querySelectorAll('.note.quiet')].map(text);
+  }
+
+  function radio(value: string): HTMLInputElement {
+    return element.querySelector<HTMLInputElement>(`input[name=ai-tier][value=${value}]`)!;
+  }
+
+  async function pick(value: string): Promise<void> {
+    radio(value).checked = true;
+    radio(value).dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  }
+
+  async function toggle(label: string): Promise<void> {
+    const box = [...element.querySelectorAll<HTMLInputElement>('.check input')].find((input) =>
+      text(input.parentElement).startsWith(label),
+    )!;
+    box.click();
+    await fixture.whenStable();
+  }
+
+  async function type(label: string, value: string): Promise<void> {
+    const field = [...element.querySelectorAll<HTMLInputElement>('.limits input')].find((input) =>
+      text(input.parentElement).startsWith(label),
+    )!;
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  async function save(): Promise<void> {
+    element.querySelector('form[aria-label=Models]')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+  }
+
+  afterEach(() => http.verify());
+
+  describe('without a key', () => {
+    it('shows the first models of each tier as expected with their estimates', async () => {
+      await open(EXPECTED, NO_KEY);
+
+      expect(tierRows()).toEqual([
+        'Economy The fast model on every step. Cheapest; the rating is rougher. Haiku 5.5 · Haiku 5.5 · expected ≈ $0.71 per 100 vacancies',
+        'Balanced default The fast model for the filter and translation, the strong one for the rating and briefs. Haiku 5.5 · Sonnet 5.5 · expected ≈ $1.70 per 100 vacancies',
+        'Better Stronger on every step. About twice the price. Sonnet 5.5 · Opus 5.5 · expected ≈ $3.84 per 100 vacancies',
+        'Manual Choose the two models yourself.',
+      ]);
+      expect(notes()).toEqual(['The server picks the models once the key is saved and checked.']);
+      expect(radio('balanced').checked).toBe(true);
+    });
+
+    it('names the ids in the tooltip of a tier', async () => {
+      await open(EXPECTED, NO_KEY);
+
+      expect(element.querySelectorAll('.mods')[2].getAttribute('title')).toBe(
+        `${SONNET} · ${OPUS}`,
+      );
+    });
+  });
+
+  it('asks for a check while the key is set but not checked', async () => {
+    await open(EXPECTED, KEY);
+
+    expect(notes()).toEqual([
+      'The key is not checked yet, so the server does not know which models it may use. A check spends no tokens.',
+    ]);
+    expect(tierRows()[1]).toContain('· expected');
+  });
+
+  it('shows the models of the check without “expected”', async () => {
+    await open();
+
+    expect(tierRows()[1]).toContain('Haiku 5.5 · Sonnet 5.5 ≈ $1.70');
+    expect(notes()).toEqual([]);
+  });
+
+  it('names the model a tier stands in for and that the stand-in costs more', async () => {
+    await open(
+      checked(
+        [HAIKU, SONNET_OLD, OPUS],
+        [
+          tier('economy', HAIKU, HAIKU),
+          tier('balanced', HAIKU, SONNET_OLD, { large: SONNET }),
+          tier('quality', SONNET_OLD, OPUS, { small: SONNET }),
+        ],
+      ),
+    );
+
+    expect(tierRows()[1]).toContain(
+      'Haiku 5.5 · Sonnet 5 instead of Sonnet 5.5: not available to this key · Sonnet 5 costs more',
+    );
+    expect(tierRows()[2]).toContain('Sonnet 5 · Opus 5.5 instead of Sonnet 5.5');
+  });
+
+  it('says which models of the provider the server does not know and marks them in Manual', async () => {
+    await open(checked([HAIKU, SONNET, OPUS, NEW_SONNET], undefined, [UNKNOWN_SONNET]));
+
+    expect(notes()).toEqual([
+      'Anthropic offers models the server does not know yet: Claude Sonnet 5.7. The automatic choice takes them after an update of the server; under Manual they can be chosen now, but only with no limit on money.',
+    ]);
+    await pick('manual');
+    const options = [...element.querySelectorAll('#ai-large option')].map(text);
+    expect(options).toEqual([HAIKU, SONNET, OPUS, `${NEW_SONNET} · price unknown`]);
+  });
+
+  it('leaves the tiers inactive when no model of the table is available', async () => {
+    await open(
+      checked(
+        [NEW_SONNET],
+        [tier('economy', null, null), tier('balanced', null, null), tier('quality', null, null)],
+        [UNKNOWN_SONNET],
+      ),
+    );
+
+    expect(
+      tierRows()
+        .slice(0, 3)
+        .every((row) => row.endsWith('no model available')),
+    ).toBe(true);
+    expect(['economy', 'balanced', 'quality'].map((one) => radio(one).disabled)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(radio('manual').disabled).toBe(false);
+    expect(notes()[0]).toBe(
+      'None of the models the server knows is available to this key. Choose the models under Manual or update the server.',
+    );
+  });
+
+  describe('estimates', () => {
+    it('follow the switches of briefs and translation before Save', async () => {
+      await open();
+
+      await toggle('Company briefs');
+      expect(tierRows()[1]).toContain('≈ $0.30');
+      await toggle('Translate texts');
+      expect(tierRows()[1]).toContain('≈ $0.26');
+      expect(tierRows()[2]).toContain('≈ $0.88');
+    });
+
+    it('say a run stops at its limit when the choice is dearer', async () => {
+      await open();
+
+      await pick('quality');
+
+      expect(notes()).toEqual([
+        'With this choice a run stops at its limit of $2.00 before all 100 vacancies are evaluated.',
+      ]);
+    });
+
+    it('say nothing of the limit when there is none', async () => {
+      await open();
+      await pick('quality');
+
+      await type('Up to … $', '0');
+
+      expect(notes()).toEqual([]);
+    });
+  });
+
+  describe('Manual', () => {
+    it('starts from the models of the tier chosen before', async () => {
+      await open();
+      await pick('quality');
+
+      await pick('manual');
+
+      expect(element.querySelector<HTMLSelectElement>('#ai-small')!.value).toBe(SONNET);
+      expect(element.querySelector<HTMLSelectElement>('#ai-large')!.value).toBe(OPUS);
+      expect(text(element.querySelector('.manualrow'))).toContain('≈ $3.84 per 100 vacancies');
+    });
+
+    it('offers fields for the ids before a check', async () => {
+      await open(EXPECTED, KEY);
+
+      await pick('manual');
+
+      expect(element.querySelector('input#ai-small')).not.toBeNull();
+    });
+
+    it('marks a saved model the key may not use', async () => {
+      await open(CHECKED, ACCEPTED_KEY, {
+        ...SETTINGS,
+        mode: 'manual',
+        tier: null,
+        smallModel: HAIKU,
+        largeModel: 'claude-opus-4',
+      });
+
+      expect(element.querySelector<HTMLSelectElement>('#ai-large')!.value).toBe('claude-opus-4');
+      expect(text(element.querySelector('.note.bad'))).toBe(
+        'Model claude-opus-4 is not available to this key.',
+      );
+      expect(text(element.querySelector('.manualrow'))).toContain('— price unknown');
+    });
+  });
+
+  describe('Save', () => {
+    it('sends the tier without models and takes the stored version', async () => {
+      await open(CHECKED, ACCEPTED_KEY, {
+        ...SETTINGS,
+        mode: 'manual',
+        tier: null,
+        smallModel: HAIKU,
+        largeModel: SONNET,
+      });
+      await pick('economy');
+
+      await save();
+      expect(text(element.querySelector('button[type=submit]'))).toBe('Saving…');
+      expect(element.querySelector('fieldset')!.disabled).toBe(true);
+      const put = http.expectOne({ method: 'PUT', url: '/api/model/settings' });
+      expect(put.request.body).toEqual({ ...SETTINGS, tier: 'economy' });
+      put.flush({ ...SETTINGS, tier: 'economy', version: 5 });
+      await vi.waitFor(() => expect(text(element.querySelector('.notice-ok'))).toBe('Saved.'));
+
+      expect(text(element.querySelector('form .sec-head small'))).toBe('version 5');
+    });
+
+    it('sends Manual with its two models and no tier', async () => {
+      await open();
+      await pick('manual');
+
+      await save();
+
+      expect(http.expectOne({ method: 'PUT', url: '/api/model/settings' }).request.body).toEqual({
+        ...SETTINGS,
+        mode: 'manual',
+        tier: null,
+        smallModel: HAIKU,
+        largeModel: SONNET,
+      });
+    });
+
+    it('reads the settings again after a 409', async () => {
+      await open();
+      await pick('economy');
+
+      await save();
+      flushProblem(
+        http.expectOne({ method: 'PUT', url: '/api/model/settings' }),
+        409,
+        'Changed meanwhile.',
+      );
+      await fixture.whenStable();
+      TestBed.tick();
+      http.expectOne('/api/model/settings').flush({ ...SETTINGS, version: 6 });
+      await fixture.whenStable();
+
+      expect(radio('balanced').checked).toBe(true);
+      expect(text(element.querySelector('.notice-error'))).toBe(
+        'The settings changed since you opened them. They are read again; make your change again.',
+      );
+    });
+  });
+
+  it('says a read failed and reads again on Retry', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(AiPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/model/settings').flush(null, { status: 503, statusText: 'Down' });
+    http.expectOne('/api/model/key').flush(NO_KEY);
+    http.expectOne('/api/model/choices').flush(EXPECTED);
+    await fixture.whenStable();
+
+    expect(text(element.querySelector('[role=alert] h3'))).toBe(
+      'Could not read the settings of AI',
+    );
+    element.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/model/settings').flush(SETTINGS);
+    http.expectOne('/api/model/key').flush(NO_KEY);
+    http.expectOne('/api/model/choices').flush(EXPECTED);
+    await fixture.whenStable();
+
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(tierRows()).toHaveLength(4);
+  });
+
+  it('reads the choices again when the key changes', async () => {
+    await open(EXPECTED, NO_KEY);
+    const field = element.querySelector<HTMLInputElement>('input[type=password]')!;
+    field.value = 'sk-ant-api03-invented-key-Xq7d';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    element.querySelector('.key-form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'PUT', url: '/api/model/key' }).flush(KEY);
+    await vi.waitFor(() =>
+      http.expectOne({ method: 'POST', url: '/api/model/key/check' }).flush(ACCEPTED_KEY),
+    );
+    const reads = await vi.waitFor(() => {
+      TestBed.tick();
+      const open = http.match((request) => request.url === '/api/model/choices');
+      expect(open).toHaveLength(2);
+      return open;
+    });
+    expect(reads[0].cancelled).toBe(true);
+    reads[1].flush(CHECKED);
+    await fixture.whenStable();
+
+    expect(tierRows()[1]).not.toContain('expected');
+  });
+});

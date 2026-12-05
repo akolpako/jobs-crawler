@@ -20,10 +20,9 @@ public final class ModelChooser {
     }
 
     private static @Nullable RoleChoice first(List<String> preferred, ModelTable table, Set<String> available) {
-        for (int index = 0; index < preferred.size(); index++) {
-            String id = preferred.get(index);
+        for (String id : preferred) {
             if (available.contains(id) && table.find(id).isPresent()) {
-                return new RoleChoice(id, index > 0);
+                return new RoleChoice(id, preferred.getFirst());
             }
         }
         return null;

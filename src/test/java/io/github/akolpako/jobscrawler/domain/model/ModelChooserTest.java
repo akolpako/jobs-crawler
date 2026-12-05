@@ -21,7 +21,7 @@ class ModelChooserTest {
 
         assertThat(choice)
                 .isEqualTo(new TierChoice(
-                        ModelTier.BALANCED, new RoleChoice(HAIKU, false), new RoleChoice(SONNET, false)));
+                        ModelTier.BALANCED, new RoleChoice(HAIKU, HAIKU), new RoleChoice(SONNET, SONNET)));
     }
 
     @Test
@@ -30,7 +30,7 @@ class ModelChooserTest {
 
         assertThat(choice)
                 .isEqualTo(new TierChoice(
-                        ModelTier.BALANCED, new RoleChoice(HAIKU_OLD, true), new RoleChoice(OPUS, true)));
+                        ModelTier.BALANCED, new RoleChoice(HAIKU_OLD, HAIKU), new RoleChoice(OPUS, SONNET)));
     }
 
     @Test
@@ -51,7 +51,7 @@ class ModelChooserTest {
     void choose_onlyOneRoleAvailable_leavesOtherEmpty() {
         TierChoice choice = ModelChooser.choose(ModelTier.BALANCED, TABLE, Set.of(HAIKU));
 
-        assertThat(choice).isEqualTo(new TierChoice(ModelTier.BALANCED, new RoleChoice(HAIKU, false), null));
+        assertThat(choice).isEqualTo(new TierChoice(ModelTier.BALANCED, new RoleChoice(HAIKU, HAIKU), null));
     }
 
     @Test

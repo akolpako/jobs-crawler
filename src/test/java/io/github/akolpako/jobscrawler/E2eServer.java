@@ -1,9 +1,11 @@
 package io.github.akolpako.jobscrawler;
 
+import io.github.akolpako.jobscrawler.application.fake.E2eModelClient;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
@@ -20,6 +22,7 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.core.type.classreading.MetadataReader;
 import org.springframework.core.type.classreading.MetadataReaderFactory;
 import org.springframework.data.mongodb.core.MongoOperations;
@@ -90,6 +93,13 @@ public final class E2eServer {
         @Bean
         E2eFilterBatch e2eFilterBatch(VacancyRepository vacancies, CompanyRepository companies) {
             return new E2eFilterBatch(vacancies, companies);
+        }
+
+        /** Takes the place of the providers' clients, so a check of a key never leaves the machine. */
+        @Bean
+        @Primary
+        ModelCatalog e2eModelClient() {
+            return new E2eModelClient();
         }
 
         @Bean

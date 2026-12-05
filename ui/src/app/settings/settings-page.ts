@@ -9,7 +9,7 @@ import { SidePanel } from '../shared/side-panel/side-panel';
 
 /**
  * Settings with a part per item: the agent's proposals first, next to what they change; what the search uses, then
- * the data it grows and its export and import; the language last.
+ * the data it grows and its export and import; the AI of this machine and the language last.
  */
 @Component({
   selector: 'app-settings-page',
@@ -50,6 +50,7 @@ export class SettingsPage {
       { id: 'places', name: t.parts.places, count: this.pipeline.placesWaiting() || null },
       { id: 'export', name: t.parts.export },
       { label: t.general },
+      { id: 'ai', name: t.parts.ai },
       { id: 'language', name: t.parts.language },
     ];
   });

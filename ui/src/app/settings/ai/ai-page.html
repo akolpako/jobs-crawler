@@ -1,0 +1,247 @@
+<div class="screen-head">
+  <div>
+    <h2>{{ t().settings.parts.ai }}</h2>
+    <p>{{ w().lead }}</p>
+  </div>
+</div>
+@if (loadError(); as error) {
+  <div class="load-error" role="alert">
+    <h3>{{ w().loadFailed }}</h3>
+    <p>{{ error }}</p>
+    <button type="button" class="btn" (click)="retry()">{{ t().common.retry }}</button>
+  </div>
+} @else if (!loaded()) {
+  <p class="note" role="status">{{ t().common.loading }}</p>
+} @else {
+  <p class="privacy" role="note">{{ w().privacy }}</p>
+
+  <section class="sec" [attr.aria-label]="w().provider">
+    <div class="sec-head">
+      <h3 id="ai-provider">{{ w().provider }}</h3>
+    </div>
+    <div role="radiogroup" aria-labelledby="ai-provider">
+      <label class="row">
+        <input type="radio" name="provider" value="anthropic" checked />
+        <span
+          >{{ w().providers.anthropic }}
+          <span class="own">· {{ w().providers.anthropicWhat }}</span></span
+        >
+      </label>
+      <label class="row off">
+        <input type="radio" name="provider" value="openai" disabled />
+        <span
+          >{{ w().providers.openai }}
+          <span class="own">· {{ w().providers.openaiWhat }}</span></span
+        >
+        <span class="pill">{{ w().soon }}</span>
+      </label>
+      <label class="row off">
+        <input type="radio" name="provider" value="ollama" disabled />
+        <span
+          >{{ w().providers.ollama }}
+          <span class="own">· {{ w().providers.ollamaWhat }}</span></span
+        >
+        <span class="pill">{{ w().soon }}</span>
+      </label>
+    </div>
+  </section>
+
+  <app-ai-key-card [key]="key.value()!" [models]="keyModelCount()" (changed)="keyChanged($event)" />
+
+  <form class="sec" [attr.aria-label]="w().models" (submit)="save($event)">
+    <fieldset [disabled]="saving()">
+      <div class="sec-head">
+        <h3 id="ai-models">{{ w().models }}</h3>
+        @if (settings.value()!.version; as version) {
+          <small>{{ w().version(version) }}</small>
+        }
+      </div>
+      <div role="radiogroup" aria-labelledby="ai-models">
+        @for (row of rows(); track row.tier) {
+          <label class="row tier" [class.off]="!row.small || !row.large">
+            <input
+              type="radio"
+              name="ai-tier"
+              [value]="row.tier"
+              [checked]="draft().mode === 'auto' && draft().tier === row.tier"
+              [disabled]="!row.small || !row.large"
+              (change)="pickTier(row.tier)"
+            />
+            <span class="tbody">
+              <span class="tname"
+                >{{ w().tiers[row.tier] }}
+                @if (row.tier === 'balanced') {
+                  <span class="pill">{{ w().byDefault }}</span>
+                }
+              </span>
+              <span class="own twhat">{{ w().tierWhat[row.tier] }}</span>
+              @if (row.small && row.large) {
+                <span class="mods" [title]="modelTitle(row)"
+                  >{{ row.small.name }} · {{ row.large.name }}
+                  @if (!checked()) {
+                    <span class="own">· {{ w().expected }}</span>
+                  }
+                </span>
+                @for (role of [row.small, row.large]; track $index) {
+                  @if (role.instead; as instead) {
+                    <span class="instead"
+                      >{{ w().instead(instead) }}
+                      @if (role.dearer) {
+                        · {{ w().dearer(role.name) }}
+                      }
+                    </span>
+                  }
+                }
+              } @else {
+                <span class="nomodel">{{ w().noModel }}</span>
+              }
+            </span>
+            @if (row.small && row.large) {
+              <span class="est">
+                @if (row.estimate !== null) {
+                  ≈ {{ money(row.estimate) }} <span class="own">{{ w().perHundred }}</span>
+                } @else {
+                  — <span class="own">{{ w().priceUnknown }}</span>
+                }
+              </span>
+            }
+          </label>
+        }
+        <label class="row tier manualrow">
+          <input
+            type="radio"
+            name="ai-tier"
+            value="manual"
+            [checked]="draft().mode === 'manual'"
+            (change)="pickManual()"
+          />
+          <span class="tbody">
+            <span class="tname">{{ w().manual }}</span>
+            <span class="own twhat">{{ w().manualWhat }}</span>
+          </span>
+          @if (draft().mode === 'manual') {
+            <span class="est">
+              @if (manualEstimate(); as value) {
+                ≈ {{ money(value) }} <span class="own">{{ w().perHundred }}</span>
+              } @else {
+                — <span class="own">{{ w().priceUnknown }}</span>
+              }
+            </span>
+          }
+        </label>
+        @if (draft().mode === 'manual') {
+          <div class="manual">
+            <div class="frow">
+              <label class="field-group" for="ai-small">
+                <span class="field-label">{{ w().small }}</span>
+                @if (checked()) {
+                  <select class="field" id="ai-small" [formField]="aiForm.small">
+                    @for (id of missing(); track id) {
+                      <option [value]="id">{{ id }}</option>
+                    }
+                    @for (model of listed(); track model.id) {
+                      <option [value]="model.id">
+                        {{ model.id }}{{ model.unpriced ? ' · ' + w().priceUnknown : '' }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    class="field mono-in"
+                    id="ai-small"
+                    spellcheck="false"
+                    [formField]="aiForm.small"
+                  />
+                }
+              </label>
+              <label class="field-group" for="ai-large">
+                <span class="field-label">{{ w().large }}</span>
+                @if (checked()) {
+                  <select class="field" id="ai-large" [formField]="aiForm.large">
+                    @for (id of missing(); track id) {
+                      <option [value]="id">{{ id }}</option>
+                    }
+                    @for (model of listed(); track model.id) {
+                      <option [value]="model.id">
+                        {{ model.id }}{{ model.unpriced ? ' · ' + w().priceUnknown : '' }}
+                      </option>
+                    }
+                  </select>
+                } @else {
+                  <input
+                    class="field mono-in"
+                    id="ai-large"
+                    spellcheck="false"
+                    [formField]="aiForm.large"
+                  />
+                }
+              </label>
+            </div>
+            @for (id of missing(); track id) {
+              <p class="note bad">{{ w().unavailable(id) }}</p>
+            }
+            <p class="note">{{ w().manualNote }}</p>
+          </div>
+        }
+      </div>
+      <div class="sec-body rows">
+        @if (!key.value()!.set) {
+          <p class="note quiet">{{ w().noKey }}</p>
+        } @else if (key.value()!.checkOutcome !== 'accepted') {
+          <p class="note quiet">{{ w().notChecked }}</p>
+        }
+        @if (noTableModel()) {
+          <p class="note quiet">{{ w().noTableModel }}</p>
+        }
+        @if (unknown(); as names) {
+          <p class="note quiet">{{ w().unknownModels(names) }}</p>
+        }
+        @if (overLimit()) {
+          <p class="note quiet">{{ w().overLimit(money(draft().cost)) }}</p>
+        }
+        <div class="switches">
+          <label class="check">
+            <input type="checkbox" [formField]="aiForm.briefs" aria-describedby="ai-briefs-why" />
+            {{ w().briefs }}
+          </label>
+          <p class="note sw" id="ai-briefs-why">{{ w().briefsWhy }}</p>
+          <label class="check">
+            <input
+              type="checkbox"
+              [formField]="aiForm.translate"
+              aria-describedby="ai-translate-why"
+            />
+            {{ w().translate }}
+          </label>
+          <p class="note sw" id="ai-translate-why">{{ w().translateWhy }}</p>
+        </div>
+        <div class="frow limits">
+          <label class="field-group">
+            <span class="field-label">{{ w().vacancies }}</span>
+            <input class="field" type="number" [formField]="aiForm.vacancies" />
+          </label>
+          <label class="field-group">
+            <span class="field-label">{{ w().cost }}</span>
+            <input class="field" type="number" step="0.01" [formField]="aiForm.cost" />
+          </label>
+        </div>
+        <p class="note">{{ w().limitsNote }}</p>
+      </div>
+      <div class="foot">
+        <span class="what">
+          @if (lastChoices()!.pricesAsOf; as day) {
+            {{ w().prices(i18nDate(day)) }}
+          }
+        </span>
+        <button type="submit" class="btn primary" [disabled]="aiForm().invalid()">
+          {{ saving() ? w().saving : w().save }}
+        </button>
+      </div>
+    </fieldset>
+  </form>
+  <div aria-live="polite">
+    @if (message(); as note) {
+      <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+    }
+  </div>
+}

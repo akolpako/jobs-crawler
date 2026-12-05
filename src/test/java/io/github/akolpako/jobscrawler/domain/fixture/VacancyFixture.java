@@ -42,7 +42,10 @@ public final class VacancyFixture {
     private String id = "v1";
     private @Nullable String companyId = "company-1";
     private @Nullable String company = "Example AG";
-    private String role = "Senior Software Engineer";
+    /** The role of a vacancy that does not set its own. */
+    public static final String ROLE = "Senior Software Engineer";
+
+    private String role = ROLE;
     private String source = "jobsch";
     private String externalId = "a1";
     private @Nullable LocalDate postedAt = LocalDate.of(2026, 11, 13);

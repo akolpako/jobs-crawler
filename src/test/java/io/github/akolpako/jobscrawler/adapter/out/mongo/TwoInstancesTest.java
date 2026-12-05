@@ -200,7 +200,8 @@ class TwoInstancesTest {
         Batch batch =
                 first.evaluation.nextBatch(EvaluationStage.FILTER, 10, null).orElseThrow();
 
-        Submitted submitted = second.evaluation.submitFilter(batch.id(), List.of(new FilterSubmission(id, PASS)));
+        Submitted submitted = second.evaluation.submitFilter(
+                batch.id(), List.of(new FilterSubmission(id, VacancyFixture.ROLE, PASS)));
 
         assertThat(submitted.accepted())
                 .extracting(Vacancy::id, Vacancy::status)
@@ -222,7 +223,8 @@ class TwoInstancesTest {
 
         List<Object> results = together(
                 () -> second.companyService.update(blocked),
-                () -> first.evaluation.submitFilter(batch.id(), List.of(new FilterSubmission(id, PASS))));
+                () -> first.evaluation.submitFilter(
+                        batch.id(), List.of(new FilterSubmission(id, VacancyFixture.ROLE, PASS))));
 
         Vacancy stored = first.vacancies.findById(id).orElseThrow();
         boolean verdictStored = !((Submitted) results.get(1)).accepted().isEmpty();

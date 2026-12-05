@@ -92,7 +92,8 @@ public class EvaluationTools {
     @McpTool(
             name = "evaluation_submit_filter",
             description = """
-            Submits the hard-rule verdicts of a filter batch. Reject only when the vacancy plainly fails a hard \
+            Submits the hard-rule verdicts of a filter batch. Each verdict gives the vacancy's role as the batch \
+            shows it; a role that is not the role of the vacancy with that id refuses the call. Reject only when the vacancy plainly fails a hard \
             rule (its fail): name in rules every hard rule whose fail the vacancy plainly shows, each once by its \
             key, each with its own quote: the sentence that shows it, word for word, from the text, the role, the \
             city or the company (the country or a fixed term is sometimes only in the role or the city); two rules \

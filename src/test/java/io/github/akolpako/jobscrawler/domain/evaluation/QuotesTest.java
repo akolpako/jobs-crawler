@@ -41,4 +41,24 @@ class QuotesTest {
 
         assertThat(found).isFalse();
     }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "senior \"java\" engineer - payments",
+                "  Senior\u00A0\u201EJava\u201C Engineer \u2014 Pay\u00ADments"
+            })
+    void same_roleWrittenDifferently_isSame(String given) {
+        boolean same = Quotes.same(given, "Senior \u201cJava\u201d Engineer \u2013 Payments");
+
+        assertThat(same).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "Senior Java Engineer", "Senior \"Java\" Engineer - Payments, Bern"})
+    void same_otherOrBlankRole_isNotSame(String given) {
+        boolean same = Quotes.same(given, "Senior \u201cJava\u201d Engineer \u2013 Payments");
+
+        assertThat(same).isFalse();
+    }
 }

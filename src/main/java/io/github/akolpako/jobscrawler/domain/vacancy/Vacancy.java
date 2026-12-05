@@ -759,6 +759,16 @@ public final class Vacancy {
         return role;
     }
 
+    /**
+     * Refuses a verdict whose role is not this vacancy's: an agent that mixes up the ids of a batch names the role
+     * of another vacancy. The refusal does not print the real role, or the agent would copy it and keep the verdict.
+     */
+    public void requireRole(String given) {
+        if (!Quotes.same(given, role)) {
+            throw new InvalidValueException(VacancyRefusal.ROLE_MISMATCH.with());
+        }
+    }
+
     public @Nullable String city() {
         return city;
     }

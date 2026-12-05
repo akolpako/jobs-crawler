@@ -262,6 +262,8 @@ class EvaluationToolsTest {
                                         Map.of(
                                                 "vacancyId",
                                                 "v1",
+                                                "role",
+                                                "Java Engineer",
                                                 "verdict",
                                                 "reject",
                                                 "rules",
@@ -269,6 +271,8 @@ class EvaluationToolsTest {
                                         Map.of(
                                                 "vacancyId",
                                                 "v2",
+                                                "role",
+                                                "Platform Lead",
                                                 "verdict",
                                                 "pass",
                                                 "marks",
@@ -288,12 +292,14 @@ class EvaluationToolsTest {
                         eq(List.of(
                                 new FilterSubmission(
                                         "v1",
+                                        "Java Engineer",
                                         new FilterVerdict(
                                                 Verdict.REJECT,
                                                 List.of(FilterResultFixture.rule("language", "German C1")),
                                                 List.of())),
                                 new FilterSubmission(
                                         "v2",
+                                        "Platform Lead",
                                         new FilterVerdict(
                                                 Verdict.PASS,
                                                 List.of(),
@@ -402,7 +408,15 @@ class EvaluationToolsTest {
                                 "batchId",
                                 "b1",
                                 "verdicts",
-                                List.of(Map.of("vacancyId", "v1", "verdict", "pass", "marks", List.of("other"))))))
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "role",
+                                        "Java Engineer",
+                                        "verdict",
+                                        "pass",
+                                        "marks",
+                                        List.of("other"))))))
                 .isError(
                         "Stelle v1: Die Markierung „other“ gehört in other, in eigenen Worten mit höchstens 30 Zeichen");
         verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
@@ -416,7 +430,15 @@ class EvaluationToolsTest {
                                 "batchId",
                                 "b1",
                                 "verdicts",
-                                List.of(Map.of("vacancyId", "v1", "verdict", "pass", "other", "x".repeat(31))))))
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "role",
+                                        "Java Engineer",
+                                        "verdict",
+                                        "pass",
+                                        "other",
+                                        "x".repeat(31))))))
                 .isError("Stelle v1: Der Text der Markierung 'other' hat 31 Zeichen, erlaubt sind höchstens 30: „"
                         + "x".repeat(31) + "“");
         verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
@@ -441,6 +463,8 @@ class EvaluationToolsTest {
                                 List.of(Map.of(
                                         "vacancyId",
                                         "v1",
+                                        "role",
+                                        "Java Engineer",
                                         "verdict",
                                         "reject",
                                         "rules",
@@ -458,22 +482,26 @@ class EvaluationToolsTest {
                 .submitFilter(
                         "b1",
                         List.of(new FilterSubmission(
-                                "v1", new FilterVerdict(Verdict.REJECT, List.of(EMPLOYMENT, LANGUAGE), List.of()))),
+                                "v1",
+                                "Java Engineer",
+                                new FilterVerdict(Verdict.REJECT, List.of(EMPLOYMENT, LANGUAGE), List.of()))),
                         List.of());
     }
 
     static Stream<Arguments> malformedVerdicts() {
         return Stream.of(
                 Arguments.of(
-                        Map.of("vacancyId", "v1", "verdict", "reject"),
+                        Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "reject"),
                         "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"),
                 Arguments.of(
-                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of()),
+                        Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "reject", "rules", List.of()),
                         "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"),
                 Arguments.of(
                         Map.of(
                                 "vacancyId",
                                 "v1",
+                                "role",
+                                "Java Engineer",
                                 "verdict",
                                 "pass",
                                 "rules",
@@ -483,6 +511,8 @@ class EvaluationToolsTest {
                         Map.of(
                                 "vacancyId",
                                 "v1",
+                                "role",
+                                "Java Engineer",
                                 "verdict",
                                 "reject",
                                 "rules",
@@ -492,6 +522,8 @@ class EvaluationToolsTest {
                         Map.of(
                                 "vacancyId",
                                 "v1",
+                                "role",
+                                "Java Engineer",
                                 "verdict",
                                 "reject",
                                 "rules",
@@ -501,6 +533,8 @@ class EvaluationToolsTest {
                         Map.of(
                                 "vacancyId",
                                 "v1",
+                                "role",
+                                "Java Engineer",
                                 "verdict",
                                 "reject",
                                 "rules",
@@ -509,18 +543,56 @@ class EvaluationToolsTest {
                                         Map.of("criterion", "language", "quote", "Deutsch"))),
                         "Stelle v1: Regel „language“ ist zweimal genannt"),
                 Arguments.of(
-                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of(Map.of("quote", "German C1"))),
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(Map.of("quote", "German C1"))),
                         "Stelle v1: Eine Regel in rules nennt ihre harte Regel in criterion"),
                 Arguments.of(
-                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", Arrays.asList((Object) null)),
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                Arrays.asList((Object) null)),
                         "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema "
                                 + "validation errors: [/verdicts/1/rules/0: null found, object expected]"),
                 Arguments.of(
-                        Map.of("vacancyId", "v1", "verdict", "reject", "rules", List.of(ruleWithNulls())),
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(ruleWithNulls())),
                         "Stelle v1: Eine Regel in rules nennt ihre harte Regel in criterion"),
                 Arguments.of(
-                        Map.of("vacancyId", "v1", "verdict", "reject", "criterion", "language", "quote", "German C1"),
-                        "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"));
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "reject",
+                                "criterion",
+                                "language",
+                                "quote",
+                                "German C1"),
+                        "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"),
+                Arguments.of(
+                        Map.of("vacancyId", "v1", "verdict", "pass"),
+                        "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema "
+                                + "validation errors: [/verdicts/1: required property 'role' not found]"));
     }
 
     private static Map<String, @Nullable Object> ruleWithNulls() {
@@ -543,7 +615,23 @@ class EvaluationToolsTest {
                 .get("items");
 
         assertThat(verdict.get("properties").propertyNames())
-                .containsExactlyInAnyOrder("vacancyId", "verdict", "rules", "marks", "other");
+                .containsExactlyInAnyOrder("vacancyId", "role", "verdict", "rules", "marks", "other");
+    }
+
+    @Test
+    void toolsList_filterVerdict_requiresRole() {
+        JsonNode tools = mcp.request("tools/list", Map.of()).get("tools");
+        JsonNode verdict = StreamSupport.stream(tools.spliterator(), false)
+                .filter(tool -> tool.get("name").asString().equals("evaluation_submit_filter"))
+                .findFirst()
+                .orElseThrow()
+                .get("inputSchema")
+                .get("properties")
+                .get("verdicts")
+                .get("items");
+
+        assertThat(verdict.get("required").valueStream().map(JsonNode::asString))
+                .contains("vacancyId", "role", "verdict");
     }
 
     @ParameterizedTest
@@ -555,7 +643,9 @@ class EvaluationToolsTest {
                                 "batchId",
                                 "b1",
                                 "verdicts",
-                                List.of(Map.of("vacancyId", "v0", "verdict", "pass"), verdict))))
+                                List.of(
+                                        Map.of("vacancyId", "v0", "role", "Java Engineer", "verdict", "pass"),
+                                        verdict))))
                 .isError(error);
         verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
     }
@@ -566,7 +656,11 @@ class EvaluationToolsTest {
 
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_filter",
-                        Map.of("batchId", "gone", "verdicts", List.of(Map.of("vacancyId", "v1", "verdict", "pass")))))
+                        Map.of(
+                                "batchId",
+                                "gone",
+                                "verdicts",
+                                List.of(Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "pass")))))
                 .isError(
                         "Der Stapel „gone“ ist unbekannt, gehört zur anderen Stufe oder seine Reservierung ist abgelaufen: nehmen Sie einen neuen Stapel");
     }

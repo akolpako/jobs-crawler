@@ -594,7 +594,8 @@ class PipelineServiceTest {
             clock.advance(Duration.ofMinutes(3));
             evaluation.submitFilter(
                     batch,
-                    List.of(new FilterSubmission(waiting.id(), new FilterVerdict(Verdict.PASS, List.of(), List.of()))));
+                    List.of(new FilterSubmission(
+                            waiting.id(), waiting.role(), new FilterVerdict(Verdict.PASS, List.of(), List.of()))));
 
             assertThat(service.pipeline().evaluate().lastSubmittedAt()).isEqualTo(NOW.plus(Duration.ofMinutes(3)));
         }

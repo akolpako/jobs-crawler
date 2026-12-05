@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * A verdict of the filter agent.
  *
+ * @param role      the vacancy's role, so that a verdict under the wrong id is refused
  * @param verdict   pass or reject
  * @param rules     every hard rule a rejection fails, each with its own quote; leave out for a pass
  * @param marks     keys of hard rules the text leaves unclear about
@@ -22,6 +23,11 @@ import org.jspecify.annotations.Nullable;
  */
 record FilterInput(
         @JsonPropertyDescription("A vacancy of the batch") String vacancyId,
+
+        @JsonPropertyDescription("The role of this vacancy, copied from the batch, so the server can check the "
+                + "verdict belongs to it")
+        String role,
+
         @JsonPropertyDescription("pass or reject") String verdict,
 
         @JsonPropertyDescription("For a rejection: every hard rule whose fail the vacancy plainly shows, each "
@@ -42,6 +48,7 @@ record FilterInput(
         try {
             return new FilterSubmission(
                     id,
+                    givenRole(),
                     new FilterVerdict(
                             McpKeys.parse(Verdict.class, Objects.requireNonNull(verdict, "verdict"), "verdict"),
                             breaches(),
@@ -49,6 +56,13 @@ record FilterInput(
         } catch (InvalidValueException e) {
             throw new InvalidValueException(McpRefusal.VACANCY_PREFIX.with(id, e.message()), e);
         }
+    }
+
+    /** A role the schema check let through as {@code null} is handed on empty, which the server refuses. */
+    @SuppressWarnings("ConstantConditions")
+    private String givenRole() {
+        String given = role;
+        return given == null ? "" : given;
     }
 
     private List<RuleBreach> breaches() {

@@ -24,6 +24,12 @@ public final class Quotes {
         return !needle.isEmpty() && normalize(text).contains(needle);
     }
 
+    /** Whether two values are the same after normalisation; a blank value matches nothing. */
+    public static boolean same(String given, String expected) {
+        String normalized = normalize(given);
+        return !normalized.isEmpty() && normalized.equals(normalize(expected));
+    }
+
     private static String normalize(String value) {
         String compatible = Normalizer.normalize(value, Normalizer.Form.NFKC);
         String visible = INVISIBLE.matcher(compatible).replaceAll("");

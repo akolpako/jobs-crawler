@@ -25,7 +25,8 @@ public enum VacancyRefusal implements MessageKey {
     FILTERED_WITH_OTHER_CRITERIA,
     NOT_JUDGED,
     UNEXPECTED_STATUS,
-    PREPARATION_STATUS;
+    PREPARATION_STATUS,
+    ROLE_MISMATCH;
 
     @Override
     public String key() {

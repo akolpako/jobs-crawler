@@ -121,6 +121,16 @@ class EvaluationServiceTest {
                 .id();
     }
 
+    private String fetchedAs(String role, LocalDate postedAt) {
+        return store(
+                        vacancies,
+                        VacancyFixture.create()
+                                .withRole(role)
+                                .withPostedAt(postedAt)
+                                .fetched())
+                .id();
+    }
+
     private String fetched() {
         return fetched(LocalDate.of(2026, 11, 13));
     }
@@ -152,7 +162,7 @@ class EvaluationServiceTest {
     }
 
     private static FilterSubmission pass(String vacancyId) {
-        return new FilterSubmission(vacancyId, PASS);
+        return new FilterSubmission(vacancyId, VacancyFixture.ROLE, PASS);
     }
 
     @Nested
@@ -477,7 +487,7 @@ class EvaluationServiceTest {
             FilterVerdict reject = new FilterVerdict(
                     Verdict.REJECT, List.of(FilterResultFixture.rule("language", "German is a plus")), List.of());
 
-            service.submitFilter(batch.id(), List.of(new FilterSubmission(id, reject)));
+            service.submitFilter(batch.id(), List.of(new FilterSubmission(id, VacancyFixture.ROLE, reject)));
 
             VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.FILTERED);
         }
@@ -491,10 +501,55 @@ class EvaluationServiceTest {
                     new FilterVerdict(Verdict.REJECT, List.of(FilterResultFixture.rule("salary", "German")), List.of());
 
             assertThatThrownBy(() -> service.submitFilter(
-                            batch.id(), List.of(pass(valid), new FilterSubmission(invalid, unknownCriterion))))
+                            batch.id(),
+                            List.of(pass(valid), new FilterSubmission(invalid, VacancyFixture.ROLE, unknownCriterion))))
                     .isInstanceOf(InvalidValueException.class)
                     .hasMessageStartingWith("Vacancy " + invalid + ": Unknown hard rule: salary");
             VacancyAssert.assertThat(vacancies.get(valid)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @Test
+        void submitFilter_roleWrittenDifferently_isAccepted() {
+            String id = fetchedAs("Senior \u201cJava\u201d Engineer \u2013 Pay\u00ADments", LocalDate.of(2026, 11, 13));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            service.submitFilter(
+                    batch.id(),
+                    List.of(new FilterSubmission(id, "  senior\u00A0\"JAVA\"  engineer - payments ", PASS)));
+
+            VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.PASSED);
+        }
+
+        @Test
+        void submitFilter_roleOfAnotherVacancyOfBatch_storesNone() {
+            String java = fetchedAs("Java Engineer", LocalDate.of(2026, 11, 13));
+            String data = fetchedAs("Data Analyst", LocalDate.of(2026, 11, 12));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            FilterVerdict reject = new FilterVerdict(
+                    Verdict.REJECT, List.of(FilterResultFixture.rule("language", "German is a plus")), List.of());
+
+            assertThatThrownBy(() -> service.submitFilter(
+                            batch.id(),
+                            List.of(
+                                    new FilterSubmission(java, "Data Analyst", reject),
+                                    new FilterSubmission(data, "Java Engineer", PASS))))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("Vacancy " + java + ": the role does not match the vacancy with this id; check "
+                            + "which vacancy this verdict is for");
+            VacancyAssert.assertThat(vacancies.get(java)).hasStatus(VacancyStatus.FETCHED);
+            VacancyAssert.assertThat(vacancies.get(data)).hasStatus(VacancyStatus.FETCHED);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "  "})
+        void submitFilter_roleMissing_storesNone(String role) {
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            assertThatThrownBy(() -> service.submitFilter(batch.id(), List.of(new FilterSubmission(id, role, PASS))))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageStartingWith("Vacancy " + id + ": the role does not match");
+            VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.FETCHED);
         }
 
         @Test

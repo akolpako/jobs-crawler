@@ -162,8 +162,10 @@ public class EvaluationService implements EvaluateUseCase {
                         new Verdicts<>(
                                 EvaluationStage.FILTER,
                                 FilterSubmission::vacancyId,
-                                (vacancy, submission, active, now) ->
-                                        vacancy.acceptFilter(submission.verdict(), active, now)));
+                                (vacancy, submission, active, now) -> {
+                                    vacancy.requireRole(submission.role());
+                                    vacancy.acceptFilter(submission.verdict(), active, now);
+                                }));
         if (places.isEmpty()) {
             return submitted;
         }

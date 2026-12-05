@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler;
 
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.evaluation.CriteriaService;
+import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
@@ -36,5 +37,10 @@ class EvaluationUseCaseConfiguration {
             VacancyRepository vacancies,
             PipelineClock clock) {
         return new CriteriaService(criteria, settings, vacancies, clock);
+    }
+
+    @Bean
+    EvaluationGuides evaluationGuides() {
+        return new EvaluationGuides();
     }
 }

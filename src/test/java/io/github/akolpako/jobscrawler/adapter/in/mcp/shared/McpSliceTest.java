@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyReadTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.config.TitleRulesTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.duplicate.DuplicateTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationGuideTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.place.PlaceTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.proposal.RuleProposalTools;
@@ -12,6 +13,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.review.ReviewTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.tracker.ApplicationTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyReadTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyTools;
+import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
@@ -55,7 +57,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * A web slice with the MCP server of {@code application.yaml} and the tools over mocked use cases; the clock stands
- * at {@link #NOW} and the main language is {@link #LANGUAGE}. The tool classes take the place of controllers in {@link WebMvcTest#controllers()}, so no REST
+ * at {@link #NOW} and the main language is {@link #LANGUAGE}. The guides of the evaluation are the real ones. The tool classes take the place of controllers in {@link WebMvcTest#controllers()}, so no REST
  * controller is loaded; the Origin filter is.
  */
 @Target(ElementType.TYPE)
@@ -66,6 +68,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             ToolResults.class,
             CollectTools.class,
             EvaluationTools.class,
+            EvaluationGuideTools.class,
             VacancyTools.class,
             VacancyReadTools.class,
             DuplicateTools.class,
@@ -120,6 +123,11 @@ public @interface McpSliceTest {
         @Bean
         PipelineCalendar calendar() {
             return new FixedCalendar(NOW, FixedCalendar.ZURICH);
+        }
+
+        @Bean
+        EvaluationGuides evaluationGuides() {
+            return new EvaluationGuides();
         }
 
         @Bean

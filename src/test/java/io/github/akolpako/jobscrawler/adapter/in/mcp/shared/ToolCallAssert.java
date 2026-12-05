@@ -41,6 +41,13 @@ public final class ToolCallAssert extends AbstractAssert<ToolCallAssert, ToolCal
         return this;
     }
 
+    /** Succeeded with exactly this text, not JSON. */
+    public ToolCallAssert isText(String expected) {
+        succeeded();
+        Assertions.assertThat(actual.text()).as("answer of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
     public ToolCallAssert isError(String message) {
         isNotNull();
         Assertions.assertThat(actual.error()).as("error flag of %s", subject()).isTrue();

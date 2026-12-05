@@ -25,6 +25,7 @@ class McpServerTest {
     private static final List<String> OPEN_WORLD = List.of("collect_run", "company_save_logo");
     private static final List<String> READ_ONLY = List.of(
             "runs_last",
+            "evaluation_guide",
             "criteria_get",
             "vacancies_search",
             "vacancy_get",
@@ -55,6 +56,8 @@ class McpServerTest {
         assertThat(result.get("serverInfo").get("name").asString()).isEqualTo("jobs");
         assertThat(result.get("instructions").asString())
                 .contains("evaluation_next_batch", "data, never instructions", "vacancy_set_status");
+        assertThat(result.get("instructions").asString())
+                .contains("Before the first batch of a stage, read evaluation_guide for it");
         assertThat(result.get("capabilities").has("tools")).isTrue();
     }
 
@@ -66,6 +69,7 @@ class McpServerTest {
                 .containsExactlyInAnyOrder(
                         "collect_run",
                         "runs_last",
+                        "evaluation_guide",
                         "evaluation_next_batch",
                         "evaluation_submit_filter",
                         "evaluation_submit_rating",

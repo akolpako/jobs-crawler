@@ -99,6 +99,8 @@ public sealed interface CompanyLogo {
         private static final Pattern ROOT_ICON_LINK =
                 Pattern.compile("https?://([^/?#:\\s]+)(?::\\d+)?/apple-touch-icon\\.png");
         private static final Pattern SITE_REFUSAL = Pattern.compile("(\\S+) answered HTTP 40[013]");
+        private static final String NO_ICON_DECLARED = ": the page declares no apple-touch-icon";
+        private static final String FAVICON = "/favicon.ico";
 
         public Refused {
             Texts.requireNonBlank(link, "link");
@@ -191,9 +193,21 @@ public sealed interface CompanyLogo {
             return site.find() ? site.group(1) : null;
         }
 
-        /** Whether the logo agent should be given the company again: {@link #missedAtTheSiteRoot()} or {@link #turnedAwayBySite()}. */
+        /**
+         * Whether the home page was read and declared no icon the server took, before the server tried the
+         * {@code favicon.ico} at the site's root: an icon without {@code sizes} or that file may give a logo now. A
+         * reason that names the {@code favicon.ico} came of a try that included it, so a company is given once.
+         */
+        public boolean missedTheFavicon() {
+            return !temporary && reason.contains(NO_ICON_DECLARED) && !reason.contains(FAVICON);
+        }
+
+        /**
+         * Whether the logo agent should be given the company again: {@link #missedAtTheSiteRoot()},
+         * {@link #turnedAwayBySite()} or {@link #missedTheFavicon()}.
+         */
         public boolean worthAnotherSearch() {
-            return missedAtTheSiteRoot() || turnedAwayBySite();
+            return missedAtTheSiteRoot() || turnedAwayBySite() || missedTheFavicon();
         }
 
         /** Whether the same link is worth another attempt. */

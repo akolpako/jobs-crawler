@@ -108,10 +108,11 @@ public class CompanyTools {
             name = "company_save_logo",
             description = """
             For a company of company_logos_missing: where its logo is. website is the company's official home \
-            page; the server reads it itself for the icon it declares (apple-touch-icon, or an icon of 32 pixels or \
-            more), else takes the apple-touch-icon.png of the site. logoUrl only when a search result shows the \
+            page; the server reads it itself for the icon it declares (apple-touch-icon, an icon of 32 pixels or \
+            more, else an icon without sizes), else takes the apple-touch-icon.png, then the favicon.ico of the \
+            site. logoUrl only when a search result shows the \
             direct address of a square picture of the company (PNG, JPEG, GIF, WebP or ICO of at least 32 pixels; \
-            not a wide logo, not SVG); it is tried first. At most three requests a call. The answer is the company \
+            not a wide logo, not SVG); it is tried first. At most four requests a call. The answer is the company \
             with logo: stored, or logoRefused with the reasons. When you found neither, call it with \
             notFound true and nothing else: the company is not listed again. After a refusal a new logoUrl is \
             tried; the same link again is refused without a request. For a company that has a logo, a call with \

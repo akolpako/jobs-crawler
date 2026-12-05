@@ -149,6 +149,34 @@ class CompanyLogoTest {
     }
 
     @ParameterizedTest
+    @MethodSource("faviconMissed")
+    void missedTheFavicon_pageReadWithoutIcon_onlyWhileTheFaviconWasNotTried(
+            String reason, boolean temporary, boolean expected) {
+        assertThat(new CompanyLogo.Refused("https://example.com", reason, AT, temporary, 1).missedTheFavicon())
+                .isEqualTo(expected);
+    }
+
+    static Stream<Arguments> faviconMissed() {
+        String noIcon = "https://example.com: the page declares no apple-touch-icon and no icon of 32 pixels or more";
+        String touchIcon = "https://example.com/apple-touch-icon.png: "
+                + "https://example.com/apple-touch-icon.png answered HTTP 404";
+        String favicon = "https://example.com/favicon.ico: https://example.com/favicon.ico answered HTTP 404";
+        return Stream.of(
+                Arguments.of(noIcon + "; " + touchIcon, false, true),
+                Arguments.of(
+                        "https://logo.example/a.png: the file is an SVG; " + noIcon + "; " + touchIcon, false, true),
+                Arguments.of(noIcon + "; " + touchIcon, true, false),
+                Arguments.of(noIcon + "; " + touchIcon + "; " + favicon, false, false),
+                Arguments.of(
+                        "https://example.com: the page declares no apple-touch-icon and no icon the server takes; "
+                                + touchIcon + "; " + favicon,
+                        false,
+                        false),
+                Arguments.of(touchIcon, false, false),
+                Arguments.of("https://example.com: https://example.com answered HTTP 403; " + touchIcon, false, false));
+    }
+
+    @ParameterizedTest
     @MethodSource("siteTurnedAway")
     void turnedAwayBySite_finalRefusal_onlyWhenTheSiteItselfAnswered400Or401Or403(
             String link, String reason, boolean expected) {

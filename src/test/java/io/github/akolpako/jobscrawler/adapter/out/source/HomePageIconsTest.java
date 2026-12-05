@@ -42,8 +42,37 @@ class HomePageIconsTest {
     }
 
     @Test
-    void declared_faviconsWithoutSizesOrTooSmall_givesNone() {
+    void declared_iconsTooSmallOrNoWebAddresses_givesNone() {
         assertThat(HomePageIcons.declared(HomePageFiles.read("no-icon.html"), PAGE))
+                .isEmpty();
+    }
+
+    @Test
+    void declared_iconsWithoutSizes_givesTheFirstThatIsNoSvg() {
+        String html = "<head><link rel=\"icon\" href=\"/mark.svg\">"
+                + "<link rel=\"icon\" type=\"image/svg+xml\" href=\"/mark\">"
+                + "<link rel=\"icon\" type=\"image/png\" href=\"/favicon-48.png\">"
+                + "<link rel=\"icon\" href=\"/favicon.ico\"></head>";
+
+        assertThat(HomePageIcons.declared(html.getBytes(StandardCharsets.UTF_8), PAGE))
+                .contains("https://www.example.com/favicon-48.png");
+    }
+
+    @Test
+    void declared_iconWithSizesAndOneWithout_givesTheOneWithSizes() {
+        String html = "<head><link rel=\"icon\" href=\"/favicon.ico\">"
+                + "<link rel=\"icon\" href=\"/icon-64.png\" sizes=\"64x64\"></head>";
+
+        assertThat(HomePageIcons.declared(html.getBytes(StandardCharsets.UTF_8), PAGE))
+                .contains("https://www.example.com/icon-64.png");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"16x16", "any", "16x16 24x24"})
+    void declared_iconsOfSmallOrAnySizesOnly_givesNone(String sizes) {
+        String html = "<head><link rel=\"icon\" href=\"/icon.png\" sizes=\"" + sizes + "\"></head>";
+
+        assertThat(HomePageIcons.declared(html.getBytes(StandardCharsets.UTF_8), PAGE))
                 .isEmpty();
     }
 

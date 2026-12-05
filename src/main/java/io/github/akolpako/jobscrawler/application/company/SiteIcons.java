@@ -11,13 +11,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The icons of a company's site worth downloading, best first: the one its home page declares, then the
- * {@code apple-touch-icon.png} browsers look for at the root of the site the page came from after redirects. Reading
+ * {@code apple-touch-icon.png} and the {@code favicon.ico} browsers look for at the root of the site the page came
+ * from after redirects. Reading
  * the page is one request; what it gives no icon for is added to the failures. A declared icon carries the page in
  * its label, so a refusal of the server that read the page always names the page.
  */
 final class SiteIcons {
 
     static final String ROOT_ICON = "/apple-touch-icon.png";
+    static final String FAVICON = "/favicon.ico";
+    /** The start of the failure of a page that declares no icon the server takes. */
+    static final String NO_ICON_DECLARED = "the page declares no apple-touch-icon and no icon the server takes";
 
     private final HomePageReader pages;
 
@@ -41,8 +45,7 @@ final class SiteIcons {
             HomePage page = pages.read(address);
             String icon = page.icon();
             if (icon == null) {
-                failures.add(
-                        address + ": the page declares no apple-touch-icon and no icon of 32 pixels or more", false);
+                failures.add(address + ": " + NO_ICON_DECLARED, false);
             } else {
                 links.add(new SiteIcon(icon, icon + " (declared by " + address + ")"));
             }
@@ -51,9 +54,10 @@ final class SiteIcons {
         } catch (LogoRefusedException e) {
             failures.add(address, e);
         }
-        String fallback = root + ROOT_ICON;
-        if (links.stream().noneMatch(link -> link.link().equals(fallback))) {
-            links.add(new SiteIcon(fallback, fallback));
+        for (String fallback : List.of(root + ROOT_ICON, root + FAVICON)) {
+            if (links.stream().noneMatch(link -> link.link().equals(fallback))) {
+                links.add(new SiteIcon(fallback, fallback));
+            }
         }
         return links;
     }

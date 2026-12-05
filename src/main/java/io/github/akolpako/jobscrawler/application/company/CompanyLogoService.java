@@ -22,8 +22,9 @@ import java.util.function.UnaryOperator;
 
 /**
  * Downloads logos once per company: from the link a site showed with a posting, after a collection, and from what
- * the logo agent found, which also replaces a stored logo when the agent gives another link: at most {@value #REQUESTS_PER_HINT} requests a hint, its link, the company's home page and
- * the icon the page declares or the {@code apple-touch-icon.png} of the site. A link that failed for a while only is
+ * the logo agent found, which also replaces a stored logo when the agent gives another link: at most
+ * {@value #REQUESTS_PER_HINT} requests a hint, its link, the company's home page, the icon the page declares, the
+ * {@code apple-touch-icon.png} and the {@code favicon.ico} of the site, in this order. A link that failed for a while only is
  * tried again at a later collection, up to three times. The picture is stored before the company says it has one, so
  * a company that says so always has it; a download is never inside a retried write, so a conflict does not repeat a
  * request.
@@ -35,7 +36,7 @@ public class CompanyLogoService implements CompanyLogoUseCase {
     /** Between two downloads after a collection: the image stores are other hosts than the sources, but one host. */
     static final Duration PAUSE = Duration.ofSeconds(1);
     /** Requests for one hint of the agent at most, the home page included. */
-    static final int REQUESTS_PER_HINT = 3;
+    static final int REQUESTS_PER_HINT = 4;
 
     private final LogoStores stores;
     private final LogoDownloader downloader;
@@ -109,8 +110,9 @@ public class CompanyLogoService implements CompanyLogoUseCase {
 
     /**
      * Forgets the refusals worth another search ({@link CompanyLogo.Refused#worthAnotherSearch()}): a site alone whose
-     * root had no {@code apple-touch-icon.png} before the server read home pages, and a site that answered 400, 401
-     * or 403 to its home page or root icon. The logo agent lists those companies again. Refusals of a picture stay; a
+     * root had no {@code apple-touch-icon.png} before the server read home pages, a site that answered 400, 401 or
+     * 403 to its home page or root icon, and a home page that declared no icon before the server tried the
+     * {@code favicon.ico}. The logo agent lists those companies again. Refusals of a picture stay; a
      * second call finds none of the first.
      *
      * @return the names of the companies listed again

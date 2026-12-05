@@ -28,7 +28,14 @@ class LogoImagesTest {
 
     @ParameterizedTest
     @ValueSource(
-            strings = {"square-256.png", "square-256.webp", "square-200.jpg", "favicon-16-48.ico", "wide-400x100.png"})
+            strings = {
+                "square-256.png",
+                "square-256.webp",
+                "square-200.jpg",
+                "favicon-16-48.ico",
+                "favicon-16-32.ico",
+                "wide-400x100.png"
+            })
     void toPng_takenFile_isAPngOf128Pixels(String file) {
         LogoPng logo = LogoImages.toPng(LogoFiles.read(file));
 

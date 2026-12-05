@@ -17,8 +17,9 @@ import org.jsoup.nodes.Element;
 /**
  * The square icon a home page declares in its {@code <link>} elements: the largest {@code apple-touch-icon} (or
  * {@code apple-touch-icon-precomposed}), otherwise the largest {@code icon} whose {@code sizes} reach
- * {@value #MIN_SIDE} pixels. An SVG is never taken, nor an icon of {@code sizes="any"} or without {@code sizes}: a
- * browser's favicon of 16 pixels is too small for the server.
+ * {@value #MIN_SIDE} pixels, otherwise the first {@code icon} without {@code sizes}. An SVG is never taken, nor an
+ * icon of {@code sizes="any"}. An icon without {@code sizes} may be a favicon of 16 pixels: the check of the picture
+ * itself refuses it then.
  */
 final class HomePageIcons {
 
@@ -45,10 +46,13 @@ final class HomePageIcons {
         if (touch.isPresent()) {
             return touch.map(Candidate::href);
         }
-        return candidates.stream()
+        Optional<Candidate> sized = candidates.stream()
                 .filter(candidate -> candidate.side() >= MIN_SIDE)
-                .min(LARGEST_FIRST)
-                .map(Candidate::href);
+                .min(LARGEST_FIRST);
+        if (sized.isPresent()) {
+            return sized.map(Candidate::href);
+        }
+        return candidates.stream().filter(Candidate::unsized).findFirst().map(Candidate::href);
     }
 
     private static Document parse(byte[] html, String address) {
@@ -74,7 +78,8 @@ final class HomePageIcons {
         if (!web || svg) {
             return Optional.empty();
         }
-        return Optional.of(new Candidate(href, touch, side(link.attr("sizes"))));
+        String sizes = link.attr("sizes");
+        return Optional.of(new Candidate(href, touch, side(sizes), sizes.isBlank()));
     }
 
     /** The shorter side of the largest size in {@code sizes}; 0 when it names none, as {@code any} or nothing. */
@@ -91,5 +96,6 @@ final class HomePageIcons {
         return digits.length() > 5 ? Integer.MAX_VALUE : Integer.parseInt(digits);
     }
 
-    private record Candidate(String href, boolean touch, int side) {}
+    /** @param unsized the link has no {@code sizes} at all */
+    private record Candidate(String href, boolean touch, int side, boolean unsized) {}
 }

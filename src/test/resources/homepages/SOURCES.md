@@ -10,5 +10,5 @@ stand for the `<head>` of pages as sites write them, with example hosts only.
 | `icon-sizes.html` | a page without `apple-touch-icon`, with `icon` of 16, 32 and 192 pixels and a favicon without sizes |
 | `relative-href.html` | an `apple-touch-icon` given relative to the page |
 | `base-href.html` | an `apple-touch-icon` relative to the page's `<base>` |
-| `no-icon.html` | a favicon without sizes, one of 16 pixels and a data address only |
+| `no-icon.html` | an icon of 16 pixels and a data address only |
 | `svg-only.html` | SVG icons only: `sizes="any"`, an SVG with sizes and an SVG `apple-touch-icon` |

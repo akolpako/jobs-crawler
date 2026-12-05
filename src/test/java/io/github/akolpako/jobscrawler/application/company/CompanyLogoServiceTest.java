@@ -39,9 +39,13 @@ class CompanyLogoServiceTest {
     private static final String TOUCH_ICON = "https://example.com/apple-touch-icon.png";
     private static final String WEBSITE = "https://example.com";
     private static final String PAGE_ICON = "https://example.com/static/apple-touch-icon-180x180.png";
+    private static final String FAVICON = "https://example.com/favicon.ico";
     private static final String NO_ICON_DECLARED =
+            WEBSITE + ": the page declares no apple-touch-icon and no icon the server takes";
+    private static final String OLD_NO_ICON_DECLARED =
             WEBSITE + ": the page declares no apple-touch-icon and no icon of 32 pixels or more";
     private static final String TOUCH_ICON_MISSING = TOUCH_ICON + ": " + TOUCH_ICON + " answered HTTP 404";
+    private static final String FAVICON_MISSING = FAVICON + ": " + FAVICON + " answered HTTP 404";
 
     private final FakeCompanyRepository companies = new FakeCompanyRepository();
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
@@ -220,13 +224,13 @@ class CompanyLogoServiceTest {
         }
 
         @Test
-        void fromAgent_websiteDeclaringNoIcon_readsThePageThenTriesTheTouchIconOfTheRoot() {
+        void fromAgent_websiteDeclaringNoIcon_readsThePageThenTriesTheTouchIconAndTheFaviconOfTheRoot() {
             Company company = company();
 
             service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
 
             assertThat(pages.asked()).containsExactly(WEBSITE);
-            assertThat(downloader.asked()).containsExactly(TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(TOUCH_ICON, FAVICON);
         }
 
         @Test
@@ -236,7 +240,8 @@ class CompanyLogoServiceTest {
 
             LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, "example.com"));
 
-            String reasons = AGENT_LOGO + ": the file is an SVG; " + NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING;
+            String reasons = AGENT_LOGO + ": the file is an SVG; " + NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING + "; "
+                    + FAVICON_MISSING;
             assertThat(outcome).isEqualTo(new LogoOutcome.Refused(reasons));
             assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Refused(AGENT_LOGO, reasons, NOW));
         }
@@ -259,7 +264,7 @@ class CompanyLogoServiceTest {
             LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, "example.com"));
 
             assertThat(outcome).isEqualTo(new LogoOutcome.Refused(AGENT_LOGO + ": refused before"));
-            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON, FAVICON);
         }
 
         @Test
@@ -269,7 +274,7 @@ class CompanyLogoServiceTest {
 
             service.fromAgent(company.id(), new LogoHint(null, "example.com"));
 
-            assertThat(downloader.asked()).containsExactly(TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(TOUCH_ICON, FAVICON);
         }
 
         @Test
@@ -364,11 +369,12 @@ class CompanyLogoServiceTest {
 
             LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, "example.com"));
 
-            String reasons = AGENT_LOGO + ": the file is an SVG; " + NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING;
+            String reasons = AGENT_LOGO + ": the file is an SVG; " + NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING + "; "
+                    + FAVICON_MISSING;
             assertThat(outcome).isEqualTo(new LogoOutcome.NotReplaced(reasons));
             assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(POSTING_LOGO, EARLIER));
             assertThat(pictureOf(company)).isEqualTo(OLD_PICTURE.bytes());
-            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON, FAVICON);
             assertThat(pages.asked()).containsExactly(WEBSITE);
         }
 
@@ -410,13 +416,13 @@ class CompanyLogoServiceTest {
         }
 
         @Test
-        void fromAgent_declaredIconRefused_triesTheTouchIconOfTheRoot() {
+        void fromAgent_declaredIconRefused_triesTheTouchIconThenTheFaviconOfTheRoot() {
             Company company = company();
             pages.withIcon(WEBSITE, PAGE_ICON);
 
             service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
 
-            assertThat(downloader.asked()).containsExactly(PAGE_ICON, TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(PAGE_ICON, TOUCH_ICON, FAVICON);
         }
 
         @Test
@@ -428,7 +434,7 @@ class CompanyLogoServiceTest {
 
             assertThat(outcome)
                     .isEqualTo(new LogoOutcome.Refused(PAGE_ICON + " (declared by " + WEBSITE + "): " + PAGE_ICON
-                            + " answered HTTP 404; " + TOUCH_ICON_MISSING));
+                            + " answered HTTP 404; " + TOUCH_ICON_MISSING + "; " + FAVICON_MISSING));
         }
 
         @Test
@@ -438,17 +444,29 @@ class CompanyLogoServiceTest {
 
             service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
 
-            assertThat(downloader.asked()).containsExactly(TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(TOUCH_ICON, FAVICON);
         }
 
         @Test
-        void fromAgent_pageRedirected_triesTheTouchIconOfTheAnsweringSite() {
+        void fromAgent_declaredIconIsTheFaviconOfTheRoot_isAskedOnce() {
+            Company company = company();
+            pages.withIcon(WEBSITE, FAVICON);
+
+            service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
+
+            assertThat(downloader.asked()).containsExactly(FAVICON, TOUCH_ICON);
+        }
+
+        @Test
+        void fromAgent_pageRedirected_triesTheIconsOfTheAnsweringSite() {
             Company company = company();
             pages.withRedirect(WEBSITE, "https://www.example.ch/de/home");
 
             service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
 
-            assertThat(downloader.asked()).containsExactly("https://www.example.ch/apple-touch-icon.png");
+            assertThat(downloader.asked())
+                    .containsExactly(
+                            "https://www.example.ch/apple-touch-icon.png", "https://www.example.ch/favicon.ico");
         }
 
         @Test
@@ -458,29 +476,41 @@ class CompanyLogoServiceTest {
 
             LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
 
-            String reasons = WEBSITE + ": " + WEBSITE + " answered HTTP 503; " + TOUCH_ICON_MISSING;
+            String reasons =
+                    WEBSITE + ": " + WEBSITE + " answered HTTP 503; " + TOUCH_ICON_MISSING + "; " + FAVICON_MISSING;
             assertThat(outcome).isEqualTo(new LogoOutcome.Refused(reasons));
             assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Refused(WEBSITE, reasons, NOW));
         }
 
         @Test
-        void fromAgent_logoUrlAndPageIconRefused_stopsAtThreeRequests() {
+        void fromAgent_logoUrlAndPageIconRefused_stopsAtFourRequests() {
             Company company = company();
             pages.withIcon(WEBSITE, PAGE_ICON);
 
             service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, WEBSITE));
 
             assertThat(pages.asked()).containsExactly(WEBSITE);
-            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, PAGE_ICON);
+            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, PAGE_ICON, TOUCH_ICON);
         }
 
         @Test
-        void fromAgent_logoUrlRefusedAndPageWithoutIcon_triesTheTouchIconAsTheThirdRequest() {
+        void fromAgent_logoUrlRefusedAndPageWithoutIcon_triesTheTouchIconAndTheFavicon() {
             Company company = company();
 
             service.fromAgent(company.id(), new LogoHint(AGENT_LOGO, WEBSITE));
 
-            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON);
+            assertThat(downloader.asked()).containsExactly(AGENT_LOGO, TOUCH_ICON, FAVICON);
+        }
+
+        @Test
+        void fromAgent_pageWithoutIconAndNoTouchIcon_storesTheFavicon() {
+            Company company = company();
+            downloader.withPicture(FAVICON);
+
+            LogoOutcome outcome = service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
+
+            assertThat(outcome).isEqualTo(new LogoOutcome.Stored(FAVICON));
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(FAVICON, NOW));
         }
     }
 
@@ -492,8 +522,8 @@ class CompanyLogoServiceTest {
                 + ": " + TOUCH_ICON + " answered HTTP 403";
         private static final String LOGO_SERVICE = "https://img.logoservice.example/example.com";
         private static final String LOGO_SERVICE_UNAUTHORIZED = LOGO_SERVICE + ": " + LOGO_SERVICE
-                + " answered HTTP 401; " + WEBSITE + ": the page declares no apple-touch-icon and no icon of 32 "
-                + "pixels or more; " + TOUCH_ICON + ": " + TOUCH_ICON + " answered HTTP 404";
+                + " answered HTTP 401; " + NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING + "; " + FAVICON_MISSING;
+        private static final String NO_ICON_BEFORE_THE_FAVICON = OLD_NO_ICON_DECLARED + "; " + TOUCH_ICON_MISSING;
 
         @Test
         void recheckSiteRefusals_homePageForbidden_listsTheCompanyAgain() {
@@ -542,6 +572,36 @@ class CompanyLogoServiceTest {
         void recheckSiteRefusals_secondCall_listsNone() {
             company(CompanyFixture.create().withLogoRefused(WEBSITE, ROOT_ONLY_REFUSAL, EARLIER));
             service.recheckSiteRefusals();
+
+            assertThat(service.recheckSiteRefusals()).isEmpty();
+        }
+
+        @Test
+        void recheckSiteRefusals_noIconDeclaredBeforeTheFavicon_listsTheCompanyAgain() {
+            Company company = company(CompanyFixture.create()
+                    .withName("Brienz Banking")
+                    .withLogoRefused(WEBSITE, NO_ICON_BEFORE_THE_FAVICON, EARLIER));
+
+            List<String> listed = service.recheckSiteRefusals();
+
+            assertThat(listed).containsExactly("Brienz Banking");
+            assertThat(service.logosToFind(20)).extracting(Company::id).containsExactly(company.id());
+        }
+
+        @Test
+        void recheckSiteRefusals_noIconDeclaredBeforeTheFaviconSecondCall_listsNone() {
+            company(CompanyFixture.create().withLogoRefused(WEBSITE, NO_ICON_BEFORE_THE_FAVICON, EARLIER));
+            service.recheckSiteRefusals();
+
+            assertThat(service.recheckSiteRefusals()).isEmpty();
+        }
+
+        @Test
+        void recheckSiteRefusals_listedAgainAndRefusedOnceMore_listsNone() {
+            Company company =
+                    company(CompanyFixture.create().withLogoRefused(WEBSITE, NO_ICON_BEFORE_THE_FAVICON, EARLIER));
+            service.recheckSiteRefusals();
+            service.fromAgent(company.id(), new LogoHint(null, WEBSITE));
 
             assertThat(service.recheckSiteRefusals()).isEmpty();
         }

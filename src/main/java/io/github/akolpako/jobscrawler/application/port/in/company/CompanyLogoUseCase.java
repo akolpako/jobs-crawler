@@ -20,8 +20,9 @@ public interface CompanyLogoUseCase {
 
     /**
      * Downloads the logo the agent found, unless the company has one: {@code logoUrl} first, then the icon the home
-     * page {@code website} declares, or the {@code apple-touch-icon.png} at the root of the site when it declares none
-     * or that icon is refused; three requests at most. The refusal is kept with the company under {@code logoUrl}, or {@code website} without one: a hint led by that link
+     * page {@code website} declares, then the {@code apple-touch-icon.png} and the {@code favicon.ico} at the root of
+     * the site; four requests at most. The refusal is kept with the company under {@code logoUrl}, or {@code website}
+     * without one: a hint led by that link
      * again is refused without a request, unless it failed for a while only and has attempts left. The company stays
      * missing its logo, so the agent may bring another link.
      *
@@ -47,7 +48,8 @@ public interface CompanyLogoUseCase {
     /**
      * Lists again for the logo agent the companies whose hint gave a site alone and whose site had no
      * {@code apple-touch-icon.png} at its root, refused before the server read home pages, and those whose site
-     * answered 400, 401 or 403 to its home page or root icon: their refusal is forgotten. A refusal of a picture
+     * answered 400, 401 or 403 to its home page or root icon, and those whose home page declared no icon the server
+     * took before it tried the {@code favicon.ico}: their refusal is forgotten. A refusal of a picture
      * itself or of a link on another service stays. Sends no request.
      *
      * @return the names of those companies; empty on a second call

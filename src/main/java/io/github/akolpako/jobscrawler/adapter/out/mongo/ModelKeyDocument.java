@@ -4,9 +4,11 @@ import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.OfferedModels;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -18,6 +20,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param hint         the last characters of the key, for a client that must not see the key
  * @param checkedAt    {@code null} until the server asks the provider about the key
  * @param checkOutcome {@code null} until the server asks the provider about the key
+ * @param modelsAt     when the provider last accepted the key; {@code null} before that and after it refused it
+ * @param models       what the provider offered the key then; {@code null} with {@code modelsAt}
  * @param version      set by the repository, not by Spring: an insert of Spring would start it at 0 again
  */
 @Document(ModelKeyDocument.COLLECTION)
@@ -28,6 +32,8 @@ record ModelKeyDocument(
         Instant savedAt,
         @Nullable Instant checkedAt,
         @Nullable String checkOutcome,
+        @Nullable Instant modelsAt,
+        @Nullable List<OfferedModelDocument> models,
         long version) {
 
     static final String COLLECTION = "model_keys";
@@ -38,6 +44,7 @@ record ModelKeyDocument(
 
     static ModelKeyDocument from(ModelKey key, long version) {
         KeyCheck check = key.check();
+        OfferedModels offered = key.offered();
         return new ModelKeyDocument(
                 idOf(key.provider()),
                 key.key().value(),
@@ -45,13 +52,20 @@ record ModelKeyDocument(
                 key.savedAt(),
                 check == null ? null : check.at(),
                 check == null ? null : Keys.of(check.outcome()),
+                offered == null ? null : offered.checkedAt(),
+                offered == null
+                        ? null
+                        : offered.models().stream()
+                                .map(OfferedModelDocument::from)
+                                .toList(),
                 version);
     }
 
     // A document the domain refuses is a fault of the store, not of a client; its message names no part of the key.
     ModelKey toDomain() {
         try {
-            return new ModelKey(Keys.parse(ProviderKind.class, id), new ApiKey(key), savedAt, check(), version);
+            return new ModelKey(
+                    Keys.parse(ProviderKind.class, id), new ApiKey(key), savedAt, check(), offered(), version);
         } catch (InvalidValueException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
@@ -64,6 +78,16 @@ record ModelKeyDocument(
             return null;
         }
         return new KeyCheck(at, Keys.parse(KeyCheckOutcome.class, outcome));
+    }
+
+    private @Nullable OfferedModels offered() {
+        Instant at = modelsAt;
+        List<OfferedModelDocument> offered = models;
+        if (at == null || offered == null) {
+            return null;
+        }
+        return new OfferedModels(
+                at, offered.stream().map(OfferedModelDocument::toDomain).toList());
     }
 
     /** The record's own text would hold the key. */

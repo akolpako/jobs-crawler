@@ -9,10 +9,13 @@ import static org.mockito.Mockito.verify;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
+import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,5 +117,44 @@ class ModelKeyControllerTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body)
                 .exchange();
+    }
+
+    @Test
+    void check_any_answersWithOutcome() {
+        given(keys.checkKey()).willReturn(CHECKED);
+
+        assertThat(mvc.post().uri("/api/model/key/check"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                        {"provider": "anthropic", "set": true, "hint": "AbCd", "savedAt": "2026-12-05T09:00:00Z",
+                         "checkedAt": "2026-12-05T09:01:00Z", "checkOutcome": "rejected"}""");
+    }
+
+    @Test
+    void check_rejected_returnsBadRequest() {
+        given(keys.checkKey())
+                .willThrow(new InvalidValueException(ModelRefusal.KEY_REJECTED.with(ProviderKind.ANTHROPIC.display())));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/model/key/check"))
+                .isProblem(HttpStatus.BAD_REQUEST, "Anthropic did not accept the key: replace it");
+    }
+
+    @Test
+    void check_unreachable_returnsServiceUnavailable() {
+        given(keys.checkKey())
+                .willThrow(new ProviderUnreachableException(ProviderKind.ANTHROPIC, new IllegalStateException("down")));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/model/key/check"))
+                .isProblem(HttpStatus.SERVICE_UNAVAILABLE, "Anthropic cannot be reached now: try again later");
+    }
+
+    @Test
+    void check_noKey_returnsBadRequest() {
+        given(keys.checkKey())
+                .willThrow(new InvalidValueException(ModelRefusal.KEY_MISSING.with(ProviderKind.ANTHROPIC.display())));
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/model/key/check"))
+                .isProblem(HttpStatus.BAD_REQUEST, "Anthropic has no key: save one first");
     }
 }

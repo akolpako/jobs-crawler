@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "not_found_error",
+    "message": "Example message of not_found_error"
+  },
+  "request_id": "req_011Examplenotfounderror"
+}

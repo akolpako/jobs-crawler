@@ -16,6 +16,16 @@ public interface ManageModelKeyUseCase {
     /** Replaces the key of the provider without asking the provider about it. */
     KeySummary saveKey(ApiKey key);
 
+    /**
+     * Asks the provider for the models of the key and stores the outcome with them.
+     *
+     * @return the key with the outcome of this check
+     * @throws io.github.akolpako.jobscrawler.domain.shared.InvalidValueException when there is no key or the provider
+     *     refused it
+     * @throws ProviderUnreachableException when the provider could not be asked
+     */
+    KeySummary checkKey();
+
     /** Does nothing when there is no key. */
     void deleteKey();
 }

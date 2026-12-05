@@ -1,0 +1,184 @@
+package io.github.akolpako.jobscrawler.adapter.out.model.anthropic;
+
+import io.github.akolpako.jobscrawler.adapter.out.model.ProviderCapabilities;
+import io.github.akolpako.jobscrawler.adapter.out.model.ProviderClient;
+import io.github.akolpako.jobscrawler.adapter.out.model.ProviderReply;
+import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
+import io.github.akolpako.jobscrawler.adapter.out.model.ReplyTool;
+import io.github.akolpako.jobscrawler.adapter.out.model.SystemBlock;
+import io.github.akolpako.jobscrawler.application.shared.Sleeper;
+import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelLifecycle;
+import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The Messages API of Anthropic. Its own {@link RestClient}, cloned from the shared builder with longer timeouts and
+ * without any interceptor that could log a request: the key travels in a header.
+ */
+@Component
+@EnableConfigurationProperties(AnthropicProperties.class)
+public class AnthropicClient implements ProviderClient {
+
+    static final int MAX_BATCH_TEXT = 30_000;
+    static final String WEB_SEARCH = "web_search_20250305";
+
+    private static final int PAGE = 1000;
+
+    private final AnthropicHttp http;
+    private final JsonMapper json;
+
+    @Autowired
+    public AnthropicClient(
+            RestClient.Builder builder,
+            HttpClientSettings settings,
+            AnthropicProperties properties,
+            JsonMapper json,
+            Clock clock) {
+        this(
+                builder.clone()
+                        .requestFactory(ClientHttpRequestFactoryBuilder.jdk()
+                                .build(settings.withTimeouts(properties.connect(), properties.read())))
+                        .baseUrl(properties.address().toString()),
+                json,
+                Thread::sleep,
+                clock);
+    }
+
+    /** @param builder bound to the API, with nothing else to add */
+    AnthropicClient(RestClient.Builder builder, JsonMapper json, Sleeper sleeper, Clock clock) {
+        this.http = new AnthropicHttp(builder.build(), json, sleeper, clock);
+        this.json = json;
+    }
+
+    @Override
+    public ProviderKind provider() {
+        return ProviderKind.ANTHROPIC;
+    }
+
+    @Override
+    public ProviderCapabilities capabilities() {
+        return new ProviderCapabilities(true, true, MAX_BATCH_TEXT);
+    }
+
+    @Override
+    public List<OfferedModel> models(ApiKey key) {
+        List<OfferedModel> models = new ArrayList<>();
+        String after = null;
+        while (true) {
+            String path = "/v1/models?limit=" + PAGE
+                    + (after == null ? "" : "&after_id=" + URLEncoder.encode(after, StandardCharsets.UTF_8));
+            JsonNode page = http.get(key, path);
+            for (JsonNode model : page.path("data")) {
+                OfferedModel offered = model(model);
+                if (offered != null) {
+                    models.add(offered);
+                }
+            }
+            after = string(page.path("last_id"));
+            if (!page.path("has_more").asBoolean(false) || after == null) {
+                return List.copyOf(models);
+            }
+        }
+    }
+
+    private static @Nullable OfferedModel model(JsonNode model) {
+        String id = string(model.path("id"));
+        String lifecycle = string(model.path("lifecycle"));
+        if (id == null || "retired".equals(lifecycle)) {
+            return null;
+        }
+        String name = string(model.path("display_name"));
+        JsonNode search = model.path("capabilities")
+                .path("server_tools")
+                .path("web_search")
+                .path("supported");
+        return new OfferedModel(
+                id,
+                name == null ? id : name,
+                string(model.path("line")),
+                "deprecated".equals(lifecycle) ? ModelLifecycle.DEPRECATED : ModelLifecycle.ACTIVE,
+                instant(string(model.path("created_at"))),
+                search.isBoolean() ? search.booleanValue() : null);
+    }
+
+    @Override
+    public ProviderReply send(ApiKey key, ProviderRequest request) {
+        AnthropicConversation conversation = new AnthropicConversation(request, json);
+        while (true) {
+            JsonNode reply =
+                    http.post(key, "/v1/messages", body(request, conversation.messages(), conversation.maxTokens()));
+            Optional<ProviderReply> last = conversation.answered(reply);
+            if (last.isPresent()) {
+                return last.get();
+            }
+        }
+    }
+
+    private ObjectNode body(ProviderRequest request, ArrayNode messages, int maxTokens) {
+        ObjectNode body = json.createObjectNode();
+        body.put("model", request.model()).put("max_tokens", maxTokens);
+        if (!request.system().isEmpty()) {
+            ArrayNode system = body.putArray("system");
+            for (SystemBlock block : request.system()) {
+                ObjectNode node = system.addObject().put("type", "text").put("text", block.text());
+                if (block.cached()) {
+                    node.putObject("cache_control").put("type", "ephemeral");
+                }
+            }
+        }
+        body.set("messages", messages);
+        ReplyTool tool = request.tool();
+        ArrayNode tools = body.putArray("tools");
+        tools.addObject()
+                .put("name", tool.name())
+                .put("description", tool.description())
+                .put("strict", true)
+                .set("input_schema", tool.schema());
+        Integer searches = request.webSearches();
+        if (searches != null) {
+            tools.addObject().put("type", WEB_SEARCH).put("name", "web_search").put("max_uses", searches);
+        }
+        ObjectNode choice = body.putObject("tool_choice");
+        if (tool.forced()) {
+            choice.put("type", "tool").put("name", tool.name());
+        } else {
+            choice.put("type", "auto");
+        }
+        return body;
+    }
+
+    static @Nullable String string(JsonNode node) {
+        return node.isString() ? node.stringValue() : null;
+    }
+
+    private static @Nullable Instant instant(@Nullable String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+}

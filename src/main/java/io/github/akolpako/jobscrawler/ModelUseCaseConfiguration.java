@@ -1,14 +1,17 @@
 package io.github.akolpako.jobscrawler;
 
+import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
+import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Clock;
-import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -16,10 +19,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class ModelUseCaseConfiguration {
 
-    /** Every provider the server knows has a table of preferred models. */
+    /** The providers whose table names preferred models for the tiers. */
     @Bean
-    PreferenceTables preferenceTables() {
-        return new PreferenceTables(Set.of(ProviderKind.values()));
+    PreferenceTables preferenceTables(ModelTables tables) {
+        return new PreferenceTables(tables.providers().stream()
+                .filter(provider -> tables.table(provider)
+                        .map(table -> !table.tiers().isEmpty())
+                        .orElse(false))
+                .collect(Collectors.toSet()));
     }
 
     @Bean
@@ -28,7 +35,18 @@ class ModelUseCaseConfiguration {
     }
 
     @Bean
-    ModelKeyService modelKeyService(ModelKeyRepository keys, ConfigureModelUseCase settings, Clock clock) {
-        return new ModelKeyService(keys, settings, clock);
+    ModelKeyService modelKeyService(
+            ModelKeyRepository keys,
+            ConfigureModelUseCase settings,
+            ModelCatalog catalog,
+            ModelTables tables,
+            Clock clock) {
+        return new ModelKeyService(keys, settings, catalog, new UnknownModelsLine(tables), clock);
+    }
+
+    @Bean
+    ModelChoicesService modelChoicesService(
+            ConfigureModelUseCase settings, ModelKeyRepository keys, ModelTables tables) {
+        return new ModelChoicesService(settings, keys, tables);
     }
 }

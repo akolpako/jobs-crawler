@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.model;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +28,12 @@ class ModelKeyController {
     @PutMapping
     ModelKeyBody put(@RequestBody ModelKeyRequest body) {
         return ModelKeyBody.from(keys.saveKey(body.toDomain()));
+    }
+
+    /** Asks the provider for the models of the key: 400 when it refuses the key, 503 when it cannot be asked. */
+    @PostMapping("/check")
+    ModelKeyBody check() {
+        return ModelKeyBody.from(keys.checkKey());
     }
 
     /** Answers the provider without a key, whether it had one or not. */

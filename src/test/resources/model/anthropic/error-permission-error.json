@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "permission_error",
+    "message": "Example message of permission_error"
+  },
+  "request_id": "req_011Examplepermissionerror"
+}

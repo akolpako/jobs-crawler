@@ -1,0 +1,14 @@
+{
+  "id": "msg_01ExampleToolAnswer",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-haiku-5-5",
+  "content": [
+    {"type": "text", "text": "Judging the batch."},
+    {"type": "tool_use", "id": "toolu_01Example", "name": "submit_filter",
+     "input": {"verdicts": [{"vacancyId": "vacancy-1", "verdict": "pass"}]}}
+  ],
+  "stop_reason": "tool_use",
+  "usage": {"input_tokens": 1200, "output_tokens": 150, "cache_creation_input_tokens": 3000,
+            "cache_read_input_tokens": 0, "server_tool_use": {"web_search_requests": 0}}
+}

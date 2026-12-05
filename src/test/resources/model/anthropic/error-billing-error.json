@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "billing_error",
+    "message": "Example message of billing_error"
+  },
+  "request_id": "req_011Examplebillingerror"
+}

@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "request_too_large",
+    "message": "Example message of request_too_large"
+  },
+  "request_id": "req_011Examplerequesttoolarge"
+}

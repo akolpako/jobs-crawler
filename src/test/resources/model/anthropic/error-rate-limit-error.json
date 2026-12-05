@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "rate_limit_error",
+    "message": "Example message of rate_limit_error"
+  },
+  "request_id": "req_011Exampleratelimiterror"
+}

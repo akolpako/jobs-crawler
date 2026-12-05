@@ -670,6 +670,30 @@ paths:
           description: A fault of the server
       tags:
       - import-controller
+  /api/model/choices:
+    get:
+      operationId: modelChoicesGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelChoicesBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-choices-controller
   /api/model/key:
     delete:
       operationId: modelKeyDelete
@@ -725,6 +749,30 @@ paths:
             schema:
               $ref: "#/components/schemas/ModelKeyRequest"
         required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelKeyBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-key-controller
+  /api/model/key/check:
+    post:
+      operationId: modelKeyCheck
       responses:
         "200":
           content:
@@ -2510,6 +2558,47 @@ components:
       - add
       - remove
       - update
+    ChoosableModelBody:
+      type: object
+      properties:
+        available:
+          type:
+          - boolean
+          - "null"
+        cost:
+          oneOf:
+          - $ref: "#/components/schemas/StepCostsBody"
+          - type: "null"
+        id:
+          type: string
+        known:
+          type: boolean
+        lifecycle:
+          oneOf:
+          - $ref: "#/components/schemas/ModelLifecycle"
+          - type: "null"
+        line:
+          type:
+          - string
+          - "null"
+        name:
+          type: string
+        priced:
+          type: boolean
+        webSearch:
+          type:
+          - boolean
+          - "null"
+      required:
+      - available
+      - cost
+      - id
+      - known
+      - lifecycle
+      - line
+      - name
+      - priced
+      - webSearch
     ChunkBody:
       type: object
       properties:
@@ -2827,6 +2916,26 @@ components:
       - other
       - vacancy
       - words
+    CostProfileBody:
+      type: object
+      properties:
+        briefs:
+          type: integer
+          format: int32
+        rated:
+          type: integer
+          format: int32
+        translated:
+          type: integer
+          format: int32
+        vacancies:
+          type: integer
+          format: int32
+      required:
+      - briefs
+      - rated
+      - translated
+      - vacancies
     CriteriaRequest:
       type: object
       properties:
@@ -3683,6 +3792,43 @@ components:
       required:
       - "n"
       - quote
+    ModelChoicesBody:
+      type: object
+      properties:
+        auto:
+          type: boolean
+        checkedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        models:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoosableModelBody"
+        pricesAsOf:
+          type:
+          - string
+          - "null"
+          format: date
+        profile:
+          oneOf:
+          - $ref: "#/components/schemas/CostProfileBody"
+          - type: "null"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        tiers:
+          type: array
+          items:
+            $ref: "#/components/schemas/TierChoiceBody"
+      required:
+      - auto
+      - checkedAt
+      - models
+      - pricesAsOf
+      - profile
+      - provider
+      - tiers
     ModelKeyBody:
       type: object
       properties:
@@ -3722,6 +3868,11 @@ components:
           type:
           - string
           - "null"
+    ModelLifecycle:
+      type: string
+      enum:
+      - active
+      - deprecated
     ModelLimitsBody:
       type: object
       properties:
@@ -5445,6 +5596,22 @@ components:
       - id
       - kind
       - name
+    StepCostsBody:
+      type: object
+      properties:
+        briefs:
+          type: number
+        filter:
+          type: number
+        rating:
+          type: number
+        translation:
+          type: number
+      required:
+      - briefs
+      - filter
+      - rating
+      - translation
     StepRequest:
       type: object
       properties:
@@ -5470,6 +5637,29 @@ components:
       - common
       - own
       - skipped
+    TierChoiceBody:
+      type: object
+      properties:
+        large:
+          type:
+          - string
+          - "null"
+        largeFallback:
+          type: boolean
+        small:
+          type:
+          - string
+          - "null"
+        smallFallback:
+          type: boolean
+        tier:
+          $ref: "#/components/schemas/ModelTier"
+      required:
+      - large
+      - largeFallback
+      - small
+      - smallFallback
+      - tier
     TitleAuditResponse:
       type: object
       properties:

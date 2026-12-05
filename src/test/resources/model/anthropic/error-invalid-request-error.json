@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "invalid_request_error",
+    "message": "Example message of invalid_request_error"
+  },
+  "request_id": "req_011Exampleinvalidrequesterror"
+}

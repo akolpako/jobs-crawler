@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQue
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.UnknownApplicationException;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
@@ -103,6 +104,11 @@ class RestExceptionHandler {
     @ExceptionHandler(CriteriaNotConfiguredException.class)
     ProblemDetail criteriaNotConfigured(CriteriaNotConfiguredException e) {
         return problem(HttpStatus.CONFLICT, e);
+    }
+
+    @ExceptionHandler(ProviderUnreachableException.class)
+    ProblemDetail providerUnreachable(ProviderUnreachableException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, e);
     }
 
     @ExceptionHandler(InvalidValueException.class)

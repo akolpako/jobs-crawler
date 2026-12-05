@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "timeout_error",
+    "message": "Example message of timeout_error"
+  },
+  "request_id": "req_011Exampletimeouterror"
+}

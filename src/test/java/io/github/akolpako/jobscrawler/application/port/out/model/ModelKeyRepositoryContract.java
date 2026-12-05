@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -15,6 +16,13 @@ public abstract class ModelKeyRepositoryContract {
 
     private static final ModelKey CHECKED = ModelKeyFixture.create()
             .withCheck(Instant.parse("2026-12-05T09:01:00Z"), KeyCheckOutcome.ACCEPTED)
+            .withOffered(
+                    Instant.parse("2026-12-05T09:01:00Z"),
+                    OfferedModelFixture.create(),
+                    OfferedModelFixture.of("claude-opus-5-5", "Claude Opus 5.5", "opus")
+                            .deprecated()
+                            .withWebSearch(null)
+                            .withoutLineAndDate())
             .build();
 
     protected abstract ModelKeyRepository repository();

@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "authentication_error",
+    "message": "Example message of authentication_error"
+  },
+  "request_id": "req_011Exampleauthenticationerror"
+}

@@ -276,6 +276,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/model/choices": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["modelChoicesGet"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/model/key": {
         readonly parameters: {
             readonly query?: never;
@@ -287,6 +303,22 @@ export interface paths {
         readonly put: operations["modelKeyPut"];
         readonly post?: never;
         readonly delete: operations["modelKeyDelete"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/model/key/check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post: operations["modelKeyCheck"];
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -1005,6 +1037,17 @@ export interface components {
         };
         /** @enum {string} */
         readonly ChangeOp: "add" | "remove" | "update";
+        readonly ChoosableModelBody: {
+            readonly available: boolean | null;
+            readonly cost: components["schemas"]["StepCostsBody"] | null;
+            readonly id: string;
+            readonly known: boolean;
+            readonly lifecycle: components["schemas"]["ModelLifecycle"] | null;
+            readonly line: string | null;
+            readonly name: string;
+            readonly priced: boolean;
+            readonly webSearch: boolean | null;
+        };
         readonly ChunkBody: {
             /** Format: int32 */
             readonly end: number;
@@ -1117,6 +1160,16 @@ export interface components {
             readonly other: components["schemas"]["ComparedSideBody"];
             readonly vacancy: components["schemas"]["ComparedSideBody"];
             readonly words: readonly number[];
+        };
+        readonly CostProfileBody: {
+            /** Format: int32 */
+            readonly briefs: number;
+            /** Format: int32 */
+            readonly rated: number;
+            /** Format: int32 */
+            readonly translated: number;
+            /** Format: int32 */
+            readonly vacancies: number;
         };
         readonly CriteriaRequest: {
             readonly hardRules?: readonly components["schemas"]["HardRuleRequest"][] | null;
@@ -1409,6 +1462,17 @@ export interface components {
             readonly n: number;
             readonly quote: string;
         };
+        readonly ModelChoicesBody: {
+            readonly auto: boolean;
+            /** Format: date-time */
+            readonly checkedAt: string | null;
+            readonly models: readonly components["schemas"]["ChoosableModelBody"][];
+            /** Format: date */
+            readonly pricesAsOf: string | null;
+            readonly profile: components["schemas"]["CostProfileBody"] | null;
+            readonly provider: components["schemas"]["ProviderKind"];
+            readonly tiers: readonly components["schemas"]["TierChoiceBody"][];
+        };
         readonly ModelKeyBody: {
             readonly checkOutcome: components["schemas"]["KeyCheckOutcome"] | null;
             /** Format: date-time */
@@ -1422,6 +1486,8 @@ export interface components {
         readonly ModelKeyRequest: {
             readonly key?: string | null;
         };
+        /** @enum {string} */
+        readonly ModelLifecycle: "active" | "deprecated";
         readonly ModelLimitsBody: {
             readonly costUsd: number;
             /** Format: int32 */
@@ -2042,6 +2108,12 @@ export interface components {
             readonly kind: components["schemas"]["PlaceKind"] | null;
             readonly name: string | null;
         };
+        readonly StepCostsBody: {
+            readonly briefs: number;
+            readonly filter: number;
+            readonly rating: number;
+            readonly translation: number;
+        };
         readonly StepRequest: {
             readonly code?: string | null;
             readonly id?: string | null;
@@ -2050,6 +2122,13 @@ export interface components {
         };
         /** @enum {string} */
         readonly TextChunkKind: "common" | "own" | "skipped";
+        readonly TierChoiceBody: {
+            readonly large: string | null;
+            readonly largeFallback: boolean;
+            readonly small: string | null;
+            readonly smallFallback: boolean;
+            readonly tier: components["schemas"]["ModelTier"];
+        };
         readonly TitleAuditResponse: {
             readonly fail: readonly components["schemas"]["FailWordUseResponse"][];
             readonly nearPasses: readonly components["schemas"]["NearPassResponse"][];
@@ -3065,6 +3144,44 @@ export interface operations {
             };
         };
     };
+    readonly modelChoicesGet: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelChoicesBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     readonly modelKeyGet: {
         readonly parameters: {
             readonly query?: never;
@@ -3146,6 +3263,44 @@ export interface operations {
         };
     };
     readonly modelKeyDelete: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelKeyBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelKeyCheck: {
         readonly parameters: {
             readonly query?: never;
             readonly header?: never;

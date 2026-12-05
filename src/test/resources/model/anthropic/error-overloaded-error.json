@@ -1,0 +1,8 @@
+{
+  "type": "error",
+  "error": {
+    "type": "overloaded_error",
+    "message": "Example message of overloaded_error"
+  },
+  "request_id": "req_011Exampleoverloadederror"
+}

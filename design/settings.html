@@ -82,10 +82,11 @@
   Try, all with #export: ?state=noconfig; load-error; checking; full; config; ask; ask-config; importing; done;
   done-config; bad; busy; offline.
   AI (#ai): the provider (Anthropic; OpenAI-compatible and Ollama "soon"), the API key (a password field; once saved
-  "Set · …Xq7d · saved", Replace, Delete with a question, Check key with its result), the small and large model,
-  the switches of briefs and translation, the limits of a run, the spend of 30 days and the note of what leaves the
-  machine. Try, all with #ai: ?state=none; set; check-ok; check-error; check-offline; replace; delete; saving;
-  conflict; load-error.
+  "Set · …Xq7d · saved", Replace, Delete with a question, Check key with its result; saving checks it at once),
+  Models: Economy, Balanced (default), Better, each with the models it gives now and an estimate per 100 vacancies,
+  and a quieter Manual with two lists; the switches of briefs and translation, the limits of a run, the spend of
+  30 days and the note of what leaves the machine. Try, all with #ai: ?state=none; set; check-ok; check-error;
+  check-offline; fallback; new-model; no-model; manual; over-limit; replace; delete; saving; conflict; load-error.
 -->
 <style>
   /* AI: as narrow as Language; the key is a line once set, the models and limits one form with Save. */
@@ -111,6 +112,25 @@
   .airows .note { margin-top: 0; }
   .airows .note.sw { margin: 2px 0 6px 42px; font-size: var(--t-meta); }
   .sws { display: grid; }
+  /* Models: the tiers are radio rows like the provider; Manual is quieter and opens its two lists under itself. */
+  .ai .tier { align-items: flex-start; }
+  .ai .tier input { margin-top: 3px; }
+  .ai .tbody { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+  .ai .tname { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .ai .tier .pill { margin-left: 0; }
+  .ai .twhat, .ai .mods, .ai .instead, .ai .nomodel { font-size: var(--t-meta); }
+  .ai .mods { color: var(--text); }
+  .ai .instead { color: color-mix(in srgb, var(--minus) 80%, var(--text)); }
+  .ai .nomodel { color: var(--muted); font-style: italic; }
+  .ai .est { flex: none; margin-left: auto; font-family: var(--font-num); font-size: var(--t-body); white-space: nowrap; text-align: right; }
+  .ai .est .own { display: block; font-family: var(--font-ui, inherit); font-size: var(--t-meta); }
+  .ai .manualrow .tname { font-weight: 400; color: var(--muted); }
+  .ai .manual { padding: 4px 14px 12px 40px; }
+  .ai .manual .frow { display: flex; flex-wrap: wrap; gap: 14px; }
+  .ai .manual .frow .fg { flex: 1 1 220px; }
+  .ai .note.quiet { color: var(--muted); font-size: var(--t-meta); }
+  .ai .btn.small { margin-left: 6px; padding: 2px 8px; font-size: var(--t-meta); }
+  @media (max-width: 600px) { .ai .tier { flex-wrap: wrap; } .ai .tier .tbody { flex: 1 1 calc(100% - 40px); } .ai .est { margin-left: 26px; text-align: left; } .ai .est .own { display: inline; } .ai .manual { padding-left: 14px; } }
   /* Language: one card of three radio rows, saved at once; under it what follows the language and what stays. */
   .lang { max-width: 760px; }
   .lrow { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: var(--t-body); }
@@ -2008,39 +2028,103 @@
   // The provider, the key and the limits of the built-in evaluation. They belong to this machine: their own
   // collections, not in `settings`, not exported or imported. The key is write-only: the page sees "set", the last
   // four characters and the day saved (GET|PUT|DELETE /api/model/key); Check key lists the models of the provider
-  // (POST /api/model/key/check, no tokens spent). Models, switches and limits save with their version
+  // (POST /api/model/key/check, no tokens spent) and runs on its own right after Save key. The models are a tier by
+  // default: the server picks both from its table of preferences and the models the key may use
+  // (GET /api/model/choices); Manual shows two lists. Tier, switches and limits save with their version
   // (GET|PUT /api/model/settings); a 409 reads them again.
-  const AI_STATES = ['none', 'set', 'check-ok', 'check-error', 'check-offline', 'replace', 'delete', 'saving', 'conflict', 'load-error'];
+  const AI_STATES = ['none', 'set', 'check-ok', 'check-error', 'check-offline', 'fallback', 'new-model', 'no-model', 'manual', 'over-limit', 'replace', 'delete', 'saving', 'conflict', 'load-error'];
   const ASTATE = location.hash === '#ai' && AI_STATES.includes(PSTATE) ? PSTATE : 'set';
   let aiKey = ASTATE === 'none' ? null : { last4: 'Xq7d', savedAt: '05.12.2026' };
-  let aiCheck = { 'check-ok': 'ok', 'check-error': 'rejected', 'check-offline': 'offline' }[ASTATE] ?? '';
+  const CHECKED = ['check-ok', 'fallback', 'new-model', 'no-model', 'manual', 'over-limit', 'replace', 'delete', 'saving', 'conflict'];
+  let aiCheck = CHECKED.includes(ASTATE) ? 'ok' : { 'check-error': 'rejected', 'check-offline': 'offline' }[ASTATE] ?? '';
   let aiReplace = ASTATE === 'replace';
   let aiMsg = ASTATE === 'conflict' ? 'The settings changed since you opened them (in another tab). The page shows them as stored now; make your change again.' : '';
-  const MODELS = [['claude-haiku-5-5', 'Claude Haiku 5.5', true], ['claude-sonnet-5-5', 'Claude Sonnet 5.5', true], ['claude-opus-5-5', 'Claude Opus 5.5', true], ['claude-sonnet-5-7', 'Claude Sonnet 5.7', false]];
-  let aiSet = { small: 'claude-haiku-5-5', large: 'claude-sonnet-5-5', briefs: true, translate: true, vacancies: 100, cost: '2.00' };
+  // The models of the table and of the last check: the name without "Claude", and the cost of each part of the
+  // profile of 100 new vacancies on that model (`models[].cost` of GET /api/model/choices); null without a price.
+  const MODELS = {
+    'claude-haiku-5-5': { name: 'Haiku 5.5', cost: { filter: 0.02, translation: 0.04, rating: 0.01, briefs: 0.64 } },
+    'claude-sonnet-5-5': { name: 'Sonnet 5.5', cost: { filter: 0.40, translation: 0.76, rating: 0.24, briefs: 1.40 } },
+    'claude-sonnet-5': { name: 'Sonnet 5', cost: { filter: 0.40, translation: 0.76, rating: 0.24, briefs: 1.40 } },
+    'claude-opus-5-5': { name: 'Opus 5.5', cost: { filter: 0.80, translation: 1.52, rating: 0.48, briefs: 2.20 } },
+    'claude-sonnet-5-7': { name: 'Sonnet 5.7', cost: null },
+  };
+  // What each tier gives now (`tiers[]` of choices): the first model of its list the key may use. ?state=fallback
+  // has the balanced tier on its second choice, ?state=no-model none at all.
+  const FALLBACK = ASTATE === 'fallback';
+  const NO_MODEL = ASTATE === 'no-model';
+  const TIERS = [
+    { id: 'economy', name: 'Economy', what: 'The fast model on every step. Cheapest; the rating is rougher.', small: 'claude-haiku-5-5', large: 'claude-haiku-5-5' },
+    { id: 'balanced', name: 'Balanced', what: 'The fast model for the filter and translation, the strong one for the rating and briefs.', small: 'claude-haiku-5-5', large: FALLBACK ? 'claude-sonnet-5' : 'claude-sonnet-5-5', instead: FALLBACK ? 'Sonnet 5.5' : '' },
+    { id: 'quality', name: 'Better', what: 'Stronger on every step. About twice the price.', small: 'claude-sonnet-5-5', large: 'claude-opus-5-5' },
+  ].map((t) => NO_MODEL ? { ...t, small: null, large: null } : t);
+  const KEY_MODELS = NO_MODEL ? ['claude-sonnet-5-7'] : ASTATE === 'new-model' ? ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-sonnet-5-7']
+    : FALLBACK ? ['claude-haiku-5-5', 'claude-sonnet-5', 'claude-opus-5-5'] : ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
+  let aiSet = { mode: ASTATE === 'manual' ? 'manual' : 'auto', tier: ASTATE === 'over-limit' ? 'quality' : 'balanced', small: 'claude-haiku-5-5', large: 'claude-sonnet-5-5',
+    briefs: true, translate: true, vacancies: 100, cost: '2.00' };
+  let aiChecking = false;
   const PRIVACY = 'Vacancy texts, your criteria and company names go to Anthropic. Your CV, letters and applications do not.';
+  // The estimate of a pair: filter and translation on the small model, rating and briefs on the large one; briefs
+  // and translation only while their switches are on in the form, so the estimate follows them before Save.
+  function estimate(small, large) {
+    const s = MODELS[small]?.cost, l = MODELS[large]?.cost;
+    if (!s || !l) return null;
+    return s.filter + l.rating + (aiSet.briefs ? l.briefs : 0) + (aiSet.translate ? s.translation : 0);
+  }
+  const estText = (x) => x === null ? '<span class="est">— <span class="own">price unknown</span></span>' : `<span class="est">≈ $${x.toFixed(2)} <span class="own">per 100 vacancies</span></span>`;
   function keyBlock() {
     const busy = ASTATE === 'saving';
     const field = (label) => `<div class="aikey"><label class="fg" for="ai-key"><span>${label}</span><input class="f mono-in" id="ai-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="ai-key-hint"></label>
         <button type="button" class="btn primary" data-aisavekey>Save key</button>${aiKey ? '<button type="button" class="btn" data-aicancel>Cancel</button>' : ''}</div>
-      <p class="note" id="ai-key-hint">Kept on this server only. It is never shown again, never exported and never sent anywhere but to Anthropic.</p>`;
+      <p class="note" id="ai-key-hint">Kept on this server only. It is never shown again, never exported and never sent anywhere but to Anthropic. Saving checks it at once.</p>`;
     if (!aiKey) return field('API key');
     if (aiReplace) return field('New API key') + '<p class="note">The key in use stays until the new one is saved.</p>';
-    const res = {
-      ok: `<span class="aires ok" role="status">${App.st('ok', 'Accepted')}Accepted · 4 models · checked 05.12.2026, 14:20</span>`,
+    const res = aiChecking ? `<span class="aires" role="status">Checking…</span>` : {
+      ok: `<span class="aires ok" role="status">${App.st('ok', 'Accepted')}Accepted · models: ${KEY_MODELS.length} · checked 05.12.2026, 14:20</span>`,
       rejected: `<span class="aires bad" role="status">${App.st('fail', 'Not accepted')}Anthropic did not accept the key. Replace it.</span>`,
       offline: `<span class="aires warn" role="status">${App.st('warn', 'Not checked')}Anthropic could not be reached. Try again later.</span>`,
     }[aiCheck] ?? '';
     return `<div class="aiset"><span class="keyline"><b>Set</b> · <code>…${aiKey.last4}</code> · saved ${aiKey.savedAt}</span>
         <span class="acts"><button type="button" class="btn" data-aireplace ${busy ? 'disabled' : ''}>Replace</button><button type="button" class="btn danger" data-aidelete ${busy ? 'disabled' : ''}>Delete</button></span></div>
-      <div class="aicheck"><button type="button" class="btn" data-aicheck ${busy ? 'disabled' : ''}>Check key</button>${res}</div>
-      ${aiCheck ? '' : '<p class="note">Check key asks Anthropic for its list of models: no tokens are spent.</p>'}`;
+      <div class="aicheck"><button type="button" class="btn" data-aicheck ${busy || aiChecking ? 'disabled' : ''}>Check key</button>${res}</div>`;
   }
-  // Before a check the model is a field with its id; after one it is a list of the provider's models.
-  function modelField(id, label, which) {
+  // One row of the radio group: a tier with what it does, the models it gives now and its estimate.
+  function tierRow(t) {
+    const busy = ASTATE === 'saving';
+    const expected = aiCheck !== 'ok';
+    const none = !t.small || !t.large;
+    const on = aiSet.mode === 'auto' && aiSet.tier === t.id;
+    const models = none ? '<span class="nomodel">no model available</span>'
+      : `<span class="mods" title="${t.small} · ${t.large}">${MODELS[t.small].name} · ${MODELS[t.large].name}${expected ? ' <span class="own">· expected</span>' : ''}</span>`;
+    const instead = t.instead ? `<span class="instead">instead of ${t.instead}: not available to this key</span>` : '';
+    return `<label class="lrow tier${on ? ' is-on' : ''}" ${none ? 'aria-disabled="true"' : ''}><input type="radio" name="ai-tier" value="${t.id}" ${on ? 'checked' : ''} ${none || busy ? 'disabled' : ''}>
+      <span class="tbody"><span class="tname">${t.name}${t.id === 'balanced' ? ' <span class="pill">default</span>' : ''}</span><span class="own twhat">${t.what}</span>${models}${instead}</span>${none ? '' : estText(estimate(t.small, t.large))}</label>`;
+  }
+  function modelList(id, label, which) {
+    const busy = ASTATE === 'saving' ? 'disabled' : '';
     const value = aiSet[which];
-    if (aiCheck !== 'ok') return `<label class="fg" for="${id}"><span>${label}</span><input class="f mono-in" id="${id}" spellcheck="false" value="${esc(value)}" ${ASTATE === 'saving' ? 'disabled' : ''}></label>`;
-    return `<label class="fg" for="${id}"><span>${label}</span><select class="f" id="${id}" ${ASTATE === 'saving' ? 'disabled' : ''}>${MODELS.map(([m, name, priced]) => `<option value="${m}" ${m === value ? 'selected' : ''}>${name}${priced ? '' : ' · price unknown'}</option>`).join('')}</select></label>`;
+    if (aiCheck !== 'ok') return `<label class="fg" for="${id}"><span>${label}</span><input class="f mono-in" id="${id}" spellcheck="false" value="${esc(value)}" ${busy}></label>`;
+    const ids = [...new Set([...KEY_MODELS, ...(KEY_MODELS.includes(value) ? [] : [value])])];
+    return `<label class="fg" for="${id}"><span>${label}</span><select class="f" id="${id}" ${busy}>${ids.map((m) => `<option value="${m}" ${m === value ? 'selected' : ''}>${m}${MODELS[m]?.cost ? '' : ' · price unknown'}</option>`).join('')}</select></label>`;
+  }
+  function manualRow() {
+    const on = aiSet.mode === 'manual';
+    const lists = on ? `<div class="manual"><div class="frow">${modelList('ai-small', 'Fast model: filter, places, translation', 'small')}${modelList('ai-large', 'Strong model: rating, company briefs', 'large')}</div>
+      <p class="note">A model marked "price unknown" runs only with no limit on money (0).</p></div>` : '';
+    return `<label class="lrow tier manualrow${on ? ' is-on' : ''}"><input type="radio" name="ai-tier" value="manual" ${on ? 'checked' : ''} ${ASTATE === 'saving' ? 'disabled' : ''}>
+      <span class="tbody"><span class="tname">Manual</span><span class="own twhat">Choose the two models yourself.</span></span>${on ? estText(estimate(aiSet.small, aiSet.large)) : ''}</label>${lists}`;
+  }
+  // The quiet lines under the group, each only when it applies.
+  function modelNotes() {
+    const notes = [];
+    if (!aiKey) notes.push('The server picks the models once the key is saved and checked.');
+    else if (aiCheck !== 'ok' && !aiChecking) notes.push('The key is not checked yet, so the server does not know which models it may use. A check spends no tokens. <button type="button" class="btn small" data-aicheck>Check key</button>');
+    if (NO_MODEL) notes.push('None of the models the server knows is available to this key. Choose the models under Manual or update the server.');
+    if (ASTATE === 'new-model' || NO_MODEL) notes.push('Anthropic offers models the server does not know yet: Claude Sonnet 5.7. The automatic choice takes them after an update of the server; under Manual they can be chosen now, but only with no limit on money.');
+    const pair = aiSet.mode === 'manual' ? [aiSet.small, aiSet.large] : (() => { const t = TIERS.find((x) => x.id === aiSet.tier); return [t.small, t.large]; })();
+    const est = estimate(...pair);
+    const limit = parseFloat(aiSet.cost);
+    if (est !== null && limit > 0 && est > limit) notes.push(`With this choice a run stops at its limit of $${limit.toFixed(2)} before all 100 vacancies are evaluated.`);
+    return notes.map((n) => `<p class="note quiet">${n}</p>`).join('');
   }
   function aiView() {
     sheet.className = 'sheet one';
@@ -2061,21 +2145,25 @@
         <div role="radiogroup" aria-label="Provider">${provider}</div></section>
       <section class="sec" aria-label="API key"><div class="sec-head"><h3>API key</h3><small>Anthropic</small></div>
         <div class="sec-body">${keyBlock()}</div></section>
-      <form class="sec" aria-label="Models and limits" id="ai-form"><div class="sec-head"><h3>Models and limits</h3><span class="grow"></span><small>version 4</small></div>
+      <form class="sec" aria-label="Models and limits" id="ai-form"><div class="sec-head"><h3>Models</h3><span class="grow"></span><small>version 4</small></div>
+        <div role="radiogroup" aria-label="Models">${TIERS.map(tierRow).join('')}${manualRow()}</div>
         <div class="sec-body airows">
-          <div class="frow">${modelField('ai-small', 'Small model: filter, places, translation', 'small')}${modelField('ai-large', 'Large model: rating, company briefs', 'large')}</div>
-          ${aiCheck === 'ok' ? '<p class="note">A model marked "price unknown" runs only with no limit on money (0).</p>' : '<p class="note">Check key fills these from the models of Anthropic.</p>'}
+          ${modelNotes()}
           <div class="sws">${sw('ai-briefs', 'Company briefs (web search)', aiSet.briefs, 'The dearest part: up to 3 searches a company. Off: the rating works without a brief.')}
             ${sw('ai-translate', 'Translate texts', aiSet.translate, 'Into the main language, as the agent does.')}</div>
           <div class="frow ailim"><label class="fg" for="ai-vac"><span>Up to … vacancies a step</span><input class="f" id="ai-vac" type="number" min="1" max="1000" value="${aiSet.vacancies}" ${busy}></label>
             <label class="fg" for="ai-cost"><span>Up to … $ a run (0: no limit)</span><input class="f" id="ai-cost" inputmode="decimal" value="${aiSet.cost}" ${busy}></label></div>
-          <p class="note">A run stops after the batch under way once it reaches either limit.</p>
+          <p class="note">A run stops after the batch under way once it reaches either limit. The estimates are not limits: a run of 100 new vacancies, about 40 of them rated, 20 companies with a brief.</p>
         </div>
         <div class="xfoot"><span class="what">${usage} At the prices of 5 Dec 2026; the bill is in the Anthropic console.</span>
           <span class="acts"><button type="submit" class="btn primary" ${busy}>${ASTATE === 'saving' ? 'Saving…' : 'Save'}</button></span></div>
       </form>
       ${aiMsg ? `<p class="note" role="status">${aiMsg}</p>` : ''}
-      <p class="mock-note">The key saves on its own; models, switches and limits with Save. A base URL is asked only by OpenAI-compatible and Ollama, which are not there yet. Try ?state=none (no key), set, check-ok, check-error (not accepted), check-offline (Anthropic not reached), replace, delete (the question), saving, conflict (409 on Save), load-error; all with #ai.</p></div>`;
+      <p class="mock-note">The key saves on its own and is checked at once; the tier, switches and limits with Save. The estimates follow the switches before Save. Model ids show only under Manual and in the tooltip of a tier. Try ?state=none (no key), set (not checked), check-ok, check-error (not accepted), check-offline (Anthropic not reached), fallback (a tier on its second choice), new-model (a model the server does not know), no-model (none of the table), manual, over-limit (the estimate above the limit of a run), replace, delete (the question), saving, conflict (409 on Save), load-error; all with #ai.</p></div>`;
+  }
+  function aiRunCheck() {
+    aiChecking = true; aiView();
+    setTimeout(() => { aiChecking = false; aiCheck = 'ok'; if (location.hash === '#ai') aiView(); }, 1200);
   }
   sheet.addEventListener('click', (e) => {
     if (!e.target.closest('.ai')) return;
@@ -2083,12 +2171,33 @@
     if (!b) return;
     if ('aisavekey' in b.dataset) {
       if (!sheet.querySelector('#ai-key').value.trim()) return sheet.querySelector('#ai-key').focus();
-      aiKey = { last4: sheet.querySelector('#ai-key').value.trim().slice(-4), savedAt: '05.12.2026' }; aiReplace = false; aiCheck = ''; aiView();
+      aiKey = { last4: sheet.querySelector('#ai-key').value.trim().slice(-4), savedAt: '05.12.2026' }; aiReplace = false; aiRunCheck();
     }
     else if ('aicancel' in b.dataset) { aiReplace = false; aiView(); }
     else if ('aireplace' in b.dataset) { aiReplace = true; aiView(); sheet.querySelector('#ai-key').focus(); }
-    else if ('aicheck' in b.dataset) { aiCheck = 'ok'; aiView(); }
+    else if ('aicheck' in b.dataset) { e.preventDefault(); aiRunCheck(); }
     else if ('aidelete' in b.dataset) askDeleteKey();
+  });
+  // The form redraws on a change of the tier or a switch, so the estimates follow it; Manual starts from the
+  // models of the tier chosen before it.
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.closest('#ai-form')) return;
+    const t = e.target;
+    if (t.name === 'ai-tier') {
+      if (t.value === 'manual') {
+        const prev = TIERS.find((x) => x.id === aiSet.tier);
+        if (aiSet.mode === 'auto' && prev.small) { aiSet.small = prev.small; aiSet.large = prev.large; }
+        aiSet.mode = 'manual';
+      } else { aiSet.mode = 'auto'; aiSet.tier = t.value; }
+    }
+    else if (t.id === 'ai-briefs') aiSet.briefs = t.checked;
+    else if (t.id === 'ai-translate') aiSet.translate = t.checked;
+    else if (t.id === 'ai-small') aiSet.small = t.value;
+    else if (t.id === 'ai-large') aiSet.large = t.value;
+    else if (t.id === 'ai-cost') aiSet.cost = t.value;
+    else return;
+    aiView();
+    sheet.querySelector(t.id ? '#' + t.id : `input[name="ai-tier"][value="${t.value}"]`)?.focus();
   });
   sheet.addEventListener('submit', (e) => {
     if (e.target.id !== 'ai-form') return;

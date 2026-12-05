@@ -10,7 +10,7 @@
   rail shows on Settings what waits there (places and proposals). The strip marks only stages: a possible duplicate
   counts in the violet number of Review.
   Built-in evaluation: the play button on the Evaluate tile, as on Collect. Try ?eval=nokey, empty, price, running,
-  stopping, done, limit, key-error, billing, overloaded, conflict (the same on every screen with the strip).
+  stopping, done, limit, key-error, billing, model, overloaded, conflict (the same on every screen with the strip).
 -->
 <link rel="stylesheet" href="app.css">
 </head>
@@ -67,7 +67,7 @@
     ['fail', 'Lindwurm Privatbank AG closed a vacancy you shortlisted.', 'Prepare', 'prepare.html#closed'],
     ['idle', '9 vacancies wait for the agent: run /jobs evaluate.', 'Evaluate', 'evaluate.html#waiting'],
   ];
-  // A failed built-in evaluation (?eval=key-error, billing, overloaded) adds its line on top until a new run starts.
+  // A failed built-in evaluation (?eval=key-error, billing, model, overloaded) adds its line on top until a new run starts.
   const attn = () => {
     const failed = App.evalAttention();
     document.getElementById('attn').innerHTML = (failed ? [failed, ...ATTN] : ATTN).map(([kind, text, to, href]) => `<li>${App.st(kind, kind === 'idle' ? 'Waiting' : undefined)}<span>${text}</span><a href="${href}">${to}</a></li>`).join('');

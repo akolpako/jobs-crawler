@@ -49,11 +49,12 @@
   .runrow .st.run svg { width: 10px; height: 10px; fill: none; }
   .refused { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--t-body); }
   .refused span { display: block; color: var(--muted); font-size: var(--t-meta); }
+  .pane .instead { display: block; color: var(--muted); font-size: var(--t-meta); }
   .pane .actions .small { font-size: var(--t-meta); color: var(--muted); }
 </style>
 <!--
   Built-in evaluation: Runs (#runs) holds the steps of the agent and the built-in runs, told apart by the pill
-  "Built-in" and the provider; All / Agent / Built-in above the list. The pane of a built-in run: provider, models,
+  "Built-in" and the provider; All / Agent / Built-in above the list. The pane of a built-in run: provider, models and how they were chosen (a tier, with "instead of" for a second choice, or Manual),
   limits, why it ended, vacancies by step, tokens and cost by model, refused vacancies, errors.
   Try #runs; ?eval=running#runs (a run under way, Stop in its pane); ?eval=stopping#runs. The play button of
   Evaluate in the strip takes every ?eval= state, see digest.html.
@@ -234,18 +235,21 @@
   const PRICED = 'At the prices of 5 Dec 2026; the bill is in the Anthropic console.';
   const SMALL = 'claude-haiku-5-5', LARGE = 'claude-sonnet-5-5';
   const ERUNS = [
-    { day: 'Today', st: 'fail', at: '09:40', builtIn: true, took: '1 min', why: 'key_rejected',
+    { day: 'Today', st: 'fail', at: '10:30', builtIn: true, took: '1 s', why: 'model_unavailable', choice: { mode: 'auto', tier: 'Balanced' }, models: null,
+      steps: { filter: [0, 0, 0], places: 0, rating: [0, 0, 0], briefs: [0, 0], translated: 0 }, refused: [], usage: [], cost: 0,
+      errors: ['None of the models the server knows is available to this Anthropic key. Choose the models under Manual in Settings → AI or update the server. No model was called.'] },
+    { day: 'Today', st: 'fail', at: '09:40', builtIn: true, took: '1 min', why: 'key_rejected', choice: { mode: 'auto', tier: 'Balanced' },
       steps: { filter: [3, 0, 0], places: 0, rating: [0, 0, 0], briefs: [0, 0], translated: 0 }, refused: [],
       usage: [[SMALL, 4210, 0, 0, 0, 0, 0.0004]], cost: 0.0004,
       errors: ['Anthropic did not accept the key (401 authentication_error). Its batch of 3 went back to the queue.'] },
-    { day: 'Today', st: 'ok', at: '09:12', builtIn: true, took: '6 min', why: 'done',
+    { day: 'Today', st: 'ok', at: '09:12', builtIn: true, took: '6 min', why: 'done', choice: { mode: 'auto', tier: 'Balanced', largeInstead: 'claude-sonnet-5-5' }, models: [SMALL, 'claude-sonnet-5'],
       steps: { filter: [12, 7, 5], places: 2, rating: [7, 6, 1], briefs: [2, 0], translated: 6 }, refused: [],
-      usage: [[SMALL, 61840, 4120, 9800, 41200, 0, 0.0136], [LARGE, 88400, 9310, 12400, 52000, 3, 0.3606]], cost: 0.3742, errors: [] },
-    { day: 'Yesterday', st: 'ok', at: '20:05', builtIn: true, took: '14 min', why: 'limit_cost', marks: ['limit'],
+      usage: [[SMALL, 61840, 4120, 9800, 41200, 0, 0.0136], ['claude-sonnet-5', 88400, 9310, 12400, 52000, 3, 0.3606]], cost: 0.3742, errors: [] },
+    { day: 'Yesterday', st: 'ok', at: '20:05', builtIn: true, took: '14 min', why: 'limit_cost', marks: ['limit'], choice: { mode: 'manual' },
       steps: { filter: [40, 22, 18], places: 4, rating: [22, 19, 3], briefs: [9, 1], translated: 19 }, refused: [],
       usage: [[SMALL, 214300, 15900, 9800, 198000, 0, 0.0476], [LARGE, 402100, 51200, 12400, 380000, 27, 1.9591]], cost: 2.0067,
       errors: ['Stopped at the limit of the run: $2.00. 6 vacancies wait for the next run.'] },
-    { day: 'Yesterday', st: 'ok', at: '19:30', builtIn: true, took: '3 min', why: 'stopped', marks: ['stopped'],
+    { day: 'Yesterday', st: 'ok', at: '19:30', builtIn: true, took: '3 min', why: 'stopped', marks: ['stopped'], choice: { mode: 'auto', tier: 'Balanced' },
       steps: { filter: [8, 5, 1], places: 0, rating: [3, 3, 0], briefs: [0, 0], translated: 3 },
       refused: [['Senior Developer Java / Spring', 'Emmental Energie AG', 'Filter', 'Vacancy vacancy-4471: the quote of rule office was not found in the text.'],
         ['Backend Engineer Kotlin', 'Nordhang Software GmbH', 'Filter', 'Vacancy vacancy-4475: role "Kotlin Engineer" does not match the title.']],
@@ -261,15 +265,15 @@
   // stopReason: a key the catalogs of the UI translate (runs.evaluate.stopReason.*).
   const WHY = { done: 'Done: nothing left in the queues', limit_vacancies: 'Limit of vacancies reached', limit_cost: 'Limit of money reached', stopped: 'Stopped by you',
     key_rejected: 'Anthropic did not accept the key', billing: 'Anthropic refused because of billing', rejected_request: 'Anthropic rejected the request',
-    rate_limited: 'Anthropic limited the rate of requests', unavailable: 'Anthropic was not available', interrupted: 'The server stopped during the run', fault: 'Server error, see the log' };
-  const money = (x) => x === null ? '—' : x < 0.01 ? '<$0.01' : '$' + x.toFixed(2);
+    rate_limited: 'Anthropic limited the rate of requests', unavailable: 'Anthropic was not available', model_unavailable: 'No model available to the key', interrupted: 'The server stopped during the run', fault: 'Server error, see the log' };
+  const money = (x) => x === null ? '—' : x === 0 ? '$0.00' : x < 0.01 ? '<$0.01' : '$' + x.toFixed(2);
   const tok = (n) => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + 'k' : String(n);
   const evaluated = (r) => r.steps.filter[0] + r.steps.rating[0];
   // While a run goes (?eval=running or stopping) its row is on top: the numbers grow, Stop is in the pane.
   function liveRun() {
     const state = App.evalState();
     if (state !== 'running' && state !== 'stopping') return null;
-    return { day: 'Today', st: 'run', at: '10:02', builtIn: true, took: 'running', why: null, live: state,
+    return { day: 'Today', st: 'run', at: '10:02', builtIn: true, took: 'running', why: null, live: state, choice: { mode: 'auto', tier: 'Balanced' },
       steps: { filter: [15, 9, 6], places: 1, rating: [4, 4, 0], briefs: [1, 0], translated: 4 }, refused: [],
       usage: [[SMALL, 52100, 3900, 9800, 30000, 0, 0.0118], [LARGE, 61000, 6200, 12400, 30000, 3, 0.2982]], cost: 0.31, errors: [] };
   }
@@ -307,6 +311,16 @@
       <section>${App.kv([['Step', App.pill(r.stage, r.stage === 'Rating' ? 'violet' : '')], ['Duration', r.took], ['Taken', r.taken], ['Returned', r.done], ['Not returned', r.taken - r.done]])}</section>
       ${r.errors.length ? `<section><h4>Errors</h4>${r.errors.map((e) => `<div class="redflag" role="note" style="grid-template-columns:1fr">${e}</div>`).join('')}</section>` : ''}`;
   }
+  // The models the run chose before its first batch, and how: a tier (with "instead of" for a second choice of its
+  // list) or Manual. A run that found no model has none.
+  function modelsLine(r) {
+    const c = r.choice;
+    const how = c.mode === 'manual' ? 'Manual' : `Automatic · ${c.tier}`;
+    if (r.models === null) return `${how}: no model available to the key`;
+    const [small, large] = r.models ?? [SMALL, LARGE];
+    const instead = c.largeInstead ? ` <span class="instead">instead of ${c.largeInstead}: not available to this key</span>` : '';
+    return `${how}<br><code>${small}</code> for the filter, places and translation; <code>${large}</code> for the rating and briefs${instead}`;
+  }
   function builtInPane(r) {
     const tone = { ok: 'ok', warn: 'warn', fail: 'red', run: 'violet' }[r.st];
     const word = r.live ? (r.live === 'stopping' ? 'Stopping…' : 'Running') : { ok: 'Succeeded', warn: 'Finished with a problem', fail: 'Failed' }[r.st];
@@ -328,7 +342,7 @@
       ${stop}
       <section>${App.kv([
         ['Provider', 'Anthropic'],
-        ['Models', `<code>${SMALL}</code> for the filter, places and translation; <code>${LARGE}</code> for the rating and briefs`],
+        ['Models', modelsLine(r)],
         ['Limits', 'up to 100 vacancies a step, up to $2.00'],
         ['Ended', r.live ? '—' : WHY[r.why] + (r.marks?.length ? ' ' + r.marks.map((m) => App.pill(m, m === 'limit' ? 'warn' : '')).join(' ') : '')],
         ['Duration', r.took],
@@ -341,7 +355,7 @@
         ['Translated', s.translated],
         ['Refused', r.refused.length],
       ])}</section>
-      <section><h4>Tokens and cost<small>total ${money(r.cost)}</small></h4>${usage}<p class="note">${PRICED}</p></section>
+      <section><h4>Tokens and cost<small>total ${money(r.cost)}</small></h4>${r.usage.length ? usage : '<p class="note">No tokens spent.</p>'}<p class="note">${PRICED}</p></section>
       ${refused}${errors}`;
   }
   sheet.addEventListener('click', (e) => {

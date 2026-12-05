@@ -46,8 +46,9 @@ const App = (() => {
 
   // The built-in evaluation: the server calls the model with the user's key (GET /api/pipeline, `builtIn` of Evaluate).
   // Every page with the strip or the large flow takes its state from `?eval=`: idle (default), nokey, empty, price,
-  // running, stopping, done, limit, key-error, billing, overloaded, conflict (a press answers 409).
-  const EVAL_STATES = ['idle', 'nokey', 'empty', 'price', 'running', 'stopping', 'done', 'limit', 'key-error', 'billing', 'overloaded', 'conflict'];
+  // running, stopping, done, limit, key-error, billing, model (no model the server knows is available to the key),
+  // overloaded, conflict (a press answers 409).
+  const EVAL_STATES = ['idle', 'nokey', 'empty', 'price', 'running', 'stopping', 'done', 'limit', 'key-error', 'billing', 'model', 'overloaded', 'conflict'];
   const qEval = new URLSearchParams(location.search).get('eval');
   let evalState = EVAL_STATES.includes(qEval) ? qEval : 'idle';
   let evalDone = 24, evalCost = 0.31;
@@ -61,11 +62,12 @@ const App = (() => {
       limit: { act: 'start', tip: 'Evaluate with Claude now', state: 'built-in run stopped at its limit: $2.00' },
       nokey: { act: 'settings', tip: 'Set an API key in Settings → AI to evaluate here', state: '' },
       empty: { act: 'off', tip: 'Nothing to evaluate: the queues are empty', state: '' },
-      price: { act: 'off', tip: 'The price of claude-sonnet-5-7 is unknown: choose another model or set the money limit to 0 in Settings → AI', state: '' },
+      price: { act: 'off', tip: 'The price of claude-sonnet-5-7, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI', state: '' },
       running: { act: 'stop', tip: `Stop the evaluation: ${progress}`, state: progress, running: true },
       stopping: { act: 'stopping', tip: `Stopping… ${progress}`, state: `stopping… ${progress}`, running: true },
       'key-error': { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic did not accept the key', warn: true },
       billing: { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic refused because of billing', warn: true },
+      model: { act: 'start', tip: 'Evaluate with Claude now', state: 'no model available to the key', warn: true },
       overloaded: { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic is not available now', warn: true },
       conflict: { act: 'start', tip: 'Evaluate with Claude now', state: '' },
     }[evalState];
@@ -204,10 +206,11 @@ const App = (() => {
     setTimeout(() => t.remove(), 4000);
   }
   // The attention line of Digest while the last built-in run failed: the text of the provider's refusal, a link to
-  // Settings → AI where the user can fix it (key, billing), none where only waiting helps.
+  // Settings → AI where the user can fix it (key, billing, model), none where only waiting helps.
   function evalAttention() {
     if (evalState === 'key-error') return ['fail', 'Built-in evaluation stopped: Anthropic did not accept the key. Replace it in Settings → AI.', 'Settings → AI', 'settings.html#ai'];
     if (evalState === 'billing') return ['fail', 'Built-in evaluation stopped: Anthropic refused because of billing. Check the balance in the Anthropic console.', 'Settings → AI', 'settings.html#ai'];
+    if (evalState === 'model') return ['fail', 'Built-in evaluation stopped: none of the models the server knows is available to this Anthropic key. Choose the models under Manual or update the server.', 'Settings → AI', 'settings.html#ai'];
     if (evalState === 'overloaded') return ['fail', 'Built-in evaluation stopped: Anthropic is not available now. Start it later.', 'Runs', 'evaluate.html#runs'];
     return null;
   }

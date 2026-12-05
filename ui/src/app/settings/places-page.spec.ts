@@ -9,6 +9,13 @@ import { PlacesPage } from './places-page';
 import { I18n } from '../i18n/i18n';
 
 const PLACES: Places = { places: TREE };
+const RENAMED_WINTI: Places = {
+  places: TREE.map((entry) =>
+    entry.place.id === 'winterthur'
+      ? { ...entry, place: { ...entry.place, name: 'Winti', version: 2 } }
+      : entry,
+  ),
+};
 const WAITING = [waiting('Zürich und/oder Mägenwil', 2), waiting('Buchs', 1, 'ambiguous')];
 const NOTHING: Places = { places: [] };
 const FOUND_MAGENWIL: PlaceSearch = { known: [], found: [MAGENWIL], more: 0 };
@@ -691,6 +698,25 @@ describe('PlacesPage', () => {
         "A place like 'Zürich' is already stored. The page shows the places as stored now; make your change again.",
       );
       expect(element.querySelector<HTMLInputElement>('.edit input')?.value).toBe('Zürich');
+    });
+
+    it('reads the places again after a save made while the read after a 409 is still open', async () => {
+      await open();
+      await show('winterthur');
+      await click(button('Rename'));
+      await type('Name', 'Winti');
+      await send(button('Save'));
+      flushProblem(http.expectOne('/api/places/winterthur'), 409, 'Winterthur was changed');
+      await turn();
+      const readBeforeTheSave = http.expectOne('/api/places');
+
+      await send(button('Save'));
+      http.expectOne('/api/places/winterthur').flush(place('winterthur', 'Winti', { version: 2 }));
+      await turn();
+      readBeforeTheSave.flush(PLACES);
+      await reread(RENAMED_WINTI);
+
+      expect(listNames()).toContain('Winti');
     });
 
     it('moves into the place picked in the dialog', async () => {

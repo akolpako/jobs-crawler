@@ -160,12 +160,22 @@ export class PlacesPage {
   protected readonly pairError = signal<string | null>(null);
   /** Why the last action on the open place failed. */
   protected readonly placeError = signal<string | null>(null);
+  /**
+   * Set by a change: the places are read again once no read is open. A reload asked for while a read is open is
+   * dropped by the resource, and that read may have left before the change was stored.
+   */
+  private readonly outdated = signal(false);
 
   constructor() {
     effect((onCleanup) => {
       if (!this.downloading()) return;
       const timer = setInterval(() => this.places.reload(), POLL_MS);
       onCleanup(() => clearInterval(timer));
+    });
+    effect(() => {
+      if (!this.outdated() || this.places.isLoading()) return;
+      this.outdated.set(false);
+      this.places.reload();
     });
     let revealed = false;
     effect(() => {
@@ -386,7 +396,7 @@ export class PlacesPage {
       );
     } finally {
       this.busy.set(false);
-      this.places.reload();
+      this.outdated.set(true);
       this.pipeline.reload();
     }
   }

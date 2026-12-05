@@ -257,6 +257,32 @@ class AnthropicClientTest extends ProviderClientContract {
         }
 
         @Test
+        void send_brief_sendsAutoChoiceBesideWebSearch() {
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.tools[0].name").value("save_brief"))
+                    .andExpect(jsonPath("$.tools[1].name").value("web_search"))
+                    .andExpect(jsonPath("$.tool_choice.type").value("auto"))
+                    .andRespond(toolCall("save_brief"));
+
+            client.send(KEY, briefRequest());
+        }
+
+        @Test
+        void send_searchFailedInsideAnswer_asksOnceForToolAndCountsSearch() {
+            server.expect(requestTo(MESSAGES)).andRespond(json("message-search-error.json"));
+            server.expect(requestTo(MESSAGES))
+                    .andExpect(jsonPath("$.messages[1].content[1].content.type").value("web_search_tool_result_error"))
+                    .andExpect(jsonPath("$.messages[2].content")
+                            .value("Give your answer now by calling the tool save_brief."))
+                    .andRespond(toolCall("save_brief"));
+
+            ProviderReply reply = client.send(KEY, briefRequest());
+
+            assertThat(reply.toolInput()).isNotNull();
+            assertThat(reply.usage().webSearches()).isEqualTo(1);
+        }
+
+        @Test
         void send_pausedFourTimes_stopsAfterThreeContinuations() {
             server.expect(times(4), requestTo(MESSAGES)).andRespond(json("message-pause.json"));
 

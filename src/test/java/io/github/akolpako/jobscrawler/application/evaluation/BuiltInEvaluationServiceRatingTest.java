@@ -1,0 +1,332 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.flaggedBrief;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.malformedRating;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.noBrief;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.rated;
+import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
+import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
+import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.Score;
+import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.Journey;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.stream.IntStream;
+import org.assertj.core.api.InstanceOfAssertFactories;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
+
+    private static final String COMPANY = "Example Post AG";
+    private static final YearMonth TWO_MONTHS_AGO = YearMonth.of(2026, 10);
+    private static final YearMonth TWO_YEARS_AGO = YearMonth.of(2024, 10);
+    private static final Score PLUS_ONE = new Score(2, 63);
+
+    private static final String COMPANY_ID = "c1";
+
+    private Vacancy posting;
+
+    @BeforeEach
+    void companyAndItsVacancy() {
+        companies.insert(
+                CompanyFixture.create().unsaved().withAliases("Example Post").build());
+        posting = store(
+                vacancies,
+                journeys.discovered("Senior Software Engineer", COMPANY_ID, COMPANY, NOW)
+                        .fetched());
+    }
+
+    private Company storedCompany() {
+        return companies.findById(COMPANY_ID).orElseThrow();
+    }
+
+    private static RatingReply rejectingFirstWithQuoteNotInText(RatingCall call) {
+        List<Vacancy> batch = call.batch().vacancies();
+        return rated(IntStream.range(0, batch.size())
+                .mapToObj(i -> i == 0
+                        ? new RatingSubmission(batch.get(i).id(), new RatingRejection("level", "Not in the text"))
+                        : new RatingSubmission(
+                                batch.get(i).id(), new RatingVerdict(List.of(1), List.of(), List.of(), "Fits")))
+                .toList());
+    }
+
+    private static RatingReply allRed(RatingCall call) {
+        return rated(call.batch().vacancies().stream()
+                .map(vacancy -> new RatingSubmission(
+                        vacancy.id(), new RatingVerdict(List.of(), List.of(2, 4), List.of(), "Consulting")))
+                .toList());
+    }
+
+    @Nested
+    class Rates {
+
+        @Test
+        void run_passedVacancy_isNewWithScore() {
+            Run run = startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(posting))
+                    .hasStatus(VacancyStatus.NEW)
+                    .evaluation()
+                    .hasScore(PLUS_ONE);
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasStopReason(StopReason.DONE)
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0));
+        }
+
+        @Test
+        void run_ratingCall_carriesGuideLargeModelAndCompany() {
+            startedAndRun();
+
+            RatingCall call = model.ratingCalls().getFirst();
+            assertThat(call.guide()).isEqualTo(new EvaluationGuides().guide(EvaluationStage.RATING));
+            assertThat(call.target().model()).isEqualTo(ModelTableFixture.SONNET);
+            assertThat(call.batch().criteria()).isEqualTo(Journey.CRITERIA);
+            assertThat(call.batch().companies()).extracting(Company::name).containsExactly(COMPANY);
+            assertThat(call.today()).isEqualTo(LocalDate.of(2026, 12, 5));
+        }
+
+        @Test
+        void run_serverRefusesRating_handsRefusalBackAndStoresSecond() {
+            model.thenRates(BuiltInEvaluationServiceRatingTest::rejectingFirstWithQuoteNotInText);
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .singleElement()
+                    .asString()
+                    .startsWith("Vacancy ");
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void run_malformedRating_handsProblemBack() {
+            model.thenRates(call -> malformedRating("no tool call"));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .containsExactly(new ModelCorrection("a text without the tool call", "no tool call"));
+        }
+
+        @Test
+        void run_alwaysMalformed_refusesVacancyWithoutLeaseExpired() {
+            model.thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"));
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStopReason(StopReason.DONE);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            assertThat(vacancies.get(posting).lease()).isNull();
+        }
+
+        @Test
+        void run_keyRejected_releasesBatchAndEndsKeyRejected() {
+            model.thenRatingFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasStopReason(StopReason.KEY_REJECTED);
+            assertThat(vacancies.get(posting).lease()).isNull();
+        }
+    }
+
+    @Nested
+    class Briefs {
+
+        @Test
+        void run_companyWithoutBrief_savesBriefBeforeRating() {
+            startedAndRun();
+
+            assertThat(storedCompany().brief().shortBrief())
+                    .isEqualTo(new Company.Brief("About " + COMPANY + ": not found", LocalDate.of(2026, 12, 5)));
+        }
+
+        @Test
+        void run_briefCall_carriesCompanyAloneWithSearchingLargeModel() {
+            startedAndRun();
+
+            assertThat(model.briefCalls()).singleElement().satisfies(call -> {
+                assertThat(call.company()).isEqualTo(COMPANY);
+                assertThat(call.aliases()).containsExactly("Example Post");
+                assertThat(call.guide()).isEqualTo(new EvaluationGuides().part(GuidePart.BRIEF));
+                assertThat(call.target().model()).isEqualTo(ModelTableFixture.SONNET);
+            });
+        }
+
+        @Test
+        void run_briefCall_carriesNeitherCriteriaNorTextsOfVacancies() {
+            startedAndRun();
+
+            BriefCall call = model.briefCalls().getFirst();
+            assertThat(call.toString())
+                    .doesNotContain(VacancyFixture.TEXT)
+                    .doesNotContain(posting.role())
+                    .doesNotContain("Java, Spring, Kafka")
+                    .doesNotContain("Company red flags in the last 12 months")
+                    .doesNotContain("Junior, Mid");
+        }
+
+        @Test
+        void run_redBand_writesNoBrief() {
+            model.thenRates(BuiltInEvaluationServiceRatingTest::allRed);
+
+            startedAndRun();
+
+            assertThat(model.briefCalls()).isEmpty();
+        }
+
+        @Test
+        void run_freshBrief_writesNoBrief() {
+            companies.update(CompanyFixture.create()
+                    .withId(COMPANY_ID)
+                    .withBrief(new Company.Briefs(new Company.Brief("Known", LocalDate.of(2026, 11, 1)), null))
+                    .build());
+
+            startedAndRun();
+
+            assertThat(model.briefCalls()).isEmpty();
+        }
+
+        @Test
+        void run_briefsTurnedOff_writesNoneAndSkipsNone() {
+            settings.save(ModelSettingsFixture.create().withBriefs(false).build());
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).isEmpty();
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0));
+        }
+
+        @Test
+        void run_providerWithoutWebSearch_ratesAndCountsBriefSkipped() {
+            model.withoutWebSearch();
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).isEmpty();
+            RunAssert.assertThat(run).isOk().hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1));
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void run_modelWritesNoBrief_ratesAndCountsSkipped() {
+            model.thenBriefs(call -> noBrief("You ended your turn (end_turn) without calling the tool save_brief"));
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1));
+            assertThat(run.errors()).singleElement().asString().startsWith("No brief of " + COMPANY);
+        }
+
+        @Test
+        void run_providerRefusesBrief_turnsBriefsOffForRun() {
+            companies.insert(
+                    CompanyFixture.create().unsaved().withName("Example Two AG").build());
+            store(
+                    vacancies,
+                    journeys.discovered("Senior Java Engineer", "c2", "Example Two AG", NOW)
+                            .fetched());
+            model.thenBriefFails(ProviderFailure.REJECTED_REQUEST);
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStopReason(StopReason.DONE)
+                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2));
+            assertThat(run.errors()).singleElement().asString().startsWith("Briefs are off for the rest of the run");
+        }
+    }
+
+    @Nested
+    class RedFlags {
+
+        @Test
+        void run_briefFindsRecentRedFlag_ratesAgainWithIt() {
+            model.thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            RatingCall again = model.ratingCalls().get(1);
+            assertThat(again.corrections()).isEmpty();
+            assertThat(again.batch().companies())
+                    .singleElement()
+                    .extracting(Company::redFlags)
+                    .asInstanceOf(InstanceOfAssertFactories.LIST)
+                    .hasSize(1);
+        }
+
+        @Test
+        void run_briefFindsOldRedFlag_ratesOnce() {
+            model.thenBriefs(call -> flaggedBrief(TWO_YEARS_AGO));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+        }
+
+        @Test
+        void run_companyHadRecentRedFlag_ratesOnce() {
+            companies.update(CompanyFixture.create()
+                    .withId(COMPANY_ID)
+                    .withRedFlags(new Company.RedFlag("Layoffs", "https://example.com/old", TWO_MONTHS_AGO))
+                    .build());
+            model.thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+        }
+    }
+
+    @Nested
+    class Usage {
+
+        @Test
+        void run_briefCall_addsItsUsageToLargeModel() {
+            Run run = startedAndRun();
+
+            assertThat(run.builtIn().orElseThrow().usage())
+                    .extracting(ModelUsage::model, ModelUsage::tokens)
+                    .containsExactly(
+                            tuple(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE),
+                            tuple(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)));
+        }
+    }
+}

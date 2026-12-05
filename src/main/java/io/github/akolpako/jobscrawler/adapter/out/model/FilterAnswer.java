@@ -12,7 +12,6 @@ import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -141,25 +140,14 @@ record FilterAnswer(
     }
 
     private static String required(@Nullable String value, String field) {
-        if (value == null) {
-            throw new MalformedReplyException("The field " + field + " is missing");
-        }
-        return value;
+        return ReplyFields.required(value, field);
     }
 
     private static String nonBlank(@Nullable String value, String field) {
-        String given = required(value, field);
-        if (given.isBlank()) {
-            throw new MalformedReplyException("The field " + field + " is blank");
-        }
-        return given;
+        return ReplyFields.nonBlank(value, field);
     }
 
     private static <E extends Enum<E>> E parse(Class<E> type, String key) {
-        try {
-            return Enum.valueOf(type, key.toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new MalformedReplyException("Unknown " + type.getSimpleName() + " " + key);
-        }
+        return ReplyFields.parse(type, key);
     }
 }

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.out.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 
 /** A model of a provider, called by the server's own run of the evaluation, one step at a time. */
 public interface EvaluationModel {
@@ -11,4 +12,21 @@ public interface EvaluationModel {
      * @throws ProviderException when the provider gave no answer
      */
     FilterReply filter(FilterCall call);
+
+    /**
+     * Asks for the ratings of the vacancies of a rating batch, without a web search.
+     *
+     * @throws ProviderException when the provider gave no answer
+     */
+    RatingReply rate(RatingCall call);
+
+    /**
+     * Asks for the short brief of a company; the model searches the web for it.
+     *
+     * @throws ProviderException when the provider gave no answer
+     */
+    BriefReply brief(BriefCall call);
+
+    /** Whether the provider searches the web for its models; without it no brief is written. */
+    boolean searchesWeb(ProviderKind provider);
 }

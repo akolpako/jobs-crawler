@@ -1,0 +1,94 @@
+package io.github.akolpako.jobscrawler.adapter.out.model;
+
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.util.ArrayList;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
+ * the batch id. Turned into submissions it is checked as the agent's are; what fails is a {@link
+ * MalformedReplyException} for the model to correct.
+ */
+record RatingAnswer(@Nullable List<RatingJson> ratings) {
+
+    List<RatingSubmission> submissions() {
+        List<RatingJson> given = ratings;
+        return given == null
+                ? List.of()
+                : given.stream().map(RatingJson::toSubmission).toList();
+    }
+
+    record RatingJson(
+            @Nullable String vacancyId,
+            @Nullable List<Integer> plus,
+            @Nullable List<Integer> minus,
+            @Nullable List<String> marks,
+            @Nullable String other,
+            @Nullable String summary,
+            @Nullable RejectJson reject,
+            @Nullable List<QuoteJson> minusQuotes) {
+
+        RatingSubmission toSubmission() {
+            String id = ReplyFields.required(vacancyId, "vacancyId");
+            try {
+                RejectJson rejection = reject;
+                if (rejection != null) {
+                    return new RatingSubmission(
+                            id,
+                            new RatingRejection(
+                                    ReplyFields.nonBlank(rejection.criterion(), "reject.criterion"),
+                                    ReplyFields.nonBlank(rejection.quote(), "reject.quote")));
+                }
+                return new RatingSubmission(
+                        id,
+                        new RatingVerdict(
+                                orEmpty(plus),
+                                orEmpty(minus),
+                                givenMarks(),
+                                ReplyFields.nonBlank(summary, "summary"),
+                                quotes()));
+            } catch (InvalidValueException | MalformedReplyException e) {
+                throw new MalformedReplyException("Vacancy " + id + ": " + e.getMessage());
+            }
+        }
+
+        private List<Criteria.Mark> givenMarks() {
+            List<Criteria.Mark> all = new ArrayList<>();
+            orEmpty(marks).stream()
+                    .filter(key -> !Criteria.OTHER.equals(key))
+                    .forEach(key -> all.add(Criteria.Mark.of(ReplyFields.nonBlank(key, "marks"))));
+            String own = other;
+            if (own != null && !own.isBlank()) {
+                all.add(Criteria.Mark.other(own));
+            }
+            return all;
+        }
+
+        private List<MinusQuote> quotes() {
+            return orEmpty(minusQuotes).stream().map(QuoteJson::toDomain).toList();
+        }
+    }
+
+    record RejectJson(@Nullable String criterion, @Nullable String quote) {}
+
+    record QuoteJson(@Nullable Integer n, @Nullable String quote) {
+
+        MinusQuote toDomain() {
+            Integer number = n;
+            if (number == null) {
+                throw new MalformedReplyException("The field minusQuotes.n is missing");
+            }
+            return new MinusQuote(number, ReplyFields.nonBlank(quote, "minusQuotes.quote"));
+        }
+    }
+
+    private static <T> List<T> orEmpty(@Nullable List<T> list) {
+        return list == null ? List.of() : list;
+    }
+}

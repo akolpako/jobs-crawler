@@ -1,0 +1,285 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The step of the rating of one run: a call of the large model per batch, then the briefs its companies need, then,
+ * when a brief found a recent red flag, the batch rated once more with it, and the answer submitted as the agent's
+ * would be. An answer the server does not take goes back to the model with the refusal, at most
+ * {@value BuiltInFilter#CORRECTIONS} times; then the ratings are submitted one by one and the run gives up on the
+ * vacancies still refused.
+ */
+final class BuiltInRating {
+
+    /** How many vacancies a batch is asked for; a batch keeps a company together, so it may hold more. */
+    static final int BATCH = 10;
+
+    private final RunMeter meter;
+    private final BuiltInSteps steps;
+    private final ModelTarget target;
+    private final StageBatches batches;
+    private final BuiltInBriefs briefs;
+
+    /** @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on */
+    BuiltInRating(RunMeter meter, BuiltInSteps steps, ModelTarget target, Set<String> excluded, BuiltInBriefs briefs) {
+        this.meter = meter;
+        this.steps = steps;
+        this.target = target;
+        this.briefs = briefs;
+        this.batches =
+                new StageBatches(EvaluationStage.RATING, meter, steps.waiting().evaluation(), target.model(), excluded);
+    }
+
+    /**
+     * Rates batch after batch.
+     *
+     * @return why the run must end; empty when nothing is left to rate
+     * @throws ProviderException when the provider gave no answer; the batch is put back first
+     */
+    Optional<StopReason> run() {
+        while (true) {
+            Optional<StopReason> stop = batches.beforeBatch();
+            if (stop.isPresent()) {
+                return stop;
+            }
+            Optional<Batch> next = batches.next(BATCH);
+            if (next.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<StopReason> ended = rateOrRelease(next.get());
+            if (ended.isPresent()) {
+                return ended;
+            }
+        }
+    }
+
+    private Optional<StopReason> rateOrRelease(Batch batch) {
+        try {
+            return rate(batch);
+        } catch (ProviderException e) {
+            batches.release(batch);
+            throw e;
+        }
+    }
+
+    /**
+     * Asks the model, writes the briefs after its first complete answer, asks once more when a brief found a red
+     * flag, and submits, correcting the answer while the server refuses it.
+     */
+    private Optional<StopReason> rate(Batch batch) {
+        List<ModelCorrection> corrections = new ArrayList<>();
+        Batch asked = batch;
+        boolean briefed = false;
+        while (true) {
+            Optional<StopReason> stop = meter.beforeCall();
+            if (stop.isPresent()) {
+                batches.release(batch);
+                return stop;
+            }
+            RatingReply reply = ask(asked, corrections);
+            if (reply == null) {
+                return Optional.empty();
+            }
+            if (!briefed && complete(batch, reply)) {
+                briefed = true;
+                Batch flagged = flaggedByBriefs(batch, (RatingReply.Answered) reply);
+                if (flagged != null) {
+                    asked = flagged;
+                    continue;
+                }
+            }
+            if (settled(batch, reply, corrections)) {
+                return Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * Writes the briefs the companies of the batch need.
+     *
+     * @return the batch with its companies read again, to rate once more, when a brief found a recent red flag and
+     *     the run may make another call; {@code null} otherwise
+     */
+    private @Nullable Batch flaggedByBriefs(Batch batch, RatingReply.Answered answered) {
+        Optional<Batch> flagged = briefs.write(batch, answered.ratings());
+        return flagged.isPresent() && meter.beforeCall().isEmpty() ? flagged.get() : null;
+    }
+
+    /**
+     * Submits the answer, or gives up on what is still refused after the last correction.
+     *
+     * @param corrections gets the answer and why it was not taken when the model may correct it
+     * @return whether the batch is done with
+     */
+    private boolean settled(Batch batch, RatingReply reply, List<ModelCorrection> corrections) {
+        String problem = problemOf(batch, reply);
+        if (problem == null) {
+            return true;
+        }
+        if (corrections.size() == BuiltInFilter.CORRECTIONS) {
+            giveUp(batch, reply, problem);
+            return true;
+        }
+        corrections.add(new ModelCorrection(reply.answer(), problem));
+        return false;
+    }
+
+    /**
+     * One call to the model, its usage recorded.
+     *
+     * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy
+     */
+    private @Nullable RatingReply ask(Batch batch, List<ModelCorrection> corrections) {
+        try {
+            RatingReply reply = steps.model()
+                    .rate(new RatingCall(
+                            target,
+                            steps.guides().guide(EvaluationStage.RATING),
+                            steps.language(),
+                            batch,
+                            steps.stores().calendar().today(),
+                            duplicatesOf(batch),
+                            corrections));
+            meter.used(target, reply.usage());
+            return reply;
+        } catch (ProviderException e) {
+            if (e.failure() != ProviderFailure.TOO_LARGE || batch.vacancies().size() != 1) {
+                throw e;
+            }
+            batches.refuse(
+                    batch,
+                    StageBatches.idOf(batch.vacancies().getFirst()),
+                    "The provider refused the request as too large");
+            return null;
+        }
+    }
+
+    /** The earlier vacancies the vacancies of the batch may repeat, those still stored. */
+    private List<Vacancy> duplicatesOf(Batch batch) {
+        return batch.vacancies().stream()
+                .map(Vacancy::duplicateOf)
+                .filter(Objects::nonNull)
+                .map(DuplicateLink::vacancyId)
+                .distinct()
+                .map(id -> steps.stores().vacancies().findById(id))
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    /**
+     * Submits the answer.
+     *
+     * @return what to tell the model when the server did not take it; {@code null} when it took it, or when the batch
+     *     is gone (the criteria changed or the lease ran out)
+     */
+    private @Nullable String problemOf(Batch batch, RatingReply reply) {
+        return switch (reply) {
+            case RatingReply.Malformed malformed -> malformed.problem();
+            case RatingReply.Answered answered -> {
+                List<String> missing = missing(batch, answered);
+                yield missing.isEmpty()
+                        ? submit(batch, answered.ratings())
+                        : "Give one rating or rejection for every vacancy of the batch; missing: " + missing;
+            }
+        };
+    }
+
+    private @Nullable String submit(Batch batch, List<RatingSubmission> ratings) {
+        try {
+            count(batches.evaluation().submitRating(batch.id(), ratings));
+            return null;
+        } catch (InvalidValueException e) {
+            return String.valueOf(e.getMessage());
+        } catch (CriteriaChangedException | UnknownBatchException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Submits each rating of the last answer alone, once, and gives up on every vacancy of the batch left without
+     * one. Nothing is given up on when the batch is gone meanwhile.
+     */
+    private void giveUp(Batch batch, RatingReply reply, String problem) {
+        Set<String> settled = new HashSet<>();
+        if (reply instanceof RatingReply.Answered answered && !submitOneByOne(batch, answered, settled)) {
+            return;
+        }
+        batch.vacancies().stream()
+                .map(StageBatches::idOf)
+                .filter(id -> !settled.contains(id))
+                .forEach(id -> batches.refuse(batch, id, problem));
+    }
+
+    /**
+     * @param settled collects the vacancies that got a rating or were given up on
+     * @return {@code false} when the batch is gone meanwhile
+     */
+    private boolean submitOneByOne(Batch batch, RatingReply.Answered answered, Set<String> settled) {
+        Set<String> inBatch =
+                Set.copyOf(batch.vacancies().stream().map(StageBatches::idOf).toList());
+        for (RatingSubmission rating : answered.ratings()) {
+            if (!inBatch.contains(rating.vacancyId()) || !settled.add(rating.vacancyId())) {
+                continue;
+            }
+            try {
+                count(batches.evaluation().submitRating(batch.id(), List.of(rating)));
+            } catch (InvalidValueException e) {
+                batches.refuse(batch, rating.vacancyId(), String.valueOf(e.getMessage()));
+            } catch (CriteriaChangedException | UnknownBatchException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void count(Submitted submitted) {
+        int rated = (int) submitted.accepted().stream()
+                .filter(vacancy -> vacancy.status() == VacancyStatus.NEW)
+                .count();
+        int rejected = (int) submitted.accepted().stream()
+                .filter(vacancy -> vacancy.status() == VacancyStatus.FILTERED)
+                .count();
+        batches.submitted(submitted.accepted().size());
+        meter.change(run -> run.counted(BuiltInCounters.rating(rated, rejected)));
+    }
+
+    private static boolean complete(Batch batch, RatingReply reply) {
+        return reply instanceof RatingReply.Answered answered
+                && missing(batch, answered).isEmpty();
+    }
+
+    private static List<String> missing(Batch batch, RatingReply.Answered answered) {
+        Set<String> given = Set.copyOf(answered.ratings().stream()
+                .map(RatingSubmission::vacancyId)
+                .distinct()
+                .toList());
+        return batch.vacancies().stream()
+                .map(StageBatches::idOf)
+                .filter(id -> !given.contains(id))
+                .toList();
+    }
+}

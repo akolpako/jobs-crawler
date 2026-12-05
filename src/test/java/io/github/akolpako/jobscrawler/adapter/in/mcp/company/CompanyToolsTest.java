@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.company;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -8,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpSliceTest;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
+import io.github.akolpako.jobscrawler.adapter.out.model.Schemas;
 import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.LogoHint;
@@ -24,10 +26,13 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import tools.jackson.databind.JsonNode;
 
 @McpSliceTest
 class CompanyToolsTest {
@@ -298,5 +303,19 @@ class CompanyToolsTest {
 
         ToolCallAssert.assertThat(mcp.call("company_set_reapply_after", Map.of("companyId", "company-1")))
                 .isJson("{\"id\": \"company-1\"}");
+    }
+
+    @Test
+    void toolsList_saveBrief_hasFieldsOfBuiltInBriefAndCompanyAndKind() {
+        JsonNode tools = mcp.request("tools/list", Map.of()).get("tools");
+        JsonNode input = StreamSupport.stream(tools.spliterator(), false)
+                .filter(tool -> tool.get("name").asString().equals("company_save_brief"))
+                .findFirst()
+                .orElseThrow()
+                .get("inputSchema");
+
+        Set<String> builtIn = Schemas.fieldsOf(Schemas.read("save_brief"));
+        builtIn.addAll(Set.of(".companyId", ".kind"));
+        assertThat(Schemas.fieldsOf(input)).isEqualTo(builtIn);
     }
 }

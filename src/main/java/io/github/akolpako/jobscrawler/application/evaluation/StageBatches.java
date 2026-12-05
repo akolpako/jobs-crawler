@@ -1,0 +1,107 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.RunCounters;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * The batches of one stage of one run: it takes them up to the limit of the run, counts what it took and what was
+ * submitted, and gives up on a vacancy by putting it back in the queue at once and passing it over from then on.
+ */
+final class StageBatches {
+
+    private final EvaluationStage stage;
+    private final RunMeter meter;
+    private final EvaluateUseCase evaluation;
+    private final String model;
+    private final Set<String> excluded;
+    private final AtomicInteger taken = new AtomicInteger();
+
+    /** @param excluded the vacancies runs gave up on with the active criteria; it grows by those given up on here */
+    StageBatches(
+            EvaluationStage stage, RunMeter meter, EvaluateUseCase evaluation, String model, Set<String> excluded) {
+        this.stage = stage;
+        this.meter = meter;
+        this.evaluation = evaluation;
+        this.model = model;
+        this.excluded = excluded;
+    }
+
+    /**
+     * Why the run must not take another batch: a stop, the limit by money or the limit of vacancies of the stage.
+     *
+     * @return empty when it may
+     */
+    Optional<StopReason> beforeBatch() {
+        Optional<StopReason> stop = meter.beforeCall();
+        if (stop.isPresent()) {
+            return stop;
+        }
+        return taken.get() >= meter.limits().vacanciesPerStage()
+                ? Optional.of(StopReason.LIMIT_VACANCIES)
+                : Optional.empty();
+    }
+
+    /** The next batch of at most {@code most} vacancies, within the limit of the stage; empty when nothing waits. */
+    Optional<Batch> next(int most) {
+        int left = meter.limits().vacanciesPerStage() - taken.get();
+        try {
+            Optional<Batch> batch = evaluation.nextBatch(stage, Math.min(most, left), model, excluded);
+            batch.filter(found -> !found.vacancies().isEmpty())
+                    .ifPresent(found -> took(found.vacancies().size()));
+            return batch;
+        } catch (CriteriaNotConfiguredException e) {
+            return Optional.empty();
+        }
+    }
+
+    /** Puts back every vacancy of the batch still without a verdict. */
+    void release(Batch batch) {
+        evaluation.release(batch.id(), List.of());
+    }
+
+    /** Puts the vacancy back in the queue, records it in the run and passes it over from then on. */
+    void refuse(Batch batch, String vacancyId, String reason) {
+        evaluation.release(batch.id(), List.of(vacancyId));
+        excluded.add(vacancyId);
+        RunStage runStage = switch (stage) {
+            case FILTER -> RunStage.FILTER;
+            case RATING -> RunStage.RATING;
+        };
+        meter.change(run -> {
+            run.refused(new RefusedVacancy(vacancyId, runStage, batch.criteria().version(), reason));
+            run.addError(reason.startsWith("Vacancy ") ? reason : "Vacancy " + vacancyId + ": " + reason);
+        });
+    }
+
+    /** Adds the vacancies a submission stored to the counter of the run. */
+    void submitted(int vacancies) {
+        meter.change(run -> run.count(
+                RunCounters.evaluation(run.counters().taken(), run.counters().submitted() + vacancies)));
+    }
+
+    EvaluateUseCase evaluation() {
+        return evaluation;
+    }
+
+    static String idOf(Vacancy vacancy) {
+        return Objects.requireNonNull(vacancy.id(), "stored vacancy has no id");
+    }
+
+    private void took(int vacancies) {
+        taken.addAndGet(vacancies);
+        meter.change(run -> run.count(RunCounters.evaluation(
+                run.counters().taken() + vacancies, run.counters().submitted())));
+    }
+}

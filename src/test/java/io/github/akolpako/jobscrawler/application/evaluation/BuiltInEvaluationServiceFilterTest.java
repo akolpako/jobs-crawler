@@ -53,6 +53,8 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
     private static final TokenUsage TWO_CALLS = FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE);
     private static final TokenUsage THREE_CALLS = TWO_CALLS.plus(FakeEvaluationModel.USAGE);
     private static final BigDecimal HAIKU_CALL = new BigDecimal("0.0002");
+    private static final ModelUsage SONNET_RATING =
+            new ModelUsage(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE, new BigDecimal("0.004"));
     private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
 
     private Vacancy fetched() {
@@ -101,10 +103,10 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .isOk()
                     .hasStopReason(StopReason.DONE)
-                    .hasCounters(RunCounters.evaluation(2, 2))
-                    .hasStepCounters(new BuiltInCounters(1, 1, 1))
+                    .hasCounters(RunCounters.evaluation(3, 3))
+                    .hasStepCounters(new BuiltInCounters(1, 1, 1, 1, 0, 0, 0))
                     .hasRefused();
-            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
             VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.FILTERED);
         }
 
@@ -127,7 +129,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         @Test
         void run_call_recordsUsageWithCost() {
             RunAssert.assertThat(startedAndRun())
-                    .hasUsage(new ModelUsage(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE, HAIKU_CALL));
+                    .hasUsage(
+                            new ModelUsage(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE, HAIKU_CALL),
+                            SONNET_RATING);
         }
 
         @Test
@@ -165,10 +169,12 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .extracting(ModelCorrection::problem)
                     .asString()
                     .startsWith("Vacancy " + first.id() + ":");
-            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
             RunAssert.assertThat(run)
                     .hasRefused()
-                    .hasUsage(new ModelUsage(ModelTableFixture.HAIKU, TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)));
+                    .hasUsage(
+                            new ModelUsage(ModelTableFixture.HAIKU, TWO_CALLS, HAIKU_CALL.add(HAIKU_CALL)),
+                            SONNET_RATING);
         }
 
         @Test
@@ -180,7 +186,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             assertThat(model.calls().get(1).corrections())
                     .containsExactly(
                             new ModelCorrection("a text without the tool call", "The field verdict is missing"));
-            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
         }
 
         @Test
@@ -214,9 +220,11 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(1, 0, 0))
-                    .hasUsage(new ModelUsage(
-                            ModelTableFixture.HAIKU, THREE_CALLS, HAIKU_CALL.multiply(BigDecimal.valueOf(3))));
+                    .hasStepCounters(new BuiltInCounters(1, 0, 0, 1, 0, 0, 0))
+                    .hasUsage(
+                            new ModelUsage(
+                                    ModelTableFixture.HAIKU, THREE_CALLS, HAIKU_CALL.multiply(BigDecimal.valueOf(3))),
+                            SONNET_RATING);
         }
 
         @Test
@@ -347,7 +355,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isOk()
                     .hasMarks(RunMark.LIMIT)
                     .hasStopReason(StopReason.LIMIT_VACANCIES)
-                    .hasCounters(RunCounters.evaluation(2, 2));
+                    .hasCounters(RunCounters.evaluation(4, 4));
         }
 
         @Test
@@ -432,7 +440,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .extracting(call -> call.batch().criteria().version())
                     .containsExactly(1, 2);
             RunAssert.assertThat(run).hasStopReason(StopReason.DONE);
-            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.PASSED);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
         }
 
         @Test
@@ -448,7 +456,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                             .build()));
 
             RunAssert.assertThat(startedAndRun())
-                    .hasUsage(new ModelUsage("claude-haiku-9", FakeEvaluationModel.USAGE, null));
+                    .hasUsage(new ModelUsage("claude-haiku-9", FakeEvaluationModel.USAGE, null), SONNET_RATING);
             assertThat(model.calls().getFirst().target().forcedToolChoice()).isTrue();
         }
     }

@@ -56,7 +56,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.jspecify.annotations.Nullable;
@@ -604,19 +603,6 @@ class EvaluationToolsTest {
         return rule;
     }
 
-    private static Set<String> fieldsOf(JsonNode schema, String prefix) {
-        Set<String> fields = new TreeSet<>();
-        JsonNode items = schema.path("items");
-        if (!items.isMissingNode()) {
-            fields.addAll(fieldsOf(items, prefix + "[]"));
-        }
-        schema.path("properties").properties().forEach(property -> {
-            fields.add(prefix + "." + property.getKey());
-            fields.addAll(fieldsOf(property.getValue(), prefix + "." + property.getKey()));
-        });
-        return fields;
-    }
-
     @Test
     void toolsList_submitFilter_hasFieldsOfBuiltInAnswerAndBatchId() {
         JsonNode tools = mcp.request("tools/list", Map.of()).get("tools");
@@ -626,9 +612,23 @@ class EvaluationToolsTest {
                 .orElseThrow()
                 .get("inputSchema");
 
-        Set<String> builtIn = fieldsOf(Schemas.read("submit_filter"), "");
+        Set<String> builtIn = Schemas.fieldsOf(Schemas.read("submit_filter"));
         builtIn.add(".batchId");
-        assertThat(fieldsOf(input, "")).isEqualTo(builtIn);
+        assertThat(Schemas.fieldsOf(input)).isEqualTo(builtIn);
+    }
+
+    @Test
+    void toolsList_submitRating_hasFieldsOfBuiltInAnswerAndBatchId() {
+        JsonNode tools = mcp.request("tools/list", Map.of()).get("tools");
+        JsonNode input = StreamSupport.stream(tools.spliterator(), false)
+                .filter(tool -> tool.get("name").asString().equals("evaluation_submit_rating"))
+                .findFirst()
+                .orElseThrow()
+                .get("inputSchema");
+
+        Set<String> builtIn = Schemas.fieldsOf(Schemas.read("submit_rating"));
+        builtIn.add(".batchId");
+        assertThat(Schemas.fieldsOf(input)).isEqualTo(builtIn);
     }
 
     @Test

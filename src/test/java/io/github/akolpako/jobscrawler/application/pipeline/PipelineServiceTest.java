@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
+import io.github.akolpako.jobscrawler.application.company.CompanyService;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInSteps;
@@ -13,9 +14,11 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
+import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
@@ -152,8 +155,8 @@ class PipelineServiceTest {
                                     clock)),
                     new FakeEvaluationModel(),
                     new EvaluationGuides(),
-                    criteria,
-                    new FakeSettingsRepository()),
+                    new CompanyService(companies, vacancies, applications, new FakeCompanyLogoStore(), pipelineClock),
+                    new StepStores(criteria, new FakeSettingsRepository(), vacancies, pipelineClock)),
             new FakeEvaluateLock(),
             new BuiltInJournal(runs, clock),
             new QueuedExecutor());

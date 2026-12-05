@@ -2617,6 +2617,12 @@ components:
     BuiltInRunBody:
       type: object
       properties:
+        briefs:
+          type: integer
+          format: int32
+        briefsSkipped:
+          type: integer
+          format: int32
         costUsd:
           type:
           - number
@@ -2642,6 +2648,12 @@ components:
           format: int32
         provider:
           $ref: "#/components/schemas/ProviderKind"
+        rated:
+          type: integer
+          format: int32
+        ratingRejected:
+          type: integer
+          format: int32
         refused:
           type: array
           items:
@@ -2667,6 +2679,8 @@ components:
           items:
             $ref: "#/components/schemas/RunUsageBody"
       required:
+      - briefs
+      - briefsSkipped
       - costUsd
       - filtered
       - large
@@ -2676,6 +2690,8 @@ components:
       - passed
       - places
       - provider
+      - rated
+      - ratingRejected
       - refused
       - small
       - smallFallback

@@ -1,0 +1,30 @@
+package io.github.akolpako.jobscrawler.application.port.out.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import java.util.Objects;
+
+/** What the model answered on a brief: the brief and its findings, or none. */
+public sealed interface BriefReply {
+
+    /** Of every request the call took, searches included. */
+    TokenUsage usage();
+
+    /** @param brief a {@link BriefUpdate.Kind#SHORT} brief */
+    record Written(BriefUpdate brief, TokenUsage usage) implements BriefReply {
+
+        public Written {
+            Objects.requireNonNull(brief, "brief");
+            Objects.requireNonNull(usage, "usage");
+        }
+    }
+
+    /** @param problem English, why there is no brief: the model gave none, or not in the shape asked for */
+    record NotWritten(String problem, TokenUsage usage) implements BriefReply {
+
+        public NotWritten {
+            Objects.requireNonNull(problem, "problem");
+            Objects.requireNonNull(usage, "usage");
+        }
+    }
+}

@@ -2,21 +2,32 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingTask;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
+import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
@@ -32,6 +43,8 @@ import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -238,6 +251,225 @@ class ModelEvaluationTest {
                     Arguments.of(
                             "{\"verdicts\": [], \"places\": [{\"key\": \"bern\", \"paths\": [[{\"kind\": \"town\"}]]}]}",
                             "Unknown PlaceKind town"));
+        }
+    }
+
+    private static final Company COMPANY = CompanyFixture.create()
+            .withAliases("Example")
+            .withRedFlags(new Company.RedFlag("Layoffs", "https://example.com/news", YearMonth.of(2026, 10)))
+            .build();
+    private static final Vacancy EARLIER = VacancyFixture.create().withId("v0").build();
+    private static final Batch RATING_BATCH = new Batch(
+            "b2",
+            EvaluationStage.RATING,
+            Instant.parse("2026-12-05T10:30:00Z"),
+            Journey.CRITERIA,
+            List.of(VACANCY),
+            List.of(COMPANY),
+            new SpellingBatch(List.of(), List.of()));
+    private static final RatingCall RATING_CALL = new RatingCall(
+            new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.SONNET, false),
+            "Rate.",
+            MainLanguage.EN,
+            RATING_BATCH,
+            LocalDate.of(2026, 12, 5),
+            List.of(EARLIER),
+            List.of());
+    private static final BriefCall BRIEF_CALL = new BriefCall(
+            new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.SONNET, true),
+            "Write a brief.",
+            MainLanguage.DE,
+            "Example Post AG",
+            List.of("Example"),
+            "Bern");
+
+    private RatingReply rating(@Nullable String toolInput) {
+        client.answers(toolInput == null ? null : JSON.readTree(toolInput));
+        return evaluation.rate(RATING_CALL);
+    }
+
+    private BriefReply brief(@Nullable String toolInput) {
+        client.answers(toolInput == null ? null : JSON.readTree(toolInput));
+        return evaluation.brief(BRIEF_CALL);
+    }
+
+    @Nested
+    class Rating {
+
+        @Test
+        void rate_sendsGuideThenCachedCriteriaWithWeights() {
+            evaluation.rate(RATING_CALL);
+
+            ProviderRequest request = client.request();
+            assertThat(request.system()).extracting(SystemBlock::cached).containsExactly(false, true);
+            assertThat(request.system().get(1).text())
+                    .contains("{\"n\":5,\"text\":\"Company red flags in the last 12 months\",\"weight\":-2}")
+                    .contains("\"lowest\":-10,\"highest\":9");
+        }
+
+        @Test
+        void rate_sendsVacanciesCompaniesAndEarlierVacancies() {
+            evaluation.rate(RATING_CALL);
+
+            String text = client.request().turns().getFirst().text();
+            assertThat(text).startsWith("Today is 2026-12-05.");
+            JsonNode batch = jsonAfterFirstLine(text);
+            assertThat(batch.path("vacancies").get(0).path("text").asString()).isEqualTo(VacancyFixture.TEXT);
+            assertThat(batch.path("companies").get(0).path("redFlags")).isEqualTo(JSON.readTree("""
+                    [{"fact": "Layoffs", "source": "https://example.com/news", "date": "2026-10", "recent": true}]"""));
+            assertThat(batch.path("earlier")).isEqualTo(JSON.readTree("""
+                    [{"id": "v0", "role": "Senior Software Engineer", "company": "Example AG",
+                      "status": "discovered"}]"""));
+        }
+
+        @Test
+        void rate_asksForSubmitRatingWithoutSearch() {
+            evaluation.rate(RATING_CALL);
+
+            ProviderRequest request = client.request();
+            assertThat(request.model()).isEqualTo(ModelTableFixture.SONNET);
+            assertThat(request.tool().name()).isEqualTo("submit_rating");
+            assertThat(request.tool().schema()).isEqualTo(Schemas.read("submit_rating"));
+            assertThat(request.webSearches()).isNull();
+            assertThat(request.maxTokens()).isEqualTo(8_000);
+        }
+
+        @Test
+        void rate_ratingAndRejection_readAsSubmissions() {
+            RatingReply reply = rating("""
+                    {"ratings": [
+                      {"vacancyId": "v1", "plus": [1, 2], "minus": [3], "marks": ["office"], "other": "Agency post",
+                       "summary": "Payments in Java", "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
+                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
+
+            assertThat(reply)
+                    .isEqualTo(new RatingReply.Answered(
+                            List.of(
+                                    new RatingSubmission(
+                                            "v1",
+                                            new RatingVerdict(
+                                                    List.of(1, 2),
+                                                    List.of(3),
+                                                    List.of(
+                                                            Criteria.Mark.of("office"),
+                                                            Criteria.Mark.other("Agency post")),
+                                                    "Payments in Java",
+                                                    List.of(new MinusQuote(3, "German is a plus.")))),
+                                    new RatingSubmission("v2", new RatingRejection("level", "Junior role"))),
+                            USAGE,
+                            JSON.writeValueAsString(JSON.readTree("""
+                                    {"ratings": [
+                                      {"vacancyId": "v1", "plus": [1, 2], "minus": [3], "marks": ["office"],
+                                       "other": "Agency post", "summary": "Payments in Java",
+                                       "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
+                                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}"""))));
+        }
+
+        @Test
+        void rate_summaryMissing_isMalformedNamingVacancy() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1]}]}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            RatingReply.Malformed.class,
+                            malformed -> assertThat(malformed.problem())
+                                    .isEqualTo("Vacancy v1: The field summary is missing"));
+        }
+
+        @Test
+        void rate_noToolCall_isMalformedWithText() {
+            RatingReply reply = rating(null);
+
+            assertThat(reply)
+                    .isEqualTo(new RatingReply.Malformed(
+                            "You ended your turn (end_turn) without calling the tool submit_rating",
+                            USAGE,
+                            "I think they all pass."));
+        }
+    }
+
+    @Nested
+    class Brief {
+
+        @Test
+        void brief_sendsCompanyAloneAndAllowsThreeSearches() {
+            evaluation.brief(BRIEF_CALL);
+
+            ProviderRequest request = client.request();
+            assertThat(request.system()).extracting(SystemBlock::text).containsExactly("Write a brief.");
+            assertThat(request.turns())
+                    .singleElement()
+                    .satisfies(
+                            turn -> assertThat(jsonAfterFirstLine(turn.text())).isEqualTo(JSON.readTree("""
+                            {"name": "Example Post AG", "aliases": ["Example"], "city": "Bern"}""")));
+            assertThat(request.webSearches()).isEqualTo(3);
+            assertThat(request.tool().name()).isEqualTo("save_brief");
+            assertThat(request.tool().forced()).isFalse();
+            assertThat(request.tool().schema()).isEqualTo(Schemas.read("save_brief"));
+        }
+
+        @Test
+        void brief_requestCarriesNeitherCriteriaNorTexts() {
+            evaluation.brief(BRIEF_CALL);
+
+            assertThat(client.request().toString())
+                    .doesNotContain(VacancyFixture.TEXT)
+                    .doesNotContain("Java, Spring, Kafka")
+                    .doesNotContain("hardRules");
+        }
+
+        @Test
+        void brief_findings_readAsShortBrief() {
+            BriefReply reply = brief("""
+                    {"text": "Example Post AG makes parcels (example.com, 2026-11).",
+                     "findings": {"redFlags": [{"fact": "Layoffs", "source": "https://example.com/news", "date": "2026-10"}],
+                       "rating": {"value": 3.9, "reviews": 120, "source": "kununu"}, "interviewStyle": "practical"}}""");
+
+            assertThat(reply)
+                    .isEqualTo(new BriefReply.Written(
+                            new BriefUpdate(
+                                    BriefUpdate.Kind.SHORT,
+                                    "Example Post AG makes parcels (example.com, 2026-11).",
+                                    List.of(new Company.RedFlag(
+                                            "Layoffs", "https://example.com/news", YearMonth.of(2026, 10))),
+                                    new Company.EmployerRating(3.9, 120, "kununu"),
+                                    Company.InterviewStyle.PRACTICAL),
+                            USAGE));
+        }
+
+        @Test
+        void brief_withoutFindings_keepsStoredOnes() {
+            BriefReply reply = brief("""
+                    {"text": "Nothing found."}""");
+
+            assertThat(reply)
+                    .isEqualTo(new BriefReply.Written(
+                            new BriefUpdate(BriefUpdate.Kind.SHORT, "Nothing found.", null, null, null), USAGE));
+        }
+
+        @Test
+        void brief_monthNotLikeYearMonth_isNotWritten() {
+            BriefReply reply = brief("""
+                    {"text": "Layoffs.", "findings": {"redFlags": [{"fact": "Layoffs", "source": "x", "date": "October"}]}}""");
+
+            assertThat(reply)
+                    .isEqualTo(
+                            new BriefReply.NotWritten("The month of a red flag is not like 2026-03: October", USAGE));
+        }
+
+        @Test
+        void brief_noToolCall_isNotWritten() {
+            BriefReply reply = brief(null);
+
+            assertThat(reply)
+                    .isEqualTo(new BriefReply.NotWritten(
+                            "You ended your turn (end_turn) without calling the tool save_brief", USAGE));
+        }
+
+        @Test
+        void searchesWeb_providerWithSearch_isTrue() {
+            assertThat(evaluation.searchesWeb(ProviderKind.ANTHROPIC)).isTrue();
         }
     }
 

@@ -33,6 +33,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
@@ -456,8 +457,8 @@ class TwoInstancesTest {
                             new WaitingWork(evaluation, spellings),
                             new FakeEvaluationModel(),
                             new EvaluationGuides(),
-                            criteria,
-                            settings),
+                            companyService,
+                            new StepStores(criteria, settings, vacancies, pipelineClock)),
                     new MongoEvaluateLock(locks),
                     new BuiltInJournal(runs, Clock.systemUTC()),
                     executor);

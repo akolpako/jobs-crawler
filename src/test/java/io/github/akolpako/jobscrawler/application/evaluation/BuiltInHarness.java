@@ -3,7 +3,9 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
+import io.github.akolpako.jobscrawler.application.company.CompanyService;
 import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
@@ -72,6 +74,8 @@ abstract class BuiltInHarness {
     final QueuedExecutor executor = new QueuedExecutor();
     final FakeEvaluationModel model = new FakeEvaluationModel();
     final FakeSettingsRepository mainSettings = new FakeSettingsRepository();
+    final FakeCompanyRepository companies = new FakeCompanyRepository();
+    final PipelineClock calendar = new PipelineClock(mainSettings, clock);
     final BuiltInJournal journal = new BuiltInJournal(runs, clock);
     Vacancy first;
     final BuiltInEvaluationService service = service(executor, vacancies);
@@ -91,10 +95,7 @@ abstract class BuiltInHarness {
     private EvaluationService evaluationOf(FakeVacancyRepository vacanciesOf) {
         return new EvaluationService(
                 new EvaluationStores(vacanciesOf, criteria, runs),
-                new CompanyFacts(
-                        new FakeCompanyRepository(),
-                        new FakeApplicationRepository(),
-                        new PipelineClock(new FakeSettingsRepository(), clock)),
+                new CompanyFacts(companies, new FakeApplicationRepository(), calendar),
                 spellingsOf(vacanciesOf),
                 clock);
     }
@@ -112,8 +113,13 @@ abstract class BuiltInHarness {
                         new WaitingWork(evaluationOf(vacanciesOf), spellingsOf(vacanciesOf)),
                         model,
                         new EvaluationGuides(),
-                        criteria,
-                        mainSettings),
+                        new CompanyService(
+                                companies,
+                                vacanciesOf,
+                                new FakeApplicationRepository(),
+                                new FakeCompanyLogoStore(),
+                                calendar),
+                        new StepStores(criteria, mainSettings, vacanciesOf, calendar)),
                 lock,
                 journal,
                 runsOn);

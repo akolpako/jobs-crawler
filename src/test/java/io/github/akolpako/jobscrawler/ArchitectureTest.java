@@ -42,7 +42,8 @@ class ArchitectureTest {
                             .matches(
                                     ".*\\.application\\.collect\\.(CollectProgress|CardIntake|SourceThrottle|PoliteCaller)(\\$.*)?")
                     || javaClass.getName().endsWith(".adapter.out.source.HtmlText$Writer")
-                    || javaClass.getName().endsWith(".adapter.out.model.anthropic.AnthropicConversation"));
+                    || javaClass.getName().endsWith(".adapter.out.model.anthropic.AnthropicConversation")
+                    || javaClass.getName().endsWith(".application.evaluation.BuiltInBriefs"));
 
     @ArchTest
     static final ArchRule core_does_not_depend_on_frameworks = noClasses()

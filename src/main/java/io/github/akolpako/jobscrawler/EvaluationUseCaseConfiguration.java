@@ -9,11 +9,14 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
+import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
@@ -76,13 +79,22 @@ class EvaluationUseCaseConfiguration {
     }
 
     @Bean
+    StepStores stepStores(
+            CriteriaRepository criteria,
+            SettingsRepository settings,
+            VacancyRepository vacancies,
+            PipelineCalendar calendar) {
+        return new StepStores(criteria, settings, vacancies, calendar);
+    }
+
+    @Bean
     BuiltInSteps builtInSteps(
             WaitingWork waiting,
             EvaluationModel model,
             EvaluationGuideQuery guides,
-            CriteriaRepository criteria,
-            SettingsRepository settings) {
-        return new BuiltInSteps(waiting, model, guides, criteria, settings);
+            ManageCompaniesUseCase companies,
+            StepStores stores) {
+        return new BuiltInSteps(waiting, model, guides, companies, stores);
     }
 
     /** Runs go on Spring Boot's application task executor, as collections do. */

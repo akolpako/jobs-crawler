@@ -1,0 +1,177 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompanyException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.evaluation.Band;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * The short briefs of the companies of a rating batch, one call with a web search each, saved as the agent saves
+ * them. A company needs one when it has no fresh short brief and the rating put one of its vacancies above the red
+ * band. The call carries only what is known of the company. Without a web search a needed brief is skipped and
+ * counted; when the provider refuses the request of a brief, briefs are off for the rest of the run.
+ */
+final class BuiltInBriefs {
+
+    private final RunMeter meter;
+    private final BuiltInSteps steps;
+    private final @Nullable ModelTarget target;
+    private final boolean wanted;
+    private boolean refused;
+
+    /**
+     * @param target the large model; {@code null} when the provider or the model cannot search the web, so that every
+     *     needed brief is skipped
+     * @param wanted whether the user wants briefs; without, none is written and none counted as skipped
+     */
+    BuiltInBriefs(RunMeter meter, BuiltInSteps steps, @Nullable ModelTarget target, boolean wanted) {
+        this.meter = meter;
+        this.steps = steps;
+        this.target = target;
+        this.wanted = wanted;
+    }
+
+    /**
+     * Writes the briefs the companies of the batch need after its ratings.
+     *
+     * @return the batch with the companies as saved, when a brief found a recent red flag a company did not have;
+     *     empty otherwise
+     * @throws ProviderException when the provider gave no answer for another reason than a refused request
+     */
+    Optional<Batch> write(Batch batch, List<RatingSubmission> ratings) {
+        LocalDate today = steps.stores().calendar().today();
+        List<Company> needing = needing(batch, ratings, today);
+        if (!wanted || needing.isEmpty()) {
+            return Optional.empty();
+        }
+        Map<String, Company> saved = new HashMap<>();
+        int skipped = 0;
+        for (Company company : needing) {
+            if (meter.beforeCall().isPresent()) {
+                break;
+            }
+            Optional<Company> written = brief(company, cityOf(batch, company));
+            written.ifPresent(found -> saved.put(idOf(found), found));
+            skipped += written.isPresent() ? 0 : 1;
+        }
+        int done = saved.size();
+        int notDone = skipped;
+        meter.change(run -> run.counted(BuiltInCounters.briefs(done, notDone)));
+        boolean flagged = needing.stream()
+                .filter(company -> !company.hasRecentRedFlag(today))
+                .map(company -> saved.get(idOf(company)))
+                .filter(Objects::nonNull)
+                .anyMatch(company -> company.hasRecentRedFlag(today));
+        return flagged ? Optional.of(withCompanies(batch, saved)) : Optional.empty();
+    }
+
+    private Optional<Company> brief(Company company, @Nullable String city) {
+        ModelTarget model = target;
+        if (model == null || refused) {
+            return Optional.empty();
+        }
+        BriefReply reply;
+        try {
+            reply = steps.model()
+                    .brief(new BriefCall(
+                            model,
+                            steps.guides().part(GuidePart.BRIEF),
+                            steps.language(),
+                            company.name(),
+                            company.aliases(),
+                            city));
+        } catch (ProviderException e) {
+            if (e.failure() != ProviderFailure.REJECTED_REQUEST) {
+                throw e;
+            }
+            refused = true;
+            meter.change(run -> run.addError("Briefs are off for the rest of the run: " + e.getMessage()));
+            return Optional.empty();
+        }
+        meter.used(model, reply.usage());
+        return switch (reply) {
+            case BriefReply.Written written -> save(company, written);
+            case BriefReply.NotWritten notWritten -> {
+                meter.change(run -> run.addError("No brief of " + company.name() + ": " + notWritten.problem()));
+                yield Optional.empty();
+            }
+        };
+    }
+
+    private Optional<Company> save(Company company, BriefReply.Written written) {
+        try {
+            return Optional.of(steps.companies().saveBrief(idOf(company), written.brief()));
+        } catch (InvalidValueException | UnknownCompanyException e) {
+            meter.change(run -> run.addError("No brief of " + company.name() + ": " + e.getMessage()));
+            return Optional.empty();
+        }
+    }
+
+    /** The companies without a fresh short brief one of whose vacancies the rating put above the red band. */
+    private static List<Company> needing(Batch batch, List<RatingSubmission> ratings, LocalDate today) {
+        Criteria criteria = batch.criteria().criteria();
+        Map<String, RatingVerdict> verdicts = new HashMap<>();
+        ratings.stream()
+                .filter(rating -> rating.verdict() != null)
+                .forEach(rating -> verdicts.put(rating.vacancyId(), Objects.requireNonNull(rating.verdict())));
+        return batch.companies().stream()
+                .filter(company -> company.id() != null)
+                .filter(company -> stale(company.brief().shortBrief(), today))
+                .filter(company -> batch.vacancies().stream()
+                        .filter(vacancy -> idOf(company).equals(vacancy.companyId()))
+                        .map(vacancy -> verdicts.get(StageBatches.idOf(vacancy)))
+                        .filter(Objects::nonNull)
+                        .anyMatch(verdict ->
+                                criteria.score(verdict.plus(), verdict.minus()).band() != Band.RED))
+                .toList();
+    }
+
+    private static boolean stale(Company.@Nullable Brief brief, LocalDate today) {
+        return brief == null || brief.stale(today);
+    }
+
+    private static @Nullable String cityOf(Batch batch, Company company) {
+        return batch.vacancies().stream()
+                .filter(vacancy -> idOf(company).equals(vacancy.companyId()))
+                .map(Vacancy::city)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static Batch withCompanies(Batch batch, Map<String, Company> saved) {
+        return new Batch(
+                batch.id(),
+                batch.stage(),
+                batch.leasedUntil(),
+                batch.criteria(),
+                batch.vacancies(),
+                batch.companies().stream()
+                        .map(company -> saved.getOrDefault(idOf(company), company))
+                        .toList(),
+                batch.places());
+    }
+
+    private static String idOf(Company company) {
+        return Objects.requireNonNull(company.id(), "stored company has no id");
+    }
+}

@@ -1,0 +1,47 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ratings"],
+  "properties": {
+    "ratings": {
+      "type": "array",
+      "description": "One rating or rejection per vacancy of the batch",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vacancyId"],
+        "properties": {
+          "vacancyId": {"type": "string", "description": "A vacancy of the batch"},
+          "plus": {"type": "array", "description": "Numbers of the pluses the text shows", "items": {"type": "integer"}},
+          "minus": {"type": "array", "description": "Numbers of the minuses the text shows", "items": {"type": "integer"}},
+          "marks": {"type": "array", "description": "Keys of hard rules whose unclear fits the vacancy", "items": {"type": "string"}},
+          "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"},
+          "summary": {"type": "string", "description": "One line: what the job is and why it fits or not; required for a rating, left out with reject"},
+          "reject": {
+            "type": "object",
+            "description": "Only when the vacancy plainly fails a hard rule: then it is filtered out instead of rated",
+            "additionalProperties": false,
+            "required": ["criterion", "quote"],
+            "properties": {
+              "criterion": {"type": "string", "description": "The key of the hard rule that fails"},
+              "quote": {"type": "string", "description": "The sentence that shows it, copied character for character from the text, the role, the city or the company"}
+            }
+          },
+          "minusQuotes": {
+            "type": "array",
+            "description": "One quote per minus in minus that the text shows; left out for a minus the text shows by what it leaves out",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["n", "quote"],
+              "properties": {
+                "n": {"type": "integer", "description": "The number of a minus given in minus"},
+                "quote": {"type": "string", "description": "One short sentence of the text that shows the minus, copied character for character"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

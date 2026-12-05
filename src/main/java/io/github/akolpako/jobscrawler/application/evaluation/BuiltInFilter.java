@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
-import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
@@ -17,9 +16,6 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarge
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
-import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
-import io.github.akolpako.jobscrawler.domain.run.RunCounters;
-import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -27,10 +23,8 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,15 +45,15 @@ final class BuiltInFilter {
     private final RunMeter meter;
     private final BuiltInSteps steps;
     private final ModelTarget target;
-    private final Set<String> excluded;
-    private final AtomicInteger taken = new AtomicInteger();
+    private final StageBatches batches;
 
     /** @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on */
     BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, Set<String> excluded) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
-        this.excluded = excluded;
+        this.batches =
+                new StageBatches(EvaluationStage.FILTER, meter, steps.waiting().evaluation(), target.model(), excluded);
     }
 
     /**
@@ -69,16 +63,12 @@ final class BuiltInFilter {
      * @throws ProviderException when the provider gave no answer; the batch is put back first
      */
     Optional<StopReason> run() {
-        int limit = meter.limits().vacanciesPerStage();
         while (true) {
-            Optional<StopReason> stop = meter.beforeCall();
+            Optional<StopReason> stop = batches.beforeBatch();
             if (stop.isPresent()) {
                 return stop;
             }
-            if (taken.get() >= limit) {
-                return Optional.of(StopReason.LIMIT_VACANCIES);
-            }
-            Optional<Batch> next = nextBatch(Math.min(BATCH, limit - taken.get()));
+            Optional<Batch> next = batches.next(BATCH);
             if (next.isEmpty()) {
                 return Optional.empty();
             }
@@ -89,28 +79,13 @@ final class BuiltInFilter {
         }
     }
 
-    private Optional<Batch> nextBatch(int size) {
-        try {
-            Optional<Batch> batch = evaluate().nextBatch(EvaluationStage.FILTER, size, target.model(), excluded);
-            batch.filter(found -> !found.vacancies().isEmpty()).ifPresent(found -> {
-                taken.addAndGet(found.vacancies().size());
-                meter.change(run -> run.count(RunCounters.evaluation(
-                        run.counters().taken() + found.vacancies().size(),
-                        run.counters().submitted())));
-            });
-            return batch;
-        } catch (CriteriaNotConfiguredException e) {
-            return Optional.empty();
-        }
-    }
-
     /** Asks the model and submits its answer, correcting it while the server refuses it. */
     private Optional<StopReason> filter(Batch batch) {
         List<ModelCorrection> corrections = new ArrayList<>();
         while (true) {
             Optional<StopReason> stop = meter.beforeCall();
             if (stop.isPresent()) {
-                evaluate().release(batch.id(), List.of());
+                batches.release(batch);
                 return stop;
             }
             FilterReply reply = ask(batch, corrections);
@@ -147,10 +122,13 @@ final class BuiltInFilter {
             return reply;
         } catch (ProviderException e) {
             if (e.failure() == ProviderFailure.TOO_LARGE && batch.vacancies().size() == 1) {
-                refuse(batch, idOf(batch.vacancies().getFirst()), "The provider refused the request as too large");
+                batches.refuse(
+                        batch,
+                        StageBatches.idOf(batch.vacancies().getFirst()),
+                        "The provider refused the request as too large");
                 return null;
             }
-            evaluate().release(batch.id(), List.of());
+            batches.release(batch);
             throw e;
         }
     }
@@ -196,7 +174,7 @@ final class BuiltInFilter {
         batch.vacancies().stream()
                 .map(BuiltInFilter::idOf)
                 .filter(id -> !settled.contains(id))
-                .forEach(id -> refuse(batch, id, problem));
+                .forEach(id -> batches.refuse(batch, id, problem));
     }
 
     /**
@@ -216,7 +194,7 @@ final class BuiltInFilter {
             try {
                 count(evaluate().submitFilter(batch.id(), List.of(verdict), List.of()));
             } catch (InvalidValueException e) {
-                refuse(batch, verdict.vacancyId(), String.valueOf(e.getMessage()));
+                batches.refuse(batch, verdict.vacancyId(), String.valueOf(e.getMessage()));
             } catch (CriteriaChangedException | UnknownBatchException e) {
                 return false;
             }
@@ -225,16 +203,6 @@ final class BuiltInFilter {
             submit(batch, List.of(), answered.places());
         }
         return true;
-    }
-
-    private void refuse(Batch batch, String vacancyId, String reason) {
-        evaluate().release(batch.id(), List.of(vacancyId));
-        excluded.add(vacancyId);
-        meter.change(run -> {
-            run.refused(new RefusedVacancy(
-                    vacancyId, RunStage.FILTER, batch.criteria().version(), reason));
-            run.addError(reason.startsWith("Vacancy ") ? reason : "Vacancy " + vacancyId + ": " + reason);
-        });
     }
 
     private void count(Submitted submitted) {
@@ -247,12 +215,8 @@ final class BuiltInFilter {
         int places = (int) submitted.places().stream()
                 .filter(SpellingOutcome.Marked.class::isInstance)
                 .count();
-        meter.change(run -> {
-            run.count(RunCounters.evaluation(
-                    run.counters().taken(),
-                    run.counters().submitted() + submitted.accepted().size()));
-            run.counted(new BuiltInCounters(passed, filtered, places));
-        });
+        batches.submitted(submitted.accepted().size());
+        meter.change(run -> run.counted(new BuiltInCounters(passed, filtered, places)));
     }
 
     private static List<String> missing(Batch batch, List<FilterSubmission> verdicts) {
@@ -265,10 +229,10 @@ final class BuiltInFilter {
     }
 
     private EvaluateUseCase evaluate() {
-        return steps.waiting().evaluation();
+        return batches.evaluation();
     }
 
     private static String idOf(Vacancy vacancy) {
-        return Objects.requireNonNull(vacancy.id(), "stored vacancy has no id");
+        return StageBatches.idOf(vacancy);
     }
 }

@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": {
+    "text": {"type": "string", "description": "The brief in markdown; every fact with its source and date, 'not found' where nothing was found"},
+    "findings": {
+      "type": "object",
+      "description": "Red flags, rating and interview style the brief found",
+      "additionalProperties": false,
+      "properties": {
+        "redFlags": {
+          "type": "array",
+          "description": "Layoffs, losses or restructuring found",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["fact", "source", "date"],
+            "properties": {
+              "fact": {"type": "string", "description": "What happened"},
+              "source": {"type": "string", "description": "Where it was found, usually a URL"},
+              "date": {"type": "string", "description": "The month it happened, for example 2026-03"}
+            }
+          }
+        },
+        "rating": {
+          "type": "object",
+          "description": "The employer rating a web search showed",
+          "additionalProperties": false,
+          "required": ["value", "source"],
+          "properties": {
+            "value": {"type": "number", "description": "The rating, for example 3.9"},
+            "reviews": {"type": "integer", "description": "Number of reviews; leave out when not shown"},
+            "source": {"type": "string", "description": "The rating site, for example kununu"}
+          }
+        },
+        "interviewStyle": {"type": "string", "enum": ["unknown", "practical", "leetcode"], "description": "unknown, practical (tasks, design, experience) or leetcode (algorithm rounds)"}
+      }
+    }
+  }
+}

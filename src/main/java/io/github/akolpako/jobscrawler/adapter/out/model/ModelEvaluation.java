@@ -1,10 +1,15 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -25,18 +30,111 @@ import tools.jackson.databind.json.JsonMapper;
 class ModelEvaluation implements EvaluationModel {
 
     static final String SUBMIT_FILTER = "submit_filter";
+    static final String SUBMIT_RATING = "submit_rating";
+    static final String SAVE_BRIEF = "save_brief";
 
     /** The most tokens of a filter answer; ten verdicts with quotes and ten places come to about a thousand. */
     static final int FILTER_MAX_TOKENS = 4_000;
 
+    /** The most tokens of a rating answer; a batch keeps a company together, so it may hold more than ten. */
+    static final int RATING_MAX_TOKENS = 8_000;
+
+    /** The most tokens of a brief besides what the searches bring in. */
+    static final int BRIEF_MAX_TOKENS = 4_000;
+
+    /** The most web searches of one brief. */
+    static final int BRIEF_SEARCHES = 3;
+
     private final ProviderClients clients;
     private final JsonMapper json;
     private final JsonNode filterSchema;
+    private final JsonNode ratingSchema;
+    private final JsonNode briefSchema;
 
     ModelEvaluation(ProviderClients clients, JsonMapper json) {
         this.clients = clients;
         this.json = json;
         this.filterSchema = schema(json, SUBMIT_FILTER);
+        this.ratingSchema = schema(json, SUBMIT_RATING);
+        this.briefSchema = schema(json, SAVE_BRIEF);
+    }
+
+    @Override
+    public boolean searchesWeb(ProviderKind provider) {
+        return clients.client(provider).capabilities().webSearch();
+    }
+
+    @Override
+    public RatingReply rate(RatingCall call) {
+        ModelTarget target = call.target();
+        ProviderReply reply = clients.client(target.provider())
+                .send(
+                        target.key(),
+                        new ProviderRequest(
+                                target.model(),
+                                List.of(
+                                        new SystemBlock(call.guide(), false),
+                                        new SystemBlock(RatingPrompt.criteria(call, json), true)),
+                                turns(RatingPrompt.batch(call, json), call.corrections()),
+                                new ReplyTool(
+                                        SUBMIT_RATING,
+                                        "Submit the rating or the rejection of every vacancy of the batch",
+                                        ratingSchema,
+                                        target.forcedToolChoice()),
+                                null,
+                                RATING_MAX_TOKENS));
+        JsonNode input = reply.toolInput();
+        if (input == null) {
+            return new RatingReply.Malformed(notCalled(reply, SUBMIT_RATING), reply.usage(), reply.text());
+        }
+        String answer = json.writeValueAsString(input);
+        try {
+            return new RatingReply.Answered(
+                    json.treeToValue(input, RatingAnswer.class).submissions(), reply.usage(), answer);
+        } catch (MalformedReplyException e) {
+            return new RatingReply.Malformed(String.valueOf(e.getMessage()), reply.usage(), answer);
+        } catch (JacksonException e) {
+            return new RatingReply.Malformed(notInSchema(SUBMIT_RATING, e), reply.usage(), answer);
+        }
+    }
+
+    /**
+     * The model searches and ends with a call of the tool; it is asked, not made, to call it, since a model made to
+     * call a tool cannot search first.
+     */
+    @Override
+    public BriefReply brief(BriefCall call) {
+        ModelTarget target = call.target();
+        ProviderReply reply = clients.client(target.provider())
+                .send(
+                        target.key(),
+                        new ProviderRequest(
+                                target.model(),
+                                List.of(new SystemBlock(call.guide(), true)),
+                                List.of(new ProviderTurn(ProviderTurn.Role.USER, BriefPrompt.company(call, json))),
+                                new ReplyTool(SAVE_BRIEF, "Save the brief of the company", briefSchema, false),
+                                BRIEF_SEARCHES,
+                                BRIEF_MAX_TOKENS));
+        JsonNode input = reply.toolInput();
+        if (input == null) {
+            return new BriefReply.NotWritten(notCalled(reply, SAVE_BRIEF), reply.usage());
+        }
+        try {
+            return new BriefReply.Written(
+                    json.treeToValue(input, BriefAnswer.class).toUpdate(), reply.usage());
+        } catch (MalformedReplyException e) {
+            return new BriefReply.NotWritten(String.valueOf(e.getMessage()), reply.usage());
+        } catch (JacksonException e) {
+            return new BriefReply.NotWritten(notInSchema(SAVE_BRIEF, e), reply.usage());
+        }
+    }
+
+    private static String notCalled(ProviderReply reply, String tool) {
+        return "You ended your turn (" + reply.stopReason() + ") without calling the tool " + tool;
+    }
+
+    private static String notInSchema(String tool, JacksonException e) {
+        return "The answer does not follow the schema of " + tool + ": " + e.getOriginalMessage();
     }
 
     @Override
@@ -64,10 +162,7 @@ class ModelEvaluation implements EvaluationModel {
     private FilterReply read(ProviderReply reply) {
         JsonNode input = reply.toolInput();
         if (input == null) {
-            return new FilterReply.Malformed(
-                    "You ended your turn (" + reply.stopReason() + ") without calling the tool " + SUBMIT_FILTER,
-                    reply.usage(),
-                    reply.text());
+            return new FilterReply.Malformed(notCalled(reply, SUBMIT_FILTER), reply.usage(), reply.text());
         }
         String answer = json.writeValueAsString(input);
         try {
@@ -76,10 +171,7 @@ class ModelEvaluation implements EvaluationModel {
         } catch (MalformedReplyException e) {
             return new FilterReply.Malformed(String.valueOf(e.getMessage()), reply.usage(), answer);
         } catch (JacksonException e) {
-            return new FilterReply.Malformed(
-                    "The answer does not follow the schema of " + SUBMIT_FILTER + ": " + e.getOriginalMessage(),
-                    reply.usage(),
-                    answer);
+            return new FilterReply.Malformed(notInSchema(SUBMIT_FILTER, e), reply.usage(), answer);
         }
     }
 

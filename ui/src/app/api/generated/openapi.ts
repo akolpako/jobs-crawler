@@ -1075,6 +1075,10 @@ export interface components {
             readonly to: number;
         };
         readonly BuiltInRunBody: {
+            /** Format: int32 */
+            readonly briefs: number;
+            /** Format: int32 */
+            readonly briefsSkipped: number;
             readonly costUsd: number | null;
             /** Format: int32 */
             readonly filtered: number;
@@ -1087,6 +1091,10 @@ export interface components {
             /** Format: int32 */
             readonly places: number;
             readonly provider: components["schemas"]["ProviderKind"];
+            /** Format: int32 */
+            readonly rated: number;
+            /** Format: int32 */
+            readonly ratingRejected: number;
             readonly refused: readonly components["schemas"]["RunRefusedBody"][];
             readonly small: string | null;
             readonly smallFallback: boolean;

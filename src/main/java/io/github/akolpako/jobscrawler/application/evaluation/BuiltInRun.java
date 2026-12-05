@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -93,9 +95,8 @@ final class BuiltInRun implements Runnable {
     }
 
     private void evaluate() {
-        Set<String> offered = models.keyModels().refreshModels(provider, key).stream()
-                .map(OfferedModel::id)
-                .collect(Collectors.toUnmodifiableSet());
+        List<OfferedModel> offeredModels = models.keyModels().refreshModels(provider, key);
+        Set<String> offered = offeredModels.stream().map(OfferedModel::id).collect(Collectors.toUnmodifiableSet());
         ChosenModels chosen = switch (choice) {
             case ModelChoice.Auto auto -> byTier(auto, offered, models.tables());
             case ModelChoice.Manual manual -> byHand(manual, offered);
@@ -106,17 +107,41 @@ final class BuiltInRun implements Runnable {
         journal.change(runId, found -> found.chooseModels(chosen));
         ModelTable table = models.tables().table(provider).orElse(null);
         RunMeter meter = new RunMeter(runId, journal, limits, table);
-        StopReason reason = filter(meter, table, chosen.small()).orElse(StopReason.DONE);
-        journal.end(runId, reason, null);
+        StopReason filtered = new BuiltInFilter(meter, steps, target(table, chosen.small()), excluded(RunStage.FILTER))
+                .run()
+                .orElse(null);
+        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen.large(), offeredModels)), null);
     }
 
-    private Optional<StopReason> filter(RunMeter meter, @Nullable ModelTable table, String model) {
-        Set<String> excluded = steps.criteria()
+    /**
+     * The limit of vacancies is one per step: a filter that reached it leaves the rating to go on, and the run ends
+     * on the limit when the rating ends for no other reason.
+     */
+    private static StopReason afterFilter(@Nullable StopReason filtered, Supplier<Optional<StopReason>> rating) {
+        if (filtered != null && filtered != StopReason.LIMIT_VACANCIES) {
+            return filtered;
+        }
+        return rating.get().orElse(filtered == null ? StopReason.DONE : filtered);
+    }
+
+    private Optional<StopReason> rate(
+            RunMeter meter, @Nullable ModelTable table, String model, List<OfferedModel> offered) {
+        ModelTarget large = target(table, model);
+        boolean searches = steps.model().searchesWeb(provider)
+                && offered.stream()
+                        .filter(found -> found.id().equals(model))
+                        .noneMatch(found -> Boolean.FALSE.equals(found.webSearch()));
+        boolean wanted = models.settings().find().map(ModelSettings::briefs).orElse(ModelSettings.DEFAULT.briefs());
+        BuiltInBriefs briefs = new BuiltInBriefs(meter, steps, searches ? large : null, wanted);
+        return new BuiltInRating(meter, steps, large, excluded(RunStage.RATING), briefs).run();
+    }
+
+    /** The vacancies runs of the stage gave up on lately with the active criteria. */
+    private Set<String> excluded(RunStage stage) {
+        return steps.criteria()
                 .findActive()
-                .map(active ->
-                        journal.refusedSince(journal.now().minus(REFUSED_FOR), RunStage.FILTER, active.version()))
+                .map(active -> journal.refusedSince(journal.now().minus(REFUSED_FOR), stage, active.version()))
                 .orElseGet(HashSet::new);
-        return new BuiltInFilter(meter, steps, target(table, model), excluded).run();
     }
 
     /** A model the table does not know is one the user chose by hand; it is made to call the tool of its answer. */

@@ -1,16 +1,24 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
+import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
@@ -37,7 +45,8 @@ import java.util.Objects;
  *
  * <p>As the model of the built-in evaluation it judges a filter batch by fixed sentences: a line of the text naming
  * fluent German, a fixed term, a junior position or an office in Germany fails the hard rule of the example preset it
- * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure.
+ * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. It rates every
+ * vacancy with the first plus of the criteria and writes a brief without findings.
  */
 public final class E2eModelClient implements ModelCatalog, EvaluationModel {
 
@@ -85,6 +94,33 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel {
                 .map(task -> new SpellingAnswer(task.spelling().key(), new PlaceAnswer.Unsure()))
                 .toList();
         return new FilterReply.Answered(verdicts, places, USAGE, "e2e answer of " + verdicts.size() + " verdicts");
+    }
+
+    @Override
+    public RatingReply rate(RatingCall call) {
+        List<Integer> plus = call.batch().criteria().criteria().plus().stream()
+                .limit(1)
+                .map(Criteria.Rule::n)
+                .toList();
+        List<RatingSubmission> ratings = call.batch().vacancies().stream()
+                .map(vacancy -> new RatingSubmission(
+                        Objects.requireNonNull(vacancy.id(), "stored vacancy has no id"),
+                        new RatingVerdict(plus, List.of(), List.of(), "Rated by the e2e model")))
+                .toList();
+        return new RatingReply.Answered(ratings, USAGE, "e2e answer of " + ratings.size() + " ratings");
+    }
+
+    @Override
+    public BriefReply brief(BriefCall call) {
+        return new BriefReply.Written(
+                new BriefUpdate(
+                        BriefUpdate.Kind.SHORT, "About " + call.company() + ": not found (e2e)", null, null, null),
+                USAGE);
+    }
+
+    @Override
+    public boolean searchesWeb(ProviderKind provider) {
+        return true;
     }
 
     private static FilterSubmission verdict(Vacancy vacancy) {

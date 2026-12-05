@@ -1,17 +1,27 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
+import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.time.YearMonth;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -31,6 +41,110 @@ public final class FakeEvaluationModel implements EvaluationModel {
     private final Deque<Function<FilterCall, FilterReply>> script = new ArrayDeque<>();
     private final List<FilterCall> calls = new ArrayList<>();
     private Function<FilterCall, FilterReply> otherwise = FakeEvaluationModel::passingAll;
+    private final Deque<Function<RatingCall, RatingReply>> ratingScript = new ArrayDeque<>();
+    private final List<RatingCall> ratingCalls = new ArrayList<>();
+    private final Deque<Function<BriefCall, BriefReply>> briefScript = new ArrayDeque<>();
+    private final List<BriefCall> briefCalls = new ArrayList<>();
+    private Function<BriefCall, BriefReply> otherBriefs = FakeEvaluationModel::plainBrief;
+    private boolean searchesWeb = true;
+
+    /** Answers the next rating call so; once the script is used up every vacancy is rated with plus 1. */
+    public FakeEvaluationModel thenRates(Function<RatingCall, RatingReply> reply) {
+        ratingScript.add(reply);
+        return this;
+    }
+
+    /** Fails the next rating call as the provider would. */
+    public FakeEvaluationModel thenRatingFails(ProviderFailure failure) {
+        return thenRates(call -> {
+            throw new ProviderException(failure, "Anthropic answered with " + failure);
+        });
+    }
+
+    /** Answers the next brief call so; once the script is used up by {@link #plainBrief}. */
+    public FakeEvaluationModel thenBriefs(Function<BriefCall, BriefReply> reply) {
+        briefScript.add(reply);
+        return this;
+    }
+
+    /** Fails the next brief call as the provider would. */
+    public FakeEvaluationModel thenBriefFails(ProviderFailure failure) {
+        return thenBriefs(call -> {
+            throw new ProviderException(failure, "Anthropic answered with " + failure);
+        });
+    }
+
+    /** A provider without a web search. */
+    public FakeEvaluationModel withoutWebSearch() {
+        this.searchesWeb = false;
+        return this;
+    }
+
+    public List<RatingCall> ratingCalls() {
+        return List.copyOf(ratingCalls);
+    }
+
+    public List<BriefCall> briefCalls() {
+        return List.copyOf(briefCalls);
+    }
+
+    @Override
+    public RatingReply rate(RatingCall call) {
+        ratingCalls.add(call);
+        Function<RatingCall, RatingReply> next = ratingScript.poll();
+        return next == null ? ratingAll(call) : next.apply(call);
+    }
+
+    @Override
+    public BriefReply brief(BriefCall call) {
+        briefCalls.add(call);
+        Function<BriefCall, BriefReply> next = briefScript.poll();
+        return (next == null ? otherBriefs : next).apply(call);
+    }
+
+    @Override
+    public boolean searchesWeb(ProviderKind provider) {
+        return searchesWeb;
+    }
+
+    /** Every vacancy of the batch gets plus 1 and a summary. */
+    public static RatingReply ratingAll(RatingCall call) {
+        return rated(call.batch().vacancies().stream()
+                .map(vacancy -> new RatingSubmission(
+                        idOf(vacancy), new RatingVerdict(List.of(1), List.of(), List.of(), "Fits")))
+                .toList());
+    }
+
+    public static RatingReply rated(List<RatingSubmission> ratings) {
+        return new RatingReply.Answered(ratings, USAGE, "ratings " + ratings.size());
+    }
+
+    public static RatingReply malformedRating(String problem) {
+        return new RatingReply.Malformed(problem, USAGE, "a text without the tool call");
+    }
+
+    /** A brief without findings. */
+    public static BriefReply plainBrief(BriefCall call) {
+        return new BriefReply.Written(
+                new BriefUpdate(BriefUpdate.Kind.SHORT, "About " + call.company() + ": not found", null, null, null),
+                USAGE);
+    }
+
+    /** A brief that found one red flag of {@code month}. */
+    public static BriefReply flaggedBrief(YearMonth month) {
+        return new BriefReply.Written(
+                new BriefUpdate(
+                        BriefUpdate.Kind.SHORT,
+                        "Layoffs in " + month,
+                        List.of(new Company.RedFlag("Layoffs", "https://example.com/news", month)),
+                        null,
+                        null),
+                USAGE);
+    }
+
+    public static BriefReply noBrief(String problem) {
+        return new BriefReply.NotWritten(problem, USAGE);
+    }
 
     /** Answers the next call so. */
     public FakeEvaluationModel then(Function<FilterCall, FilterReply> reply) {

@@ -6,7 +6,6 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.domain.duplicate.PairRule;
-import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.proposal.ProposalStatus;
@@ -36,8 +35,6 @@ class KeysOfSourcesTest {
                 Arguments.of("pipeline.AttentionBody", "kind", subtypeKeys(Pipeline.Attention.class)),
                 Arguments.of("config.SourceBody", "nextRunReason", subtypeKeys(NextRun.class)),
                 Arguments.of("place.TownsBody", "state", subtypeKeys(TownFile.State.class)),
-                Arguments.of("vacancy.LeaseBody", "step", keys(FilterResult.Step.values())),
-                Arguments.of("vacancy.FilterBody", "step", keys(FilterResult.Step.values())),
                 Arguments.of("tracker.EventRequest", "status", eventStatusKeys()),
                 Arguments.of("tracker.ApplicationResponse", "nextStatuses", eventStatusKeys()),
                 Arguments.of(

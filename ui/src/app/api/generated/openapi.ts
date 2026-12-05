@@ -1278,11 +1278,12 @@ export interface components {
         };
         readonly FilterBody: {
             readonly rules: readonly components["schemas"]["RuleBody"][];
-            /** @enum {string} */
-            readonly step: "filter" | "rating";
+            readonly step: components["schemas"]["FilterResultStep"];
             readonly unconfirmed: readonly components["schemas"]["RuleBody"][];
             readonly verdict: components["schemas"]["FilterResultVerdict"];
         };
+        /** @enum {string} */
+        readonly FilterResultStep: "filter" | "rating";
         /** @enum {string} */
         readonly FilterResultVerdict: "pass" | "reject";
         readonly FoundBody: {
@@ -1356,8 +1357,7 @@ export interface components {
             readonly batchId: string;
             /** Format: date-time */
             readonly expiresAt: string;
-            /** @enum {string} */
-            readonly step: "filter" | "rating";
+            readonly step: components["schemas"]["FilterResultStep"];
         };
         readonly LogoRecheckResponse: {
             readonly companies: readonly string[];

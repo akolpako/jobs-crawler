@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.vacancy.Lease;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
@@ -11,16 +13,17 @@ import org.jspecify.annotations.Nullable;
  * @param expiresAt the batch holds the vacancy until this moment
  */
 record LeaseBody(
-        String batchId,
-        @KeysOf(values = {"filter", "rating"}) String step,
-        Instant expiresAt) {
+        String batchId, @KeysOf(FilterResult.Step.class) String step, Instant expiresAt) {
 
     static @Nullable LeaseBody from(@Nullable Lease lease) {
         return lease == null
                 ? null
                 : new LeaseBody(
                         lease.batchId(),
-                        lease.queue() == VacancyStatus.PASSED ? "rating" : "filter",
+                        ApiKeys.of(
+                                lease.queue() == VacancyStatus.PASSED
+                                        ? FilterResult.Step.RATING
+                                        : FilterResult.Step.FILTER),
                         lease.expiresAt());
     }
 }

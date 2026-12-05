@@ -124,10 +124,20 @@ class OpenApiDocumentTest {
     }
 
     @Test
-    void leaseStep_explicitKeys() {
-        List<String> keys = json().read("$.components.schemas.LeaseBody.properties.step.enum");
+    void cvCheckMethod_explicitKeys() {
+        List<String> keys = json().read("$.components.schemas.CvCheckBody.properties.method.enum");
 
-        assertThat(keys).containsExactly("filter", "rating");
+        assertThat(keys).containsExactly("resume_matcher", "keywords");
+    }
+
+    @Test
+    void leaseAndFilterStep_shareStepSchema() {
+        DocumentContext json = json();
+
+        assertThat(List.<String>of(
+                        json.read("$.components.schemas.LeaseBody.properties.step['$ref']"),
+                        json.read("$.components.schemas.FilterBody.properties.step['$ref']")))
+                .containsOnly("#/components/schemas/FilterResultStep");
     }
 
     @Test

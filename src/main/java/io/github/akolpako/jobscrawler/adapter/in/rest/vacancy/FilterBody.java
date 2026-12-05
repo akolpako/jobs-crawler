@@ -16,7 +16,7 @@ record FilterBody(
         @KeysOf(FilterResult.Verdict.class) String verdict,
         List<RuleBody> rules,
         List<RuleBody> unconfirmed,
-        @KeysOf(values = {"filter", "rating"}) String step) {
+        @KeysOf(FilterResult.Step.class) String step) {
 
     static @Nullable FilterBody from(@Nullable FilterResult filter) {
         return filter == null

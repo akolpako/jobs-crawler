@@ -3259,10 +3259,7 @@ components:
           items:
             $ref: "#/components/schemas/RuleBody"
         step:
-          type: string
-          enum:
-          - filter
-          - rating
+          $ref: "#/components/schemas/FilterResultStep"
         unconfirmed:
           type: array
           items:
@@ -3274,6 +3271,11 @@ components:
       - step
       - unconfirmed
       - verdict
+    FilterResultStep:
+      type: string
+      enum:
+      - filter
+      - rating
     FilterResultVerdict:
       type: string
       enum:
@@ -3499,10 +3501,7 @@ components:
           type: string
           format: date-time
         step:
-          type: string
-          enum:
-          - filter
-          - rating
+          $ref: "#/components/schemas/FilterResultStep"
       required:
       - batchId
       - expiresAt

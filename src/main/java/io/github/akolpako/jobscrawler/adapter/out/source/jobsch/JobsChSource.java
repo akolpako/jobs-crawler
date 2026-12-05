@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Element;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -55,6 +57,7 @@ import org.springframework.web.util.UriBuilder;
  */
 @Component
 public class JobsChSource implements VacancySource {
+    private static final Logger log = LoggerFactory.getLogger(JobsChSource.class);
 
     static final String ID = "jobsch";
 
@@ -153,13 +156,26 @@ public class JobsChSource implements VacancySource {
         }
         String externalUrl = detail.externalUrl();
         if (text.length() < SHORT_TEXT && externalUrl != null && !externalUrl.isBlank()) {
-            String employerText = employerPage.text(externalUrl, request);
+            String employerText = employerText(externalUrl, request);
             text = employerText.length() > text.length() ? employerText : text;
         }
         if (text.isEmpty()) {
             throw new SourceException(request + ": response has no text");
         }
         return new PostingText(text, Attrs.NONE, logo(detail.template()));
+    }
+
+    /**
+     * The employer's page, or an empty text when it fails: the employer's host is not the source, so its
+     * failure neither blocks the source nor loses the short text the source gave.
+     */
+    private String employerText(String externalUrl, String request) {
+        try {
+            return employerPage.text(externalUrl, request);
+        } catch (SourceException e) {
+            log.warn("{}; keeping the short text of jobs.ch", e.getMessage());
+            return "";
+        }
     }
 
     /**

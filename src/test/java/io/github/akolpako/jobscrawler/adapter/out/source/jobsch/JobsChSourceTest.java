@@ -338,14 +338,33 @@ class JobsChSourceTest extends VacancySourceContract {
             assertThat(text).isEqualTo("Please apply through our online form.");
         }
 
-        @Test
-        void fetchText_employerPageRefuses_throwsSourceExceptionNotBlock() {
+        @ParameterizedTest
+        @MethodSource("employerFailures")
+        void fetchText_employerPageFails_keepsTheShortText(ResponseCreator employerAnswer) {
             givenJobResponse(invitationTo(EMPLOYER_URL));
-            server.expect(requestTo(EMPLOYER_URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+            server.expect(requestTo(EMPLOYER_URL)).andRespond(employerAnswer);
+
+            String text = source.fetchText(JOB_ID).text();
+
+            assertThat(text).isEqualTo("Please apply through our online form.");
+        }
+
+        static Stream<ResponseCreator> employerFailures() {
+            return Stream.of(
+                    withStatus(HttpStatus.TOO_MANY_REQUESTS),
+                    withStatus(HttpStatus.SERVICE_UNAVAILABLE),
+                    withSuccess("{}", MediaType.APPLICATION_JSON));
+        }
+
+        @Test
+        void fetchText_emptyTextAndEmployerPageFails_throwsNoText() {
+            givenJobResponse(withSuccess("""
+                    {"template": "", "is_active": true, "external_url": "%s"}""".formatted(EMPLOYER_URL), MediaType.APPLICATION_JSON));
+            server.expect(requestTo(EMPLOYER_URL)).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
 
             assertThatThrownBy(() -> source.fetchText(JOB_ID))
                     .isExactlyInstanceOf(SourceException.class)
-                    .hasMessageContaining("employer page");
+                    .hasMessageContaining("response has no text");
         }
 
         @Test

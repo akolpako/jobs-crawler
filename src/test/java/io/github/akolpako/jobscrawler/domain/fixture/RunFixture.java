@@ -1,13 +1,23 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -31,6 +41,12 @@ public final class RunFixture {
     private @Nullable Instant retryAfter;
     private @Nullable RunRefusal refusal;
     private @Nullable String model;
+    private ModelChoice choice = new ModelChoice.Auto(ModelTier.BALANCED);
+    private ModelLimits limits = ModelLimits.DEFAULT;
+    private @Nullable ChosenModels chosen;
+    private final List<ModelUsage> usage = new ArrayList<>();
+    private boolean stopRequested;
+    private @Nullable StopReason stopReason;
 
     private RunFixture(
             RunStage stage, @Nullable String source, @Nullable String launchId, @Nullable RunTrigger trigger) {
@@ -48,6 +64,59 @@ public final class RunFixture {
     /** A run of an evaluation stage: no source, no launch, no trigger. */
     public static RunFixture evaluation(RunStage stage) {
         return new RunFixture(stage, null, null, null);
+    }
+
+    /**
+     * A run of the built-in evaluation of Anthropic, started by hand with the tier balanced and the default limits;
+     * it has chosen no models.
+     */
+    public static RunFixture builtIn() {
+        return new RunFixture(RunStage.EVALUATE, null, null, null);
+    }
+
+    public RunFixture withChoice(ModelChoice choice) {
+        this.choice = choice;
+        return this;
+    }
+
+    public RunFixture withLimits(int vacanciesPerStage, String costUsd) {
+        this.limits = new ModelLimits(vacanciesPerStage, new BigDecimal(costUsd));
+        return this;
+    }
+
+    /** Chose Haiku 5.5 and Sonnet 5.5, the first models of the tier balanced. */
+    public RunFixture withModelsChosen() {
+        return withModelsChosen(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", false, false));
+    }
+
+    public RunFixture withModelsChosen(ChosenModels chosen) {
+        this.chosen = chosen;
+        return this;
+    }
+
+    /**
+     * Used {@code model} with a thousand input and a hundred output tokens, at {@code costUsd}.
+     *
+     * @param costUsd {@code null} for a model without a known price
+     */
+    public RunFixture withUsage(String model, @Nullable String costUsd) {
+        this.usage.add(new ModelUsage(
+                model, new TokenUsage(1000, 100, 0, 0, 0), costUsd == null ? null : new BigDecimal(costUsd)));
+        return this;
+    }
+
+    public RunFixture stopRequested() {
+        this.stopRequested = true;
+        return this;
+    }
+
+    /** A run of the built-in evaluation ended for {@code reason} at {@code at}, with {@code error} when it failed. */
+    public RunFixture endedAt(Instant at, StopReason reason, @Nullable String error) {
+        this.finishedAt = at;
+        this.finishedAMinuteLater = false;
+        this.stopReason = reason;
+        this.error = error;
+        return this;
     }
 
     public RunFixture withSource(String source) {
@@ -148,6 +217,9 @@ public final class RunFixture {
         String launch = launchId;
         RunTrigger startedBy = trigger;
         String collected = source;
+        if (stage == RunStage.EVALUATE) {
+            return buildBuiltIn();
+        }
         Run run = launch != null && startedBy != null && collected != null
                 ? Run.startCollect(collected, dryRun, launch, startedBy, startedAt)
                 : Run.start(stage, source, dryRun, startedAt);
@@ -173,6 +245,28 @@ public final class RunFixture {
             run.fail(failure, finished);
         } else if (finished != null) {
             run.succeed(finished);
+        }
+        return run;
+    }
+
+    private Run buildBuiltIn() {
+        Run run = Run.startBuiltIn(ProviderKind.ANTHROPIC, choice, limits, startedAt);
+        RunCounters counted = counters;
+        if (counted != null) {
+            run.count(counted);
+        }
+        ChosenModels models = chosen;
+        if (models != null) {
+            run.chooseModels(models);
+        }
+        usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
+        if (stopRequested) {
+            run.requestStop();
+        }
+        Instant finished = finishedAMinuteLater ? startedAt.plus(Duration.ofMinutes(1)) : finishedAt;
+        StopReason reason = stopReason;
+        if (finished != null) {
+            run.end(reason == null ? StopReason.DONE : reason, error, finished);
         }
         return run;
     }

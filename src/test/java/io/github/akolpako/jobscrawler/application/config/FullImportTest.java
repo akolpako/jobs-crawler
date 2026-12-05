@@ -10,13 +10,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveLoader;
@@ -24,6 +27,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchive
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -44,13 +48,17 @@ class FullImportTest {
     private final MigrateSchemaUseCase migrate = mock(MigrateSchemaUseCase.class);
     private final FakeSchemaStore schema = new FakeSchemaStore(8);
     private final FakeCollectLock collectLock = new FakeCollectLock();
+    private final FakeEvaluateLock evaluateLock = new FakeEvaluateLock();
     private final FakeRunRepository runs = new FakeRunRepository();
     private final FullImport fullImport = new FullImport(
             loader,
             schema,
             migrate,
-            collectLock,
-            new CollectJournal(runs, new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)));
+            new ImportLocks(
+                    collectLock,
+                    new CollectJournal(runs, new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
+                    evaluateLock,
+                    new BuiltInJournal(runs, Clock.fixed(NOW, ZoneOffset.UTC))));
 
     @Test
     void apply_archive_replacesThenMigratesThenIndexes() {
@@ -78,6 +86,37 @@ class FullImportTest {
         fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
 
         RunAssert.assertThat(runs.get(running.id())).hasFailedWith("The server stopped while the run was in progress");
+    }
+
+    @Test
+    void apply_archiveWithRunningBuiltInRun_endsItInterrupted() {
+        Run running = runs.insert(RunFixture.builtIn().build());
+
+        fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
+
+        RunAssert.assertThat(runs.get(running.id()))
+                .hasFailedWith("The server stopped while the run was going")
+                .hasStopReason(StopReason.INTERRUPTED);
+    }
+
+    @Test
+    void apply_builtInEvaluationRunning_isRefusedWithoutStagingAndKeepsCollectLockFree() {
+        Run running = runs.insert(RunFixture.builtIn().build());
+        evaluateLock.tryAcquire();
+
+        assertThatThrownBy(() -> fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE))
+                .isInstanceOfSatisfying(
+                        EvaluationRunningException.class,
+                        e -> assertThat(e.runIds()).containsExactly(running.id()));
+        verify(loader, never()).stage(any(), any());
+        assertThat(collectLock.held()).isFalse();
+    }
+
+    @Test
+    void apply_archive_releasesEvaluateLock() {
+        fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
+
+        assertThat(evaluateLock.held()).isFalse();
     }
 
     @Test

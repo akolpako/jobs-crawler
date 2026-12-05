@@ -6,13 +6,22 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
+import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
@@ -22,8 +31,13 @@ import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
+import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
+import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
@@ -32,6 +46,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Budg
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ClosedInPreparation;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.CollectingSource;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.DuplicatesWaiting;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.EvaluationFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.PlacesWaiting;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ProposalsWaiting;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.RunFailed;
@@ -48,20 +63,26 @@ import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RuleProposalFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -103,6 +124,31 @@ class PipelineServiceTest {
                     new FakeTownRepository().downloads(places, clock),
                     clock),
             clock);
+    private final FakeModelKeyRepository modelKeys = new FakeModelKeyRepository();
+    private final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();
+    private final FakeModelTables modelTables =
+            new FakeModelTables(ModelTableFixture.create().build());
+    private final BuiltInEvaluationService builtIn = new BuiltInEvaluationService(
+            new ModelAccess(
+                    modelSettings,
+                    modelKeys,
+                    modelTables,
+                    new ModelKeyService(
+                            modelKeys,
+                            new ModelSettingsService(
+                                    modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                            new FakeModelCatalog(),
+                            new UnknownModelsLine(modelTables),
+                            clock)),
+            new WaitingWork(
+                    evaluation,
+                    new SpellingQueue(
+                            new PlaceStores(places, vacancies, sources),
+                            new FakeTownRepository().downloads(places, clock),
+                            clock)),
+            new FakeEvaluateLock(),
+            new BuiltInJournal(runs, clock),
+            new QueuedExecutor());
     private final PipelineService service = new PipelineService(
             vacancies,
             new StageSummaries(
@@ -112,7 +158,7 @@ class PipelineServiceTest {
                             collectLock,
                             new SourceAdapters(List.of(jobsch)),
                             pipelineClock),
-                    new EvaluateSummary(runs, evaluation),
+                    new EvaluateSummary(runs, evaluation, builtIn),
                     new ReviewSummary(vacancies),
                     new ApplySummary(new ApplicationTally(applications, pipelineClock), clock)),
             new Reminders(new WaitingPlaces(places), proposals));
@@ -192,7 +238,15 @@ class PipelineServiceTest {
                             null,
                             3,
                             Map.of("language", 2, "level", 1),
-                            Map.of("green", 6, "yellow", 2, "red", 1, "watch", 1)));
+                            Map.of("green", 6, "yellow", 2, "red", 1, "watch", 1),
+                            new BuiltInStatus(
+                                    BuiltInStatus.State.IDLE,
+                                    null,
+                                    null,
+                                    0,
+                                    null,
+                                    0,
+                                    BuiltInStatus.Blocker.KEY_MISSING)));
             assertThat(pipeline.review())
                     .isEqualTo(new Pipeline.ReviewStage(Map.of("green", 1, "yellow", 0, "red", 1), 1, 1, 1, 0));
             assertThat(pipeline.prepare()).isEqualTo(new Pipeline.Prepare(1, 1, 1, 1));
@@ -598,6 +652,58 @@ class PipelineServiceTest {
                             waiting.id(), waiting.role(), new FilterVerdict(Verdict.PASS, List.of(), List.of()))));
 
             assertThat(service.pipeline().evaluate().lastSubmittedAt()).isEqualTo(NOW.plus(Duration.ofMinutes(3)));
+        }
+
+        @Test
+        void pipeline_builtInRunGoes_isRunningWithItsRunAndNoQueueNotice() {
+            store(vacancies, journeys.discovered(WEEK_AGO).fetched());
+            modelKeys.save(ModelKeyFixture.create().build());
+            String runId = builtIn.start();
+
+            Pipeline pipeline = service.pipeline();
+
+            assertThat(pipeline.evaluate().running()).isTrue();
+            assertThat(pipeline.evaluate().builtIn())
+                    .isEqualTo(new BuiltInStatus(
+                            BuiltInStatus.State.RUNNING, runId, NOW, 0, new BigDecimal("0.00"), 0, null));
+            assertThat(pipeline.attention()).isEmpty();
+        }
+
+        @Test
+        void pipeline_builtInKeyAndWork_canStart() {
+            store(vacancies, journeys.discovered(WEEK_AGO).fetched());
+            modelKeys.save(ModelKeyFixture.create().build());
+
+            assertThat(service.pipeline().evaluate().builtIn().canStart()).isTrue();
+        }
+
+        @Test
+        void pipeline_builtInRunFailed_isProblemWithItsReason() {
+            Run failed = runs.insert(RunFixture.builtIn()
+                    .startedAt(WEEK_AGO)
+                    .endedAt(WEEK_AGO.plusSeconds(5), StopReason.MODEL_UNAVAILABLE, "No model")
+                    .build());
+
+            Pipeline pipeline = service.pipeline();
+
+            assertThat(pipeline.evaluate().problem()).isTrue();
+            assertThat(pipeline.attention())
+                    .contains(new EvaluationFailed(
+                            failed.id(), StopReason.MODEL_UNAVAILABLE, "No model", WEEK_AGO.plusSeconds(5)));
+        }
+
+        @Test
+        void pipeline_builtInRunFailedThenAnotherEnded_hasNoFailure() {
+            runs.insert(RunFixture.builtIn()
+                    .startedAt(MONTH_AGO)
+                    .endedAt(MONTH_AGO.plusSeconds(5), StopReason.KEY_REJECTED, "401")
+                    .build());
+            runs.insert(RunFixture.builtIn()
+                    .startedAt(WEEK_AGO)
+                    .endedAt(WEEK_AGO.plusSeconds(5), StopReason.DONE, null)
+                    .build());
+
+            assertThat(service.pipeline().evaluate().problem()).isFalse();
         }
     }
 

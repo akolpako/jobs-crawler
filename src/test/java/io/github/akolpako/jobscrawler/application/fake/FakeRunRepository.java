@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -124,6 +125,15 @@ public final class FakeRunRepository implements RunRepository {
     }
 
     @Override
+    public synchronized List<Run> findStartedSince(RunStage stage, Instant since) {
+        return runs.values().stream()
+                .filter(run -> run.stage() == stage && !run.startedAt().isBefore(since))
+                .sorted(Comparator.comparing(Run::startedAt).reversed())
+                .map(FakeRunRepository::copy)
+                .toList();
+    }
+
+    @Override
     public synchronized ResultPage<Run> findRecent(RunStage stage, Paging paging) {
         List<Run> ofStage =
                 runs.values().stream().filter(run -> run.stage() == stage).toList();
@@ -230,6 +240,7 @@ public final class FakeRunRepository implements RunRepository {
                 run.retryAfter(),
                 run.refusal(),
                 run.model(),
+                run.builtIn().orElse(null),
                 version));
     }
 }

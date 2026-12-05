@@ -26,5 +26,7 @@ public enum RunMark {
      * likely changed its answer. The run ends ok, but does not count as a complete search, so the period of the
      * next one still reaches back to the last search that found cards.
      */
-    EMPTY
+    EMPTY,
+    /** The user stopped the run of the built-in evaluation; what it evaluated stays, the run ends ok. */
+    STOPPED
 }

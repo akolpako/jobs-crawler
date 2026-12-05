@@ -9,6 +9,7 @@ import org.jspecify.annotations.Nullable;
  * @param lastSubmittedAt     the agent's last submission; {@code null} when there was none
  * @param filteredByCriterion filtered out by a hard filter, by its key, most first
  * @param ratedByGroup        rated vacancies, new or decided since, by band and {@code watch} for the watch list
+ * @param builtIn             the built-in evaluation: whether a run goes or could start
  */
 record EvaluateStageBody(
         String key,
@@ -23,4 +24,5 @@ record EvaluateStageBody(
         int filtered,
         Map<String, Integer> filteredByCriterion,
         int rated,
-        Map<String, Integer> ratedByGroup) {}
+        Map<String, Integer> ratedByGroup,
+        BuiltInStageBody builtIn) {}

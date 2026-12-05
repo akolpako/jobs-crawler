@@ -1,8 +1,14 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +43,7 @@ public final class Run {
     private @Nullable Instant retryAfter;
     private @Nullable RunRefusal refusal;
     private @Nullable String model;
+    private @Nullable BuiltInEvaluation builtIn;
     private final @Nullable Long version;
 
     private Run(
@@ -55,6 +62,7 @@ public final class Run {
             @Nullable Instant retryAfter,
             @Nullable RunRefusal refusal,
             @Nullable String model,
+            @Nullable BuiltInEvaluation builtIn,
             @Nullable Long version) {
         this.id = id;
         this.stage = Objects.requireNonNull(stage, "stage");
@@ -71,7 +79,35 @@ public final class Run {
         this.marks = new LinkedHashSet<>(marks);
         this.errors = new ArrayList<>(errors);
         this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+        this.builtIn = builtIn;
         this.version = version;
+        requireBuiltInOfItsStage();
+    }
+
+    // The component exists exactly for the stage evaluate, and it has ended exactly when the run has.
+    private void requireBuiltInOfItsStage() {
+        BuiltInEvaluation evaluation = builtIn;
+        if ((stage == RunStage.EVALUATE) != (evaluation != null)) {
+            throw new IllegalArgumentException("Run " + id + " of stage " + stage
+                    + (evaluation == null ? " lacks" : " has") + " the part of the built-in evaluation");
+        }
+        if (evaluation == null) {
+            return;
+        }
+        boolean ended = switch (evaluation.progress()) {
+            case Progress.Running running -> false;
+            case Progress.Ended end -> {
+                if (end.reason().status() != state.status()) {
+                    throw new IllegalArgumentException(
+                            "Run " + id + " is " + state.status() + " but ended " + end.reason());
+                }
+                yield true;
+            }
+        };
+        if (ended != state instanceof RunState.Finished) {
+            throw new IllegalArgumentException(
+                    "Run " + id + " is " + state.status() + (ended ? " with" : " without") + " the reason of its end");
+        }
     }
 
     /**
@@ -92,6 +128,7 @@ public final class Run {
                 Set.of(),
                 List.of(),
                 now,
+                null,
                 null,
                 null,
                 null,
@@ -121,6 +158,32 @@ public final class Run {
                 null,
                 null,
                 null,
+                null,
+                null);
+    }
+
+    /**
+     * Starts a run of the built-in evaluation, started by the user. It has no id until it is saved, and no models
+     * until it {@link #chooseModels chooses} them.
+     */
+    public static Run startBuiltIn(ProviderKind provider, ModelChoice choice, ModelLimits limits, Instant now) {
+        return new Run(
+                null,
+                RunStage.EVALUATE,
+                null,
+                false,
+                null,
+                RunTrigger.MANUAL,
+                RunState.RUNNING,
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                now,
+                null,
+                null,
+                null,
+                null,
+                BuiltInEvaluation.started(provider, choice, limits),
                 null);
     }
 
@@ -142,6 +205,7 @@ public final class Run {
                 stored.retryAfter(),
                 stored.refusal(),
                 stored.model(),
+                stored.builtIn(),
                 stored.version());
     }
 
@@ -213,18 +277,82 @@ public final class Run {
         errors.add(Texts.requireNonBlank(error, "error"));
     }
 
+    /**
+     * Ends the run.
+     *
+     * @throws IllegalStateException for a run of the built-in evaluation, which ends through {@link #end}
+     */
     public void succeed(Instant now) {
+        requireNotBuiltIn();
         finish(RunStatus.OK, now);
     }
 
+    /**
+     * Ends the run.
+     *
+     * @throws IllegalStateException for a run of the built-in evaluation, which ends through {@link #end}
+     */
     public void fail(String error, Instant now) {
+        requireNotBuiltIn();
         addError(error);
         finish(RunStatus.FAILED, now);
+    }
+
+    /** Records the models a run of the built-in evaluation chose; they stay until its end. */
+    public void chooseModels(ChosenModels models) {
+        requireRunning();
+        builtIn = requireBuiltIn().withModels(models);
+    }
+
+    /** Adds what one call to the provider used to the usage of its model. */
+    public void used(String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
+        requireRunning();
+        builtIn = requireBuiltIn().used(model, tokens, costUsd);
+    }
+
+    /**
+     * Asks a run of the built-in evaluation to stop: it ends after the call to the provider in progress.
+     *
+     * @throws IllegalTransitionException when the run is over already
+     */
+    public void requestStop() {
+        requireRunning();
+        builtIn = requireBuiltIn().stopping();
+    }
+
+    /**
+     * Ends a run of the built-in evaluation: ok or failed and marked as the reason says.
+     *
+     * @param error English, for the journal; {@code null} when there is nothing to add
+     */
+    public void end(StopReason reason, @Nullable String error, Instant now) {
+        requireRunning();
+        BuiltInEvaluation evaluation = requireBuiltIn();
+        if (error != null) {
+            addError(error);
+        }
+        reason.mark().ifPresent(marks::add);
+        state = new RunState.Finished(reason.status(), now);
+        builtIn = evaluation.ended(reason);
     }
 
     private void finish(RunStatus to, Instant now) {
         requireRunning();
         state = new RunState.Finished(to, now);
+    }
+
+    private BuiltInEvaluation requireBuiltIn() {
+        BuiltInEvaluation evaluation = builtIn;
+        if (evaluation == null) {
+            throw new IllegalStateException("Run " + id + " of stage " + stage + " is not of the built-in evaluation");
+        }
+        return evaluation;
+    }
+
+    private void requireNotBuiltIn() {
+        if (builtIn != null) {
+            throw new IllegalStateException("Run " + id + " of the built-in evaluation ends with a reason");
+        }
     }
 
     private void requireRunning() {
@@ -322,6 +450,11 @@ public final class Run {
      */
     public @Nullable String model() {
         return model;
+    }
+
+    /** What only a run of the built-in evaluation has; empty for every other stage. */
+    public Optional<BuiltInEvaluation> builtIn() {
+        return Optional.ofNullable(builtIn);
     }
 
     /** The optimistic lock version of the stored run; {@code null} until the run is saved. */

@@ -10,9 +10,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
@@ -74,9 +76,12 @@ class ArchiveImportServiceTest {
                     loader,
                     new FakeSchemaStore(8),
                     mock(MigrateSchemaUseCase.class),
-                    new FakeCollectLock(),
-                    new CollectJournal(
-                            new FakeRunRepository(), new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC))),
+                    new ImportLocks(
+                            new FakeCollectLock(),
+                            new CollectJournal(
+                                    new FakeRunRepository(), new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
+                            new FakeEvaluateLock(),
+                            new BuiltInJournal(new FakeRunRepository(), Clock.fixed(NOW, ZoneOffset.UTC)))),
             criteria);
 
     @Test

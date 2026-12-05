@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -179,6 +180,15 @@ class MongoRunRepository implements RunRepository {
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .limit(1);
         return Optional.ofNullable(mongo.findOne(latest, RunDocument.class)).map(RunDocument::toDomain);
+    }
+
+    @Override
+    public List<Run> findStartedSince(RunStage stage, Instant since) {
+        Query started = query(where("stage").is(Keys.of(stage)).and("startedAt").gte(since))
+                .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")));
+        return mongo.find(started, RunDocument.class).stream()
+                .map(RunDocument::toDomain)
+                .toList();
     }
 
     @Override

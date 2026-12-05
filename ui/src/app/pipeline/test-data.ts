@@ -18,6 +18,7 @@ export function attention(overrides: Partial<Attention>): Attention {
     coolingUntil: null,
     unrecognisedPlaces: null,
     duplicatePlaces: null,
+    reason: null,
     ...overrides,
   };
 }
@@ -51,6 +52,16 @@ export const PIPELINE: Pipeline = {
     filteredByCriterion: { language: 20, level: 13 },
     rated: 42,
     ratedByGroup: { green: 6, yellow: 18, red: 15, watch: 3 },
+    builtIn: {
+      state: 'idle',
+      runId: null,
+      startedAt: null,
+      taken: 0,
+      costUsd: null,
+      skipped: 0,
+      canStart: false,
+      blockedBy: 'key_missing',
+    },
   },
   review: {
     key: 'review',

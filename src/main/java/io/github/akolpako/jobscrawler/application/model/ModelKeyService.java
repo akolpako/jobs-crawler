@@ -70,16 +70,38 @@ public class ModelKeyService implements ManageModelKeyUseCase {
                 .map(ModelKey::key)
                 .orElseThrow(() -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
         try {
-            List<OfferedModel> models = catalog.models(provider, key);
-            unknownModels.log(provider, models);
-            return record(provider, key, KeyCheckOutcome.ACCEPTED, models);
+            refreshModels(provider, key);
+            return key().orElseThrow(
+                            () -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
         } catch (ProviderException e) {
             if (e.failure() == ProviderFailure.KEY_REJECTED) {
-                record(provider, key, KeyCheckOutcome.REJECTED, List.of());
                 throw new InvalidValueException(ModelRefusal.KEY_REJECTED.with(provider.display()), e);
             }
-            record(provider, key, KeyCheckOutcome.UNREACHABLE, List.of());
             throw new ProviderUnreachableException(provider, e);
+        }
+    }
+
+    /**
+     * Asks the provider for the models of the key, as a check of the key does, and stores the outcome with them.
+     *
+     * @return the models the provider offers the key
+     * @throws ProviderException when the provider refused the key or could not be asked; the outcome is stored
+     */
+    public List<OfferedModel> refreshModels(ProviderKind provider, ApiKey key) {
+        try {
+            List<OfferedModel> models = catalog.models(provider, key);
+            unknownModels.log(provider, models);
+            record(provider, key, KeyCheckOutcome.ACCEPTED, models);
+            return models;
+        } catch (ProviderException e) {
+            record(
+                    provider,
+                    key,
+                    e.failure() == ProviderFailure.KEY_REJECTED
+                            ? KeyCheckOutcome.REJECTED
+                            : KeyCheckOutcome.UNREACHABLE,
+                    List.of());
+            throw e;
         }
     }
 

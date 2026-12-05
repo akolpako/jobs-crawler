@@ -859,6 +859,7 @@ export const de: Catalog = {
         skipped: 'Keine Anfrage gesendet',
         budget: 'Tagesbudget aufgebraucht',
         empty: 'Nichts gefunden',
+        stopped: 'Vom Nutzer gestoppt',
       },
       hints: {
         limit: 'Das Textbudget des Laufs ist aufgebraucht; der nächste Lauf lädt den Rest.',
@@ -868,6 +869,7 @@ export const de: Catalog = {
         budget: 'Das tägliche Anfragebudget der Quelle ist aufgebraucht; sie wartet bis morgen.',
         empty:
           'Die Suchen fanden nichts, wo die letzten Stellen fanden; die Seite hat sich vielleicht geändert.',
+        stopped: 'Der Nutzer hat die Bewertung durch das Modell gestoppt; das Bewertete bleibt.',
       },
     },
     chip: {

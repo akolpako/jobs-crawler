@@ -7,12 +7,14 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Atte
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.BudgetSpent;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ClosedInPreparation;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.DuplicatesWaiting;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.EvaluationFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.PlacesWaiting;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ProposalsWaiting;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.RunFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.SourceBlocked;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.SourceEmpty;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -22,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * and {@code coolingUntil}, when the cooldown after the blocks ends; {@code run_failed} has {@code runId},
  * {@code stage}, {@code source} (for {@code collect}), {@code error}, {@code at}; {@code closed_in_preparation}
  * has {@code vacancyId}, {@code company}, {@code role}, {@code at}; {@code agent_queue}, {@code duplicates_waiting} and {@code proposals_waiting} have {@code waiting}; {@code places_waiting} has
- * {@code unrecognisedPlaces} and {@code duplicatePlaces}. Fields a kind does not have are {@code null}.
+ * {@code unrecognisedPlaces} and {@code duplicatePlaces}; {@code evaluation_failed}, the latest run of the built-in
+ * evaluation failed, has {@code runId}, {@code reason}, {@code error} and {@code at}, when it ended. Fields a kind does not have are {@code null}.
  */
 record AttentionBody(
         @KeysOf(
@@ -35,7 +38,8 @@ record AttentionBody(
                     "agent_queue",
                     "duplicates_waiting",
                     "proposals_waiting",
-                    "places_waiting"
+                    "places_waiting",
+                    "evaluation_failed"
                 })
         String kind,
 
@@ -52,7 +56,8 @@ record AttentionBody(
         @Nullable Integer blockedInARow,
         @Nullable Instant coolingUntil,
         @Nullable Integer unrecognisedPlaces,
-        @Nullable Integer duplicatePlaces) {
+        @Nullable Integer duplicatePlaces,
+        @KeysOf(StopReason.class) @Nullable String reason) {
 
     static AttentionBody from(Attention attention) {
         return switch (attention) {
@@ -72,6 +77,7 @@ record AttentionBody(
                         blocked.inARow(),
                         blocked.coolingUntil(),
                         null,
+                        null,
                         null);
             case SourceEmpty empty ->
                 new AttentionBody(
@@ -86,6 +92,7 @@ record AttentionBody(
                         null,
                         null,
                         empty.at(),
+                        null,
                         null,
                         null,
                         null,
@@ -106,6 +113,7 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
             case RunFailed failed ->
                 new AttentionBody(
@@ -120,6 +128,7 @@ record AttentionBody(
                         null,
                         null,
                         failed.at(),
+                        null,
                         null,
                         null,
                         null,
@@ -140,6 +149,7 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
             case AgentQueue queue ->
                 new AttentionBody(
@@ -153,6 +163,7 @@ record AttentionBody(
                         null,
                         null,
                         queue.waiting(),
+                        null,
                         null,
                         null,
                         null,
@@ -174,6 +185,7 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
             case ProposalsWaiting proposals ->
                 new AttentionBody(
@@ -191,7 +203,26 @@ record AttentionBody(
                         null,
                         null,
                         null,
+                        null,
                         null);
+            case EvaluationFailed failed ->
+                new AttentionBody(
+                        "evaluation_failed",
+                        null,
+                        null,
+                        failed.runId(),
+                        null,
+                        failed.error(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        failed.at(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        ApiKeys.of(failed.reason()));
             case PlacesWaiting places ->
                 new AttentionBody(
                         "places_waiting",
@@ -208,7 +239,8 @@ record AttentionBody(
                         null,
                         null,
                         places.unrecognised(),
-                        places.possibleDuplicates());
+                        places.possibleDuplicates(),
+                        null);
         };
     }
 }

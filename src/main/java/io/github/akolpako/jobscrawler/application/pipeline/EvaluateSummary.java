@@ -1,9 +1,12 @@
 package io.github.akolpako.jobscrawler.application.pipeline;
 
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationActivity;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Attention;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.EvaluationFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.RunFailed;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
@@ -24,8 +27,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The evaluate stage of the pipeline. It runs while the agent holds a live lease, whatever its record says; the
- * problem is a failed latest run of a stage.
+ * The evaluate stage of the pipeline. It runs while the agent holds a live lease, whatever its record says, or a run of
+ * the built-in evaluation goes; the problem is a failed latest run of a stage or of the built-in evaluation.
  */
 public final class EvaluateSummary {
 
@@ -41,10 +44,12 @@ public final class EvaluateSummary {
 
     private final RunRepository runs;
     private final EvaluateUseCase evaluation;
+    private final RunBuiltInEvaluationUseCase builtIn;
 
-    public EvaluateSummary(RunRepository runs, EvaluateUseCase evaluation) {
+    public EvaluateSummary(RunRepository runs, EvaluateUseCase evaluation, RunBuiltInEvaluationUseCase builtIn) {
         this.runs = runs;
         this.evaluation = evaluation;
+        this.builtIn = builtIn;
     }
 
     Pipeline.Evaluate summarize(
@@ -58,6 +63,12 @@ public final class EvaluateSummary {
                 problem = true;
             }
         }
+        Optional<Run> lastBuiltIn = runs.findLatest(RunStage.EVALUATE);
+        if (lastBuiltIn.isPresent() && lastBuiltIn.get().status() == RunStatus.FAILED) {
+            attention.add(EvaluationFailed.of(lastBuiltIn.get()));
+            problem = true;
+        }
+        BuiltInStatus going = builtIn.status();
         int waitingForFilter = 0;
         int waitingForRating = 0;
         int leased = 0;
@@ -74,7 +85,7 @@ public final class EvaluateSummary {
             }
         }
         return new Pipeline.Evaluate(
-                leased > 0,
+                leased > 0 || going.state() != BuiltInStatus.State.IDLE,
                 problem,
                 waitingForFilter,
                 waitingForRating,
@@ -82,7 +93,8 @@ public final class EvaluateSummary {
                 lastSubmittedAt,
                 filtered(filteredByRules),
                 byCriterion(filteredByRules),
-                ratedByGroup(all));
+                ratedByGroup(all),
+                going);
     }
 
     /**

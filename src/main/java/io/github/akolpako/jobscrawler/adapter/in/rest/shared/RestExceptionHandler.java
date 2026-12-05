@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQue
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.UnknownApplicationException;
@@ -85,6 +86,14 @@ class RestExceptionHandler {
     /** The answer lists the runs still in progress, so the client can follow them. */
     @ExceptionHandler(CollectionInProgressException.class)
     ProblemDetail collectionInProgress(CollectionInProgressException e) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
+        problem.setProperty("runIds", e.runIds());
+        return problem;
+    }
+
+    /** The answer lists the runs of the built-in evaluation still going; none when only an import holds its lock. */
+    @ExceptionHandler(EvaluationRunningException.class)
+    ProblemDetail evaluationRunning(EvaluationRunningException e) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
         problem.setProperty("runIds", e.runIds());
         return problem;

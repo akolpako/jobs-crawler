@@ -574,6 +574,60 @@ paths:
           description: A fault of the server
       tags:
       - duplicate-controller
+  /api/evaluation/runs:
+    post:
+      operationId: builtInRunStart
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BuiltInStartResponse"
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - built-in-run-controller
+  /api/evaluation/runs/{id}/stop:
+    post:
+      operationId: builtInRunStop
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - built-in-run-controller
   /api/export:
     get:
       operationId: exportExport
@@ -847,6 +901,38 @@ paths:
           description: A fault of the server
       tags:
       - model-settings-controller
+  /api/model/usage:
+    get:
+      operationId: modelUsageUsage
+      parameters:
+      - in: query
+        name: days
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelUsageBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-usage-controller
   /api/pipeline:
     get:
       operationId: pipelinePipeline
@@ -2417,10 +2503,15 @@ components:
           - duplicates_waiting
           - proposals_waiting
           - places_waiting
+          - evaluation_failed
         name:
           type:
           - string
           - "null"
+        reason:
+          oneOf:
+          - $ref: "#/components/schemas/StopReason"
+          - type: "null"
         role:
           type:
           - string
@@ -2460,6 +2551,7 @@ components:
       - error
       - kind
       - name
+      - reason
       - role
       - runId
       - source
@@ -2522,6 +2614,116 @@ components:
       - key
       - label
       - to
+    BuiltInRunBody:
+      type: object
+      properties:
+        costUsd:
+          type:
+          - number
+          - "null"
+        large:
+          type:
+          - string
+          - "null"
+        largeFallback:
+          type: boolean
+        limits:
+          $ref: "#/components/schemas/RunLimitsBody"
+        mode:
+          $ref: "#/components/schemas/ModelMode"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        small:
+          type:
+          - string
+          - "null"
+        smallFallback:
+          type: boolean
+        stopReason:
+          oneOf:
+          - $ref: "#/components/schemas/StopReason"
+          - type: "null"
+        stopRequested:
+          type: boolean
+        tier:
+          oneOf:
+          - $ref: "#/components/schemas/ModelTier"
+          - type: "null"
+        usage:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunUsageBody"
+      required:
+      - costUsd
+      - large
+      - largeFallback
+      - limits
+      - mode
+      - provider
+      - small
+      - smallFallback
+      - stopReason
+      - stopRequested
+      - tier
+      - usage
+    BuiltInStageBody:
+      type: object
+      properties:
+        blockedBy:
+          oneOf:
+          - $ref: "#/components/schemas/BuiltInStatusBlocker"
+          - type: "null"
+        canStart:
+          type: boolean
+        costUsd:
+          type:
+          - number
+          - "null"
+        runId:
+          type:
+          - string
+          - "null"
+        skipped:
+          type: integer
+          format: int32
+        startedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        state:
+          $ref: "#/components/schemas/BuiltInStatusState"
+        taken:
+          type: integer
+          format: int32
+      required:
+      - blockedBy
+      - canStart
+      - costUsd
+      - runId
+      - skipped
+      - startedAt
+      - state
+      - taken
+    BuiltInStartResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+      required:
+      - runId
+    BuiltInStatusBlocker:
+      type: string
+      enum:
+      - key_missing
+      - nothing_waits
+      - price_unknown
+    BuiltInStatusState:
+      type: string
+      enum:
+      - idle
+      - running
+      - stopping
     CandidateStandingStatus:
       type: string
       enum:
@@ -3334,6 +3536,8 @@ components:
     EvaluateStageBody:
       type: object
       properties:
+        builtIn:
+          $ref: "#/components/schemas/BuiltInStageBody"
         filtered:
           type: integer
           format: int32
@@ -3379,6 +3583,7 @@ components:
           type: integer
           format: int32
       required:
+      - builtIn
       - filtered
       - filteredByCriterion
       - key
@@ -3987,6 +4192,25 @@ components:
       - economy
       - balanced
       - quality
+    ModelUsageBody:
+      type: object
+      properties:
+        costUsd:
+          type: number
+        days:
+          type: integer
+          format: int32
+        runs:
+          type: integer
+          format: int32
+        unpricedRuns:
+          type: integer
+          format: int32
+      required:
+      - costUsd
+      - days
+      - runs
+      - unpricedRuns
     NearPassResponse:
       type: object
       properties:
@@ -4984,6 +5208,17 @@ components:
       - submitted
       - taken
       - titleRejected
+    RunLimitsBody:
+      type: object
+      properties:
+        costUsd:
+          type: number
+        vacanciesPerStage:
+          type: integer
+          format: int32
+      required:
+      - costUsd
+      - vacanciesPerStage
     RunMark:
       type: string
       enum:
@@ -4993,6 +5228,7 @@ components:
       - skipped
       - budget
       - empty
+      - stopped
     RunRefusalBody:
       type: object
       properties:
@@ -5013,6 +5249,10 @@ components:
     RunResponse:
       type: object
       properties:
+        builtIn:
+          oneOf:
+          - $ref: "#/components/schemas/BuiltInRunBody"
+          - type: "null"
         counters:
           $ref: "#/components/schemas/RunCountersBody"
         dryRun:
@@ -5060,6 +5300,7 @@ components:
           - $ref: "#/components/schemas/RunTrigger"
           - type: "null"
       required:
+      - builtIn
       - counters
       - dryRun
       - errors
@@ -5080,6 +5321,7 @@ components:
       - collect
       - filter
       - rating
+      - evaluate
     RunStatus:
       type: string
       enum:
@@ -5093,6 +5335,38 @@ components:
       - manual
       - startup
       - agent
+    RunUsageBody:
+      type: object
+      properties:
+        cacheReadTokens:
+          type: integer
+          format: int64
+        cacheWriteTokens:
+          type: integer
+          format: int64
+        costUsd:
+          type:
+          - number
+          - "null"
+        inputTokens:
+          type: integer
+          format: int64
+        model:
+          type: string
+        outputTokens:
+          type: integer
+          format: int64
+        webSearches:
+          type: integer
+          format: int32
+      required:
+      - cacheReadTokens
+      - cacheWriteTokens
+      - costUsd
+      - inputTokens
+      - model
+      - outputTokens
+      - webSearches
     ScheduleBody:
       type: object
       properties:
@@ -5631,6 +5905,21 @@ components:
           type:
           - string
           - "null"
+    StopReason:
+      type: string
+      enum:
+      - done
+      - limit_vacancies
+      - limit_cost
+      - stopped
+      - key_rejected
+      - billing
+      - rejected_request
+      - rate_limited
+      - unavailable
+      - model_unavailable
+      - interrupted
+      - fault
     TextChunkKind:
       type: string
       enum:

@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -70,6 +71,11 @@ public abstract class ForwardingRunRepository implements RunRepository {
     @Override
     public Optional<Run> findLatestSubmitted(RunStage stage) {
         return delegate.findLatestSubmitted(stage);
+    }
+
+    @Override
+    public List<Run> findStartedSince(RunStage stage, Instant since) {
+        return delegate.findStartedSince(stage, since);
     }
 
     @Override

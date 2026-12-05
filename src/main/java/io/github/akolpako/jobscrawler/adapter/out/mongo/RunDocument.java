@@ -1,5 +1,15 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument.LimitsDocument;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelMode;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -9,9 +19,13 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import org.bson.types.Decimal128;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -27,6 +41,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
  * @param refusal         absent unless a site blocked the run, and in runs blocked before it existed
  * @param model           absent for collect runs, evaluation runs whose agent named no model and runs stored
  *                        before it existed
+ * @param builtIn         exactly in a run of the stage {@code evaluate}
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
  *                startup sets it to 0
  */
@@ -48,6 +63,7 @@ record RunDocument(
         @Nullable Instant retryAfter,
         @Nullable RefusalDocument refusal,
         @Nullable String model,
+        @Nullable BuiltInDocument builtIn,
         @Version @Nullable Long version) {
 
     static final String COLLECTION = "runs";
@@ -70,6 +86,7 @@ record RunDocument(
                 run.retryAfter(),
                 RefusalDocument.from(run.refusal()),
                 run.model(),
+                run.builtIn().map(BuiltInDocument::from).orElse(null),
                 run.version());
     }
 
@@ -107,7 +124,128 @@ record RunDocument(
                 retryAfter,
                 refusal == null ? null : refusal.toDomain(),
                 model,
+                builtIn == null ? null : builtIn.toDomain(id),
                 version));
+    }
+
+    /**
+     * The part of a run of the built-in evaluation, flat: the choice is {@code mode} with either {@code tier} or both
+     * {@code smallModel} and {@code largeModel}, the models it chose are {@code small} and {@code large}.
+     *
+     * @param tier       only with {@code auto}
+     * @param smallModel only with {@code manual}
+     * @param largeModel only with {@code manual}
+     * @param small      absent until the run chose its models
+     * @param large      absent until the run chose its models
+     * @param costUsd    the cost of every call together, kept for the sums of spending; absent when a price is
+     *                   unknown
+     * @param stopReason absent while the run goes
+     */
+    record BuiltInDocument(
+            String provider,
+            String mode,
+            @Nullable String tier,
+            @Nullable String smallModel,
+            @Nullable String largeModel,
+            @Nullable String small,
+            @Nullable String large,
+            boolean smallFallback,
+            boolean largeFallback,
+            LimitsDocument limits,
+            List<UsageDocument> usage,
+            @Nullable Decimal128 costUsd,
+            boolean stopRequested,
+            @Nullable String stopReason) {
+
+        static BuiltInDocument from(BuiltInEvaluation evaluation) {
+            ModelChoice choice = evaluation.choice();
+            ChosenModels chosen = evaluation.chosen();
+            BigDecimal cost = evaluation.costUsd();
+            return new BuiltInDocument(
+                    Keys.of(evaluation.provider()),
+                    Keys.of(choice.mode()),
+                    choice instanceof ModelChoice.Auto auto ? Keys.of(auto.tier()) : null,
+                    choice instanceof ModelChoice.Manual manual ? manual.smallModel() : null,
+                    choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
+                    chosen == null ? null : chosen.small(),
+                    chosen == null ? null : chosen.large(),
+                    chosen != null && chosen.smallFallback(),
+                    chosen != null && chosen.largeFallback(),
+                    LimitsDocument.from(evaluation.limits()),
+                    evaluation.usage().stream().map(UsageDocument::from).toList(),
+                    cost == null ? null : new Decimal128(cost),
+                    evaluation.stopRequested(),
+                    evaluation.progress() instanceof Progress.Ended ended ? Keys.of(ended.reason()) : null);
+        }
+
+        // A document the domain refuses is a fault of the store, not of a client.
+        BuiltInEvaluation toDomain(String runId) {
+            try {
+                return new BuiltInEvaluation(
+                        Keys.parse(ProviderKind.class, provider),
+                        ModelChoice.of(
+                                Keys.parse(ModelMode.class, mode),
+                                Keys.parseNullable(ModelTier.class, tier),
+                                smallModel,
+                                largeModel),
+                        limits.toDomain(),
+                        chosen(runId),
+                        usage.stream().map(UsageDocument::toDomain).toList(),
+                        progress());
+            } catch (InvalidValueException e) {
+                throw new IllegalStateException("Run " + runId + ": " + e.getMessage(), e);
+            }
+        }
+
+        private @Nullable ChosenModels chosen(String runId) {
+            String smallChosen = small;
+            String largeChosen = large;
+            if ((smallChosen == null) != (largeChosen == null)) {
+                throw new IllegalArgumentException("Run " + runId + " chose one model of two");
+            }
+            return smallChosen == null || largeChosen == null
+                    ? null
+                    : new ChosenModels(smallChosen, largeChosen, smallFallback, largeFallback);
+        }
+
+        private Progress progress() {
+            String reason = stopReason;
+            return reason == null
+                    ? new Progress.Running(stopRequested)
+                    : new Progress.Ended(Keys.parse(StopReason.class, reason));
+        }
+    }
+
+    /** @param costUsd absent when the price of the model is unknown */
+    record UsageDocument(
+            String model,
+            long inputTokens,
+            long outputTokens,
+            long cacheWriteTokens,
+            long cacheReadTokens,
+            int webSearches,
+            @Nullable Decimal128 costUsd) {
+
+        static UsageDocument from(ModelUsage usage) {
+            TokenUsage tokens = usage.tokens();
+            BigDecimal cost = usage.costUsd();
+            return new UsageDocument(
+                    usage.model(),
+                    tokens.input(),
+                    tokens.output(),
+                    tokens.cacheWrite(),
+                    tokens.cacheRead(),
+                    tokens.webSearches(),
+                    cost == null ? null : new Decimal128(cost));
+        }
+
+        ModelUsage toDomain() {
+            Decimal128 cost = costUsd;
+            return new ModelUsage(
+                    model,
+                    new TokenUsage(inputTokens, outputTokens, cacheWriteTokens, cacheReadTokens, webSearches),
+                    cost == null ? null : cost.bigDecimalValue());
+        }
     }
 
     /** The answer that blocked a run; {@code headers} holds names only. */

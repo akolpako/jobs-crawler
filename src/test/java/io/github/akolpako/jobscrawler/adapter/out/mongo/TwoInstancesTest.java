@@ -26,13 +26,22 @@ import io.github.akolpako.jobscrawler.application.config.SchemaMigrationService;
 import io.github.akolpako.jobscrawler.application.config.SchemaStep;
 import io.github.akolpako.jobscrawler.application.config.SourceLimitsReset;
 import io.github.akolpako.jobscrawler.application.duplicate.DuplicateChecks;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
+import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
 import io.github.akolpako.jobscrawler.application.fake.FakeLogoDownloader;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
+import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
+import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
@@ -41,6 +50,7 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInPr
 import io.github.akolpako.jobscrawler.application.port.in.config.PresetLoad;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
@@ -52,10 +62,14 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.vacancy.StatusChange;
@@ -69,6 +83,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -247,6 +262,19 @@ class TwoInstancesTest {
     }
 
     @Test
+    void startBuiltIn_otherInstanceRuns_isRefusedWithItsRun() {
+        fetched(first.companies.insert(Company.named("Example AG")));
+        new MongoModelKeyRepository(mongo).save(ModelKeyFixture.create().build());
+        QueuedExecutor queued = new QueuedExecutor();
+        String running = first.builtIn(queued).start();
+
+        assertThatThrownBy(() -> second.builtIn(queued).start())
+                .isInstanceOfSatisfying(
+                        EvaluationRunningException.class,
+                        e -> assertThat(e.runIds()).containsExactly(running));
+    }
+
+    @Test
     void start_afterOtherFinished_collects() {
         QueuedExecutor queued = new QueuedExecutor();
         first.collect(queued).start(new CollectCommand("jobsch", false));
@@ -398,6 +426,33 @@ class TwoInstancesTest {
                 }
                 taken.addAll(batch);
             }
+        }
+
+        BuiltInEvaluationService builtIn(java.util.concurrent.Executor executor) {
+            MongoModelKeyRepository keys = new MongoModelKeyRepository(mongo);
+            MongoModelSettingsRepository modelSettings = new MongoModelSettingsRepository(mongo);
+            FakeModelTables tables =
+                    new FakeModelTables(ModelTableFixture.create().build());
+            SpellingQueue spellings = new SpellingQueue(
+                    new PlaceStores(places, vacancies, sources),
+                    new FakeTownRepository().downloads(places, Clock.systemUTC()),
+                    Clock.systemUTC());
+            return new BuiltInEvaluationService(
+                    new ModelAccess(
+                            modelSettings,
+                            keys,
+                            tables,
+                            new ModelKeyService(
+                                    keys,
+                                    new ModelSettingsService(
+                                            modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                                    new FakeModelCatalog(),
+                                    new UnknownModelsLine(tables),
+                                    Clock.systemUTC())),
+                    new WaitingWork(evaluation, spellings),
+                    new MongoEvaluateLock(locks),
+                    new BuiltInJournal(runs, Clock.systemUTC()),
+                    executor);
         }
 
         CollectService collect(java.util.concurrent.Executor executor) {

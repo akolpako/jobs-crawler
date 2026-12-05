@@ -56,6 +56,7 @@ class RunControllerTest {
             null,
             null,
             null,
+            null,
             3L));
     private static final String FINISHED_JSON = """
             {"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
@@ -64,7 +65,7 @@ class RunControllerTest {
                           "closed": 0, "taken": 0, "submitted": 0},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
-             "refusal": null, "model": null}""";
+             "refusal": null, "model": null, "builtIn": null}""";
 
     @Autowired
     private MockMvcTester mvc;
@@ -105,6 +106,7 @@ class RunControllerTest {
                 null,
                 new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")),
                 null,
+                null,
                 2L));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(FINISHED, failed)), paging, 1));
 
@@ -140,6 +142,7 @@ class RunControllerTest {
                 null,
                 null,
                 null,
+                null,
                 0L));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(old)), paging, 1));
 
@@ -169,6 +172,7 @@ class RunControllerTest {
                 null,
                 null,
                 "claude-haiku-5-5",
+                null,
                 4L));
         given(runs.list(RunStage.FILTER, paging)).willReturn(new ResultPage<>(List.of(filter), paging, 1));
 
@@ -206,6 +210,7 @@ class RunControllerTest {
                 Set.of(),
                 List.of(),
                 STARTED_AT,
+                null,
                 null,
                 null,
                 null,

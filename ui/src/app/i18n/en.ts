@@ -882,6 +882,7 @@ export const en = {
         skipped: 'Sent no request',
         budget: 'Daily budget spent',
         empty: 'Found nothing',
+        stopped: 'Stopped by the user',
       } satisfies Record<RunMark, string>,
       hints: {
         limit: 'The text budget of the run ran out; the next run fetches the rest.',
@@ -891,6 +892,7 @@ export const en = {
         budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
         empty:
           'The searches found nothing where the last ones found vacancies; the site may have changed.',
+        stopped: 'The user stopped the evaluation by the model; what it evaluated stays.',
       } satisfies Record<RunMark, string>,
     },
     chip: {

@@ -10,11 +10,13 @@ import io.github.akolpako.jobscrawler.application.config.ConfigurationService;
 import io.github.akolpako.jobscrawler.application.config.ExportService;
 import io.github.akolpako.jobscrawler.application.config.FullExportService;
 import io.github.akolpako.jobscrawler.application.config.FullImport;
+import io.github.akolpako.jobscrawler.application.config.ImportLocks;
 import io.github.akolpako.jobscrawler.application.config.PresetService;
 import io.github.akolpako.jobscrawler.application.config.SchemaMigrationService;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.config.SourceLimitsReset;
 import io.github.akolpako.jobscrawler.application.config.TitleAuditService;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.port.in.company.LinkCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
@@ -30,6 +32,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.SchemaStore;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import java.time.Clock;
@@ -71,12 +74,17 @@ class ConfigUseCaseConfiguration {
 
     @Bean
     FullImport fullImport(
-            DatabaseArchiveLoader loader,
-            SchemaStore schema,
-            MigrateSchemaUseCase migrate,
+            DatabaseArchiveLoader loader, SchemaStore schema, MigrateSchemaUseCase migrate, ImportLocks locks) {
+        return new FullImport(loader, schema, migrate, locks);
+    }
+
+    @Bean
+    ImportLocks importLocks(
             CollectLock collectLock,
-            CollectJournal journal) {
-        return new FullImport(loader, schema, migrate, collectLock, journal);
+            CollectJournal journal,
+            EvaluateLock evaluateLock,
+            BuiltInJournal evaluateJournal) {
+        return new ImportLocks(collectLock, journal, evaluateLock, evaluateJournal);
     }
 
     @Bean

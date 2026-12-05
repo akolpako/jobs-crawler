@@ -1,0 +1,63 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.run;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelMode;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.math.BigDecimal;
+import java.util.List;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What only a run of the built-in evaluation has.
+ *
+ * @param tier          the tier the models were chosen by; {@code null} when the user chose them by hand
+ * @param small         the model of the filter, the places and the translation; {@code null} until the run chose it,
+ *                      and for a run that found no model
+ * @param large         the model of the rating and the briefs; {@code null} as {@code small}
+ * @param smallFallback whether the tier gave another model than the first of its list
+ * @param usage         by model, in the order of first use
+ * @param costUsd       of every call together, in dollars; {@code null} when the price of a model used is unknown
+ * @param stopRequested the user asked the run to stop; it ends after the call in progress
+ * @param stopReason    why the run ended; {@code null} while it goes
+ */
+record BuiltInRunBody(
+        @KeysOf(ProviderKind.class) String provider,
+        @KeysOf(ModelMode.class) String mode,
+        @KeysOf(ModelTier.class) @Nullable String tier,
+        @Nullable String small,
+        @Nullable String large,
+        boolean smallFallback,
+        boolean largeFallback,
+        RunLimitsBody limits,
+        List<RunUsageBody> usage,
+        @Nullable BigDecimal costUsd,
+        boolean stopRequested,
+        @KeysOf(StopReason.class) @Nullable String stopReason) {
+
+    static BuiltInRunBody from(BuiltInEvaluation evaluation) {
+        ModelChoice choice = evaluation.choice();
+        ChosenModels chosen = evaluation.chosen();
+        return new BuiltInRunBody(
+                ApiKeys.of(evaluation.provider()),
+                ApiKeys.of(choice.mode()),
+                choice instanceof ModelChoice.Auto auto ? ApiKeys.of(auto.tier()) : null,
+                chosen == null ? null : chosen.small(),
+                chosen == null ? null : chosen.large(),
+                chosen != null && chosen.smallFallback(),
+                chosen != null && chosen.largeFallback(),
+                new RunLimitsBody(
+                        evaluation.limits().vacanciesPerStage(),
+                        evaluation.limits().costUsd()),
+                evaluation.usage().stream().map(RunUsageBody::from).toList(),
+                evaluation.costUsd(),
+                evaluation.stopRequested(),
+                evaluation.progress() instanceof Progress.Ended ended ? ApiKeys.of(ended.reason()) : null);
+    }
+}

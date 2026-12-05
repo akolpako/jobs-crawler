@@ -4,5 +4,7 @@ package io.github.akolpako.jobscrawler.domain.run;
 public enum RunStage {
     COLLECT,
     FILTER,
-    RATING
+    RATING,
+    /** A run of the built-in evaluation: the server evaluates with a model of a provider. */
+    EVALUATE
 }

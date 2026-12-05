@@ -94,6 +94,7 @@ class CollectToolsTest {
                 null,
                 null,
                 null,
+                null,
                 1L));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(running), paging, 1));
@@ -123,6 +124,7 @@ class CollectToolsTest {
                 null,
                 null,
                 new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")),
+                null,
                 null,
                 3L));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);

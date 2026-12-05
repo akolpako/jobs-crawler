@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -75,6 +76,9 @@ public interface RunRepository {
 
     /** The run of the stage that started last among those the agent submitted to; for evaluation stages. */
     Optional<Run> findLatestSubmitted(RunStage stage);
+
+    /** The runs of one stage that started at {@code since} or later, latest start first. */
+    List<Run> findStartedSince(RunStage stage, Instant since);
 
     /** The runs of one stage, latest start first. */
     ResultPage<Run> findRecent(RunStage stage, Paging paging);

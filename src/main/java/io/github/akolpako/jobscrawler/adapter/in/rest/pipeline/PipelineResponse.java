@@ -55,7 +55,8 @@ public record PipelineResponse(
                         evaluate.filtered(),
                         evaluate.filteredByCriterion(),
                         evaluate.rated(),
-                        evaluate.ratedByGroup()),
+                        evaluate.ratedByGroup(),
+                        BuiltInStageBody.from(evaluate.builtIn())),
                 new ReviewStageBody(
                         review.key(),
                         review.running(),

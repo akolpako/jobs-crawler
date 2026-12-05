@@ -1,13 +1,17 @@
 package io.github.akolpako.jobscrawler.domain.run;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,6 +32,125 @@ class RunTest {
                 .hasStatus(RunStatus.RUNNING)
                 .hasCounters(RunCounters.ZERO)
                 .hasFinishedAt(null);
+    }
+
+    private static RunSnapshot snapshot(Run run, RunStage stage, RunState state, BuiltInEvaluation builtIn) {
+        return new RunSnapshot(
+                "r1",
+                stage,
+                null,
+                false,
+                null,
+                RunTrigger.MANUAL,
+                state,
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                run.startedAt(),
+                null,
+                null,
+                null,
+                null,
+                builtIn,
+                1L);
+    }
+
+    @Test
+    void restore_evaluateWithoutBuiltIn_throws() {
+        Run run = RunFixture.builtIn().build();
+
+        assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.EVALUATE, RunState.RUNNING, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void restore_filterWithBuiltIn_throws() {
+        Run run = RunFixture.builtIn().build();
+        BuiltInEvaluation builtIn = run.builtIn().orElseThrow();
+
+        assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.FILTER, RunState.RUNNING, builtIn)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void restore_endedBuiltInOfRunningRun_throws() {
+        Run run =
+                RunFixture.builtIn().endedAt(FINISHED_AT, StopReason.DONE, null).build();
+        BuiltInEvaluation builtIn = run.builtIn().orElseThrow();
+
+        assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.EVALUATE, RunState.RUNNING, builtIn)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void restore_goingBuiltInOfFinishedRun_throws() {
+        Run run = RunFixture.builtIn().build();
+        BuiltInEvaluation builtIn = run.builtIn().orElseThrow();
+        RunState finished = new RunState.Finished(RunStatus.OK, FINISHED_AT);
+
+        assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.EVALUATE, finished, builtIn)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void end_limitByMoney_endsOkMarkedLimit() {
+        Run run = RunFixture.builtIn().build();
+
+        run.end(StopReason.LIMIT_COST, null, FINISHED_AT);
+
+        RunAssert.assertThat(run).isOk().hasMarks(RunMark.LIMIT).hasStopReason(StopReason.LIMIT_COST);
+    }
+
+    @Test
+    void end_keyRejected_failsWithError() {
+        Run run = RunFixture.builtIn().build();
+
+        run.end(StopReason.KEY_REJECTED, "401 authentication_error", FINISHED_AT);
+
+        RunAssert.assertThat(run).hasFailedWith("401 authentication_error").hasStopReason(StopReason.KEY_REJECTED);
+    }
+
+    @Test
+    void succeed_builtIn_throws() {
+        Run run = RunFixture.builtIn().build();
+
+        assertThatThrownBy(() -> run.succeed(FINISHED_AT)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void chooseModels_chosenAlready_throws() {
+        Run run = RunFixture.builtIn().withModelsChosen().build();
+        ChosenModels other = new ChosenModels(HAIKU, HAIKU, false, true);
+
+        assertThatThrownBy(() -> run.chooseModels(other)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void used_sameModelTwice_addsUp() {
+        Run run = RunFixture.builtIn().withUsage(HAIKU, "0.10").build();
+
+        run.used(HAIKU, new TokenUsage(500, 50, 10, 20, 1), new BigDecimal("0.05"));
+
+        RunAssert.assertThat(run)
+                .hasUsage(new ModelUsage(HAIKU, new TokenUsage(1500, 150, 10, 20, 1), new BigDecimal("0.15")));
+    }
+
+    @Test
+    void costUsd_modelWithoutPrice_isUnknown() {
+        Run run = RunFixture.builtIn()
+                .withUsage(HAIKU, "0.10")
+                .withUsage("claude-x", null)
+                .build();
+
+        assertThat(run.builtIn().orElseThrow().costUsd()).isNull();
+    }
+
+    @Test
+    void requestStop_endedRun_throws() {
+        Run run =
+                RunFixture.builtIn().endedAt(FINISHED_AT, StopReason.DONE, null).build();
+
+        assertThatThrownBy(run::requestStop).isInstanceOf(IllegalTransitionException.class);
     }
 
     @Test

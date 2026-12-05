@@ -1,8 +1,11 @@
 package io.github.akolpako.jobscrawler.application.port.in.pipeline;
 
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -121,6 +124,7 @@ public record Pipeline(
      *                            counted at Collect
      * @param ratedByGroup        rated vacancies, new or decided since, by band (green, yellow, red) and those on
      *                            the watch list apart ({@code watch}), as Evaluate lists them
+     * @param builtIn             the built-in evaluation: whether a run goes or could start
      */
     public record Evaluate(
             boolean running,
@@ -131,10 +135,12 @@ public record Pipeline(
             @Nullable Instant lastSubmittedAt,
             int filtered,
             Map<String, Integer> filteredByCriterion,
-            Map<String, Integer> ratedByGroup)
+            Map<String, Integer> ratedByGroup,
+            BuiltInStatus builtIn)
             implements Stage {
 
         public Evaluate {
+            Objects.requireNonNull(builtIn, "builtIn");
             filteredByCriterion = Collections.unmodifiableMap(new LinkedHashMap<>(filteredByCriterion));
             ratedByGroup = Collections.unmodifiableMap(new LinkedHashMap<>(ratedByGroup));
         }
@@ -341,6 +347,29 @@ public record Pipeline(
 
     /** Possible duplicates wait in Review for the user to merge them or keep them apart. */
     public record DuplicatesWaiting(int pairs) implements Attention {}
+
+    /**
+     * The latest run of the built-in evaluation failed, and no run started since.
+     *
+     * @param error the last error of the run; {@code null} when it has none
+     */
+    public record EvaluationFailed(
+            String runId, StopReason reason, @Nullable String error, Instant at) implements Attention {
+
+        /** The failure of a stored run that ended. */
+        public static EvaluationFailed of(Run run) {
+            List<String> errors = run.errors();
+            if (!(run.builtIn().map(BuiltInEvaluation::progress).orElse(null)
+                    instanceof BuiltInEvaluation.Progress.Ended ended)) {
+                throw new IllegalArgumentException("Run " + run.id() + " is no ended run of the built-in evaluation");
+            }
+            return new EvaluationFailed(
+                    Objects.requireNonNull(run.id(), "stored run has no id"),
+                    ended.reason(),
+                    errors.isEmpty() ? null : errors.getLast(),
+                    run.finishedAt().orElse(run.startedAt()));
+        }
+    }
 
     /** Vacancies wait for the agent and no evaluation is running: time for {@code /jobs evaluate}. */
     public record AgentQueue(int waiting) implements Attention {}

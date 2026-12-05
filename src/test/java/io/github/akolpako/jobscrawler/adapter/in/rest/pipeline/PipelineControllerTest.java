@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Stats;
@@ -14,6 +15,8 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.StatsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -34,6 +37,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 class PipelineControllerTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
+    private static final BuiltInStatus NOTHING_WAITS =
+            new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS);
 
     @TestConfiguration
     static class FixedCalendarConfiguration {
@@ -73,7 +78,8 @@ class PipelineControllerTest {
                                 7,
                                 1,
                                 3),
-                        new Pipeline.Evaluate(false, false, 3, 2, 0, null, 6, Map.of("language", 6), ratedByGroup),
+                        new Pipeline.Evaluate(
+                                false, false, 3, 2, 0, null, 6, Map.of("language", 6), ratedByGroup, NOTHING_WAITS),
                         new Pipeline.ReviewStage(byGroup, 1, 9, 0, 2),
                         new Pipeline.Prepare(1, 0, 2, 0),
                         new Pipeline.Applied(5, 2),
@@ -112,7 +118,7 @@ class PipelineControllerTest {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
                         new Pipeline.Collect(false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
-                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of()),
+                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0, 0, 0),
                         new Pipeline.Applied(0, 0),
@@ -136,7 +142,7 @@ class PipelineControllerTest {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
                         new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
-                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of()),
+                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0, 0, 0),
                         new Pipeline.Applied(0, 0),
@@ -153,7 +159,7 @@ class PipelineControllerTest {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
                         new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
-                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of()),
+                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0, 0, 0),
                         new Pipeline.Applied(0, 0),
@@ -169,7 +175,7 @@ class PipelineControllerTest {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
                         new Pipeline.Collect(false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
-                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of()),
+                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0, 0, 0),
                         new Pipeline.Applied(0, 0),
@@ -180,6 +186,98 @@ class PipelineControllerTest {
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "source_empty", "source": "linkedin", "name": "LinkedIn", "runId": "r3",
                                 "at": "2026-11-15T23:30:00Z", "blockedInARow": null}]}""");
+    }
+
+    @Test
+    void pipeline_builtInStopping_givesItsRunAndNoStart() {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Evaluate(
+                                true,
+                                false,
+                                4,
+                                0,
+                                0,
+                                null,
+                                0,
+                                Map.of(),
+                                Map.of(),
+                                new BuiltInStatus(
+                                        BuiltInStatus.State.STOPPING,
+                                        "r7",
+                                        HALF_PAST_MIDNIGHT_16_NOV_ZURICH,
+                                        24,
+                                        new BigDecimal("0.31"),
+                                        0,
+                                        null)),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(),
+                        0));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"evaluate": {"running": true,
+                              "builtIn": {"state": "stopping", "runId": "r7", "startedAt": "2026-11-15T23:30:00Z",
+                                          "taken": 24, "costUsd": 0.31, "skipped": 0, "canStart": false,
+                                          "blockedBy": null}}}""");
+    }
+
+    @Test
+    void pipeline_builtInIdleWithoutKey_givesBlocker() {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Evaluate(
+                                false,
+                                false,
+                                4,
+                                0,
+                                0,
+                                null,
+                                0,
+                                Map.of(),
+                                Map.of(),
+                                new BuiltInStatus(
+                                        BuiltInStatus.State.IDLE,
+                                        null,
+                                        null,
+                                        0,
+                                        null,
+                                        0,
+                                        BuiltInStatus.Blocker.KEY_MISSING)),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(),
+                        0));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"evaluate": {"builtIn": {"state": "idle", "runId": null, "canStart": false,
+                                          "blockedBy": "key_missing"}}}""");
+    }
+
+    @Test
+    void pipeline_builtInFailed_givesReasonAndError() {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Evaluate(true, true, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(new Pipeline.EvaluationFailed(
+                                "r8",
+                                StopReason.MODEL_UNAVAILABLE,
+                                "No model of the tier balanced is available to the key of Anthropic",
+                                HALF_PAST_MIDNIGHT_16_NOV_ZURICH)),
+                        0));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"attention": [{"kind": "evaluation_failed", "runId": "r8", "reason": "model_unavailable",
+                                "error": "No model of the tier balanced is available to the key of Anthropic",
+                                "at": "2026-11-15T23:30:00Z", "stage": null}]}""");
     }
 
     @Test

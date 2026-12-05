@@ -1,11 +1,16 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Instant;
 import org.assertj.core.api.AbstractObjectAssert;
 import org.assertj.core.api.Assertions;
@@ -108,6 +113,49 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         isNotNull();
         Assertions.assertThat(actual.model()).as("model of %s", subject()).isEqualTo(expected);
         return this;
+    }
+
+    /** A run of the built-in evaluation that ended for {@code expected}. */
+    public RunAssert hasStopReason(StopReason expected) {
+        Assertions.assertThat(builtIn().progress())
+                .as("progress of %s", subject())
+                .isEqualTo(new BuiltInEvaluation.Progress.Ended(expected));
+        return this;
+    }
+
+    /** A run of the built-in evaluation that goes, with or without a request to stop. */
+    public RunAssert isGoing(boolean stopRequested) {
+        hasStatus(RunStatus.RUNNING);
+        Assertions.assertThat(builtIn().progress())
+                .as("progress of %s", subject())
+                .isEqualTo(new BuiltInEvaluation.Progress.Running(stopRequested));
+        return this;
+    }
+
+    /** A run of the built-in evaluation that chose these models; none when {@code null}. */
+    public RunAssert hasModelsChosen(@Nullable ChosenModels expected) {
+        Assertions.assertThat(builtIn().chosen()).as("models of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** A run of the built-in evaluation started with this choice of models. */
+    public RunAssert hasChoice(ModelChoice expected) {
+        Assertions.assertThat(builtIn().choice()).as("choice of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** A run of the built-in evaluation that used exactly this, by model in the order of first use. */
+    public RunAssert hasUsage(ModelUsage... expected) {
+        Assertions.assertThat(builtIn().usage()).as("usage of %s", subject()).containsExactly(expected);
+        return this;
+    }
+
+    private BuiltInEvaluation builtIn() {
+        isNotNull();
+        Assertions.assertThat(actual.builtIn())
+                .as("built-in evaluation of %s", subject())
+                .isPresent();
+        return actual.builtIn().orElseThrow();
     }
 
     /** Every field equal, the id and the version included; a state or an evaluation of another type differs. */

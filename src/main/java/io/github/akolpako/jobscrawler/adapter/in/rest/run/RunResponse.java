@@ -22,7 +22,10 @@ import org.jspecify.annotations.Nullable;
  * @param finishedAt {@code null} while the run is {@code running}
  * @param refusal    the answer that blocked the run; {@code null} unless a site blocked it, and for a run
  *                   blocked before refusals were recorded
- * @param model      the model the evaluating agent named; {@code null} for a collect run and when it named none
+ * @param model      the model the evaluating agent named; {@code null} for a collect run, a run of the built-in
+ *                   evaluation and when the agent named none
+ * @param builtIn    the models, limits, usage and end of a run of the built-in evaluation ({@code evaluate});
+ *                   {@code null} for every other stage
  */
 public record RunResponse(
         String id,
@@ -38,7 +41,8 @@ public record RunResponse(
         Instant startedAt,
         @Nullable Instant finishedAt,
         @Nullable RunRefusalBody refusal,
-        @Nullable String model) {
+        @Nullable String model,
+        @Nullable BuiltInRunBody builtIn) {
 
     public static RunResponse from(Run run) {
         return new RunResponse(
@@ -55,6 +59,7 @@ public record RunResponse(
                 run.startedAt(),
                 run.finishedAt().orElse(null),
                 RunRefusalBody.from(run.refusal()),
-                run.model());
+                run.model(),
+                run.builtIn().map(BuiltInRunBody::from).orElse(null));
     }
 }

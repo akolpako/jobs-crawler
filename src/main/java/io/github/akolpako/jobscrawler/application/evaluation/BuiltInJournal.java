@@ -1,0 +1,108 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Consumer;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** The records of the built-in evaluation: every change reads the run again, so a stop from another instance stays. */
+public final class BuiltInJournal {
+
+    static final String INTERRUPTED = "The server stopped while the run was going";
+
+    private static final Logger log = LoggerFactory.getLogger(BuiltInJournal.class);
+
+    private final RunRepository runs;
+    private final Clock clock;
+
+    public BuiltInJournal(RunRepository runs, Clock clock) {
+        this.runs = runs;
+        this.clock = clock;
+    }
+
+    /** Ids of the runs of the built-in evaluation going, on any instance. */
+    public List<String> runningIds() {
+        return runs.findByStatus(RunStatus.RUNNING).stream()
+                .filter(run -> run.stage() == RunStage.EVALUATE)
+                .map(BuiltInJournal::idOf)
+                .toList();
+    }
+
+    /**
+     * Ends the runs left going as {@link StopReason#INTERRUPTED}. Called with the lock of the evaluation held: no run
+     * goes, so they were interrupted.
+     *
+     * @return how many it ended
+     */
+    public int closeInterrupted() {
+        int closed = 0;
+        for (String id : runningIds()) {
+            if (end(id, StopReason.INTERRUPTED, INTERRUPTED)) {
+                closed++;
+            }
+        }
+        return closed;
+    }
+
+    Instant now() {
+        return clock.instant();
+    }
+
+    Optional<Run> latest() {
+        return runs.findLatest(RunStage.EVALUATE);
+    }
+
+    Optional<Run> find(String id) {
+        return runs.findById(id).filter(run -> run.stage() == RunStage.EVALUATE);
+    }
+
+    Run insert(Run run) {
+        return runs.insert(run);
+    }
+
+    Run change(String id, Consumer<Run> change) {
+        return OptimisticRetry.call(() -> {
+            Run run = runs.findById(id).orElseThrow(() -> new IllegalStateException("Run " + id + " is gone"));
+            change.accept(run);
+            return runs.update(run);
+        });
+    }
+
+    /**
+     * Ends the run unless it is over already.
+     *
+     * @param error English, for the journal; {@code null} when there is nothing to add
+     * @return whether this call ended it
+     */
+    boolean end(String id, StopReason reason, @Nullable String error) {
+        Optional<Run> ended = OptimisticRetry.call(() -> runs.findById(id)
+                .filter(run -> run.status() == RunStatus.RUNNING)
+                .map(run -> {
+                    run.end(reason, error, clock.instant());
+                    return runs.update(run);
+                }));
+        ended.ifPresent(run -> log.info(
+                "Built-in evaluation run {} ended {} ({}); errors {}",
+                id,
+                run.status().name().toLowerCase(Locale.ROOT),
+                reason.name().toLowerCase(Locale.ROOT),
+                run.errors().size()));
+        return ended.isPresent();
+    }
+
+    private static String idOf(Run run) {
+        return Objects.requireNonNull(run.id(), "stored run has no id");
+    }
+}

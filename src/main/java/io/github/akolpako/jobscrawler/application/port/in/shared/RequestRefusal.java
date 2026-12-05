@@ -16,7 +16,8 @@ public enum RequestRefusal implements MessageKey {
     UNKNOWN_PLACE("place.unknown_id"),
     UNKNOWN_SPELLING("place.unknown_spelling"),
     UNKNOWN_COMPANY("company.unknown_id"),
-    COLLECTION_IN_PROGRESS("collect.in_progress");
+    COLLECTION_IN_PROGRESS("collect.in_progress"),
+    EVALUATION_RUNNING("evaluation.run_running");
 
     private final String key;
 

@@ -13,7 +13,9 @@ public enum ModelRefusal implements MessageKey {
     KEY_FORMAT,
     KEY_MISSING,
     KEY_REJECTED,
-    PROVIDER_UNREACHABLE;
+    PROVIDER_UNREACHABLE,
+    PRICE_UNKNOWN,
+    USAGE_DAYS;
 
     @Override
     public String key() {

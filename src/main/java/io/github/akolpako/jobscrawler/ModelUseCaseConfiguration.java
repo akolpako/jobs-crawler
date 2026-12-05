@@ -3,12 +3,14 @@ package io.github.akolpako.jobscrawler;
 import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
+import io.github.akolpako.jobscrawler.application.model.ModelUsageService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import java.time.Clock;
 import java.util.stream.Collectors;
@@ -48,5 +50,10 @@ class ModelUseCaseConfiguration {
     ModelChoicesService modelChoicesService(
             ConfigureModelUseCase settings, ModelKeyRepository keys, ModelTables tables) {
         return new ModelChoicesService(settings, keys, tables);
+    }
+
+    @Bean
+    ModelUsageService modelUsageService(RunRepository runs, Clock clock) {
+        return new ModelUsageService(runs, clock);
     }
 }

@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.pipeline.StageSummaries;
 import io.github.akolpako.jobscrawler.application.pipeline.StatsService;
 import io.github.akolpako.jobscrawler.application.pipeline.WaitingPlaces;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
@@ -46,8 +47,9 @@ class PipelineUseCaseConfiguration {
     }
 
     @Bean
-    EvaluateSummary evaluateSummary(RunRepository runs, EvaluateUseCase evaluation) {
-        return new EvaluateSummary(runs, evaluation);
+    EvaluateSummary evaluateSummary(
+            RunRepository runs, EvaluateUseCase evaluation, RunBuiltInEvaluationUseCase builtIn) {
+        return new EvaluateSummary(runs, evaluation, builtIn);
     }
 
     @Bean

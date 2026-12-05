@@ -9,6 +9,9 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -18,6 +21,8 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -37,6 +42,54 @@ public abstract class RunRepositoryContract {
                 repository().insert(RunFixture.collect().startedAt(STARTED_AT).build());
 
         assertThat(stored.id()).isNotBlank();
+    }
+
+    @Test
+    void update_builtInRunEnded_isFoundWithAllFields() {
+        Run run = repository()
+                .insert(RunFixture.builtIn()
+                        .withChoice(new ModelChoice.Manual("claude-haiku-5-5", "claude-sonnet-5-5"))
+                        .withLimits(20, "1.50")
+                        .startedAt(STARTED_AT)
+                        .build());
+        run.chooseModels(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", false, true));
+        run.used("claude-haiku-5-5", new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"));
+        run.used("claude-x", new TokenUsage(10, 1, 0, 0, 2), null);
+        run.requestStop();
+        run.end(StopReason.STOPPED, null, FINISHED_AT);
+
+        Run saved = repository().update(run);
+
+        RunAssert.assertThat(repository().findById(saved.id()).orElseThrow()).hasSameStateAs(saved);
+    }
+
+    @Test
+    void insert_builtInRunGoing_isFoundWithoutModels() {
+        Run stored =
+                repository().insert(RunFixture.builtIn().startedAt(STARTED_AT).build());
+
+        RunAssert.assertThat(repository().findById(stored.id()).orElseThrow())
+                .hasSameStateAs(stored)
+                .isGoing(false)
+                .hasModelsChosen(null);
+    }
+
+    @Test
+    void findStartedSince_runsOfStage_returnsThoseFromThenLatestFirst() {
+        repository()
+                .insert(RunFixture.builtIn()
+                        .startedAt(STARTED_AT.minusSeconds(1))
+                        .succeeded()
+                        .build());
+        Run atStart = repository()
+                .insert(RunFixture.builtIn().startedAt(STARTED_AT).succeeded().build());
+        Run later =
+                repository().insert(RunFixture.builtIn().startedAt(FINISHED_AT).build());
+        repository().insert(RunFixture.collect().startedAt(FINISHED_AT).build());
+
+        assertThat(repository().findStartedSince(RunStage.EVALUATE, STARTED_AT))
+                .extracting(Run::id)
+                .containsExactly(later.id(), atStart.id());
     }
 
     @Test
@@ -155,6 +208,7 @@ public abstract class RunRepositoryContract {
                 Set.of(),
                 List.of(),
                 STARTED_AT,
+                null,
                 null,
                 null,
                 null,

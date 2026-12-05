@@ -4,8 +4,9 @@
 #   backup.sh <directory> [database]   database defaults to jobs
 #
 # Writes <directory>/<database>-<yyyy-MM-dd-HHmmss>.archive.gz and prints its path. The archive is a mongodump
-# archive, read back by restore.sh; it is not the export of the UI. Run from the repository root with the
-# mongo service of docker-compose.yml up.
+# archive, read back by restore.sh; it is not the export of the UI. The key of the AI provider (model_keys)
+# stays out: it never leaves the machine, and restore.sh, which drops only the collections of the archive,
+# keeps it. Run from the repository root with the mongo service of docker-compose.yml up.
 set -euo pipefail
 
 dir="${1:?usage: backup.sh <directory> [database]}"
@@ -16,7 +17,7 @@ file="$dir/$db-$(date +%Y-%m-%d-%H%M%S).archive.gz"
 partial="$file.partial"
 trap 'rm -f "$partial"' EXIT
 
-docker compose exec -T mongo mongodump --quiet --archive --gzip --db "$db" >"$partial"
+docker compose exec -T mongo mongodump --quiet --archive --gzip --db "$db" --excludeCollection=model_keys >"$partial"
 if [[ ! -s "$partial" ]]; then
     echo "backup.sh: mongodump wrote nothing for database $db" >&2
     exit 1

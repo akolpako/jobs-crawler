@@ -1,0 +1,74 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import io.github.akolpako.jobscrawler.domain.model.ApiKey;
+import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
+import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
+import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.time.Instant;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+/**
+ * The key of one provider, by the provider's key as {@code _id}. It stays on this machine: neither the export, nor an
+ * import, nor {@code scripts/backup.sh} touches this collection.
+ *
+ * @param hint         the last characters of the key, for a client that must not see the key
+ * @param checkedAt    {@code null} until the server asks the provider about the key
+ * @param checkOutcome {@code null} until the server asks the provider about the key
+ * @param version      set by the repository, not by Spring: an insert of Spring would start it at 0 again
+ */
+@Document(ModelKeyDocument.COLLECTION)
+record ModelKeyDocument(
+        @Id String id,
+        String key,
+        String hint,
+        Instant savedAt,
+        @Nullable Instant checkedAt,
+        @Nullable String checkOutcome,
+        long version) {
+
+    static final String COLLECTION = "model_keys";
+
+    static String idOf(ProviderKind provider) {
+        return Keys.of(provider);
+    }
+
+    static ModelKeyDocument from(ModelKey key, long version) {
+        KeyCheck check = key.check();
+        return new ModelKeyDocument(
+                idOf(key.provider()),
+                key.key().value(),
+                key.key().hint(),
+                key.savedAt(),
+                check == null ? null : check.at(),
+                check == null ? null : Keys.of(check.outcome()),
+                version);
+    }
+
+    // A document the domain refuses is a fault of the store, not of a client; its message names no part of the key.
+    ModelKey toDomain() {
+        try {
+            return new ModelKey(Keys.parse(ProviderKind.class, id), new ApiKey(key), savedAt, check(), version);
+        } catch (InvalidValueException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
+    private @Nullable KeyCheck check() {
+        Instant at = checkedAt;
+        String outcome = checkOutcome;
+        if (at == null || outcome == null) {
+            return null;
+        }
+        return new KeyCheck(at, Keys.parse(KeyCheckOutcome.class, outcome));
+    }
+
+    /** The record's own text would hold the key. */
+    @Override
+    public String toString() {
+        return "ModelKeyDocument[id=" + id + ", hint=" + hint + ", version=" + version + "]";
+    }
+}

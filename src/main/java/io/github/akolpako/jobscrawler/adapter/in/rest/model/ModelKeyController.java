@@ -1,0 +1,38 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.model;
+
+import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The key of the provider of the AI settings. No answer carries the key; saving it does not call the provider. */
+@RestController
+@RequestMapping("/api/model/key")
+class ModelKeyController {
+
+    private final ManageModelKeyUseCase keys;
+
+    ModelKeyController(ManageModelKeyUseCase keys) {
+        this.keys = keys;
+    }
+
+    @GetMapping
+    ModelKeyBody get() {
+        return keys.key().map(ModelKeyBody::from).orElseGet(() -> ModelKeyBody.none(keys.provider()));
+    }
+
+    @PutMapping
+    ModelKeyBody put(@RequestBody ModelKeyRequest body) {
+        return ModelKeyBody.from(keys.saveKey(body.toDomain()));
+    }
+
+    /** Answers the provider without a key, whether it had one or not. */
+    @DeleteMapping
+    ModelKeyBody delete() {
+        keys.deleteKey();
+        return ModelKeyBody.none(keys.provider());
+    }
+}

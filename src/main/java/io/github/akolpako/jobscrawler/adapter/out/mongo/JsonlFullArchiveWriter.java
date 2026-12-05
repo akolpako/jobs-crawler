@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
  * fields the server does not read go along. One document per line in canonical Extended JSON, which keeps the BSON
  * types (a version is a 64-bit number, a logo binary); only {@code _class} is left out. The locks belong to the
  * running instances and the schema number is the manifest's {@code schemaVersion}, so neither goes to the archive.
+ * The AI settings and the keys of the providers belong to this machine: an archive neither carries nor replaces them.
  */
 @Component
 class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
@@ -47,7 +48,11 @@ class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
             MongoRequestBudget.COLLECTION,
             MongoLimitResets.COLLECTION);
 
-    static final Set<String> LEFT_OUT = Set.of(ShedLocks.COLLECTION, MongoSchemaStore.COLLECTION);
+    static final Set<String> LEFT_OUT = Set.of(
+            ShedLocks.COLLECTION,
+            MongoSchemaStore.COLLECTION,
+            ModelSettingsDocument.COLLECTION,
+            ModelKeyDocument.COLLECTION);
 
     private static final JsonWriterSettings LINE =
             JsonWriterSettings.builder().outputMode(JsonMode.EXTENDED).build();

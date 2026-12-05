@@ -8,6 +8,8 @@ import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUs
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
@@ -18,10 +20,14 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -36,6 +42,8 @@ import org.bson.json.JsonMode;
 import org.bson.json.JsonWriterSettings;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -83,6 +91,12 @@ class ArchiveImportIntegrationTest {
 
     @Autowired
     private ApplicationRepository applications;
+
+    @Autowired
+    private ModelSettingsRepository modelSettings;
+
+    @Autowired
+    private ModelKeyRepository modelKeys;
 
     private Vacancy vacancy;
     private Run running;
@@ -231,6 +245,48 @@ class ArchiveImportIntegrationTest {
 
         assertThat(vacancies.findById(vacancy.id())).isPresent();
         assertThat(criteria.findAll()).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"full", "config"})
+    void export_storedModelSettingsAndKey_leavesThemOut(String scope) throws IOException {
+        storeModelSettingsAndKey();
+
+        SequencedMap<String, String> files = ZipFiles.unzip(mvc.get()
+                .uri("/api/export?scope=" + scope)
+                .exchange()
+                .getResponse()
+                .getContentAsByteArray());
+
+        assertThat(files).doesNotContainKeys("model_settings.jsonl", "model_keys.jsonl");
+        assertThat(files.values()).noneMatch(content -> content.contains(ModelKeyFixture.KEY));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"full", "config"})
+    void importArchive_storedModelSettingsAndKey_keepsThem(String scope) {
+        byte[] archive = mvc.get()
+                .uri("/api/export?scope=" + scope)
+                .exchange()
+                .getResponse()
+                .getContentAsByteArray();
+        ModelSettings stored = storeModelSettingsAndKey();
+
+        assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
+                .hasStatusOk();
+
+        assertThat(modelSettings.find()).contains(stored);
+        assertThat(modelKeys.find(ProviderKind.ANTHROPIC))
+                .get()
+                .extracting(key -> key.key().value())
+                .isEqualTo(ModelKeyFixture.KEY);
+    }
+
+    private ModelSettings storeModelSettingsAndKey() {
+        modelKeys.save(ModelKeyFixture.create().build());
+        return modelSettings.save(ModelSettingsFixture.create()
+                .withModels("claude-haiku-5-5", "claude-opus-5-5")
+                .build());
     }
 
     private byte[] exportFull() {

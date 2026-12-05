@@ -670,6 +670,135 @@ paths:
           description: A fault of the server
       tags:
       - import-controller
+  /api/model/key:
+    delete:
+      operationId: modelKeyDelete
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelKeyBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-key-controller
+    get:
+      operationId: modelKeyGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelKeyBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-key-controller
+    put:
+      operationId: modelKeyPut
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModelKeyRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelKeyBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-key-controller
+  /api/model/settings:
+    get:
+      operationId: modelSettingsGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelSettingsBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-settings-controller
+    put:
+      operationId: modelSettingsPut
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModelSettingsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelSettingsBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-settings-controller
   /api/pipeline:
     get:
       operationId: pipelinePipeline
@@ -3449,6 +3578,12 @@ components:
       - none
       - not_duplicate
       - split
+    KeyCheckOutcome:
+      type: string
+      enum:
+      - accepted
+      - rejected
+      - unreachable
     KnownBody:
       type: object
       properties:
@@ -3548,6 +3683,159 @@ components:
       required:
       - "n"
       - quote
+    ModelKeyBody:
+      type: object
+      properties:
+        checkOutcome:
+          oneOf:
+          - $ref: "#/components/schemas/KeyCheckOutcome"
+          - type: "null"
+        checkedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        hint:
+          type:
+          - string
+          - "null"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        savedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        set:
+          type: boolean
+      required:
+      - checkOutcome
+      - checkedAt
+      - hint
+      - provider
+      - savedAt
+      - set
+    ModelKeyRequest:
+      type: object
+      properties:
+        key:
+          type:
+          - string
+          - "null"
+    ModelLimitsBody:
+      type: object
+      properties:
+        costUsd:
+          type: number
+        vacanciesPerStage:
+          type: integer
+          format: int32
+      required:
+      - costUsd
+      - vacanciesPerStage
+    ModelLimitsRequest:
+      type: object
+      properties:
+        costUsd:
+          type:
+          - number
+          - "null"
+        vacanciesPerStage:
+          type:
+          - integer
+          - "null"
+          format: int32
+    ModelMode:
+      type: string
+      enum:
+      - auto
+      - manual
+    ModelSettingsBody:
+      type: object
+      properties:
+        briefs:
+          type: boolean
+        largeModel:
+          type:
+          - string
+          - "null"
+        limits:
+          $ref: "#/components/schemas/ModelLimitsBody"
+        mode:
+          $ref: "#/components/schemas/ModelMode"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        smallModel:
+          type:
+          - string
+          - "null"
+        tier:
+          oneOf:
+          - $ref: "#/components/schemas/ModelTier"
+          - type: "null"
+        translate:
+          type: boolean
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+      required:
+      - briefs
+      - largeModel
+      - limits
+      - mode
+      - provider
+      - smallModel
+      - tier
+      - translate
+      - version
+    ModelSettingsRequest:
+      type: object
+      properties:
+        briefs:
+          type:
+          - boolean
+          - "null"
+        largeModel:
+          type:
+          - string
+          - "null"
+        limits:
+          oneOf:
+          - $ref: "#/components/schemas/ModelLimitsRequest"
+          - type: "null"
+        mode:
+          oneOf:
+          - $ref: "#/components/schemas/ModelMode"
+          - type: "null"
+        provider:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderKind"
+          - type: "null"
+        smallModel:
+          type:
+          - string
+          - "null"
+        tier:
+          oneOf:
+          - $ref: "#/components/schemas/ModelTier"
+          - type: "null"
+        translate:
+          type:
+          - boolean
+          - "null"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int64
+    ModelTier:
+      type: string
+      enum:
+      - economy
+      - balanced
+      - quality
     NearPassResponse:
       type: object
       properties:
@@ -3960,6 +4248,10 @@ components:
       - accepted
       - rejected
       - outdated
+    ProviderKind:
+      type: string
+      enum:
+      - anthropic
     RatingBody:
       type: object
       properties:

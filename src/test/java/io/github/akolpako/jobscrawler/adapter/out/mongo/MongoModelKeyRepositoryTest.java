@@ -1,0 +1,93 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepositoryContract;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import java.time.Instant;
+import java.util.Date;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.mongodb.core.MongoTemplate;
+
+@DataMongoTest
+@Import({EmbeddedMongoConfiguration.class, MongoModelKeyRepository.class, StoredDocuments.class})
+class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
+
+    private static final String SECRET_PART = "0000000000000000";
+
+    @Autowired
+    private MongoModelKeyRepository repository;
+
+    @Autowired
+    private StoredDocuments documents;
+
+    @Override
+    protected ModelKeyRepository repository() {
+        return repository;
+    }
+
+    @Test
+    void save_key_storesItWithHintUnderProvider() {
+        repository.save(ModelKeyFixture.create().build());
+
+        documents
+                .assertThat("model_keys", "anthropic")
+                .hasField("key", ModelKeyFixture.KEY)
+                .hasField("hint", "AbCd")
+                .hasField("savedAt", Date.from(ModelKeyFixture.SAVED_AT))
+                .hasNoFields("checkedAt", "checkOutcome");
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class TemplateLogsOnDebug {
+
+        private final Logger template = (Logger) LoggerFactory.getLogger(MongoTemplate.class);
+        private Level level;
+
+        @BeforeEach
+        void logTemplateOnDebug() {
+            level = template.getLevel();
+            template.setLevel(Level.DEBUG);
+        }
+
+        @AfterEach
+        void restoreLevel() {
+            template.setLevel(level);
+        }
+
+        @Test
+        void save_newKey_logsNoPartOfIt(CapturedOutput output) {
+            repository.save(ModelKeyFixture.create().build());
+
+            assertThat(output.getAll()).contains("model_keys").doesNotContain(SECRET_PART);
+        }
+
+        @Test
+        void save_overStoredKey_logsNoPartOfIt(CapturedOutput output) {
+            ModelKey stored = repository.save(ModelKeyFixture.create()
+                    .withSavedAt(Instant.parse("2026-12-01T09:00:00Z"))
+                    .build());
+
+            repository.save(
+                    ModelKeyFixture.create().withVersion(stored.version()).build());
+
+            assertThat(output.getAll()).contains("model_keys").doesNotContain(SECRET_PART);
+        }
+    }
+}

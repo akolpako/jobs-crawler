@@ -276,6 +276,38 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/model/key": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["modelKeyGet"];
+        readonly put: operations["modelKeyPut"];
+        readonly post?: never;
+        readonly delete: operations["modelKeyDelete"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/model/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["modelSettingsGet"];
+        readonly put: operations["modelSettingsPut"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/pipeline": {
         readonly parameters: {
             readonly query?: never;
@@ -1338,6 +1370,8 @@ export interface components {
         };
         /** @enum {string} */
         readonly JournalVerdict: "merged" | "merged_hidden" | "parallel" | "reposted" | "doubtful" | "none" | "not_duplicate" | "split";
+        /** @enum {string} */
+        readonly KeyCheckOutcome: "accepted" | "rejected" | "unreachable";
         readonly KnownBody: {
             readonly id: string;
             readonly matched: string | null;
@@ -1375,6 +1409,57 @@ export interface components {
             readonly n: number;
             readonly quote: string;
         };
+        readonly ModelKeyBody: {
+            readonly checkOutcome: components["schemas"]["KeyCheckOutcome"] | null;
+            /** Format: date-time */
+            readonly checkedAt: string | null;
+            readonly hint: string | null;
+            readonly provider: components["schemas"]["ProviderKind"];
+            /** Format: date-time */
+            readonly savedAt: string | null;
+            readonly set: boolean;
+        };
+        readonly ModelKeyRequest: {
+            readonly key?: string | null;
+        };
+        readonly ModelLimitsBody: {
+            readonly costUsd: number;
+            /** Format: int32 */
+            readonly vacanciesPerStage: number;
+        };
+        readonly ModelLimitsRequest: {
+            readonly costUsd?: number | null;
+            /** Format: int32 */
+            readonly vacanciesPerStage?: number | null;
+        };
+        /** @enum {string} */
+        readonly ModelMode: "auto" | "manual";
+        readonly ModelSettingsBody: {
+            readonly briefs: boolean;
+            readonly largeModel: string | null;
+            readonly limits: components["schemas"]["ModelLimitsBody"];
+            readonly mode: components["schemas"]["ModelMode"];
+            readonly provider: components["schemas"]["ProviderKind"];
+            readonly smallModel: string | null;
+            readonly tier: components["schemas"]["ModelTier"] | null;
+            readonly translate: boolean;
+            /** Format: int64 */
+            readonly version: number | null;
+        };
+        readonly ModelSettingsRequest: {
+            readonly briefs?: boolean | null;
+            readonly largeModel?: string | null;
+            readonly limits?: components["schemas"]["ModelLimitsRequest"] | null;
+            readonly mode?: components["schemas"]["ModelMode"] | null;
+            readonly provider?: components["schemas"]["ProviderKind"] | null;
+            readonly smallModel?: string | null;
+            readonly tier?: components["schemas"]["ModelTier"] | null;
+            readonly translate?: boolean | null;
+            /** Format: int64 */
+            readonly version?: number | null;
+        };
+        /** @enum {string} */
+        readonly ModelTier: "economy" | "balanced" | "quality";
         readonly NearPassResponse: {
             readonly failWords: readonly string[];
             readonly id: string;
@@ -1529,6 +1614,8 @@ export interface components {
         readonly ProposalSource: "reject_reasons" | "other_marks" | "title_audit";
         /** @enum {string} */
         readonly ProposalStatus: "pending" | "accepted" | "rejected" | "outdated";
+        /** @enum {string} */
+        readonly ProviderKind: "anthropic";
         readonly RatingBody: {
             readonly group: string;
             readonly minus: readonly number[];
@@ -2956,6 +3043,204 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ImportPreviewResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelKeyGet: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelKeyBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelKeyPut: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ModelKeyRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelKeyBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelKeyDelete: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelKeyBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelSettingsGet: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelSettingsBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelSettingsPut: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ModelSettingsRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelSettingsBody"];
                 };
             };
             /** @description Refused by the server */

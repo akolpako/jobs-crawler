@@ -1,0 +1,101 @@
+package io.github.akolpako.jobscrawler.application.evaluation;
+
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.util.List;
+
+/**
+ * The translations of the vacancies a rating batch rated, one call of the small model each, saved as the agent saves
+ * them. A vacancy the rating rejected, or one with a translation in any language, is not translated. A translation the
+ * server does not take is noted in the run and not asked for again.
+ */
+final class BuiltInTranslations {
+
+    private final RunMeter meter;
+    private final BuiltInSteps steps;
+    private final ModelTarget target;
+    private final boolean wanted;
+
+    /** @param wanted whether the user wants the texts translated; without, no call is made */
+    BuiltInTranslations(RunMeter meter, BuiltInSteps steps, ModelTarget target, boolean wanted) {
+        this.meter = meter;
+        this.steps = steps;
+        this.target = target;
+        this.wanted = wanted;
+    }
+
+    /**
+     * Translates the rated vacancies among {@code accepted}, while the run may make another call.
+     *
+     * @param accepted the vacancies as the submission of the rating stored them
+     * @throws ProviderException when the provider gave no answer for another reason than a text too large
+     */
+    void translate(List<Vacancy> accepted) {
+        if (!wanted) {
+            return;
+        }
+        MainLanguage language = steps.language();
+        int translated = 0;
+        for (Vacancy vacancy : accepted) {
+            String text = vacancy.text();
+            if (vacancy.status() != VacancyStatus.NEW || vacancy.translation() != null || text == null) {
+                continue;
+            }
+            if (meter.beforeCall().isPresent()) {
+                break;
+            }
+            translated += translated(StageBatches.idOf(vacancy), text, language) ? 1 : 0;
+        }
+        int done = translated;
+        if (done > 0) {
+            meter.change(run -> run.counted(BuiltInCounters.translations(done)));
+        }
+    }
+
+    private boolean translated(String vacancyId, String text, MainLanguage language) {
+        TranslationReply reply;
+        try {
+            reply = steps.model()
+                    .translate(new TranslationCall(target, steps.guides().part(GuidePart.TRANSLATION), language, text));
+        } catch (ProviderException e) {
+            if (e.failure() != ProviderFailure.TOO_LARGE) {
+                throw e;
+            }
+            noted(vacancyId, String.valueOf(e.getMessage()));
+            return false;
+        }
+        meter.used(target, reply.usage());
+        return switch (reply) {
+            case TranslationReply.Translated given -> saved(vacancyId, given, language);
+            case TranslationReply.NotTranslated notTranslated -> {
+                noted(vacancyId, notTranslated.problem());
+                yield false;
+            }
+        };
+    }
+
+    private boolean saved(String vacancyId, TranslationReply.Translated given, MainLanguage language) {
+        try {
+            steps.translations().translate(vacancyId, given.sourceLanguage(), language.key(), given.text());
+            return true;
+        } catch (InvalidValueException | IllegalTransitionException | UnknownVacancyException e) {
+            noted(vacancyId, String.valueOf(e.getMessage()));
+            return false;
+        }
+    }
+
+    private void noted(String vacancyId, String problem) {
+        meter.change(run -> run.addError("No translation of " + vacancyId + ": " + problem));
+    }
+}

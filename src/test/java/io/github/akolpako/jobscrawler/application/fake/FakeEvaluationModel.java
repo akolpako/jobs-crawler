@@ -11,6 +11,8 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.company.Company;
@@ -46,7 +48,47 @@ public final class FakeEvaluationModel implements EvaluationModel {
     private final Deque<Function<BriefCall, BriefReply>> briefScript = new ArrayDeque<>();
     private final List<BriefCall> briefCalls = new ArrayList<>();
     private Function<BriefCall, BriefReply> otherBriefs = FakeEvaluationModel::plainBrief;
+    private final Deque<Function<TranslationCall, TranslationReply>> translationScript = new ArrayDeque<>();
+    private final List<TranslationCall> translationCalls = new ArrayList<>();
     private boolean searchesWeb = true;
+
+    /** Answers the next translation call so; once the script is used up by {@link #fromGerman}. */
+    public FakeEvaluationModel thenTranslates(Function<TranslationCall, TranslationReply> reply) {
+        translationScript.add(reply);
+        return this;
+    }
+
+    /** Fails the next translation call as the provider would. */
+    public FakeEvaluationModel thenTranslationFails(ProviderFailure failure) {
+        return thenTranslates(call -> {
+            throw new ProviderException(failure, "Anthropic answered with " + failure);
+        });
+    }
+
+    public List<TranslationCall> translationCalls() {
+        return List.copyOf(translationCalls);
+    }
+
+    @Override
+    public TranslationReply translate(TranslationCall call) {
+        translationCalls.add(call);
+        Function<TranslationCall, TranslationReply> next = translationScript.poll();
+        return next == null ? fromGerman(call) : next.apply(call);
+    }
+
+    /** The text is German, and its translation is the text marked with the target language. */
+    public static TranslationReply fromGerman(TranslationCall call) {
+        return new TranslationReply.Translated("de", "[" + call.language().key() + "] " + call.text(), USAGE);
+    }
+
+    /** The text is in the target language already. */
+    public static TranslationReply inTargetLanguage(TranslationCall call) {
+        return new TranslationReply.Translated(call.language().key(), null, USAGE);
+    }
+
+    public static TranslationReply noTranslation(String problem) {
+        return new TranslationReply.NotTranslated(problem, USAGE);
+    }
 
     /** Answers the next rating call so; once the script is used up every vacancy is rated with plus 1. */
     public FakeEvaluationModel thenRates(Function<RatingCall, RatingReply> reply) {

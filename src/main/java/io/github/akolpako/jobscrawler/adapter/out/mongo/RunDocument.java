@@ -163,6 +163,7 @@ record RunDocument(
             int ratingRejected,
             int briefs,
             int briefsSkipped,
+            int translated,
             @Nullable List<RefusedDocument> refused,
             boolean stopRequested,
             @Nullable String stopReason) {
@@ -191,6 +192,7 @@ record RunDocument(
                     evaluation.counters().ratingRejected(),
                     evaluation.counters().briefs(),
                     evaluation.counters().briefsSkipped(),
+                    evaluation.counters().translated(),
                     evaluation.refused().stream().map(RefusedDocument::from).toList(),
                     evaluation.stopRequested(),
                     evaluation.progress() instanceof Progress.Ended ended ? Keys.of(ended.reason()) : null);
@@ -209,7 +211,8 @@ record RunDocument(
                         limits.toDomain(),
                         chosen(runId),
                         usage.stream().map(UsageDocument::toDomain).toList(),
-                        new BuiltInCounters(passed, filtered, places, rated, ratingRejected, briefs, briefsSkipped),
+                        new BuiltInCounters(
+                                passed, filtered, places, rated, ratingRejected, briefs, briefsSkipped, translated),
                         refused == null
                                 ? List.of()
                                 : refused.stream()

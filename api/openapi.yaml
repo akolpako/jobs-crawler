@@ -2674,6 +2674,9 @@ components:
           oneOf:
           - $ref: "#/components/schemas/ModelTier"
           - type: "null"
+        translated:
+          type: integer
+          format: int32
         usage:
           type: array
           items:
@@ -2698,6 +2701,7 @@ components:
       - stopReason
       - stopRequested
       - tier
+      - translated
       - usage
     BuiltInStageBody:
       type: object

@@ -1101,6 +1101,8 @@ export interface components {
             readonly stopReason: components["schemas"]["StopReason"] | null;
             readonly stopRequested: boolean;
             readonly tier: components["schemas"]["ModelTier"] | null;
+            /** Format: int32 */
+            readonly translated: number;
             readonly usage: readonly components["schemas"]["RunUsageBody"][];
         };
         readonly BuiltInStageBody: {

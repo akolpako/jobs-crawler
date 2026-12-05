@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sourceLanguage"],
+  "properties": {
+    "sourceLanguage": {"type": "string", "description": "The language of the original text, ISO 639-1: de, fr, it, en"},
+    "text": {"type": "string", "description": "The whole text in the target language; leave out when sourceLanguage equals the target language"}
+  }
+}

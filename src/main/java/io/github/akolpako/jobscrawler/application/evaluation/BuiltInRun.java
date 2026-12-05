@@ -110,7 +110,7 @@ final class BuiltInRun implements Runnable {
         StopReason filtered = new BuiltInFilter(meter, steps, target(table, chosen.small()), excluded(RunStage.FILTER))
                 .run()
                 .orElse(null);
-        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen.large(), offeredModels)), null);
+        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen, offeredModels)), null);
     }
 
     /**
@@ -125,15 +125,18 @@ final class BuiltInRun implements Runnable {
     }
 
     private Optional<StopReason> rate(
-            RunMeter meter, @Nullable ModelTable table, String model, List<OfferedModel> offered) {
+            RunMeter meter, @Nullable ModelTable table, ChosenModels chosen, List<OfferedModel> offered) {
+        String model = chosen.large();
         ModelTarget large = target(table, model);
         boolean searches = steps.model().searchesWeb(provider)
                 && offered.stream()
                         .filter(found -> found.id().equals(model))
                         .noneMatch(found -> Boolean.FALSE.equals(found.webSearch()));
-        boolean wanted = models.settings().find().map(ModelSettings::briefs).orElse(ModelSettings.DEFAULT.briefs());
-        BuiltInBriefs briefs = new BuiltInBriefs(meter, steps, searches ? large : null, wanted);
-        return new BuiltInRating(meter, steps, large, excluded(RunStage.RATING), briefs).run();
+        ModelSettings wanted = models.settings().find().orElse(ModelSettings.DEFAULT);
+        RatingFollowUps followUps = new RatingFollowUps(
+                new BuiltInBriefs(meter, steps, searches ? large : null, wanted.briefs()),
+                new BuiltInTranslations(meter, steps, target(table, chosen.small()), wanted.translate()));
+        return new BuiltInRating(meter, steps, large, excluded(RunStage.RATING), followUps).run();
     }
 
     /** The vacancies runs of the stage gave up on lately with the active criteria. */

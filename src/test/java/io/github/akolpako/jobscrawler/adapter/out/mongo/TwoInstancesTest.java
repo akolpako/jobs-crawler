@@ -33,6 +33,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.StepSaving;
 import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
@@ -60,6 +61,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmi
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchive;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
@@ -457,7 +459,7 @@ class TwoInstancesTest {
                             new WaitingWork(evaluation, spellings),
                             new FakeEvaluationModel(),
                             new EvaluationGuides(),
-                            companyService,
+                            new StepSaving(companyService, new TranslationService(vacancies, Clock.systemUTC())),
                             new StepStores(criteria, settings, vacancies, pipelineClock)),
                     new MongoEvaluateLock(locks),
                     new BuiltInJournal(runs, Clock.systemUTC()),

@@ -9,6 +9,8 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorre
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,6 +34,7 @@ class ModelEvaluation implements EvaluationModel {
     static final String SUBMIT_FILTER = "submit_filter";
     static final String SUBMIT_RATING = "submit_rating";
     static final String SAVE_BRIEF = "save_brief";
+    static final String SAVE_TRANSLATION = "save_translation";
 
     /** The most tokens of a filter answer; ten verdicts with quotes and ten places come to about a thousand. */
     static final int FILTER_MAX_TOKENS = 4_000;
@@ -45,11 +48,15 @@ class ModelEvaluation implements EvaluationModel {
     /** The most web searches of one brief. */
     static final int BRIEF_SEARCHES = 3;
 
+    /** The most tokens of a translation; a long vacancy text comes to about four thousand. */
+    static final int TRANSLATION_MAX_TOKENS = 6_000;
+
     private final ProviderClients clients;
     private final JsonMapper json;
     private final JsonNode filterSchema;
     private final JsonNode ratingSchema;
     private final JsonNode briefSchema;
+    private final JsonNode translationSchema;
 
     ModelEvaluation(ProviderClients clients, JsonMapper json) {
         this.clients = clients;
@@ -57,6 +64,7 @@ class ModelEvaluation implements EvaluationModel {
         this.filterSchema = schema(json, SUBMIT_FILTER);
         this.ratingSchema = schema(json, SUBMIT_RATING);
         this.briefSchema = schema(json, SAVE_BRIEF);
+        this.translationSchema = schema(json, SAVE_TRANSLATION);
     }
 
     @Override
@@ -126,6 +134,37 @@ class ModelEvaluation implements EvaluationModel {
             return new BriefReply.NotWritten(String.valueOf(e.getMessage()), reply.usage());
         } catch (JacksonException e) {
             return new BriefReply.NotWritten(notInSchema(SAVE_BRIEF, e), reply.usage());
+        }
+    }
+
+    @Override
+    public TranslationReply translate(TranslationCall call) {
+        ModelTarget target = call.target();
+        ProviderReply reply = clients.client(target.provider())
+                .send(
+                        target.key(),
+                        new ProviderRequest(
+                                target.model(),
+                                List.of(new SystemBlock(call.guide(), true)),
+                                List.of(new ProviderTurn(ProviderTurn.Role.USER, TranslationPrompt.text(call))),
+                                new ReplyTool(
+                                        SAVE_TRANSLATION,
+                                        "Save the translation of the text of the vacancy",
+                                        translationSchema,
+                                        target.forcedToolChoice()),
+                                null,
+                                TRANSLATION_MAX_TOKENS));
+        JsonNode input = reply.toolInput();
+        if (input == null) {
+            return new TranslationReply.NotTranslated(notCalled(reply, SAVE_TRANSLATION), reply.usage());
+        }
+        try {
+            TranslationAnswer answer = json.treeToValue(input, TranslationAnswer.class);
+            return new TranslationReply.Translated(answer.source(), answer.text(), reply.usage());
+        } catch (MalformedReplyException e) {
+            return new TranslationReply.NotTranslated(String.valueOf(e.getMessage()), reply.usage());
+        } catch (JacksonException e) {
+            return new TranslationReply.NotTranslated(notInSchema(SAVE_TRANSLATION, e), reply.usage());
         }
     }
 

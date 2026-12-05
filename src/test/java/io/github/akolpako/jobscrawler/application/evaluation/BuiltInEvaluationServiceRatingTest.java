@@ -100,7 +100,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .isOk()
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0, 2));
         }
 
         @Test
@@ -228,7 +228,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.briefCalls()).isEmpty();
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2));
         }
 
         @Test
@@ -238,7 +238,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.briefCalls()).isEmpty();
-            RunAssert.assertThat(run).isOk().hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1));
+            RunAssert.assertThat(run).isOk().hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2));
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
         }
 
@@ -248,7 +248,9 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1));
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2));
             assertThat(run.errors()).singleElement().asString().startsWith("No brief of " + COMPANY);
         }
 
@@ -268,7 +270,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2));
+                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2, 3));
             assertThat(run.errors()).singleElement().asString().startsWith("Briefs are off for the rest of the run");
         }
     }
@@ -325,7 +327,11 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(run.builtIn().orElseThrow().usage())
                     .extracting(ModelUsage::model, ModelUsage::tokens)
                     .containsExactly(
-                            tuple(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE),
+                            tuple(
+                                    ModelTableFixture.HAIKU,
+                                    FakeEvaluationModel.USAGE
+                                            .plus(FakeEvaluationModel.USAGE)
+                                            .plus(FakeEvaluationModel.USAGE)),
                             tuple(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)));
         }
     }

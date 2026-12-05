@@ -27,6 +27,13 @@ public interface EvaluationModel {
      */
     BriefReply brief(BriefCall call);
 
+    /**
+     * Asks for the translation of the text of a rated vacancy into the main language.
+     *
+     * @throws ProviderException when the provider gave no answer
+     */
+    TranslationReply translate(TranslationCall call);
+
     /** Whether the provider searches the web for its models; without it no brief is written. */
     boolean searchesWeb(ProviderKind provider);
 }

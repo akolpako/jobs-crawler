@@ -38,6 +38,11 @@ public final class ModelSettingsFixture {
         return this;
     }
 
+    public ModelSettingsFixture withTranslate(boolean translate) {
+        this.translate = translate;
+        return this;
+    }
+
     public ModelSettingsFixture withLimits(int vacanciesPerStage, String costUsd) {
         this.limits = new ModelLimits(vacanciesPerStage, new BigDecimal(costUsd));
         return this;

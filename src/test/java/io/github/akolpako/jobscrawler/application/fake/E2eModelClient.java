@@ -12,6 +12,8 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
@@ -46,7 +48,8 @@ import java.util.Objects;
  * <p>As the model of the built-in evaluation it judges a filter batch by fixed sentences: a line of the text naming
  * fluent German, a fixed term, a junior position or an office in Germany fails the hard rule of the example preset it
  * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. It rates every
- * vacancy with the first plus of the criteria and writes a brief without findings.
+ * vacancy with the first plus of the criteria, writes a brief without findings and finds every text in the main
+ * language already, so the pages show the texts as they are.
  */
 public final class E2eModelClient implements ModelCatalog, EvaluationModel {
 
@@ -116,6 +119,11 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel {
                 new BriefUpdate(
                         BriefUpdate.Kind.SHORT, "About " + call.company() + ": not found (e2e)", null, null, null),
                 USAGE);
+    }
+
+    @Override
+    public TranslationReply translate(TranslationCall call) {
+        return new TranslationReply.Translated(call.language().key(), null, USAGE);
     }
 
     @Override

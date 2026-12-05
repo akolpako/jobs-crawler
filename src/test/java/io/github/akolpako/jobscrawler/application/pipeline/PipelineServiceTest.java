@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.StepSaving;
 import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
@@ -61,6 +62,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Sour
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.application.tracker.ApplicationTally;
+import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
@@ -155,7 +157,10 @@ class PipelineServiceTest {
                                     clock)),
                     new FakeEvaluationModel(),
                     new EvaluationGuides(),
-                    new CompanyService(companies, vacancies, applications, new FakeCompanyLogoStore(), pipelineClock),
+                    new StepSaving(
+                            new CompanyService(
+                                    companies, vacancies, applications, new FakeCompanyLogoStore(), pipelineClock),
+                            new TranslationService(vacancies, clock)),
                     new StepStores(criteria, new FakeSettingsRepository(), vacancies, pipelineClock)),
             new FakeEvaluateLock(),
             new BuiltInJournal(runs, clock),

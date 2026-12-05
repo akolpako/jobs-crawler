@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The step of the rating of one run: a call of the large model per batch, then the briefs its companies need, then,
- * when a brief found a recent red flag, the batch rated once more with it, and the answer submitted as the agent's
- * would be. An answer the server does not take goes back to the model with the refusal, at most
+ * when a brief found a recent red flag, the batch rated once more with it, the answer submitted as the agent's
+ * would be, and then the translations of the vacancies it rated. An answer the server does not take goes back to the model with the refusal, at most
  * {@value BuiltInFilter#CORRECTIONS} times; then the ratings are submitted one by one and the run gives up on the
  * vacancies still refused.
  */
@@ -42,14 +42,16 @@ final class BuiltInRating {
     private final BuiltInSteps steps;
     private final ModelTarget target;
     private final StageBatches batches;
-    private final BuiltInBriefs briefs;
+    private final RatingFollowUps followUps;
+    private final List<Vacancy> accepted = new ArrayList<>();
 
     /** @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on */
-    BuiltInRating(RunMeter meter, BuiltInSteps steps, ModelTarget target, Set<String> excluded, BuiltInBriefs briefs) {
+    BuiltInRating(
+            RunMeter meter, BuiltInSteps steps, ModelTarget target, Set<String> excluded, RatingFollowUps followUps) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
-        this.briefs = briefs;
+        this.followUps = followUps;
         this.batches =
                 new StageBatches(EvaluationStage.RATING, meter, steps.waiting().evaluation(), target.model(), excluded);
     }
@@ -78,12 +80,17 @@ final class BuiltInRating {
     }
 
     private Optional<StopReason> rateOrRelease(Batch batch) {
+        Optional<StopReason> stop;
         try {
-            return rate(batch);
+            stop = rate(batch);
         } catch (ProviderException e) {
             batches.release(batch);
             throw e;
         }
+        List<Vacancy> rated = List.copyOf(accepted);
+        accepted.clear();
+        followUps.translations().translate(rated);
+        return stop;
     }
 
     /**
@@ -125,7 +132,7 @@ final class BuiltInRating {
      *     the run may make another call; {@code null} otherwise
      */
     private @Nullable Batch flaggedByBriefs(Batch batch, RatingReply.Answered answered) {
-        Optional<Batch> flagged = briefs.write(batch, answered.ratings());
+        Optional<Batch> flagged = followUps.briefs().write(batch, answered.ratings());
         return flagged.isPresent() && meter.beforeCall().isEmpty() ? flagged.get() : null;
     }
 
@@ -263,6 +270,7 @@ final class BuiltInRating {
         int rejected = (int) submitted.accepted().stream()
                 .filter(vacancy -> vacancy.status() == VacancyStatus.FILTERED)
                 .count();
+        accepted.addAll(submitted.accepted());
         batches.submitted(submitted.accepted().size());
         meter.change(run -> run.counted(BuiltInCounters.rating(rated, rejected)));
     }

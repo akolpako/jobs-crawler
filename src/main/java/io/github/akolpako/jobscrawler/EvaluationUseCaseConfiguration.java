@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
+import io.github.akolpako.jobscrawler.application.evaluation.StepSaving;
 import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
@@ -17,6 +18,7 @@ import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompanie
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.TranslateUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
@@ -92,9 +94,14 @@ class EvaluationUseCaseConfiguration {
             WaitingWork waiting,
             EvaluationModel model,
             EvaluationGuideQuery guides,
-            ManageCompaniesUseCase companies,
+            StepSaving saving,
             StepStores stores) {
-        return new BuiltInSteps(waiting, model, guides, companies, stores);
+        return new BuiltInSteps(waiting, model, guides, saving, stores);
+    }
+
+    @Bean
+    StepSaving stepSaving(ManageCompaniesUseCase companies, TranslateUseCase translations) {
+        return new StepSaving(companies, translations);
     }
 
     /** Runs go on Spring Boot's application task executor, as collections do. */

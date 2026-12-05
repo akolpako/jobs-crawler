@@ -19,6 +19,8 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorre
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
@@ -288,6 +290,17 @@ class ModelEvaluationTest {
         return evaluation.rate(RATING_CALL);
     }
 
+    private static final TranslationCall TRANSLATION_CALL = new TranslationCall(
+            new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.HAIKU, true),
+            "Translate.",
+            MainLanguage.RU,
+            VacancyFixture.TEXT);
+
+    private TranslationReply translation(@Nullable String toolInput) {
+        client.answers(toolInput == null ? null : JSON.readTree(toolInput));
+        return evaluation.translate(TRANSLATION_CALL);
+    }
+
     private BriefReply brief(@Nullable String toolInput) {
         client.answers(toolInput == null ? null : JSON.readTree(toolInput));
         return evaluation.brief(BRIEF_CALL);
@@ -470,6 +483,62 @@ class ModelEvaluationTest {
         @Test
         void searchesWeb_providerWithSearch_isTrue() {
             assertThat(evaluation.searchesWeb(ProviderKind.ANTHROPIC)).isTrue();
+        }
+    }
+
+    @Nested
+    class Translation {
+
+        @Test
+        void translate_sendsCachedGuideAndTextWithForcedTool() {
+            evaluation.translate(TRANSLATION_CALL);
+
+            ProviderRequest request = client.request();
+            assertThat(request.system()).containsExactly(new SystemBlock("Translate.", true));
+            assertThat(request.turns())
+                    .singleElement()
+                    .extracting(ProviderTurn::text)
+                    .asString()
+                    .contains("into the language ru")
+                    .endsWith("\n\n" + VacancyFixture.TEXT);
+            assertThat(request.webSearches()).isNull();
+            assertThat(request.maxTokens()).isEqualTo(6_000);
+            assertThat(request.tool().name()).isEqualTo("save_translation");
+            assertThat(request.tool().forced()).isTrue();
+            assertThat(request.tool().schema()).isEqualTo(Schemas.read("save_translation"));
+        }
+
+        @Test
+        void translate_text_readAsTranslated() {
+            TranslationReply reply = translation("""
+                    {"sourceLanguage": "de", "text": "Мы строим платёжные системы."}""");
+
+            assertThat(reply).isEqualTo(new TranslationReply.Translated("de", "Мы строим платёжные системы.", USAGE));
+        }
+
+        @Test
+        void translate_withoutText_readAsInTargetLanguage() {
+            TranslationReply reply = translation("""
+                    {"sourceLanguage": "ru"}""");
+
+            assertThat(reply).isEqualTo(new TranslationReply.Translated("ru", null, USAGE));
+        }
+
+        @Test
+        void translate_blankLanguage_isNotTranslated() {
+            TranslationReply reply = translation("""
+                    {"sourceLanguage": " ", "text": "Text"}""");
+
+            assertThat(reply).isEqualTo(new TranslationReply.NotTranslated("The field sourceLanguage is blank", USAGE));
+        }
+
+        @Test
+        void translate_noToolCall_isNotTranslated() {
+            TranslationReply reply = translation(null);
+
+            assertThat(reply)
+                    .isEqualTo(new TranslationReply.NotTranslated(
+                            "You ended your turn (end_turn) without calling the tool save_translation", USAGE));
         }
     }
 

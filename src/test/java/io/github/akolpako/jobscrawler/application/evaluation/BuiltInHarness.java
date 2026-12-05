@@ -28,6 +28,7 @@ import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -113,12 +114,14 @@ abstract class BuiltInHarness {
                         new WaitingWork(evaluationOf(vacanciesOf), spellingsOf(vacanciesOf)),
                         model,
                         new EvaluationGuides(),
-                        new CompanyService(
-                                companies,
-                                vacanciesOf,
-                                new FakeApplicationRepository(),
-                                new FakeCompanyLogoStore(),
-                                calendar),
+                        new StepSaving(
+                                new CompanyService(
+                                        companies,
+                                        vacanciesOf,
+                                        new FakeApplicationRepository(),
+                                        new FakeCompanyLogoStore(),
+                                        calendar),
+                                new TranslationService(vacanciesOf, clock)),
                         new StepStores(criteria, mainSettings, vacanciesOf, calendar)),
                 lock,
                 journal,

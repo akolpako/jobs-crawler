@@ -14,7 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 public final class Schemas {
 
     /** The tool of each step of the built-in evaluation. */
-    public static final List<String> TOOLS = List.of("submit_filter", "submit_rating", "save_brief");
+    public static final List<String> TOOLS =
+            List.of("submit_filter", "submit_rating", "save_brief", "save_translation");
 
     private Schemas() {}
 

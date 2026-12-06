@@ -588,6 +588,10 @@ a.run.off:hover { background: var(--muted); filter: none; }
 .st.warn { color: var(--minus); }
 .st.run { color: var(--accent); border-style: dashed; }
 .st.idle { color: var(--faint); }
+.st.info { color: var(--muted); }
+/* The status icon "running" is not the round play button that shares the class name. */
+.st.run { position: static; width: 18px; height: 18px; padding: 0; border: 1.5px dashed currentColor; background: none; cursor: default; }
+.st.run svg { width: 10px; height: 10px; fill: none; }
 
 /* More tones of the status tag */
 .pill.ok { border-color: color-mix(in oklch, var(--plus) 45%, transparent); color: var(--plus); }

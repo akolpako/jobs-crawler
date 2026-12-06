@@ -37,7 +37,7 @@ const App = (() => {
       facts: ['<b>14</b> waiting for text', 'last run today 06:00'], drop: '187 dropped by title<br>1 merged with an earlier posting' },
     { key: 'evaluate', name: 'Evaluate', you: 0, ai: 9, run: true, facts: ['<b>9</b> waiting for the agent'], drop: '31 filtered out' },
     { key: 'review', name: 'Review', you: 6, ai: null, facts: ['<b>5</b> new: green 2, yellow 3', '<b>1</b> possible duplicate', '<b>4</b> on the watch list'], drop: '9 rejected by you' },
-    { key: 'prepare', name: 'Prepare', you: 1, ai: 2, facts: ['<b>2</b> not started', '<b>1</b> in work', '<b>1</b> ready to apply'], drop: '1 closed by the employer' },
+    { key: 'prepare', name: 'Prepare', you: 4, ai: null, facts: ['<b>4</b> to apply', 'your CV checked'], drop: '1 closed by the employer' },
     { key: 'applied', name: 'Applied', you: 0, ai: null, facts: ['<b>4</b> sent', '1 interview, 2 waiting'] },
   ];
   const plain = (html) => html.replace(/<[^>]+>/g, '');
@@ -229,6 +229,7 @@ const App = (() => {
     warn: ['Finished with a problem', '<path d="M6 3v3.6M6 8.7v.1"/>'],
     run: ['Running', '<path d="M6 3.2V6l1.9 1.2"/>'],
     idle: ['Did not run', '<path d="M3.5 6h5"/>'],
+    info: ['Worth knowing', '<path d="M6 5.4v3.4M6 3.3v.1"/>'],
   };
   const st = (kind, title) => `<span class="st ${kind}" title="${title ?? ST[kind][0]}"><svg viewBox="0 0 12 12" aria-hidden="true">${ST[kind][1]}</svg><span class="sr-only">${title ?? ST[kind][0]}</span></span>`;
 

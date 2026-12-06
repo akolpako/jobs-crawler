@@ -9,7 +9,6 @@ public enum VacancyRefusal implements MessageKey {
     CV_TOO_MANY_LINES,
     CV_LINE_TOO_LONG,
     CV_BLANK_LINE,
-    CV_FILE_UNKNOWN,
     SOURCE_LANGUAGE,
     TRANSLATION_NOT_NEEDED,
     TRANSLATION_TOO_SHORT,
@@ -25,7 +24,6 @@ public enum VacancyRefusal implements MessageKey {
     FILTERED_WITH_OTHER_CRITERIA,
     NOT_JUDGED,
     UNEXPECTED_STATUS,
-    PREPARATION_STATUS,
     ROLE_MISMATCH;
 
     @Override

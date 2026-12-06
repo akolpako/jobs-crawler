@@ -64,7 +64,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @WebMvcTest(VacancyController.class)
 class VacancyControllerTest {
@@ -283,54 +282,21 @@ class VacancyControllerTest {
     }
 
     @Test
-    void get_preparedWithResumeMatcherCheck_returnsTheCheckWithoutScore() {
+    void get_preparedWithCheck_returnsThePreparationWithoutTheCheck() {
         given(vacancies.find("v1"))
                 .willReturn(Optional.of(VacancyFixture.create()
                         .decided(VacancyStatus.PREPARED)
                         .withCvCheck(CvCheckFixture.parsed().build())
                         .build()));
 
-        MvcTestResult result = mvc.get().uri("/api/vacancies/v1").exchange();
-
-        assertThat(result).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"preparation": {"startedAt": "2026-11-14T08:00:00Z", "notePath": null,
-                 "files": [{"kind": "cv", "path": "%1$s"}],
-                 "cvCheck": {"method": "resume_matcher", "file": "%1$s", "checkedAt": "2026-11-14T10:00:00Z",
-                             "extractability": "full", "parseIssues": ["The photo is skipped."],
-                             "gaps": ["Kafka Streams", "Terraform"]}}}""".formatted(CvCheckFixture.CV_FILE));
-        assertThat(result)
-                .bodyJson()
-                .extractingPath("$.preparation.cvCheck")
-                .asMap()
-                .containsOnlyKeys("method", "file", "checkedAt", "extractability", "parseIssues", "gaps");
-    }
-
-    @Test
-    void get_preparingWithWordsOnlyCheck_returnsNoParse() {
-        given(vacancies.find("v1"))
-                .willReturn(Optional.of(VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withCvCheck(CvCheckFixture.wordsOnly().build())
-                        .build()));
-
-        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"preparation": {"cvCheck": {"method": "keywords", "file": "%s", "checkedAt": "2026-11-14T10:00:00Z",
-                                             "extractability": null, "parseIssues": [],
-                                             "gaps": ["Kotlin", "Azure"]}}}""".formatted(
-                        CvCheckFixture.CV_FILE));
-    }
-
-    @Test
-    void get_preparationWithoutCheck_returnsNullCheck() {
-        given(vacancies.find("v1"))
-                .willReturn(Optional.of(
-                        VacancyFixture.create().decided(VacancyStatus.PREPARING).build()));
-
         assertThat(mvc.get().uri("/api/vacancies/v1"))
                 .hasStatusOk()
                 .bodyJson()
-                .extractingPath("$.preparation.cvCheck")
-                .isNull();
+                .extractingPath("$.preparation")
+                .asMap()
+                .containsOnlyKeys("startedAt", "notePath", "files")
+                .containsEntry("startedAt", "2026-11-14T08:00:00Z")
+                .containsEntry("files", List.of(Map.of("kind", "cv", "path", CvCheckFixture.CV_FILE)));
     }
 
     @Test

@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.application.vacancy;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.OtherMarkInUse;
-import io.github.akolpako.jobscrawler.application.port.in.vacancy.PreparationUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.ReasonInUse;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
@@ -153,20 +152,6 @@ public class DecisionService implements DecideUseCase {
             }
         }
         return decided;
-    }
-
-    @Override
-    public Vacancy prepare(String vacancyId, PreparationUpdate update, Actor by) {
-        return OptimisticRetry.call(() -> {
-            Vacancy vacancy = vacancies.findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
-            Instant now = clock.now();
-            if (update.status() == VacancyStatus.PREPARING) {
-                vacancy.startPreparation(update.change(), by, now);
-            } else {
-                vacancy.markPrepared(update.change(), by, now);
-            }
-            return vacancies.update(vacancy);
-        });
     }
 
     @Override

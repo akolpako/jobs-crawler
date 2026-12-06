@@ -41,6 +41,19 @@ public final class ToolCallAssert extends AbstractAssert<ToolCallAssert, ToolCal
         return this;
     }
 
+    /** Succeeded with a JSON answer that has nothing at this JSON pointer, such as {@code /preparation/cvCheck}. */
+    public ToolCallAssert hasNothingAt(String pointer) {
+        succeeded();
+        Assertions.assertThat(JsonMapper.builder()
+                        .build()
+                        .readTree(actual.text())
+                        .at(pointer)
+                        .isMissingNode())
+                .as("%s in the answer of %s is missing", pointer, subject())
+                .isTrue();
+        return this;
+    }
+
     /** Succeeded with exactly this text, not JSON. */
     public ToolCallAssert isText(String expected) {
         succeeded();

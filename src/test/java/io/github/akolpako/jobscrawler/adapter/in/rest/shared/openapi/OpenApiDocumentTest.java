@@ -124,13 +124,6 @@ class OpenApiDocumentTest {
     }
 
     @Test
-    void cvCheckMethod_explicitKeys() {
-        List<String> keys = json().read("$.components.schemas.CvCheckBody.properties.method.enum");
-
-        assertThat(keys).containsExactly("resume_matcher", "keywords");
-    }
-
-    @Test
     void leaseAndFilterStep_shareStepSchema() {
         DocumentContext json = json();
 

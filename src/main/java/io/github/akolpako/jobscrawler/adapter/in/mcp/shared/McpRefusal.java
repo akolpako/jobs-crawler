@@ -18,8 +18,6 @@ public enum McpRefusal implements MessageKey {
     PROPOSAL_FIELD,
     UNKNOWN_DECISION,
     UNKNOWN_KEY,
-    CV_NEEDS_EXTRACTABILITY,
-    CV_KEYWORDS_PARSE,
     ISO_INSTANT,
     REJECTION_NEEDS_REASON,
     STATUS;

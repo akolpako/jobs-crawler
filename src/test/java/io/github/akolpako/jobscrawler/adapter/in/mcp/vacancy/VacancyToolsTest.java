@@ -20,7 +20,6 @@ import io.github.akolpako.jobscrawler.application.port.in.review.ReviewUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.OtherMarkInUse;
-import io.github.akolpako.jobscrawler.application.port.in.vacancy.PreparationUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.ReasonInUse;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.TranslateUseCase;
@@ -41,10 +40,8 @@ import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
-import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
-import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -53,25 +50,17 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import tools.jackson.databind.JsonNode;
 
 @McpSliceTest
 class VacancyToolsTest {
@@ -426,334 +415,18 @@ class VacancyToolsTest {
     }
 
     @Test
-    void setPreparation_preparingWithPaths_passesThemOn() {
-        Vacancy preparing = VacancyFixture.create()
-                .decided(VacancyStatus.PREPARING)
-                .withPreparation(new Preparation(McpSliceTest.NOW, NOTE, List.of(CV)))
-                .build();
-        given(decide.prepare(any(), any(), any())).willReturn(preparing);
-
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation",
-                        Map.of(
-                                "id",
-                                "v1",
-                                "status",
-                                "preparing",
-                                "notePath",
-                                NOTE,
-                                "files",
-                                List.of(Map.of("kind", "cv", "path", CV.path())))))
-                .isJson("""
-                        {"id": "v1", "status": "preparing",
-                         "preparation": {"startedAt": "2026-11-15T09:00:00Z", "notePath": "%s",
-                                         "files": [{"kind": "cv", "path": "%s"}]}}""".formatted(NOTE, CV.path()));
-        verify(decide).prepare("v1", new PreparationUpdate(VacancyStatus.PREPARING, NOTE, List.of(CV)), Actor.AGENT);
-    }
-
-    @Test
-    void setPreparation_preparedWithoutPaths_keepsStored() {
-        given(decide.prepare(any(), any(), any()))
-                .willReturn(VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARED)
-                        .withPreparation(new Preparation(McpSliceTest.NOW, NOTE, List.of()))
-                        .build());
-
-        mcp.call("vacancy_set_preparation", Map.of("id", "v1", "status", "prepared"));
-
-        verify(decide).prepare("v1", new PreparationUpdate(VacancyStatus.PREPARED, null, List.of()), Actor.AGENT);
-    }
-
-    @Test
-    void setPreparation_resumeMatcherCheck_passesItOnAndAnswersItWithoutScore() {
-        given(decide.prepare(any(), any(), any()))
-                .willReturn(VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARED)
-                        .withCvCheck(CvCheckFixture.parsed()
-                                .withCheckedAt(McpSliceTest.NOW)
-                                .build())
-                        .build());
-
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation",
-                        Map.of(
-                                "id",
-                                "v1",
-                                "status",
-                                "prepared",
-                                "files",
-                                List.of(Map.of("kind", "cv", "path", CvCheckFixture.CV_FILE)),
-                                "cvCheck",
-                                Map.of(
-                                        "method",
-                                        "resume_matcher",
-                                        "file",
-                                        CvCheckFixture.CV_FILE,
-                                        "extractability",
-                                        "full",
-                                        "parseIssues",
-                                        List.of("The photo is skipped."),
-                                        "gaps",
-                                        List.of("Kafka Streams", "Terraform")))))
-                .isJson("""
-                        {"id": "v1", "status": "prepared",
-                         "preparation": {"startedAt": "2026-11-14T08:00:00Z",
-                                         "files": [{"kind": "cv", "path": "%1$s"}],
-                                         "cvCheck": {"method": "resume_matcher", "file": "%1$s",
-                                                     "checkedAt": "2026-11-15T09:00:00Z", "extractability": "full",
-                                                     "parseIssues": ["The photo is skipped."],
-                                                     "gaps": ["Kafka Streams", "Terraform"]}}}""".formatted(CvCheckFixture.CV_FILE));
-        verify(decide)
-                .prepare(
-                        "v1",
-                        new PreparationUpdate(
-                                VacancyStatus.PREPARED,
-                                null,
-                                List.of(CvCheckFixture.CV),
-                                CvCheckFixture.parsed().result()),
-                        Actor.AGENT);
-    }
-
-    @Test
-    void setPreparation_keywordsCheck_passesWordsOnly() {
-        given(decide.prepare(any(), any(), any()))
-                .willReturn(VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withCvCheck(CvCheckFixture.wordsOnly().build())
-                        .build());
-
-        mcp.call(
-                "vacancy_set_preparation",
-                Map.of(
-                        "id",
-                        "v1",
-                        "status",
-                        "preparing",
-                        "cvCheck",
-                        Map.of(
-                                "method",
-                                "keywords",
-                                "file",
-                                CvCheckFixture.CV_FILE,
-                                "gaps",
-                                List.of("Kotlin", "Azure"))));
-
-        verify(decide)
-                .prepare(
-                        "v1",
-                        new PreparationUpdate(
-                                VacancyStatus.PREPARING,
-                                null,
-                                List.of(),
-                                CvCheckFixture.wordsOnly().result()),
-                        Actor.AGENT);
-    }
-
-    @Test
-    void setPreparation_withoutCheck_passesNoneAndAnswersTheStoredOne() {
-        given(decide.prepare(any(), any(), any()))
-                .willReturn(VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withCvCheck(CvCheckFixture.wordsOnly().build())
-                        .build());
-
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation", Map.of("id", "v1", "status", "preparing", "notePath", NOTE)))
-                .containsJson("""
-                        {"preparation": {"cvCheck": {"method": "keywords", "file": "%s",
-                                                     "checkedAt": "2026-11-14T10:00:00Z", "parseIssues": [],
-                                                     "gaps": ["Kotlin", "Azure"]}}}""".formatted(CvCheckFixture.CV_FILE));
-        verify(decide)
-                .prepare("v1", new PreparationUpdate(VacancyStatus.PREPARING, NOTE, List.of(), null), Actor.AGENT);
-    }
-
-    @Test
-    void setPreparation_filesWithoutTheCheckedCv_answersWithoutCheck() {
-        given(decide.prepare(any(), any(), any()))
-                .willReturn(VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withPreparation(new Preparation(McpSliceTest.NOW, null, List.of(CV)))
-                        .build());
-
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation",
-                        Map.of(
-                                "id",
-                                "v1",
-                                "status",
-                                "preparing",
-                                "files",
-                                List.of(Map.of("kind", "cv", "path", CV.path())))))
-                .isJson("""
-                        {"id": "v1", "status": "preparing",
-                         "preparation": {"startedAt": "2026-11-15T09:00:00Z",
-                                         "files": [{"kind": "cv", "path": "%s"}]}}""".formatted(CV.path()));
-    }
-
-    @Test
-    void setPreparation_checkOfAFileNotAmongTheCvFiles_answersTheRefusal() {
-        given(decide.prepare(any(), any(), any()))
-                .willThrow(
-                        new InvalidValueException(VacancyRefusal.CV_FILE_UNKNOWN.with("/cv/old.pdf", "[/cv/new.pdf]")));
-
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation",
-                        Map.of(
-                                "id",
-                                "v1",
-                                "status",
-                                "preparing",
-                                "cvCheck",
-                                Map.of("method", "keywords", "file", "/cv/old.pdf"))))
-                .isError("cvCheck.file /cv/old.pdf ist keine CV-Datei der Vorbereitung; CV-Dateien: [/cv/new.pdf]");
-    }
-
-    static Stream<Arguments> wrongChecks() {
-        return Stream.of(
-                Arguments.of(
-                        Map.of("method", "ats", "file", "/cv/CV.pdf"),
-                        "Unbekannter Wert für cvCheck.method: „ats“, erwartet einer von [resume_matcher, keywords]"),
-                Arguments.of(
-                        Map.of("method", "resume_matcher", "file", "/cv/CV.pdf", "extractability", "most"),
-                        "Unbekannter Wert für cvCheck.extractability: „most“, erwartet einer von [full, partial, none]"),
-                Arguments.of(
-                        Map.of("method", "resume_matcher", "file", "/cv/CV.pdf"),
-                        "cvCheck mit resume_matcher braucht extractability"),
-                Arguments.of(
-                        Map.of("method", "keywords", "file", "/cv/CV.pdf", "extractability", "full"),
-                        "cvCheck mit keywords liest nichts aus: lassen Sie extractability und parseIssues weg"),
-                Arguments.of(
-                        Map.of("method", "keywords", "file", "/cv/CV.pdf", "parseIssues", List.of("Photo")),
-                        "cvCheck mit keywords liest nichts aus: lassen Sie extractability und parseIssues weg"),
-                Arguments.of(Map.of("method", "keywords", "file", " "), "cvCheck.file darf nicht leer sein"),
-                Arguments.of(
-                        Map.of("method", "keywords", "file", "/cv/CV.pdf", "gaps", List.of(" ")),
-                        "Ein Eintrag in cvCheck.gaps darf nicht leer sein"),
-                Arguments.of(
-                        Map.of("method", "keywords", "file", "/cv/CV.pdf", "gaps", List.of("x".repeat(41))),
-                        "Eintrag „" + "x".repeat(41) + "“ in cvCheck.gaps ist länger als 40 Zeichen"),
-                Arguments.of(
-                        Map.of(
-                                "method",
-                                "keywords",
-                                "file",
-                                "/cv/CV.pdf",
-                                "gaps",
-                                IntStream.rangeClosed(1, 31)
-                                        .mapToObj(i -> "word" + i)
-                                        .toList()),
-                        "cvCheck.gaps enthält 31 Wörter, höchstens 30"),
-                Arguments.of(
-                        Map.of(
-                                "method",
-                                "resume_matcher",
-                                "file",
-                                "/cv/CV.pdf",
-                                "extractability",
-                                "full",
-                                "parseIssues",
-                                List.of("")),
-                        "Ein Eintrag in cvCheck.parseIssues darf nicht leer sein"),
-                Arguments.of(
-                        Map.of(
-                                "method",
-                                "resume_matcher",
-                                "file",
-                                "/cv/CV.pdf",
-                                "extractability",
-                                "full",
-                                "parseIssues",
-                                List.of("y".repeat(121))),
-                        "Eintrag „" + "y".repeat(121) + "“ in cvCheck.parseIssues ist länger als 120 Zeichen"),
-                Arguments.of(
-                        Map.of(
-                                "method",
-                                "resume_matcher",
-                                "file",
-                                "/cv/CV.pdf",
-                                "extractability",
-                                "full",
-                                "parseIssues",
-                                Collections.nCopies(11, "The photo is skipped.")),
-                        "cvCheck.parseIssues enthält 11 Zeilen, höchstens 10"));
-    }
-
-    @ParameterizedTest
-    @MethodSource("wrongChecks")
-    void setPreparation_wrongCheck_answersErrorAndPassesNothing(Map<String, Object> check, String message) {
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation",
-                        Map.of(
-                                "id",
-                                "v1",
-                                "status",
-                                "preparing",
-                                "files",
-                                List.of(Map.of("kind", "cv", "path", "/cv/CV.pdf")),
-                                "cvCheck",
-                                check)))
-                .isError(message);
-        verifyNoInteractions(decide);
-    }
-
-    @Test
-    void toolsList_cvCheck_takesNoOtherFieldThanItsOwn() {
-        JsonNode tools = mcp.request("tools/list", Map.of()).get("tools");
-        JsonNode cvCheck = StreamSupport.stream(tools.spliterator(), false)
-                .filter(tool -> tool.get("name").asString().equals("vacancy_set_preparation"))
-                .findFirst()
-                .orElseThrow()
-                .get("inputSchema")
-                .get("properties")
-                .get("cvCheck");
-
-        assertThat(cvCheck.get("additionalProperties").asBoolean(true)).isFalse();
-        assertThat(cvCheck.get("properties").propertyNames())
-                .containsExactlyInAnyOrder("method", "file", "extractability", "parseIssues", "gaps");
-        assertThat(cvCheck.get("required").toString()).isEqualTo("[\"file\",\"method\"]");
-    }
-
-    @Test
-    void get_preparedWithCheck_answersTheCheck() {
+    void get_preparedWithCheck_answersThePreparationWithoutTheCheck() {
         given(query.find("v1"))
                 .willReturn(Optional.of(VacancyFixture.create()
                         .decided(VacancyStatus.PREPARED)
-                        .withCvCheck(CvCheckFixture.parsed()
-                                .withExtractability(CvCheck.Extractability.NONE)
-                                .withParseIssues(List.of("No text layer: the pages are images."))
-                                .withGaps(List.of())
-                                .build())
+                        .withCvCheck(CvCheckFixture.parsed().build())
                         .build()));
 
         ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "v1")))
                 .containsJson("""
                 {"status": "prepared",
-                 "preparation": {"cvCheck": {"method": "resume_matcher", "file": "%s",
-                                             "checkedAt": "2026-11-14T10:00:00Z", "extractability": "none",
-                                             "parseIssues": ["No text layer: the pages are images."],
-                                             "gaps": []}}}""".formatted(CvCheckFixture.CV_FILE));
-    }
-
-    @Test
-    void setPreparation_otherStatus_answersError() {
-        ToolCallAssert.assertThat(mcp.call("vacancy_set_preparation", Map.of("id", "v1", "status", "applied")))
-                .isError("Eine Vorbereitung ist preparing oder prepared, nicht APPLIED");
-        verifyNoInteractions(decide);
-    }
-
-    @Test
-    void setPreparation_unknownFileKind_answersError() {
-        ToolCallAssert.assertThat(mcp.call(
-                        "vacancy_set_preparation",
-                        Map.of(
-                                "id",
-                                "v1",
-                                "status",
-                                "preparing",
-                                "files",
-                                List.of(Map.of("kind", "photo", "path", "/tmp/a.png")))))
-                .isError("Unbekannter Wert für kind: „photo“, erwartet einer von [cv, letter, other]");
-        verifyNoInteractions(decide);
+                 "preparation": {"files": [{"kind": "cv", "path": "%s"}]}}""".formatted(CvCheckFixture.CV_FILE))
+                .hasNothingAt("/preparation/cvCheck");
     }
 
     @Test

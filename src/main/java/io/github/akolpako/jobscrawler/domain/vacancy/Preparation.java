@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler.domain.vacancy;
 
-import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.time.Instant;
 import java.util.List;
@@ -8,13 +7,14 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Where the skill prepares the application to a vacancy. Paths are full paths on the user's
- * computer; the server never opens them. They go to the application when the vacancy is applied to.
+ * Where an older version of the skill prepared the application to a vacancy; nothing starts one any more, and stored
+ * ones are kept as they are. Paths are full paths on the user's computer; the server never opens them. They go to the
+ * application when the vacancy is applied to.
  *
  * @param startedAt when the preparation started: the vacancy became {@link VacancyStatus#PREPARING}
  * @param notePath  {@code null} until the skill names the note
- * @param cvCheck   the last check of a {@code cv} file of {@code files}; {@code null} until the skill records one,
- *                  and again once that file left the files
+ * @param cvCheck   the last check of a {@code cv} file of {@code files}; {@code null} when the skill recorded none or
+ *                  that file left the files
  */
 public record Preparation(
         Instant startedAt,
@@ -39,44 +39,19 @@ public record Preparation(
         this(startedAt, notePath, files, null);
     }
 
-    /** The preparation that starts at {@code now} with what the skill reported. */
-    static Preparation start(PreparationChange change, Instant now) {
-        return new Preparation(now, null, List.of()).with(change, now);
-    }
-
     /**
-     * The same preparation with what the skill reported at {@code now}. A new check replaces the stored one; without
-     * one the stored check stays while its file stays a {@code cv} file, and is dropped once the files leave it out.
-     *
-     * @throws InvalidValueException when the new check is of a file that is not a {@code cv} file after the change
+     * The same preparation at the paths its application took. A note path left {@code null} and empty files keep the
+     * stored ones; the stored check stays while its file stays a {@code cv} file and is dropped once the files leave it
+     * out.
      */
-    Preparation with(PreparationChange change, Instant now) {
-        String newNotePath = change.notePath();
-        List<FileRef> newFiles = change.files().isEmpty() ? files : change.files();
-        CvCheck.Result reported = change.cvCheck();
+    Preparation relocated(@Nullable String newNotePath, List<FileRef> newFiles) {
+        List<FileRef> files = newFiles.isEmpty() ? this.files : newFiles;
+        CvCheck stored = cvCheck;
         return new Preparation(
                 startedAt,
                 newNotePath == null ? notePath : newNotePath,
-                newFiles,
-                reported == null ? keptCheck(newFiles) : newCheck(reported, newFiles, now));
-    }
-
-    private @Nullable CvCheck keptCheck(List<FileRef> newFiles) {
-        CvCheck stored = cvCheck;
-        return stored != null && isCvFile(stored.file(), newFiles) ? stored : null;
-    }
-
-    private static CvCheck newCheck(CvCheck.Result reported, List<FileRef> newFiles, Instant now) {
-        if (!isCvFile(reported.file(), newFiles)) {
-            throw new InvalidValueException(VacancyRefusal.CV_FILE_UNKNOWN.with(
-                    reported.file(),
-                    newFiles.stream()
-                            .filter(file -> file.kind() == FileRef.Kind.CV)
-                            .map(FileRef::path)
-                            .toList()
-                            .toString()));
-        }
-        return new CvCheck(now, reported);
+                files,
+                stored != null && isCvFile(stored.file(), files) ? stored : null);
     }
 
     private static boolean isCvFile(String path, List<FileRef> files) {

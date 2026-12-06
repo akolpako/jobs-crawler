@@ -13,16 +13,10 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyRefusal;
-import java.util.List;
 import java.util.Map;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -31,14 +25,6 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 @McpSliceTest
 class VacancyToolsLanguageTest {
-
-    private static final Map<String, Object> THIRTY_ONE_GAPS = Map.of(
-            "method",
-            "keywords",
-            "file",
-            "/cv/CV.pdf",
-            "gaps",
-            IntStream.rangeClosed(1, 31).mapToObj(i -> "word" + i).toList());
 
     @Autowired
     private MockMvcTester mvc;
@@ -54,21 +40,6 @@ class VacancyToolsLanguageTest {
     @BeforeEach
     void setUp() {
         mcp = new McpCalls(mvc);
-    }
-
-    static Stream<Arguments> gapsRefusals() {
-        return Stream.of(
-                Arguments.of(MainLanguage.EN, "cvCheck.gaps holds 31 words, at most 30"),
-                Arguments.of(MainLanguage.RU, "Слов в cvCheck.gaps: 31, допустимо не больше 30"),
-                Arguments.of(MainLanguage.DE, "cvCheck.gaps enthält 31 Wörter, höchstens 30"));
-    }
-
-    @ParameterizedTest
-    @MethodSource("gapsRefusals")
-    void setPreparation_tooManyGaps_answersInTheMainLanguage(MainLanguage main, String message) {
-        given(language.mainLanguage()).willReturn(main);
-
-        ToolCallAssert.assertThat(setPreparation(THIRTY_ONE_GAPS)).isError(message);
     }
 
     @Test
@@ -109,19 +80,5 @@ class VacancyToolsLanguageTest {
 
         ToolCallAssert.assertThat(mcp.call("vacancy_set_status", Map.of("id", "v1", "status", "shortlisted")))
                 .isError("Internal error, see the server log");
-    }
-
-    private McpCalls.ToolCall setPreparation(Map<String, Object> check) {
-        return mcp.call(
-                "vacancy_set_preparation",
-                Map.of(
-                        "id",
-                        "v1",
-                        "status",
-                        "preparing",
-                        "files",
-                        List.of(Map.of("kind", "cv", "path", "/cv/CV.pdf")),
-                        "cvCheck",
-                        check));
     }
 }

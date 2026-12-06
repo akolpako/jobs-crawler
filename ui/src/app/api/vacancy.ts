@@ -57,7 +57,14 @@ export type StatusDecision = Narrows<
 >;
 
 /**
- * The check of a CV file the agent recorded: what a parser reads of it and the words of the vacancy it lacks. No
- * score: no number, share or count of the words found.
+ * The check of a CV file: what a parser reads of it and the words of the vacancy it lacks. No score: no number, share
+ * or count of the words found. The API no longer sends it; the Prepare screen keeps the section until it is redone.
  */
-export type CvCheck = Schemas['CvCheckBody'];
+export interface CvCheck {
+  readonly checkedAt: string;
+  readonly extractability: 'full' | 'partial' | 'none' | null;
+  readonly file: string;
+  readonly gaps: readonly string[];
+  readonly method: 'resume_matcher' | 'keywords';
+  readonly parseIssues: readonly string[];
+}

@@ -74,7 +74,6 @@ const PREPARATION: VacancyDetail['preparation'] = {
   files: [
     { kind: 'cv', path: '/Users/me/Documents/applications/Aareblick Health/CV_Andrea_Muster.pdf' },
   ],
-  cvCheck: null,
 };
 
 function page(items: VacancySummary[]): VacancyPage {

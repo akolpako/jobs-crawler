@@ -77,7 +77,6 @@ class McpServerTest {
                         "vacancies_search",
                         "vacancy_get",
                         "vacancy_set_status",
-                        "vacancy_set_preparation",
                         "vacancy_save_translation",
                         "vacancy_add_decision",
                         "vacancy_merge",

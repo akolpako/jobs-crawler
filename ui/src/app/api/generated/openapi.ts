@@ -1399,18 +1399,6 @@ export interface components {
             /** Format: int32 */
             readonly words: number;
         };
-        readonly CvCheckBody: {
-            /** Format: date-time */
-            readonly checkedAt: string;
-            readonly extractability: components["schemas"]["CvCheckExtractability"] | null;
-            readonly file: string;
-            readonly gaps: readonly string[];
-            /** @enum {string} */
-            readonly method: "resume_matcher" | "keywords";
-            readonly parseIssues: readonly string[];
-        };
-        /** @enum {string} */
-        readonly CvCheckExtractability: "full" | "partial" | "none";
         /** @enum {string} */
         readonly CvDateFormat: "month_number" | "month_name" | "year";
         readonly CvFindingBody: {
@@ -1900,7 +1888,6 @@ export interface components {
             readonly places: readonly components["schemas"]["PlaceEntryResponse"][];
         };
         readonly PreparationBody: {
-            readonly cvCheck: components["schemas"]["CvCheckBody"] | null;
             readonly files: readonly components["schemas"]["FileBody"][];
             readonly notePath: string | null;
             /** Format: date-time */

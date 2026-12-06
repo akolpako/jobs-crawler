@@ -519,39 +519,6 @@ public final class Vacancy {
                 now);
     }
 
-    /**
-     * The skill starts preparing the application to a {@link VacancyStatus#SHORTLISTED} vacancy: it becomes
-     * {@link VacancyStatus#PREPARING} and gets its preparation. On a vacancy already
-     * {@link VacancyStatus#PREPARING} it only records what the skill reported.
-     *
-     * @throws InvalidValueException when the check is of a file that is not a {@code cv} file of the preparation
-     */
-    public void startPreparation(PreparationChange change, Actor by, Instant now) {
-        requireStatus(VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING);
-        if (state instanceof VacancyState.Preparing(Preparation current)) {
-            state = new VacancyState.Preparing(current.with(change, now));
-            return;
-        }
-        moveTo(new VacancyState.Preparing(Preparation.start(change, now)), by, now);
-    }
-
-    /**
-     * The application to a {@link VacancyStatus#PREPARING} vacancy is ready to send: it becomes
-     * {@link VacancyStatus#PREPARED}. On a vacancy already {@link VacancyStatus#PREPARED} it only records what the
-     * skill reported.
-     *
-     * @throws InvalidValueException when the check is of a file that is not a {@code cv} file of the preparation
-     */
-    public void markPrepared(PreparationChange change, Actor by, Instant now) {
-        requireStatus(VacancyStatus.PREPARING, VacancyStatus.PREPARED);
-        if (state instanceof VacancyState.Prepared(Preparation current)) {
-            state = new VacancyState.Prepared(current.with(change, now));
-            return;
-        }
-        Preparation current = preparation().orElseThrow();
-        moveTo(new VacancyState.Prepared(current.with(change, now)), by, now);
-    }
-
     /** The user sent the application to a vacancy that was shortlisted, in preparation or prepared. */
     public void markApplied(Actor by, Instant now) {
         requireStatus(VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING, VacancyStatus.PREPARED);
@@ -560,17 +527,17 @@ public final class Vacancy {
 
     /**
      * The files of an {@link VacancyStatus#APPLIED} vacancy moved: its preparation takes the paths its application
-     * took, by the rules of {@link Preparation#with}, so a CV check whose file left the files is dropped. A vacancy
+     * took, by the rules of {@link Preparation#relocated}, so a CV check whose file left the files is dropped. A vacancy
      * applied to without a preparation stays as it is: its paths live only in the application. Neither the status
      * nor the history changes.
      *
      * @throws IllegalTransitionException when the vacancy is not applied to
      */
-    public void relocatePreparation(PreparationChange change, Instant now) {
+    public void relocatePreparation(@Nullable String notePath, List<FileRef> files) {
         requireStatus(VacancyStatus.APPLIED);
         Preparation current = preparation().orElse(null);
         if (current != null) {
-            state = new VacancyState.Applied(current.with(change, now));
+            state = new VacancyState.Applied(current.relocated(notePath, files));
         }
     }
 

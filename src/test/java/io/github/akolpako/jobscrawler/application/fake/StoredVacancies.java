@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Stores a vacancy in any status through the repository's own interface: a repository gives the id on insert, and
@@ -32,6 +33,15 @@ public final class StoredVacancies {
 
     /** @return the vacancy the journey led, as the repository stored it */
     public static Vacancy store(VacancyRepository vacancies, Journey journey) {
-        return vacancies.insert(journey.vacancy());
+        Vacancy led = journey.vacancy();
+        if (led.id() == null) {
+            return vacancies.insert(led);
+        }
+        Vacancy placeholder = vacancies.insert(Vacancy.discover(
+                VacancyCardFixture.create().withExternalId(PLACEHOLDER).build(), ANY_TITLE, null, Instant.EPOCH));
+        Vacancy stored = journey.vacancyWithId(
+                Objects.requireNonNull(placeholder.id()), Objects.requireNonNull(placeholder.version()));
+        vacancies.update(stored);
+        return vacancies.findById(Objects.requireNonNull(stored.id())).orElseThrow();
     }
 }

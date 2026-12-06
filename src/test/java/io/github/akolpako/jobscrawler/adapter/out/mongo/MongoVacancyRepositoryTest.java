@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
@@ -538,6 +539,47 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
                 .hasField("preparation.cvCheck.extractability", "full")
                 .hasField("preparation.cvCheck.parseIssues", List.of("The photo is skipped."))
                 .hasField("preparation.cvCheck.gaps", List.of("Kafka Streams", "Terraform"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PREPARING", "PREPARED"})
+    void update_legacyPreparationWithCvCheckApplied_keepsCvCheck(VacancyStatus legacy) {
+        Vacancy read = storedLegacyWithCvCheck(legacy);
+        read.markApplied(Actor.USER, NOW.plusSeconds(60));
+
+        repository.update(read);
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, read.id())
+                .hasField("status", "applied")
+                .hasField("preparation.cvCheck.method", "resume_matcher")
+                .hasField("preparation.cvCheck.gaps", List.of("Kafka Streams", "Terraform"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PREPARING", "PREPARED"})
+    void update_legacyPreparationWithCvCheckRejected_keepsCvCheck(VacancyStatus legacy) {
+        Vacancy read = storedLegacyWithCvCheck(legacy);
+        read.reject(RejectReason.other(), Actor.USER, NOW.plusSeconds(60));
+
+        repository.update(read);
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, read.id())
+                .hasField("status", "rejected")
+                .hasField("preparation.cvCheck.method", "resume_matcher")
+                .hasField("preparation.cvCheck.gaps", List.of("Kafka Streams", "Terraform"));
+    }
+
+    private Vacancy storedLegacyWithCvCheck(VacancyStatus legacy) {
+        Vacancy stored =
+                repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));
+        repository.update(VacancyFixture.create()
+                .withId(stored.id())
+                .decided(legacy)
+                .withCvCheck(CvCheckFixture.parsed().withCheckedAt(NOW).build())
+                .build());
+        return repository.findById(stored.id()).orElseThrow();
     }
 
     @Test

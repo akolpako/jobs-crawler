@@ -9,7 +9,6 @@ const PREPARED = detail({
   preparation: {
     notePath: 'applications/halden/note.md',
     files: [{ kind: 'cv', path: 'applications/halden/cv.pdf' }],
-    cvCheck: null,
     startedAt: '2026-11-20T08:00:00Z',
   },
 });

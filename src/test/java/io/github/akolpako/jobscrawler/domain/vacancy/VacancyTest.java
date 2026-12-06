@@ -1081,99 +1081,38 @@ class VacancyTest {
                     .isInstanceOf(IllegalTransitionException.class);
         }
 
-        @Test
-        void startPreparation_shortlisted_isPreparingWithPaths() {
-            Vacancy vacancy =
-                    VacancyFixture.create().decided(VacancyStatus.SHORTLISTED).build();
-
-            vacancy.startPreparation(PreparationChange.paths(NOTE, List.of(CV)), Actor.AGENT, LATER);
-
-            VacancyAssert.assertThat(vacancy)
-                    .hasStatus(VacancyStatus.PREPARING)
-                    .hasPreparation(new Preparation(LATER, NOTE, List.of(CV)))
-                    .hasLastChange(LATER, VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING, Actor.AGENT);
-        }
-
-        @Test
-        void startPreparation_preparing_updatesPathsKeepsStatusAndStart() {
+        @ParameterizedTest
+        @EnumSource(
+                value = VacancyStatus.class,
+                names = {"PREPARING", "PREPARED"})
+        void markApplied_legacyPreparationWithCvCheck_keepsIt(VacancyStatus status) {
             Vacancy vacancy = VacancyFixture.create()
-                    .decided(VacancyStatus.PREPARING)
-                    .withPreparation(new Preparation(DISCOVERED_AT, NOTE, List.of()))
-                    .build();
-            int entries = vacancy.history().size();
-
-            vacancy.startPreparation(PreparationChange.paths(null, List.of(CV, LETTER)), Actor.AGENT, LATER);
-
-            VacancyAssert.assertThat(vacancy).hasPreparation(new Preparation(DISCOVERED_AT, NOTE, List.of(CV, LETTER)));
-            assertThat(vacancy.history()).hasSize(entries);
-        }
-
-        @Test
-        void startPreparation_new_throws() {
-            Vacancy vacancy = VacancyFixture.create().rated(Band.GREEN, 1).build();
-
-            assertThatThrownBy(() ->
-                            vacancy.startPreparation(PreparationChange.paths(NOTE, List.of()), Actor.AGENT, LATER))
-                    .isInstanceOf(IllegalTransitionException.class);
-        }
-
-        @Test
-        void markPrepared_preparing_isPreparedKeepingPaths() {
-            Vacancy vacancy = VacancyFixture.create()
-                    .decided(VacancyStatus.PREPARING)
-                    .withPreparation(new Preparation(DISCOVERED_AT, NOTE, List.of(CV)))
+                    .decided(status)
+                    .withCvCheck(CvCheckFixture.parsed().build())
                     .build();
 
-            vacancy.markPrepared(PreparationChange.paths(null, List.of()), Actor.AGENT, LATER);
+            vacancy.markApplied(Actor.USER, LATER);
 
             VacancyAssert.assertThat(vacancy)
-                    .hasStatus(VacancyStatus.PREPARED)
-                    .hasPreparation(new Preparation(DISCOVERED_AT, NOTE, List.of(CV)));
+                    .hasStatus(VacancyStatus.APPLIED)
+                    .hasCvCheck(CvCheckFixture.parsed().build());
         }
 
-        @Test
-        void markPrepared_withCvCheck_keepsItStampedNow() {
+        @ParameterizedTest
+        @EnumSource(
+                value = VacancyStatus.class,
+                names = {"PREPARING", "PREPARED"})
+        void reject_legacyPreparationWithCvCheck_keepsIt(VacancyStatus status) {
             Vacancy vacancy = VacancyFixture.create()
-                    .decided(VacancyStatus.PREPARING)
-                    .withPreparation(new Preparation(DISCOVERED_AT, NOTE, List.of(CvCheckFixture.CV)))
+                    .decided(status)
+                    .withCvCheck(CvCheckFixture.parsed().build())
                     .build();
 
-            vacancy.markPrepared(
-                    new PreparationChange(
-                            null, List.of(), CvCheckFixture.parsed().result()),
-                    Actor.AGENT,
-                    LATER);
+            vacancy.reject(RejectReason.other(), Actor.USER, LATER);
 
             VacancyAssert.assertThat(vacancy)
-                    .hasStatus(VacancyStatus.PREPARED)
-                    .hasCvCheck(CvCheckFixture.parsed().withCheckedAt(LATER).build());
-        }
-
-        @Test
-        void startPreparation_shortlistedWithCvCheck_startsWithIt() {
-            Vacancy vacancy =
-                    VacancyFixture.create().decided(VacancyStatus.SHORTLISTED).build();
-
-            vacancy.startPreparation(
-                    new PreparationChange(
-                            NOTE,
-                            List.of(CvCheckFixture.CV),
-                            CvCheckFixture.wordsOnly().result()),
-                    Actor.AGENT,
-                    LATER);
-
-            VacancyAssert.assertThat(vacancy)
-                    .hasStatus(VacancyStatus.PREPARING)
-                    .hasCvCheck(CvCheckFixture.wordsOnly().withCheckedAt(LATER).build());
-        }
-
-        @Test
-        void markPrepared_shortlisted_throws() {
-            Vacancy vacancy =
-                    VacancyFixture.create().decided(VacancyStatus.SHORTLISTED).build();
-
-            assertThatThrownBy(() -> vacancy.markPrepared(PreparationChange.paths(NOTE, List.of()), Actor.AGENT, LATER))
-                    .isInstanceOf(IllegalTransitionException.class);
+                    .hasStatus(VacancyStatus.REJECTED)
+                    .hasCvCheck(CvCheckFixture.parsed().build());
         }
 
         @ParameterizedTest
@@ -1196,7 +1135,7 @@ class VacancyTest {
                     .build();
             int entries = vacancy.history().size();
 
-            vacancy.relocatePreparation(PreparationChange.paths(MOVED_NOTE, List.of(MOVED_CV, LETTER)), LATER);
+            vacancy.relocatePreparation(MOVED_NOTE, List.of(MOVED_CV, LETTER));
 
             VacancyAssert.assertThat(vacancy)
                     .hasStatus(VacancyStatus.APPLIED)
@@ -1209,7 +1148,7 @@ class VacancyTest {
             Vacancy vacancy =
                     VacancyFixture.create().decided(VacancyStatus.APPLIED).build();
 
-            vacancy.relocatePreparation(PreparationChange.paths(MOVED_NOTE, List.of(MOVED_CV)), LATER);
+            vacancy.relocatePreparation(MOVED_NOTE, List.of(MOVED_CV));
 
             assertThat(vacancy.preparation()).isEmpty();
         }
@@ -1221,7 +1160,7 @@ class VacancyTest {
                     .withCvCheck(CvCheckFixture.parsed().build())
                     .build();
 
-            vacancy.relocatePreparation(PreparationChange.paths(null, List.of(MOVED_CV)), LATER);
+            vacancy.relocatePreparation(null, List.of(MOVED_CV));
 
             VacancyAssert.assertThat(vacancy).hasCvCheck(null);
         }
@@ -1233,7 +1172,7 @@ class VacancyTest {
                     .withCvCheck(CvCheckFixture.parsed().build())
                     .build();
 
-            vacancy.relocatePreparation(PreparationChange.paths(MOVED_NOTE, List.of()), LATER);
+            vacancy.relocatePreparation(MOVED_NOTE, List.of());
 
             VacancyAssert.assertThat(vacancy).hasCvCheck(CvCheckFixture.parsed().build());
         }
@@ -1248,7 +1187,7 @@ class VacancyTest {
                     .withPreparation(new Preparation(DISCOVERED_AT, NOTE, List.of(CV)))
                     .build();
 
-            assertThatThrownBy(() -> vacancy.relocatePreparation(PreparationChange.paths(MOVED_NOTE, List.of()), LATER))
+            assertThatThrownBy(() -> vacancy.relocatePreparation(MOVED_NOTE, List.of()))
                     .isInstanceOf(IllegalTransitionException.class);
         }
 

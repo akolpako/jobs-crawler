@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
@@ -555,7 +556,7 @@ class MongoVacancyFinderTest {
         }
 
         private void closedAt(Journey journey, Instant at) {
-            repository.insert(journey.at(at).closed().vacancy());
+            StoredVacancies.store(repository, journey.at(at).closed());
         }
 
         @Test
@@ -579,8 +580,8 @@ class MongoVacancyFinderTest {
         void closedInPreparationSince_closedFromNewOrBeforeSince_leavesThemOut() {
             closedAt(discovered("Closed in Review, Software Engineer").rated(Band.GREEN), CLOSED_AT);
             closedAt(discovered("Closed long ago, Software Engineer").shortlisted(), SINCE.minusSeconds(60));
-            repository.insert(
-                    discovered("Still in work, Software Engineer").preparing().vacancy());
+            StoredVacancies.store(
+                    repository, discovered("Still in work, Software Engineer").preparing());
             closedAt(discovered("Closed in work, Software Engineer").preparing(), CLOSED_AT);
 
             ResultPage<VacancySummary> page = finder.closedInPreparationSince(SINCE, FIRST_PAGE);

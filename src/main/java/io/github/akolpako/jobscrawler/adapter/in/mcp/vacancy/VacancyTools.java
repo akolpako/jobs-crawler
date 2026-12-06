@@ -6,7 +6,6 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpViews;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
-import io.github.akolpako.jobscrawler.application.port.in.vacancy.PreparationUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.TranslateUseCase;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -15,7 +14,6 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyState;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
-import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -84,53 +82,6 @@ public class VacancyTools {
     }
 
     @McpTool(
-            name = "vacancy_set_preparation",
-            description = """
-            Records the preparation of an application by /jobs prepare. Call it with preparing when the \
-            preparation of a shortlisted vacancy starts, and again with preparing whenever a file is made; call it \
-            with prepared when the application is ready to send. Paths are full paths on the user's computer; the \
-            server stores them as given and never opens them. A note path left out keeps the stored one; files \
-            given replace the stored list, files left out or empty keep it. cvCheck: the last check of the CV \
-            file, after the PDF is built. Send no score: the server keeps none. Replaces the stored check; left out \
-            keeps it; a check whose file leaves the cv files is dropped. The user marks the vacancy applied. \
-            Returns the vacancy's status and preparation.""",
-            annotations =
-                    @McpAnnotations(
-                            readOnlyHint = false,
-                            destructiveHint = false,
-                            idempotentHint = true,
-                            openWorldHint = false))
-    CallToolResult setPreparation(
-            @McpToolParam(description = "The vacancy id") String id,
-            @McpToolParam(description = "preparing or prepared") String status,
-            @McpToolParam(description = "Full path of the application note", required = false) @Nullable
-                    String notePath,
-            @McpToolParam(
-                            description = "Every file made so far; replaces the stored list, empty keeps it",
-                            required = false)
-                    @Nullable
-                    List<FileInput> files,
-            @McpToolParam(description = "The last check of the CV file, without a score", required = false) @Nullable
-                    CvCheckInput cvCheck) {
-        return results.call("vacancy_set_preparation", () -> {
-            List<FileInput> given = files;
-            CvCheckInput check = cvCheck;
-            PreparationUpdate update = new PreparationUpdate(
-                    McpKeys.parse(VacancyStatus.class, status, "status"),
-                    blankToNull(notePath),
-                    given == null
-                            ? List.of()
-                            : given.stream().map(FileInput::toDomain).toList(),
-                    check == null ? null : check.toDomain());
-            Vacancy prepared = decide.prepare(id, update, Actor.AGENT);
-            return new PreparationStatusView(
-                    McpViews.idOf(prepared),
-                    McpKeys.of(prepared.status()),
-                    PreparationView.from(prepared.preparation().orElse(null)));
-        });
-    }
-
-    @McpTool(
             name = "vacancy_save_translation",
             description = """
             Saves the translation of a vacancy's text into targetLanguage, the language of the batch or of \
@@ -191,9 +142,5 @@ public class VacancyTools {
                     McpViews.idOf(noted),
                     noted.decisions().stream().map(NoteView::from).toList());
         });
-    }
-
-    private static @Nullable String blankToNull(@Nullable String value) {
-        return value == null || value.isBlank() ? null : value.strip();
     }
 }

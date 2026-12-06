@@ -29,8 +29,10 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.DuplicateDecisionFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.LegacyVacancies;
 import io.github.akolpako.jobscrawler.domain.fixture.PairSignalsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
@@ -40,8 +42,9 @@ import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
-import io.github.akolpako.jobscrawler.domain.vacancy.PreparationChange;
+import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyState;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Duration;
@@ -360,23 +363,28 @@ final class E2eData {
                 scoredWithExampleWeights(List.of(1, 2, 3), List.of(), "Technical owner of the customer data platform."),
                 null);
         ready.shortlist(Actor.USER, SHORTLISTED_AT);
-        ready.startPreparation(
-                PreparationChange.paths(APPLICATIONS + "Aare Data.md", List.of()), Actor.AGENT, PREPARING_AT);
         String cv = APPLICATIONS + "CV_Andrea_Muster.pdf";
-        ready.markPrepared(
-                new PreparationChange(
-                        null,
-                        List.of(
-                                new FileRef(FileRef.Kind.CV, cv),
-                                new FileRef(
-                                        FileRef.Kind.LETTER, APPLICATIONS + "Motivationsschreiben_Andrea_Muster.pdf"),
-                                new FileRef(FileRef.Kind.OTHER, APPLICATIONS + "cv-variant.yaml")),
-                        new CvCheck.Parsed(
-                                cv,
-                                CvCheck.Extractability.FULL,
-                                List.of("The photo is skipped."),
-                                List.of("Kafka Streams", "Terraform", "On-call"))),
-                Actor.AGENT,
+        Preparation readyPreparation = new Preparation(
+                PREPARING_AT,
+                APPLICATIONS + "Aare Data.md",
+                List.of(
+                        new FileRef(FileRef.Kind.CV, cv),
+                        new FileRef(FileRef.Kind.LETTER, APPLICATIONS + "Motivationsschreiben_Andrea_Muster.pdf"),
+                        new FileRef(FileRef.Kind.OTHER, APPLICATIONS + "cv-variant.yaml")),
+                CvCheckFixture.parsed()
+                        .withFile(cv)
+                        .withCheckedAt(PREPARED_AT)
+                        .withExtractability(CvCheck.Extractability.FULL)
+                        .withParseIssues(List.of("The photo is skipped."))
+                        .withGaps(List.of("Kafka Streams", "Terraform", "On-call"))
+                        .build());
+        ready = LegacyVacancies.movedTo(
+                LegacyVacancies.movedTo(
+                        ready,
+                        new VacancyState.Preparing(
+                                new Preparation(PREPARING_AT, APPLICATIONS + "Aare Data.md", List.of())),
+                        PREPARING_AT),
+                new VacancyState.Prepared(readyPreparation),
                 PREPARED_AT);
         vacancies.update(ready);
         Vacancy closed = storeCollectedThenRated(
@@ -387,7 +395,8 @@ final class E2eData {
                 scoredWithExampleWeights(List.of(2, 3), List.of(), "Ticketing backend."),
                 null);
         closed.shortlist(Actor.USER, SHORTLISTED_AT);
-        closed.startPreparation(PreparationChange.paths(null, List.of()), Actor.AGENT, PREPARING_AT);
+        closed = LegacyVacancies.movedTo(
+                closed, new VacancyState.Preparing(new Preparation(PREPARING_AT, null, List.of())), PREPARING_AT);
         closed.close(Instant.now().minus(Duration.ofDays(1)));
         vacancies.update(closed);
     }

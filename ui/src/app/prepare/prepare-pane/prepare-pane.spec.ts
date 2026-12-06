@@ -31,16 +31,6 @@ const PREPARATION: VacancyDetail['preparation'] = {
     { kind: 'cv', path: `${DIR}/CV_Andrea_Muster.pdf` },
     { kind: 'letter', path: `${DIR}/Motivationsschreiben_Andrea_Muster.pdf` },
   ],
-  cvCheck: null,
-};
-
-const CHECK = {
-  method: 'keywords' as const,
-  file: `${DIR}/CV_Andrea_Muster.pdf`,
-  checkedAt: '2026-11-21T09:00:00Z',
-  extractability: null,
-  parseIssues: [],
-  gaps: ['Kotlin'],
 };
 
 const SHORTLISTED = detail({
@@ -243,25 +233,6 @@ describe('PreparePane', () => {
     expect(element.querySelectorAll('app-files li')).toHaveLength(3);
   });
 
-  it('shows the check of the CV under the files of a vacancy in work', () => {
-    const element = render({
-      list: 'work',
-      vacancy: {
-        ...SHORTLISTED,
-        status: 'preparing',
-        history: HISTORY.slice(0, 3),
-        preparation: { ...PREPARATION, cvCheck: CHECK },
-      },
-    });
-
-    expect(texts(element, 'section h4').slice(0, 3)).toEqual([
-      'Application',
-      'Files click a path to copy it',
-      'CV check words only · 21 Nov',
-    ]);
-    expect(texts(element, 'app-cv-check .chip')).toEqual(['Kotlin']);
-  });
-
   it('says no check is recorded for a CV file without one', () => {
     const element = render({
       list: 'ready',
@@ -304,27 +275,12 @@ describe('PreparePane', () => {
           ...HISTORY.slice(0, 3),
           { at: '2026-11-22T09:00:00Z', from: 'preparing', to: 'closed', by: 'system', rules: [] },
         ],
-        preparation: { ...PREPARATION, cvCheck: CHECK },
+        preparation: PREPARATION,
       },
     });
 
     expect(element.querySelectorAll('app-files li')).toHaveLength(3);
     expect(element.querySelector('app-cv-check')).toBeNull();
-  });
-
-  it('keeps the CV check on a vacancy applied in this visit', () => {
-    const element = render({
-      list: 'ready',
-      vacancy: {
-        ...SHORTLISTED,
-        status: 'prepared',
-        history: HISTORY,
-        preparation: { ...PREPARATION, cvCheck: CHECK },
-      },
-      outcome: { kind: 'applied', files: 3 },
-    });
-
-    expect(element.querySelector('app-cv-check h4 small')?.textContent).toBe('words only · 21 Nov');
   });
 
   it('names a rule its version lost by its number and warns of the company red flags', () => {

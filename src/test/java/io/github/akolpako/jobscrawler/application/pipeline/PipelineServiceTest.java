@@ -271,6 +271,9 @@ class PipelineServiceTest {
             assertThat(pipeline.review())
                     .isEqualTo(new Pipeline.ReviewStage(Map.of("green", 1, "yellow", 0, "red", 1), 1, 1, 1, 0));
             assertThat(pipeline.prepare()).isEqualTo(new Pipeline.Prepare(1, 1, 1, 1));
+            assertThat(pipeline.prepare())
+                    .extracting(Pipeline.Prepare::waitingForUser, Pipeline.Prepare::waitingForAgent)
+                    .containsExactly(3, null);
             assertThat(pipeline.applied()).isEqualTo(new Pipeline.Applied(2, 1));
         }
 
@@ -293,7 +296,7 @@ class PipelineServiceTest {
                             tuple("collect", 0, null),
                             tuple("evaluate", 0, 2),
                             tuple("review", 2, null),
-                            tuple("prepare", 1, 1),
+                            tuple("prepare", 3, null),
                             tuple("applied", 0, null));
         }
 

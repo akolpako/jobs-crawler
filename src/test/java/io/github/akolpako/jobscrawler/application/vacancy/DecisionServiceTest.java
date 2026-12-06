@@ -14,7 +14,6 @@ import io.github.akolpako.jobscrawler.application.fake.ForwardingApplicationRepo
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.OtherMarkInUse;
-import io.github.akolpako.jobscrawler.application.port.in.vacancy.PreparationUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.ReasonInUse;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
@@ -227,105 +226,6 @@ class DecisionServiceTest {
     }
 
     @Test
-    void prepare_preparing_storesPreparingWithPaths() {
-        Vacancy vacancy = store(vacancies, VacancyFixture.create().decided(VacancyStatus.SHORTLISTED));
-
-        service.prepare(vacancy.id(), new PreparationUpdate(VacancyStatus.PREPARING, NOTE, List.of(CV)), Actor.AGENT);
-
-        VacancyAssert.assertThat(vacancies.get(vacancy))
-                .hasStatus(VacancyStatus.PREPARING)
-                .hasPreparation(new Preparation(LATE_EVENING_UTC, NOTE, List.of(CV)));
-    }
-
-    @Test
-    void prepare_prepared_storesPrepared() {
-        Vacancy vacancy = store(
-                vacancies,
-                VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withPreparation(new Preparation(LATE_EVENING_UTC, NOTE, List.of())));
-
-        service.prepare(vacancy.id(), new PreparationUpdate(VacancyStatus.PREPARED, null, List.of(CV)), Actor.AGENT);
-
-        VacancyAssert.assertThat(vacancies.get(vacancy))
-                .hasStatus(VacancyStatus.PREPARED)
-                .hasPreparation(new Preparation(LATE_EVENING_UTC, NOTE, List.of(CV)));
-    }
-
-    @Test
-    void prepare_withCheck_storesItAtTheServersTime() {
-        Vacancy vacancy = store(
-                vacancies,
-                VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withPreparation(new Preparation(LATE_EVENING_UTC, NOTE, List.of(CvCheckFixture.CV))));
-
-        service.prepare(
-                vacancy.id(),
-                new PreparationUpdate(
-                        VacancyStatus.PREPARED,
-                        null,
-                        List.of(),
-                        CvCheckFixture.parsed().result()),
-                Actor.AGENT);
-
-        VacancyAssert.assertThat(vacancies.get(vacancy))
-                .hasStatus(VacancyStatus.PREPARED)
-                .hasCvCheck(
-                        CvCheckFixture.parsed().withCheckedAt(LATE_EVENING_UTC).build());
-    }
-
-    @Test
-    void prepare_againWithoutCheck_keepsTheStoredOne() {
-        Vacancy vacancy = store(
-                vacancies,
-                VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withCvCheck(CvCheckFixture.wordsOnly().build()));
-
-        service.prepare(
-                vacancy.id(),
-                new PreparationUpdate(VacancyStatus.PREPARED, NOTE, List.of(CvCheckFixture.CV)),
-                Actor.AGENT);
-
-        VacancyAssert.assertThat(vacancies.get(vacancy))
-                .hasCvCheck(CvCheckFixture.wordsOnly().build());
-    }
-
-    @Test
-    void prepare_filesWithoutTheCheckedCv_dropsTheCheck() {
-        Vacancy vacancy = store(
-                vacancies,
-                VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withCvCheck(CvCheckFixture.wordsOnly().build()));
-
-        service.prepare(vacancy.id(), new PreparationUpdate(VacancyStatus.PREPARING, null, List.of(CV)), Actor.AGENT);
-
-        VacancyAssert.assertThat(vacancies.get(vacancy))
-                .hasPreparation(new Preparation(VacancyFixture.DISCOVERED_AT, null, List.of(CV)))
-                .hasCvCheck(null);
-    }
-
-    @Test
-    void prepare_checkOfAFileNotAmongTheCvFiles_throwsAndKeepsTheVacancy() {
-        Vacancy vacancy = store(
-                vacancies,
-                VacancyFixture.create()
-                        .decided(VacancyStatus.PREPARING)
-                        .withPreparation(new Preparation(LATE_EVENING_UTC, NOTE, List.of(CV))));
-        PreparationUpdate update = new PreparationUpdate(
-                VacancyStatus.PREPARED, null, List.of(), CvCheckFixture.parsed().result());
-
-        assertThatThrownBy(() -> service.prepare(vacancy.id(), update, Actor.AGENT))
-                .isInstanceOf(InvalidValueException.class)
-                .hasMessageContaining("is not a cv file of the preparation");
-        VacancyAssert.assertThat(vacancies.get(vacancy))
-                .hasStatus(VacancyStatus.PREPARING)
-                .hasCvCheck(null);
-    }
-
-    @Test
     void decide_appliedAfterCheck_keepsTheCheckInThePreparation() {
         Vacancy vacancy = store(
                 vacancies,
@@ -338,13 +238,6 @@ class DecisionServiceTest {
         VacancyAssert.assertThat(vacancies.get(vacancy))
                 .hasStatus(VacancyStatus.APPLIED)
                 .hasCvCheck(CvCheckFixture.parsed().build());
-    }
-
-    @Test
-    void prepare_unknownVacancy_throws() {
-        assertThatThrownBy(() -> service.prepare(
-                        "nope", new PreparationUpdate(VacancyStatus.PREPARING, NOTE, List.of()), Actor.AGENT))
-                .isInstanceOf(UnknownVacancyException.class);
     }
 
     @Test
@@ -361,6 +254,16 @@ class DecisionServiceTest {
                 .singleElement()
                 .extracting(Application::notePath, Application::files)
                 .containsExactly(NOTE, List.of(CV));
+    }
+
+    @Test
+    void decide_appliedFromShortlisted_storesAppliedWithoutPreparation() {
+        Vacancy vacancy = store(vacancies, VacancyFixture.create().decided(VacancyStatus.SHORTLISTED));
+
+        service.decide(vacancy.id(), new Decision.Applied(), Actor.USER);
+
+        VacancyAssert.assertThat(vacancies.get(vacancy)).hasStatus(VacancyStatus.APPLIED);
+        assertThat(vacancies.get(vacancy).preparation()).isEmpty();
     }
 
     @Test

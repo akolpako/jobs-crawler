@@ -155,7 +155,7 @@ import { I18n } from '../../i18n/i18n';
     }
     @if (list() !== 'closed' && hasCvFile()) {
       <section>
-        <app-cv-check [check]="vacancy().preparation?.cvCheck ?? null" />
+        <app-cv-check [check]="null" />
       </section>
     }
 

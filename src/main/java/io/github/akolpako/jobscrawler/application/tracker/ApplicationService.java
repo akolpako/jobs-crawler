@@ -23,7 +23,7 @@ import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.TrackerRefusal;
-import io.github.akolpako.jobscrawler.domain.vacancy.PreparationChange;
+import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.LocalDate;
@@ -96,7 +96,7 @@ public class ApplicationService implements TrackApplicationsUseCase {
                 : write(id, update, expectedVersion);
         String vacancyId = updated.vacancyId();
         if (vacancyId != null && update.movesPaths()) {
-            OptimisticRetry.run(() -> relocate(vacancyId, PreparationChange.paths(update.notePath(), update.files())));
+            OptimisticRetry.run(() -> relocate(vacancyId, update.notePath(), update.files()));
         }
         return updated;
     }
@@ -166,7 +166,7 @@ public class ApplicationService implements TrackApplicationsUseCase {
         return next.withPaths(update.notePath(), update.files());
     }
 
-    private void relocate(String vacancyId, PreparationChange paths) {
+    private void relocate(String vacancyId, @Nullable String notePath, List<FileRef> files) {
         Vacancy vacancy = vacancies.findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
         VacancyStatus status = vacancy.status();
         if (status != VacancyStatus.APPLIED) {
@@ -176,7 +176,7 @@ public class ApplicationService implements TrackApplicationsUseCase {
         if (vacancy.preparation().isEmpty()) {
             return;
         }
-        vacancy.relocatePreparation(paths, clock.now());
+        vacancy.relocatePreparation(notePath, files);
         vacancies.update(vacancy);
     }
 }

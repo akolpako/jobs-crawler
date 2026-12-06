@@ -33,19 +33,6 @@ public interface DecideUseCase {
     Vacancy decide(String vacancyId, Decision decision, Actor by);
 
     /**
-     * Records the preparation of an application by the skill: {@code shortlisted} to {@code preparing} with the
-     * paths, {@code preparing} to {@code prepared}; the same status again only updates the paths and the check of the
-     * CV.
-     *
-     * @return the vacancy as stored
-     * @throws UnknownVacancyException when no vacancy has the id
-     * @throws IllegalTransitionException   when the vacancy's status does not allow the step
-     * @throws InvalidValueException when the check of the CV is of a file that is not a {@code cv} file of the
-     *                               preparation
-     */
-    Vacancy prepare(String vacancyId, PreparationUpdate update, Actor by);
-
-    /**
      * Puts a rated {@code new} vacancy on the watch list or takes it off: the review shows it in the watch list or in
      * its band, with the same rating.
      *

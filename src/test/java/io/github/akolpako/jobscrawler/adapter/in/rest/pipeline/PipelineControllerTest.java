@@ -103,7 +103,7 @@ class PipelineControllerTest {
                               "ratedByGroup": {"green": 4, "watch": 1}},
                  "review": {"key": "review", "waitingForUser": 5, "byGroup": {"green": 2, "yellow": 1}, "watched": 1,
                             "rejected": 9, "duplicates": 2},
-                 "prepare": {"key": "prepare", "waitingForUser": 2, "waitingForAgent": 1, "notStarted": 1,
+                 "prepare": {"key": "prepare", "waitingForUser": 3, "waitingForAgent": null, "notStarted": 1,
                              "ready": 2},
                  "applied": {"key": "applied", "total": 5, "thisMonth": 2},
                  "openVacancies": 12,

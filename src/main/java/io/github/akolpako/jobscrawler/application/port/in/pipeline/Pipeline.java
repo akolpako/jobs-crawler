@@ -211,9 +211,12 @@ public record Pipeline(
     }
 
     /**
-     * @param notStarted {@code shortlisted}: waits for {@code /jobs prepare}
+     * Every vacancy of the stage waits for the user to send the application; preparing is optional, and only
+     * vacancies of older versions are {@code preparing} or {@code prepared}.
+     *
+     * @param notStarted {@code shortlisted}
      * @param inWork     {@code preparing}
-     * @param ready      {@code prepared}: waits for the user to send it
+     * @param ready      {@code prepared}
      * @param closed     {@code closed} by the employer while it was shortlisted, in work or ready
      */
     public record Prepare(int notStarted, int inWork, int ready, int closed) implements Stage {
@@ -223,7 +226,6 @@ public record Pipeline(
             return "prepare";
         }
 
-        /** The skill prepares in the chat and tells the server only the steps: nothing shows it at work. */
         @Override
         public boolean running() {
             return false;
@@ -236,12 +238,12 @@ public record Pipeline(
 
         @Override
         public int waitingForUser() {
-            return ready;
+            return notStarted + inWork + ready;
         }
 
         @Override
-        public Integer waitingForAgent() {
-            return notStarted;
+        public @Nullable Integer waitingForAgent() {
+            return null;
         }
     }
 

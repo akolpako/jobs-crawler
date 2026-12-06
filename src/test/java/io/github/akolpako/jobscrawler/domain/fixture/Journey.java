@@ -8,9 +8,10 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
-import io.github.akolpako.jobscrawler.domain.vacancy.PreparationChange;
+import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyState;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,7 +31,10 @@ public final class Journey {
     public static final CriteriaVersion CRITERIA =
             CriteriaFixture.create().firstVersion(Instant.parse("2026-01-01T00:00:00Z"));
 
-    private final Vacancy vacancy;
+    /** The id a vacancy gets when an older version's step rebuilds it; {@code StoredVacancies} stores it anew. */
+    static final String LEGACY_ID = "journey-legacy";
+
+    private Vacancy vacancy;
     private Instant at;
 
     private Journey(Vacancy vacancy, Instant at) {
@@ -117,25 +121,34 @@ public final class Journey {
         return this;
     }
 
+    /**
+     * In preparation, as an older version of the skill recorded it: nothing in the domain starts a preparation any
+     * more, so the vacancy is rebuilt the way such a document reads.
+     */
     public Journey preparing() {
         if (vacancy.status() != VacancyStatus.SHORTLISTED) {
             shortlisted();
         }
-        vacancy.startPreparation(PreparationChange.paths("/notes/a.md", List.of()), Actor.AGENT, step());
-        return this;
+        Instant now = step();
+        return legacy(new VacancyState.Preparing(new Preparation(now, "/notes/a.md", List.of())), now);
     }
 
+    /** Prepared, as an older version of the skill recorded it; see {@link #preparing}. */
     public Journey prepared() {
         if (vacancy.status() != VacancyStatus.PREPARING) {
             preparing();
         }
-        vacancy.markPrepared(PreparationChange.paths(null, List.of()), Actor.AGENT, step());
-        return this;
+        Preparation started = vacancy.preparation().orElseThrow();
+        return legacy(new VacancyState.Prepared(started), step());
     }
 
+    /** Applied by the user; shortlisted first unless it is already shortlisted or in preparation. */
     public Journey applied() {
-        if (vacancy.status() != VacancyStatus.PREPARED) {
-            prepared();
+        VacancyStatus status = vacancy.status();
+        if (status != VacancyStatus.SHORTLISTED
+                && status != VacancyStatus.PREPARING
+                && status != VacancyStatus.PREPARED) {
+            shortlisted();
         }
         vacancy.markApplied(Actor.USER, step());
         return this;
@@ -199,5 +212,15 @@ public final class Journey {
 
     public Vacancy vacancy() {
         return vacancy;
+    }
+
+    /** The vacancy as it is, under another id: how {@code StoredVacancies} stores one an older version's step rebuilt. */
+    public Vacancy vacancyWithId(String id, long version) {
+        return LegacyVacancies.withId(vacancy, id, version);
+    }
+
+    private Journey legacy(VacancyState next, Instant now) {
+        vacancy = LegacyVacancies.movedTo(vacancy, next, now, LEGACY_ID);
+        return this;
     }
 }

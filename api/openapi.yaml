@@ -3516,44 +3516,6 @@ components:
       - uploadedAt
       - version
       - words
-    CvCheckBody:
-      type: object
-      properties:
-        checkedAt:
-          type: string
-          format: date-time
-        extractability:
-          oneOf:
-          - $ref: "#/components/schemas/CvCheckExtractability"
-          - type: "null"
-        file:
-          type: string
-        gaps:
-          type: array
-          items:
-            type: string
-        method:
-          type: string
-          enum:
-          - resume_matcher
-          - keywords
-        parseIssues:
-          type: array
-          items:
-            type: string
-      required:
-      - checkedAt
-      - extractability
-      - file
-      - gaps
-      - method
-      - parseIssues
-    CvCheckExtractability:
-      type: string
-      enum:
-      - full
-      - partial
-      - none
     CvDateFormat:
       type: string
       enum:
@@ -5025,10 +4987,6 @@ components:
     PreparationBody:
       type: object
       properties:
-        cvCheck:
-          oneOf:
-          - $ref: "#/components/schemas/CvCheckBody"
-          - type: "null"
         files:
           type: array
           items:
@@ -5041,7 +4999,6 @@ components:
           type: string
           format: date-time
       required:
-      - cvCheck
       - files
       - notePath
       - startedAt

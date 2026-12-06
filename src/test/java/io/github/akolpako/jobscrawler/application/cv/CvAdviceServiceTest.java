@@ -74,6 +74,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class CvAdviceServiceTest {
@@ -276,8 +277,12 @@ class CvAdviceServiceTest {
         }
 
         @ParameterizedTest
-        @EnumSource(ModelTier.class)
-        void startReview_anyAutoTier_takesLargeModelOfQuality(ModelTier tier) {
+        @CsvSource({
+            "ECONOMY, " + ModelTableFixture.SONNET,
+            "BALANCED, " + ModelTableFixture.OPUS,
+            "QUALITY, " + ModelTableFixture.OPUS
+        })
+        void startReview_autoTier_takesLargeModelOfTierAbove(ModelTier tier, String expected) {
             offerOpus();
             chooseTier(tier);
 
@@ -286,12 +291,15 @@ class CvAdviceServiceTest {
             RunAssert.assertThat(run)
                     .isOk()
                     .hasCvAdviceChoice(new ModelChoice.Auto(tier))
-                    .hasCvAdviceModel(ModelTableFixture.OPUS);
+                    .hasCvAdviceModel(expected);
         }
 
-        @Test
-        void startReview_economyAndKeyWithoutOpus_fallsBackToSonnetOfQuality() {
-            chooseTier(ModelTier.ECONOMY);
+        @ParameterizedTest
+        @EnumSource(
+                value = ModelTier.class,
+                names = {"BALANCED", "QUALITY"})
+        void startReview_keyWithoutOpus_fallsBackToSonnetOfQuality(ModelTier tier) {
+            chooseTier(tier);
 
             Run run = reviewedAndRun();
 
@@ -299,7 +307,7 @@ class CvAdviceServiceTest {
         }
 
         @Test
-        void startReview_noModelOfQuality_namesQualityTier() {
+        void startReview_economyAndNoModelOfBalanced_namesBalancedTier() {
             chooseTier(ModelTier.ECONOMY);
             catalog.offers(List.of(OfferedModelFixture.of(ModelTableFixture.HAIKU, "Claude Haiku 5.5", "haiku")
                     .build()));
@@ -308,20 +316,23 @@ class CvAdviceServiceTest {
 
             RunAssert.assertThat(run)
                     .hasCvAdviceEnded(StopReason.MODEL_UNAVAILABLE)
-                    .hasErrors("No model of the tier quality is available to the key of Anthropic");
+                    .hasErrors("No model of the tier balanced is available to the key of Anthropic");
         }
 
         @Test
-        void availability_balanced_estimatesAsQuality() {
+        void availability_balanced_estimatesAsQualityAndAboveEconomy() {
             chooseTier(ModelTier.QUALITY);
             BigDecimal quality =
+                    service.availability(records.find().orElseThrow()).estimateUsd();
+            chooseTier(ModelTier.ECONOMY);
+            BigDecimal economy =
                     service.availability(records.find().orElseThrow()).estimateUsd();
             chooseTier(ModelTier.BALANCED);
 
             AdviceAvailability balanced = service.availability(records.find().orElseThrow());
 
             assertThat(quality).isNotNull();
-            assertThat(balanced.estimateUsd()).isEqualTo(quality);
+            assertThat(balanced.estimateUsd()).isEqualTo(quality).isNotEqualTo(economy);
         }
     }
 

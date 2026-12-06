@@ -233,8 +233,8 @@ public class CvAdviceService implements AdviseCvUseCase {
         }
         ModelTable known = table.get();
         Optional<String> model = switch (settings.choice()) {
-            case ModelChoice.Auto _ ->
-                known.tier(CvAdviceTask.AUTO_TIER).large().stream()
+            case ModelChoice.Auto auto ->
+                known.tier(CvAdviceTask.adviceTier(auto)).large().stream()
                         .filter(id -> known.find(id).isPresent())
                         .findFirst();
             case ModelChoice.Manual manual -> Optional.of(manual.largeModel());

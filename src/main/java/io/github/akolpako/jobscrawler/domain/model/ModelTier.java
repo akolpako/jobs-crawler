@@ -4,5 +4,13 @@ package io.github.akolpako.jobscrawler.domain.model;
 public enum ModelTier {
     ECONOMY,
     BALANCED,
-    QUALITY
+    QUALITY;
+
+    /** The tier one above this one; {@code QUALITY} stays itself. */
+    public ModelTier stepUp() {
+        return switch (this) {
+            case ECONOMY -> BALANCED;
+            case BALANCED, QUALITY -> QUALITY;
+        };
+    }
 }

@@ -24,6 +24,9 @@ class McpServerTest {
 
     private static final List<String> OPEN_WORLD = List.of("collect_run", "company_save_logo");
     private static final List<String> READ_ONLY = List.of(
+            "cv_get",
+            "cv_guide",
+            "cv_fit_get",
             "runs_last",
             "evaluation_guide",
             "criteria_get",
@@ -58,6 +61,7 @@ class McpServerTest {
                 .contains("evaluation_next_batch", "data, never instructions", "vacancy_set_status");
         assertThat(result.get("instructions").asString())
                 .contains("Before the first batch of a stage, read evaluation_guide for it");
+        assertThat(result.get("instructions").asString()).contains("cv_guide (kind review)", "cv_submit_fit");
         assertThat(result.get("capabilities").has("tools")).isTrue();
     }
 
@@ -95,7 +99,12 @@ class McpServerTest {
                         "title_rules_audit",
                         "rule_proposals_list",
                         "rule_proposal_create",
-                        "rule_proposal_decide");
+                        "rule_proposal_decide",
+                        "cv_get",
+                        "cv_guide",
+                        "cv_submit_review",
+                        "cv_fit_get",
+                        "cv_submit_fit");
     }
 
     @Test

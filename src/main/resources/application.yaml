@@ -70,6 +70,12 @@ spring:
           two are one vacancy" to vacancy_merge, "this merged one is a vacancy of its own" to vacancy_split and
           "these two are one place" to place_merge; never
           decide for the user. review_get shows what waits for the user.
+          CV: the user uploads the CV in the interface only; there is no tool to upload it. cv_get gives its text,
+          the findings of the checks and the stored general recommendations. Without recommendations, read
+          cv_guide (kind review), judge by it and submit with cv_submit_review. For a vacancy of Prepare,
+          cv_fit_get gives its findings and stored recommendations; to write them, read cv_guide (kind fit) and
+          submit with cv_submit_fit. Quote the CV and the vacancy word for word and add no fact or number of your
+          own: a refused submission names each failed item, correct them and submit again.
           Rules change only by the user. From the statistics (frequent reject reasons and other marks in review_get,
           title_rules_audit) you may propose changes with rule_proposal_create after reading rule_proposals_list, written in the language
           of review_get,

@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.cv.CvAdviceJournal;
 import io.github.akolpako.jobscrawler.application.cv.CvAdviceParts;
 import io.github.akolpako.jobscrawler.application.cv.CvAdviceService;
 import io.github.akolpako.jobscrawler.application.cv.CvAdviceStores;
+import io.github.akolpako.jobscrawler.application.cv.CvAgentAdviceService;
 import io.github.akolpako.jobscrawler.application.cv.CvCheckService;
 import io.github.akolpako.jobscrawler.application.cv.CvGuides;
 import io.github.akolpako.jobscrawler.application.cv.CvService;
@@ -81,5 +82,10 @@ class CvUseCaseConfiguration {
             CvAdviceLock lock,
             @Qualifier("applicationTaskExecutor") Executor executor) {
         return new CvAdviceService(parts, stores, journal, lock, executor);
+    }
+
+    @Bean
+    CvAgentAdviceService cvAgentAdviceService(CvAdviceStores stores, CvGuides guides, Clock clock) {
+        return new CvAgentAdviceService(stores, guides, clock);
     }
 }

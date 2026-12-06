@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.collect.CollectTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyReadTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.company.CompanyTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.config.TitleRulesTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.cv.CvTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.duplicate.DuplicateTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationGuideTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationTools;
@@ -21,6 +22,10 @@ import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompanie
 import io.github.akolpako.jobscrawler.application.port.in.company.QueryCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.AuditTitleRulesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.WriteCvAdviceUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
@@ -78,7 +83,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             PlaceTools.class,
             ApplicationTools.class,
             TitleRulesTools.class,
-            RuleProposalTools.class
+            RuleProposalTools.class,
+            CvTools.class
         })
 @ImportAutoConfiguration({
     McpServerJsonMapperAutoConfiguration.class,
@@ -108,7 +114,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             TrackApplicationsUseCase.class,
             TranslateUseCase.class,
             AuditTitleRulesUseCase.class,
-            ManageRuleProposalsUseCase.class
+            ManageRuleProposalsUseCase.class,
+            ManageCvUseCase.class,
+            CheckCvUseCase.class,
+            AdviseCvUseCase.class,
+            WriteCvAdviceUseCase.class
         })
 public @interface McpSliceTest {
 

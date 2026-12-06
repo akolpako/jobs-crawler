@@ -18,6 +18,7 @@ public final class CvFitAdviceFixture {
     private String vacancyId = "vacancy-1";
     private String cvId = CvFixture.CV_ID;
     private Instant at = AT;
+    private AdviceAuthor by = AdviceAuthor.BUILT_IN;
     private @Nullable String runId = "run-2";
     private @Nullable Long version;
 
@@ -47,6 +48,13 @@ public final class CvFitAdviceFixture {
         return this;
     }
 
+    /** Written by the agent, without a run. */
+    public CvFitAdviceFixture byAgent() {
+        this.by = AdviceAuthor.AGENT;
+        this.runId = null;
+        return this;
+    }
+
     /** As a repository returns it. */
     public CvFitAdviceFixture withVersion(long version) {
         this.version = version;
@@ -58,7 +66,7 @@ public final class CvFitAdviceFixture {
                 vacancyId,
                 cvId,
                 at,
-                AdviceAuthor.BUILT_IN,
+                by,
                 "claude-sonnet-5-5",
                 MainLanguage.EN,
                 runId,

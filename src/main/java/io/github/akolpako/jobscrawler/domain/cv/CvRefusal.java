@@ -15,7 +15,9 @@ public enum CvRefusal implements MessageKey {
     ADVICE_OFF,
     NO_TEXT,
     ADVICE_RUNNING,
-    FIT_STATUS;
+    FIT_STATUS,
+    ADVICE_REFUSED,
+    MODEL_NAME;
 
     @Override
     public String key() {

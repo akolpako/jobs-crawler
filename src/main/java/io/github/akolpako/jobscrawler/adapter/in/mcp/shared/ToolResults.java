@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompany
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
@@ -59,6 +60,7 @@ public class ToolResults {
         } catch (RefusedException
                 | CollectionInProgressException
                 | CriteriaChangedException
+                | CvMissingException
                 | CriteriaNotConfiguredException
                 | SettingsNotConfiguredException
                 | SourceWithoutAdapterException

@@ -24,7 +24,7 @@
   - ?state=scan           stored, but no text read: extraction fail, no recommendations;
   - ?state=docx           the CV is a .docx: no pages, Open downloads it;
   - ?state=text           the text as the parser reads it, a modal window (#cv);
-  - ?state=replace        the question before a new file replaces the CV; ?state=delete the question before Delete;
+  - ?state=replace        the question once a new file is chosen, before it replaces the CV; ?state=delete the question before Delete;
   - ?state=changed        409 cv.changed: the CV was replaced in another tab;
   - ?state=load-error     GET /api/cv failed.
   Recommendations (the general ones on #cv and the ones for the selected vacancy alike)
@@ -116,16 +116,17 @@
   #cvview { max-width: 860px; }
   #cvview > section { margin-top: 28px; }
   #cvview h3 { font-size: var(--t-head); font-weight: 500; }
-  #cvview h4 small { margin-left: 8px; color: var(--faint); font-weight: 400; }
+  #cvview > section > h3 { margin: 0 0 8px; }
+  #cvview h3 small, #cvview h4 small { margin-left: 8px; color: var(--faint); font-weight: 400; }
   .cv-file { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; margin-top: 16px; }
   .cv-file .doc { display: grid; place-items: center; width: 44px; height: 52px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-meta); font-weight: 500; }
   .cv-file b { display: block; overflow-wrap: anywhere; font-weight: 500; }
   .cv-file span { color: var(--muted); font-size: var(--t-body); }
   .cv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  .drop { margin-top: 16px; padding: 40px 24px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; }
-  .drop h3 { margin-bottom: 4px; }
-  .drop p { margin-bottom: 16px; color: var(--muted); }
-  .drop .err { margin: 14px 0 0; }
+  .cv-drop { margin-top: 16px; padding: 40px 24px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; }
+  .cv-drop h3 { margin-bottom: 4px; }
+  .cv-drop p { margin-bottom: 16px; color: var(--muted); }
+  .cv-drop p.err { margin: 14px 0 0; color: var(--red); }
   .add-cv { margin-top: 4px; }
   .side .add-cv { width: 100%; justify-content: center; margin: 0 0 8px; }
   .add-cv[hidden], #nav .tab[hidden] { display: none !important; }
@@ -277,7 +278,7 @@
     keywords: [['Java 21', 'required', true], ['Kafka', 'required', true], ['Spring Boot', 'required', true], ['Kafka Streams', 'required', false], ['Terraform', 'preferred', false], ['On-call', 'preferred', false], ['German', 'preferred', true]],
     recs: [
       { kind: 'Emphasize', prio: 'high', vq: 'Leads six engineers on the card acquiring backend', cq: 'Mentored two junior engineers in the team', advice: 'Say how many people you led and for how long, if you did; lead the Experience entry with it.' },
-      { kind: 'Add if true', prio: 'medium', vq: 'Kafka Streams or another stream processor', cq: '', advice: 'Have you built stream processing on Kafka? If so, name it in the Halvorsen Logistics entry.' },
+      { kind: 'Add if true', prio: 'medium', vq: 'Java 21, Spring Boot, Kafka Streams in production', cq: '', advice: 'Have you built stream processing on Kafka? If so, name it in the Halvorsen Logistics entry.' },
       { kind: 'Reorder', prio: 'low', vq: 'Owns architecture of the settlement services', cq: 'Designed the event model of the billing platform', advice: 'Move this line to the top of its entry: it answers the main ask of the vacancy.' },
     ],
   };
@@ -374,8 +375,8 @@
   // ---------- A call of the model, in one of its states ----------
   // `what` is 'general' or 'vacancy'; `done` draws the result, `price` names the price of a new call.
   function adviceHtml(what, state, done, price) {
-    const label = what === 'general' ? 'Check again' : 'Check again';
-    const start = what === 'general' ? 'Get recommendations' : 'Get recommendations';
+    const label = 'Check again';
+    const start = 'Get recommendations';
     const tip = `title="About ${price} with Sonnet 5.5 (Settings → AI)"`;
     switch (state) {
       case 'no-key': return line('idle', 'No API key', `Recommendations need an API key in ${SETTINGS}. The checks above work without one.`);
@@ -384,7 +385,7 @@
         <div class="rec-foot">${btn(start, 'advise', '', 'primary', tip)}</div>`;
       case 'running': case 'busy': return `${line('run', 'Running', `<b>Claude is reading your CV…</b>${state === 'busy' ? ' Started in another tab.' : ''} It takes about half a minute; you can leave the page.`)}
         <div class="rec-foot">${btn(start, 'advise', '', '', 'disabled')}</div>`;
-      case 'interrupted': return `${line('warn', 'Interrupted', '<b>The server stopped during the check.</b> Nothing was charged for the answer that did not come.')}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
+      case 'interrupted': return `${line('warn', 'Interrupted', '<b>The server stopped during the check.</b>')}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
       case 'key-error': return `${line('fail', 'Failed', `<b>Anthropic did not accept the key.</b> Check it in ${SETTINGS}.`)}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
       case 'billing': return `${line('fail', 'Failed', `<b>Anthropic refused because of billing.</b> Check the credit of the key's account, then ${SETTINGS}.`)}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
       case 'unavailable': return `${line('warn', 'Failed', '<b>Anthropic is not available now.</b> Try again later.')}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
@@ -483,7 +484,7 @@
     const reading = has('uploading') ? line('run', 'Reading', '<b>Reading CV_Mira_Beispiel.pdf…</b>') : '';
     if (!CV) {
       return `<h2>Your CV</h2><p class="rule">One CV for every application. The server checks what an ATS reads of it and, with a key, Claude recommends what to change.</p>
-        <div class="drop"><h3>Add your CV</h3><p>PDF or Word (.docx), up to 5 MB. Drop it here or choose a file.</p>
+        <div class="cv-drop"><h3>Add your CV</h3><p>PDF or Word (.docx), up to 5 MB. Drop it here or choose a file.</p>
           ${has('uploading') ? reading : '<button type="button" class="btn primary" data-act="upload">Add CV</button>'}${err}</div>`;
     }
     const changed = has('changed') ? `<p class="state-note" role="note" style="margin-top:14px">${App.st('warn', 'Changed')}<span><b>Your CV changed in another tab;</b> it shows as stored now.</span></p>` : '';
@@ -496,8 +497,8 @@
         <span>${CV.format} · ${CV.pages ? CV.pages + ' pages · ' : ''}${CV.size} · added ${CV.uploaded}</span></div></div>
       <div class="cv-acts">${btn(openLabel, 'open-cv', '', '', `title="${DOCX ? 'A browser cannot show a Word file: it is downloaded' : 'Opens the PDF in a new tab'}"`)}${btn('Text', 'text', '', '', 'title="The text as an ATS parser reads it"')}
         ${has('uploading') ? '' : btn('Replace…', 'replace')}${btn('Delete', 'delete')}</div>${reading}${err}${changed}
-      <section><h4>What an ATS sees<small>checked without a model</small></h4><ul class="findings">${FINDINGS.map(([k, t, h]) => `<li>${line(k, t, h)}</li>`).join('')}</ul></section>
-      <section><h4>Recommendations</h4>${recs}</section>`;
+      <section><h3>What an ATS sees<small>checked without a model</small></h3><ul class="findings">${FINDINGS.map(([k, t, h]) => `<li>${line(k, t, h)}</li>`).join('')}</ul></section>
+      <section><h3>Recommendations</h3>${recs}</section>`;
   }
 
   // ---------- Views ----------
@@ -599,8 +600,9 @@ Postgre<mark>�</mark>QL · ﬁnance domain</pre>`;
   }
 
   function act(action, reason) {
-    if (action === 'upload' || action === 'replace-file') return document.getElementById('file').click();
-    if (action === 'replace') return ask('Replace your CV?', `Its checks are made again for the new file. Recommendations for ${CV.vacancies} vacancies are removed; the general ones are asked again.`, 'Choose a file', () => act('replace-file'));
+    if (action === 'upload') { replacing = false; return document.getElementById('file').click(); }
+    if (action === 'replace') { replacing = true; return document.getElementById('file').click(); }
+    if (action === 'replace-ask') return ask('Replace your CV?', `${reason} takes the place of ${CV.name}. Its checks are made again. Recommendations for ${CV.vacancies} vacancies are removed; the general ones are asked again.`, 'Replace', () => { live.textContent = 'Reading the new CV…'; });
     if (action === 'delete') return ask('Delete your CV?', `The file, its checks and the recommendations for it and for ${CV.vacancies} vacancies are deleted. This cannot be taken back.`, 'Delete', () => { live.textContent = 'Your CV is deleted.'; });
     if (action === 'text') return showText();
     if (action === 'open-cv') { live.textContent = DOCX ? 'Downloads the Word file.' : 'Opens the PDF in a new tab.'; return; }
@@ -684,7 +686,13 @@ Postgre<mark>�</mark>QL · ﬁnance domain</pre>`;
   if (has('related')) setTimeout(openRelated, 50);
   if (has('compare')) App.compare.open(HALDEN_PAIR);
   if (has('text') && CV) showText();
-  if (has('replace') && CV) act('replace');
+  let replacing = false;
+  document.getElementById('file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (f && replacing && CV) act('replace-ask', f.name);
+    e.target.value = '';
+  });
+  if (has('replace') && CV) act('replace-ask', 'CV_Mira_Beispiel_2027.pdf');
   if (has('delete') && CV) act('delete');
 </script>
 </body>

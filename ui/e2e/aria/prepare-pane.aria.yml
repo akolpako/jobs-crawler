@@ -34,7 +34,7 @@
     - /url: https://www.jobs.ch/en/vacancies/detail/s1/
 - heading /Why Green Score \d+ to \d+/ [level=4]
 - paragraph:
-  - img /Score \d+ of \d+, green/
+  - img /Score \d+ of \d+, green/: /\d+/
   - text: /\+2 Role scope, \+3 Stack, \+1 Domain = 6, \d+\/\d+/
 - text: "+ Plus: Role scope: ownership of services, design or mentoring in the description + Plus: Stack: Java or Kotlin, Spring + Plus: Domain: software products used by many customers"
 - paragraph: Technical owner of the customer data platform.

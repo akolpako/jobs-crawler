@@ -125,8 +125,8 @@
       facts: ['<b>9</b> waiting for the agent'], drop: '31 filtered out' },
     { key: 'review',   name: 'Review',   you: 12, ai: null,
       facts: ['<b>12</b> new: A 3, B 5, C 4'], drop: '9 rejected by you' },
-    { key: 'prepare',  name: 'Prepare',  you: 1,  ai: 2,
-      facts: ['<b>2</b> not started', '<b>1</b> in work', '<b>1</b> ready to apply'], drop: '1 closed by the employer' },
+    { key: 'prepare',  name: 'Prepare',  you: 4,  ai: null,
+      facts: ['<b>4</b> to apply'], drop: '1 closed by the employer' },
     { key: 'applied',  name: 'Applied',  you: 0,  ai: null,
       facts: ['<b>4</b> sent', '1 interview, 3 waiting'] },
   ];
@@ -135,7 +135,7 @@
     collect:  { collect:  { cls: 'running', state: 'LinkedIn, page 2 of 10' } },
     evaluate: { evaluate: { cls: 'running', state: 'rating, 5 of 9' } },
     blocked:  { collect:  { cls: 'warned', warn: true, state: 'LinkedIn blocked, 2 sources ok' } },
-    clear:    { review:   { you: 0, facts: ['nothing new'] }, prepare: { you: 0, ai: 0, facts: ['<b>1</b> in work'] }, evaluate: { ai: 0, facts: ['nothing waits'] } },
+    clear:    { review:   { you: 0, facts: ['nothing new'] }, prepare: { you: 0, facts: ['<b>0</b> to apply'] }, evaluate: { ai: 0, facts: ['nothing waits'] } },
   };
   const plain = html => html.replace(/<[^>]+>/g, '');
 

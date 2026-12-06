@@ -120,10 +120,10 @@ describe('AiPage', () => {
       await open(EXPECTED, NO_KEY);
 
       expect(tierRows()).toEqual([
-        'Economy The fast model on every step. Cheapest; the rating is rougher. Haiku 5.5 · Haiku 5.5 · expected ≈ $0.71 per 100 vacancies',
-        'Balanced default The fast model for the filter and translation, the strong one for the rating and briefs. Haiku 5.5 · Sonnet 5.5 · expected ≈ $1.70 per 100 vacancies',
-        'Better Stronger on every step. About twice the price. Sonnet 5.5 · Opus 5.5 · expected ≈ $3.84 per 100 vacancies',
-        'Manual Choose the two models yourself.',
+        'Economy The fast model on every step; Prepare on the strong one of the tier above. Cheapest; the rating is rougher. Filter Haiku 5.5 · Rating Haiku 5.5 · Prepare Sonnet 5.5 · expected ≈ $0.71 per 100 vacancies',
+        'Balanced default The fast model for the filter and translation, the strong one for the rating and briefs; Prepare on the strong one of the tier above. Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5 · expected ≈ $1.70 per 100 vacancies',
+        'Better Stronger on every step, Prepare included. About twice the price. Filter Sonnet 5.5 · Rating Opus 5.5 · Prepare Opus 5.5 · expected ≈ $3.84 per 100 vacancies',
+        'Manual Choose the two models yourself; the strong one also does Prepare.',
       ]);
       expect(notes()).toEqual(['The server picks the models once the key is saved and checked.']);
       expect(radio('balanced').checked).toBe(true);
@@ -133,7 +133,7 @@ describe('AiPage', () => {
       await open(EXPECTED, NO_KEY);
 
       expect(element.querySelectorAll('.mods')[2].getAttribute('title')).toBe(
-        `${SONNET} · ${OPUS}`,
+        `${SONNET} · ${OPUS} · ${OPUS}`,
       );
     });
   });
@@ -150,7 +150,9 @@ describe('AiPage', () => {
   it('shows the models of the check without “expected”', async () => {
     await open();
 
-    expect(tierRows()[1]).toContain('Haiku 5.5 · Sonnet 5.5 ≈ $1.70');
+    expect(tierRows()[1]).toContain(
+      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5 ≈ $1.70',
+    );
     expect(notes()).toEqual([]);
   });
 
@@ -167,9 +169,40 @@ describe('AiPage', () => {
     );
 
     expect(tierRows()[1]).toContain(
-      'Haiku 5.5 · Sonnet 5 instead of Sonnet 5.5: not available to this key · Sonnet 5 costs more',
+      'Filter Haiku 5.5 · Rating Sonnet 5 · Prepare Opus 5.5 instead of Sonnet 5.5: not available to this key · Sonnet 5 costs more',
     );
-    expect(tierRows()[2]).toContain('Sonnet 5 · Opus 5.5 instead of Sonnet 5.5');
+    expect(tierRows()[2]).toContain(
+      'Filter Sonnet 5 · Rating Opus 5.5 · Prepare Opus 5.5 instead of Sonnet 5.5',
+    );
+  });
+
+  it('names the model Prepare stands in for once, as the rating of its tier does', async () => {
+    await open(
+      checked(
+        [HAIKU, SONNET],
+        [
+          tier('economy', HAIKU, HAIKU),
+          tier('balanced', HAIKU, SONNET),
+          tier('quality', SONNET, SONNET, { large: OPUS }),
+        ],
+      ),
+    );
+
+    expect(tierRows()[1]).toContain(
+      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Sonnet 5.5 instead of Opus 5.5: not available to this key ≈',
+    );
+    expect(element.querySelectorAll('.tier')[2].querySelectorAll('.instead').length).toBe(1);
+  });
+
+  it('says when the tier above has no model for Prepare', async () => {
+    await open(
+      checked(
+        [HAIKU],
+        [tier('economy', HAIKU, HAIKU), tier('balanced', null, null), tier('quality', null, null)],
+      ),
+    );
+
+    expect(tierRows()[0]).toContain('Prepare no model available');
   });
 
   it('says which models of the provider the server does not know and marks them in Manual', async () => {

@@ -205,11 +205,13 @@ export const en = {
         quality: 'Better',
       },
       tierWhat: {
-        economy: 'The fast model on every step. Cheapest; the rating is rougher.',
+        economy:
+          'The fast model on every step; Prepare on the strong one of the tier above. Cheapest; the rating is rougher.',
         balanced:
-          'The fast model for the filter and translation, the strong one for the rating and briefs.',
-        quality: 'Stronger on every step. About twice the price.',
+          'The fast model for the filter and translation, the strong one for the rating and briefs; Prepare on the strong one of the tier above.',
+        quality: 'Stronger on every step, Prepare included. About twice the price.',
       },
+      roles: { filter: 'Filter', rating: 'Rating', prepare: 'Prepare' },
       byDefault: 'default',
       expected: 'expected',
       noModel: 'no model available',
@@ -218,9 +220,9 @@ export const en = {
       perHundred: 'per 100 vacancies',
       priceUnknown: 'price unknown',
       manual: 'Manual',
-      manualWhat: 'Choose the two models yourself.',
+      manualWhat: 'Choose the two models yourself; the strong one also does Prepare.',
       small: 'Fast model: filter, places, translation',
-      large: 'Strong model: rating, company briefs',
+      large: 'Strong model: rating, company briefs, Prepare',
       unavailable: (id: string) => `Model ${id} is not available to this key.`,
       manualNote: 'A model marked “price unknown” runs only with no limit on money (0).',
       noKey: 'The server picks the models once the key is saved and checked.',

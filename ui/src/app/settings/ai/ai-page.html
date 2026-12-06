@@ -77,20 +77,21 @@
               <span class="own twhat">{{ w().tierWhat[row.tier] }}</span>
               @if (row.small && row.large) {
                 <span class="mods" [title]="modelTitle(row)"
-                  >{{ row.small.name }} · {{ row.large.name }}
+                  ><span class="role">{{ w().roles.filter }}</span> {{ row.small.name }} ·
+                  <span class="role">{{ w().roles.rating }}</span> {{ row.large.name }} ·
+                  <span class="role">{{ w().roles.prepare }}</span>
+                  {{ row.prepare?.name ?? w().noModel }}
                   @if (!checked()) {
                     <span class="own">· {{ w().expected }}</span>
                   }
                 </span>
-                @for (role of [row.small, row.large]; track $index) {
-                  @if (role.instead; as instead) {
-                    <span class="instead"
-                      >{{ w().instead(instead) }}
-                      @if (role.dearer) {
-                        · {{ w().dearer(role.name) }}
-                      }
-                    </span>
-                  }
+                @for (role of substitutes(row); track role.instead) {
+                  <span class="instead"
+                    >{{ w().instead(role.instead!) }}
+                    @if (role.dearer) {
+                      · {{ w().dearer(role.name) }}
+                    }
+                  </span>
                 }
               } @else {
                 <span class="nomodel">{{ w().noModel }}</span>

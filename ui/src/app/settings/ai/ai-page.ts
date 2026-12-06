@@ -9,7 +9,15 @@ import { PipelineStore } from '../../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../../routing/unsaved-changes';
 import { AiDraft, draftChanges, toDraft, toSettings } from './ai-draft';
 import { AiKeyCard } from './ai-key-card';
-import { estimate, keyModels, TIERS, tierView, TierView, unknownModels } from './model-choice';
+import {
+  estimate,
+  keyModels,
+  RoleView,
+  TIERS,
+  tierView,
+  TierView,
+  unknownModels,
+} from './model-choice';
 
 const EMPTY: AiDraft = {
   mode: 'auto',
@@ -154,7 +162,17 @@ export class AiPage implements HasUnsavedChanges {
   }
 
   protected modelTitle(row: TierView): string {
-    return `${row.small?.id ?? ''} · ${row.large?.id ?? ''}`;
+    return `${row.small?.id ?? ''} · ${row.large?.id ?? ''} · ${row.prepare?.id ?? ''}`;
+  }
+
+  /** The models of a row that stand in for others, each once: Prepare often stands in where the rating does. */
+  protected substitutes(row: TierView): readonly RoleView[] {
+    const roles = [row.small, row.large, row.prepare].filter(
+      (role): role is RoleView => !!role?.instead,
+    );
+    return roles.filter(
+      (role, index) => roles.findIndex((other) => other.instead === role.instead) === index,
+    );
   }
 
   /** Manual starts from the models of the tier chosen before it; a tier keeps the models of Manual out of a save. */

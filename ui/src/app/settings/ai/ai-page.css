@@ -281,3 +281,6 @@ fieldset {
     padding-left: 14px;
   }
 }
+.mods .role {
+  color: var(--muted);
+}

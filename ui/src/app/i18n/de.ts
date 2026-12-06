@@ -200,11 +200,13 @@ export const de: Catalog = {
         quality: 'Besser',
       },
       tierWhat: {
-        economy: 'Das schnelle Modell bei jedem Schritt. Am günstigsten; das Rating ist gröber.',
+        economy:
+          'Das schnelle Modell bei jedem Schritt; Vorbereiten auf dem starken der Stufe darüber. Am günstigsten; das Rating ist gröber.',
         balanced:
-          'Das schnelle Modell für Filter und Übersetzung, das starke für Rating und Firmenprofile.',
-        quality: 'Stärker bei jedem Schritt. Etwa doppelt so teuer.',
+          'Das schnelle Modell für Filter und Übersetzung, das starke für Rating und Firmenprofile; Vorbereiten auf dem starken der Stufe darüber.',
+        quality: 'Stärker bei jedem Schritt, Vorbereiten eingeschlossen. Etwa doppelt so teuer.',
       },
+      roles: { filter: 'Filter', rating: 'Rating', prepare: 'Vorbereiten' },
       byDefault: 'Standard',
       expected: 'erwartet',
       noModel: 'kein Modell verfügbar',
@@ -213,9 +215,9 @@ export const de: Catalog = {
       perHundred: 'pro 100 Stellen',
       priceUnknown: 'Preis unbekannt',
       manual: 'Manuell',
-      manualWhat: 'Die zwei Modelle selbst wählen.',
+      manualWhat: 'Die zwei Modelle selbst wählen; das starke übernimmt auch Vorbereiten.',
       small: 'Schnelles Modell: Filter, Orte, Übersetzung',
-      large: 'Starkes Modell: Rating, Firmenprofile',
+      large: 'Starkes Modell: Rating, Firmenprofile, Vorbereiten',
       unavailable: (id: string) => `Das Modell ${id} ist für diesen Schlüssel nicht verfügbar.`,
       manualNote: 'Ein Modell mit „Preis unbekannt“ läuft nur ohne Geldlimit (0).',
       noKey: 'Der Server wählt die Modelle, sobald der Schlüssel gespeichert und geprüft ist.',

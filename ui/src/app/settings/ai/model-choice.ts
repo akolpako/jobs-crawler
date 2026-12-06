@@ -22,11 +22,24 @@ export interface TierView {
   readonly tier: ModelTier;
   readonly small: RoleView | null;
   readonly large: RoleView | null;
+  /** The model of Prepare: the large one of the tier above, as the server takes it; `null` when it has none. */
+  readonly prepare: RoleView | null;
   /** Per 100 new vacancies in dollars; `null` without both models or without a price. */
   readonly estimate: number | null;
 }
 
 export const TIERS: readonly ModelTier[] = ['economy', 'balanced', 'quality'];
+
+/** The tier whose large model does Prepare: one above, `quality` staying itself, as on the server. */
+export function stepUp(tier: ModelTier): ModelTier {
+  switch (tier) {
+    case 'economy':
+      return 'balanced';
+    case 'balanced':
+    case 'quality':
+      return 'quality';
+  }
+}
 
 export function findModel(choices: ModelChoices, id: string): ChoosableModel | undefined {
   return choices.models.find((model) => model.id === id);
@@ -95,10 +108,13 @@ export function tierView(
 ): TierView {
   const small = role(choices, tier.small, tier.smallPreferred, smallSteps);
   const large = role(choices, tier.large, tier.largePreferred, largeSteps);
+  const above = choices.tiers.find((candidate) => candidate.tier === stepUp(tier.tier));
+  const prepare = above ? role(choices, above.large, above.largePreferred, largeSteps) : null;
   return {
     tier: tier.tier,
     small,
     large,
+    prepare,
     estimate: small && large ? estimate(choices, small.id, large.id, switches) : null,
   };
 }

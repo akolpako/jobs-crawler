@@ -50,7 +50,9 @@ test.describe('Settings, AI', () => {
     await open(page);
 
     await expect(page.getByText('The server picks the models once the key is saved')).toBeVisible();
-    await expect(tier(page, /^Balanced/)).toContainText('Haiku 5.5 · Sonnet 5.5 · expected');
+    await expect(tier(page, /^Balanced/)).toContainText(
+      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5 · expected',
+    );
     await page.getByRole('radio', { name: /^Economy/ }).check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved.')).toBeVisible();
@@ -68,6 +70,15 @@ test.describe('Settings, AI', () => {
     await expect(result(page)).toContainText('Accepted · models: 4');
     await expect(page.locator('app-ai-key-card')).toContainText('Set · …Xq7d');
     await expect(tier(page, /^Balanced/)).not.toContainText('expected');
+    await expect(tier(page, /^Economy/).locator('.mods')).toHaveText(
+      'Filter Haiku 5.5 · Rating Haiku 5.5 · Prepare Sonnet 5.5',
+    );
+    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText(
+      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5',
+    );
+    await expect(tier(page, /^Better/).locator('.mods')).toHaveText(
+      'Filter Sonnet 5.5 · Rating Opus 5.5 · Prepare Opus 5.5',
+    );
     await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toHaveCount(0);
   });
 
@@ -91,7 +102,9 @@ test.describe('Settings, AI', () => {
 
     await saveKey(page, 'sk-ant-e2e-invented-fallback');
 
-    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText('Haiku 5.5 · Sonnet 5');
+    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText(
+      'Filter Haiku 5.5 · Rating Sonnet 5 · Prepare Opus 5.5',
+    );
     await expect(tier(page, /^Balanced/).locator('.instead')).toHaveText(
       'instead of Sonnet 5.5: not available to this key',
     );

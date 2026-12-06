@@ -214,12 +214,10 @@ public record Pipeline(
      * Every vacancy of the stage waits for the user to send the application; preparing is optional, and only
      * vacancies of older versions are {@code preparing} or {@code prepared}.
      *
-     * @param notStarted {@code shortlisted}
-     * @param inWork     {@code preparing}
-     * @param ready      {@code prepared}
-     * @param closed     {@code closed} by the employer while it was shortlisted, in work or ready
+     * @param toApply {@code shortlisted}, {@code preparing} and {@code prepared}
+     * @param closed  {@code closed} by the employer while it was shortlisted, in work or ready
      */
-    public record Prepare(int notStarted, int inWork, int ready, int closed) implements Stage {
+    public record Prepare(int toApply, int closed) implements Stage {
 
         @Override
         public String key() {
@@ -238,7 +236,7 @@ public record Pipeline(
 
         @Override
         public int waitingForUser() {
-            return notStarted + inWork + ready;
+            return toApply;
         }
 
         @Override

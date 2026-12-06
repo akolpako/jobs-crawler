@@ -29,6 +29,7 @@ export function finding(
     textBoxes: null,
     unmapped: null,
     vacancyLanguage: null,
+    role: null,
     words: null,
     ...values,
   };

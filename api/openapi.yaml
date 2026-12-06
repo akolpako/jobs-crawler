@@ -3774,6 +3774,10 @@ components:
           - integer
           - "null"
           format: int32
+        role:
+          type:
+          - string
+          - "null"
         severity:
           $ref: "#/components/schemas/CvSeverity"
         size:
@@ -3829,6 +3833,7 @@ components:
       - pagesWithoutText
       - phone
       - ranges
+      - role
       - severity
       - size
       - source
@@ -5350,19 +5355,10 @@ components:
         closed:
           type: integer
           format: int32
-        inWork:
-          type: integer
-          format: int32
         key:
           type: string
-        notStarted:
-          type: integer
-          format: int32
         problem:
           type: boolean
-        ready:
-          type: integer
-          format: int32
         running:
           type: boolean
         waitingForAgent:
@@ -5375,11 +5371,8 @@ components:
           format: int32
       required:
       - closed
-      - inWork
       - key
-      - notStarted
       - problem
-      - ready
       - running
       - waitingForAgent
       - waitingForUser

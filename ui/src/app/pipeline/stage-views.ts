@@ -101,12 +101,7 @@ export function stageViews(
     {
       ...base('prepare', w),
       waitingForUser: prepare.waitingForUser,
-      waitingForAgent: prepare.waitingForAgent,
-      facts: [
-        { count: prepare.notStarted, text: w.notStarted(prepare.notStarted) },
-        { count: prepare.inWork, text: w.inWork(prepare.inWork) },
-        { count: prepare.ready, text: w.ready(prepare.ready) },
-      ],
+      facts: [{ count: prepare.waitingForUser, text: w.toApply(prepare.waitingForUser) }],
       drop: w.closed(prepare.closed),
     },
     {

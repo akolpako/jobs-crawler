@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.domain.fixture;
 
 import io.github.akolpako.jobscrawler.domain.cv.AdviceAuthor;
 import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.time.Instant;
 import java.util.List;
@@ -21,6 +22,7 @@ public final class CvFitAdviceFixture {
     private AdviceAuthor by = AdviceAuthor.BUILT_IN;
     private @Nullable String runId = "run-2";
     private @Nullable Long version;
+    private List<FitKeyword> keywords = List.of(FitKeywordFixture.create().build());
 
     private CvFitAdviceFixture() {}
 
@@ -48,6 +50,11 @@ public final class CvFitAdviceFixture {
         return this;
     }
 
+    public CvFitAdviceFixture withKeywords(FitKeyword... keywords) {
+        this.keywords = List.of(keywords);
+        return this;
+    }
+
     /** Written by the agent, without a run. */
     public CvFitAdviceFixture byAgent() {
         this.by = AdviceAuthor.AGENT;
@@ -70,7 +77,7 @@ public final class CvFitAdviceFixture {
                 "claude-sonnet-5-5",
                 MainLanguage.EN,
                 runId,
-                List.of(FitKeywordFixture.create().build()),
+                keywords,
                 List.of(FitRecommendationFixture.create().build()),
                 version);
     }

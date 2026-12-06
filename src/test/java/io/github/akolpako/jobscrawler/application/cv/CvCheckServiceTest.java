@@ -4,6 +4,7 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFit;
@@ -12,10 +13,13 @@ import io.github.akolpako.jobscrawler.domain.cv.CvChecks;
 import io.github.akolpako.jobscrawler.domain.cv.CvFinding;
 import io.github.akolpako.jobscrawler.domain.cv.CvKeyword;
 import io.github.akolpako.jobscrawler.domain.cv.CvSection;
+import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
 import io.github.akolpako.jobscrawler.domain.cv.KeywordSource;
 import io.github.akolpako.jobscrawler.domain.cv.SectionDictionary;
 import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
@@ -35,7 +39,8 @@ class CvCheckServiceTest {
 
     private final FakeCvRepository records = new FakeCvRepository();
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
-    private final CvCheckService service = new CvCheckService(new CvChecks(SECTIONS), records, vacancies);
+    private final FakeCvFitRepository fits = new FakeCvFitRepository();
+    private final CvCheckService service = new CvCheckService(new CvChecks(SECTIONS), records, vacancies, fits);
 
     @Test
     void fit_withCv_checksVacancyInLanguageOfItsTranslation() {
@@ -58,7 +63,55 @@ class CvCheckServiceTest {
                 .containsExactly(
                         new CvFinding.Keywords(KeywordSource.SHAPE, List.of(new CvKeyword("AWS", null, false))),
                         new CvFinding.LanguageMatch("de", "en"),
-                        new CvFinding.Headline(true));
+                        new CvFinding.Headline(true, "Senior Software Engineer"));
+    }
+
+    @Test
+    void fit_storedAdviceOnThisCv_givesWordsOfModelFoundAlsoByOtherSpelling() {
+        Vacancy vacancy = storedVacancyAndCv("Senior Software Engineer\nKubernetes, Java");
+        fits.save(CvFitAdviceFixture.create()
+                .withVacancyId(vacancy.id())
+                .withKeywords(
+                        FitKeywordFixture.create().withTerm("K8s", "Kubernetes").build(),
+                        FitKeywordFixture.create()
+                                .withTerm("Kotlin")
+                                .preferred()
+                                .build(),
+                        FitKeywordFixture.create().withTerm("Java").build())
+                .build());
+
+        CvFit fit = service.fit(vacancy.id());
+
+        assertThat(fit.findings().getFirst())
+                .isEqualTo(new CvFinding.Keywords(
+                        KeywordSource.MODEL,
+                        List.of(
+                                new CvKeyword("K8s", KeywordImportance.REQUIRED, true),
+                                new CvKeyword("Kotlin", KeywordImportance.PREFERRED, false),
+                                new CvKeyword("Java", KeywordImportance.REQUIRED, true))));
+    }
+
+    @Test
+    void fit_storedAdviceOnReplacedCv_givesWordsByShape() {
+        Vacancy vacancy = storedVacancyAndCv("Senior Software Engineer\nKotlin");
+        fits.save(CvFitAdviceFixture.create()
+                .withVacancyId(vacancy.id())
+                .withCvId("cv-0")
+                .build());
+
+        CvFit fit = service.fit(vacancy.id());
+
+        assertThat(fit.findings().getFirst())
+                .isEqualTo(new CvFinding.Keywords(KeywordSource.SHAPE, List.of(new CvKeyword("AWS", null, false))));
+    }
+
+    private Vacancy storedVacancyAndCv(String cvText) {
+        records.save(CvFixture.create()
+                .withExtract(CvExtractFixture.create().withText(cvText).build())
+                .build());
+        return store(
+                vacancies,
+                VacancyFixture.create().withText("We use Kotlin on AWS.").fetched());
     }
 
     @Test

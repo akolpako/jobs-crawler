@@ -52,7 +52,8 @@ record FindingView(String key, String severity, Map<String, Object> values) {
                                         .toList());
             case CvFinding.LanguageMatch match ->
                 values.put("vacancyLanguage", match.vacancyLanguage()).put("language", match.cvLanguage());
-            case CvFinding.Headline headline -> values.put("named", headline.named());
+            case CvFinding.Headline headline ->
+                values.put("named", headline.named()).put("role", headline.role());
         }
         return new FindingView(McpKeys.of(finding.key()), McpKeys.of(finding.severity()), values.map);
     }

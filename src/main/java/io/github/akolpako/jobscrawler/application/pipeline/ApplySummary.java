@@ -66,11 +66,7 @@ public final class ApplySummary {
         if (waiting > 0 && cvs.find().isEmpty()) {
             attention.add(new CvMissing(waiting));
         }
-        return new Pipeline.Prepare(
-                PipelineService.count(byStatus, VacancyStatus.SHORTLISTED),
-                PipelineService.count(byStatus, VacancyStatus.PREPARING),
-                PipelineService.count(byStatus, VacancyStatus.PREPARED),
-                closed);
+        return new Pipeline.Prepare(waiting, closed);
     }
 
     Pipeline.Applied applied() {

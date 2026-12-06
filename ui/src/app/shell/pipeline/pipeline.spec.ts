@@ -25,7 +25,7 @@ const STAGES = [
   stage('collect', { running: true }),
   stage('evaluate', { waitingForAgent: 9 }),
   stage('review', { waitingForUser: 6 }),
-  stage('prepare', { waitingForAgent: 2, waitingForUser: 1 }),
+  stage('prepare', { waitingForAgent: null, waitingForUser: 1 }),
   stage('applied'),
 ];
 

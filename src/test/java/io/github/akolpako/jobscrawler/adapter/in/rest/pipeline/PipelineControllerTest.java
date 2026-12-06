@@ -81,7 +81,7 @@ class PipelineControllerTest {
                         new Pipeline.Evaluate(
                                 false, false, 3, 2, 0, null, 6, Map.of("language", 6), ratedByGroup, NOTHING_WAITS),
                         new Pipeline.ReviewStage(byGroup, 1, 9, 0, 2),
-                        new Pipeline.Prepare(1, 0, 2, 0),
+                        new Pipeline.Prepare(3, 1),
                         new Pipeline.Applied(5, 2),
                         List.of(
                                 new Pipeline.RunFailed(
@@ -103,14 +103,18 @@ class PipelineControllerTest {
                               "ratedByGroup": {"green": 4, "watch": 1}},
                  "review": {"key": "review", "waitingForUser": 5, "byGroup": {"green": 2, "yellow": 1}, "watched": 1,
                             "rejected": 9, "duplicates": 2},
-                 "prepare": {"key": "prepare", "waitingForUser": 3, "waitingForAgent": null, "notStarted": 1,
-                             "ready": 2},
+                 "prepare": {"key": "prepare", "waitingForUser": 3, "waitingForAgent": null, "closed": 1},
                  "applied": {"key": "applied", "total": 5, "thisMonth": 2},
                  "openVacancies": 12,
                  "attention": [{"kind": "run_failed", "runId": "r1", "stage": "collect", "source": "jobsch",
                                 "error": "boom", "at": "2026-11-15T23:30:00Z"},
                                {"kind": "agent_queue", "waiting": 5},
                                {"kind": "duplicates_waiting", "waiting": 2}]}""");
+        assertThat(mvc.get().uri("/api/pipeline"))
+                .bodyJson()
+                .extractingPath("$.prepare")
+                .asMap()
+                .containsOnlyKeys("key", "running", "problem", "waitingForUser", "waitingForAgent", "closed");
     }
 
     @Test
@@ -120,7 +124,7 @@ class PipelineControllerTest {
                         new Pipeline.Collect(false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.SourceBlocked(
                                 "linkedin",
@@ -144,7 +148,7 @@ class PipelineControllerTest {
                         new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.PlacesWaiting(3, 1)),
                         0));
@@ -161,7 +165,7 @@ class PipelineControllerTest {
                         new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.ProposalsWaiting(2)),
                         0));
@@ -177,7 +181,7 @@ class PipelineControllerTest {
                         new Pipeline.Collect(false, List.of(), true, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.SourceEmpty(
                                 "linkedin", "LinkedIn", "r3", HALF_PAST_MIDNIGHT_16_NOV_ZURICH)),
@@ -213,7 +217,7 @@ class PipelineControllerTest {
                                         0,
                                         null)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(),
                         0));
@@ -250,7 +254,7 @@ class PipelineControllerTest {
                                         0,
                                         BuiltInStatus.Blocker.KEY_MISSING)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(),
                         0));
@@ -267,7 +271,7 @@ class PipelineControllerTest {
                         new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
                         new Pipeline.Evaluate(true, true, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
-                        new Pipeline.Prepare(0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.EvaluationFailed(
                                 "r8",

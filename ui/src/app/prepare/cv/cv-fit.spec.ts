@@ -4,7 +4,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CvFit } from '../../api/cv';
 import { flushProblem } from '../../api/problem-testing';
+import { de } from '../../i18n/de';
+import { Formats } from '../../i18n/formats';
+import { ru } from '../../i18n/ru';
 import { CvFitPart } from './cv-fit';
+import { fitLines } from './cv-fit-view';
 import { ADVICE_POLL_MS } from './cv-panel';
 import { CAN_RUN, cvFit, finding, FIT_NOT_ASKED } from './test-data';
 
@@ -107,15 +111,26 @@ describe('CvFitPart', () => {
             vacancyLanguage: 'de',
             language: 'en',
           }),
-          finding({ key: 'headline', severity: 'info' }),
+          finding({ key: 'headline', severity: 'info', role: 'Senior Java Engineer' }),
         ],
       }),
     );
 
     expect(texts('.lines app-cv-line .words')).toEqual([
       'The vacancy is in German, your CV in English.',
-      'The top of your CV does not name the role. Recruiters and an ATS read it first.',
+      'The top of your CV does not name the role “Senior Java Engineer”.',
     ]);
+  });
+
+  it.each([
+    ['ru', 'Начало резюме не называет роль «Senior Java Engineer».'],
+    ['de', 'Der Anfang Ihres Lebenslaufs nennt die Rolle nicht „Senior Java Engineer“.'],
+  ] as const)('quotes the role the headline misses in %s', (language, line) => {
+    const [headline] = fitLines({ ru, de }[language], new Formats(language), [
+      finding({ key: 'headline', severity: 'info', role: 'Senior Java Engineer' }),
+    ]);
+
+    expect(`${headline.head} ${headline.rest}`).toBe(line);
   });
 
   it('leads to Your CV without a CV', async () => {

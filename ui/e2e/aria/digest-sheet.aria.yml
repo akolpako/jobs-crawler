@@ -17,9 +17,9 @@
       - /url: /review
     - text: "6 new: green 3, yellow 2, red 1 1 on the watch list 1 rejected by you"
   - listitem:
-    - 'link "Prepare: 0 not started; 0 in work; 1 ready to apply"':
+    - 'link "Prepare: 1 to apply"':
       - /url: /prepare
-    - text: 0 not started 0 in work 1 ready to apply 1 closed by the employer
+    - text: 1 to apply 1 closed by the employer
   - listitem:
     - 'link "Applied: 0 sent; 0 this month"':
       - /url: /applied

@@ -315,7 +315,8 @@ class CvToolsTest {
     @Test
     void fitGet_storedAdvice_givesFindingsAndRecommendations() {
         when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
-        when(checks.fit("vacancy-1")).thenReturn(new CvFit(true, List.of(new CvFinding.Headline(false))));
+        when(checks.fit("vacancy-1"))
+                .thenReturn(new CvFit(true, List.of(new CvFinding.Headline(false, "Java Engineer"))));
         when(advice.fit("vacancy-1"))
                 .thenReturn(Optional.of(new CvFitView(
                         new AdviceProgress.Running("run-3"),
@@ -325,7 +326,7 @@ class CvToolsTest {
         ToolCallAssert.assertThat(mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1")))
                 .containsJson("""
                         {"vacancyId": "vacancy-1", "mainLanguage": "de",
-                         "findings": [{"key": "headline", "severity": "info", "values": {"named": false}}],
+                         "findings": [{"key": "headline", "severity": "info", "values": {"named": false, "role": "Java Engineer"}}],
                          "fitRunning": true,
                          "fit": {"by": "agent", "keywords": [{"term": "Kotlin"}]}}
                         """);

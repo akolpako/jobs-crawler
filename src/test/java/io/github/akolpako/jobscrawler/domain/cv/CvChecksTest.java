@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Nested;
@@ -79,6 +80,60 @@ class CvChecksTest {
                         CvFindingKey.CHARACTERS,
                         CvFindingKey.FILE_SIZE,
                         CvFindingKey.LANGUAGE);
+    }
+
+    @Test
+    void general_docx_leavesOutChecksOfPdf() {
+        List<CvFinding> findings = checks.general(CvFixture.create().asDocx().build());
+
+        assertThat(findings)
+                .extracting(CvFinding::key)
+                .doesNotContain(CvFindingKey.COPY_PROTECTION, CvFindingKey.FONTS)
+                .contains(CvFindingKey.LENGTH, CvFindingKey.LAYOUT);
+    }
+
+    @Test
+    void general_scan_givesOnlyChecksThatDoNotReadText() {
+        List<CvFinding> findings = checks.general(CvFixture.create()
+                .withExtract(CvExtractFixture.create()
+                        .withText("Alex Example")
+                        .withPictures(1)
+                        .build())
+                .build());
+
+        assertThat(findings)
+                .extracting(CvFinding::key)
+                .containsExactly(
+                        CvFindingKey.EXTRACTION,
+                        CvFindingKey.COPY_PROTECTION,
+                        CvFindingKey.FONTS,
+                        CvFindingKey.PICTURES,
+                        CvFindingKey.FILE_SIZE);
+    }
+
+    @Test
+    void forVacancy_wordsOfModel_areFoundByTermOrOtherSpelling() {
+        CvFinding.Keywords finding = (CvFinding.Keywords) checks.forVacancy(
+                        CvExtractFixture.create().withText(CV_TEXT).build(),
+                        new CvVacancy("Java Engineer", "We use AWS.", null),
+                        List.of(
+                                FitKeywordFixture.create().withTerm("NodeJS").build(),
+                                FitKeywordFixture.create()
+                                        .withTerm("K8s", "Kubernetes")
+                                        .preferred()
+                                        .build(),
+                                FitKeywordFixture.create()
+                                        .withTerm("Kotlin", "KMP")
+                                        .build()))
+                .getFirst();
+
+        assertThat(finding)
+                .isEqualTo(new CvFinding.Keywords(
+                        KeywordSource.MODEL,
+                        List.of(
+                                new CvKeyword("NodeJS", KeywordImportance.REQUIRED, true),
+                                new CvKeyword("K8s", KeywordImportance.PREFERRED, true),
+                                new CvKeyword("Kotlin", KeywordImportance.REQUIRED, false))));
     }
 
     @Test
@@ -374,7 +429,8 @@ class CvChecksTest {
 
         @Test
         void allEmbedded_isOk() {
-            CvFinding.Fonts finding = general(CvExtractFixture.create().asDocx(), CvFinding.Fonts.class);
+            CvFinding.Fonts finding = general(
+                    CvExtractFixture.create().withFonts(List.of(new CvFont("Inter", true))), CvFinding.Fonts.class);
 
             assertThat(finding.severity()).isEqualTo(CvSeverity.OK);
         }
@@ -569,6 +625,14 @@ class CvChecksTest {
                     forVacancy(CV_TEXT, new CvVacancy("Data Scientist", null, null), CvFinding.Headline.class);
 
             assertThat(finding.severity()).isEqualTo(CvSeverity.INFO);
+        }
+
+        @Test
+        void anyRole_givesRoleAsChecked() {
+            CvFinding.Headline finding = forVacancy(
+                    CV_TEXT, new CvVacancy("Data  Scientist (m/w/d) 80-100%", null, null), CvFinding.Headline.class);
+
+            assertThat(finding).isEqualTo(new CvFinding.Headline(false, "Data Scientist"));
         }
 
         @Test

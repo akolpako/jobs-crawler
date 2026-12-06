@@ -48,8 +48,9 @@ class CvUseCaseConfiguration {
     }
 
     @Bean
-    CvCheckService cvCheckService(CvChecks checks, CvRepository records, VacancyRepository vacancies) {
-        return new CvCheckService(checks, records, vacancies);
+    CvCheckService cvCheckService(
+            CvChecks checks, CvRepository records, VacancyRepository vacancies, CvFitRepository fits) {
+        return new CvCheckService(checks, records, vacancies, fits);
     }
 
     @Bean

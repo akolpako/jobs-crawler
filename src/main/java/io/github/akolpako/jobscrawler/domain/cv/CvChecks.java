@@ -32,6 +32,7 @@ public final class CvChecks {
     private static final Pattern GENDER =
             Pattern.compile("\\(?\\b[mwfdhx]\\s*/\\s*[mwfdhx](\\s*/\\s*[mwfdhx*])?\\)?", Pattern.CASE_INSENSITIVE);
     private static final Pattern PERCENT = Pattern.compile("\\d+\\s*(?:[-–]\\s*\\d+\\s*)?%");
+    private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern ROLE_WORD = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}.+#]*");
     private static final Set<String> NOT_ROLE = Set.of(
             "senior",
@@ -69,26 +70,48 @@ public final class CvChecks {
         this.sections = Objects.requireNonNull(sections, "sections");
     }
 
-    /** The checks of the CV alone, in the order the interface shows them. */
+    /**
+     * The checks of the CV alone, in the order the interface shows them. Only the checks that apply to the file are
+     * given, so none passes for want of something to judge: the rights and the fonts only of a PDF, and of a CV
+     * without text (a scan) only what does not read its text.
+     */
     public List<CvFinding> general(Cv cv) {
         CvExtract extract = cv.extract();
-        return List.of(
-                extraction(extract),
-                new CvFinding.CopyProtection(extract.copyProtected()),
-                CvContacts.find(extract),
-                sections.find(extract.text()),
-                CvDates.find(extract.text()),
-                new CvFinding.Length(extract.pages(), extract.words()),
-                new CvFinding.Fonts(extract.fonts().stream()
-                        .filter(font -> !font.embedded())
-                        .map(CvFont::name)
-                        .distinct()
-                        .toList()),
-                new CvFinding.Pictures(extract.pictures()),
-                new CvFinding.Layout(extract.columns(), extract.tables(), extract.textBoxes()),
-                new CvFinding.Characters(oddCharacters(extract.text())),
-                new CvFinding.FileSize(cv.size()),
-                new CvFinding.Language(extract.language()));
+        CvFinding.Extraction extraction = extraction(extract);
+        boolean pdf = cv.format() == CvFormat.PDF;
+        boolean text = extraction.level() != ExtractionLevel.NONE;
+        List<CvFinding> findings = new ArrayList<>();
+        findings.add(extraction);
+        if (pdf) {
+            findings.add(new CvFinding.CopyProtection(extract.copyProtected()));
+        }
+        if (text) {
+            findings.add(CvContacts.find(extract));
+            findings.add(sections.find(extract.text()));
+            findings.add(CvDates.find(extract.text()));
+            findings.add(new CvFinding.Length(extract.pages(), extract.words()));
+        }
+        if (pdf) {
+            findings.add(new CvFinding.Fonts(notEmbedded(extract)));
+        }
+        findings.add(new CvFinding.Pictures(extract.pictures()));
+        if (text) {
+            findings.add(new CvFinding.Layout(extract.columns(), extract.tables(), extract.textBoxes()));
+            findings.add(new CvFinding.Characters(oddCharacters(extract.text())));
+        }
+        findings.add(new CvFinding.FileSize(cv.size()));
+        if (text) {
+            findings.add(new CvFinding.Language(extract.language()));
+        }
+        return List.copyOf(findings);
+    }
+
+    private static List<String> notEmbedded(CvExtract extract) {
+        return extract.fonts().stream()
+                .filter(font -> !font.embedded())
+                .map(CvFont::name)
+                .distinct()
+                .toList();
     }
 
     /** Whether a parser reads any text of the CV, the condition of a model reading it. */
@@ -105,14 +128,37 @@ public final class CvChecks {
                 : ShapeKeywords.of(text).stream()
                         .map(term -> new CvKeyword(term, null, CvTerms.contains(cvText, term)))
                         .toList();
+        return forVacancy(extract, vacancy, new CvFinding.Keywords(KeywordSource.SHAPE, keywords));
+    }
+
+    /**
+     * The checks of the CV against a vacancy with the words the model picked for it in place of the words told by
+     * their shape. A word counts as found when the CV has it or any of its other spellings.
+     */
+    public List<CvFinding> forVacancy(CvExtract extract, CvVacancy vacancy, List<FitKeyword> picked) {
+        String cvText = CvTerms.normalize(extract.text());
+        List<CvKeyword> keywords = picked.stream()
+                .map(word -> new CvKeyword(word.term(), word.importance(), hasAny(cvText, word)))
+                .toList();
+        return forVacancy(extract, vacancy, new CvFinding.Keywords(KeywordSource.MODEL, keywords));
+    }
+
+    private static boolean hasAny(String cvText, FitKeyword word) {
+        return CvTerms.contains(cvText, word.term())
+                || word.alsoAs().stream().anyMatch(other -> CvTerms.contains(cvText, other));
+    }
+
+    private List<CvFinding> forVacancy(CvExtract extract, CvVacancy vacancy, CvFinding.Keywords keywords) {
+        String text = vacancy.text();
         String language = vacancy.language();
         if (language == null && text != null) {
             language = CvLanguage.of(text);
         }
+        String role = checkedRole(vacancy.role());
         return List.of(
-                new CvFinding.Keywords(KeywordSource.SHAPE, keywords),
+                keywords,
                 new CvFinding.LanguageMatch(language, extract.language()),
-                new CvFinding.Headline(namesRole(extract.text(), vacancy.role())));
+                new CvFinding.Headline(namesRole(extract.text(), role), role));
     }
 
     static CvFinding.Extraction extraction(CvExtract extract) {
@@ -145,11 +191,16 @@ public final class CvChecks {
         return new ArrayList<>(examples);
     }
 
+    /** The role without the gender marks and the workload, as the headline is checked against it. */
+    static String checkedRole(String role) {
+        String bare = PERCENT.matcher(GENDER.matcher(role).replaceAll(" ")).replaceAll(" ");
+        return SPACES.matcher(bare).replaceAll(" ").strip();
+    }
+
     static boolean namesRole(String cvText, String role) {
         String top = CvTerms.normalize(cvText.substring(0, Math.min(cvText.length(), HEADLINE_CHARS)));
-        String bare = PERCENT.matcher(GENDER.matcher(role).replaceAll(" ")).replaceAll(" ");
         List<String> words = ROLE_WORD
-                .matcher(bare)
+                .matcher(checkedRole(role))
                 .results()
                 .map(match -> match.group().toLowerCase(Locale.ROOT))
                 .filter(word -> word.length() > 1 && !NOT_ROLE.contains(word))

@@ -67,7 +67,7 @@ class CvControllerTest {
                "unmapped": null, "email": null, "phone": null, "linkedin": null, "found": [], "missing": [],
                "formats": [], "ranges": null, "descending": null, "pages": null, "words": null, "fonts": [],
                "count": null, "columns": null, "tables": null, "textBoxes": null, "examples": [], "size": null,
-               "language": null, "vacancyLanguage": null, "source": null, "keywords": []}],
+               "language": null, "vacancyLanguage": null, "source": null, "keywords": [], "role": null}],
              "review": {"state": "done", "runId": "run-1", "at": "2026-12-01T09:05:00Z", "by": "built_in",
               "model": "claude-sonnet-5-5", "costUsd": 0.04, "reason": null,
               "recommendations": [{"area": "headline", "priority": "high",

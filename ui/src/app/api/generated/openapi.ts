@@ -1476,6 +1476,7 @@ export interface components {
             readonly phone: components["schemas"]["ContactPlace"] | null;
             /** Format: int32 */
             readonly ranges: number | null;
+            readonly role: string | null;
             readonly severity: components["schemas"]["CvSeverity"];
             /** Format: int32 */
             readonly size: number | null;
@@ -1996,14 +1997,8 @@ export interface components {
         readonly PrepareStageBody: {
             /** Format: int32 */
             readonly closed: number;
-            /** Format: int32 */
-            readonly inWork: number;
             readonly key: string;
-            /** Format: int32 */
-            readonly notStarted: number;
             readonly problem: boolean;
-            /** Format: int32 */
-            readonly ready: number;
             readonly running: boolean;
             /** Format: int32 */
             readonly waitingForAgent: number | null;

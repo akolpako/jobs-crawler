@@ -138,7 +138,7 @@ test.describe('Prepare', () => {
     await expect(fit(page).locator('.chip.gap')).toHaveText(['AWS']);
     await expect(fit(page).locator('.lines app-cv-line .words')).toHaveText([
       'Both in English.',
-      'The top of your CV does not name the role. Recruiters and an ATS read it first.',
+      'The top of your CV does not name the role “Staff Software Engineer, Customer Data”.',
     ]);
     await expect(fit(page)).not.toContainText(/\d+ ?%|\d+ of \d+/);
     await expect(fit(page).locator('app-cv-advice')).toContainText(

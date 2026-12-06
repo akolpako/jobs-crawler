@@ -74,20 +74,21 @@ class CvFitControllerTest {
                                         KeywordSource.SHAPE,
                                         List.of(new CvKeyword("AWS", null, true), new CvKeyword("K8s", null, false))),
                                 new CvFinding.LanguageMatch("de", "en"),
-                                new CvFinding.Headline(false))));
+                                new CvFinding.Headline(false, "Java Engineer"))));
 
         assertThat(mvc.get().uri("/api/vacancies/vacancy-1/cv-fit"))
                 .hasStatusOk()
                 .bodyJson()
-                .isStrictlyEqualTo("{\"cv\": true, " + NO_FIT + ", \"findings\": ["
-                        + "{\"key\": \"keywords\", \"severity\": \"info\", " + NO_VALUES
-                        + ", \"language\": null, \"vacancyLanguage\": null, \"source\": \"shape\", \"keywords\": ["
-                        + "{\"term\": \"AWS\", \"importance\": null, \"found\": true},"
-                        + "{\"term\": \"K8s\", \"importance\": null, \"found\": false}]},"
-                        + "{\"key\": \"language_match\", \"severity\": \"info\", " + NO_VALUES
-                        + ", \"language\": \"en\", \"vacancyLanguage\": \"de\", \"source\": null, \"keywords\": []},"
-                        + "{\"key\": \"headline\", \"severity\": \"info\", " + NO_VALUES
-                        + ", \"language\": null, \"vacancyLanguage\": null, \"source\": null, \"keywords\": []}]}");
+                .isStrictlyEqualTo(
+                        "{\"cv\": true, " + NO_FIT + ", \"findings\": ["
+                                + "{\"key\": \"keywords\", \"severity\": \"info\", " + NO_VALUES
+                                + ", \"language\": null, \"vacancyLanguage\": null, \"source\": \"shape\", \"keywords\": ["
+                                + "{\"term\": \"AWS\", \"importance\": null, \"found\": true},"
+                                + "{\"term\": \"K8s\", \"importance\": null, \"found\": false}], \"role\": null},"
+                                + "{\"key\": \"language_match\", \"severity\": \"info\", " + NO_VALUES
+                                + ", \"language\": \"en\", \"vacancyLanguage\": \"de\", \"source\": null, \"keywords\": [], \"role\": null},"
+                                + "{\"key\": \"headline\", \"severity\": \"info\", " + NO_VALUES
+                                + ", \"language\": null, \"vacancyLanguage\": null, \"source\": null, \"keywords\": [], \"role\": \"Java Engineer\"}]}");
     }
 
     @Test

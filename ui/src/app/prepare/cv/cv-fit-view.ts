@@ -38,5 +38,5 @@ function headlineLine(t: Catalog, finding: CvFinding): FindingLine {
   const label = t.cv.findings.labels['headline'];
   return finding.severity === 'ok'
     ? { kind: 'ok', label, head: w.headlineNamed, rest: '' }
-    : { kind: 'info', label, head: w.headlineMissing, rest: w.headlineMissingRest };
+    : { kind: 'info', label, head: w.headlineMissing, rest: w.headlineRole(finding.role ?? '') };
 }

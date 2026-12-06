@@ -34,9 +34,14 @@ describe('stageViews', () => {
       [null, 0],
       [9, 0],
       [null, 6],
-      [2, 1],
+      [null, 4],
       [null, 0],
     ]);
+  });
+
+  it('gives Prepare one number of vacancies to apply to', () => {
+    expect(views[3].facts).toEqual([{ count: 4, text: 'to apply' }]);
+    expect(views[3].drop).toBe('1 closed by the employer');
   });
 
   it('spells out the groups of Review from the data', () => {

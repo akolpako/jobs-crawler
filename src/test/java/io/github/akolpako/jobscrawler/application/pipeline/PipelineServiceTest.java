@@ -270,7 +270,7 @@ class PipelineServiceTest {
                                     BuiltInStatus.Blocker.KEY_MISSING)));
             assertThat(pipeline.review())
                     .isEqualTo(new Pipeline.ReviewStage(Map.of("green", 1, "yellow", 0, "red", 1), 1, 1, 1, 0));
-            assertThat(pipeline.prepare()).isEqualTo(new Pipeline.Prepare(1, 1, 1, 1));
+            assertThat(pipeline.prepare()).isEqualTo(new Pipeline.Prepare(3, 1));
             assertThat(pipeline.prepare())
                     .extracting(Pipeline.Prepare::waitingForUser, Pipeline.Prepare::waitingForAgent)
                     .containsExactly(3, null);

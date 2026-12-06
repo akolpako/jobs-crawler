@@ -7,7 +7,7 @@
   - listitem: AWS
 - list:
   - listitem: Language Both in English.
-  - listitem: Headline The top of your CV does not name the role. Recruiters and an ATS read it first.
+  - listitem: Headline The top of your CV does not name the role “Staff Software Engineer, Customer Data”.
 - heading "Recommendations for this vacancy" [level=4]
 - text: No API key Recommendations need an API key in
 - link "Settings → AI":

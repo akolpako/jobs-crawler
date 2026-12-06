@@ -283,8 +283,15 @@ public sealed interface CvFinding {
         }
     }
 
-    /** @param named whether the top of the CV names the role of the vacancy */
-    record Headline(boolean named) implements CvFinding {
+    /**
+     * @param named whether the top of the CV names the role of the vacancy
+     * @param role  the role as it was checked: without the gender marks and the workload
+     */
+    record Headline(boolean named, String role) implements CvFinding {
+
+        public Headline {
+            Objects.requireNonNull(role, "role");
+        }
 
         @Override
         public CvFindingKey key() {

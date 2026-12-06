@@ -139,6 +139,13 @@ describe('DigestPage', () => {
     expect(element.querySelector('app-pipeline button')).not.toBeNull();
   });
 
+  it('gives the Prepare tile one number to apply and no mark of the agent', () => {
+    const prepare = element.querySelector('app-pipeline li[data-stage="prepare"]');
+
+    expect(prepare?.querySelector('.stage-facts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('4 to apply');
+    expect(prepare?.querySelector('.ai')).toBeNull();
+  });
+
   it('says how many vacancies are open in the line under the title, with no block of the week', () => {
     expect(element.querySelector('.screen-head p')?.textContent).toMatch(
       /^\w+ \d+ \w+ · 251 open vacancies\. /,

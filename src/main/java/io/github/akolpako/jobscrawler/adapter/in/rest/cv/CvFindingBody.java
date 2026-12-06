@@ -22,8 +22,8 @@ import org.jspecify.annotations.Nullable;
  * embedded; {@code pictures} has {@code count}; {@code layout} has {@code columns}, {@code tables},
  * {@code textBoxes}; {@code characters} has {@code examples}; {@code file_size} has {@code size}; {@code language}
  * has {@code language}; {@code keywords} has {@code source} and {@code keywords}; {@code language_match} has
- * {@code vacancyLanguage} and {@code language}, the CV's. {@code copy_protection} and {@code headline} say all by
- * their severity. Values a key does not have are {@code null}, lists empty.
+ * {@code vacancyLanguage} and {@code language}, the CV's. {@code headline} has {@code role}, the role of the vacancy as it was
+ * checked. {@code copy_protection} says all by its severity. Values a key does not have are {@code null}, lists empty.
  */
 record CvFindingBody(
         @KeysOf(CvFindingKey.class) String key,
@@ -52,7 +52,8 @@ record CvFindingBody(
         @Nullable String language,
         @Nullable String vacancyLanguage,
         @KeysOf(KeywordSource.class) @Nullable String source,
-        List<CvKeywordBody> keywords) {
+        List<CvKeywordBody> keywords,
+        @Nullable String role) {
 
     static CvFindingBody from(CvFinding finding) {
         Values values = new Values(finding);
@@ -71,7 +72,7 @@ record CvFindingBody(
             case CvFinding.Language language -> values.language = language.language();
             case CvFinding.Keywords keywords -> values.keywords(keywords);
             case CvFinding.LanguageMatch match -> values.languageMatch(match);
-            case CvFinding.Headline ignored -> {}
+            case CvFinding.Headline headline -> values.role = headline.role();
         }
         return values.body();
     }
@@ -110,6 +111,7 @@ record CvFindingBody(
         private @Nullable String vacancyLanguage;
         private @Nullable String source;
         private List<CvKeywordBody> keywords = List.of();
+        private @Nullable String role;
 
         private Values(CvFinding finding) {
             this.key = ApiKeys.of(finding.key());
@@ -189,7 +191,8 @@ record CvFindingBody(
                     language,
                     vacancyLanguage,
                     source,
-                    keywords);
+                    keywords,
+                    role);
         }
     }
 }

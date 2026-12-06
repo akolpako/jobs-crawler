@@ -80,11 +80,8 @@ export const PIPELINE: Pipeline = {
     key: 'prepare',
     running: false,
     problem: false,
-    waitingForUser: 1,
-    waitingForAgent: 2,
-    notStarted: 2,
-    inWork: 1,
-    ready: 1,
+    waitingForUser: 4,
+    waitingForAgent: null,
     closed: 1,
   },
   applied: {

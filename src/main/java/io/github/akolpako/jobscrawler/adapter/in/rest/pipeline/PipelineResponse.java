@@ -74,9 +74,6 @@ public record PipelineResponse(
                         prepare.problem(),
                         prepare.waitingForUser(),
                         prepare.waitingForAgent(),
-                        prepare.notStarted(),
-                        prepare.inWork(),
-                        prepare.ready(),
                         prepare.closed()),
                 new AppliedStageBody(
                         applied.key(),

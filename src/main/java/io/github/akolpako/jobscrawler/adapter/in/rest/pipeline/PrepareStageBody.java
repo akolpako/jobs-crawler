@@ -8,7 +8,4 @@ record PrepareStageBody(
         boolean problem,
         int waitingForUser,
         @Nullable Integer waitingForAgent,
-        int notStarted,
-        int inWork,
-        int ready,
         int closed) {}

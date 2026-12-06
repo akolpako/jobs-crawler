@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.domain.model.KnownModel;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelChooser;
 import io.github.akolpako.jobscrawler.domain.model.ModelTable;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.RoleChoice;
@@ -31,11 +32,17 @@ import org.slf4j.LoggerFactory;
 
 /**
  * One call for recommendations in the background. It asks the provider for the models of the key again and takes the
- * large model of the AI settings, as a run of the evaluation does; it holds the lock of its target until it ends.
+ * large model of the AI settings; it holds the lock of its target until it ends.
  */
 final class CvAdviceTask implements Runnable {
 
     private static final Logger log = LoggerFactory.getLogger(CvAdviceTask.class);
+
+    /**
+     * The tier whose large model gives advice when the settings choose models automatically, whatever tier they name:
+     * advice on a weaker model is not worth reading. A model chosen by hand still wins.
+     */
+    static final ModelTier AUTO_TIER = ModelTier.QUALITY;
 
     private final String runId;
     private final CvAdviceRun advice;
@@ -113,9 +120,9 @@ final class CvAdviceTask implements Runnable {
 
     private Optional<RoleChoice> choose(@Nullable ModelTable table, Set<String> offered) {
         return switch (advice.choice()) {
-            case ModelChoice.Auto auto ->
+            case ModelChoice.Auto _ ->
                 Optional.ofNullable(table)
-                        .map(known -> ModelChooser.choose(auto.tier(), known, offered))
+                        .map(known -> ModelChooser.choose(AUTO_TIER, known, offered))
                         .flatMap(tier -> Optional.ofNullable(tier.large()));
             case ModelChoice.Manual manual ->
                 offered.contains(manual.largeModel())
@@ -126,8 +133,8 @@ final class CvAdviceTask implements Runnable {
 
     private String noModel() {
         return switch (advice.choice()) {
-            case ModelChoice.Auto auto ->
-                "No model of the tier " + auto.tier().name().toLowerCase(Locale.ROOT) + " is available to the key of "
+            case ModelChoice.Auto _ ->
+                "No model of the tier " + AUTO_TIER.name().toLowerCase(Locale.ROOT) + " is available to the key of "
                         + advice.provider().display();
             case ModelChoice.Manual manual ->
                 "Model " + manual.largeModel() + " is not available to the key of "

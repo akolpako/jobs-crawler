@@ -225,7 +225,7 @@ public class CvAdviceService implements AdviseCvUseCase {
         return new AdviceAvailability(null, estimate);
     }
 
-    /** The price of a usual call with the first large model of the tier, or the one chosen by hand. */
+    /** The price of a usual call with the first large model of the tier advice uses, or the one chosen by hand. */
     private @Nullable BigDecimal estimate(ModelSettings settings) {
         Optional<ModelTable> table = wiring.parts().models().tables().table(settings.provider());
         if (table.isEmpty()) {
@@ -233,8 +233,8 @@ public class CvAdviceService implements AdviseCvUseCase {
         }
         ModelTable known = table.get();
         Optional<String> model = switch (settings.choice()) {
-            case ModelChoice.Auto auto ->
-                known.tier(auto.tier()).large().stream()
+            case ModelChoice.Auto _ ->
+                known.tier(CvAdviceTask.AUTO_TIER).large().stream()
                         .filter(id -> known.find(id).isPresent())
                         .findFirst();
             case ModelChoice.Manual manual -> Optional.of(manual.largeModel());

@@ -157,6 +157,17 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return this;
     }
 
+    /** A call for CV advice that recorded {@code expected} as the choice of the AI settings. */
+    public RunAssert hasCvAdviceChoice(ModelChoice expected) {
+        isNotNull();
+        Assertions.assertThat(actual.cvAdvice())
+                .as("CV advice of %s", subject())
+                .get()
+                .extracting(CvAdviceRun::choice)
+                .isEqualTo(expected);
+        return this;
+    }
+
     /** A run of the built-in evaluation that goes, with or without a request to stop. */
     public RunAssert isGoing(boolean stopRequested) {
         hasStatus(RunStatus.RUNNING);

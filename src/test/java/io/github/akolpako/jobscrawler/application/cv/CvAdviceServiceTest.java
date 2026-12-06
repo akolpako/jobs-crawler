@@ -49,6 +49,8 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -61,6 +63,7 @@ import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -70,6 +73,8 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class CvAdviceServiceTest {
 
@@ -250,6 +255,73 @@ class CvAdviceServiceTest {
             Run run = reviewedAndRun();
 
             RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasCvAdviceEnded(StopReason.RATE_LIMITED);
+        }
+    }
+
+    @Nested
+    class TierOfAdvice {
+
+        private void offerOpus() {
+            catalog.offers(List.of(
+                    OfferedModelFixture.of(ModelTableFixture.SONNET, "Claude Sonnet 5.5", "sonnet")
+                            .build(),
+                    OfferedModelFixture.of(ModelTableFixture.OPUS, "Claude Opus 5.5", "opus")
+                            .build()));
+        }
+
+        private void chooseTier(ModelTier tier) {
+            ModelSettingsFixture changed = ModelSettingsFixture.create().withTier(tier);
+            settings.find().map(ModelSettings::version).ifPresent(changed::withVersion);
+            settings.save(changed.build());
+        }
+
+        @ParameterizedTest
+        @EnumSource(ModelTier.class)
+        void startReview_anyAutoTier_takesLargeModelOfQuality(ModelTier tier) {
+            offerOpus();
+            chooseTier(tier);
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasCvAdviceChoice(new ModelChoice.Auto(tier))
+                    .hasCvAdviceModel(ModelTableFixture.OPUS);
+        }
+
+        @Test
+        void startReview_economyAndKeyWithoutOpus_fallsBackToSonnetOfQuality() {
+            chooseTier(ModelTier.ECONOMY);
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run).isOk().hasCvAdviceModel(ModelTableFixture.SONNET);
+        }
+
+        @Test
+        void startReview_noModelOfQuality_namesQualityTier() {
+            chooseTier(ModelTier.ECONOMY);
+            catalog.offers(List.of(OfferedModelFixture.of(ModelTableFixture.HAIKU, "Claude Haiku 5.5", "haiku")
+                    .build()));
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run)
+                    .hasCvAdviceEnded(StopReason.MODEL_UNAVAILABLE)
+                    .hasErrors("No model of the tier quality is available to the key of Anthropic");
+        }
+
+        @Test
+        void availability_balanced_estimatesAsQuality() {
+            chooseTier(ModelTier.QUALITY);
+            BigDecimal quality =
+                    service.availability(records.find().orElseThrow()).estimateUsd();
+            chooseTier(ModelTier.BALANCED);
+
+            AdviceAvailability balanced = service.availability(records.find().orElseThrow());
+
+            assertThat(quality).isNotNull();
+            assertThat(balanced.estimateUsd()).isEqualTo(quality);
         }
     }
 

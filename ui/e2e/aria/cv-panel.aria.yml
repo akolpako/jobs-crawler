@@ -29,5 +29,5 @@
       - text: high Headline Your CV Mira Beispiel
       - paragraph: The headline does not say what you do (e2e)
       - paragraph: Name your role and your main skill in the first line (e2e)
-  - text: /Sonnet 5\.5 · \$\d+\.\d+ · 6 Dec/
+  - text: /Opus 5\.5 · \$\d+\.\d+ · 6 Dec/
   - button "Check again"

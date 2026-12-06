@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.domain.place.SpellingLease;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Lease;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -93,7 +94,12 @@ public class EvaluationService implements EvaluateUseCase {
     }
 
     @Override
-    public Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model, Set<String> exclude) {
+    public Optional<Batch> nextBatch(
+            EvaluationStage stage,
+            int size,
+            @Nullable String model,
+            Set<String> exclude,
+            @Nullable String builtInRunId) {
         if (size < 1 || size > MAX_BATCH) {
             throw new InvalidValueException(EvaluationServiceRefusal.BATCH_SIZE.with(MAX_BATCH, size));
         }
@@ -116,7 +122,7 @@ public class EvaluationService implements EvaluateUseCase {
         if (taken.isEmpty()) {
             return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places));
         }
-        journal.change(stage, now, run -> {
+        journal.change(stage, now, builtInRunId, run -> {
             run.count(RunCounters.evaluation(
                     run.counters().taken() + taken.size(), run.counters().submitted()));
             if (named != null) {
@@ -162,7 +168,8 @@ public class EvaluationService implements EvaluateUseCase {
     }
 
     @Override
-    public Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
+    public Submitted submitFilter(
+            String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Actor by) {
         if (verdicts.isEmpty() && places.isEmpty()) {
             throw new InvalidValueException(EvaluationServiceRefusal.NOTHING_SUBMITTED.with());
         }
@@ -176,7 +183,7 @@ public class EvaluationService implements EvaluateUseCase {
                                 FilterSubmission::vacancyId,
                                 (vacancy, submission, active, now) -> {
                                     vacancy.requireRole(submission.role());
-                                    vacancy.acceptFilter(submission.verdict(), active, now);
+                                    vacancy.acceptFilter(submission.verdict(), active, by, now);
                                 }));
         if (places.isEmpty()) {
             return submitted;
@@ -213,22 +220,26 @@ public class EvaluationService implements EvaluateUseCase {
     }
 
     @Override
-    public Submitted submitRating(String batchId, List<RatingSubmission> ratings) {
+    public Submitted submitRating(String batchId, List<RatingSubmission> ratings, Actor by) {
         return submit(
                 batchId,
                 ratings,
-                new Verdicts<>(EvaluationStage.RATING, RatingSubmission::vacancyId, this::applyRating));
+                new Verdicts<>(
+                        EvaluationStage.RATING,
+                        RatingSubmission::vacancyId,
+                        (vacancy, submission, active, now) -> applyRating(vacancy, submission, active, by, now)));
     }
 
-    private void applyRating(Vacancy vacancy, RatingSubmission submission, CriteriaVersion active, Instant now) {
+    private void applyRating(
+            Vacancy vacancy, RatingSubmission submission, CriteriaVersion active, Actor by, Instant now) {
         RatingRejection rejection = submission.rejection();
         if (rejection != null) {
-            vacancy.rejectAtRating(rejection, active, now);
+            vacancy.rejectAtRating(rejection, active, by, now);
             return;
         }
         RatingVerdict verdict = Objects.requireNonNull(submission.verdict(), "a rating without rejection");
         Company company = companies.of(vacancy);
-        vacancy.rate(verdict, active, companies.flags(company), now);
+        vacancy.rate(verdict, active, companies.flags(company), by, now);
         if (company != null && company.watched()) {
             vacancy.watchWithCompany();
         }

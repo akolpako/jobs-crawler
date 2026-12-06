@@ -78,6 +78,23 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     }
 
     @Test
+    void insert_stepOfBuiltInRun_storesTheRun() {
+        Run stored = repository.insert(RunFixture.evaluation(RunStage.FILTER)
+                .withBuiltInRunId("built-in-1")
+                .build());
+
+        documents.assertThat(RunDocument.COLLECTION, stored.id()).hasField("builtInRunId", "built-in-1");
+        assertThat(repository.findById(stored.id())).get(RunAssert.RUN).hasBuiltInRunId("built-in-1");
+    }
+
+    @Test
+    void insert_stepOfAgent_storesNoRun() {
+        Run stored = repository.insert(RunFixture.evaluation(RunStage.FILTER).build());
+
+        documents.assertThat(RunDocument.COLLECTION, stored.id()).hasNoFields("builtInRunId");
+    }
+
+    @Test
     void findById_storedBeforeRequestsCounter_readsZeroRequests() {
         ObjectId id = new ObjectId();
         mongo.insert(

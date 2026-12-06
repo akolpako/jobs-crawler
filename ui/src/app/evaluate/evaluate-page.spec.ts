@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { run } from '../collect/test-data';
+import { PipelineStore } from '../pipeline/pipeline-store';
 import { PIPELINE } from '../pipeline/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
@@ -289,6 +290,91 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('app-kv')?.textContent).toContain('agent, rating step');
   });
 
+  it('names the built-in run that filtered a vacancy out', async () => {
+    await open('/evaluate?view=filtered&key=country');
+    await answer('/api/vacancies?page=0&status=filtered&criterion=country', page([summary()]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        filter: {
+          verdict: 'reject',
+          rules: [{ criterion: 'country', quote: 'Bangalore' }],
+          unconfirmed: [],
+          step: 'rating',
+        },
+        history: [
+          { at: '2026-12-05T10:00:00Z', from: 'fetched', to: 'passed', by: 'built_in', rules: [] },
+          {
+            at: '2026-12-05T10:01:00Z',
+            from: 'passed',
+            to: 'filtered',
+            by: 'built_in',
+            rules: ['country'],
+          },
+        ],
+      }),
+    );
+    await render();
+
+    expect(element.querySelector('app-kv')?.textContent).toContain('built-in run, rating step');
+  });
+
+  it('reads the open list again once the pipeline shows the evaluation decided more', async () => {
+    await open('/evaluate');
+    await answer('/api/vacancies?page=0&status=filtered', page([]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await render();
+
+    TestBed.inject(PipelineStore).reload();
+    await answer('/api/pipeline', {
+      ...PIPELINE,
+      evaluate: { ...PIPELINE.evaluate, filtered: PIPELINE.evaluate.filtered + 3 },
+    });
+
+    await answer('/api/vacancies?page=0&status=filtered', page([summary()]));
+    await answer('/api/vacancies/v1', detail({ status: 'filtered' }));
+    await render();
+    expect(element.querySelectorAll('app-pick-list li')).toHaveLength(1);
+  });
+
+  it('says the built-in run wrote the summary of a vacancy it rated', async () => {
+    await open('/evaluate?view=rated');
+    await answer(
+      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed',
+      page([summary({ status: 'new', group: 'green', score: 90, rules: [] })]),
+    );
+    await answer('/api/criteria/versions', []);
+    await answer('/api/sources', []);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'new',
+        rating: {
+          group: 'green',
+          plus: [],
+          minus: [],
+          summary: 'Payments platform.',
+          raw: 0,
+          score: 90,
+          minusQuotes: [],
+        },
+        history: [
+          { at: '2026-12-05T10:00:00Z', from: 'passed', to: 'new', by: 'built_in', rules: [] },
+        ],
+      }),
+    );
+    await answer('/api/companies/c1', company());
+    await render();
+
+    expect(element.querySelector('.summary')?.previousElementSibling?.textContent).toContain(
+      'by the built-in run',
+    );
+  });
+
   it('shows rated vacancies of a band with their score and why the selected one is in it', async () => {
     await open('/evaluate?view=rated&key=yellow&id=v2');
     await answer(
@@ -495,6 +581,24 @@ describe('EvaluatePage', () => {
     await pickKind('Built-in');
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toContain('Built-in');
+  });
+
+  it('shows the steps a built-in run opened in its pane, not as steps of the agent', async () => {
+    const run = builtInRunOf();
+    await openRuns(
+      [
+        AGENT_RUN,
+        { ...AGENT_RUN, id: 'f2', builtInRunId: run.id, status: 'running', finishedAt: null },
+      ],
+      [run],
+    );
+
+    expect(
+      [...element.querySelectorAll('app-toolbar button')].map((b) =>
+        b.textContent?.replace(/\s+/g, ' ').trim(),
+      ),
+    ).toEqual(['All 2', 'Agent 1', 'Built-in 1']);
+    expect(rows().join(' ')).not.toContain('Running');
   });
 
   it('shows the models, the steps, tokens and cost of a built-in run in the pane', async () => {

@@ -135,8 +135,14 @@ describe('PipelineStore', () => {
       const done = store.act('evaluate');
 
       expect(await askedToEvaluate()).toBe(
-        'Evaluate with Claude? Evaluate up to 50 vacancies a step with Claude (Anthropic), for no more than $1.50? The texts of the vacancies and your criteria go to Anthropic. 6 wait for the filter, 3 for the rating. Limits and models are in Settings → AI.',
+        'Evaluate with Claude? Evaluate up to 50 vacancies a step with Claude (Anthropic), for no more than $1.50? The texts of the vacancies and your criteria go to Anthropic. 6 wait for the filter, 3 for the rating.',
       );
+      expect(confirmation.question()?.link).toEqual({
+        before: 'Limits and models are in ',
+        text: 'Settings → AI',
+        after: '.',
+        path: '/settings/ai',
+      });
       confirmation.answer(false);
       await done;
 

@@ -181,14 +181,15 @@ export class BuiltInPane {
 
   protected readonly columns = computed<readonly Column[]>(() => {
     const c = this.w().columns;
+    // The cost follows the model, so it is seen where the table is wider than the pane and the rest scrolls.
     return [
       { key: 'model', header: c.model },
+      { key: 'cost', header: c.cost, num: true },
       { key: 'input', header: c.input, num: true },
       { key: 'output', header: c.output, num: true },
       { key: 'cacheWrite', header: c.cacheWrite, num: true, wide: true },
       { key: 'cacheRead', header: c.cacheRead, num: true, wide: true },
       { key: 'searches', header: c.searches, num: true },
-      { key: 'cost', header: c.cost, num: true },
     ];
   });
   protected readonly usage = computed<TableRow<unknown>[]>(() => {

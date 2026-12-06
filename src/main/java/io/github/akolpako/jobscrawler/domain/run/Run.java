@@ -43,6 +43,7 @@ public final class Run {
     private @Nullable Instant retryAfter;
     private @Nullable RunRefusal refusal;
     private @Nullable String model;
+    private final @Nullable String builtInRunId;
     private @Nullable BuiltInEvaluation builtIn;
     private final @Nullable Long version;
 
@@ -62,6 +63,7 @@ public final class Run {
             @Nullable Instant retryAfter,
             @Nullable RunRefusal refusal,
             @Nullable String model,
+            @Nullable String builtInRunId,
             @Nullable BuiltInEvaluation builtIn,
             @Nullable Long version) {
         this.id = id;
@@ -79,9 +81,13 @@ public final class Run {
         this.marks = new LinkedHashSet<>(marks);
         this.errors = new ArrayList<>(errors);
         this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+        this.builtInRunId = builtInRunId;
         this.builtIn = builtIn;
         this.version = version;
         requireBuiltInOfItsStage();
+        if (builtInRunId != null && stage != RunStage.FILTER && stage != RunStage.RATING) {
+            throw new IllegalArgumentException("Run " + id + " of stage " + stage + " has a built-in run");
+        }
     }
 
     // The component exists exactly for the stage evaluate, and it has ended exactly when the run has.
@@ -133,6 +139,35 @@ public final class Run {
                 null,
                 null,
                 null,
+                null,
+                null);
+    }
+
+    /**
+     * Starts the record of an evaluation stage. It has no id until it is saved.
+     *
+     * @param builtInRunId the run of the built-in evaluation whose batch opens the record; {@code null} when the
+     *     agent's does
+     */
+    public static Run startStage(RunStage stage, @Nullable String builtInRunId, Instant now) {
+        return new Run(
+                null,
+                stage,
+                null,
+                false,
+                null,
+                null,
+                RunState.RUNNING,
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                now,
+                null,
+                null,
+                null,
+                null,
+                builtInRunId,
+                null,
                 null);
     }
 
@@ -154,6 +189,7 @@ public final class Run {
                 Set.of(),
                 List.of(),
                 now,
+                null,
                 null,
                 null,
                 null,
@@ -183,6 +219,7 @@ public final class Run {
                 null,
                 null,
                 null,
+                null,
                 BuiltInEvaluation.started(provider, choice, limits),
                 null);
     }
@@ -205,6 +242,7 @@ public final class Run {
                 stored.retryAfter(),
                 stored.refusal(),
                 stored.model(),
+                stored.builtInRunId(),
                 stored.builtIn(),
                 stored.version());
     }
@@ -462,6 +500,14 @@ public final class Run {
      */
     public @Nullable String model() {
         return model;
+    }
+
+    /**
+     * The run of the built-in evaluation that opened this record of an evaluation stage; {@code null} when the agent
+     * opened it, and for every other stage.
+     */
+    public @Nullable String builtInRunId() {
+        return builtInRunId;
     }
 
     /** What only a run of the built-in evaluation has; empty for every other stage. */

@@ -217,6 +217,7 @@ public abstract class RunRepositoryContract {
                 null,
                 null,
                 null,
+                null,
                 0L));
 
         assertThatThrownBy(() -> repository().update(unknown)).isInstanceOf(ConcurrentUpdateException.class);

@@ -38,6 +38,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
@@ -154,6 +155,91 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .get(RunAssert.RUN)
                     .isOk()
                     .hasModel(ModelTableFixture.HAIKU);
+        }
+    }
+
+    @Nested
+    class Steps {
+
+        private Run step(RunStage stage) {
+            return runs.findLatest(stage).orElseThrow();
+        }
+
+        @Test
+        void run_stepRecords_belongToRun() {
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER)).hasBuiltInRunId(run.id());
+            RunAssert.assertThat(step(RunStage.RATING)).hasBuiltInRunId(run.id());
+        }
+
+        @Test
+        void agent_batch_opensStepOfItsOwn() {
+            agent().nextBatch(EvaluationStage.FILTER, 10, null).orElseThrow();
+
+            RunAssert.assertThat(step(RunStage.FILTER)).hasBuiltInRunId(null);
+        }
+
+        @Test
+        void run_stoppedWithVacanciesWaiting_closesItsFilterStep() {
+            fetched(15);
+            model.then(call -> {
+                service.stop(runs.findLatest(RunStage.EVALUATE).orElseThrow().id());
+                return FakeEvaluationModel.passingAll(call);
+            });
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER))
+                    .isOk()
+                    .hasBuiltInRunId(run.id())
+                    .hasFinishedAt(run.finishedAt().orElseThrow());
+        }
+
+        @Test
+        void run_vacancyLimitWithVacanciesWaiting_closesItsFilterStep() {
+            fetched(5);
+            settings.save(ModelSettingsFixture.create().withLimits(2, "2.00").build());
+
+            startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER)).isOk();
+        }
+
+        @Test
+        void run_keyRejected_failsItsFilterStep() {
+            fetched(15);
+            model.then(FakeEvaluationModel::passingAll);
+            model.thenFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER))
+                    .hasFailedWith("The built-in evaluation run " + run.id() + " failed");
+        }
+
+        @Test
+        void run_stepOfAgentStillGoing_isLeftToAgent() {
+            fetched(15);
+            agent().nextBatch(EvaluationStage.FILTER, 1, null).orElseThrow();
+
+            startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER)).hasBuiltInRunId(null).hasStatus(RunStatus.RUNNING);
+        }
+
+        @Test
+        void run_verdicts_historyNamesBuiltIn() {
+            Vacancy second = fetched();
+            model.then(call -> answered(List.of(pass(first), reject(second, "level")), List.of()));
+
+            startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(first))
+                    .hasLastChange(NOW, VacancyStatus.PASSED, VacancyStatus.NEW, Actor.BUILT_IN);
+            VacancyAssert.assertThat(vacancies.get(second))
+                    .hasLastChange(
+                            NOW, VacancyStatus.FETCHED, VacancyStatus.FILTERED, Actor.BUILT_IN, List.of("level"));
         }
     }
 

@@ -57,6 +57,7 @@ class RunControllerTest {
             null,
             null,
             null,
+            null,
             3L));
     private static final String FINISHED_JSON = """
             {"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
@@ -65,7 +66,7 @@ class RunControllerTest {
                           "closed": 0, "taken": 0, "submitted": 0},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
-             "refusal": null, "model": null, "builtIn": null}""";
+             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null}""";
 
     @Autowired
     private MockMvcTester mvc;
@@ -107,6 +108,7 @@ class RunControllerTest {
                 new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")),
                 null,
                 null,
+                null,
                 2L));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(FINISHED, failed)), paging, 1));
 
@@ -143,6 +145,7 @@ class RunControllerTest {
                 null,
                 null,
                 null,
+                null,
                 0L));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(old)), paging, 1));
 
@@ -173,6 +176,7 @@ class RunControllerTest {
                 null,
                 "claude-haiku-5-5",
                 null,
+                null,
                 4L));
         given(runs.list(RunStage.FILTER, paging)).willReturn(new ResultPage<>(List.of(filter), paging, 1));
 
@@ -182,6 +186,37 @@ class RunControllerTest {
                 .isLenientlyEqualTo("""
                 {"items": [{"id": "r5", "stage": "filter", "source": null, "launchId": null, "trigger": null,
                             "counters": {"taken": 10, "submitted": 8}, "model": "claude-haiku-5-5"}]}""");
+    }
+
+    @Test
+    void list_ratingStepOfBuiltInRun_namesTheRun() {
+        Paging paging = new Paging(0, RunController.PAGE_SIZE);
+        Run rating = Run.restore(new RunSnapshot(
+                "r6",
+                RunStage.RATING,
+                null,
+                false,
+                null,
+                null,
+                RunState.RUNNING,
+                RunCounters.evaluation(3, 0),
+                Set.of(),
+                List.of(),
+                STARTED_AT,
+                null,
+                null,
+                null,
+                "claude-sonnet-5-5",
+                "r7",
+                null,
+                1L));
+        given(runs.list(RunStage.RATING, paging)).willReturn(new ResultPage<>(List.of(rating), paging, 1));
+
+        assertThat(mvc.get().uri("/api/runs?stage=rating"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                {"items": [{"id": "r6", "stage": "rating", "builtInRunId": "r7"}]}""");
     }
 
     @Test
@@ -210,6 +245,7 @@ class RunControllerTest {
                 Set.of(),
                 List.of(),
                 STARTED_AT,
+                null,
                 null,
                 null,
                 null,

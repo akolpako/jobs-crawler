@@ -117,6 +117,15 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return this;
     }
 
+    /** @param expected {@code null} when the agent opened this record of an evaluation stage */
+    public RunAssert hasBuiltInRunId(@Nullable String expected) {
+        isNotNull();
+        Assertions.assertThat(actual.builtInRunId())
+                .as("built-in run of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
     /** A run of the built-in evaluation that ended for {@code expected}. */
     public RunAssert hasStopReason(StopReason expected) {
         Assertions.assertThat(builtIn().progress())

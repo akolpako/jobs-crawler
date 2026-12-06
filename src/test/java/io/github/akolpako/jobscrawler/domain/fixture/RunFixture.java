@@ -41,6 +41,7 @@ public final class RunFixture {
     private @Nullable Instant retryAfter;
     private @Nullable RunRefusal refusal;
     private @Nullable String model;
+    private @Nullable String builtInRunId;
     private ModelChoice choice = new ModelChoice.Auto(ModelTier.BALANCED);
     private ModelLimits limits = ModelLimits.DEFAULT;
     private @Nullable ChosenModels chosen;
@@ -168,6 +169,12 @@ public final class RunFixture {
         return this;
     }
 
+    /** A record of an evaluation stage opened by a batch of the run of the built-in evaluation {@code runId}. */
+    public RunFixture withBuiltInRunId(String runId) {
+        this.builtInRunId = runId;
+        return this;
+    }
+
     /** Taken by an agent that named {@code model}. */
     public RunFixture withModel(String model) {
         this.model = model;
@@ -222,7 +229,7 @@ public final class RunFixture {
         }
         Run run = launch != null && startedBy != null && collected != null
                 ? Run.startCollect(collected, dryRun, launch, startedBy, startedAt)
-                : Run.start(stage, source, dryRun, startedAt);
+                : started();
         RunCounters counted = counters;
         if (counted != null) {
             run.count(counted);
@@ -247,6 +254,11 @@ public final class RunFixture {
             run.succeed(finished);
         }
         return run;
+    }
+
+    private Run started() {
+        String opener = builtInRunId;
+        return opener == null ? Run.start(stage, source, dryRun, startedAt) : Run.startStage(stage, opener, startedAt);
     }
 
     private Run buildBuiltIn() {

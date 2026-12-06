@@ -14,7 +14,11 @@ const MERGE: Question = {
   template: `
     <button id="opener" type="button">Merge</button>
     @if (open()) {
-      <app-confirm [question]="question()" (answered)="answers.push($event); open.set(false)" />
+      <app-confirm
+        [question]="question()"
+        (answered)="answers.push($event); open.set(false)"
+        (followed)="followed.push($event)"
+      />
     }
   `,
 })
@@ -22,6 +26,7 @@ class Host {
   readonly open = signal(false);
   readonly question = signal(MERGE);
   readonly answers: boolean[] = [];
+  readonly followed: string[] = [];
 }
 
 describe('Confirm', () => {
@@ -96,5 +101,22 @@ describe('Confirm', () => {
 
     expect(dialog.querySelector('p')).toBeNull();
     expect(dialog.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('shows a link after the text that answers Cancel and names its path', async () => {
+    const dialog = await ask({
+      ...MERGE,
+      link: { before: 'Limits are in ', text: 'Settings → AI', after: '.', path: '/settings/ai' },
+    });
+    const link = dialog.querySelector('a')!;
+
+    expect(link.parentElement?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Limits are in Settings → AI.',
+    );
+    expect(link.getAttribute('href')).toBe('/settings/ai');
+    link.click();
+
+    expect(fixture.componentInstance.answers).toEqual([false]);
+    expect(fixture.componentInstance.followed).toEqual(['/settings/ai']);
   });
 });

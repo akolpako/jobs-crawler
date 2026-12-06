@@ -225,10 +225,13 @@ export class EvaluationRunsView {
   private readonly choices = this.api.modelChoices(() => 0);
   protected readonly kind = signal<string>('all' satisfies RunKind);
 
-  private readonly agentRuns = computed(() => [
-    ...(this.filter.hasValue() ? this.filter.value().items : []),
-    ...(this.rating.hasValue() ? this.rating.value().items : []),
-  ]);
+  /** The steps the agent took batches of; those a built-in run opened show in its pane. */
+  private readonly agentRuns = computed(() =>
+    [
+      ...(this.filter.hasValue() ? this.filter.value().items : []),
+      ...(this.rating.hasValue() ? this.rating.value().items : []),
+    ].filter((run) => !run.builtInRunId),
+  );
   private readonly builtInRuns = computed(() =>
     this.builtIns.hasValue() ? this.builtIns.value().items : [],
   );

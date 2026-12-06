@@ -120,7 +120,12 @@ export const de: Catalog = {
         text: (vacancies: number, cost: string | null) =>
           `Bis zu ${num(vacancies)} Stellen pro Schritt mit Claude (Anthropic) bewerten${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
         queues: (filter: number, rating: number) =>
-          `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}. Limits und Modelle stehen unter Einstellungen → KI.`,
+          `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}.`,
+        settings: {
+          before: 'Limits und Modelle stehen unter ',
+          text: 'Einstellungen → KI',
+          after: '.',
+        },
         confirm: 'Bewerten',
       },
     },
@@ -878,6 +883,8 @@ export const de: Catalog = {
       companyBlocked: 'Server, Firma gesperrt',
       byAgentAtRating: 'Agent, Bewertungsschritt',
       byAgentAtFilter: 'Agent, Filterschritt',
+      byBuiltInAtRating: 'eingebauter Lauf, Bewertungsschritt',
+      byBuiltInAtFilter: 'eingebauter Lauf, Filterschritt',
       filterStep: 'Filterschritt',
       ratingStep: 'Bewertungsschritt',
       unknownRule: 'Unbekannt',
@@ -1255,7 +1262,7 @@ export const de: Catalog = {
       kept: 'Als zwei Stellen behalten.',
       noteAdded: 'Notiz hinzugefügt.',
     },
-    by: { user: 'Sie', agent: 'Agent', system: 'System' },
+    by: { user: 'Sie', agent: 'Agent', built_in: 'eingebauter Lauf', system: 'System' },
     to: {
       discovered: 'Gefunden',
       title_rejected: 'Vom Titelfilter aussortiert',
@@ -1789,6 +1796,7 @@ export const de: Catalog = {
       emptyText: 'Hier passt nichts Bewertetes.',
       summary: 'Zusammenfassung',
       byAgent: 'vom Agenten',
+      byBuiltIn: 'vom eingebauten Lauf',
       pick: 'Wählen Sie eine Stelle, um zu sehen, warum sie in ihrem Band ist.',
       segments: { all: 'Alle', new: 'Noch neu', decided: 'Entschieden' },
       watchRule: 'Firmen und Stellen in Wartestellung.',

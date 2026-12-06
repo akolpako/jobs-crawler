@@ -6,6 +6,17 @@ export interface Question {
   readonly text: string;
   /** The label of the button that goes ahead, such as "Merge". */
   readonly confirm: string;
+  /** A line after the text with a link that answers Cancel and opens a screen; none when not given. */
+  readonly link?: QuestionLink;
   /** The label of the button that goes back; Cancel when not given. */
   readonly cancel?: string;
+}
+
+/** A line of a question with a link in it: `before`, the link `text` to `path`, `after`. */
+export interface QuestionLink {
+  readonly before: string;
+  readonly text: string;
+  readonly after: string;
+  /** The path of the screen in the app, such as `/settings/ai`. */
+  readonly path: string;
 }

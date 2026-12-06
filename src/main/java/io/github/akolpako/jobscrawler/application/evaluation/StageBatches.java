@@ -66,7 +66,7 @@ final class StageBatches {
     Optional<Batch> next(int most) {
         int left = meter.limits().vacanciesPerStage() - taken.get();
         try {
-            Optional<Batch> batch = evaluation.nextBatch(stage, Math.min(most, left), model, excluded);
+            Optional<Batch> batch = evaluation.nextBatch(stage, Math.min(most, left), model, excluded, meter.runId());
             batch.filter(found -> !found.vacancies().isEmpty())
                     .ifPresent(found -> took(found.vacancies().size()));
             return batch;

@@ -1,5 +1,5 @@
 import { en } from '../i18n/en';
-import { decidedBy, quoteCite, rulesBadge, statusPill } from './status-words';
+import { byBuiltIn, decidedBy, quoteCite, rulesBadge, statusPill } from './status-words';
 
 const WORDS = en.shared;
 
@@ -25,5 +25,36 @@ describe('the words of a filtered vacancy', () => {
       quoteCite(WORDS, 'language', 'filter'),
       rulesBadge(WORDS, []),
     ]).toEqual(['agent, rating step', 'Language · filter step', 'Unknown']);
+  });
+});
+
+describe('the words of a vacancy a built-in run decided', () => {
+  const change = (to: 'filtered' | 'passed' | 'new', by: 'agent' | 'built_in') => ({
+    at: '2026-12-05T10:00:00Z',
+    from: null,
+    to,
+    by,
+    rules: [],
+  });
+
+  it('name the built-in run at its step', () => {
+    expect([
+      decidedBy(WORDS, { verdict: 'reject', step: 'filter', rules: [], unconfirmed: [] }, true),
+      decidedBy(WORDS, { verdict: 'reject', step: 'rating', rules: [], unconfirmed: [] }, true),
+    ]).toEqual(['built-in run, filter step', 'built-in run, rating step']);
+  });
+
+  it('follow the last move to the status', () => {
+    const history = [
+      change('passed', 'built_in'),
+      change('new', 'agent'),
+      change('new', 'built_in'),
+    ];
+
+    expect([
+      byBuiltIn({ history }, 'new'),
+      byBuiltIn({ history: history.slice(0, 2) }, 'new'),
+      byBuiltIn({ history }, 'filtered'),
+    ]).toEqual([true, false, false]);
   });
 });

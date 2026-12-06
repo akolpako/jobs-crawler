@@ -921,7 +921,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        readonly Actor: "system" | "agent" | "user";
+        readonly Actor: "system" | "agent" | "built_in" | "user";
         /** @enum {string} */
         readonly AliasStateAliasKind: "pending" | "resolved" | "remote" | "unsure" | "ambiguous";
         readonly ApplicationMetricsResponse: {
@@ -2022,6 +2022,7 @@ export interface components {
         };
         readonly RunResponse: {
             readonly builtIn: components["schemas"]["BuiltInRunBody"] | null;
+            readonly builtInRunId: string | null;
             readonly counters: components["schemas"]["RunCountersBody"];
             readonly dryRun: boolean;
             readonly errors: readonly string[];

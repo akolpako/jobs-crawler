@@ -15,6 +15,7 @@ import { PickItem, PickList } from '../shared/pick-list/pick-list';
 import { Sheet } from '../shared/sheet/sheet';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { shortDay } from '../review/review-view';
+import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { Formats, I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
@@ -194,6 +195,10 @@ export class WaitingView {
   private readonly items = computed(() =>
     this.vacancies.hasValue() ? this.vacancies.value().items : [],
   );
+
+  constructor() {
+    followEvaluation(this.vacancies);
+  }
   private readonly ids = computed(() => this.items().map((item) => item.id));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly detail = this.api.vacancy(this.current);

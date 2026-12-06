@@ -29,6 +29,7 @@ export function run(overrides: Partial<Run> = {}): Run {
     marks: [],
     errors: [],
     model: null,
+    builtInRunId: null,
     builtIn: null,
     refusal: null,
     startedAt: at(6),

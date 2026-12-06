@@ -27,8 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * One call to the API of Anthropic with its retries. A limit of requests waits as {@code retry-after} says (at most a
  * minute) or 2, 4, 8 seconds, an overload or a failure of the provider 2, 4, 8 seconds, four attempts in all; a call
- * that got no answer is tried once more. A pause is cut short once the caller gives the call up. Nothing here logs a header or a body: a line of the log and the text of an
- * exception name the status, the type of the error and the id of the request.
+ * that got no answer is tried once more. A pause is cut short once the caller gives the call up. Nothing here logs
+ * a header or a body: a line of the log and the text of an exception name the status, the type of the error and the
+ * id of the request.
  */
 final class AnthropicHttp {
 

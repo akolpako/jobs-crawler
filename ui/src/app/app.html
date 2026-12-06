@@ -20,5 +20,9 @@
   </div>
 </div>
 @if (confirmation.question(); as question) {
-  <app-confirm [question]="question" (answered)="confirmation.answer($event)" />
+  <app-confirm
+    [question]="question"
+    (answered)="confirmation.answer($event)"
+    (followed)="follow($event)"
+  />
 }

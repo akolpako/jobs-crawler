@@ -25,12 +25,13 @@ import { PickItem, PickList } from '../shared/pick-list/pick-list';
 import { RatingWhy } from '../shared/rating-why/rating-why';
 import { RedFlag } from '../shared/red-flag/red-flag';
 import { Sheet } from '../shared/sheet/sheet';
-import { statusPill } from '../shared/status-words';
+import { byBuiltIn, statusPill } from '../shared/status-words';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { MinusMark, minusMarks, VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { shortDay } from '../review/review-view';
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../vacancy/vacancy-view';
 import { groupName } from './group-name';
+import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { I18n } from '../i18n/i18n';
 
@@ -170,7 +171,10 @@ export function bandRule(
             @if (rating.summary) {
               <section>
                 <h4>
-                  {{ t().evaluate.rated.summary }}<small>{{ t().evaluate.rated.byAgent }}</small>
+                  {{ t().evaluate.rated.summary
+                  }}<small>{{
+                    ratedByBuiltIn() ? t().evaluate.rated.byBuiltIn : t().evaluate.rated.byAgent
+                  }}</small>
                 </h4>
                 <p class="summary">{{ rating.summary }}</p>
               </section>
@@ -249,6 +253,10 @@ export class RatedView {
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly detail = this.api.vacancy(this.current);
   private readonly loaded = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
+  protected readonly ratedByBuiltIn = computed(() => {
+    const vacancy = this.loaded();
+    return vacancy !== null && byBuiltIn(vacancy, 'new');
+  });
   protected readonly company = this.api.company(() => this.loaded()?.companyId ?? null);
   private readonly versions = this.api.criteriaVersions();
   private readonly sources = this.api.sources();
@@ -352,6 +360,7 @@ export class RatedView {
   });
 
   constructor() {
+    followEvaluation(this.vacancies);
     effect((onCleanup) => {
       const text = this.search();
       const timer = setTimeout(() => this.q.set(text), 300);

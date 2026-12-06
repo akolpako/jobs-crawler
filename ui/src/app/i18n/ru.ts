@@ -126,7 +126,8 @@ export const ru: Catalog = {
         text: (vacancies: number, cost: string | null) =>
           `Оценить до ${num(vacancies)} вакансий на шаг моделью Claude (Anthropic)${cost ? `, не дороже ${cost}` : ''}? Тексты вакансий и ваши критерии уйдут в Anthropic.`,
         queues: (filter: number, rating: number) =>
-          `Ждут фильтра: ${num(filter)}, рейтинга: ${num(rating)}. Лимиты и модели — в Настройках → ИИ.`,
+          `Ждут фильтра: ${num(filter)}, рейтинга: ${num(rating)}.`,
+        settings: { before: 'Лимиты и модели — в ', text: 'Настройках → ИИ', after: '.' },
         confirm: 'Оценить',
       },
     },
@@ -228,7 +229,7 @@ export const ru: Catalog = {
       unknownModels: (names: string) =>
         `Anthropic предлагает модели, которых сервер ещё не знает: ${names}. Автоматический выбор возьмёт их после обновления сервера; вручную их можно выбрать сейчас, но только без лимита по деньгам.`,
       overLimit: (limit: string, vacancies: number) =>
-        `При этом выборе запуск остановится по лимиту ${limit}, не оценив ${n(vacancies, 'вакансию', 'вакансии', 'вакансий')}.`,
+        `При этом выборе запуск остановится по лимиту ${limit}, не оценив ${vacancies === 1 ? 'вакансию' : `все ${n(vacancies, 'вакансию', 'вакансии', 'вакансий')}`}.`,
       usage: (cost: string, runs: number) =>
         runs === 0
           ? 'За 30 дней: запусков не было.'
@@ -878,6 +879,8 @@ export const ru: Catalog = {
       companyBlocked: 'сервер, компания заблокирована',
       byAgentAtRating: 'агент, шаг оценки',
       byAgentAtFilter: 'агент, шаг фильтра',
+      byBuiltInAtRating: 'встроенный запуск, шаг оценки',
+      byBuiltInAtFilter: 'встроенный запуск, шаг фильтра',
       filterStep: 'шаг фильтра',
       ratingStep: 'шаг оценки',
       unknownRule: 'Неизвестно',
@@ -1252,7 +1255,7 @@ export const ru: Catalog = {
       kept: 'Оставлены двумя вакансиями.',
       noteAdded: 'Заметка добавлена.',
     },
-    by: { user: 'вы', agent: 'агент', system: 'система' },
+    by: { user: 'вы', agent: 'агент', built_in: 'встроенный запуск', system: 'система' },
     to: {
       discovered: 'Найдена',
       title_rejected: 'Отсеяна фильтром названий',
@@ -1781,6 +1784,7 @@ export const ru: Catalog = {
       emptyText: 'Здесь ничего оценённого не подходит.',
       summary: 'Резюме',
       byAgent: 'от агента',
+      byBuiltIn: 'от встроенного запуска',
       pick: 'Выберите вакансию, чтобы увидеть, почему она в своей полосе.',
       segments: { all: 'Все', new: 'Ещё новые', decided: 'Решённые' },
       watchRule: 'Компании и вакансии на паузе.',

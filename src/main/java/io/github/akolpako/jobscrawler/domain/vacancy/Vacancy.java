@@ -301,6 +301,15 @@ public final class Vacancy {
      * @throws InvalidValueException when the verdict names a hard rule or a mark the criteria do not have
      */
     public void acceptFilter(FilterVerdict verdict, CriteriaVersion criteria, Instant now) {
+        acceptFilter(verdict, criteria, Actor.AGENT, now);
+    }
+
+    /**
+     * Records the verdict as {@link #acceptFilter(FilterVerdict, CriteriaVersion, Instant)} does.
+     *
+     * @param by {@link Actor#AGENT} or {@link Actor#BUILT_IN}, the one the history names
+     */
+    public void acceptFilter(FilterVerdict verdict, CriteriaVersion criteria, Actor by, Instant now) {
         requireStatus(VacancyStatus.FETCHED);
         Objects.requireNonNull(text, "a fetched vacancy has a text");
         Criteria rules = criteria.criteria();
@@ -318,7 +327,7 @@ public final class Vacancy {
             flags.add(SystemFlag.QUOTE_NOT_FOUND.key());
         }
         evaluation = new Evaluation.Screened(filter, verdict.marks(), flags, criteria.version(), now);
-        moveTo(filter.rules().isEmpty() ? VacancyStatus.PASSED : VacancyStatus.FILTERED, Actor.AGENT, now);
+        moveTo(filter.rules().isEmpty() ? VacancyStatus.PASSED : VacancyStatus.FILTERED, by, now);
     }
 
     /**
@@ -332,6 +341,16 @@ public final class Vacancy {
      * @throws IllegalTransitionException    when the vacancy was filtered with another criteria version
      */
     public void rate(RatingVerdict verdict, CriteriaVersion criteria, Set<SystemFlag> companyFlags, Instant now) {
+        rate(verdict, criteria, companyFlags, Actor.AGENT, now);
+    }
+
+    /**
+     * Records the rating as {@link #rate(RatingVerdict, CriteriaVersion, Set, Instant)} does.
+     *
+     * @param by {@link Actor#AGENT} or {@link Actor#BUILT_IN}, the one the history names
+     */
+    public void rate(
+            RatingVerdict verdict, CriteriaVersion criteria, Set<SystemFlag> companyFlags, Actor by, Instant now) {
         requireStatus(VacancyStatus.PASSED);
         Evaluation.Judged judged = requireFilteredWith(criteria);
         Rating rating = criteria.criteria().rate(verdict, text);
@@ -343,7 +362,7 @@ public final class Vacancy {
         List<String> flags = new ArrayList<>(filterFlags());
         flags.addAll(keys(companyFlags));
         evaluation = new Evaluation.Rated(judged.filter(), rating, marks, flags, judged.criteriaVersion(), now);
-        moveTo(VacancyStatus.NEW, Actor.AGENT, now);
+        moveTo(VacancyStatus.NEW, by, now);
     }
 
     /**
@@ -356,6 +375,15 @@ public final class Vacancy {
      * @throws IllegalTransitionException    when the vacancy was filtered with another criteria version
      */
     public void rejectAtRating(RatingRejection rejection, CriteriaVersion criteria, Instant now) {
+        rejectAtRating(rejection, criteria, Actor.AGENT, now);
+    }
+
+    /**
+     * Filters the vacancy out as {@link #rejectAtRating(RatingRejection, CriteriaVersion, Instant)} does.
+     *
+     * @param by {@link Actor#AGENT} or {@link Actor#BUILT_IN}, the one the history names
+     */
+    public void rejectAtRating(RatingRejection rejection, CriteriaVersion criteria, Actor by, Instant now) {
         requireStatus(VacancyStatus.PASSED);
         Evaluation.Judged judged = requireFilteredWith(criteria);
         criteria.criteria().requireRejecting(rejection.criterion());
@@ -368,7 +396,7 @@ public final class Vacancy {
                 List.of(),
                 FilterResult.Step.RATING);
         evaluation = new Evaluation.Screened(filter, evaluation.marks(), filterFlags(), judged.criteriaVersion(), now);
-        moveTo(VacancyStatus.FILTERED, Actor.AGENT, now);
+        moveTo(VacancyStatus.FILTERED, by, now);
     }
 
     /**

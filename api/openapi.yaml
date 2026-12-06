@@ -2140,6 +2140,7 @@ components:
       enum:
       - system
       - agent
+      - built_in
       - user
     AliasStateAliasKind:
       type: string
@@ -5312,6 +5313,10 @@ components:
           oneOf:
           - $ref: "#/components/schemas/BuiltInRunBody"
           - type: "null"
+        builtInRunId:
+          type:
+          - string
+          - "null"
         counters:
           $ref: "#/components/schemas/RunCountersBody"
         dryRun:
@@ -5360,6 +5365,7 @@ components:
           - type: "null"
       required:
       - builtIn
+      - builtInRunId
       - counters
       - dryRun
       - errors

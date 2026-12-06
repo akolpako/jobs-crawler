@@ -129,7 +129,8 @@ export const en = {
         text: (vacancies: number, cost: string | null) =>
           `Evaluate up to ${num(vacancies)} vacancies a step with Claude (Anthropic)${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
         queues: (filter: number, rating: number) =>
-          `${num(filter)} wait for the filter, ${num(rating)} for the rating. Limits and models are in Settings → AI.`,
+          `${num(filter)} wait for the filter, ${num(rating)} for the rating.`,
+        settings: { before: 'Limits and models are in ', text: 'Settings → AI', after: '.' },
         confirm: 'Evaluate',
       },
     },
@@ -898,6 +899,8 @@ export const en = {
       companyBlocked: 'server, company blocked',
       byAgentAtRating: 'agent, rating step',
       byAgentAtFilter: 'agent, filter step',
+      byBuiltInAtRating: 'built-in run, rating step',
+      byBuiltInAtFilter: 'built-in run, filter step',
       filterStep: 'filter step',
       ratingStep: 'rating step',
       unknownRule: 'Unknown',
@@ -1280,7 +1283,9 @@ export const en = {
       kept: 'Kept as two vacancies.',
       noteAdded: 'Note added.',
     },
-    by: { user: 'you', agent: 'agent', system: 'system' } as Readonly<Record<string, string>>,
+    by: { user: 'you', agent: 'agent', built_in: 'built-in run', system: 'system' } as Readonly<
+      Record<string, string>
+    >,
     /** What a move to a status says, whatever it came from. */
     to: {
       discovered: 'Found',
@@ -1819,6 +1824,7 @@ export const en = {
       emptyText: 'Nothing rated matches here.',
       summary: 'Summary',
       byAgent: 'by the agent',
+      byBuiltIn: 'by the built-in run',
       pick: 'Pick a vacancy to see why it is in its band.',
       segments: { all: 'All', new: 'Still new', decided: 'Decided' },
       watchRule: 'Companies and vacancies on hold.',

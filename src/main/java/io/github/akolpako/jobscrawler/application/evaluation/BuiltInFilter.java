@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -157,7 +158,7 @@ final class BuiltInFilter {
 
     private @Nullable String submit(Batch batch, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
         try {
-            count(evaluate().submitFilter(batch.id(), verdicts, places));
+            count(evaluate().submitFilter(batch.id(), verdicts, places, Actor.BUILT_IN));
             return null;
         } catch (InvalidValueException e) {
             return String.valueOf(e.getMessage());
@@ -196,7 +197,7 @@ final class BuiltInFilter {
                 continue;
             }
             try {
-                count(evaluate().submitFilter(batch.id(), List.of(verdict), List.of()));
+                count(evaluate().submitFilter(batch.id(), List.of(verdict), List.of(), Actor.BUILT_IN));
             } catch (InvalidValueException e) {
                 batches.refuse(batch, verdict.vacancyId(), String.valueOf(e.getMessage()));
             } catch (CriteriaChangedException | UnknownBatchException e) {

@@ -1,4 +1,4 @@
-import { COMPANY_BLOCKED, VacancyDetail } from '../api/vacancy';
+import { COMPANY_BLOCKED, VacancyDetail, VacancyStatus } from '../api/vacancy';
 import type { Catalog } from '../i18n/en';
 import { keyLabel } from './key-label';
 import { PillTone } from './pill/pill';
@@ -26,12 +26,26 @@ export function statusPill(words: SharedWords, status: string): { text: string; 
   return { text: statusWord(words, status), tone: TONES[status] ?? 'neutral' };
 }
 
-/** Who filtered the vacancy out: the user's block of the company, or the agent at one of its two steps. */
-export function decidedBy(words: SharedWords, filter: VacancyDetail['filter']): string {
+/** Whether a run of the built-in evaluation, not the agent, moved the vacancy to `status` last. */
+export function byBuiltIn(vacancy: Pick<VacancyDetail, 'history'>, status: VacancyStatus): boolean {
+  return [...vacancy.history].reverse().find((change) => change.to === status)?.by === 'built_in';
+}
+
+/**
+ * Who filtered the vacancy out: the user's block of the company, or the agent or a built-in run at one of the two
+ * steps.
+ */
+export function decidedBy(
+  words: SharedWords,
+  filter: VacancyDetail['filter'],
+  builtIn = false,
+): string {
   if (filter?.rules.some((rule) => rule.criterion === COMPANY_BLOCKED)) {
     return words.filter.companyBlocked;
   }
-  return filter?.step === 'rating' ? words.filter.byAgentAtRating : words.filter.byAgentAtFilter;
+  const w = words.filter;
+  if (builtIn) return filter?.step === 'rating' ? w.byBuiltInAtRating : w.byBuiltInAtFilter;
+  return filter?.step === 'rating' ? w.byAgentAtRating : w.byAgentAtFilter;
 }
 
 /** The caption of a filter quote: the rule it shows and the step that found it, `Language · filter step`. */

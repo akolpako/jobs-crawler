@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, Injector, linkedSignal, signal } from '@angular/core';
 import { form, FormField, max, min, required, submit } from '@angular/forms/signals';
 import { JobsApi } from '../../api/jobs-api';
 import { ModelChoices, ModelKey, ModelTier } from '../../api/model';
 import { problemMessage } from '../../api/problem';
 import { I18n } from '../../i18n/i18n';
+import { PipelineStore } from '../../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../../routing/unsaved-changes';
 import { AiDraft, draftChanges, toDraft, toSettings } from './ai-draft';
 import { AiKeyCard } from './ai-key-card';
@@ -40,6 +41,8 @@ interface ListedModel {
 })
 export class AiPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
+  /** The pipeline store is asked for only when the key changes, as the shell has it already. */
+  private readonly injector = inject(Injector);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().settings.ai);
@@ -170,9 +173,11 @@ export class AiPage implements HasUnsavedChanges {
     });
   }
 
+  /** The play button of the strip follows the key at once, not at the next read of the pipeline. */
   protected keyChanged(key: ModelKey): void {
     this.key.value.set(key);
     this.keyRevision.update((revision) => revision + 1);
+    this.injector.get(PipelineStore).reload();
   }
 
   protected retry(): void {

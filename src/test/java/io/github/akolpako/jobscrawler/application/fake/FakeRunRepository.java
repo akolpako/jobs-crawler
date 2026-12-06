@@ -240,6 +240,7 @@ public final class FakeRunRepository implements RunRepository {
                 run.retryAfter(),
                 run.refusal(),
                 run.model(),
+                run.builtInRunId(),
                 run.builtIn().orElse(null),
                 version));
     }

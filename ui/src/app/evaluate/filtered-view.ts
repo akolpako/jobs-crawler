@@ -15,11 +15,12 @@ import { Pager } from '../shared/pager/pager';
 import { PickItem, PickList } from '../shared/pick-list/pick-list';
 import { Quote } from '../shared/quote/quote';
 import { Sheet } from '../shared/sheet/sheet';
-import { decidedBy, filterQuotes, quoteCite, rulesBadge } from '../shared/status-words';
+import { byBuiltIn, decidedBy, filterQuotes, quoteCite, rulesBadge } from '../shared/status-words';
 import { VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { shortDay } from '../review/review-view';
 import { markChip, markLabel } from '../vacancy/vacancy-view';
 import { CriteriaVersion } from '../api/criteria';
+import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import type { Catalog } from '../i18n/en';
 import { Formats, I18n } from '../i18n/i18n';
@@ -180,6 +181,10 @@ export class FilteredView {
   private readonly items = computed(() =>
     this.vacancies.hasValue() ? this.vacancies.value().items : [],
   );
+
+  constructor() {
+    followEvaluation(this.vacancies);
+  }
   private readonly ids = computed(() => this.items().map((item) => item.id));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly detail = this.api.vacancy(this.current);
@@ -225,7 +230,10 @@ export class FilteredView {
     const t = this.t();
     return [
       rulesFact(t, vacancy.filter?.rules ?? []),
-      { label: t.evaluate.filtered.decidedBy, value: decidedBy(t.shared, vacancy.filter) },
+      {
+        label: t.evaluate.filtered.decidedBy,
+        value: decidedBy(t.shared, vacancy.filter, byBuiltIn(vacancy, 'filtered')),
+      },
       ...marksFact(t, vacancy, this.version()),
       ...evaluatedFact(t, this.i18n.formats(), vacancy),
       ...criteriaFact(t, vacancy.criteriaVersion, this.criteriaVersion()),

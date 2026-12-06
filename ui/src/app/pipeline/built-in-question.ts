@@ -23,6 +23,7 @@ export function builtInQuestion(
   return {
     title: w.title,
     text: `${w.text(vacancies, cost > 0 ? usd(cost) : null)} ${w.queues(queues.filter, queues.rating)}`,
+    link: { ...w.settings, path: '/settings/ai' },
     confirm: w.confirm,
   };
 }

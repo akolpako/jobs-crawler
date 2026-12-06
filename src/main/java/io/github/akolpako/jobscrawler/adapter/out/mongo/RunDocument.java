@@ -43,6 +43,9 @@ import org.springframework.data.mongodb.core.mapping.Field;
  * @param refusal         absent unless a site blocked the run, and in runs blocked before it existed
  * @param model           absent for collect runs, evaluation runs whose agent named no model and runs stored
  *                        before it existed
+ * @param builtInRunId    the run of the built-in evaluation that opened a record of the stage {@code filter} or
+ *                        {@code rating}; absent when the agent opened it, for other stages and in runs stored before it
+ *                        existed
  * @param builtIn         exactly in a run of the stage {@code evaluate}
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
  *                startup sets it to 0
@@ -65,6 +68,7 @@ record RunDocument(
         @Nullable Instant retryAfter,
         @Nullable RefusalDocument refusal,
         @Nullable String model,
+        @Nullable String builtInRunId,
         @Nullable BuiltInDocument builtIn,
         @Version @Nullable Long version) {
 
@@ -88,6 +92,7 @@ record RunDocument(
                 run.retryAfter(),
                 RefusalDocument.from(run.refusal()),
                 run.model(),
+                run.builtInRunId(),
                 run.builtIn().map(BuiltInDocument::from).orElse(null),
                 run.version());
     }
@@ -126,6 +131,7 @@ record RunDocument(
                 retryAfter,
                 refusal == null ? null : refusal.toDomain(),
                 model,
+                builtInRunId,
                 builtIn == null ? null : builtIn.toDomain(id),
                 version));
     }

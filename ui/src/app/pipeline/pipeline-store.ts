@@ -47,6 +47,22 @@ export class PipelineStore {
     () => this.value()?.attention.find((item) => item.kind === 'proposals_waiting')?.waiting ?? 0,
   );
 
+  /**
+   * What the evaluation has decided so far, as one key: it changes when a run, the built-in one or the agent's,
+   * filters, rates or takes vacancies, so the lists of Evaluate read themselves again. `null` until the first answer.
+   */
+  readonly evaluated = computed(() => {
+    const evaluate = this.value()?.evaluate;
+    if (!evaluate) return null;
+    return [
+      evaluate.filtered,
+      evaluate.rated,
+      evaluate.waitingForFilter,
+      evaluate.waitingForRating,
+      evaluate.waitingForAgent,
+    ].join(' ');
+  });
+
   /** A start request from the strip is on its way. */
   readonly starting = signal(false);
   /** Why the last start from the strip did not happen, kept as the error so its text follows the language. */

@@ -24,6 +24,8 @@ import org.jspecify.annotations.Nullable;
  *                   blocked before refusals were recorded
  * @param model      the model the evaluating agent named; {@code null} for a collect run, a run of the built-in
  *                   evaluation and when the agent named none
+ * @param builtInRunId the run of the built-in evaluation that opened this record of the step {@code filter} or
+ *                   {@code rating}; {@code null} when the agent opened it, and for every other stage
  * @param builtIn    the models, limits, usage and end of a run of the built-in evaluation ({@code evaluate});
  *                   {@code null} for every other stage
  */
@@ -42,6 +44,7 @@ public record RunResponse(
         @Nullable Instant finishedAt,
         @Nullable RunRefusalBody refusal,
         @Nullable String model,
+        @Nullable String builtInRunId,
         @Nullable BuiltInRunBody builtIn) {
 
     public static RunResponse from(Run run) {
@@ -60,6 +63,7 @@ public record RunResponse(
                 run.finishedAt().orElse(null),
                 RunRefusalBody.from(run.refusal()),
                 run.model(),
+                run.builtInRunId(),
                 run.builtIn().map(BuiltInRunBody::from).orElse(null));
     }
 }

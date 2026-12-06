@@ -73,6 +73,29 @@ test.describe('Built-in evaluation', () => {
     await expectAccessible(page, 'app-evaluate-page');
   });
 
+  test('the question before a run links to Settings → AI', async ({ page, request }) => {
+    await readyToEvaluate(request);
+    await page.goto('/digest');
+    await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
+
+    await page.getByRole('alertdialog').getByRole('link', { name: 'Settings → AI' }).click();
+
+    await expect(page).toHaveURL(/\/settings\/ai$/);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  });
+
+  test('play follows a key saved in Settings → AI at once', async ({ page }) => {
+    await page.goto('/settings/ai');
+    await page.getByRole('textbox', { name: 'API key', exact: true }).fill(KEY);
+    await page.getByRole('button', { name: 'Save key' }).click();
+
+    await expect(stripButton(page)).not.toHaveAttribute(
+      'title',
+      'Set an API key in Settings → AI to evaluate here',
+      { timeout: 5_000 },
+    );
+  });
+
   test('says on Digest when no model is available to the key', async ({ page, request }) => {
     await saveKey(request, NO_MODEL_KEY);
 
@@ -125,6 +148,13 @@ for (const [look, use] of Object.entries(LOOKS)) {
       const pane = page.locator('app-sheet [pane]');
       await expect(pane).toContainText('Automatic · Balanced');
       await page.waitForLoadState('networkidle');
+      await expect(page.locator('app-toolbar button').filter({ hasText: /^\s*Agent/ })).toHaveText(
+        /Agent\s*0/,
+      );
+      const cost = pane.locator('app-data-table th').filter({ hasText: 'Cost' });
+      const box = await cost.boundingBox();
+      const width = page.viewportSize()?.width ?? 0;
+      expect((box?.x ?? width) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
 
       await expect(pane).toHaveScreenshot(`built-in-pane-${look}.png`, {
         mask: [

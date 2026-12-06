@@ -19,6 +19,7 @@ import {
   UNKNOWN_SONNET,
   USAGE,
 } from './ai-testing';
+import { PIPELINE } from '../../pipeline/test-data';
 
 const CHECKED = checked([HAIKU, SONNET, SONNET_OLD, OPUS]);
 
@@ -43,6 +44,16 @@ describe('AiPage', () => {
     http.expectOne('/api/model/choices').flush(choices);
     http.expectOne('/api/model/usage').flush(usage);
     await fixture.whenStable();
+  }
+
+  function button(label: string): HTMLButtonElement {
+    return [...element.querySelectorAll<HTMLButtonElement>('button')].find(
+      (candidate) => candidate.textContent?.trim() === label,
+    )!;
+  }
+
+  function pipelineReads() {
+    return http.match('/api/pipeline');
   }
 
   function foot(): string {
@@ -426,8 +437,40 @@ describe('AiPage', () => {
     });
     expect(reads[0].cancelled).toBe(true);
     reads[1].flush(CHECKED);
+    pipelineReads().forEach((read) => read.flush(PIPELINE));
     await fixture.whenStable();
 
     expect(tierRows()[1]).not.toContain('expected');
+  });
+
+  it('reads the pipeline again once the key is saved, so the play button follows it', async () => {
+    await open(EXPECTED, NO_KEY);
+    const field = element.querySelector<HTMLInputElement>('input[type=password]')!;
+    field.value = 'sk-ant-api03-invented-key-Xq7d';
+    field.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    element.querySelector('.key-form')!.dispatchEvent(new Event('submit'));
+    http.expectOne({ method: 'PUT', url: '/api/model/key' }).flush(KEY);
+    await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/model/key/check' }));
+    TestBed.tick();
+
+    expect(pipelineReads().filter((read) => !read.cancelled)).toHaveLength(1);
+    http.match(() => true);
+  });
+
+  it('reads the pipeline again once the key is deleted', async () => {
+    await open();
+    button('Delete').click();
+    await fixture.whenStable();
+    element.querySelectorAll<HTMLButtonElement>('app-confirm button')[1].click();
+    await fixture.whenStable();
+
+    http.expectOne({ method: 'DELETE', url: '/api/model/key' }).flush(NO_KEY);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(http.match('/api/pipeline')).toHaveLength(1);
+    });
+    http.match(() => true);
   });
 });

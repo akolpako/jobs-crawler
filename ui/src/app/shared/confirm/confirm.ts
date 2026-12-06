@@ -33,6 +33,13 @@ import { I18n } from '../../i18n/i18n';
       @if (question().text) {
         <p id="confirm-text">{{ question().text }}</p>
       }
+      @if (question().link; as link) {
+        <p>
+          {{ link.before
+          }}<a [href]="link.path" (click)="follow($event, link.path)">{{ link.text }}</a
+          >{{ link.after }}
+        </p>
+      }
       <div class="actions">
         <button #cancelButton type="button" class="btn" (click)="answered.emit(false)">
           {{ question().cancel ?? t().shared.actions.cancel }}
@@ -62,6 +69,9 @@ import { I18n } from '../../i18n/i18n';
       font-size: var(--t-head);
       font-weight: 500;
     }
+    a {
+      color: var(--accent);
+    }
     p {
       margin: 8px 0 0;
       color: var(--muted);
@@ -81,6 +91,8 @@ export class Confirm {
   readonly question = input.required<Question>();
   /** `true` to go ahead, `false` for Cancel or `Esc`. */
   readonly answered = output<boolean>();
+  /** The path of the link the user followed; the question is answered Cancel. */
+  readonly followed = output<string>();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly cancelButton = viewChild.required<ElementRef<HTMLButtonElement>>('cancelButton');
@@ -97,6 +109,13 @@ export class Confirm {
     inject(DestroyRef).onDestroy(() => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     });
+  }
+
+  protected follow(event: MouseEvent, path: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    this.answered.emit(false);
+    this.followed.emit(path);
   }
 
   protected cancel(event: Event): void {

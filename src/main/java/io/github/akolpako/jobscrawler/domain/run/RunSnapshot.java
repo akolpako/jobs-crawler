@@ -15,6 +15,8 @@ import org.jspecify.annotations.Nullable;
  * @param retryAfter      {@code null} unless the run was blocked by an answer with a readable {@code Retry-After}
  * @param refusal         {@code null} unless the run was blocked, and for a run blocked before refusals were recorded
  * @param model           {@code null} for a collect run and an evaluation run whose agent named no model
+ * @param builtInRunId    the run of the built-in evaluation that opened a record of an evaluation stage; {@code null}
+ *                        when the agent opened it, and for every other stage
  * @param builtIn         exactly for a run of the stage {@link RunStage#EVALUATE}
  * @param version         the stored version; {@code null} only for a document stored before versions existed
  */
@@ -34,5 +36,6 @@ public record RunSnapshot(
         @Nullable Instant retryAfter,
         @Nullable RunRefusal refusal,
         @Nullable String model,
+        @Nullable String builtInRunId,
         @Nullable BuiltInEvaluation builtIn,
         @Nullable Long version) {}

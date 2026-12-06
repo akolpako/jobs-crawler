@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { CompanyLogos } from './api/company-logos';
 import { PipelineStore } from './pipeline/pipeline-store';
 import { STAGE_KEYS } from './pipeline/stage-views';
@@ -20,11 +20,17 @@ import { Rail, RailItem } from './shell/rail/rail';
 export class App {
   protected readonly pipeline = inject(PipelineStore);
   protected readonly confirmation = inject(Confirmation);
+  private readonly router = inject(Router);
   private readonly path = injectPath();
   private readonly t = inject(I18n).t;
 
   constructor() {
     inject(CompanyLogos).load();
+  }
+
+  /** Opens the screen a link of the question names, once the question is answered. */
+  protected follow(path: string): void {
+    void this.router.navigateByUrl(path);
   }
 
   /** Settings carries what waits for the user there: the places to mark or merge and the proposals to answer. */

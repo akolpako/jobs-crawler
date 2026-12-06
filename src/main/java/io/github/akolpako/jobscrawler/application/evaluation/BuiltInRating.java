@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderExcepti
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -226,7 +227,7 @@ final class BuiltInRating {
 
     private @Nullable String submit(Batch batch, List<RatingSubmission> ratings) {
         try {
-            count(batches.evaluation().submitRating(batch.id(), ratings));
+            count(batches.evaluation().submitRating(batch.id(), ratings, Actor.BUILT_IN));
             return null;
         } catch (InvalidValueException e) {
             return String.valueOf(e.getMessage());
@@ -262,7 +263,7 @@ final class BuiltInRating {
                 continue;
             }
             try {
-                count(batches.evaluation().submitRating(batch.id(), List.of(rating)));
+                count(batches.evaluation().submitRating(batch.id(), List.of(rating), Actor.BUILT_IN));
             } catch (InvalidValueException e) {
                 batches.refuse(batch, rating.vacancyId(), String.valueOf(e.getMessage()));
             } catch (CriteriaChangedException | UnknownBatchException e) {

@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The running record of an evaluation stage, one on all instances. Nobody tells the server when an evaluation
@@ -42,7 +43,16 @@ final class StageJournal {
 
     /** Changes the stage's running record, opening it when there is none. */
     void change(EvaluationStage stage, Instant now, UnaryOperator<Run> action) {
-        OptimisticRetry.run(() -> runs.update(action.apply(open(stage, now))));
+        change(stage, now, null, action);
+    }
+
+    /**
+     * Changes the stage's running record, opening it when there is none.
+     *
+     * @param builtInRunId the run of the built-in evaluation a record it opens belongs to; {@code null} for the agent
+     */
+    void change(EvaluationStage stage, Instant now, @Nullable String builtInRunId, UnaryOperator<Run> action) {
+        OptimisticRetry.run(() -> runs.update(action.apply(open(stage, builtInRunId, now))));
     }
 
     /**
@@ -92,10 +102,10 @@ final class StageJournal {
         }
     }
 
-    private Run open(EvaluationStage stage, Instant now) {
+    private Run open(EvaluationStage stage, @Nullable String builtInRunId, Instant now) {
         return findOpen(stage).orElseGet(() -> {
             try {
-                return runs.insert(Run.start(stage.runStage(), null, false, now));
+                return runs.insert(Run.startStage(stage.runStage(), builtInRunId, now));
             } catch (DuplicateRunException e) {
                 return findOpen(stage).orElseThrow(() -> e);
             }

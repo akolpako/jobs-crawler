@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.in.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
 import java.util.Optional;
@@ -38,7 +39,23 @@ public interface EvaluateUseCase {
      * Leases the next waiting vacancies as {@link #nextBatch(EvaluationStage, int, String)} does, passing over the
      * vacancies of {@code exclude}: the server's own run leaves out those it gave up on.
      */
-    Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model, Set<String> exclude);
+    default Optional<Batch> nextBatch(EvaluationStage stage, int size, @Nullable String model, Set<String> exclude) {
+        return nextBatch(stage, size, model, exclude, null);
+    }
+
+    /**
+     * Leases the next waiting vacancies as {@link #nextBatch(EvaluationStage, int, String, Set)} does for a run of
+     * the built-in evaluation: a record of the stage this batch opens belongs to that run, so the journal tells its
+     * steps from the agent's and the run closes the record when it ends.
+     *
+     * @param builtInRunId {@code null} for the agent
+     */
+    Optional<Batch> nextBatch(
+            EvaluationStage stage,
+            int size,
+            @Nullable String model,
+            Set<String> exclude,
+            @Nullable String builtInRunId);
 
     /**
      * Puts vacancies of a batch back in the queue without verdicts, so that a batch given up on is not left to run
@@ -71,7 +88,16 @@ public interface EvaluateUseCase {
      *                               spellings
      * @throws InvalidValueException when the call carries neither verdicts nor answers
      */
-    Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places);
+    default Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
+        return submitFilter(batchId, verdicts, places, Actor.AGENT);
+    }
+
+    /**
+     * Records verdicts and answers as {@link #submitFilter(String, List, List)} does.
+     *
+     * @param by {@link Actor#AGENT}, or {@link Actor#BUILT_IN} for a run of the built-in evaluation
+     */
+    Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Actor by);
 
     /**
      * Records ratings for vacancies of a {@link EvaluationStage#RATING} batch, as {@link #submitFilter} does. A
@@ -81,7 +107,16 @@ public interface EvaluateUseCase {
      * @throws InvalidValueException as in {@link #submitFilter}, or when a rating names a plus or minus the
      *                                  criteria do not have, or a rejection's quote is not in the vacancy
      */
-    Submitted submitRating(String batchId, List<RatingSubmission> ratings);
+    default Submitted submitRating(String batchId, List<RatingSubmission> ratings) {
+        return submitRating(batchId, ratings, Actor.AGENT);
+    }
+
+    /**
+     * Records ratings as {@link #submitRating(String, List)} does.
+     *
+     * @param by {@link Actor#AGENT}, or {@link Actor#BUILT_IN} for a run of the built-in evaluation
+     */
+    Submitted submitRating(String batchId, List<RatingSubmission> ratings, Actor by);
 
     /**
      * What the agent does at each stage now, filter first. Closes the stage records that are over on the way, as

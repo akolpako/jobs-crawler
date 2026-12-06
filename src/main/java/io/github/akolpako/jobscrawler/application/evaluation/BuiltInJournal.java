@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -114,6 +115,7 @@ public final class BuiltInJournal {
                     run.end(reason, error, clock.instant());
                     return runs.update(run);
                 }));
+        ended.ifPresent(this::closeSteps);
         ended.ifPresent(run -> log.info(
                 "Built-in evaluation run {} ended {} ({}); errors {}",
                 id,
@@ -121,6 +123,39 @@ public final class BuiltInJournal {
                 reason.name().toLowerCase(Locale.ROOT),
                 run.errors().size()));
         return ended.isPresent();
+    }
+
+    /**
+     * Ends the records of the stages the run opened, as the run ended: nothing more comes to them from it, and an
+     * agent that takes a batch later opens a record of its own.
+     */
+    private void closeSteps(Run ended) {
+        String id = idOf(ended);
+        Instant at = ended.finishedAt().orElseThrow();
+        for (Run step : runs.findByStatus(RunStatus.RUNNING)) {
+            if (!id.equals(step.builtInRunId())) {
+                continue;
+            }
+            try {
+                OptimisticRetry.run(() -> closeStep(idOf(step), ended, at));
+            } catch (ConcurrentUpdateException e) {
+                // The agent's calls keep counting into the shared record; they settle it when the stage is over.
+                log.warn("The record {} of a step of the built-in run {} stayed open", step.id(), id);
+            }
+        }
+    }
+
+    private void closeStep(String stepId, Run ended, Instant at) {
+        Run step = read(stepId);
+        if (step.status() != RunStatus.RUNNING) {
+            return;
+        }
+        if (ended.status() == RunStatus.OK) {
+            step.succeed(at);
+        } else {
+            step.fail("The built-in evaluation run " + idOf(ended) + " failed", at);
+        }
+        runs.update(step);
     }
 
     private static String idOf(Run run) {

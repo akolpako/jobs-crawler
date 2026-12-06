@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
@@ -199,6 +200,34 @@ public final class FakeEvaluationModel implements EvaluationModel {
         return then(call -> {
             throw new ProviderException(failure, "Anthropic answered with " + failure);
         });
+    }
+
+    /**
+     * The provider refuses the next call for a while, as a client sees it that waits to retry: {@code meanwhile}
+     * happens during the pause, then the call ends {@link ProviderFailure#CANCELLED} when the run gave it up, or every
+     * vacancy passes.
+     */
+    public FakeEvaluationModel thenWaitsToRetry(Runnable meanwhile) {
+        return then(call -> {
+            meanwhile.run();
+            givenUp(call.target());
+            return passingAll(call);
+        });
+    }
+
+    /** As {@link #thenWaitsToRetry} for the next rating call; every vacancy is rated with plus 1 when not given up. */
+    public FakeEvaluationModel thenRatingWaitsToRetry(Runnable meanwhile) {
+        return thenRates(call -> {
+            meanwhile.run();
+            givenUp(call.target());
+            return ratingAll(call);
+        });
+    }
+
+    private static void givenUp(ModelTarget target) {
+        if (target.cancel().cancelled()) {
+            throw new ProviderException(ProviderFailure.CANCELLED, "The call was given up while waiting to retry");
+        }
     }
 
     /** Answers every call after the script so. */

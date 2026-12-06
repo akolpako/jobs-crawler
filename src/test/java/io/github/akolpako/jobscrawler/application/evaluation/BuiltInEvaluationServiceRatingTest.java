@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
@@ -31,6 +32,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -77,6 +79,13 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                         : new RatingSubmission(
                                 batch.get(i).id(), new RatingVerdict(List.of(1), List.of(), List.of(), "Fits")))
                 .toList());
+    }
+
+    private static List<RatingSubmission> fitting(Batch batch) {
+        return batch.vacancies().stream()
+                .map(vacancy ->
+                        new RatingSubmission(vacancy.id(), new RatingVerdict(List.of(1), List.of(), List.of(), "Fits")))
+                .toList();
     }
 
     private static RatingReply allRed(RatingCall call) {
@@ -151,6 +160,48 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run).hasStatus(RunStatus.OK).hasStopReason(StopReason.DONE);
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
             assertThat(vacancies.get(posting).lease()).isNull();
+        }
+
+        @Test
+        void run_stoppedWhileRatingWaitsToRetry_releasesBatchAndEndsStopped() {
+            model.thenRatingWaitsToRetry(() -> service.stop(
+                    runs.findLatest(RunStage.EVALUATE).orElseThrow().id()));
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.STOPPED);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            assertThat(vacancies.get(posting).lease()).isNull();
+        }
+
+        @Test
+        void run_ratingBatchPastItsTime_releasesItAndRatesItAgain() {
+            model.thenRates(call -> {
+                clock.advance(StageBatches.BATCH_TIME.plusMinutes(1));
+                return malformedRating("no tool call");
+            });
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections()).isEmpty();
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.DONE).hasRefused();
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void status_refusedRatingRatedByAgent_isSkippedNoMore() {
+            model.thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"));
+            startedAndRun();
+            int skippedBefore = service.status().skipped();
+            Batch batch = agent().nextBatch(EvaluationStage.RATING, 10, null).orElseThrow();
+
+            agent().submitRating(batch.id(), fitting(batch));
+
+            assertThat(skippedBefore).isEqualTo(2);
+            assertThat(service.status().skipped()).isZero();
         }
 
         @Test

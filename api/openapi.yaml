@@ -2712,6 +2712,10 @@ components:
           - type: "null"
         canStart:
           type: boolean
+        costLimitUsd:
+          type:
+          - number
+          - "null"
         costUsd:
           type:
           - number
@@ -2736,6 +2740,7 @@ components:
       required:
       - blockedBy
       - canStart
+      - costLimitUsd
       - costUsd
       - runId
       - skipped

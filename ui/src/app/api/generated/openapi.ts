@@ -1108,6 +1108,7 @@ export interface components {
         readonly BuiltInStageBody: {
             readonly blockedBy: components["schemas"]["BuiltInStatusBlocker"] | null;
             readonly canStart: boolean;
+            readonly costLimitUsd: number | null;
             readonly costUsd: number | null;
             readonly runId: string | null;
             /** Format: int32 */

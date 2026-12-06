@@ -15,5 +15,7 @@ public enum ProviderFailure {
     /** Too many requests, still after waiting. */
     RATE_LIMITED,
     /** The provider is overloaded, failing or out of reach, still after waiting. */
-    UNAVAILABLE
+    UNAVAILABLE,
+    /** The caller gave the call up while the client waited to send it again. */
+    CANCELLED
 }

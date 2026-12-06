@@ -90,7 +90,8 @@ class ModelEvaluation implements EvaluationModel {
                                         ratingSchema,
                                         target.forcedToolChoice()),
                                 null,
-                                RATING_MAX_TOKENS));
+                                RATING_MAX_TOKENS,
+                                target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return new RatingReply.Malformed(notCalled(reply, SUBMIT_RATING), reply.usage(), reply.text());
@@ -122,7 +123,8 @@ class ModelEvaluation implements EvaluationModel {
                                 List.of(new ProviderTurn(ProviderTurn.Role.USER, BriefPrompt.company(call, json))),
                                 new ReplyTool(SAVE_BRIEF, "Save the brief of the company", briefSchema, false),
                                 BRIEF_SEARCHES,
-                                BRIEF_MAX_TOKENS));
+                                BRIEF_MAX_TOKENS,
+                                target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return new BriefReply.NotWritten(notCalled(reply, SAVE_BRIEF), reply.usage());
@@ -153,7 +155,8 @@ class ModelEvaluation implements EvaluationModel {
                                         translationSchema,
                                         target.forcedToolChoice()),
                                 null,
-                                TRANSLATION_MAX_TOKENS));
+                                TRANSLATION_MAX_TOKENS,
+                                target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
             return new TranslationReply.NotTranslated(notCalled(reply, SAVE_TRANSLATION), reply.usage());
@@ -194,7 +197,8 @@ class ModelEvaluation implements EvaluationModel {
                                         filterSchema,
                                         target.forcedToolChoice()),
                                 null,
-                                FILTER_MAX_TOKENS));
+                                FILTER_MAX_TOKENS,
+                                target.cancel()));
         return read(reply);
     }
 

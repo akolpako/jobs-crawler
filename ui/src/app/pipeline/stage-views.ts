@@ -38,13 +38,11 @@ export function emptyStages(words: StageWords = en.pipeline): StageView[] {
  *
  * @param lastRun formats the start of the last collect run
  * @param w the texts of the language of the interface
- * @param costLimit the money limit of a built-in run from Settings → AI, for its progress; `null` while unknown
  */
 export function stageViews(
   pipeline: Pipeline,
   lastRun: (at: string) => string,
   w: StageWords = en.pipeline,
-  costLimit: number | null = null,
 ): StageView[] {
   const { collect, evaluate, review, prepare, applied, attention } = pipeline;
   const source = collect.sources.find((s) => s.badge !== null)?.badge ?? null;
@@ -71,8 +69,8 @@ export function stageViews(
       ...base('evaluate', w),
       running: evaluate.running,
       problem: evaluate.problem ? evaluateProblem(attention, w) : null,
-      run: builtInRun(evaluate.builtIn, w, costLimit),
-      state: builtInState(evaluate.builtIn, w, costLimit),
+      run: builtInRun(evaluate.builtIn, w),
+      state: builtInState(evaluate.builtIn, w),
       waitingForAgent: evaluate.waitingForAgent,
       facts: [
         {
@@ -141,31 +139,32 @@ function collectProblem(attention: readonly Attention[], w: StageWords): string 
 
 type BuiltIn = Pipeline['evaluate']['builtIn'];
 
-/** "evaluated 24 · $0.31 of $2.00"; the limit is left out while unknown or 0 (no limit). */
-function progress(builtIn: BuiltIn, w: StageWords, costLimit: number | null): string {
-  const limit = costLimit !== null && costLimit > 0 ? usd(costLimit) : null;
+/** "evaluated 24 · $0.31 of $2.00"; the limit is the one the run started with, left out when it has none. */
+function progress(builtIn: BuiltIn, w: StageWords): string {
+  const limit =
+    builtIn.costLimitUsd !== null && builtIn.costLimitUsd > 0 ? usd(builtIn.costLimitUsd) : null;
   return w.builtIn.progress(builtIn.taken, usd(builtIn.costUsd), limit);
 }
 
-function builtInState(builtIn: BuiltIn, w: StageWords, costLimit: number | null): string | null {
+function builtInState(builtIn: BuiltIn, w: StageWords): string | null {
   switch (builtIn.state) {
     case 'running':
-      return progress(builtIn, w, costLimit);
+      return progress(builtIn, w);
     case 'stopping':
-      return w.builtIn.stopping(progress(builtIn, w, costLimit));
+      return w.builtIn.stopping(progress(builtIn, w));
     case 'idle':
       return builtIn.skipped > 0 ? w.builtIn.skipped(builtIn.skipped) : null;
   }
 }
 
 /** Play, Stop or a grey button by `builtIn` of Evaluate. */
-function builtInRun(builtIn: BuiltIn, w: StageWords, costLimit: number | null): StageRun {
+function builtInRun(builtIn: BuiltIn, w: StageWords): StageRun {
   const words = w.builtIn;
   if (builtIn.state === 'running') {
-    return { act: 'stop', tip: words.stopTip(progress(builtIn, w, costLimit)) };
+    return { act: 'stop', tip: words.stopTip(progress(builtIn, w)) };
   }
   if (builtIn.state === 'stopping') {
-    return { act: 'stopping', tip: words.stopping(progress(builtIn, w, costLimit)) };
+    return { act: 'stopping', tip: words.stopping(progress(builtIn, w)) };
   }
   switch (builtIn.blockedBy) {
     case 'key_missing':

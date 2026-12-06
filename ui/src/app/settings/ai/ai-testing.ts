@@ -1,4 +1,11 @@
-import { ChoosableModel, ModelChoices, ModelKey, ModelSettings, TierChoice } from '../../api/model';
+import {
+  ChoosableModel,
+  ModelChoices,
+  ModelKey,
+  ModelSettings,
+  ModelUsage,
+  TierChoice,
+} from '../../api/model';
 
 /** Test data of Settings → AI: the models of an invented table, its tiers and the answers of the three reads. */
 export const HAIKU = 'claude-haiku-5-5';
@@ -80,6 +87,8 @@ export const UNKNOWN_SONNET: ChoosableModel = {
   ...model(NEW_SONNET, 'Claude Sonnet 5.7', null),
   available: true,
 };
+
+export const USAGE: ModelUsage = { days: 30, runs: 7, costUsd: 4.12, unpricedRuns: 0 };
 
 export const SETTINGS: ModelSettings = {
   provider: 'anthropic',

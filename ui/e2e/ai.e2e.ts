@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type APIRequestContext, type Page } from '@playwright/test';
 import { dayMasks, expect, expectAccessible, SERVER, test } from './fixtures';
 
 /**
@@ -23,6 +23,26 @@ function tier(page: Page, name: RegExp) {
 
 function result(page: Page) {
   return page.locator('app-ai-key-card .result');
+}
+
+function foot(page: Page) {
+  return page.locator('app-ai-page .foot');
+}
+
+/** One built-in run on the vacancies of `E2eFilterBatch`, waited for until it ends. */
+async function evaluatedOnce(request: APIRequestContext): Promise<void> {
+  expect((await request.put(`${SERVER}/api/model/key`, { data: { key: KEY } })).ok()).toBe(true);
+  expect((await request.post(`${SERVER}/e2e/filter-batch`)).ok()).toBe(true);
+  expect((await request.post(`${SERVER}/api/evaluation/runs`)).status()).toBe(202);
+  await expect
+    .poll(
+      async () => {
+        const runs = await (await request.get(`${SERVER}/api/runs?stage=evaluate`)).json();
+        return runs.items[0]?.status;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe('ok');
 }
 
 test.describe('Settings, AI', () => {
@@ -122,6 +142,17 @@ test.describe('Settings, AI', () => {
     await expect(page.getByText('a run stops at its limit')).toHaveCount(0);
   });
 
+  test('says the spend of the last 30 days in the foot', async ({ page, request }) => {
+    await open(page);
+    await expect(foot(page)).toContainText('Last 30 days: no runs.');
+
+    await evaluatedOnce(request);
+    await open(page);
+
+    await expect(foot(page)).toContainText(/Last 30 days: \$\d+\.\d\d, 1 run\./);
+    await expect(foot(page)).toContainText('the bill is in the Anthropic console');
+  });
+
   test('deletes the key after the question', async ({ page }) => {
     await open(page);
     await saveKey(page, KEY);
@@ -182,6 +213,15 @@ test.describe('Settings, AI', () => {
         }),
       });
     });
+
+    test('the foot with the spend looks as agreed', async ({ page, request }) => {
+      await evaluatedOnce(request);
+      await open(page);
+      await expect(foot(page)).toContainText('1 run');
+
+      await expect(foot(page)).toHaveScreenshot('ai-foot-phone.png');
+      await expectAccessible(page, 'app-ai-page');
+    });
   });
 
   for (const theme of ['light', 'dark'] as const) {
@@ -201,6 +241,15 @@ test.describe('Settings, AI', () => {
             'app-ai-key-card .result': 360,
           }),
         });
+        await expectAccessible(page, 'app-ai-page');
+      });
+
+      test('the foot with the spend looks as agreed', async ({ page, request }) => {
+        await evaluatedOnce(request);
+        await open(page);
+        await expect(foot(page)).toContainText('1 run');
+
+        await expect(foot(page)).toHaveScreenshot(`ai-foot-${theme}.png`);
         await expectAccessible(page, 'app-ai-page');
       });
     });

@@ -38,6 +38,11 @@ record RunMeter(
         return Optional.empty();
     }
 
+    /** Whether the user asked the run to stop, read again; a client asks it while it waits to call again. */
+    boolean stopRequested() {
+        return journal.read(runId).builtIn().orElseThrow().stopRequested();
+    }
+
     /** Adds what a call used to the usage of its model, with its cost when the model has a price. */
     void used(ModelTarget target, TokenUsage usage) {
         ModelTable known = table;

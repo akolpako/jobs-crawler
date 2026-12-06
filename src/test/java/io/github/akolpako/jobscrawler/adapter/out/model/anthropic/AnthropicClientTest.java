@@ -23,6 +23,7 @@ import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderTurn;
 import io.github.akolpako.jobscrawler.adapter.out.model.ReplyTool;
 import io.github.akolpako.jobscrawler.adapter.out.model.SystemBlock;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -75,7 +76,8 @@ class AnthropicClientTest extends ProviderClientContract {
     private final RestClient.Builder builder = RestClient.builder().baseUrl(API);
     private final MockRestServiceServer server =
             MockRestServiceServer.bindTo(builder).build();
-    private final AnthropicClient client = new AnthropicClient(builder, JSON, waits::add, CLOCK);
+    private final AnthropicClient client =
+            new AnthropicClient(builder, JSON, waits::add, AnthropicHttp.MAX_RETRY_AFTER, CLOCK);
 
     @Override
     protected ProviderClient client() {
@@ -316,12 +318,41 @@ class AnthropicClientTest extends ProviderClientContract {
                     List.of(new ProviderTurn(ProviderTurn.Role.USER, "Example Systems AG")),
                     new ReplyTool("save_brief", "Save the brief", JSON.readTree("{\"type\": \"object\"}"), false),
                     3,
-                    4000);
+                    4000,
+                    CallCancel.NEVER);
         }
     }
 
     @Nested
     class Retries {
+
+        private boolean givenUpAfterFirstStep() {
+            return !waits.isEmpty();
+        }
+
+        @Test
+        void pause_givenUpMidway_endsCancelledAfterStepOfPoll() {
+            AnthropicClient polling = new AnthropicClient(builder, JSON, waits::add, AnthropicClient.POLL, CLOCK);
+            server.expect(once(), requestTo(MESSAGES)).andRespond(error(529, "overloaded-error"));
+            ProviderRequest request = request("submit_filter", true).withCancel(this::givenUpAfterFirstStep);
+
+            assertThatThrownBy(() -> polling.send(KEY, request))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.CANCELLED));
+            assertThat(waits).containsExactly(AnthropicClient.POLL);
+        }
+
+        @Test
+        void pause_notGivenUp_sleepsWholeWaitInStepsOfPoll() {
+            AnthropicClient polling = new AnthropicClient(builder, JSON, waits::add, AnthropicClient.POLL, CLOCK);
+            server.expect(requestTo(MESSAGES)).andRespond(error(529, "overloaded-error"));
+            givenToolCall("submit_filter");
+
+            polling.send(KEY, request("submit_filter", true));
+
+            assertThat(waits).containsExactly(Duration.ofSeconds(1), Duration.ofSeconds(1));
+        }
 
         @Test
         void retryAfter_isWaitedAsAsked() {
@@ -446,7 +477,7 @@ class AnthropicClientTest extends ProviderClientContract {
         }
 
         @ParameterizedTest
-        @EnumSource(ProviderFailure.class)
+        @EnumSource(value = ProviderFailure.class, mode = EnumSource.Mode.EXCLUDE, names = "CANCELLED")
         void failure_namesNoPartOfKey(ProviderFailure failure, CapturedOutput output) {
             givenFailure(
                     failure, failure == ProviderFailure.RATE_LIMITED || failure == ProviderFailure.UNAVAILABLE ? 4 : 1);

@@ -15,6 +15,8 @@ import org.jspecify.annotations.Nullable;
  * @param startedAt its start; {@code null} when none goes
  * @param taken     vacancies the run took so far
  * @param costUsd   what the run spent so far, in dollars; {@code null} when none goes or a price is unknown
+ * @param costLimitUsd the limit by money the run started with, in dollars; {@code null} when none goes or it has
+ *     no such limit
  * @param skipped   vacancies the built-in evaluation gave up on, left for the agent
  * @param canStart  nothing goes and nothing blocks a start
  * @param blockedBy why a run cannot start; {@code null} when it can or one goes
@@ -25,6 +27,7 @@ record BuiltInStageBody(
         @Nullable Instant startedAt,
         int taken,
         @Nullable BigDecimal costUsd,
+        @Nullable BigDecimal costLimitUsd,
         int skipped,
         boolean canStart,
         @KeysOf(BuiltInStatus.Blocker.class) @Nullable String blockedBy) {
@@ -36,6 +39,7 @@ record BuiltInStageBody(
                 status.startedAt(),
                 status.taken(),
                 status.costUsd(),
+                status.costLimitUsd(),
                 status.skipped(),
                 status.canStart(),
                 ApiKeys.ofNullable(status.blockedBy()));

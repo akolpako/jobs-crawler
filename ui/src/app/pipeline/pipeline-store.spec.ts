@@ -194,13 +194,14 @@ describe('PipelineStore', () => {
       expect(store.startError()).toBe('Nothing waits for the evaluation.');
     });
 
-    it('stops the run under way and shows its progress against the limit read with the question', async () => {
-      await pipelineWith({ blockedBy: null, canStart: true });
-      const asked = store.act('evaluate');
-      await askedToEvaluate();
-      confirmation.answer(false);
-      await asked;
-      await pipelineWith({ state: 'running', runId: 'run-7', taken: 3, costUsd: 0.05 });
+    it('stops the run under way and shows its progress against the limit the run started with', async () => {
+      await pipelineWith({
+        state: 'running',
+        runId: 'run-7',
+        taken: 3,
+        costUsd: 0.05,
+        costLimitUsd: 1.5,
+      });
 
       const done = store.act('stop');
       http.expectOne({ method: 'POST', url: '/api/evaluation/runs/run-7/stop' }).flush({});

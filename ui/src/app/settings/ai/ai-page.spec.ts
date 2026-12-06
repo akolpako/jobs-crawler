@@ -1,6 +1,6 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ModelChoices, ModelKey, ModelSettings } from '../../api/model';
+import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from '../../api/model';
 import { flushProblem } from '../../api/problem-testing';
 import { AiPage } from './ai-page';
 import {
@@ -17,6 +17,7 @@ import {
   SONNET_OLD,
   tier,
   UNKNOWN_SONNET,
+  USAGE,
 } from './ai-testing';
 
 const CHECKED = checked([HAIKU, SONNET, SONNET_OLD, OPUS]);
@@ -30,6 +31,7 @@ describe('AiPage', () => {
     choices: ModelChoices = CHECKED,
     key: ModelKey = ACCEPTED_KEY,
     settings: ModelSettings = SETTINGS,
+    usage: ModelUsage = USAGE,
   ): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
@@ -39,7 +41,12 @@ describe('AiPage', () => {
     http.expectOne('/api/model/settings').flush(settings);
     http.expectOne('/api/model/key').flush(key);
     http.expectOne('/api/model/choices').flush(choices);
+    http.expectOne('/api/model/usage').flush(usage);
     await fixture.whenStable();
+  }
+
+  function foot(): string {
+    return text(element.querySelector('.foot .what'));
   }
 
   function text(node: Element | null): string {
@@ -208,6 +215,26 @@ describe('AiPage', () => {
       ]);
     });
 
+    it('compare the money limit with the estimate for the vacancy limit of a step', async () => {
+      await open();
+      await pick('quality');
+
+      await type('Up to … vacancies', '50');
+
+      expect(notes()).toEqual([]);
+    });
+
+    it('name the vacancy limit of a step when the money runs out before it', async () => {
+      await open();
+      await pick('quality');
+
+      await type('Up to … vacancies', '60');
+
+      expect(notes()).toEqual([
+        'With this choice a run stops at its limit of $2.00 before all 60 vacancies are evaluated.',
+      ]);
+    });
+
     it('say nothing of the limit when there is none', async () => {
       await open();
       await pick('quality');
@@ -215,6 +242,44 @@ describe('AiPage', () => {
       await type('Up to … $', '0');
 
       expect(notes()).toEqual([]);
+    });
+  });
+
+  describe('foot', () => {
+    it('says the spend of the last 30 days beside the prices', async () => {
+      await open();
+
+      expect(foot()).toBe(
+        'Last 30 days: $4.12, 7 runs. At the prices of 5 Dec 2026; the bill is in the Anthropic console.',
+      );
+    });
+
+    it('says when no run went in the last 30 days', async () => {
+      await open(CHECKED, ACCEPTED_KEY, SETTINGS, { ...USAGE, runs: 0, costUsd: 0 });
+
+      expect(foot()).toContain('Last 30 days: no runs.');
+    });
+
+    it('shows a dash for the spend when a run used a model without a price', async () => {
+      await open(CHECKED, ACCEPTED_KEY, SETTINGS, { ...USAGE, unpricedRuns: 1 });
+
+      expect(foot()).toContain('Last 30 days: —, 7 runs.');
+    });
+
+    it('leaves the spend out when it cannot be read', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(AiPage);
+      element = fixture.nativeElement;
+      TestBed.tick();
+      http.expectOne('/api/model/settings').flush(SETTINGS);
+      http.expectOne('/api/model/key').flush(ACCEPTED_KEY);
+      http.expectOne('/api/model/choices').flush(CHECKED);
+      http.expectOne('/api/model/usage').flush(null, { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
+
+      expect(foot()).toBe('At the prices of 5 Dec 2026; the bill is in the Anthropic console.');
+      expect(element.querySelector('[role=alert]')).toBeNull();
     });
   });
 
@@ -323,6 +388,7 @@ describe('AiPage', () => {
     http.expectOne('/api/model/settings').flush(null, { status: 503, statusText: 'Down' });
     http.expectOne('/api/model/key').flush(NO_KEY);
     http.expectOne('/api/model/choices').flush(EXPECTED);
+    http.expectOne('/api/model/usage').flush(USAGE);
     await fixture.whenStable();
 
     expect(text(element.querySelector('[role=alert] h3'))).toBe(
@@ -333,6 +399,7 @@ describe('AiPage', () => {
     http.expectOne('/api/model/settings').flush(SETTINGS);
     http.expectOne('/api/model/key').flush(NO_KEY);
     http.expectOne('/api/model/choices').flush(EXPECTED);
+    http.expectOne('/api/model/usage').flush(USAGE);
     await fixture.whenStable();
 
     expect(element.querySelector('[role=alert]')).toBeNull();

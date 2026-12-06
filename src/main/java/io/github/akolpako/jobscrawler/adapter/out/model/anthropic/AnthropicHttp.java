@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.model.anthropic;
 
 import io.github.akolpako.jobscrawler.adapter.out.source.RetryAfter;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
@@ -26,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * One call to the API of Anthropic with its retries. A limit of requests waits as {@code retry-after} says (at most a
  * minute) or 2, 4, 8 seconds, an overload or a failure of the provider 2, 4, 8 seconds, four attempts in all; a call
- * that got no answer is tried once more. Nothing here logs a header or a body: a line of the log and the text of an
+ * that got no answer is tried once more. A pause is cut short once the caller gives the call up. Nothing here logs a header or a body: a line of the log and the text of an
  * exception name the status, the type of the error and the id of the request.
  */
 final class AnthropicHttp {
@@ -42,24 +43,27 @@ final class AnthropicHttp {
     private final RestClient client;
     private final JsonMapper json;
     private final Sleeper sleeper;
+    private final Duration poll;
     private final Clock clock;
 
-    AnthropicHttp(RestClient client, JsonMapper json, Sleeper sleeper, Clock clock) {
+    /** @param poll how often a pause asks whether the call was given up */
+    AnthropicHttp(RestClient client, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
         this.client = client;
         this.json = json;
         this.sleeper = sleeper;
+        this.poll = poll;
         this.clock = clock;
     }
 
     JsonNode get(ApiKey key, String path) {
-        return call(key, HttpMethod.GET, path, null);
+        return call(key, HttpMethod.GET, path, null, CallCancel.NEVER);
     }
 
-    JsonNode post(ApiKey key, String path, JsonNode body) {
-        return call(key, HttpMethod.POST, path, json.writeValueAsString(body));
+    JsonNode post(ApiKey key, String path, JsonNode body, CallCancel cancel) {
+        return call(key, HttpMethod.POST, path, json.writeValueAsString(body), cancel);
     }
 
-    private JsonNode call(ApiKey key, HttpMethod method, String path, @Nullable String body) {
+    private JsonNode call(ApiKey key, HttpMethod method, String path, @Nullable String body, CallCancel cancel) {
         int unanswered = 0;
         int attempt = 1;
         while (true) {
@@ -84,7 +88,7 @@ final class AnthropicHttp {
                 throw failure;
             }
             log.warn("{}, trying again in {} s", failure.getMessage(), wait.toSeconds());
-            pause(wait);
+            pause(wait, cancel, path);
             attempt++;
         }
     }
@@ -142,9 +146,22 @@ final class AnthropicHttp {
         return a.compareTo(b) <= 0 ? a : b;
     }
 
-    private void pause(Duration wait) {
+    /** Sleeps {@code wait} in steps of {@link #poll}, asking before each whether the call was given up. */
+    private void pause(Duration wait, CallCancel cancel, String path) {
         try {
-            sleeper.sleep(wait);
+            Duration left = wait;
+            while (true) {
+                if (cancel.cancelled()) {
+                    throw new ProviderException(
+                            ProviderFailure.CANCELLED, "The call to " + path + " was given up while waiting to retry");
+                }
+                if (!left.isPositive()) {
+                    return;
+                }
+                Duration step = min(left, poll);
+                sleeper.sleep(step);
+                left = left.minus(step);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ProviderException(

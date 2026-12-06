@@ -12,6 +12,7 @@ import org.jspecify.annotations.Nullable;
  * @param startedAt the start of that run; {@code null} when none goes
  * @param taken     vacancies the run took so far; 0 when none goes
  * @param costUsd   what the run spent so far; {@code null} when none goes or a price is unknown
+ * @param costLimitUsd the limit by money the run started with; {@code null} when none goes or it has no such limit
  * @param skipped   vacancies the recent runs gave up on, left for the agent
  * @param blockedBy why a run cannot start now; {@code null} when it can or one goes
  */
@@ -21,6 +22,7 @@ public record BuiltInStatus(
         @Nullable Instant startedAt,
         int taken,
         @Nullable BigDecimal costUsd,
+        @Nullable BigDecimal costLimitUsd,
         int skipped,
         @Nullable Blocker blockedBy) {
 

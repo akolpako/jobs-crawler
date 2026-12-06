@@ -231,8 +231,12 @@ export const en = {
         'None of the models the server knows is available to this key. Choose the models under Manual or update the server.',
       unknownModels: (names: string) =>
         `Anthropic offers models the server does not know yet: ${names}. The automatic choice takes them after an update of the server; under Manual they can be chosen now, but only with no limit on money.`,
-      overLimit: (limit: string) =>
-        `With this choice a run stops at its limit of ${limit} before all 100 vacancies are evaluated.`,
+      overLimit: (limit: string, vacancies: number) =>
+        `With this choice a run stops at its limit of ${limit} before all ${num(vacancies)} ${vacancies === 1 ? 'vacancy is' : 'vacancies are'} evaluated.`,
+      usage: (cost: string, runs: number) =>
+        runs === 0
+          ? 'Last 30 days: no runs.'
+          : `Last 30 days: ${cost}, ${num(runs)} ${runs === 1 ? 'run' : 'runs'}.`,
       briefs: 'Company briefs (web search)',
       briefsWhy:
         'The dearest part: up to 3 searches a company. Off: the rating works without a brief.',

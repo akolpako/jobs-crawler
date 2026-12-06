@@ -37,8 +37,8 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 class PipelineControllerTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
-    private static final BuiltInStatus NOTHING_WAITS =
-            new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS);
+    private static final BuiltInStatus NOTHING_WAITS = new BuiltInStatus(
+            BuiltInStatus.State.IDLE, null, null, 0, null, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS);
 
     @TestConfiguration
     static class FixedCalendarConfiguration {
@@ -209,6 +209,7 @@ class PipelineControllerTest {
                                         HALF_PAST_MIDNIGHT_16_NOV_ZURICH,
                                         24,
                                         new BigDecimal("0.31"),
+                                        new BigDecimal("2.00"),
                                         0,
                                         null)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
@@ -220,7 +221,7 @@ class PipelineControllerTest {
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"evaluate": {"running": true,
                               "builtIn": {"state": "stopping", "runId": "r7", "startedAt": "2026-11-15T23:30:00Z",
-                                          "taken": 24, "costUsd": 0.31, "skipped": 0, "canStart": false,
+                                          "taken": 24, "costUsd": 0.31, "costLimitUsd": 2.00, "skipped": 0, "canStart": false,
                                           "blockedBy": null}}}""");
     }
 
@@ -244,6 +245,7 @@ class PipelineControllerTest {
                                         null,
                                         null,
                                         0,
+                                        null,
                                         null,
                                         0,
                                         BuiltInStatus.Blocker.KEY_MISSING)),

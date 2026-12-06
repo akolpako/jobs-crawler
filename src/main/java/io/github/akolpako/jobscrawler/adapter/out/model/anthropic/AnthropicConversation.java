@@ -13,8 +13,9 @@ import tools.jackson.databind.node.ArrayNode;
 
 /**
  * The messages of one request and what follows each answer: a paused turn is sent back as it is (at most 3 times),
- * an answer cut at the limit of tokens is asked once more with twice the limit (a tool call cut there is no call), and a model that was asked, not
- * made, to call the tool and ended its turn without the call is asked once to call it. Lives for one request.
+ * an answer cut at the limit of tokens is asked once more with twice the limit (a tool call cut there is no call),
+ * and a model that was asked, not made, to call the tool and ended its turn without the call is asked once to call
+ * it. Lives for one request.
  */
 final class AnthropicConversation {
 

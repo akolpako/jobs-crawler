@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -32,7 +33,8 @@ import org.jspecify.annotations.Nullable;
  * agent's would be. An answer the server does not take goes back to the model with the refusal, at most
  * {@value #CORRECTIONS} times; then the verdicts are submitted one by one and the run gives up on the vacancies still
  * refused. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
- * it over from then on. Every batch the run drops is put back the same way.
+ * it over from then on. Every batch the run drops is put back the same way, and so is a batch still unsettled after
+ * {@link StageBatches#BATCH_TIME}.
  */
 final class BuiltInFilter {
 
@@ -82,13 +84,15 @@ final class BuiltInFilter {
     /** Asks the model and submits its answer, correcting it while the server refuses it. */
     private Optional<StopReason> filter(Batch batch) {
         List<ModelCorrection> corrections = new ArrayList<>();
+        Instant deadline = batches.deadline();
+        ModelTarget asked = target.withCancel(batches.cancel(deadline));
         while (true) {
             Optional<StopReason> stop = meter.beforeCall();
-            if (stop.isPresent()) {
+            if (stop.isPresent() || batches.overdue(deadline)) {
                 batches.release(batch);
                 return stop;
             }
-            FilterReply reply = ask(batch, corrections);
+            FilterReply reply = ask(asked, batch, corrections);
             if (reply == null) {
                 return Optional.empty();
             }
@@ -107,17 +111,14 @@ final class BuiltInFilter {
     /**
      * One call to the model, its usage recorded.
      *
-     * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy
+     * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
+     *     when the call was given up while waiting to retry: the batch is put back
      */
-    private @Nullable FilterReply ask(Batch batch, List<ModelCorrection> corrections) {
+    private @Nullable FilterReply ask(ModelTarget asked, Batch batch, List<ModelCorrection> corrections) {
         try {
             FilterReply reply = steps.model()
                     .filter(new FilterCall(
-                            target,
-                            steps.guides().guide(EvaluationStage.FILTER),
-                            steps.language(),
-                            batch,
-                            corrections));
+                            asked, steps.guides().guide(EvaluationStage.FILTER), steps.language(), batch, corrections));
             meter.used(target, reply.usage());
             return reply;
         } catch (ProviderException e) {
@@ -129,6 +130,9 @@ final class BuiltInFilter {
                 return null;
             }
             batches.release(batch);
+            if (e.failure() == ProviderFailure.CANCELLED) {
+                return null;
+            }
             throw e;
         }
     }

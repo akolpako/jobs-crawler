@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
@@ -8,6 +9,7 @@ import org.jspecify.annotations.Nullable;
  * One request to a model.
  *
  * @param webSearches how many web searches the model may make; {@code null} for none
+ * @param cancel      whether the caller gave the request up, asked while the client waits to send it again
  */
 public record ProviderRequest(
         String model,
@@ -15,9 +17,11 @@ public record ProviderRequest(
         List<ProviderTurn> turns,
         ReplyTool tool,
         @Nullable Integer webSearches,
-        int maxTokens) {
+        int maxTokens,
+        CallCancel cancel) {
 
     public ProviderRequest {
+        Objects.requireNonNull(cancel, "cancel");
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(tool, "tool");
         system = List.copyOf(system);
@@ -28,5 +32,9 @@ public record ProviderRequest(
         if (maxTokens < 1) {
             throw new IllegalArgumentException("maxTokens is not positive: " + maxTokens);
         }
+    }
+
+    public ProviderRequest withCancel(CallCancel cancel) {
+        return new ProviderRequest(model, system, turns, tool, webSearches, maxTokens, cancel);
     }
 }

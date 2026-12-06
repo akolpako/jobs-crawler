@@ -4,11 +4,14 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -20,6 +23,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * submitted, and gives up on a vacancy by putting it back in the queue at once and passing it over from then on.
  */
 final class StageBatches {
+
+    /**
+     * The most time a batch may take with its corrections and the pauses before retries; then it goes back to the
+     * queue, well before its lease of 30 minutes runs out.
+     */
+    static final Duration BATCH_TIME = Duration.ofMinutes(25);
 
     private final EvaluationStage stage;
     private final RunMeter meter;
@@ -64,6 +73,20 @@ final class StageBatches {
         } catch (CriteriaNotConfiguredException e) {
             return Optional.empty();
         }
+    }
+
+    /** When a batch taken now must be given back. */
+    Instant deadline() {
+        return meter.journal().now().plus(BATCH_TIME);
+    }
+
+    boolean overdue(Instant deadline) {
+        return !meter.journal().now().isBefore(deadline);
+    }
+
+    /** Gives a call of a batch up once the batch is overdue or the user asked the run to stop. */
+    CallCancel cancel(Instant deadline) {
+        return () -> overdue(deadline) || meter.stopRequested();
     }
 
     /** Puts back every vacancy of the batch still without a verdict. */

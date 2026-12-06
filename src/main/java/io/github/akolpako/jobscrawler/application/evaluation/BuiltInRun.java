@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
@@ -72,7 +73,8 @@ final class BuiltInRun implements Runnable {
         try {
             evaluate();
         } catch (ProviderException e) {
-            journal.end(runId, reasonOf(e.failure()), e.getMessage());
+            StopReason reason = reasonOf(e.failure());
+            journal.end(runId, reason, reason == StopReason.STOPPED ? null : e.getMessage());
         } catch (RuntimeException e) {
             log.error("Built-in evaluation run {} failed", runId, e);
             journal.end(runId, StopReason.FAULT, "Fault of the server: " + e);
@@ -107,10 +109,12 @@ final class BuiltInRun implements Runnable {
         journal.change(runId, found -> found.chooseModels(chosen));
         ModelTable table = models.tables().table(provider).orElse(null);
         RunMeter meter = new RunMeter(runId, journal, limits, table);
-        StopReason filtered = new BuiltInFilter(meter, steps, target(table, chosen.small()), excluded(RunStage.FILTER))
+        CallCancel stop = meter::stopRequested;
+        StopReason filtered = new BuiltInFilter(
+                        meter, steps, target(table, chosen.small(), stop), excluded(RunStage.FILTER))
                 .run()
                 .orElse(null);
-        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen, offeredModels)), null);
+        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen, offeredModels, stop)), null);
     }
 
     /**
@@ -125,9 +129,13 @@ final class BuiltInRun implements Runnable {
     }
 
     private Optional<StopReason> rate(
-            RunMeter meter, @Nullable ModelTable table, ChosenModels chosen, List<OfferedModel> offered) {
+            RunMeter meter,
+            @Nullable ModelTable table,
+            ChosenModels chosen,
+            List<OfferedModel> offered,
+            CallCancel stop) {
         String model = chosen.large();
-        ModelTarget large = target(table, model);
+        ModelTarget large = target(table, model, stop);
         boolean searches = steps.model().searchesWeb(provider)
                 && offered.stream()
                         .filter(found -> found.id().equals(model))
@@ -135,7 +143,7 @@ final class BuiltInRun implements Runnable {
         ModelSettings wanted = models.settings().find().orElse(ModelSettings.DEFAULT);
         RatingFollowUps followUps = new RatingFollowUps(
                 new BuiltInBriefs(meter, steps, searches ? large : null, wanted.briefs()),
-                new BuiltInTranslations(meter, steps, target(table, chosen.small()), wanted.translate()));
+                new BuiltInTranslations(meter, steps, target(table, chosen.small(), stop), wanted.translate()));
         return new BuiltInRating(meter, steps, large, excluded(RunStage.RATING), followUps).run();
     }
 
@@ -147,11 +155,14 @@ final class BuiltInRun implements Runnable {
                 .orElseGet(HashSet::new);
     }
 
-    /** A model the table does not know is one the user chose by hand; it is made to call the tool of its answer. */
-    private ModelTarget target(@Nullable ModelTable table, String model) {
+    /**
+     * A model the table does not know is one the user chose by hand; it is made to call the tool of its answer. A
+     * call waiting to retry is given up once the user asks the run to stop.
+     */
+    private ModelTarget target(@Nullable ModelTable table, String model, CallCancel stop) {
         boolean forced = table == null
                 || table.find(model).map(KnownModel::forcedToolChoice).orElse(true);
-        return new ModelTarget(provider, key, model, forced);
+        return new ModelTarget(provider, key, model, forced, stop);
     }
 
     private @Nullable ChosenModels byTier(ModelChoice.Auto auto, Set<String> offered, ModelTables tables) {
@@ -193,6 +204,7 @@ final class BuiltInRun implements Runnable {
             case TOO_LARGE -> StopReason.FAULT;
             case RATE_LIMITED -> StopReason.RATE_LIMITED;
             case UNAVAILABLE -> StopReason.UNAVAILABLE;
+            case CANCELLED -> StopReason.STOPPED;
         };
     }
 }

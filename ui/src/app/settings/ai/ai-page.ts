@@ -46,6 +46,14 @@ export class AiPage implements HasUnsavedChanges {
   protected readonly tiers = TIERS;
 
   protected readonly settings = this.api.modelSettings();
+  /** The spend of the last 30 days for the foot; the foot leaves it out while it is unread or failed. */
+  protected readonly usage = this.api.modelUsage();
+  protected readonly usageLine = computed(() => {
+    if (!this.usage.hasValue()) return null;
+    const usage = this.usage.value();
+    const cost = usage.unpricedRuns > 0 ? '—' : this.money(usage.costUsd);
+    return this.w().usage(cost, usage.runs);
+  });
   protected readonly key = this.api.modelKey();
   /** Counts the changes of the key, each of which reads the choices anew. */
   private readonly keyRevision = signal(0);
@@ -126,13 +134,14 @@ export class AiPage implements HasUnsavedChanges {
     if (!choices) return null;
     return estimate(choices, draft.small.trim(), draft.large.trim(), draft);
   });
+  /** Whether a run of the chosen pair would reach the money limit before the vacancy limit of a step. */
   protected readonly overLimit = computed(() => {
     const draft = this.draft();
-    const chosen =
+    const per100 =
       draft.mode === 'manual'
         ? this.manualEstimate()
         : (this.rows().find((row) => row.tier === draft.tier)?.estimate ?? null);
-    return chosen !== null && draft.cost > 0 && chosen > draft.cost;
+    return per100 !== null && draft.cost > 0 && (per100 * draft.vacancies) / 100 > draft.cost;
   });
   protected readonly keyModelCount = computed(() => this.listed().length);
 
@@ -170,6 +179,7 @@ export class AiPage implements HasUnsavedChanges {
     this.settings.reload();
     this.key.reload();
     this.choices.reload();
+    this.usage.reload();
   }
 
   protected save(event: Event): void {

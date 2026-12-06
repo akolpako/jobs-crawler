@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -52,11 +53,16 @@ public abstract class ProviderClientContract {
     /** The provider cuts the answer at the limit of tokens once, then answers with a call of {@code tool}. */
     protected abstract void givenCutThenToolCall(String tool);
 
-    /** The provider refuses the next request as it does for {@code failure}, every time it is asked. */
+    /**
+     * The provider cuts the answer at the limit of tokens in the middle of the call of {@code tool} once, then
+     * answers with the whole call.
+     */
     protected abstract void givenCallCutThenToolCall(String tool);
 
+    /** The provider cuts the answer in the middle of the call of {@code tool} twice. */
     protected abstract void givenCallCutTwice(String tool);
 
+    /** The provider refuses the next {@code times} requests as it does for {@code failure}. */
     protected abstract void givenFailure(ProviderFailure failure, int times);
 
     /** The provider answers once without any answer at all, then with a call of {@code tool}. */
@@ -69,7 +75,8 @@ public abstract class ProviderClientContract {
                 List.of(new ProviderTurn(ProviderTurn.Role.USER, "{\"vacancies\": []}")),
                 new ReplyTool(tool, "Submit the verdicts", JSON.readTree("{\"type\": \"object\"}"), forced),
                 null,
-                4000);
+                4000,
+                CallCancel.NEVER);
     }
 
     @Test
@@ -179,6 +186,17 @@ public abstract class ProviderClientContract {
                 .isInstanceOfSatisfying(
                         ProviderException.class, e -> assertThat(e.failure()).isEqualTo(failure));
         assertThat(waits()).hasSize(3);
+    }
+
+    @Test
+    void send_givenUpBeforePause_failsCancelledWithoutWaiting() {
+        givenFailure(ProviderFailure.RATE_LIMITED, 1);
+        ProviderRequest givenUp = request("submit_filter", true).withCancel(() -> true);
+
+        assertThatThrownBy(() -> client().send(KEY, givenUp))
+                .isInstanceOfSatisfying(
+                        ProviderException.class, e -> assertThat(e.failure()).isEqualTo(ProviderFailure.CANCELLED));
+        assertThat(waits()).isEmpty();
     }
 
     @Test

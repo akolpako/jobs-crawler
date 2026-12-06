@@ -222,8 +222,12 @@ export const de: Catalog = {
         'Keines der Modelle, die der Server kennt, ist für diesen Schlüssel verfügbar. Wählen Sie die Modelle unter Manuell oder aktualisieren Sie den Server.',
       unknownModels: (names: string) =>
         `Anthropic bietet Modelle an, die der Server noch nicht kennt: ${names}. Die automatische Wahl nimmt sie nach einem Update des Servers; unter Manuell lassen sie sich jetzt wählen, aber nur ohne Geldlimit.`,
-      overLimit: (limit: string) =>
-        `Mit dieser Wahl hält ein Lauf an seinem Limit von ${limit} an, bevor alle 100 Stellen bewertet sind.`,
+      overLimit: (limit: string, vacancies: number) =>
+        `Mit dieser Wahl hält ein Lauf an seinem Limit von ${limit} an, bevor ${vacancies === 1 ? 'die Stelle bewertet ist' : `alle ${num(vacancies)} Stellen bewertet sind`}.`,
+      usage: (cost: string, runs: number) =>
+        runs === 0
+          ? 'Letzte 30 Tage: keine Läufe.'
+          : `Letzte 30 Tage: ${cost}, ${num(runs)} ${runs === 1 ? 'Lauf' : 'Läufe'}.`,
       briefs: 'Firmenprofile (Websuche)',
       briefsWhy:
         'Der teuerste Teil: bis zu 3 Suchen pro Firma. Aus: das Rating arbeitet ohne Profil.',

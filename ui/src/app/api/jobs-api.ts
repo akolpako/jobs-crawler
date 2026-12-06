@@ -13,7 +13,7 @@ import { ImportPreview, ImportResult } from './archive';
 import { Company, CompanyEdit } from './company';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
-import { ModelChoices, ModelKey, ModelSettings } from './model';
+import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
 import { Pipeline } from './pipeline';
 import {
   Place,
@@ -145,6 +145,11 @@ export class JobsApi {
   /** The AI settings of this machine; the defaults until they are saved. */
   modelSettings() {
     return httpResource<ModelSettings>(() => '/api/model/settings');
+  }
+
+  /** The runs of the built-in evaluation of the last 30 days and what they cost. */
+  modelUsage() {
+    return httpResource<ModelUsage>(() => '/api/model/usage');
   }
 
   /** The AI settings as stored now, for the question before a built-in run. */

@@ -261,6 +261,7 @@ class PipelineServiceTest {
                                     null,
                                     0,
                                     null,
+                                    null,
                                     0,
                                     BuiltInStatus.Blocker.KEY_MISSING)));
             assertThat(pipeline.review())
@@ -681,7 +682,14 @@ class PipelineServiceTest {
             assertThat(pipeline.evaluate().running()).isTrue();
             assertThat(pipeline.evaluate().builtIn())
                     .isEqualTo(new BuiltInStatus(
-                            BuiltInStatus.State.RUNNING, runId, NOW, 0, new BigDecimal("0.00"), 0, null));
+                            BuiltInStatus.State.RUNNING,
+                            runId,
+                            NOW,
+                            0,
+                            new BigDecimal("0.00"),
+                            new BigDecimal("2.00"),
+                            0,
+                            null));
             assertThat(pipeline.attention()).isEmpty();
         }
 

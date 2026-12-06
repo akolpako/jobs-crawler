@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -29,9 +30,10 @@ import org.jspecify.annotations.Nullable;
 /**
  * The step of the rating of one run: a call of the large model per batch, then the briefs its companies need, then,
  * when a brief found a recent red flag, the batch rated once more with it, the answer submitted as the agent's
- * would be, and then the translations of the vacancies it rated. An answer the server does not take goes back to the model with the refusal, at most
- * {@value BuiltInFilter#CORRECTIONS} times; then the ratings are submitted one by one and the run gives up on the
- * vacancies still refused.
+ * would be, and then the translations of the vacancies it rated. An answer the server does not take goes back to the
+ * model with the refusal, at most {@value BuiltInFilter#CORRECTIONS} times; then the ratings are submitted one by one
+ * and the run gives up on the vacancies still refused. A batch still unsettled after {@link StageBatches#BATCH_TIME}
+ * goes back to the queue.
  */
 final class BuiltInRating {
 
@@ -101,13 +103,15 @@ final class BuiltInRating {
         List<ModelCorrection> corrections = new ArrayList<>();
         Batch asked = batch;
         boolean briefed = false;
+        Instant deadline = batches.deadline();
+        ModelTarget model = target.withCancel(batches.cancel(deadline));
         while (true) {
             Optional<StopReason> stop = meter.beforeCall();
-            if (stop.isPresent()) {
+            if (stop.isPresent() || batches.overdue(deadline)) {
                 batches.release(batch);
                 return stop;
             }
-            RatingReply reply = ask(asked, corrections);
+            RatingReply reply = ask(model, asked, corrections);
             if (reply == null) {
                 return Optional.empty();
             }
@@ -158,13 +162,14 @@ final class BuiltInRating {
     /**
      * One call to the model, its usage recorded.
      *
-     * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy
+     * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
+     *     when the call was given up while waiting to retry: the batch is put back
      */
-    private @Nullable RatingReply ask(Batch batch, List<ModelCorrection> corrections) {
+    private @Nullable RatingReply ask(ModelTarget model, Batch batch, List<ModelCorrection> corrections) {
         try {
             RatingReply reply = steps.model()
                     .rate(new RatingCall(
-                            target,
+                            model,
                             steps.guides().guide(EvaluationStage.RATING),
                             steps.language(),
                             batch,
@@ -174,6 +179,10 @@ final class BuiltInRating {
             meter.used(target, reply.usage());
             return reply;
         } catch (ProviderException e) {
+            if (e.failure() == ProviderFailure.CANCELLED) {
+                batches.release(batch);
+                return null;
+            }
             if (e.failure() != ProviderFailure.TOO_LARGE || batch.vacancies().size() != 1) {
                 throw e;
             }

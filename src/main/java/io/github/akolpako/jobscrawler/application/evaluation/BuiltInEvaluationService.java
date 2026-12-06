@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLo
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
@@ -16,8 +17,11 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import org.jspecify.annotations.Nullable;
@@ -110,20 +114,36 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                     run.startedAt(),
                     run.counters().taken(),
                     evaluation.costUsd(),
+                    costLimit(evaluation.limits()),
                     skipped(),
                     null);
         }
-        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, skipped(), blocker());
+        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, null, skipped(), blocker());
     }
 
-    /** The vacancies runs of the last days gave up on with the active criteria, which wait for the agent. */
+    private static @Nullable BigDecimal costLimit(ModelLimits limits) {
+        return limits.costUsd().signum() > 0 ? limits.costUsd() : null;
+    }
+
+    /**
+     * The vacancies runs of the last days gave up on with the active criteria that still wait in the queue of their
+     * stage: one the agent has judged meanwhile waits no more.
+     */
     private int skipped() {
         return steps.criteria()
                 .findActive()
-                .map(active -> journal.refusedSince(
-                                journal.now().minus(BuiltInRun.REFUSED_FOR), RunStage.FILTER, active.version())
-                        .size())
+                .map(active -> waitingRefused(RunStage.FILTER, VacancyStatus.FETCHED, active.version())
+                        + waitingRefused(RunStage.RATING, VacancyStatus.PASSED, active.version()))
                 .orElse(0);
+    }
+
+    private int waitingRefused(RunStage stage, VacancyStatus queue, int criteriaVersion) {
+        Set<String> refused = journal.refusedSince(journal.now().minus(BuiltInRun.REFUSED_FOR), stage, criteriaVersion);
+        return (int) refused.stream()
+                .map(id -> steps.stores().vacancies().findById(id))
+                .flatMap(Optional::stream)
+                .filter(vacancy -> vacancy.status() == queue)
+                .count();
     }
 
     private @Nullable Blocker blocker() {

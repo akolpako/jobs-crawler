@@ -58,6 +58,7 @@ export const PIPELINE: Pipeline = {
       startedAt: null,
       taken: 0,
       costUsd: null,
+      costLimitUsd: null,
       skipped: 0,
       canStart: false,
       blockedBy: 'key_missing',

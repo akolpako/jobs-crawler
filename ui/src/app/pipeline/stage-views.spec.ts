@@ -97,12 +97,12 @@ describe('stageViews', () => {
       runId: 'run-7',
       taken: 24,
       costUsd: 0.31,
+      costLimitUsd: 2,
     } as const;
     const evaluate = (
       builtIn: Parameters<typeof withBuiltIn>[0],
       extra: Parameters<typeof withBuiltIn>[1] = [],
-      costLimit: number | null = 2,
-    ) => stageViews(withBuiltIn(builtIn, extra), () => '', undefined, costLimit)[1];
+    ) => stageViews(withBuiltIn(builtIn, extra), () => '', undefined)[1];
 
     it.each([
       ['ready', READY, 'evaluate', 'Evaluate with Claude now'],
@@ -138,8 +138,10 @@ describe('stageViews', () => {
       expect(stage.problem).toBeNull();
     });
 
-    it('leaves the limit out while it is unknown and the cost while the server cannot price it', () => {
-      expect(evaluate({ ...RUNNING, costUsd: null }, [], null).state).toBe('evaluated 24 · —');
+    it('leaves the limit out when the run has none and the cost while the server cannot price it', () => {
+      expect(evaluate({ ...RUNNING, costUsd: null, costLimitUsd: null }).state).toBe(
+        'evaluated 24 · —',
+      );
     });
 
     it('says how many vacancies wait for the agent after the built-in run refused them', () => {
@@ -168,7 +170,7 @@ describe('stageViews', () => {
     });
 
     it('speaks the language of the interface', () => {
-      const stage = stageViews(withBuiltIn(RUNNING), () => '', ru.pipeline, 2)[1];
+      const stage = stageViews(withBuiltIn(RUNNING), () => '', ru.pipeline)[1];
 
       expect(stage.run?.tip).toBe('Остановить оценку: оценено 24 · $0.31 из $2.00');
     });

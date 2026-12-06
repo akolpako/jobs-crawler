@@ -24,8 +24,6 @@ export class PipelineStore {
   private readonly confirmation = inject(Confirmation);
   private readonly i18n = inject(I18n);
   private readonly resource = this.api.pipeline();
-  /** The money limit of a built-in run, read with the question before a start; `null` until then. */
-  private readonly costLimit = signal<number | null>(null);
 
   /** The pipeline as read; `null` until the first answer. */
   readonly value = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
@@ -34,7 +32,7 @@ export class PipelineStore {
     const words = this.i18n.t().pipeline;
     const formats = this.i18n.formats();
     return this.resource.hasValue()
-      ? stageViews(this.resource.value(), (at) => formats.dateTime(at), words, this.costLimit())
+      ? stageViews(this.resource.value(), (at) => formats.dateTime(at), words)
       : emptyStages(words);
   });
   readonly working = computed(() => this.stages().some((stage) => stage.running));
@@ -105,7 +103,6 @@ export class PipelineStore {
     this.startFailure.set(null);
     try {
       const settings = await this.api.readModelSettings().catch(() => null);
-      if (settings) this.costLimit.set(settings.limits.costUsd);
       const evaluate = this.value()?.evaluate;
       const question = builtInQuestion(this.i18n.t().pipeline.builtIn.question, settings, {
         filter: evaluate?.waitingForFilter ?? 0,

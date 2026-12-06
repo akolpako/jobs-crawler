@@ -197,7 +197,7 @@
           <p class="note quiet">{{ w().unknownModels(names) }}</p>
         }
         @if (overLimit()) {
-          <p class="note quiet">{{ w().overLimit(money(draft().cost)) }}</p>
+          <p class="note quiet">{{ w().overLimit(money(draft().cost), draft().vacancies) }}</p>
         }
         <div class="switches">
           <label class="check">
@@ -229,6 +229,9 @@
       </div>
       <div class="foot">
         <span class="what">
+          @if (usageLine(); as line) {
+            {{ line }}
+          }
           @if (lastChoices()!.pricesAsOf; as day) {
             {{ w().prices(i18nDate(day)) }}
           }

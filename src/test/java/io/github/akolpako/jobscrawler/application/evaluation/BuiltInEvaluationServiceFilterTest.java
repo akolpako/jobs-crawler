@@ -118,6 +118,8 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             FilterCall call = model.calls().getFirst();
             assertThat(call.guide()).isEqualTo(new EvaluationGuides().guide(EvaluationStage.FILTER));
             assertThat(call.target())
+                    .usingRecursiveComparison()
+                    .ignoringFields("cancel")
                     .isEqualTo(new ModelTarget(
                             ProviderKind.ANTHROPIC,
                             ModelKeyFixture.create().build().key(),
@@ -280,6 +282,18 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         }
 
         @Test
+        void status_refusedVacancyFilteredByAgent_isSkippedNoMore() {
+            hopelessRun();
+            Vacancy refused = vacancies.get(
+                    model.calls().getFirst().batch().vacancies().getFirst().id());
+            Batch batch = agent().nextBatch(EvaluationStage.FILTER, 10, null).orElseThrow();
+
+            agent().submitFilter(batch.id(), List.of(pass(refused)), List.of());
+
+            assertThat(service.status().skipped()).isZero();
+        }
+
+        @Test
         void run_nextRunAfterWeek_takesRefusedAgain() {
             hopelessRun();
             clock.advance(Duration.ofDays(8));
@@ -386,6 +400,62 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
     @Nested
     class Ends {
+
+        private void stopLatest() {
+            service.stop(runs.findLatest(RunStage.EVALUATE).orElseThrow().id());
+        }
+
+        private void pastBatchTime() {
+            clock.advance(StageBatches.BATCH_TIME.plusMinutes(1));
+        }
+
+        @Test
+        void run_stoppedWhileWaitingToRetry_givesCallUpReleasesBatchAndEndsStopped() {
+            model.thenWaitsToRetry(this::stopLatest);
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasMarks(RunMark.STOPPED)
+                    .hasStopReason(StopReason.STOPPED)
+                    .hasCounters(RunCounters.evaluation(1, 0));
+            assertThat(vacancies.get(first).lease()).isNull();
+        }
+
+        @Test
+        void run_waitingToRetryNotStopped_goesOn() {
+            model.thenWaitsToRetry(() -> {});
+
+            RunAssert.assertThat(startedAndRun()).hasStopReason(StopReason.DONE);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void run_batchPastItsTimeWhileWaitingToRetry_releasesItAndTakesItAgain() {
+            model.thenWaitsToRetry(this::pastBatchTime);
+
+            Run run = startedAndRun();
+
+            assertThat(model.batches()).containsExactly(List.of(first.id()), List.of(first.id()));
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.DONE).hasRefused();
+        }
+
+        @Test
+        void run_batchPastItsTimeBeforeCorrection_releasesItWithoutLeaseExpired() {
+            model.then(call -> {
+                pastBatchTime();
+                return malformed("no tool call");
+            });
+
+            Run run = startedAndRun();
+
+            assertThat(model.batches()).containsExactly(List.of(first.id()), List.of(first.id()));
+            assertThat(model.calls().get(1).corrections()).isEmpty();
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.DONE).hasRefused();
+            assertThat(runs.findLatest(RunStage.FILTER).orElseThrow().errors())
+                    .doesNotContain(StageJournal.LEASE_EXPIRED);
+        }
 
         @Test
         void run_stoppedDuringCall_submitsAnswerThenEndsStopped() {

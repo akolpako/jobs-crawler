@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -44,6 +45,9 @@ public class AnthropicClient implements ProviderClient {
     static final int MAX_BATCH_TEXT = 30_000;
     static final String WEB_SEARCH = "web_search_20250305";
 
+    /** How often a pause before another attempt asks whether the run gave the call up. */
+    static final Duration POLL = Duration.ofSeconds(1);
+
     private static final int PAGE = 1000;
 
     private final AnthropicHttp http;
@@ -63,12 +67,16 @@ public class AnthropicClient implements ProviderClient {
                         .baseUrl(properties.address().toString()),
                 json,
                 Thread::sleep,
+                POLL,
                 clock);
     }
 
-    /** @param builder bound to the API, with nothing else to add */
-    AnthropicClient(RestClient.Builder builder, JsonMapper json, Sleeper sleeper, Clock clock) {
-        this.http = new AnthropicHttp(builder.build(), json, sleeper, clock);
+    /**
+     * @param builder bound to the API, with nothing else to add
+     * @param poll    how often a pause asks whether the call was given up
+     */
+    AnthropicClient(RestClient.Builder builder, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
+        this.http = new AnthropicHttp(builder.build(), json, sleeper, poll, clock);
         this.json = json;
     }
 
@@ -132,8 +140,11 @@ public class AnthropicClient implements ProviderClient {
     public ProviderReply send(ApiKey key, ProviderRequest request) {
         AnthropicConversation conversation = new AnthropicConversation(request, json);
         while (true) {
-            JsonNode reply =
-                    http.post(key, "/v1/messages", body(request, conversation.messages(), conversation.maxTokens()));
+            JsonNode reply = http.post(
+                    key,
+                    "/v1/messages",
+                    body(request, conversation.messages(), conversation.maxTokens()),
+                    request.cancel());
             Optional<ProviderReply> last = conversation.answered(reply);
             if (last.isPresent()) {
                 return last.get();

@@ -12,3 +12,6 @@ export type ModelChoices = Schemas['ModelChoicesBody'];
 export type ChoosableModel = Schemas['ChoosableModelBody'];
 export type TierChoice = Schemas['TierChoiceBody'];
 export type StepCosts = Schemas['StepCostsBody'];
+
+/** What the built-in runs of the last days cost; `unpricedRuns` used a model without a known price. */
+export type ModelUsage = Schemas['ModelUsageBody'];

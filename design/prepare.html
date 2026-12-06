@@ -107,8 +107,7 @@
   .recs .problem { color: var(--muted); font-size: var(--t-body); }
   .recs .advice { margin-top: 4px; }
   .rec-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; color: var(--faint); font-size: var(--t-meta); }
-  .rec-foot .btn { margin-left: auto; }
-  @media (max-width: 599px) { .rec-foot .btn { margin-left: 0; } }
+  .rec-foot .btn:focus:not(:focus-visible) { outline: none; }
   .btn[disabled] { opacity: .55; cursor: default; }
   .err { margin-top: 10px; color: var(--red); font-size: var(--t-body); }
 

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.domain.fixture;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvExtract;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
+import io.github.akolpako.jobscrawler.domain.cv.CvReview;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
@@ -18,6 +19,7 @@ public final class CvFixture {
     private int size = 2048;
     private String sha256 = "a".repeat(64);
     private CvExtract extract = CvExtractFixture.create().build();
+    private @Nullable CvReview review;
     private @Nullable Long version;
 
     private CvFixture() {}
@@ -59,6 +61,11 @@ public final class CvFixture {
         return this;
     }
 
+    public CvFixture withReview(CvReview review) {
+        this.review = review;
+        return this;
+    }
+
     /** As a repository returns it. */
     public CvFixture withVersion(long version) {
         this.version = version;
@@ -66,6 +73,6 @@ public final class CvFixture {
     }
 
     public Cv build() {
-        return new Cv(cvId, fileName, format, size, sha256, UPLOADED_AT, extract, version);
+        return new Cv(cvId, fileName, format, size, sha256, UPLOADED_AT, extract, review, version);
     }
 }

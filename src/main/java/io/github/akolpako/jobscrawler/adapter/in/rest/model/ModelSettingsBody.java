@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
  * @param tier       only with {@code auto}
  * @param smallModel only with {@code manual}: the model of the filter, the places and the translation
  * @param largeModel only with {@code manual}: the model of the rating and the briefs
+ * @param cvAdvice   whether the text of the CV may go to the provider for recommendations
  * @param version    {@code null} while nothing is stored; a save sends it back
  */
 record ModelSettingsBody(
@@ -25,6 +26,7 @@ record ModelSettingsBody(
         @Nullable String largeModel,
         boolean briefs,
         boolean translate,
+        boolean cvAdvice,
         ModelLimitsBody limits,
         @Nullable Long version) {
 
@@ -38,6 +40,7 @@ record ModelSettingsBody(
                 choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
                 settings.briefs(),
                 settings.translate(),
+                settings.cvAdvice(),
                 ModelLimitsBody.from(settings.limits()),
                 settings.version());
     }

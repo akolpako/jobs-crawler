@@ -171,11 +171,11 @@ class ModelEvaluation implements EvaluationModel {
         }
     }
 
-    private static String notCalled(ProviderReply reply, String tool) {
+    static String notCalled(ProviderReply reply, String tool) {
         return "You ended your turn (" + reply.stopReason() + ") without calling the tool " + tool;
     }
 
-    private static String notInSchema(String tool, JacksonException e) {
+    static String notInSchema(String tool, JacksonException e) {
         return "The answer does not follow the schema of " + tool + ": " + e.getOriginalMessage();
     }
 
@@ -222,7 +222,7 @@ class ModelEvaluation implements EvaluationModel {
      * The batch, then each earlier answer and why it was not taken. An answer goes back as the text of the model's
      * turn, so that every provider takes it the same way.
      */
-    private static List<ProviderTurn> turns(String batch, List<ModelCorrection> corrections) {
+    static List<ProviderTurn> turns(String batch, List<ModelCorrection> corrections) {
         List<ProviderTurn> turns = new ArrayList<>();
         turns.add(new ProviderTurn(ProviderTurn.Role.USER, batch));
         for (ModelCorrection correction : corrections) {
@@ -236,7 +236,7 @@ class ModelEvaluation implements EvaluationModel {
         return turns;
     }
 
-    private static JsonNode schema(JsonMapper json, String tool) {
+    static JsonNode schema(JsonMapper json, String tool) {
         ClassPathResource resource = new ClassPathResource("model/reply/" + tool + ".json");
         try (InputStream in = resource.getInputStream()) {
             return json.readTree(in);

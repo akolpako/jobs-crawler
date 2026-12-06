@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.config.SchemaMigrationService;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.config.SourceLimitsReset;
 import io.github.akolpako.jobscrawler.application.config.TitleAuditService;
+import io.github.akolpako.jobscrawler.application.cv.CvAdviceJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.port.in.company.LinkCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
@@ -83,8 +84,9 @@ class ConfigUseCaseConfiguration {
             CollectLock collectLock,
             CollectJournal journal,
             EvaluateLock evaluateLock,
-            BuiltInJournal evaluateJournal) {
-        return new ImportLocks(collectLock, journal, evaluateLock, evaluateJournal);
+            BuiltInJournal evaluateJournal,
+            CvAdviceJournal cvAdviceJournal) {
+        return new ImportLocks(collectLock, journal, evaluateLock, evaluateJournal, cvAdviceJournal);
     }
 
     @Bean

@@ -14,7 +14,7 @@ final class CvContacts {
      * A phone starts with {@code +}, {@code 0} or a bracket and has digits, spaces, dots and brackets only: a dash or a
      * slash would take in the periods of a CV ({@code 01/2019 - 03/2021}).
      */
-    private static final Pattern PHONE_CANDIDATE = Pattern.compile("(?<![\\w+.])[+0(][\\d .()]{6,}\\d");
+    static final Pattern PHONE_CANDIDATE = Pattern.compile("(?<![\\w+.])[+0(][\\d .()]{6,}\\d");
 
     private static final Pattern MONTH_YEAR = Pattern.compile("\\b(0[1-9]|1[0-2])\\.(19|20)\\d{2}\\b");
     private static final int MIN_DIGITS = 8;
@@ -49,7 +49,7 @@ final class CvContacts {
         return LINKEDIN.matcher(text.toLowerCase(Locale.ROOT)).find();
     }
 
-    private static boolean isPhone(String candidate) {
+    static boolean isPhone(String candidate) {
         if (MONTH_YEAR.matcher(candidate).find()) {
             return false;
         }

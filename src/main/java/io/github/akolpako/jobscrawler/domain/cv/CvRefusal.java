@@ -3,7 +3,7 @@ package io.github.akolpako.jobscrawler.domain.cv;
 import io.github.akolpako.jobscrawler.domain.shared.MessageKey;
 import java.util.Locale;
 
-/** Refusals of the uploaded CV. */
+/** Refusals of the uploaded CV and of the recommendations on it. */
 public enum CvRefusal implements MessageKey {
     TOO_LARGE,
     FORMAT_UNSUPPORTED,
@@ -11,7 +11,11 @@ public enum CvRefusal implements MessageKey {
     UNREADABLE,
     TOO_MANY_PAGES,
     CHANGED,
-    MISSING;
+    MISSING,
+    ADVICE_OFF,
+    NO_TEXT,
+    ADVICE_RUNNING,
+    FIT_STATUS;
 
     @Override
     public String key() {

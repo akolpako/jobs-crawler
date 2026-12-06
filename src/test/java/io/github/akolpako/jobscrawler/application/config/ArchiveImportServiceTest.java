@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
+import io.github.akolpako.jobscrawler.application.cv.CvAdviceJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
@@ -81,7 +82,8 @@ class ArchiveImportServiceTest {
                             new CollectJournal(
                                     new FakeRunRepository(), new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
                             new FakeEvaluateLock(),
-                            new BuiltInJournal(new FakeRunRepository(), Clock.fixed(NOW, ZoneOffset.UTC)))),
+                            new BuiltInJournal(new FakeRunRepository(), Clock.fixed(NOW, ZoneOffset.UTC)),
+                            new CvAdviceJournal(new FakeRunRepository(), Clock.fixed(NOW, ZoneOffset.UTC)))),
             criteria);
 
     @Test

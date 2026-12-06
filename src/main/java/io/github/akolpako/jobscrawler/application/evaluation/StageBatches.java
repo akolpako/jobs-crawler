@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
@@ -38,6 +39,11 @@ final class StageBatches {
     private final AtomicInteger taken = new AtomicInteger();
 
     /** @param excluded the vacancies runs gave up on with the active criteria; it grows by those given up on here */
+    private int perStage() {
+        return Objects.requireNonNull(meter.limits(), "a run of the evaluation has limits")
+                .vacanciesPerStage();
+    }
+
     StageBatches(
             EvaluationStage stage, RunMeter meter, EvaluateUseCase evaluation, String model, Set<String> excluded) {
         this.stage = stage;
@@ -57,14 +63,12 @@ final class StageBatches {
         if (stop.isPresent()) {
             return stop;
         }
-        return taken.get() >= meter.limits().vacanciesPerStage()
-                ? Optional.of(StopReason.LIMIT_VACANCIES)
-                : Optional.empty();
+        return taken.get() >= perStage() ? Optional.of(StopReason.LIMIT_VACANCIES) : Optional.empty();
     }
 
     /** The next batch of at most {@code most} vacancies, within the limit of the stage; empty when nothing waits. */
     Optional<Batch> next(int most) {
-        int left = meter.limits().vacanciesPerStage() - taken.get();
+        int left = perStage() - taken.get();
         try {
             Optional<Batch> batch = evaluation.nextBatch(stage, Math.min(most, left), model, excluded, meter.runId());
             batch.filter(found -> !found.vacancies().isEmpty())
@@ -77,11 +81,11 @@ final class StageBatches {
 
     /** When a batch taken now must be given back. */
     Instant deadline() {
-        return meter.journal().now().plus(BATCH_TIME);
+        return meter.runs().now().plus(BATCH_TIME);
     }
 
     boolean overdue(Instant deadline) {
-        return !meter.journal().now().isBefore(deadline);
+        return !meter.runs().now().isBefore(deadline);
     }
 
     /** Gives a call of a batch up once the batch is overdue or the user asked the run to stop. */

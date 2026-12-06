@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
@@ -48,6 +49,8 @@ public final class RunFixture {
     private final List<ModelUsage> usage = new ArrayList<>();
     private boolean stopRequested;
     private @Nullable StopReason stopReason;
+    private @Nullable String vacancyId;
+    private String cvId = CvFixture.CV_ID;
 
     private RunFixture(
             RunStage stage, @Nullable String source, @Nullable String launchId, @Nullable RunTrigger trigger) {
@@ -73,6 +76,27 @@ public final class RunFixture {
      */
     public static RunFixture builtIn() {
         return new RunFixture(RunStage.EVALUATE, null, null, null);
+    }
+
+    /**
+     * A call for the general recommendations on the CV {@link CvFixture#CV_ID}, started by hand with the tier
+     * balanced; it has chosen no model.
+     */
+    public static RunFixture cvReview() {
+        return new RunFixture(RunStage.CV, CvAdviceRun.GENERAL, null, RunTrigger.MANUAL);
+    }
+
+    /** A call for the recommendations on the CV {@link CvFixture#CV_ID} for the vacancy, as {@link #cvReview()}. */
+    public static RunFixture cvFit(String vacancyId) {
+        RunFixture fixture = new RunFixture(RunStage.CV, vacancyId, null, RunTrigger.MANUAL);
+        fixture.vacancyId = vacancyId;
+        return fixture;
+    }
+
+    /** The upload of the CV a call for advice read. */
+    public RunFixture withCvId(String cvId) {
+        this.cvId = cvId;
+        return this;
     }
 
     public RunFixture withChoice(ModelChoice choice) {
@@ -227,6 +251,9 @@ public final class RunFixture {
         if (stage == RunStage.EVALUATE) {
             return buildBuiltIn();
         }
+        if (stage == RunStage.CV) {
+            return buildCvAdvice();
+        }
         Run run = launch != null && startedBy != null && collected != null
                 ? Run.startCollect(collected, dryRun, launch, startedBy, startedAt)
                 : started();
@@ -259,6 +286,23 @@ public final class RunFixture {
     private Run started() {
         String opener = builtInRunId;
         return opener == null ? Run.start(stage, source, dryRun, startedAt) : Run.startStage(stage, opener, startedAt);
+    }
+
+    private Run buildCvAdvice() {
+        Run run = Run.startCvAdvice(
+                CvAdviceRun.started(vacancyId, cvId, ProviderKind.ANTHROPIC, choice),
+                trigger == null ? RunTrigger.MANUAL : trigger,
+                startedAt);
+        String named = model;
+        if (named != null) {
+            run.chooseModel(named, false);
+        }
+        usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
+        StopReason reason = stopReason;
+        if (finishedAt != null) {
+            run.end(reason == null ? StopReason.DONE : reason, error, finishedAt);
+        }
+        return run;
     }
 
     private Run buildBuiltIn() {

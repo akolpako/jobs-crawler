@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
+import io.github.akolpako.jobscrawler.application.cv.CvAdviceJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
@@ -58,7 +59,8 @@ class FullImportTest {
                     collectLock,
                     new CollectJournal(runs, new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
                     evaluateLock,
-                    new BuiltInJournal(runs, Clock.fixed(NOW, ZoneOffset.UTC))));
+                    new BuiltInJournal(runs, Clock.fixed(NOW, ZoneOffset.UTC)),
+                    new CvAdviceJournal(runs, Clock.fixed(NOW, ZoneOffset.UTC))));
 
     @Test
     void apply_archive_replacesThenMigratesThenIndexes() {
@@ -86,6 +88,17 @@ class FullImportTest {
         fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
 
         RunAssert.assertThat(runs.get(running.id())).hasFailedWith("The server stopped while the run was in progress");
+    }
+
+    @Test
+    void apply_archiveWithRunningCvAdviceCall_endsItInterrupted() {
+        Run running = runs.insert(RunFixture.cvReview().build());
+
+        fullImport.apply(ARCHIVE, SCHEMA_4_ARCHIVE);
+
+        RunAssert.assertThat(runs.get(running.id()))
+                .hasFailedWith("The server stopped while the call was going")
+                .hasCvAdviceEnded(StopReason.INTERRUPTED);
     }
 
     @Test

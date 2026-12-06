@@ -20,6 +20,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param tier       only with {@code auto}
  * @param smallModel only with {@code manual}
  * @param largeModel only with {@code manual}
+ * @param cvAdvice   absent in documents stored before it existed, read as {@code true}
  */
 @Document(ModelSettingsDocument.COLLECTION)
 record ModelSettingsDocument(
@@ -31,6 +32,7 @@ record ModelSettingsDocument(
         @Nullable String largeModel,
         boolean briefs,
         boolean translate,
+        @Nullable Boolean cvAdvice,
         LimitsDocument limits,
         @Version @Nullable Long version) {
 
@@ -50,6 +52,7 @@ record ModelSettingsDocument(
                 choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
                 settings.briefs(),
                 settings.translate(),
+                settings.cvAdvice(),
                 LimitsDocument.from(settings.limits()),
                 settings.version());
     }
@@ -66,6 +69,7 @@ record ModelSettingsDocument(
                             largeModel),
                     briefs,
                     translate,
+                    !Boolean.FALSE.equals(cvAdvice),
                     limits.toDomain(),
                     version);
         } catch (InvalidValueException e) {

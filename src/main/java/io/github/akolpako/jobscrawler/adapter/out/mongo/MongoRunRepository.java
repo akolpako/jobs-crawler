@@ -93,6 +93,14 @@ class MongoRunRepository implements RunRepository {
     }
 
     @Override
+    public Optional<Run> findLatest(RunStage stage, String source) {
+        Query latest = query(where("stage").is(Keys.of(stage)).and("source").is(source))
+                .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
+                .limit(1);
+        return Optional.ofNullable(mongo.findOne(latest, RunDocument.class)).map(RunDocument::toDomain);
+    }
+
+    @Override
     public ResultPage<Run> findRecent(Paging paging) {
         long total = mongo.count(new Query(), RunDocument.class);
         Query page = new Query()

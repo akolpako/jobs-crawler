@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;

@@ -4,7 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ModelSpending;
 import java.math.BigDecimal;
 
 /**
- * The runs of the built-in evaluation of a period.
+ * The runs of the built-in evaluation and the calls for CV advice of a period.
  *
  * @param runs         runs that started in the last {@code days} days
  * @param costUsd      their cost in dollars, by the prices the server knows

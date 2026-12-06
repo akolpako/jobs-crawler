@@ -1,0 +1,477 @@
+package io.github.akolpako.jobscrawler.application.cv;
+
+import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.akolpako.jobscrawler.application.fake.FakeCvAdviceLock;
+import io.github.akolpako.jobscrawler.application.fake.FakeCvAdviceModel;
+import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeCvRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
+import io.github.akolpako.jobscrawler.application.model.ModelAccess;
+import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
+import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningException;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewCall;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
+import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.cv.CvChecks;
+import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.CvSection;
+import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.SectionDictionary;
+import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.ModelTier;
+import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.run.Run;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
+import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class CvAdviceServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-06T10:00:00Z");
+    private static final SectionDictionary SECTIONS = new SectionDictionary(Arrays.stream(CvSection.values())
+            .collect(Collectors.toMap(Function.identity(), section -> List.of(section.name()))));
+    private static final String INVENTED_PHONE = "+41 79 " + "000 00 00";
+    private static final String CONTACTS_CV = "Alex Example\nalex@example.com, " + INVENTED_PHONE + "\n"
+            + "https://www.linkedin.com/in/alex-example\nSenior Java Engineer at Example Systems AG\n";
+    private static final String KOTLIN_TEXT = "We build payment systems. Experience with Kotlin is a must.";
+    private static final String NOT_IN_CV = "Lead Architect at Made Up Corp";
+    private static final String INVENTED_METRIC = "Say you cut the build time by 40%";
+
+    private final MutableClock clock = new MutableClock(NOW);
+    private final FakeCvRepository records = new FakeCvRepository();
+    private final FakeCvFitRepository fits = new FakeCvFitRepository();
+    private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
+    private final FakeRunRepository runs = new FakeRunRepository();
+    private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    private final FakeModelSettingsRepository settings = new FakeModelSettingsRepository();
+    private final FakeModelTables tables =
+            new FakeModelTables(ModelTableFixture.create().build());
+    private final FakeModelCatalog catalog = new FakeModelCatalog();
+    private final FakeCvAdviceLock lock = new FakeCvAdviceLock();
+    private final QueuedExecutor executor = new QueuedExecutor();
+    private final FakeCvAdviceModel model = new FakeCvAdviceModel();
+    private final CvAdviceService service = new CvAdviceService(
+            new CvAdviceParts(
+                    new ModelAccess(
+                            settings,
+                            keys,
+                            tables,
+                            new ModelKeyService(
+                                    keys,
+                                    new ModelSettingsService(
+                                            settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                                    catalog,
+                                    new UnknownModelsLine(tables),
+                                    clock)),
+                    model,
+                    new CvGuides(),
+                    new CvChecks(SECTIONS)),
+            new CvAdviceStores(records, fits, vacancies, new FakeSettingsRepository()),
+            new CvAdviceJournal(runs, clock),
+            lock,
+            executor);
+
+    @BeforeEach
+    void keyModelsAndCv() {
+        keys.save(ModelKeyFixture.create().build());
+        catalog.offers(List.of(
+                OfferedModelFixture.of(ModelTableFixture.HAIKU, "Claude Haiku 5.5", "haiku")
+                        .build(),
+                OfferedModelFixture.of(ModelTableFixture.SONNET, "Claude Sonnet 5.5", "sonnet")
+                        .build()));
+        records.save(CvFixture.create().build());
+    }
+
+    private Run reviewedAndRun() {
+        String runId = service.startReview();
+        executor.runAll();
+        return runs.get(runId);
+    }
+
+    private CvReview storedReview() {
+        return records.find().orElseThrow().review();
+    }
+
+    private Vacancy shortlisted() {
+        return store(vacancies, VacancyFixture.create().withText(KOTLIN_TEXT).decided(VacancyStatus.SHORTLISTED));
+    }
+
+    private void storeCv(String text) {
+        records.save(CvFixture.create()
+                .withCvId("cv-2")
+                .withExtract(CvExtractFixture.create().withText(text).build())
+                .withVersion(0L)
+                .build());
+    }
+
+    @Nested
+    class Review {
+
+        @Test
+        void startReview_run_storesRecommendationsOfTheLargeModel() {
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run)
+                    .isOk()
+                    .hasStage(RunStage.CV)
+                    .hasSource("general")
+                    .hasCvAdviceEnded(StopReason.DONE)
+                    .hasCvAdviceModel(ModelTableFixture.SONNET);
+            assertThat(storedReview().recommendations())
+                    .containsExactly(CvRecommendationFixture.create().build());
+        }
+
+        @Test
+        void startReview_noCv_throwsMissing() {
+            records.delete(0L);
+
+            assertThatThrownBy(service::startReview).isInstanceOf(CvMissingException.class);
+        }
+
+        @Test
+        void startReview_noKey_refusesWithKeyMissing() {
+            keys.delete(ProviderKind.ANTHROPIC);
+
+            assertThatThrownBy(service::startReview)
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageContaining("has no key");
+        }
+
+        @Test
+        void startReview_adviceOff_refuses() {
+            settings.save(ModelSettingsFixture.create().withCvAdvice(false).build());
+
+            assertThatThrownBy(service::startReview)
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageContaining("CV advice is off");
+        }
+
+        @Test
+        void startReview_cvWithoutText_refuses() {
+            storeCv("");
+
+            assertThatThrownBy(service::startReview)
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessageContaining("no text");
+        }
+
+        @Test
+        void startReview_secondWhileFirstGoes_throwsRunningWithFirst() {
+            String first = service.startReview();
+
+            assertThatThrownBy(service::startReview)
+                    .isInstanceOfSatisfying(
+                            CvAdviceRunningException.class,
+                            e -> assertThat(e.runIds()).containsExactly(first));
+        }
+
+        @Test
+        void startReview_cvReplacedDuringCall_endsOutdatedAndStoresNothing() {
+            model.thenReviews(replacingCvMeanwhile());
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run).isOk().hasCvAdviceEnded(StopReason.OUTDATED);
+            assertThat(storedReview()).isNull();
+        }
+
+        private Function<CvReviewCall, CvReviewReply> replacingCvMeanwhile() {
+            return call -> {
+                storeCv("Alex Example\nanother CV");
+                return FakeCvAdviceModel.reviewed(
+                        List.of(CvRecommendationFixture.create().build()));
+            };
+        }
+
+        @Test
+        void startReview_contactsInCv_sendsMarksInstead() {
+            storeCv(CONTACTS_CV);
+
+            reviewedAndRun();
+
+            assertThat(model.reviewCalls())
+                    .singleElement()
+                    .extracting(CvReviewCall::cvText)
+                    .asString()
+                    .doesNotContain("alex@example.com", INVENTED_PHONE, "linkedin.com")
+                    .contains("[email]", "[phone]", "[link]", "Senior Java Engineer at Example Systems AG");
+        }
+
+        @Test
+        void startReview_providerLimitsTheKey_failsRateLimited() {
+            model.thenReviewFails(ProviderFailure.RATE_LIMITED);
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run).hasStatus(RunStatus.FAILED).hasCvAdviceEnded(StopReason.RATE_LIMITED);
+        }
+    }
+
+    @Nested
+    class Corrections {
+
+        @Test
+        void startReview_quoteNotInCvOnce_handsItBackAndStoresTheCorrection() {
+            model.thenRecommends(
+                    CvRecommendationFixture.create().withCvQuote(NOT_IN_CV).build());
+
+            reviewedAndRun();
+
+            assertThat(model.reviewCalls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .containsExactly("recommendation 1: the CV quote is not in the CV");
+            assertThat(storedReview().recommendations())
+                    .containsExactly(CvRecommendationFixture.create().build());
+        }
+
+        @Test
+        void startReview_quoteNotInCvThreeTimes_dropsItWithAnError() {
+            CvRecommendationFixture invented = CvRecommendationFixture.create().withCvQuote(NOT_IN_CV);
+            model.thenRecommends(
+                            invented.build(), CvRecommendationFixture.create().build())
+                    .thenRecommends(
+                            invented.build(), CvRecommendationFixture.create().build())
+                    .thenRecommends(
+                            invented.build(), CvRecommendationFixture.create().build());
+
+            Run run = reviewedAndRun();
+
+            assertThat(model.reviewCalls()).hasSize(3);
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasErrors("recommendation 1 dropped: the CV quote is not in the CV");
+            assertThat(storedReview().recommendations())
+                    .containsExactly(CvRecommendationFixture.create().build());
+        }
+
+        @Test
+        void startReview_numberNotInCvOnce_handsItBackAndStoresTheCorrection() {
+            model.thenRecommends(CvRecommendationFixture.create()
+                    .withSuggestion(INVENTED_METRIC)
+                    .build());
+
+            reviewedAndRun();
+
+            assertThat(model.reviewCalls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .containsExactly("recommendation 1: the suggestion states the number 40, which is not in the CV");
+            assertThat(storedReview().recommendations())
+                    .containsExactly(CvRecommendationFixture.create().build());
+        }
+
+        @Test
+        void startReview_numberNotInCvThreeTimes_dropsIt() {
+            CvRecommendationFixture invented = CvRecommendationFixture.create().withSuggestion(INVENTED_METRIC);
+            model.thenRecommends(invented.build())
+                    .thenRecommends(invented.build())
+                    .thenRecommends(invented.build());
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run)
+                    .hasErrors("recommendation 1 dropped: the suggestion states the number 40, which is not in the CV");
+            assertThat(storedReview().recommendations()).isEmpty();
+        }
+
+        @Test
+        void startReview_malformedThreeTimes_failsAsFault() {
+            model.thenReviews(call -> FakeCvAdviceModel.malformedReview("no tool call"))
+                    .thenReviews(call -> FakeCvAdviceModel.malformedReview("no tool call"))
+                    .thenReviews(call -> FakeCvAdviceModel.malformedReview("no tool call"));
+
+            Run run = reviewedAndRun();
+
+            RunAssert.assertThat(run)
+                    .hasFailedWith("The model gave no answer in the shape asked for: no tool call")
+                    .hasCvAdviceEnded(StopReason.FAULT);
+        }
+    }
+
+    @Nested
+    class Interrupted {
+
+        private Run abandoned;
+
+        @BeforeEach
+        void callLeftRunningWithLockFree() {
+            abandoned = runs.insert(RunFixture.cvReview().startedAt(NOW).build());
+        }
+
+        @Test
+        void review_runningWithLockFree_readsInterrupted() {
+            Cv cv = records.find().orElseThrow();
+
+            AdviceProgress progress = service.review(cv).progress();
+
+            assertThat(progress).isEqualTo(new AdviceProgress.Failed(abandoned.id(), StopReason.INTERRUPTED));
+        }
+
+        @Test
+        void review_runningWithLockHeld_readsRunning() {
+            lock.tryAcquire("general");
+            Cv cv = records.find().orElseThrow();
+
+            AdviceProgress progress = service.review(cv).progress();
+
+            assertThat(progress).isEqualTo(new AdviceProgress.Running(abandoned.id()));
+        }
+
+        @Test
+        void startReview_afterAbandoned_closesItInterrupted() {
+            service.startReview();
+
+            RunAssert.assertThat(runs.get(abandoned.id()))
+                    .hasStatus(RunStatus.FAILED)
+                    .hasCvAdviceEnded(StopReason.INTERRUPTED);
+        }
+    }
+
+    @Nested
+    class AfterUpload {
+
+        private List<Run> cvRuns() {
+            return runs.findStartedSince(RunStage.CV, Instant.EPOCH);
+        }
+
+        @Test
+        void startAfterUpload_keyOnAndText_startsOnUpload() {
+            service.startAfterUpload();
+
+            assertThat(cvRuns()).singleElement().extracting(Run::trigger).isEqualTo(RunTrigger.UPLOAD);
+        }
+
+        @Test
+        void startAfterUpload_noKey_startsNothing() {
+            keys.delete(ProviderKind.ANTHROPIC);
+
+            service.startAfterUpload();
+
+            assertThat(cvRuns()).isEmpty();
+        }
+
+        @Test
+        void startAfterUpload_adviceOff_startsNothing() {
+            settings.save(ModelSettingsFixture.create().withCvAdvice(false).build());
+
+            service.startAfterUpload();
+
+            assertThat(cvRuns()).isEmpty();
+        }
+
+        @Test
+        void startAfterUpload_noText_startsNothing() {
+            storeCv(" ");
+
+            service.startAfterUpload();
+
+            assertThat(cvRuns()).isEmpty();
+        }
+
+        @Test
+        void availability_noKey_isBlockedWithEstimate() {
+            keys.delete(ProviderKind.ANTHROPIC);
+            settings.save(
+                    ModelSettingsFixture.create().withTier(ModelTier.BALANCED).build());
+
+            AdviceAvailability availability =
+                    service.availability(records.find().orElseThrow());
+
+            assertThat(availability.blockedBy()).isEqualTo(AdviceAvailability.Blocker.KEY_MISSING);
+            assertThat(availability.estimateUsd()).isNotNull();
+        }
+    }
+
+    @Nested
+    class ForVacancy {
+
+        @Test
+        void startFit_shortlisted_storesKeywordsAndRecommendations() {
+            Vacancy vacancy = shortlisted();
+
+            String runId = service.startFit(vacancy.id());
+            executor.runAll();
+
+            RunAssert.assertThat(runs.get(runId)).isOk().hasSource(vacancy.id());
+            assertThat(fits.find(vacancy.id()))
+                    .get()
+                    .extracting(CvFitAdvice::keywords, CvFitAdvice::recommendations)
+                    .containsExactly(
+                            List.of(FitKeywordFixture.create().build()),
+                            List.of(FitRecommendationFixture.create().build()));
+        }
+
+        @Test
+        void startFit_vacancyNotInPrepare_refuses() {
+            Vacancy rated = store(vacancies, VacancyFixture.create().decided(VacancyStatus.APPLIED));
+
+            assertThatThrownBy(() -> service.startFit(rated.id())).isInstanceOf(IllegalTransitionException.class);
+        }
+
+        @Test
+        void startFit_keywordQuoteNotInVacancyThreeTimes_dropsTheKeyword() {
+            Vacancy vacancy = shortlisted();
+            List<FitKeyword> invented = List.of(
+                    FitKeywordFixture.create().withVacancyQuote(NOT_IN_CV).build());
+            List<FitRecommendation> kept =
+                    List.of(FitRecommendationFixture.create().build());
+            model.thenFits(invented, kept).thenFits(invented, kept).thenFits(invented, kept);
+
+            String runId = service.startFit(vacancy.id());
+            executor.runAll();
+
+            RunAssert.assertThat(runs.get(runId))
+                    .hasErrors("keyword 1 dropped: the vacancy quote is not in the vacancy");
+            assertThat(fits.find(vacancy.id()))
+                    .get()
+                    .extracting(CvFitAdvice::keywords)
+                    .asList()
+                    .isEmpty();
+        }
+    }
+}

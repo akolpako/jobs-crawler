@@ -3,7 +3,7 @@ package io.github.akolpako.jobscrawler.domain.run;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
-/** Why a run of the built-in evaluation ended; the first four end it ok, the rest failed. */
+/** Why a run of the built-in evaluation or a call for CV advice ended; the first five end it ok, the rest failed. */
 public enum StopReason {
     /** Nothing was left to evaluate. */
     DONE(RunStatus.OK, null),
@@ -13,6 +13,8 @@ public enum StopReason {
     LIMIT_COST(RunStatus.OK, RunMark.LIMIT),
     /** The user stopped the run. */
     STOPPED(RunStatus.OK, RunMark.STOPPED),
+    /** The CV was replaced while the call for its advice went: the answer is not stored. */
+    OUTDATED(RunStatus.OK, null),
     KEY_REJECTED(RunStatus.FAILED, null),
     BILLING(RunStatus.FAILED, null),
     REJECTED_REQUEST(RunStatus.FAILED, null),

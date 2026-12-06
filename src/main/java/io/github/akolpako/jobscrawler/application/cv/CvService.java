@@ -1,9 +1,11 @@
 package io.github.akolpako.jobscrawler.application.cv;
 
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFile;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFileStore;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepository;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvReader;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -22,7 +24,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Stores the CV so that an instance failing halfway through a replacement leaves at most a file nobody points to,
  * never a record pointing to no file: the file is written first, the record second, and only the file the record held
- * when it was read is deleted after. The log names a CV by its {@code cvId}, format and size only: the text and the
+ * when it was read is deleted after, with the recommendations for vacancies on it. A new file starts its general
+ * recommendations when a call is possible. The log names a CV by its {@code cvId}, format and size only: the text and the
  * name of the file may hold the name of a person.
  */
 public class CvService implements ManageCvUseCase {
@@ -34,13 +37,17 @@ public class CvService implements ManageCvUseCase {
 
     private final CvRepository records;
     private final CvFileStore files;
+    private final CvFitRepository fits;
     private final CvReader reader;
+    private final AdviseCvUseCase advice;
     private final Clock clock;
 
-    public CvService(CvRepository records, CvFileStore files, CvReader reader, Clock clock) {
-        this.records = records;
-        this.files = files;
+    public CvService(CvStorage storage, CvReader reader, AdviseCvUseCase advice, Clock clock) {
+        this.records = storage.records();
+        this.files = storage.files();
+        this.fits = storage.fits();
         this.reader = reader;
+        this.advice = advice;
         this.clock = clock;
     }
 
@@ -61,8 +68,12 @@ public class CvService implements ManageCvUseCase {
         files.insert(cvId, upload.bytes(), now);
         Cv stored = saveOrDropFile(Cv.uploaded(cvId, upload, read, now, version));
         log.info("CV {} stored: {}, {} bytes", cvId, read.format(), upload.size());
-        current.ifPresent(replaced -> files.delete(replaced.cvId()));
+        current.ifPresent(replaced -> {
+            files.delete(replaced.cvId());
+            fits.deleteOfCv(replaced.cvId());
+        });
         deleteOrphans(now);
+        advice.startAfterUpload();
         return stored;
     }
 
@@ -71,6 +82,7 @@ public class CvService implements ManageCvUseCase {
         require();
         Cv deleted = records.delete(version);
         files.delete(deleted.cvId());
+        fits.deleteAll();
         log.info("CV {} deleted", deleted.cvId());
         deleteOrphans(clock.instant());
     }
@@ -99,6 +111,10 @@ public class CvService implements ManageCvUseCase {
     private void deleteOrphans(Instant now) {
         String keep = records.find().map(Cv::cvId).orElse(null);
         long deleted = files.deleteOrphans(keep, now.minus(ORPHAN_AGE));
+        long fitsDeleted = fits.deleteOrphans(keep, now.minus(ORPHAN_AGE));
+        if (fitsDeleted > 0) {
+            log.info("Deleted {} recommendations for vacancies on replaced CVs", fitsDeleted);
+        }
         if (deleted > 0) {
             log.info("Deleted {} files of CVs nobody points to", deleted);
         }

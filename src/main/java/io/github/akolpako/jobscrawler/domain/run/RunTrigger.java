@@ -9,5 +9,7 @@ public enum RunTrigger {
     /** The server on start, after it was down for longer than a day. */
     STARTUP,
     /** The agent through {@code collect_run}. */
-    AGENT
+    AGENT,
+    /** A new CV the user uploaded: its general recommendations start by themselves. */
+    UPLOAD
 }

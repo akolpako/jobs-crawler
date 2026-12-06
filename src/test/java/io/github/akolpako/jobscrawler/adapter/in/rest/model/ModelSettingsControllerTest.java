@@ -28,11 +28,11 @@ class ModelSettingsControllerTest {
 
     private static final String DEFAULT_JSON = """
             {"provider": "anthropic", "mode": "auto", "tier": "balanced", "smallModel": null, "largeModel": null,
-             "briefs": true, "translate": true, "limits": {"vacanciesPerStage": 100, "costUsd": 2.00},
+             "briefs": true, "translate": true, "cvAdvice": true, "limits": {"vacanciesPerStage": 100, "costUsd": 2.00},
              "version": null}""";
     private static final String MANUAL_JSON = """
             {"provider": "anthropic", "mode": "manual", "tier": null, "smallModel": "claude-haiku-5-5",
-             "largeModel": "claude-opus-5-5", "briefs": false, "translate": true,
+             "largeModel": "claude-opus-5-5", "briefs": false, "translate": true, "cvAdvice": true,
              "limits": {"vacanciesPerStage": 50, "costUsd": 0.75}, "version": 3}""";
     private static final ModelSettings MANUAL = ModelSettingsFixture.create()
             .withModels("claude-haiku-5-5", "claude-opus-5-5")
@@ -65,6 +65,29 @@ class ModelSettingsControllerTest {
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo(MANUAL_JSON.replace("\"version\": 3", "\"version\": 4"));
+    }
+
+    @Test
+    void put_cvAdviceOff_savesIt() {
+        given(configure.saveSettings(any())).willReturn(MANUAL);
+
+        put(MANUAL_JSON.replace("\"cvAdvice\": true", "\"cvAdvice\": false"));
+
+        verify(configure)
+                .saveSettings(ModelSettingsFixture.create()
+                        .withModels("claude-haiku-5-5", "claude-opus-5-5")
+                        .withCvAdvice(false)
+                        .withVersion(3L)
+                        .build());
+    }
+
+    @Test
+    void put_withoutCvAdvice_savesItOn() {
+        given(configure.saveSettings(any())).willReturn(MANUAL);
+
+        put(MANUAL_JSON.replace("\"cvAdvice\": true,", ""));
+
+        verify(configure).saveSettings(MANUAL);
     }
 
     @Test

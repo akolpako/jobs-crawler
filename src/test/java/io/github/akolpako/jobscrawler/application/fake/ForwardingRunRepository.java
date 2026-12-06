@@ -44,6 +44,11 @@ public abstract class ForwardingRunRepository implements RunRepository {
     }
 
     @Override
+    public Optional<Run> findLatest(RunStage stage, String source) {
+        return delegate.findLatest(stage, source);
+    }
+
+    @Override
     public ResultPage<Run> findRecent(Paging paging) {
         return delegate.findRecent(paging);
     }

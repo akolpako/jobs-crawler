@@ -181,6 +181,14 @@ public final class FakeRunRepository implements RunRepository {
     }
 
     @Override
+    public synchronized Optional<Run> findLatest(RunStage stage, String source) {
+        return runs.values().stream()
+                .filter(run -> run.stage() == stage && source.equals(run.source()))
+                .reduce((first, second) -> second.startedAt().isBefore(first.startedAt()) ? first : second)
+                .map(FakeRunRepository::copy);
+    }
+
+    @Override
     public synchronized Optional<Run> findLastAttempt(String source) {
         return runs.values().stream()
                 .filter(run -> run.stage() == RunStage.COLLECT)
@@ -242,6 +250,7 @@ public final class FakeRunRepository implements RunRepository {
                 run.model(),
                 run.builtInRunId(),
                 run.builtIn().orElse(null),
+                run.cvAdvice().orElse(null),
                 version));
     }
 }

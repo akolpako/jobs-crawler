@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInPr
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
@@ -92,6 +93,14 @@ class RestExceptionHandler {
     /** The answer lists the runs still in progress, so the client can follow them. */
     @ExceptionHandler(CollectionInProgressException.class)
     ProblemDetail collectionInProgress(CollectionInProgressException e) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
+        problem.setProperty("runIds", e.runIds());
+        return problem;
+    }
+
+    /** The answer lists the calls for the same target still going; none when only the lock is held. */
+    @ExceptionHandler(CvAdviceRunningException.class)
+    ProblemDetail cvAdviceRunning(CvAdviceRunningException e) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
         problem.setProperty("runIds", e.runIds());
         return problem;

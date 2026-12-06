@@ -1,6 +1,5 @@
-package io.github.akolpako.jobscrawler.application.evaluation;
+package io.github.akolpako.jobscrawler.application.model;
 
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;

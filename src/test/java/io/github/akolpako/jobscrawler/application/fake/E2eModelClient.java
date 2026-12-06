@@ -5,11 +5,17 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmi
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceModel;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitCall;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitReply;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewCall;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
@@ -17,6 +23,14 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.cv.AdviceChecks;
+import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.CvArea;
+import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.FitKind;
+import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
@@ -50,8 +64,12 @@ import java.util.Objects;
  * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. It rates every
  * vacancy with the first plus of the criteria, writes a brief without findings and finds every text in the main
  * language already, so the pages show the texts as they are.
+ *
+ * <p>As the model of CV advice it gives one general recommendation on the first line of the CV and, for a vacancy,
+ * its role as the one keyword and one question about it; a key ending in {@code …busy} gets the answer that the
+ * provider limits the requests of the key, so the panels show a failed call.
  */
-public final class E2eModelClient implements ModelCatalog, EvaluationModel {
+public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAdviceModel {
 
     /** What each call reports it used. */
     public static final TokenUsage USAGE = new TokenUsage(2_400, 350, 0, 0, 0);
@@ -129,6 +147,51 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel {
     @Override
     public boolean searchesWeb(ProviderKind provider) {
         return true;
+    }
+
+    @Override
+    public CvReviewReply review(CvReviewCall call) {
+        busy(call.target());
+        return new CvReviewReply.Answered(
+                List.of(new CvRecommendation(
+                        CvArea.HEADLINE,
+                        AdvicePriority.HIGH,
+                        firstLine(call.cvText()),
+                        "The headline does not say what you do (e2e)",
+                        "Name your role and your main skill in the first line (e2e)")),
+                USAGE,
+                "e2e review");
+    }
+
+    @Override
+    public CvFitReply fit(CvFitCall call) {
+        busy(call.target());
+        String role = call.vacancy().role();
+        return new CvFitReply.Answered(
+                List.of(new FitKeyword(
+                        role.length() > AdviceChecks.MAX_TERM ? role.substring(0, AdviceChecks.MAX_TERM) : role,
+                        List.of(),
+                        KeywordImportance.REQUIRED,
+                        role)),
+                List.of(new FitRecommendation(
+                        FitKind.ADD_IF_TRUE,
+                        AdvicePriority.MEDIUM,
+                        role,
+                        "",
+                        "If you worked as this, say so in your summary (e2e)")),
+                USAGE,
+                "e2e fit");
+    }
+
+    private static void busy(ModelTarget target) {
+        if (target.key().value().endsWith("busy")) {
+            throw new ProviderException(ProviderFailure.RATE_LIMITED, "429 rate_limit_error (e2e)");
+        }
+    }
+
+    private static String firstLine(String text) {
+        String line = text.strip().lines().findFirst().orElse("").strip();
+        return line.length() > AdviceChecks.MAX_QUOTE ? line.substring(0, AdviceChecks.MAX_QUOTE) : line;
     }
 
     private static FilterSubmission verdict(Vacancy vacancy) {

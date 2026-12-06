@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
  * @param builtInRunId    the run of the built-in evaluation that opened a record of an evaluation stage; {@code null}
  *                        when the agent opened it, and for every other stage
  * @param builtIn         exactly for a run of the stage {@link RunStage#EVALUATE}
+ * @param cvAdvice        exactly for a run of the stage {@link RunStage#CV}
  * @param version         the stored version; {@code null} only for a document stored before versions existed
  */
 public record RunSnapshot(
@@ -38,4 +39,5 @@ public record RunSnapshot(
         @Nullable String model,
         @Nullable String builtInRunId,
         @Nullable BuiltInEvaluation builtIn,
+        @Nullable CvAdviceRun cvAdvice,
         @Nullable Long version) {}

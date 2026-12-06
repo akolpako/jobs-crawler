@@ -2,18 +2,25 @@ package io.github.akolpako.jobscrawler.application.cv;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeCvFileStore;
+import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvReader;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFileStore;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvUpload;
+import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.nio.charset.StandardCharsets;
@@ -30,8 +37,14 @@ class CvServiceTest {
 
     private final FakeCvRepository records = new FakeCvRepository();
     private final FakeCvFileStore files = new FakeCvFileStore();
+    private final FakeCvFitRepository fits = new FakeCvFitRepository();
+    private final AdviseCvUseCase advice = mock(AdviseCvUseCase.class);
     private final MutableClock clock = new MutableClock(NOW);
-    private final CvService service = new CvService(records, files, new FakeCvReader(), clock);
+    private final CvService service = serviceOn(records);
+
+    private CvService serviceOn(CvRepository stored) {
+        return new CvService(new CvStorage(stored, files, fits), new FakeCvReader(), advice, clock);
+    }
 
     private static CvUpload upload(String text) {
         return new CvUpload("alex-example-cv.pdf", text.getBytes(StandardCharsets.UTF_8));
@@ -59,6 +72,33 @@ class CvServiceTest {
         }
 
         @Test
+        void upload_newFile_startsGeneralRecommendations() {
+            service.upload(FIRST, null);
+
+            verify(advice).startAfterUpload();
+        }
+
+        @Test
+        void upload_sameFileAgain_startsNothing() {
+            service.upload(FIRST, null);
+            clearInvocations(advice);
+
+            service.upload(FIRST, null);
+
+            verifyNoInteractions(advice);
+        }
+
+        @Test
+        void upload_replacing_deletesRecommendationsOnReplacedCv() {
+            Cv first = service.upload(FIRST, null);
+            fits.save(CvFitAdviceFixture.create().withCvId(first.cvId()).build());
+
+            service.upload(SECOND, first.version());
+
+            assertThat(fits.find("vacancy-1")).isEmpty();
+        }
+
+        @Test
         void upload_staleVersion_refusesAndDeletesOwnFile() {
             Cv first = service.upload(FIRST, null);
 
@@ -79,8 +119,7 @@ class CvServiceTest {
     @Nested
     class AnotherInstanceWritesBetweenSaveAndCleanup {
 
-        private final CvService raced =
-                new CvService(new OtherInstanceSavesAfter(records, files), files, new FakeCvReader(), clock);
+        private final CvService raced = serviceOn(new OtherInstanceSavesAfter(records, files));
 
         @Test
         void upload_replacing_keepsFileTheRecordPointsTo() {
@@ -110,6 +149,16 @@ class CvServiceTest {
         void delete_none_throwsMissing() {
             assertThatThrownBy(() -> service.delete(0L)).isInstanceOf(CvMissingException.class);
         }
+    }
+
+    @Test
+    void delete_stored_deletesRecommendationsForVacancies() {
+        Cv stored = service.upload(FIRST, null);
+        fits.save(CvFitAdviceFixture.create().withCvId(stored.cvId()).build());
+
+        service.delete(0L);
+
+        assertThat(fits.find("vacancy-1")).isEmpty();
     }
 
     @Test

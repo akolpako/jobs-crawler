@@ -1,11 +1,18 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
+import io.github.akolpako.jobscrawler.domain.cv.AdviceAuthor;
+import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.cv.CvArea;
 import io.github.akolpako.jobscrawler.domain.cv.CvExtract;
 import io.github.akolpako.jobscrawler.domain.cv.CvFont;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
+import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.Version;
@@ -25,6 +32,7 @@ record CvDocument(
         String sha256,
         Instant uploadedAt,
         ExtractDocument extract,
+        @Nullable ReviewDocument review,
         @Version @Nullable Long version) {
 
     static final String COLLECTION = "cv";
@@ -42,6 +50,7 @@ record CvDocument(
                 cv.sha256(),
                 cv.uploadedAt(),
                 ExtractDocument.from(cv.extract()),
+                cv.review() == null ? null : ReviewDocument.from(Objects.requireNonNull(cv.review())),
                 cv.version());
     }
 
@@ -54,7 +63,67 @@ record CvDocument(
                 sha256,
                 uploadedAt,
                 extract.toDomain(),
+                review == null ? null : review.toDomain(),
                 version);
+    }
+
+    /**
+     * The general recommendations on the upload.
+     *
+     * @param runId absent when the agent wrote them
+     */
+    record ReviewDocument(
+            Instant at,
+            String by,
+            String model,
+            String language,
+            @Nullable String runId,
+            List<RecommendationDocument> recommendations) {
+
+        static ReviewDocument from(CvReview review) {
+            return new ReviewDocument(
+                    review.at(),
+                    Keys.of(review.by()),
+                    review.model(),
+                    review.language().key(),
+                    review.runId(),
+                    review.recommendations().stream()
+                            .map(RecommendationDocument::from)
+                            .toList());
+        }
+
+        CvReview toDomain() {
+            return new CvReview(
+                    at,
+                    Keys.parse(AdviceAuthor.class, by),
+                    model,
+                    MainLanguage.of(language),
+                    runId,
+                    recommendations.stream()
+                            .map(RecommendationDocument::toDomain)
+                            .toList());
+        }
+    }
+
+    record RecommendationDocument(String area, String priority, String cvQuote, String problem, String suggestion) {
+
+        static RecommendationDocument from(CvRecommendation recommendation) {
+            return new RecommendationDocument(
+                    Keys.of(recommendation.area()),
+                    Keys.of(recommendation.priority()),
+                    recommendation.cvQuote(),
+                    recommendation.problem(),
+                    recommendation.suggestion());
+        }
+
+        CvRecommendation toDomain() {
+            return new CvRecommendation(
+                    Keys.parse(CvArea.class, area),
+                    Keys.parse(AdvicePriority.class, priority),
+                    cvQuote,
+                    problem,
+                    suggestion);
+        }
     }
 
     /** @param pages {@code null} for a .docx */

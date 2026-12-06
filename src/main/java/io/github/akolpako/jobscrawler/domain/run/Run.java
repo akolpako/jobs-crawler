@@ -45,6 +45,7 @@ public final class Run {
     private @Nullable String model;
     private final @Nullable String builtInRunId;
     private @Nullable BuiltInEvaluation builtIn;
+    private @Nullable CvAdviceRun cvAdvice;
     private final @Nullable Long version;
 
     private Run(
@@ -65,6 +66,7 @@ public final class Run {
             @Nullable String model,
             @Nullable String builtInRunId,
             @Nullable BuiltInEvaluation builtIn,
+            @Nullable CvAdviceRun cvAdvice,
             @Nullable Long version) {
         this.id = id;
         this.stage = Objects.requireNonNull(stage, "stage");
@@ -83,10 +85,33 @@ public final class Run {
         this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
         this.builtInRunId = builtInRunId;
         this.builtIn = builtIn;
+        this.cvAdvice = cvAdvice;
         this.version = version;
         requireBuiltInOfItsStage();
+        requireCvAdviceOfItsStage();
         if (builtInRunId != null && stage != RunStage.FILTER && stage != RunStage.RATING) {
             throw new IllegalArgumentException("Run " + id + " of stage " + stage + " has a built-in run");
+        }
+    }
+
+    // The component exists exactly for the stage cv, for its source, and it has ended exactly when the run has.
+    private void requireCvAdviceOfItsStage() {
+        CvAdviceRun advice = cvAdvice;
+        if ((stage == RunStage.CV) != (advice != null)) {
+            throw new IllegalArgumentException("Run " + id + " of stage " + stage + (advice == null ? " lacks" : " has")
+                    + " the part of CV advice");
+        }
+        if (advice == null) {
+            return;
+        }
+        if (!advice.target().equals(source)) {
+            throw new IllegalArgumentException(
+                    "Run " + id + " of CV advice for " + advice.target() + " has source " + source);
+        }
+        StopReason reason = advice.stopReason();
+        if ((reason != null) != state instanceof RunState.Finished
+                || (reason != null && reason.status() != state.status())) {
+            throw new IllegalArgumentException("Run " + id + " is " + state.status() + " but ended " + reason);
         }
     }
 
@@ -140,6 +165,7 @@ public final class Run {
                 null,
                 null,
                 null,
+                null,
                 null);
     }
 
@@ -168,6 +194,7 @@ public final class Run {
                 null,
                 builtInRunId,
                 null,
+                null,
                 null);
     }
 
@@ -189,6 +216,7 @@ public final class Run {
                 Set.of(),
                 List.of(),
                 now,
+                null,
                 null,
                 null,
                 null,
@@ -221,6 +249,34 @@ public final class Run {
                 null,
                 null,
                 BuiltInEvaluation.started(provider, choice, limits),
+                null,
+                null);
+    }
+
+    /**
+     * Starts a call of the model for recommendations on the CV. It has no id until it is saved; its source is the
+     * target of the call, so that the index of open runs lets one call per target go.
+     */
+    public static Run startCvAdvice(CvAdviceRun advice, RunTrigger trigger, Instant now) {
+        return new Run(
+                null,
+                RunStage.CV,
+                advice.target(),
+                false,
+                null,
+                Objects.requireNonNull(trigger, "trigger"),
+                RunState.RUNNING,
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                now,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                advice,
                 null);
     }
 
@@ -244,6 +300,7 @@ public final class Run {
                 stored.model(),
                 stored.builtInRunId(),
                 stored.builtIn(),
+                stored.cvAdvice(),
                 stored.version());
     }
 
@@ -345,7 +402,34 @@ public final class Run {
     /** Adds what one call to the provider used to the usage of its model. */
     public void used(String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
         requireRunning();
+        CvAdviceRun advice = cvAdvice;
+        if (advice != null) {
+            cvAdvice = advice.used(model, tokens, costUsd);
+            return;
+        }
         builtIn = requireBuiltIn().used(model, tokens, costUsd);
+    }
+
+    /** Records the model a call for CV advice chose; it stays until its end. */
+    public void chooseModel(String model, boolean fallback) {
+        requireRunning();
+        cvAdvice = requireCvAdvice().withModel(model, fallback);
+    }
+
+    /** Whether the user asked a run of the built-in evaluation to stop; a call for CV advice is never stopped. */
+    public boolean stopRequested() {
+        BuiltInEvaluation evaluation = builtIn;
+        return evaluation != null && evaluation.stopRequested();
+    }
+
+    /** What the calls of the run to a model cost; {@code null} when a price is unknown or the run made none. */
+    public @Nullable BigDecimal modelCostUsd() {
+        BuiltInEvaluation evaluation = builtIn;
+        if (evaluation != null) {
+            return evaluation.costUsd();
+        }
+        CvAdviceRun advice = cvAdvice;
+        return advice == null ? null : advice.costUsd();
     }
 
     /** Adds what a step of the built-in evaluation stored. */
@@ -377,13 +461,27 @@ public final class Run {
      */
     public void end(StopReason reason, @Nullable String error, Instant now) {
         requireRunning();
-        BuiltInEvaluation evaluation = requireBuiltIn();
+        CvAdviceRun advice = cvAdvice;
+        BuiltInEvaluation evaluation = advice == null ? requireBuiltIn() : null;
         if (error != null) {
             addError(error);
         }
         reason.mark().ifPresent(marks::add);
         state = new RunState.Finished(reason.status(), now);
-        builtIn = evaluation.ended(reason);
+        if (advice != null) {
+            cvAdvice = advice.ended(reason);
+        }
+        if (evaluation != null) {
+            builtIn = evaluation.ended(reason);
+        }
+    }
+
+    private CvAdviceRun requireCvAdvice() {
+        CvAdviceRun advice = cvAdvice;
+        if (advice == null) {
+            throw new IllegalStateException("Run " + id + " of stage " + stage + " is not a call for CV advice");
+        }
+        return advice;
     }
 
     private void finish(RunStatus to, Instant now) {
@@ -400,7 +498,7 @@ public final class Run {
     }
 
     private void requireNotBuiltIn() {
-        if (builtIn != null) {
+        if (builtIn != null || cvAdvice != null) {
             throw new IllegalStateException("Run " + id + " of the built-in evaluation ends with a reason");
         }
     }
@@ -513,6 +611,11 @@ public final class Run {
     /** What only a run of the built-in evaluation has; empty for every other stage. */
     public Optional<BuiltInEvaluation> builtIn() {
         return Optional.ofNullable(builtIn);
+    }
+
+    /** What only a call for CV advice has; empty for every other stage. */
+    public Optional<CvAdviceRun> cvAdvice() {
+        return Optional.ofNullable(cvAdvice);
     }
 
     /** The optimistic lock version of the stored run; {@code null} until the run is saved. */

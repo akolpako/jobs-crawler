@@ -98,6 +98,7 @@ export const SETTINGS: ModelSettings = {
   largeModel: null,
   briefs: true,
   translate: true,
+  cvAdvice: true,
   limits: { vacanciesPerStage: 100, costUsd: 2 },
   version: 4,
 };

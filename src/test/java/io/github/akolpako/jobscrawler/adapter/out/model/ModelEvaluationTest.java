@@ -37,7 +37,6 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ApiKey;
-import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
@@ -47,7 +46,6 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -62,7 +60,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ModelEvaluationTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
-    private static final TokenUsage USAGE = new TokenUsage(1_200, 300, 900, 0, 0);
+    private static final TokenUsage USAGE = RecordingClient.USAGE;
     private static final String GUIDE = "Judge the hard rules.";
     private static final ApiKey KEY = ModelKeyFixture.create().build().key();
     private static final Vacancy VACANCY =
@@ -539,44 +537,6 @@ class ModelEvaluationTest {
             assertThat(reply)
                     .isEqualTo(new TranslationReply.NotTranslated(
                             "You ended your turn (end_turn) without calling the tool save_translation", USAGE));
-        }
-    }
-
-    private static final class RecordingClient implements ProviderClient {
-
-        private final List<ProviderRequest> requests = new ArrayList<>();
-        private @Nullable JsonNode input;
-
-        void answers(@Nullable JsonNode toolInput) {
-            this.input = toolInput;
-        }
-
-        ProviderRequest request() {
-            return requests.getLast();
-        }
-
-        @Override
-        public ProviderKind provider() {
-            return ProviderKind.ANTHROPIC;
-        }
-
-        @Override
-        public ProviderCapabilities capabilities() {
-            return new ProviderCapabilities(true, true, 30_000);
-        }
-
-        @Override
-        public List<OfferedModel> models(ApiKey key) {
-            return List.of();
-        }
-
-        @Override
-        public ProviderReply send(ApiKey key, ProviderRequest request) {
-            requests.add(request);
-            JsonNode given = input;
-            return given == null
-                    ? new ProviderReply(null, "I think they all pass.", "end_turn", USAGE, "{}")
-                    : new ProviderReply(given, "", "tool_use", USAGE, "{}");
         }
     }
 }

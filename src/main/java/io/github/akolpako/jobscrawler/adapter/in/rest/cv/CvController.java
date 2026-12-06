@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFile;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
@@ -35,15 +36,17 @@ class CvController {
 
     private final ManageCvUseCase cvs;
     private final CheckCvUseCase checks;
+    private final AdviseCvUseCase advice;
 
-    CvController(ManageCvUseCase cvs, CheckCvUseCase checks) {
+    CvController(ManageCvUseCase cvs, CheckCvUseCase checks, AdviseCvUseCase advice) {
         this.cvs = cvs;
         this.checks = checks;
+        this.advice = advice;
     }
 
     @GetMapping
     CvResponse get() {
-        return CvResponse.of(cvs.cv(), checks);
+        return CvResponse.of(cvs.cv(), checks, advice);
     }
 
     /** Without {@code version} only the first upload; a replacement sends the version it read, 409 when stale. */
@@ -54,7 +57,14 @@ class CvController {
             throw new InvalidValueException(CvRefusal.TOO_LARGE.with(CvUpload.MAX_MEGABYTES));
         }
         String name = Objects.requireNonNullElse(file.getOriginalFilename(), "");
-        return CvResponse.of(Optional.of(cvs.upload(new CvUpload(name, file.getBytes()), version)), checks);
+        return CvResponse.of(Optional.of(cvs.upload(new CvUpload(name, file.getBytes()), version)), checks, advice);
+    }
+
+    /** Starts the general recommendations in the background; 409 while a call for them goes. */
+    @PostMapping("/review")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    CvAdviceStartedBody review() {
+        return new CvAdviceStartedBody(advice.startReview());
     }
 
     @DeleteMapping

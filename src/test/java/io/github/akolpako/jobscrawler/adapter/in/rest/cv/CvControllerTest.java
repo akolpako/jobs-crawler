@@ -10,9 +10,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFile;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
@@ -22,10 +27,13 @@ import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
 import io.github.akolpako.jobscrawler.domain.cv.CvUpload;
 import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,7 +67,18 @@ class CvControllerTest {
                "unmapped": null, "email": null, "phone": null, "linkedin": null, "found": [], "missing": [],
                "formats": [], "ranges": null, "descending": null, "pages": null, "words": null, "fonts": [],
                "count": null, "columns": null, "tables": null, "textBoxes": null, "examples": [], "size": null,
-               "language": null, "vacancyLanguage": null, "source": null, "keywords": []}]}}""";
+               "language": null, "vacancyLanguage": null, "source": null, "keywords": []}],
+             "review": {"state": "done", "runId": "run-1", "at": "2026-12-01T09:05:00Z", "by": "built_in",
+              "model": "claude-sonnet-5-5", "costUsd": 0.04, "reason": null,
+              "recommendations": [{"area": "headline", "priority": "high",
+               "cvQuote": "Senior Java Engineer at Example Systems AG", "problem": "The headline names no skill",
+               "suggestion": "Name your main skill next to your role"}]}},
+             "advice": {"canRun": true, "blockedBy": null, "estimateUsd": 0.05}}""";
+    private static final String NO_CV_JSON = """
+            {"cv": null, "advice": {"canRun": false, "blockedBy": "no_text", "estimateUsd": 0.05}}""";
+    private static final CvReviewView DONE =
+            new CvReviewView(new AdviceProgress.Idle(), CvReviewFixture.create().build(), new BigDecimal("0.04"));
+    private static final BigDecimal ESTIMATE = new BigDecimal("0.05");
 
     @Autowired
     private MockMvcTester mvc;
@@ -70,11 +89,22 @@ class CvControllerTest {
     @MockitoBean
     private CheckCvUseCase checks;
 
+    @MockitoBean
+    private AdviseCvUseCase advice;
+
+    @BeforeEach
+    void adviceDoneAndPossible() {
+        given(advice.review(STORED)).willReturn(DONE);
+        given(advice.availability(STORED)).willReturn(new AdviceAvailability(null, ESTIMATE));
+        given(advice.availability(null))
+                .willReturn(new AdviceAvailability(AdviceAvailability.Blocker.NO_TEXT, ESTIMATE));
+    }
+
     @Test
     void get_none_returnsNullCv() {
         given(cvs.cv()).willReturn(Optional.empty());
 
-        assertThat(mvc.get().uri("/api/cv")).hasStatusOk().bodyJson().isStrictlyEqualTo("{\"cv\": null}");
+        assertThat(mvc.get().uri("/api/cv")).hasStatusOk().bodyJson().isStrictlyEqualTo(NO_CV_JSON);
     }
 
     @Test
@@ -83,6 +113,48 @@ class CvControllerTest {
         given(checks.findings(STORED)).willReturn(PROTECTED);
 
         assertThat(mvc.get().uri("/api/cv")).hasStatusOk().bodyJson().isStrictlyEqualTo(STORED_JSON);
+    }
+
+    @Nested
+    class Review {
+
+        @Test
+        void postReview_started_returnsAcceptedWithRun() {
+            given(advice.startReview()).willReturn("run-5");
+
+            assertThat(mvc.post().uri("/api/cv/review"))
+                    .hasStatus(HttpStatus.ACCEPTED)
+                    .bodyJson()
+                    .isStrictlyEqualTo("{\"runId\": \"run-5\"}");
+        }
+
+        @Test
+        void postReview_callGoing_returnsConflictWithRuns() {
+            given(advice.startReview()).willThrow(new CvAdviceRunningException(List.of("run-4")));
+
+            MvcTestResult result = mvc.post().uri("/api/cv/review").exchange();
+
+            ProblemAssert.assertThat(result)
+                    .isProblem(HttpStatus.CONFLICT, "Recommendations for this target are being written already: run-4");
+            assertThat(result).bodyJson().extractingPath("$.runIds").isEqualTo(List.of("run-4"));
+        }
+
+        @Test
+        void postReview_adviceOff_returnsBadRequest() {
+            given(advice.startReview()).willThrow(new InvalidValueException(CvRefusal.ADVICE_OFF.with()));
+
+            ProblemAssert.assertThat(mvc.post().uri("/api/cv/review"))
+                    .isProblem(
+                            HttpStatus.BAD_REQUEST,
+                            "CV advice is off in Settings → AI: the CV is not sent to a provider");
+        }
+
+        @Test
+        void postReview_noCv_returnsNotFound() {
+            given(advice.startReview()).willThrow(new CvMissingException());
+
+            ProblemAssert.assertThat(mvc.post().uri("/api/cv/review")).isProblem(HttpStatus.NOT_FOUND, MISSING);
+        }
     }
 
     @Nested

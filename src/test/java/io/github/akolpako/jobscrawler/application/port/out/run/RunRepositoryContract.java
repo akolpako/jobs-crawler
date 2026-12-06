@@ -175,6 +175,46 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
+    void findLatest_ofSource_returnsLatestStartOfThatSource() {
+        repository()
+                .insert(RunFixture.cvReview()
+                        .startedAt(STARTED_AT)
+                        .endedAt(FINISHED_AT, StopReason.DONE, null)
+                        .build());
+        Run latest =
+                repository().insert(RunFixture.cvReview().startedAt(FINISHED_AT).build());
+        repository()
+                .insert(RunFixture.cvFit("vacancy-1")
+                        .startedAt(FINISHED_AT.plusSeconds(60))
+                        .build());
+
+        assertThat(repository().findLatest(RunStage.CV, "general"))
+                .get(RunAssert.RUN)
+                .hasSameStateAs(latest);
+    }
+
+    @Test
+    void insert_cvAdviceCall_isReadBackWhole() {
+        Run stored = repository()
+                .insert(RunFixture.cvFit("vacancy-1")
+                        .withModel("claude-sonnet-5-5")
+                        .withUsage("claude-sonnet-5-5", "0.04")
+                        .endedAt(FINISHED_AT, StopReason.OUTDATED, null)
+                        .build());
+
+        RunAssert.assertThat(repository().findById(stored.id()).orElseThrow()).hasSameStateAs(stored);
+    }
+
+    @Test
+    void insert_secondCallOfTheSameTarget_throwsDuplicate() {
+        repository().insert(RunFixture.cvReview().startedAt(STARTED_AT).build());
+
+        assertThatThrownBy(() -> repository()
+                        .insert(RunFixture.cvReview().startedAt(FINISHED_AT).build()))
+                .isInstanceOf(DuplicateRunException.class);
+    }
+
+    @Test
     void findLatest_noRunOfStage_isEmpty() {
         repository()
                 .insert(RunFixture.collect()
@@ -212,6 +252,7 @@ public abstract class RunRepositoryContract {
                 Set.of(),
                 List.of(),
                 STARTED_AT,
+                null,
                 null,
                 null,
                 null,

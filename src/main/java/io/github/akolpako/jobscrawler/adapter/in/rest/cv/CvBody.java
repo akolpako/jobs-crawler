@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvFinding;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
@@ -17,6 +18,7 @@ import org.jspecify.annotations.Nullable;
  * @param language {@code null} when the server cannot tell it
  * @param version  a replacement and a deletion send it back
  * @param findings what a parser reads of the CV, by the checks that need no model
+ * @param review   the general recommendations of a model or the agent and where their call stands
  */
 record CvBody(
         String cvId,
@@ -28,9 +30,10 @@ record CvBody(
         @Nullable String language,
         Instant uploadedAt,
         long version,
-        List<CvFindingBody> findings) {
+        List<CvFindingBody> findings,
+        CvReviewBody review) {
 
-    static CvBody from(Cv cv, List<CvFinding> findings) {
+    static CvBody from(Cv cv, List<CvFinding> findings, CvReviewView review) {
         Long version = cv.version();
         if (version == null) {
             throw new IllegalArgumentException("A CV without a version is not stored");
@@ -45,6 +48,7 @@ record CvBody(
                 cv.extract().language(),
                 cv.uploadedAt(),
                 version,
-                findings.stream().map(CvFindingBody::from).toList());
+                findings.stream().map(CvFindingBody::from).toList(),
+                CvReviewBody.from(review));
     }
 }

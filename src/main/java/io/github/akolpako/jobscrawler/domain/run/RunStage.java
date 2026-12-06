@@ -6,5 +6,7 @@ public enum RunStage {
     FILTER,
     RATING,
     /** A run of the built-in evaluation: the server evaluates with a model of a provider. */
-    EVALUATE
+    EVALUATE,
+    /** A call of the model for recommendations on the CV; its source is the target, {@code general} or a vacancy. */
+    CV
 }

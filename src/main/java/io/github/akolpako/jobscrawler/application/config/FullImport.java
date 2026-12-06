@@ -17,7 +17,8 @@ import org.slf4j.LoggerFactory;
 /**
  * Puts a {@code full} archive in place of the database with the collect lock and the lock of the built-in evaluation
  * held, so that neither writes in between, and then does what a start does: the schema steps from the archive's
- * schema on, the collect runs and the runs of the built-in evaluation the archive holds {@code running} failed, the
+ * schema on, the collect runs, the runs of the built-in evaluation and the calls for CV advice the archive holds
+ * {@code running} failed, the
  * indexes. The schema number goes down to the archive's before the
  * collections are replaced: an import cut short leaves a number from which the next start runs the steps again.
  */
@@ -65,7 +66,8 @@ public class FullImport {
             loader.replace();
             int current = migrate.migrate();
             int failed = locks.collectJournal().failRunning()
-                    + locks.evaluateJournal().closeInterrupted();
+                    + locks.evaluateJournal().closeInterrupted()
+                    + locks.cvAdviceJournal().closeAllInterrupted();
             loader.createIndexes();
             log.info(
                     "Imported a full archive of schema {}, now at schema {}: {}; {} interrupted run(s) failed",

@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["keywords", "recommendations"],
+  "properties": {
+    "keywords": {
+      "type": "array",
+      "description": "At most 30 words the vacancy asks for",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["term", "alsoAs", "importance", "vacancyQuote"],
+        "properties": {
+          "term": {"type": "string", "description": "The word as the vacancy writes it, at most 40 characters"},
+          "alsoAs": {"type": "array", "description": "At most 5 other spellings and synonyms", "items": {"type": "string"}},
+          "importance": {"type": "string", "enum": ["required", "preferred"], "description": "required when the vacancy demands it, preferred when it is a plus"},
+          "vacancyQuote": {"type": "string", "description": "The line of the vacancy that asks for it, copied word for word, at most 200 characters"}
+        }
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "description": "At most 10 recommendations on the CV for this vacancy, the most important first",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "priority", "vacancyQuote", "cvQuote", "suggestion"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["emphasize", "reorder", "rephrase", "add_if_true", "cut"], "description": "What it asks of the CV; add_if_true asks about experience the CV does not show"},
+          "priority": {"type": "string", "enum": ["high", "medium", "low"], "description": "How much it matters"},
+          "vacancyQuote": {"type": "string", "description": "The requirement of the vacancy, copied word for word, at most 200 characters"},
+          "cvQuote": {"type": "string", "description": "The line of the CV it is about, copied word for word, at most 200 characters; empty only with add_if_true"},
+          "suggestion": {"type": "string", "description": "What to do, in the main language, at most 500 characters; no number the CV or the vacancy does not have"}
+        }
+      }
+    }
+  }
+}

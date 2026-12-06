@@ -8,11 +8,10 @@ import io.github.akolpako.jobscrawler.application.evaluation.CriteriaService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
-import io.github.akolpako.jobscrawler.application.evaluation.ModelAccess;
 import io.github.akolpako.jobscrawler.application.evaluation.StepSaving;
 import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
-import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
@@ -23,9 +22,6 @@ import io.github.akolpako.jobscrawler.application.port.out.config.SettingsReposi
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
-import io.github.akolpako.jobscrawler.application.port.out.model.ModelTables;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
@@ -67,12 +63,6 @@ class EvaluationUseCaseConfiguration {
     @Bean
     BuiltInJournal builtInJournal(RunRepository runs, Clock clock) {
         return new BuiltInJournal(runs, clock);
-    }
-
-    @Bean
-    ModelAccess modelAccess(
-            ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, ModelKeyService keyModels) {
-        return new ModelAccess(settings, keys, tables, keyModels);
     }
 
     @Bean

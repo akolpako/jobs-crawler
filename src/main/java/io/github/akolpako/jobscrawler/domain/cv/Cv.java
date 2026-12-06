@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param size    bytes of the file
  * @param sha256  of the file, to tell the same file uploaded again
+ * @param review  the general recommendations on this upload; {@code null} until a model or the agent wrote them
  * @param version {@code null} before the first save
  */
 public record Cv(
@@ -20,6 +21,7 @@ public record Cv(
         String sha256,
         Instant uploadedAt,
         CvExtract extract,
+        @Nullable CvReview review,
         @Nullable Long version) {
 
     public Cv {
@@ -38,12 +40,30 @@ public record Cv(
      */
     public static Cv uploaded(String cvId, CvUpload upload, ReadFile read, Instant at, @Nullable Long version) {
         return new Cv(
-                cvId, upload.fileName(), read.format(), upload.size(), upload.sha256(), at, read.extract(), version);
+                cvId,
+                upload.fileName(),
+                read.format(),
+                upload.size(),
+                upload.sha256(),
+                at,
+                read.extract(),
+                null,
+                version);
     }
 
     /** As stored with this version. */
     public Cv withVersion(long version) {
-        return new Cv(cvId, fileName, format, size, sha256, uploadedAt, extract, version);
+        return new Cv(cvId, fileName, format, size, sha256, uploadedAt, extract, review, version);
+    }
+
+    /** With these general recommendations in place of any earlier. */
+    public Cv withReview(CvReview changed) {
+        return new Cv(cvId, fileName, format, size, sha256, uploadedAt, extract, changed, version);
+    }
+
+    /** Whether a model can read the CV: without text there is nothing to recommend on. */
+    public boolean hasText() {
+        return CvChecks.hasText(extract);
     }
 
     public boolean isSameFile(CvUpload upload) {

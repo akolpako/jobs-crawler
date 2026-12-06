@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -47,6 +48,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                        {@code rating}; absent when the agent opened it, for other stages and in runs stored before it
  *                        existed
  * @param builtIn         exactly in a run of the stage {@code evaluate}
+ * @param cvAdvice        exactly in a run of the stage {@code cv}
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
  *                startup sets it to 0
  */
@@ -70,6 +72,7 @@ record RunDocument(
         @Nullable String model,
         @Nullable String builtInRunId,
         @Nullable BuiltInDocument builtIn,
+        @Nullable CvAdviceDocument cvAdvice,
         @Version @Nullable Long version) {
 
     static final String COLLECTION = "runs";
@@ -94,6 +97,7 @@ record RunDocument(
                 run.model(),
                 run.builtInRunId(),
                 run.builtIn().map(BuiltInDocument::from).orElse(null),
+                run.cvAdvice().map(CvAdviceDocument::from).orElse(null),
                 run.version());
     }
 
@@ -133,6 +137,7 @@ record RunDocument(
                 model,
                 builtInRunId,
                 builtIn == null ? null : builtIn.toDomain(id),
+                cvAdvice == null ? null : cvAdvice.toDomain(id),
                 version));
     }
 
@@ -246,6 +251,73 @@ record RunDocument(
             return reason == null
                     ? new Progress.Running(stopRequested)
                     : new Progress.Ended(Keys.parse(StopReason.class, reason));
+        }
+    }
+
+    /**
+     * The part of a call for CV advice, flat as {@link BuiltInDocument}: the choice is {@code mode} with either
+     * {@code tier} or both models.
+     *
+     * @param vacancyId  only of the kind {@code vacancy}
+     * @param model      absent until the call chose it
+     * @param costUsd    kept for the sums of spending; absent when a price is unknown
+     * @param stopReason absent while the call goes
+     */
+    record CvAdviceDocument(
+            String kind,
+            @Nullable String vacancyId,
+            String cvId,
+            String provider,
+            String mode,
+            @Nullable String tier,
+            @Nullable String smallModel,
+            @Nullable String largeModel,
+            @Nullable String model,
+            boolean modelFallback,
+            List<UsageDocument> usage,
+            @Nullable Decimal128 costUsd,
+            @Nullable String stopReason) {
+
+        static CvAdviceDocument from(CvAdviceRun advice) {
+            ModelChoice choice = advice.choice();
+            BigDecimal cost = advice.costUsd();
+            StopReason reason = advice.stopReason();
+            return new CvAdviceDocument(
+                    Keys.of(advice.kind()),
+                    advice.vacancyId(),
+                    advice.cvId(),
+                    Keys.of(advice.provider()),
+                    Keys.of(choice.mode()),
+                    choice instanceof ModelChoice.Auto auto ? Keys.of(auto.tier()) : null,
+                    choice instanceof ModelChoice.Manual manual ? manual.smallModel() : null,
+                    choice instanceof ModelChoice.Manual manual ? manual.largeModel() : null,
+                    advice.model(),
+                    advice.modelFallback(),
+                    advice.usage().stream().map(UsageDocument::from).toList(),
+                    cost == null ? null : new Decimal128(cost),
+                    reason == null ? null : Keys.of(reason));
+        }
+
+        // A document the domain refuses is a fault of the store, not of a client.
+        CvAdviceRun toDomain(String runId) {
+            try {
+                return new CvAdviceRun(
+                        Keys.parse(CvAdviceRun.Kind.class, kind),
+                        vacancyId,
+                        cvId,
+                        Keys.parse(ProviderKind.class, provider),
+                        ModelChoice.of(
+                                Keys.parse(ModelMode.class, mode),
+                                Keys.parseNullable(ModelTier.class, tier),
+                                smallModel,
+                                largeModel),
+                        model,
+                        modelFallback,
+                        usage.stream().map(UsageDocument::toDomain).toList(),
+                        Keys.parseNullable(StopReason.class, stopReason));
+            } catch (InvalidValueException e) {
+                throw new IllegalStateException("Run " + runId + ": " + e.getMessage(), e);
+            }
         }
     }
 

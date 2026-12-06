@@ -55,7 +55,8 @@ class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
             ModelSettingsDocument.COLLECTION,
             ModelKeyDocument.COLLECTION,
             CvDocument.COLLECTION,
-            MongoCvFileStore.COLLECTION);
+            MongoCvFileStore.COLLECTION,
+            CvFitDocument.COLLECTION);
 
     private static final JsonWriterSettings LINE =
             JsonWriterSettings.builder().outputMode(JsonMode.EXTENDED).build();

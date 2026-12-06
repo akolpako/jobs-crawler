@@ -28,6 +28,8 @@ import org.jspecify.annotations.Nullable;
  *                   {@code rating}; {@code null} when the agent opened it, and for every other stage
  * @param builtIn    the models, limits, usage and end of a run of the built-in evaluation ({@code evaluate});
  *                   {@code null} for every other stage
+ * @param cvAdvice   the target, model, usage and end of a call for CV advice ({@code cv}); {@code null} for every
+ *                   other stage
  */
 public record RunResponse(
         String id,
@@ -45,7 +47,8 @@ public record RunResponse(
         @Nullable RunRefusalBody refusal,
         @Nullable String model,
         @Nullable String builtInRunId,
-        @Nullable BuiltInRunBody builtIn) {
+        @Nullable BuiltInRunBody builtIn,
+        @Nullable CvAdviceRunBody cvAdvice) {
 
     public static RunResponse from(Run run) {
         return new RunResponse(
@@ -64,6 +67,7 @@ public record RunResponse(
                 RunRefusalBody.from(run.refusal()),
                 run.model(),
                 run.builtInRunId(),
-                run.builtIn().map(BuiltInRunBody::from).orElse(null));
+                run.builtIn().map(BuiltInRunBody::from).orElse(null),
+                run.cvAdvice().map(CvAdviceRunBody::from).orElse(null));
     }
 }

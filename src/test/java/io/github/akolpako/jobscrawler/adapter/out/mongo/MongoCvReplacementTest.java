@@ -2,11 +2,15 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.cv.CvService;
+import io.github.akolpako.jobscrawler.application.cv.CvStorage;
+import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvReader;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvUpload;
@@ -45,7 +49,11 @@ class MongoCvReplacementTest {
 
     @BeforeEach
     void assemble() {
-        service = new CvService(records, files, new FakeCvReader(), clock);
+        service = new CvService(
+                new CvStorage(records, files, new FakeCvFitRepository()),
+                new FakeCvReader(),
+                mock(AdviseCvUseCase.class),
+                clock);
     }
 
     @Test

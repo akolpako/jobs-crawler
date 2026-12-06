@@ -579,6 +579,30 @@ paths:
           description: A fault of the server
       tags:
       - cv-controller
+  /api/cv/review:
+    post:
+      operationId: cvReview
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvAdviceStartedBody"
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-controller
   /api/cv/text:
     get:
       operationId: cvText
@@ -2036,6 +2060,35 @@ paths:
           description: A fault of the server
       tags:
       - cv-fit-controller
+    post:
+      operationId: cvFitStart
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvAdviceStartedBody"
+          description: Accepted
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-fit-controller
   /api/vacancies/{id}/decisions:
     post:
       operationId: vacancyAddNote
@@ -2301,6 +2354,30 @@ components:
       - agent
       - built_in
       - user
+    AdviceAuthor:
+      type: string
+      enum:
+      - built_in
+      - agent
+    AdviceAvailabilityBlocker:
+      type: string
+      enum:
+      - key_missing
+      - advice_off
+      - no_text
+    AdvicePriority:
+      type: string
+      enum:
+      - high
+      - medium
+      - low
+    AdviceState:
+      type: string
+      enum:
+      - none
+      - running
+      - done
+      - failed
     AliasStateAliasKind:
       type: string
       enum:
@@ -3471,6 +3548,95 @@ components:
       - reevaluated
       - rescored
       - version
+    CvAdviceBody:
+      type: object
+      properties:
+        blockedBy:
+          oneOf:
+          - $ref: "#/components/schemas/AdviceAvailabilityBlocker"
+          - type: "null"
+        canRun:
+          type: boolean
+        estimateUsd:
+          type:
+          - number
+          - "null"
+      required:
+      - blockedBy
+      - canRun
+      - estimateUsd
+    CvAdviceRunBody:
+      type: object
+      properties:
+        costUsd:
+          type:
+          - number
+          - "null"
+        cvId:
+          type: string
+        kind:
+          $ref: "#/components/schemas/CvAdviceRunKind"
+        mode:
+          $ref: "#/components/schemas/ModelMode"
+        model:
+          type:
+          - string
+          - "null"
+        modelFallback:
+          type: boolean
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        stopReason:
+          oneOf:
+          - $ref: "#/components/schemas/StopReason"
+          - type: "null"
+        tier:
+          oneOf:
+          - $ref: "#/components/schemas/ModelTier"
+          - type: "null"
+        usage:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunUsageBody"
+        vacancyId:
+          type:
+          - string
+          - "null"
+      required:
+      - costUsd
+      - cvId
+      - kind
+      - mode
+      - model
+      - modelFallback
+      - provider
+      - stopReason
+      - tier
+      - usage
+      - vacancyId
+    CvAdviceRunKind:
+      type: string
+      enum:
+      - general
+      - vacancy
+    CvAdviceStartedBody:
+      type: object
+      properties:
+        runId:
+          type: string
+      required:
+      - runId
+    CvArea:
+      type: string
+      enum:
+      - headline
+      - summary
+      - experience
+      - skills
+      - education
+      - layout
+      - language
+      - other
     CvBody:
       type: object
       properties:
@@ -3493,6 +3659,8 @@ components:
           - integer
           - "null"
           format: int32
+        review:
+          $ref: "#/components/schemas/CvReviewBody"
         size:
           type: integer
           format: int32
@@ -3512,6 +3680,7 @@ components:
       - format
       - language
       - pages
+      - review
       - size
       - uploadedAt
       - version
@@ -3686,18 +3855,74 @@ components:
       - keywords
       - language_match
       - headline
+    CvFitAdviceBody:
+      type: object
+      properties:
+        at:
+          type:
+          - string
+          - "null"
+          format: date-time
+        by:
+          oneOf:
+          - $ref: "#/components/schemas/AdviceAuthor"
+          - type: "null"
+        costUsd:
+          type:
+          - number
+          - "null"
+        keywords:
+          type: array
+          items:
+            $ref: "#/components/schemas/FitKeywordBody"
+        model:
+          type:
+          - string
+          - "null"
+        reason:
+          oneOf:
+          - $ref: "#/components/schemas/StopReason"
+          - type: "null"
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/FitRecommendationBody"
+        runId:
+          type:
+          - string
+          - "null"
+        state:
+          $ref: "#/components/schemas/AdviceState"
+      required:
+      - at
+      - by
+      - costUsd
+      - keywords
+      - model
+      - reason
+      - recommendations
+      - runId
+      - state
     CvFitBody:
       type: object
       properties:
+        advice:
+          $ref: "#/components/schemas/CvAdviceBody"
         cv:
           type: boolean
         findings:
           type: array
           items:
             $ref: "#/components/schemas/CvFindingBody"
+        fit:
+          oneOf:
+          - $ref: "#/components/schemas/CvFitAdviceBody"
+          - type: "null"
       required:
+      - advice
       - cv
       - findings
+      - fit
     CvFormat:
       type: string
       enum:
@@ -3718,15 +3943,80 @@ components:
       - found
       - importance
       - term
+    CvRecommendationBody:
+      type: object
+      properties:
+        area:
+          $ref: "#/components/schemas/CvArea"
+        cvQuote:
+          type: string
+        priority:
+          $ref: "#/components/schemas/AdvicePriority"
+        problem:
+          type: string
+        suggestion:
+          type: string
+      required:
+      - area
+      - cvQuote
+      - priority
+      - problem
+      - suggestion
     CvResponse:
       type: object
       properties:
+        advice:
+          $ref: "#/components/schemas/CvAdviceBody"
         cv:
           oneOf:
           - $ref: "#/components/schemas/CvBody"
           - type: "null"
       required:
+      - advice
       - cv
+    CvReviewBody:
+      type: object
+      properties:
+        at:
+          type:
+          - string
+          - "null"
+          format: date-time
+        by:
+          oneOf:
+          - $ref: "#/components/schemas/AdviceAuthor"
+          - type: "null"
+        costUsd:
+          type:
+          - number
+          - "null"
+        model:
+          type:
+          - string
+          - "null"
+        reason:
+          oneOf:
+          - $ref: "#/components/schemas/StopReason"
+          - type: "null"
+        recommendations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvRecommendationBody"
+        runId:
+          type:
+          - string
+          - "null"
+        state:
+          $ref: "#/components/schemas/AdviceState"
+      required:
+      - at
+      - by
+      - costUsd
+      - model
+      - reason
+      - recommendations
+      - runId
+      - state
     CvSection:
       type: string
       enum:
@@ -4192,6 +4482,51 @@ components:
       enum:
       - pass
       - reject
+    FitKeywordBody:
+      type: object
+      properties:
+        alsoAs:
+          type: array
+          items:
+            type: string
+        importance:
+          $ref: "#/components/schemas/KeywordImportance"
+        term:
+          type: string
+        vacancyQuote:
+          type: string
+      required:
+      - alsoAs
+      - importance
+      - term
+      - vacancyQuote
+    FitKind:
+      type: string
+      enum:
+      - emphasize
+      - reorder
+      - rephrase
+      - add_if_true
+      - cut
+    FitRecommendationBody:
+      type: object
+      properties:
+        cvQuote:
+          type: string
+        kind:
+          $ref: "#/components/schemas/FitKind"
+        priority:
+          $ref: "#/components/schemas/AdvicePriority"
+        suggestion:
+          type: string
+        vacancyQuote:
+          type: string
+      required:
+      - cvQuote
+      - kind
+      - priority
+      - suggestion
+      - vacancyQuote
     FoundBody:
       type: object
       properties:
@@ -4589,6 +4924,8 @@ components:
       properties:
         briefs:
           type: boolean
+        cvAdvice:
+          type: boolean
         largeModel:
           type:
           - string
@@ -4616,6 +4953,7 @@ components:
           format: int64
       required:
       - briefs
+      - cvAdvice
       - largeModel
       - limits
       - mode
@@ -4628,6 +4966,10 @@ components:
       type: object
       properties:
         briefs:
+          type:
+          - boolean
+          - "null"
+        cvAdvice:
           type:
           - boolean
           - "null"
@@ -5749,6 +6091,10 @@ components:
           - "null"
         counters:
           $ref: "#/components/schemas/RunCountersBody"
+        cvAdvice:
+          oneOf:
+          - $ref: "#/components/schemas/CvAdviceRunBody"
+          - type: "null"
         dryRun:
           type: boolean
         errors:
@@ -5797,6 +6143,7 @@ components:
       - builtIn
       - builtInRunId
       - counters
+      - cvAdvice
       - dryRun
       - errors
       - finishedAt
@@ -5817,6 +6164,7 @@ components:
       - filter
       - rating
       - evaluate
+      - cv
     RunStatus:
       type: string
       enum:
@@ -5830,6 +6178,7 @@ components:
       - manual
       - startup
       - agent
+      - upload
     RunUsageBody:
       type: object
       properties:
@@ -6407,6 +6756,7 @@ components:
       - limit_vacancies
       - limit_cost
       - stopped
+      - outdated
       - key_rejected
       - billing
       - rejected_request

@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.model.MeteredRuns;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
@@ -23,7 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** The records of the built-in evaluation: every change reads the run again, so a stop from another instance stays. */
-public final class BuiltInJournal {
+public final class BuiltInJournal implements MeteredRuns {
 
     static final String INTERRUPTED = "The server stopped while the run was going";
 
@@ -61,7 +62,8 @@ public final class BuiltInJournal {
         return closed;
     }
 
-    Instant now() {
+    @Override
+    public Instant now() {
         return clock.instant();
     }
 
@@ -73,7 +75,8 @@ public final class BuiltInJournal {
         return runs.findById(id).filter(run -> run.stage() == RunStage.EVALUATE);
     }
 
-    Run read(String id) {
+    @Override
+    public Run read(String id) {
         return runs.findById(id).orElseThrow(() -> new IllegalStateException("Run " + id + " is gone"));
     }
 
@@ -94,7 +97,8 @@ public final class BuiltInJournal {
         return runs.insert(run);
     }
 
-    Run change(String id, Consumer<Run> change) {
+    @Override
+    public Run change(String id, Consumer<Run> change) {
         return OptimisticRetry.call(() -> {
             Run run = read(id);
             change.accept(run);

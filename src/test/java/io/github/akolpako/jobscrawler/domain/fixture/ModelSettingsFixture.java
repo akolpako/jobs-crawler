@@ -14,6 +14,7 @@ public final class ModelSettingsFixture {
     private ModelChoice choice = new ModelChoice.Auto(ModelTier.QUALITY);
     private boolean briefs = false;
     private boolean translate = true;
+    private boolean cvAdvice = true;
     private ModelLimits limits = new ModelLimits(50, new BigDecimal("0.75"));
     private @Nullable Long version;
 
@@ -43,6 +44,11 @@ public final class ModelSettingsFixture {
         return this;
     }
 
+    public ModelSettingsFixture withCvAdvice(boolean cvAdvice) {
+        this.cvAdvice = cvAdvice;
+        return this;
+    }
+
     public ModelSettingsFixture withLimits(int vacanciesPerStage, String costUsd) {
         this.limits = new ModelLimits(vacanciesPerStage, new BigDecimal(costUsd));
         return this;
@@ -55,6 +61,6 @@ public final class ModelSettingsFixture {
     }
 
     public ModelSettings build() {
-        return new ModelSettings(ProviderKind.ANTHROPIC, choice, briefs, translate, limits, version);
+        return new ModelSettings(ProviderKind.ANTHROPIC, choice, briefs, translate, cvAdvice, limits, version);
     }
 }

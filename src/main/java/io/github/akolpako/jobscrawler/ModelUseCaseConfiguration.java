@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler;
 
+import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
 import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
 import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
@@ -50,6 +51,12 @@ class ModelUseCaseConfiguration {
     ModelChoicesService modelChoicesService(
             ConfigureModelUseCase settings, ModelKeyRepository keys, ModelTables tables) {
         return new ModelChoicesService(settings, keys, tables);
+    }
+
+    @Bean
+    ModelAccess modelAccess(
+            ModelSettingsRepository settings, ModelKeyRepository keys, ModelTables tables, ModelKeyService keyModels) {
+        return new ModelAccess(settings, keys, tables, keyModels);
     }
 
     @Bean

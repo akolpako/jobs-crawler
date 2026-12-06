@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -131,6 +132,28 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         Assertions.assertThat(builtIn().progress())
                 .as("progress of %s", subject())
                 .isEqualTo(new BuiltInEvaluation.Progress.Ended(expected));
+        return this;
+    }
+
+    /** A call for CV advice that ended for {@code expected}. */
+    public RunAssert hasCvAdviceEnded(StopReason expected) {
+        isNotNull();
+        Assertions.assertThat(actual.cvAdvice())
+                .as("CV advice of %s", subject())
+                .get()
+                .extracting(CvAdviceRun::stopReason)
+                .isEqualTo(expected);
+        return this;
+    }
+
+    /** A call for CV advice that chose {@code expected}. */
+    public RunAssert hasCvAdviceModel(String expected) {
+        isNotNull();
+        Assertions.assertThat(actual.cvAdvice())
+                .as("CV advice of %s", subject())
+                .get()
+                .extracting(CvAdviceRun::model)
+                .isEqualTo(expected);
         return this;
     }
 

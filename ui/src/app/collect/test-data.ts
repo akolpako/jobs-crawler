@@ -31,6 +31,7 @@ export function run(overrides: Partial<Run> = {}): Run {
     model: null,
     builtInRunId: null,
     builtIn: null,
+    cvAdvice: null,
     refusal: null,
     startedAt: at(6),
     finishedAt: at(6, 4),

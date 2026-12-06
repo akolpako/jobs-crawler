@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["recommendations"],
+  "properties": {
+    "recommendations": {
+      "type": "array",
+      "description": "At most 12 recommendations on the CV, the most important first",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["area", "priority", "cvQuote", "problem", "suggestion"],
+        "properties": {
+          "area": {"type": "string", "enum": ["headline", "summary", "experience", "skills", "education", "layout", "language", "other"], "description": "The part of the CV it is about"},
+          "priority": {"type": "string", "enum": ["high", "medium", "low"], "description": "How much it matters"},
+          "cvQuote": {"type": "string", "description": "The line of the CV it is about, copied word for word, at most 200 characters; empty when it is about the CV as a whole"},
+          "problem": {"type": "string", "description": "What is wrong, in the main language, at most 300 characters"},
+          "suggestion": {"type": "string", "description": "What to do, in the main language, at most 500 characters; no number the CV does not have"}
+        }
+      }
+    }
+  }
+}

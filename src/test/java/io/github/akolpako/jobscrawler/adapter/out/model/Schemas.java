@@ -13,9 +13,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** The schemas of the tools of the answers, read from the resources as the server reads them. */
 public final class Schemas {
 
-    /** The tool of each step of the built-in evaluation. */
-    public static final List<String> TOOLS =
-            List.of("submit_filter", "submit_rating", "save_brief", "save_translation");
+    /** The tool of each step of the built-in evaluation and of each call for CV advice. */
+    public static final List<String> TOOLS = List.of(
+            "submit_filter", "submit_rating", "save_brief", "save_translation", "submit_cv_review", "submit_cv_fit");
 
     private Schemas() {}
 

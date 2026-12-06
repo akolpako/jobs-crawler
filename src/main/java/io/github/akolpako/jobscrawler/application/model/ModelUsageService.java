@@ -4,17 +4,17 @@ import io.github.akolpako.jobscrawler.application.port.in.model.ModelSpending;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;
-import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.stream.Stream;
 
-/** Sums the cost of the runs of the built-in evaluation from their records. */
+/** Sums the cost of the runs of the built-in evaluation and of the calls for CV advice from their records. */
 public class ModelUsageService implements ModelUsageQuery {
 
     private final RunRepository runs;
@@ -30,21 +30,20 @@ public class ModelUsageService implements ModelUsageQuery {
         if (days < 1 || days > MAX_DAYS) {
             throw new InvalidValueException(ModelRefusal.USAGE_DAYS.with(1, MAX_DAYS));
         }
-        List<BuiltInEvaluation> evaluations =
-                runs.findStartedSince(RunStage.EVALUATE, clock.instant().minus(Duration.ofDays(days))).stream()
-                        .map(Run::builtIn)
-                        .flatMap(Optional::stream)
-                        .toList();
+        Instant since = clock.instant().minus(Duration.ofDays(days));
+        List<Run> metered = Stream.of(RunStage.EVALUATE, RunStage.CV)
+                .flatMap(stage -> runs.findStartedSince(stage, since).stream())
+                .toList();
         BigDecimal cost = BigDecimal.ZERO.setScale(2);
         int unpriced = 0;
-        for (BuiltInEvaluation evaluation : evaluations) {
-            BigDecimal runCost = evaluation.costUsd();
+        for (Run run : metered) {
+            BigDecimal runCost = run.modelCostUsd();
             if (runCost == null) {
                 unpriced++;
             } else {
                 cost = cost.add(runCost);
             }
         }
-        return new ModelSpending(days, evaluations.size(), cost, unpriced);
+        return new ModelSpending(days, metered.size(), cost, unpriced);
     }
 }

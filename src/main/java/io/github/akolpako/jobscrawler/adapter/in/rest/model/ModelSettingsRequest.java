@@ -17,6 +17,7 @@ import org.jspecify.annotations.Nullable;
  * @param tier       required with {@code auto}, absent with {@code manual}
  * @param smallModel required with {@code manual}, absent with {@code auto}
  * @param largeModel required with {@code manual}, absent with {@code auto}
+ * @param cvAdvice   whether the text of the CV may go to the provider; absent reads as {@code true}, the default
  * @param version    the version read; {@code null} when nothing was stored. A save with another one is refused with 409
  */
 record ModelSettingsRequest(
@@ -27,6 +28,7 @@ record ModelSettingsRequest(
         @Nullable String largeModel,
         @Nullable Boolean briefs,
         @Nullable Boolean translate,
+        @Nullable Boolean cvAdvice,
         @Nullable ModelLimitsRequest limits,
         @Nullable Long version) {
 
@@ -43,6 +45,7 @@ record ModelSettingsRequest(
                 ModelChoice.of(chosen, level, smallModel, largeModel),
                 withBriefs,
                 withTranslation,
+                !Boolean.FALSE.equals(cvAdvice),
                 bounds.toDomain(),
                 version);
     }

@@ -172,7 +172,8 @@ public class CvAdviceService implements AdviseCvUseCase {
 
     /**
      * The latest call of the target on this upload: going while its lock is held, interrupted when not; failed when
-     * it ended so after what is stored.
+     * it ended so after what is stored. A call ends by writing its end before it gives the lock back, so a run read
+     * as going whose lock is free is read again: only one still going then lost its server.
      */
     private AdviceProgress progress(String target, String cvId, @Nullable Instant storedAt) {
         Optional<Run> latest = wiring.journal()
@@ -187,9 +188,13 @@ public class CvAdviceService implements AdviseCvUseCase {
             throw new IllegalStateException("A stored run has no id");
         }
         if (run.status() == RunStatus.RUNNING) {
-            return lock.held(target)
-                    ? new AdviceProgress.Running(runId)
-                    : new AdviceProgress.Failed(runId, StopReason.INTERRUPTED);
+            if (lock.held(target)) {
+                return new AdviceProgress.Running(runId);
+            }
+            run = wiring.journal().find(runId).orElse(run);
+            if (run.status() == RunStatus.RUNNING) {
+                return new AdviceProgress.Failed(runId, StopReason.INTERRUPTED);
+            }
         }
         Instant finished = run.finishedAt().orElseThrow();
         boolean failedLater = run.status() == RunStatus.FAILED && (storedAt == null || storedAt.isBefore(finished));

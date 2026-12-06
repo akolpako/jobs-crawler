@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
@@ -29,6 +30,7 @@ import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewCall;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvChecks;
@@ -67,6 +69,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -102,26 +105,30 @@ class CvAdviceServiceTest {
     private final FakeCvAdviceLock lock = new FakeCvAdviceLock();
     private final QueuedExecutor executor = new QueuedExecutor();
     private final FakeCvAdviceModel model = new FakeCvAdviceModel();
-    private final CvAdviceService service = new CvAdviceService(
-            new CvAdviceParts(
-                    new ModelAccess(
-                            settings,
-                            keys,
-                            tables,
-                            new ModelKeyService(
-                                    keys,
-                                    new ModelSettingsService(
-                                            settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                                    catalog,
-                                    new UnknownModelsLine(tables),
-                                    clock)),
-                    model,
-                    new CvGuides(),
-                    new CvChecks(SECTIONS)),
-            new CvAdviceStores(records, fits, vacancies, new FakeSettingsRepository()),
-            new CvAdviceJournal(runs, clock),
-            lock,
-            executor);
+    private final CvAdviceService service = serviceOver(runs);
+
+    private CvAdviceService serviceOver(RunRepository journalRuns) {
+        return new CvAdviceService(
+                new CvAdviceParts(
+                        new ModelAccess(
+                                settings,
+                                keys,
+                                tables,
+                                new ModelKeyService(
+                                        keys,
+                                        new ModelSettingsService(
+                                                settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                                        catalog,
+                                        new UnknownModelsLine(tables),
+                                        clock)),
+                        model,
+                        new CvGuides(),
+                        new CvChecks(SECTIONS)),
+                new CvAdviceStores(records, fits, vacancies, new FakeSettingsRepository()),
+                new CvAdviceJournal(journalRuns, clock),
+                lock,
+                executor);
+    }
 
     @BeforeEach
     void keyModelsAndCv() {
@@ -446,6 +453,16 @@ class CvAdviceServiceTest {
         }
 
         @Test
+        void review_callEndsBetweenReadAndLockCheck_readsItsEnd() {
+            Cv cv = records.find().orElseThrow();
+            CvAdviceService racing = serviceOver(new CallEndsAfterLatestRead(runs, clock));
+
+            AdviceProgress progress = racing.review(cv).progress();
+
+            assertThat(progress).isEqualTo(new AdviceProgress.Failed(abandoned.id(), StopReason.FAULT));
+        }
+
+        @Test
         void startReview_afterAbandoned_closesItInterrupted() {
             service.startReview();
 
@@ -555,6 +572,31 @@ class CvAdviceServiceTest {
                     .extracting(CvFitAdvice::keywords)
                     .asList()
                     .isEmpty();
+        }
+    }
+
+    private static final class CallEndsAfterLatestRead extends ForwardingRunRepository {
+
+        private final RunRepository delegate;
+        private final MutableClock clock;
+
+        CallEndsAfterLatestRead(RunRepository delegate, MutableClock clock) {
+            super(delegate);
+            this.delegate = delegate;
+            this.clock = clock;
+        }
+
+        @Override
+        public Optional<Run> findLatest(RunStage stage, String source) {
+            Optional<Run> read = delegate.findLatest(stage, source);
+            read.filter(run -> run.status() == RunStatus.RUNNING).ifPresent(this::endCall);
+            return read;
+        }
+
+        private void endCall(Run stale) {
+            Run current = delegate.findById(stale.id()).orElseThrow();
+            current.end(StopReason.FAULT, "provider answered 500", clock.instant());
+            delegate.update(current);
         }
     }
 }

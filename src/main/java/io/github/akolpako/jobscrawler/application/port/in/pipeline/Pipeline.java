@@ -277,6 +277,9 @@ public record Pipeline(
     /** Something the user should look at, for the list on the Digest. */
     public sealed interface Attention {}
 
+    /** Vacancies wait to be applied to and no CV is uploaded to check against them. */
+    public record CvMissing(int waiting) implements Attention {}
+
     /**
      * The source's last run was blocked by the site.
      *

@@ -1,0 +1,37 @@
+{
+  "experience": [
+    "Experience", "Work Experience", "Professional Experience", "Employment", "Employment History", "Work History",
+    "Career", "Career History", "Professional Background", "Relevant Experience",
+    "Berufserfahrung", "Berufliche Erfahrung", "Berufspraxis", "Beruflicher Werdegang", "Werdegang", "Erfahrung",
+    "Praxiserfahrung", "Beschäftigung",
+    "Expérience", "Expériences", "Expérience professionnelle", "Expériences professionnelles", "Parcours professionnel"
+  ],
+  "education": [
+    "Education", "Education and Training", "Academic Background", "Qualifications", "Studies", "Training",
+    "Ausbildung", "Bildung", "Bildungsweg", "Studium", "Aus- und Weiterbildung", "Weiterbildung", "Schulbildung",
+    "Formation", "Formations", "Études", "Etudes", "Parcours académique", "Diplômes"
+  ],
+  "skills": [
+    "Skills", "Technical Skills", "Key Skills", "Core Skills", "Competencies", "Core Competencies", "Expertise",
+    "Technologies", "Tech Stack", "Skills and Tools", "IT Skills",
+    "Kenntnisse", "Fähigkeiten", "Kompetenzen", "Fachkenntnisse", "IT-Kenntnisse", "Technische Kenntnisse",
+    "Fachkompetenzen", "Skills und Tools",
+    "Compétences", "Compétences techniques", "Compétences clés", "Connaissances", "Connaissances informatiques"
+  ],
+  "summary": [
+    "Summary", "Profile", "Professional Summary", "Profile Summary", "About Me", "Objective", "Career Objective",
+    "Personal Statement",
+    "Profil", "Kurzprofil", "Zusammenfassung", "Über mich", "Berufsprofil",
+    "Résumé", "Profil professionnel", "À propos", "A propos", "Objectif"
+  ],
+  "languages": [
+    "Languages", "Language Skills",
+    "Sprachen", "Sprachkenntnisse",
+    "Langues", "Compétences linguistiques", "Connaissances linguistiques"
+  ],
+  "certifications": [
+    "Certifications", "Certificates", "Licenses and Certifications", "Courses",
+    "Zertifikate", "Zertifizierungen", "Kurse",
+    "Certificats", "Certifications professionnelles"
+  ]
+}

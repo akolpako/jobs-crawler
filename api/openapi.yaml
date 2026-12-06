@@ -2006,6 +2006,36 @@ paths:
           description: A fault of the server
       tags:
       - duplicate-controller
+  /api/vacancies/{id}/cv-fit:
+    get:
+      operationId: cvFitFit
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvFitBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-fit-controller
   /api/vacancies/{id}/decisions:
     post:
       operationId: vacancyAddNote
@@ -2634,6 +2664,7 @@ components:
           - proposals_waiting
           - places_waiting
           - evaluation_failed
+          - cv_missing
         name:
           type:
           - string
@@ -3290,6 +3321,12 @@ components:
       - other
       - vacancy
       - words
+    ContactPlace:
+      type: string
+      enum:
+      - body
+      - header_only
+      - missing
     CostProfileBody:
       type: object
       properties:
@@ -3441,6 +3478,10 @@ components:
           type: string
         fileName:
           type: string
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvFindingBody"
         format:
           $ref: "#/components/schemas/CvFormat"
         language:
@@ -3467,6 +3508,7 @@ components:
       required:
       - cvId
       - fileName
+      - findings
       - format
       - language
       - pages
@@ -3512,11 +3554,208 @@ components:
       - full
       - partial
       - none
+    CvDateFormat:
+      type: string
+      enum:
+      - month_number
+      - month_name
+      - year
+    CvFindingBody:
+      type: object
+      properties:
+        chars:
+          type:
+          - integer
+          - "null"
+          format: int32
+        columns:
+          type:
+          - integer
+          - "null"
+          format: int32
+        count:
+          type:
+          - integer
+          - "null"
+          format: int32
+        descending:
+          type:
+          - boolean
+          - "null"
+        email:
+          oneOf:
+          - $ref: "#/components/schemas/ContactPlace"
+          - type: "null"
+        examples:
+          type: array
+          items:
+            type: string
+        fonts:
+          type: array
+          items:
+            type: string
+        formats:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvDateFormat"
+        found:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSection"
+        key:
+          $ref: "#/components/schemas/CvFindingKey"
+        keywords:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvKeywordBody"
+        language:
+          type:
+          - string
+          - "null"
+        level:
+          oneOf:
+          - $ref: "#/components/schemas/ExtractionLevel"
+          - type: "null"
+        linkedin:
+          oneOf:
+          - $ref: "#/components/schemas/ContactPlace"
+          - type: "null"
+        missing:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvSection"
+        pages:
+          type:
+          - integer
+          - "null"
+          format: int32
+        pagesWithoutText:
+          type: array
+          items:
+            type: integer
+            format: int32
+        phone:
+          oneOf:
+          - $ref: "#/components/schemas/ContactPlace"
+          - type: "null"
+        ranges:
+          type:
+          - integer
+          - "null"
+          format: int32
+        severity:
+          $ref: "#/components/schemas/CvSeverity"
+        size:
+          type:
+          - integer
+          - "null"
+          format: int32
+        source:
+          oneOf:
+          - $ref: "#/components/schemas/KeywordSource"
+          - type: "null"
+        tables:
+          type:
+          - integer
+          - "null"
+          format: int32
+        textBoxes:
+          type:
+          - integer
+          - "null"
+          format: int32
+        unmapped:
+          type:
+          - integer
+          - "null"
+          format: int32
+        vacancyLanguage:
+          type:
+          - string
+          - "null"
+        words:
+          type:
+          - integer
+          - "null"
+          format: int32
+      required:
+      - chars
+      - columns
+      - count
+      - descending
+      - email
+      - examples
+      - fonts
+      - formats
+      - found
+      - key
+      - keywords
+      - language
+      - level
+      - linkedin
+      - missing
+      - pages
+      - pagesWithoutText
+      - phone
+      - ranges
+      - severity
+      - size
+      - source
+      - tables
+      - textBoxes
+      - unmapped
+      - vacancyLanguage
+      - words
+    CvFindingKey:
+      type: string
+      enum:
+      - extraction
+      - copy_protection
+      - contacts
+      - sections
+      - dates
+      - length
+      - fonts
+      - pictures
+      - layout
+      - characters
+      - file_size
+      - language
+      - keywords
+      - language_match
+      - headline
+    CvFitBody:
+      type: object
+      properties:
+        cv:
+          type: boolean
+        findings:
+          type: array
+          items:
+            $ref: "#/components/schemas/CvFindingBody"
+      required:
+      - cv
+      - findings
     CvFormat:
       type: string
       enum:
       - pdf
       - docx
+    CvKeywordBody:
+      type: object
+      properties:
+        found:
+          type: boolean
+        importance:
+          oneOf:
+          - $ref: "#/components/schemas/KeywordImportance"
+          - type: "null"
+        term:
+          type: string
+      required:
+      - found
+      - importance
+      - term
     CvResponse:
       type: object
       properties:
@@ -3526,6 +3765,22 @@ components:
           - type: "null"
       required:
       - cv
+    CvSection:
+      type: string
+      enum:
+      - experience
+      - education
+      - skills
+      - summary
+      - languages
+      - certifications
+    CvSeverity:
+      type: string
+      enum:
+      - ok
+      - info
+      - warn
+      - fail
     CvTextBody:
       type: object
       properties:
@@ -3897,6 +4152,12 @@ components:
       - company
       - id
       - role
+    ExtractionLevel:
+      type: string
+      enum:
+      - full
+      - partial
+      - none
     FailWordUseResponse:
       type: object
       properties:
@@ -4143,6 +4404,16 @@ components:
       - accepted
       - rejected
       - unreachable
+    KeywordImportance:
+      type: string
+      enum:
+      - required
+      - preferred
+    KeywordSource:
+      type: string
+      enum:
+      - shape
+      - model
     KnownBody:
       type: object
       properties:

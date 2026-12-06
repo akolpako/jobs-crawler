@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
@@ -52,6 +53,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Agen
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.BudgetSpent;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ClosedInPreparation;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.CollectingSource;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.CvMissing;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.DuplicatesWaiting;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.EvaluationFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.PlacesWaiting;
@@ -68,6 +70,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
@@ -119,6 +122,7 @@ class PipelineServiceTest {
     private final FakeRuleProposalRepository proposals = new FakeRuleProposalRepository();
     private final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
     private final FakeApplicationRepository applications = new FakeApplicationRepository();
+    private final FakeCvRepository cvs = new FakeCvRepository();
     private final FakeCollectLock collectLock = new FakeCollectLock();
     private final FakeLimitResets resets = new FakeLimitResets();
     private final MutableClock clock = new MutableClock(NOW);
@@ -176,7 +180,7 @@ class PipelineServiceTest {
                             pipelineClock),
                     new EvaluateSummary(runs, evaluation, builtIn),
                     new ReviewSummary(vacancies),
-                    new ApplySummary(new ApplicationTally(applications, pipelineClock), clock)),
+                    new ApplySummary(new ApplicationTally(applications, pipelineClock), cvs, clock)),
             new Reminders(new WaitingPlaces(places), proposals));
 
     @BeforeEach
@@ -760,6 +764,22 @@ class PipelineServiceTest {
                             "Example AG",
                             "Senior Software Engineer",
                             closed.history().getLast().at()));
+        }
+
+        @Test
+        void pipeline_shortlistedWithoutCv_needsCv() {
+            store(vacancies, journeys.discovered(WEEK_AGO).shortlisted());
+            store(vacancies, journeys.discovered(WEEK_AGO).prepared());
+
+            assertThat(service.pipeline().attention()).containsExactly(new CvMissing(2));
+        }
+
+        @Test
+        void pipeline_shortlistedWithCv_needsNoCv() {
+            cvs.save(CvFixture.create().build());
+            store(vacancies, journeys.discovered(WEEK_AGO).shortlisted());
+
+            assertThat(service.pipeline().attention()).isEmpty();
         }
 
         @Test

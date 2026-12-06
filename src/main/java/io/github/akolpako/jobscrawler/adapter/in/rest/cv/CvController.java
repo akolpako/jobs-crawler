@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
+import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFile;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
@@ -33,14 +34,16 @@ class CvController {
             MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 
     private final ManageCvUseCase cvs;
+    private final CheckCvUseCase checks;
 
-    CvController(ManageCvUseCase cvs) {
+    CvController(ManageCvUseCase cvs, CheckCvUseCase checks) {
         this.cvs = cvs;
+        this.checks = checks;
     }
 
     @GetMapping
     CvResponse get() {
-        return CvResponse.of(cvs.cv());
+        return CvResponse.of(cvs.cv(), checks);
     }
 
     /** Without {@code version} only the first upload; a replacement sends the version it read, 409 when stale. */
@@ -51,7 +54,7 @@ class CvController {
             throw new InvalidValueException(CvRefusal.TOO_LARGE.with(CvUpload.MAX_MEGABYTES));
         }
         String name = Objects.requireNonNullElse(file.getOriginalFilename(), "");
-        return CvResponse.of(Optional.of(cvs.upload(new CvUpload(name, file.getBytes()), version)));
+        return CvResponse.of(Optional.of(cvs.upload(new CvUpload(name, file.getBytes()), version)), checks);
     }
 
     @DeleteMapping

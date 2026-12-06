@@ -3,8 +3,10 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.cv.CvFinding;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
 import java.time.Instant;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -14,6 +16,7 @@ import org.jspecify.annotations.Nullable;
  * @param pages    {@code null} for a .docx, which has no pages
  * @param language {@code null} when the server cannot tell it
  * @param version  a replacement and a deletion send it back
+ * @param findings what a parser reads of the CV, by the checks that need no model
  */
 record CvBody(
         String cvId,
@@ -24,9 +27,10 @@ record CvBody(
         int words,
         @Nullable String language,
         Instant uploadedAt,
-        long version) {
+        long version,
+        List<CvFindingBody> findings) {
 
-    static CvBody from(Cv cv) {
+    static CvBody from(Cv cv, List<CvFinding> findings) {
         Long version = cv.version();
         if (version == null) {
             throw new IllegalArgumentException("A CV without a version is not stored");
@@ -40,6 +44,7 @@ record CvBody(
                 cv.extract().words(),
                 cv.extract().language(),
                 cv.uploadedAt(),
-                version);
+                version,
+                findings.stream().map(CvFindingBody::from).toList());
     }
 }

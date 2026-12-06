@@ -43,6 +43,7 @@ class ArchitectureTest {
                                     ".*\\.application\\.collect\\.(CollectProgress|CardIntake|SourceThrottle|PoliteCaller)(\\$.*)?")
                     || javaClass.getName().endsWith(".adapter.out.source.HtmlText$Writer")
                     || javaClass.getName().endsWith(".adapter.out.cv.DocxPart")
+                    || javaClass.getName().endsWith(".adapter.in.rest.cv.CvFindingBody$Values")
                     || javaClass.getName().endsWith(".adapter.out.model.anthropic.AnthropicConversation")
                     || javaClass.getName().endsWith(".application.evaluation.BuiltInBriefs"));
 

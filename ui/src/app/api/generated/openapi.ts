@@ -852,6 +852,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/vacancies/{id}/cv-fit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["cvFitFit"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/vacancies/{id}/decisions": {
         readonly parameters: {
             readonly query?: never;
@@ -1090,7 +1106,7 @@ export interface components {
             readonly duplicatePlaces: number | null;
             readonly error: string | null;
             /** @enum {string} */
-            readonly kind: "source_blocked" | "source_empty" | "budget_spent" | "run_failed" | "closed_in_preparation" | "agent_queue" | "duplicates_waiting" | "proposals_waiting" | "places_waiting" | "evaluation_failed";
+            readonly kind: "source_blocked" | "source_empty" | "budget_spent" | "run_failed" | "closed_in_preparation" | "agent_queue" | "duplicates_waiting" | "proposals_waiting" | "places_waiting" | "evaluation_failed" | "cv_missing";
             readonly name: string | null;
             readonly reason: components["schemas"]["StopReason"] | null;
             readonly role: string | null;
@@ -1310,6 +1326,8 @@ export interface components {
             readonly vacancy: components["schemas"]["ComparedSideBody"];
             readonly words: readonly number[];
         };
+        /** @enum {string} */
+        readonly ContactPlace: "body" | "header_only" | "missing";
         readonly CostProfileBody: {
             /** Format: int32 */
             readonly briefs: number;
@@ -1367,6 +1385,7 @@ export interface components {
         readonly CvBody: {
             readonly cvId: string;
             readonly fileName: string;
+            readonly findings: readonly components["schemas"]["CvFindingBody"][];
             readonly format: components["schemas"]["CvFormat"];
             readonly language: string | null;
             /** Format: int32 */
@@ -1393,10 +1412,66 @@ export interface components {
         /** @enum {string} */
         readonly CvCheckExtractability: "full" | "partial" | "none";
         /** @enum {string} */
+        readonly CvDateFormat: "month_number" | "month_name" | "year";
+        readonly CvFindingBody: {
+            /** Format: int32 */
+            readonly chars: number | null;
+            /** Format: int32 */
+            readonly columns: number | null;
+            /** Format: int32 */
+            readonly count: number | null;
+            readonly descending: boolean | null;
+            readonly email: components["schemas"]["ContactPlace"] | null;
+            readonly examples: readonly string[];
+            readonly fonts: readonly string[];
+            readonly formats: readonly components["schemas"]["CvDateFormat"][];
+            readonly found: readonly components["schemas"]["CvSection"][];
+            readonly key: components["schemas"]["CvFindingKey"];
+            readonly keywords: readonly components["schemas"]["CvKeywordBody"][];
+            readonly language: string | null;
+            readonly level: components["schemas"]["ExtractionLevel"] | null;
+            readonly linkedin: components["schemas"]["ContactPlace"] | null;
+            readonly missing: readonly components["schemas"]["CvSection"][];
+            /** Format: int32 */
+            readonly pages: number | null;
+            readonly pagesWithoutText: readonly number[];
+            readonly phone: components["schemas"]["ContactPlace"] | null;
+            /** Format: int32 */
+            readonly ranges: number | null;
+            readonly severity: components["schemas"]["CvSeverity"];
+            /** Format: int32 */
+            readonly size: number | null;
+            readonly source: components["schemas"]["KeywordSource"] | null;
+            /** Format: int32 */
+            readonly tables: number | null;
+            /** Format: int32 */
+            readonly textBoxes: number | null;
+            /** Format: int32 */
+            readonly unmapped: number | null;
+            readonly vacancyLanguage: string | null;
+            /** Format: int32 */
+            readonly words: number | null;
+        };
+        /** @enum {string} */
+        readonly CvFindingKey: "extraction" | "copy_protection" | "contacts" | "sections" | "dates" | "length" | "fonts" | "pictures" | "layout" | "characters" | "file_size" | "language" | "keywords" | "language_match" | "headline";
+        readonly CvFitBody: {
+            readonly cv: boolean;
+            readonly findings: readonly components["schemas"]["CvFindingBody"][];
+        };
+        /** @enum {string} */
         readonly CvFormat: "pdf" | "docx";
+        readonly CvKeywordBody: {
+            readonly found: boolean;
+            readonly importance: components["schemas"]["KeywordImportance"] | null;
+            readonly term: string;
+        };
         readonly CvResponse: {
             readonly cv: components["schemas"]["CvBody"] | null;
         };
+        /** @enum {string} */
+        readonly CvSection: "experience" | "education" | "skills" | "summary" | "languages" | "certifications";
+        /** @enum {string} */
+        readonly CvSeverity: "ok" | "info" | "warn" | "fail";
         readonly CvTextBody: {
             /** Format: int32 */
             readonly pages: number | null;
@@ -1521,6 +1596,8 @@ export interface components {
             readonly id: string;
             readonly role: string;
         };
+        /** @enum {string} */
+        readonly ExtractionLevel: "full" | "partial" | "none";
         readonly FailWordUseResponse: {
             /** Format: int32 */
             readonly rejected: number;
@@ -1602,6 +1679,10 @@ export interface components {
         readonly JournalVerdict: "merged" | "merged_hidden" | "parallel" | "reposted" | "doubtful" | "none" | "not_duplicate" | "split";
         /** @enum {string} */
         readonly KeyCheckOutcome: "accepted" | "rejected" | "unreachable";
+        /** @enum {string} */
+        readonly KeywordImportance: "required" | "preferred";
+        /** @enum {string} */
+        readonly KeywordSource: "shape" | "model";
         readonly KnownBody: {
             readonly id: string;
             readonly matched: string | null;
@@ -5143,6 +5224,46 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ComparisonResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly cvFitFit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["CvFitBody"];
                 };
             };
             /** @description Refused by the server */

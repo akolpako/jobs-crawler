@@ -13,6 +13,13 @@ public final class CvExtractFixture {
     private List<Integer> pagesWithoutText = List.of();
     private List<CvFont> fonts = List.of(new CvFont("Helvetica", false));
     private String header = "";
+    private String footer = "";
+    private int unmapped;
+    private int pictures;
+    private int columns = 1;
+    private int tables;
+    private int textBoxes;
+    private boolean copyProtected;
     private @Nullable String language = "en";
 
     private CvExtractFixture() {}
@@ -45,12 +52,57 @@ public final class CvExtractFixture {
         return this;
     }
 
+    public CvExtractFixture withFooter(String footer) {
+        this.footer = footer;
+        return this;
+    }
+
+    public CvExtractFixture withUnmapped(int unmapped) {
+        this.unmapped = unmapped;
+        return this;
+    }
+
+    public CvExtractFixture withPictures(int pictures) {
+        this.pictures = pictures;
+        return this;
+    }
+
+    public CvExtractFixture withFonts(List<CvFont> fonts) {
+        this.fonts = fonts;
+        return this;
+    }
+
+    public CvExtractFixture withLayout(int columns, int tables, int textBoxes) {
+        this.columns = columns;
+        this.tables = tables;
+        this.textBoxes = textBoxes;
+        return this;
+    }
+
+    public CvExtractFixture copyProtected() {
+        this.copyProtected = true;
+        return this;
+    }
+
     public CvExtractFixture withLanguage(@Nullable String language) {
         this.language = language;
         return this;
     }
 
     public CvExtract build() {
-        return new CvExtract(text, pages, pagesWithoutText, 0, fonts, 0, 1, 0, 0, header, "", false, language);
+        return new CvExtract(
+                text,
+                pages,
+                pagesWithoutText,
+                unmapped,
+                fonts,
+                pictures,
+                columns,
+                tables,
+                textBoxes,
+                header,
+                footer,
+                copyProtected,
+                language);
     }
 }

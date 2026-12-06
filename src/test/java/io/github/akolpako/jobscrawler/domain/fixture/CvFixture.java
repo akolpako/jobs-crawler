@@ -49,6 +49,11 @@ public final class CvFixture {
         return this;
     }
 
+    public CvFixture withSize(int size) {
+        this.size = size;
+        return this;
+    }
+
     public CvFixture withExtract(CvExtract extract) {
         this.extract = extract;
         return this;

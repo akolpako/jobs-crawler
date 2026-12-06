@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInE
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
@@ -53,8 +54,8 @@ class PipelineUseCaseConfiguration {
     }
 
     @Bean
-    ApplySummary applySummary(ApplicationTally applications, Clock clock) {
-        return new ApplySummary(applications, clock);
+    ApplySummary applySummary(ApplicationTally applications, CvRepository cvs, Clock clock) {
+        return new ApplySummary(applications, cvs, clock);
     }
 
     @Bean

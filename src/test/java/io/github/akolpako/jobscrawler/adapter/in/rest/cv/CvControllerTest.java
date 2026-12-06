@@ -10,11 +10,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFile;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
+import io.github.akolpako.jobscrawler.domain.cv.CvFinding;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
 import io.github.akolpako.jobscrawler.domain.cv.CvUpload;
@@ -48,15 +50,25 @@ class CvControllerTest {
                     .build())
             .withVersion(3L)
             .build();
+    private static final List<CvFinding> PROTECTED = List.of(new CvFinding.CopyProtection(true));
     private static final String STORED_JSON = """
             {"cv": {"cvId": "cv-1", "fileName": "alex-example-cv.pdf", "format": "pdf", "size": 2048,
-             "pages": 2, "words": 4, "language": "en", "uploadedAt": "2026-12-01T09:00:00Z", "version": 3}}""";
+             "pages": 2, "words": 4, "language": "en", "uploadedAt": "2026-12-01T09:00:00Z", "version": 3,
+             "findings": [
+              {"key": "copy_protection", "severity": "warn", "level": null, "chars": null, "pagesWithoutText": [],
+               "unmapped": null, "email": null, "phone": null, "linkedin": null, "found": [], "missing": [],
+               "formats": [], "ranges": null, "descending": null, "pages": null, "words": null, "fonts": [],
+               "count": null, "columns": null, "tables": null, "textBoxes": null, "examples": [], "size": null,
+               "language": null, "vacancyLanguage": null, "source": null, "keywords": []}]}}""";
 
     @Autowired
     private MockMvcTester mvc;
 
     @MockitoBean
     private ManageCvUseCase cvs;
+
+    @MockitoBean
+    private CheckCvUseCase checks;
 
     @Test
     void get_none_returnsNullCv() {
@@ -66,8 +78,9 @@ class CvControllerTest {
     }
 
     @Test
-    void get_stored_returnsItWithoutText() {
+    void get_stored_returnsItWithFindingsWithoutText() {
         given(cvs.cv()).willReturn(Optional.of(STORED));
+        given(checks.findings(STORED)).willReturn(PROTECTED);
 
         assertThat(mvc.get().uri("/api/cv")).hasStatusOk().bodyJson().isStrictlyEqualTo(STORED_JSON);
     }
@@ -78,6 +91,7 @@ class CvControllerTest {
         @Test
         void post_first_uploadsWithoutVersion() {
             given(cvs.upload(any(), isNull())).willReturn(STORED);
+            given(checks.findings(STORED)).willReturn(PROTECTED);
 
             assertThat(upload(file(PDF_BYTES))).hasStatusOk().bodyJson().isStrictlyEqualTo(STORED_JSON);
         }

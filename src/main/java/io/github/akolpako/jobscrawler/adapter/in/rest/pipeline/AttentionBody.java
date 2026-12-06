@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Agen
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.Attention;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.BudgetSpent;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.ClosedInPreparation;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.CvMissing;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.DuplicatesWaiting;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.EvaluationFailed;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.PlacesWaiting;
@@ -23,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * {@code budget_spent} have {@code source}, {@code name}, {@code runId}, {@code at}, and {@code source_blocked} also {@code blockedInARow}
  * and {@code coolingUntil}, when the cooldown after the blocks ends; {@code run_failed} has {@code runId},
  * {@code stage}, {@code source} (for {@code collect}), {@code error}, {@code at}; {@code closed_in_preparation}
- * has {@code vacancyId}, {@code company}, {@code role}, {@code at}; {@code agent_queue}, {@code duplicates_waiting} and {@code proposals_waiting} have {@code waiting}; {@code places_waiting} has
+ * has {@code vacancyId}, {@code company}, {@code role}, {@code at}; {@code agent_queue}, {@code duplicates_waiting}, {@code proposals_waiting} and {@code cv_missing}, vacancies to
+ * apply to while no CV is uploaded, have {@code waiting}; {@code places_waiting} has
  * {@code unrecognisedPlaces} and {@code duplicatePlaces}; {@code evaluation_failed}, the latest run of the built-in
  * evaluation failed, has {@code runId}, {@code reason}, {@code error} and {@code at}, when it ended. Fields a kind does not have are {@code null}.
  */
@@ -39,7 +41,8 @@ record AttentionBody(
                     "duplicates_waiting",
                     "proposals_waiting",
                     "places_waiting",
-                    "evaluation_failed"
+                    "evaluation_failed",
+                    "cv_missing"
                 })
         String kind,
 
@@ -223,6 +226,24 @@ record AttentionBody(
                         null,
                         null,
                         ApiKeys.of(failed.reason()));
+            case CvMissing missing ->
+                new AttentionBody(
+                        "cv_missing",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        missing.waiting(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null);
             case PlacesWaiting places ->
                 new AttentionBody(
                         "places_waiting",

@@ -310,6 +310,7 @@ export interface ScreenNavLabel {
         display: none;
       }
       .tab {
+        flex: none;
         width: auto;
         grid-template-columns: auto auto;
         border: 1px solid var(--line);

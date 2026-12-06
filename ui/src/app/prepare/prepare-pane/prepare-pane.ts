@@ -10,7 +10,6 @@ import { reviewsText } from '../../review/vacancy-preview/vacancy-preview';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { CompanyCard } from '../../shared/company-card/company-card';
 import { FactGrid } from '../../shared/fact-grid/fact-grid';
-import { Files } from '../../shared/files/files';
 import { PlaceName } from '../../shared/place/place';
 import { RatingWhy } from '../../shared/rating-why/rating-why';
 import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
@@ -20,13 +19,12 @@ import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/va
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../../vacancy/vacancy-view';
 import { CvFitPart } from '../cv/cv-fit';
 import { PrepareListId } from '../prepare-lists';
-import { closedFrom, dayOf, outcomeText, preparationFiles, PrepareOutcome } from '../prepare-view';
+import { closedFrom, dayOf, outcomeText, PrepareOutcome } from '../prepare-view';
 import { I18n } from '../../i18n/i18n';
 
 /**
  * The selected vacancy of a Prepare list: the head with the menu of similar postings (`[similar]`), the actions, what
- * comes next, the CV for this vacancy with its recommendations (not in Closed, where nothing is sent) and the files of
- * an old preparation of the agent, read only, then what the Review pane shows: facts, why it is in its band, company and
+ * comes next, the CV for this vacancy with its recommendations (not in Closed, where nothing is sent), then what the Review pane shows: facts, why it is in its band, company and
  * text. The rows of Prepare come from `GET /api/vacancies`, not from the review, so the pane reads the vacancy, its
  * company and the criteria version it was rated by, as the Vacancy screen does. A vacancy decided in this visit shows
  * what was done instead of the actions.
@@ -39,7 +37,6 @@ import { I18n } from '../../i18n/i18n';
     CompanyCard,
     CvFitPart,
     FactGrid,
-    Files,
     PlaceName,
     RatingWhy,
     ReasonPicker,
@@ -74,7 +71,7 @@ import { I18n } from '../../i18n/i18n';
                 }}<a class="link" routerLink="/applied" [queryParams]="{ vacancy: vacancy().id }">{{
                   t().prepare.pane.applied
                 }}</a
-                >{{ ' ' }}{{ t().prepare.pane.appliedShows }}{{ appliedFiles() }}.</span
+                >{{ ' ' }}{{ t().prepare.pane.appliedShows }}.</span
               >
             } @else {
               <app-status-icon kind="idle" [label]="t().prepare.pane.rejected" />
@@ -105,8 +102,7 @@ import { I18n } from '../../i18n/i18n';
           <app-status-icon kind="warn" [label]="t().prepare.pane.closed" />
           <span
             ><b>{{ t().prepare.pane.closedBy }}</b
-            >{{ t().prepare.pane.closedText(closedDay(), wasBefore())
-            }}{{ files().length > 0 ? t().prepare.pane.filesStay : '' }}</span
+            >{{ t().prepare.pane.closedText(closedDay(), wasBefore()) }}</span
           >
         </p>
       </section>
@@ -118,18 +114,6 @@ import { I18n } from '../../i18n/i18n';
     }
     @if (list() !== 'closed') {
       <app-cv-fit [vacancyId]="vacancy().id" />
-    }
-    @if (vacancy().preparation) {
-      <section>
-        <h4>
-          {{ t().prepare.pane.files }}<small>{{ t().prepare.pane.readOnly }}</small>
-        </h4>
-        @if (files().length > 0) {
-          <app-files [files]="files()" />
-        } @else {
-          <p class="no-files">{{ t().prepare.pane.noFiles }}</p>
-        }
-      </section>
     }
 
     <ng-template #placeFact>
@@ -279,11 +263,6 @@ import { I18n } from '../../i18n/i18n';
       text-decoration: underline;
       cursor: pointer;
     }
-    .no-files {
-      margin: 0;
-      color: var(--muted);
-      font-size: var(--t-body);
-    }
   `,
 })
 export class PreparePane {
@@ -332,7 +311,6 @@ export class PreparePane {
   protected readonly text = viewChild(VacancyText);
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
 
-  protected readonly files = computed(() => preparationFiles(this.t().vacancy, this.vacancy()));
   /** The status of an old preparation of the agent; empty for a shortlisted vacancy. */
   protected readonly was = computed(() => {
     const status = this.vacancy().status;
@@ -353,13 +331,6 @@ export class PreparePane {
       ? this.t().prepare.pane.notBack
       : this.t().prepare.pane.keptInRejected;
   });
-  protected readonly appliedFiles = computed(() => {
-    const done = this.outcome();
-    return done?.kind === 'applied' && done.files > 0
-      ? this.t().prepare.pane.withFiles(this.t().prepare.files(done.files))
-      : '';
-  });
-
   protected day(status: string): string {
     return dayOf(this.i18n.formats(), this.vacancy(), status);
   }

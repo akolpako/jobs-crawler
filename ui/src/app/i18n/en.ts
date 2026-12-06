@@ -1350,12 +1350,9 @@ export const en = {
     was: { preparing: 'In work', prepared: 'Prepared' } as Readonly<Record<string, string>>,
     appliedToday: 'Applied today.',
     rejected: (reason: string) => `Rejected: ${reason}.`,
-    /** "two files", "one file"; a number past five as digits. */
-    files: (n: number) =>
-      `${['no', 'one', 'two', 'three', 'four', 'five'][n] ?? n} ${n === 1 ? 'file' : 'files'}`,
     applyTitle: 'Mark as applied?',
-    applyText: (role: string, company: string, files: string) =>
-      `${role} at ${company} moves to Applied with today as the day it was sent${files ? ` and its ${files}` : ''}. This cannot be taken back.`,
+    applyText: (role: string, company: string) =>
+      `${role} at ${company} moves to Applied with today as the day it was sent. This cannot be taken back.`,
     aHiddenEmployer: 'a hidden employer',
     closedFrom: {
       shortlisted: 'shortlisted',
@@ -1366,20 +1363,15 @@ export const en = {
     pane: {
       applied: 'Applied',
       appliedShows: 'shows the application',
-      withFiles: (files: string) => ` with its ${files}`,
       rejected: 'Rejected',
       closed: 'Closed',
       closedBy: 'Closed by the employer',
       closedText: (day: string, was: string) =>
         ` · ${day}. It was ${was}; there is nothing to send.`,
-      filesStay: ' Its files stay where they are.',
       shortlistedOn: (day: string, was: string) =>
         `Shortlisted ${day}${was ? `; the agent had it ${was === 'preparing' ? 'in work' : 'prepared'}` : ''}.`,
       sendYourself: 'Send the application yourself',
       thenMark: ', then mark it as applied.',
-      files: 'Files',
-      readOnly: "from the agent's preparation, read only",
-      noFiles: 'The agent recorded no files.',
       notBack: 'It does not come back: its application was started.',
       keptInRejected:
         'Review → Rejected keeps it for 30 days; from there it can go back to Review.',

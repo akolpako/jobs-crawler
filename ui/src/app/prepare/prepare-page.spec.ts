@@ -345,7 +345,7 @@ describe('PreparePage', () => {
       const question = await vi.waitFor(() => TestBed.inject(Confirmation).question()!);
       expect(question).toEqual({
         title: 'Mark as applied?',
-        text: 'Staff Software Engineer at Aareblick Health AG moves to Applied with today as the day it was sent and its two files. This cannot be taken back.',
+        text: 'Staff Software Engineer at Aareblick Health AG moves to Applied with today as the day it was sent. This cannot be taken back.',
         confirm: 'Mark applied',
       });
       TestBed.inject(Confirmation).answer(true);
@@ -356,7 +356,7 @@ describe('PreparePage', () => {
 
       expect(texts('app-pick-list li.is-decided .outcome')).toEqual(['Applied today.']);
       expect(texts('app-prepare-pane .state-note > span')).toEqual([
-        'Applied today. Applied shows the application with its two files.',
+        'Applied today. Applied shows the application.',
       ]);
       expect(element.querySelector('app-prepare-pane .state-note a')?.getAttribute('href')).toBe(
         '/applied?vacancy=v3',

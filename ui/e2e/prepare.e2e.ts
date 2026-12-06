@@ -13,7 +13,6 @@ import {
 
 const READY_ROLE = 'Staff Software Engineer, Customer Data';
 const CLOSED_ROLE = 'Senior Backend Engineer, Ticketing';
-const APPLICATIONS = '/Users/me/Documents/applications/Aare Data/';
 
 /** Prepare: To apply, with the old preparations of the agent, and those the employer closed while they waited here. */
 function screen(page: Page) {
@@ -52,7 +51,7 @@ function fit(page: Page) {
 }
 
 test.describe('Prepare', () => {
-  test('opens To apply with an old preparation of the agent, its pill and its files read only', async ({
+  test('opens To apply with an old preparation of the agent, its pill and no files', async ({
     page,
   }) => {
     const { title, rows, pane } = screen(page);
@@ -74,15 +73,7 @@ test.describe('Prepare', () => {
     await expect(pane.locator('.next')).toContainText(
       'the agent had it prepared. Send the application yourself, then mark it as applied.',
     );
-    await expect(pane.locator('h4', { hasText: 'Files' })).toContainText(
-      "from the agent's preparation, read only",
-    );
-    await expect(pane.locator('app-files .path')).toHaveText([
-      `${APPLICATIONS}Aare Data.md`,
-      `${APPLICATIONS}CV_Andrea_Muster.pdf`,
-      `${APPLICATIONS}Motivationsschreiben_Andrea_Muster.pdf`,
-      `${APPLICATIONS}cv-variant.yaml`,
-    ]);
+    await expect(pane.locator('app-files')).toHaveCount(0);
     await expect(pane.locator('app-rating-why h4')).toContainText('Why Green');
     await expect(page.locator('app-stage-hint')).toContainText(
       'Add your CV here and get its checks. /jobs prepare in Claude Code does the same.',

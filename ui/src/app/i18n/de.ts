@@ -1327,10 +1327,9 @@ export const de: Catalog = {
     was: { preparing: 'In Arbeit', prepared: 'Vorbereitet' },
     appliedToday: 'Heute beworben.',
     rejected: (reason) => `Abgelehnt: ${reason}.`,
-    files: (n) => `${num(n)} ${n === 1 ? 'Datei' : 'Dateien'}`,
     applyTitle: 'Als beworben markieren?',
-    applyText: (role, company, files) =>
-      `${role} bei ${company} wechselt zu Beworben mit heute als Versanddatum${files ? ` und ihren ${files}` : ''}. Das lässt sich nicht zurücknehmen.`,
+    applyText: (role, company) =>
+      `${role} bei ${company} wechselt zu Beworben mit heute als Versanddatum. Das lässt sich nicht zurücknehmen.`,
     aHiddenEmployer: 'einem verborgenen Arbeitgeber',
     closedFrom: {
       shortlisted: 'ausgewählt',
@@ -1341,21 +1340,16 @@ export const de: Catalog = {
     pane: {
       applied: 'Beworben',
       appliedShows: 'zeigt die Bewerbung',
-      withFiles: (files) => ` mit ihren ${files}`,
       rejected: 'Abgelehnt',
       closed: 'Geschlossen',
       closedBy: 'Vom Arbeitgeber geschlossen',
       closedText: (day, was) => ` · ${end(day)} Sie war ${was}; es gibt nichts zu senden.`,
-      filesStay: ' Ihre Dateien bleiben, wo sie sind.',
       shortlistedOn: (day, was) =>
         was
           ? `Ausgewählt ${day}; beim Agenten war sie ${was === 'preparing' ? 'in Arbeit' : 'vorbereitet'}.`
           : `Ausgewählt ${end(day)}`,
       sendYourself: 'Senden Sie die Bewerbung selbst',
       thenMark: ' und markieren Sie sie dann als beworben.',
-      files: 'Dateien',
-      readOnly: 'aus der Vorbereitung des Agenten, nur lesen',
-      noFiles: 'Der Agent hat keine Dateien erfasst.',
       notBack: 'Sie kommt nicht zurück: ihre Bewerbung wurde begonnen.',
       keptInRejected:
         'Sichten → Abgelehnt behält sie 30 Tage; von dort kann sie zurück zu Sichten.',

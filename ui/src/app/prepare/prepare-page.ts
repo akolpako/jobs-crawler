@@ -49,7 +49,7 @@ import {
 import { I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
 import { reasonLabel } from '../shared/mark-words';
-import { applyQuestion, outcomeText, preparationFiles, PrepareOutcome } from './prepare-view';
+import { applyQuestion, outcomeText, PrepareOutcome } from './prepare-view';
 
 /** The statuses of the agent's old preparations: their rows carry a quiet pill. */
 const OLD_STATUSES: ReadonlySet<string> = new Set(['preparing', 'prepared']);
@@ -367,8 +367,7 @@ export class PreparePage {
     const vacancy = this.waiting();
     if (!vacancy || this.open()?.id !== 'apply') return;
     if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
-    const files = preparationFiles(this.t().vacancy, vacancy).length;
-    this.decide(vacancy, { status: 'applied' }, { kind: 'applied', files });
+    this.decide(vacancy, { status: 'applied' }, { kind: 'applied' });
   }
 
   protected startReject(): void {

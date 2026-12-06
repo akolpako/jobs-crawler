@@ -14,20 +14,20 @@ const PREPARED = detail({
 });
 
 describe('the words of Prepare', () => {
-  it('asks before Mark applied with the files counted', () => {
+  it('asks before Mark applied without its files', () => {
     expect(applyQuestion(en, PREPARED)).toEqual({
       title: 'Mark as applied?',
-      text: 'Tech Lead Payments at Halden Pay AG moves to Applied with today as the day it was sent and its two files. This cannot be taken back.',
+      text: 'Tech Lead Payments at Halden Pay AG moves to Applied with today as the day it was sent. This cannot be taken back.',
       confirm: 'Mark applied',
     });
   });
 
-  it('asks in Russian with the files in the form of the number', () => {
+  it('asks in Russian', () => {
     expect([
       applyQuestion(ru, PREPARED).text,
       outcomeText(ru.prepare, { kind: 'rejected', label: 'Language', started: true }),
     ]).toEqual([
-      '«Tech Lead Payments» в Halden Pay AG переходит в Отклики с сегодняшним днём отправки вместе с файлами (2 файла). Это нельзя отменить.',
+      '«Tech Lead Payments» в Halden Pay AG переходит в Отклики с сегодняшним днём отправки. Это нельзя отменить.',
       'Отклонена: language.',
     ]);
   });

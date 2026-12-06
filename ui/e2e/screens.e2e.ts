@@ -95,7 +95,6 @@ const SCREENS: Screen[] = [
         .locator('app-pick-list li', { hasText: 'Staff Software Engineer, Customer Data' })
         .locator('.pick')
         .click();
-      await expect(page.locator('app-prepare-pane app-files')).toBeVisible();
       await expect(page.locator('app-prepare-pane app-cv-fit h4').first()).toBeVisible();
       await expect(page.locator('app-prepare-pane app-company-card')).toBeVisible();
     },

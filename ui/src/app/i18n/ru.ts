@@ -1319,10 +1319,9 @@ export const ru: Catalog = {
     was: { preparing: 'В работе', prepared: 'Подготовлена' },
     appliedToday: 'Отклик отправлен сегодня.',
     rejected: (reason) => `Отклонена: ${reason}.`,
-    files: (count) => n(count, 'файл', 'файла', 'файлов'),
     applyTitle: 'Отметить отклик?',
-    applyText: (role, company, files) =>
-      `«${role}» в ${company} переходит в Отклики с сегодняшним днём отправки${files ? ` вместе с файлами (${files})` : ''}. Это нельзя отменить.`,
+    applyText: (role, company) =>
+      `«${role}» в ${company} переходит в Отклики с сегодняшним днём отправки. Это нельзя отменить.`,
     aHiddenEmployer: 'скрытом работодателе',
     closedFrom: {
       shortlisted: 'в шорт-листе',
@@ -1333,21 +1332,16 @@ export const ru: Catalog = {
     pane: {
       applied: 'Отклики',
       appliedShows: 'показывают отклик',
-      withFiles: (files) => ` с файлами (${files})`,
       rejected: 'Отклонена',
       closed: 'Закрыта',
       closedBy: 'Закрыта работодателем',
       closedText: (day, was) => ` · ${end(day)} Она была ${was}; отправлять нечего.`,
-      filesStay: ' Её файлы остаются на месте.',
       shortlistedOn: (day, was) =>
         was
           ? `В шорт-листе с ${day}; у агента она была ${was === 'preparing' ? 'в работе' : 'подготовлена'}.`
           : `В шорт-листе с ${end(day)}`,
       sendYourself: 'Отправьте отклик сами',
       thenMark: ', затем отметьте его.',
-      files: 'Файлы',
-      readOnly: 'из подготовки агента, только чтение',
-      noFiles: 'Агент не записал файлов.',
       notBack: 'Она не вернётся: отклик уже начат.',
       keptInRejected:
         'Просмотр → Отклонённые хранит её 30 дней; оттуда её можно вернуть в Просмотр.',

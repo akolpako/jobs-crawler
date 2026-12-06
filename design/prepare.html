@@ -297,11 +297,10 @@
         plus: [['Java, Spring', 3], ['Product company', 1]], minus: [['Office 4 days', -1]], sources: ['LinkedIn'],
         facts: [['Office', '4 days'], ['Language', 'German']], shortlisted: '21 Nov', fit: false,
         summary: 'Route planning for parcel logistics. Three sites, one team; four office days a week.' },
-      // Old preparations of the agent stay readable: a quiet pill of their status and their files, read only.
+      // Old preparations of the agent stay readable: a quiet pill of their status.
       { role: 'Staff Software Engineer', company: 'Aareblick Health AG', place: at('3011 Bern', 'bern'), posted: '12 Nov', score: 86, raw: 9, lang: 'English', was: 'Prepared',
         plus: [['Staff scope', 4], ['Java, Spring, Kafka', 3], ['Regulated systems', 2]], minus: [], sources: ['jobs.ch'],
         facts: [['Office', 'Hybrid, 2 days'], ['Language', 'English']], shortlisted: '18 Nov', fit: true,
-        files: [['note', '/Users/me/Documents/applications/Aareblick Health/Aareblick Health.md'], ['cv', '/Users/me/Documents/applications/Aareblick Health/CV_Mira_Beispiel.pdf']],
         summary: 'Technical owner of the patient record platform of a hospital group. Java 21, Kafka, team of eight.' },
       { role: 'Staff Engineer, Ticketing Backend for Regional Transport Operators', company: 'Rotsee Mobility AG', place: at('Bern', 'bern'), posted: '13 Nov', score: 84, raw: 8, lang: 'English', was: 'In work',
         plus: [['Lead scope', 4], ['Java, Spring', 3], ['Transport', 1]], minus: [], sources: ['jobs.ch'],
@@ -321,7 +320,7 @@
     const ROLES = ['Senior Software Engineer (Java)', 'Staff Engineer, Payments Ledger', 'Backend Engineer Java / Kotlin', 'Principal Engineer, Data Platform', 'Senior Java Engineer, Client Data Platform for Life Insurers'];
     const CITIES = ['zurich', 'bern', 'basel', 'lausanne', 'luzern'];
     for (const [id, n] of [['apply', 22], ['closed', 9]]) {
-      for (let i = 0; i < n; i++) ROWS[id].push({ ...ROWS[id][1] ?? ROWS[id][0], group: undefined, was: undefined, files: undefined, role: ROLES[i % ROLES.length], company: NAMES[i % NAMES.length], place: at('', CITIES[i % CITIES.length]), score: 83 - 2 * i, posted: `${10 - (i % 9)} Nov` });
+      for (let i = 0; i < n; i++) ROWS[id].push({ ...ROWS[id][1] ?? ROWS[id][0], group: undefined, was: undefined, role: ROLES[i % ROLES.length], company: NAMES[i % NAMES.length], place: at('', CITIES[i % CITIES.length]), score: 83 - 2 * i, posted: `${10 - (i % 9)} Nov` });
     }
   }
   if (has('empty')) for (const id of Object.keys(ROWS)) ROWS[id] = [];
@@ -443,10 +442,9 @@
     const status = l.id === 'closed'
       ? `<section><p class="state-note" role="note">${App.st('warn', 'Closed')}<span><b>Closed by the employer</b> · ${r.closed}. There is nothing to send.</span></p></section>`
       : done ? '' : `<section><p class="next">Shortlisted ${r.shortlisted}${r.was ? `; the agent had it ${r.was.toLowerCase()}` : ''}. <b>Send the application yourself</b>, then mark it as applied.</p></section>`;
-    const files = r.files ? `<section><h4>Files<small>from the agent's preparation, read only</small></h4>${App.files(r.files)}</section>` : '';
     return `<div class="pane-head">${App.avatar(r.company)}<div><h3>${r.role}</h3><p>${r.company}, ${App.placeRow(r.place)}</p></div>${similar}</div>
       <div class="actions">${actions}</div>${done ? '' : reasons}
-      ${status}${l.id === 'closed' ? '' : cvForVacancyHtml(r)}${files}
+      ${status}${l.id === 'closed' ? '' : cvForVacancyHtml(r)}
       ${readingHtml(r)}`;
   }
 

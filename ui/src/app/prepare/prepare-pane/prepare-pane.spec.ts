@@ -128,7 +128,7 @@ describe('PreparePane', () => {
     expect(events).toEqual(['applied', 'reject', 'open']);
   });
 
-  it('lists the note, then the files of an old preparation, read only', () => {
+  it('shows no files of an old preparation and says nothing of them', () => {
     const element = render({
       vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
     });
@@ -137,28 +137,8 @@ describe('PreparePane', () => {
     expect(texts(element, '.next')).toEqual([
       'Shortlisted 18 Nov; the agent had it prepared. Send the application yourself, then mark it as applied.',
     ]);
-    expect(texts(element, 'h4 small')).toContain("from the agent's preparation, read only");
-    expect(texts(element, 'app-files li')).toEqual([
-      `Note ${DIR}/Halden Pay.md`,
-      `Cv ${DIR}/CV_Andrea_Muster.pdf`,
-      `Letter ${DIR}/Motivationsschreiben_Andrea_Muster.pdf`,
-    ]);
-  });
-
-  it('says the agent recorded no files for an old preparation without them', () => {
-    const element = render({
-      vacancy: {
-        ...SHORTLISTED,
-        status: 'preparing',
-        history: HISTORY.slice(0, 3),
-        preparation: { ...PREPARATION, notePath: null, files: [] },
-      },
-    });
-
-    expect(texts(element, '.next')).toEqual([
-      'Shortlisted 18 Nov; the agent had it in work. Send the application yourself, then mark it as applied.',
-    ]);
-    expect(texts(element, '.no-files')).toEqual(['The agent recorded no files.']);
+    expect(element.querySelector('app-files')).toBeNull();
+    expect(texts(element, 'h4')).not.toContain('Files');
   });
 
   it('shows the reasons instead of the actions while rejecting', () => {
@@ -177,11 +157,11 @@ describe('PreparePane', () => {
     const element = render({
       list: 'apply',
       vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
-      outcome: { kind: 'applied', files: 3 },
+      outcome: { kind: 'applied' },
     });
 
     expect(texts(element, '.state-note > span')).toEqual([
-      'Applied today. Applied shows the application with its three files.',
+      'Applied today. Applied shows the application.',
     ]);
     expect(texts(element, '.actions button')).toEqual(['Open o']);
     expect(element.querySelector('.next')).toBeNull();
@@ -220,9 +200,9 @@ describe('PreparePane', () => {
 
     expect(texts(element, '.actions button')).toEqual(['Open o']);
     expect(texts(element, '.state-note > span')).toEqual([
-      'Closed by the employer · 22 Nov. It was in work; there is nothing to send. Its files stay where they are.',
+      'Closed by the employer · 22 Nov. It was in work; there is nothing to send.',
     ]);
-    expect(element.querySelectorAll('app-files li')).toHaveLength(3);
+    expect(element.querySelector('app-files')).toBeNull();
   });
 
   it('shows no CV for the vacancy in Closed, where nothing is sent', () => {
@@ -239,7 +219,6 @@ describe('PreparePane', () => {
       },
     });
 
-    expect(element.querySelectorAll('app-files li')).toHaveLength(3);
     expect(element.querySelector('app-cv-fit')).toBeNull();
   });
 

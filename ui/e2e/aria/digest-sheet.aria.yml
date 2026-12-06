@@ -10,6 +10,8 @@
     - 'link "Evaluate: 0 waiting for the agent"':
       - /url: /evaluate
     - text: 0 waiting for the agent 1 filtered out
+    - link "Set an API key in Settings → AI to evaluate here":
+      - /url: /settings/ai
   - listitem:
     - 'link "Review: 6 new: green 3, yellow 2, red 1; 1 on the watch list"':
       - /url: /review

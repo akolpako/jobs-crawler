@@ -618,6 +618,7 @@ export const de: Catalog = {
       download: 'Herunterladen',
       fullText:
         'Jede Stelle mit ihrem Verlauf, die Läufe, alle Versionen der Kriterien, die Firmen mit Steckbriefen und Logos, die Orte. Sie enthält persönliche Daten: behalten Sie sie für sich.',
+      noCv: 'Ihr Lebenslauf ist nicht im Export.',
       checking: (file) => `${file} wird geprüft…`,
       choose: 'Datei wählen…',
       chooseAnother: 'Andere Datei wählen…',

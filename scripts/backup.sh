@@ -6,7 +6,8 @@
 # Writes <directory>/<database>-<yyyy-MM-dd-HHmmss>.archive.gz and prints its path. The archive is a mongodump
 # archive, read back by restore.sh; it is not the export of the UI. The key of the AI provider (model_keys)
 # stays out: it never leaves the machine, and restore.sh, which drops only the collections of the archive,
-# keeps it. Run from the repository root with the mongo service of docker-compose.yml up.
+# keeps it. The archive holds the uploaded CV and the advice on it (cv, cv_files, cv_fits): personal data, keep it to
+# yourself. Run from the repository root with the mongo service of docker-compose.yml up.
 set -euo pipefail
 
 dir="${1:?usage: backup.sh <directory> [database]}"

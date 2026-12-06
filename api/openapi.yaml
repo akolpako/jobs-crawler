@@ -474,6 +474,135 @@ paths:
           description: A fault of the server
       tags:
       - criteria-controller
+  /api/cv:
+    delete:
+      operationId: cvDelete
+      parameters:
+      - in: query
+        name: version
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: No Content
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-controller
+    get:
+      operationId: cvGet
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-controller
+    post:
+      operationId: cvUpload
+      parameters:
+      - in: query
+        name: version
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-controller
+  /api/cv/file:
+    get:
+      operationId: cvFile
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: string
+                format: byte
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-controller
+  /api/cv/text:
+    get:
+      operationId: cvText
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CvTextBody"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - cv-controller
   /api/duplicates:
     get:
       operationId: duplicatePairs
@@ -3305,6 +3434,46 @@ components:
       - reevaluated
       - rescored
       - version
+    CvBody:
+      type: object
+      properties:
+        cvId:
+          type: string
+        fileName:
+          type: string
+        format:
+          $ref: "#/components/schemas/CvFormat"
+        language:
+          type:
+          - string
+          - "null"
+        pages:
+          type:
+          - integer
+          - "null"
+          format: int32
+        size:
+          type: integer
+          format: int32
+        uploadedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+        words:
+          type: integer
+          format: int32
+      required:
+      - cvId
+      - fileName
+      - format
+      - language
+      - pages
+      - size
+      - uploadedAt
+      - version
+      - words
     CvCheckBody:
       type: object
       properties:
@@ -3343,6 +3512,39 @@ components:
       - full
       - partial
       - none
+    CvFormat:
+      type: string
+      enum:
+      - pdf
+      - docx
+    CvResponse:
+      type: object
+      properties:
+        cv:
+          oneOf:
+          - $ref: "#/components/schemas/CvBody"
+          - type: "null"
+      required:
+      - cv
+    CvTextBody:
+      type: object
+      properties:
+        pages:
+          type:
+          - integer
+          - "null"
+          format: int32
+        pagesWithoutText:
+          type: array
+          items:
+            type: integer
+            format: int32
+        text:
+          type: string
+      required:
+      - pages
+      - pagesWithoutText
+      - text
     DecisionBody:
       type: object
       properties:

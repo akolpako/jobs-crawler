@@ -150,6 +150,16 @@ class JsonlFullArchiveWriterTest {
                 .hasField("exportedAt", "2026-11-27T10:00:00Z");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"cv", "cv_files"})
+    void write_documentOfCv_leavesItOut(String collection) {
+        mongo.getCollection(collection).insertOne(new Document("_id", "cv").append("fileName", "alex-example-cv.pdf"));
+
+        writer.write(DATABASE_SCHEMA, EXPORTED_AT, files);
+
+        assertThat(files.names()).containsExactly(MANIFEST);
+    }
+
     @Test
     void collections_everyCollectionOfStore_isWrittenOrLeftOut() {
         Set<String> declared = declaredCollections();

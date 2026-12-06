@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
  * types (a version is a 64-bit number, a logo binary); only {@code _class} is left out. The locks belong to the
  * running instances and the schema number is the manifest's {@code schemaVersion}, so neither goes to the archive.
  * The AI settings and the keys of the providers belong to this machine: an archive neither carries nor replaces them.
+ * Nor does it carry the CV: it holds the name and contacts of the user, and the archive is downloaded and passed on.
  */
 @Component
 class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
@@ -52,7 +53,9 @@ class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
             ShedLocks.COLLECTION,
             MongoSchemaStore.COLLECTION,
             ModelSettingsDocument.COLLECTION,
-            ModelKeyDocument.COLLECTION);
+            ModelKeyDocument.COLLECTION,
+            CvDocument.COLLECTION,
+            MongoCvFileStore.COLLECTION);
 
     private static final JsonWriterSettings LINE =
             JsonWriterSettings.builder().outputMode(JsonMode.EXTENDED).build();

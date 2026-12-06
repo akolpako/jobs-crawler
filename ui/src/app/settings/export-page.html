@@ -40,6 +40,7 @@
         <div>
           <h4>{{ w().scopes.full }}</h4>
           <p>{{ w().fullText }}</p>
+          <p>{{ w().noCv }}</p>
           <span class="file">jobs-full-{{ day() }}.zip</span>
         </div>
         <a class="btn" [href]="fullUrl" download>{{ w().download }}</a>

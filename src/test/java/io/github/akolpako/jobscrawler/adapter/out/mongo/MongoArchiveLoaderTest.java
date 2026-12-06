@@ -105,6 +105,15 @@ class MongoArchiveLoaderTest {
     }
 
     @Test
+    void check_fileOfCv_isRefused() throws IOException {
+        writeFile("cv.jsonl", "{\"_id\": \"cv\"}");
+
+        assertThatThrownBy(() -> loader.check(archive, manifest("company_logos", 0)))
+                .isInstanceOf(InvalidArchiveException.class)
+                .hasMessageStartingWith("The archive holds unknown collections [cv]");
+    }
+
+    @Test
     void check_fileWithMoreDocumentsThanCounted_isRefused() throws IOException {
         writeFile("town_files.jsonl", TOWN_FILE_LINE, "", "{\"_id\": \"DE\"}");
 

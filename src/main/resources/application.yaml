@@ -10,6 +10,13 @@ spring:
       connect-timeout: 10s
       read-timeout: 30s
       redirects: dont-follow
+  # Only the CV is uploaded as a multipart file (POST /api/cv). The controller refuses a file past 5 MB as cv.too_large;
+  # this limit stops a far larger body before it is buffered, with Spring's own 413. The archive of an import is a
+  # plain zip body and is not bound by this.
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
   # Errors of the REST API are RFC 9457 problem details.
   mvc:
     problemdetails:

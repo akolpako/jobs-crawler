@@ -27,6 +27,7 @@
         <java.version>25</java.version>
         <archunit.version>1.5.1</archunit.version>
         <jsoup.version>1.24.1</jsoup.version>
+        <pdfbox.version>3.0.8</pdfbox.version>
         <twelvemonkeys.version>3.15.3</twelvemonkeys.version>
         <errorprone.version>2.53.0</errorprone.version>
         <nullaway.version>0.14.4</nullaway.version>
@@ -95,6 +96,12 @@
             <groupId>com.twelvemonkeys.imageio</groupId>
             <artifactId>imageio-webp</artifactId>
             <version>${twelvemonkeys.version}</version>
+        </dependency>
+        <!-- Reads the text of an uploaded CV in PDF; Apache-2.0, with pdfbox-io, fontbox and commons-logging -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>

@@ -616,6 +616,7 @@ export const en = {
       download: 'Download',
       fullText:
         'Every vacancy with its history, the runs, all versions of the criteria, the companies with their briefs and logos, the places. It holds personal data: keep it to yourself.',
+      noCv: 'Your CV is not in the export.',
       checking: (file: string) => `Checking ${file}…`,
       choose: 'Choose a file…',
       chooseAnother: 'Choose another file…',

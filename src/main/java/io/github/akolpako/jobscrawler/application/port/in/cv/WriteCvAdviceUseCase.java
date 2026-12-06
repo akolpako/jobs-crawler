@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
 import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.List;
 
 /**
@@ -18,6 +19,9 @@ public interface WriteCvAdviceUseCase {
 
     /** What the guide of these recommendations tells a model, the same text the server's own call reads. */
     String guide(CvGuideKind kind);
+
+    /** The user's main language, in which the agent writes the problems and suggestions it submits. */
+    MainLanguage mainLanguage();
 
     /**
      * Stores the general recommendations on the CV in place of any earlier.

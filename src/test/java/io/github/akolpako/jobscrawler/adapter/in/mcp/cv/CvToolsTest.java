@@ -39,6 +39,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
@@ -133,10 +134,11 @@ class CvToolsTest {
         when(checks.findings(reviewed))
                 .thenReturn(List.of(
                         new CvFinding.Contacts(ContactPlace.BODY, ContactPlace.HEADER_ONLY, ContactPlace.MISSING)));
+        when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
         when(advice.review(reviewed)).thenReturn(new CvReviewView(new AdviceProgress.Idle(), reviewed.review(), null));
 
         ToolCallAssert.assertThat(mcp.call("cv_get")).containsJson("""
-                        {"fileName": "alex-example-cv.pdf", "format": "pdf", "pages": 1, "language": "en",
+                        {"fileName": "alex-example-cv.pdf", "format": "pdf", "pages": 1, "cvLanguage": "en", "mainLanguage": "de",
                          "text": "Alex Example\\nSenior Java Engineer at Example Systems AG\\n",
                          "findings": [{"key": "contacts", "severity": "warn",
                                        "values": {"email": "body", "phone": "header_only", "linkedin": "missing"}}],
@@ -312,6 +314,7 @@ class CvToolsTest {
 
     @Test
     void fitGet_storedAdvice_givesFindingsAndRecommendations() {
+        when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
         when(checks.fit("vacancy-1")).thenReturn(new CvFit(true, List.of(new CvFinding.Headline(false))));
         when(advice.fit("vacancy-1"))
                 .thenReturn(Optional.of(new CvFitView(
@@ -321,7 +324,7 @@ class CvToolsTest {
 
         ToolCallAssert.assertThat(mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1")))
                 .containsJson("""
-                        {"vacancyId": "vacancy-1",
+                        {"vacancyId": "vacancy-1", "mainLanguage": "de",
                          "findings": [{"key": "headline", "severity": "info", "values": {"named": false}}],
                          "fitRunning": true,
                          "fit": {"by": "agent", "keywords": [{"term": "Kotlin"}]}}

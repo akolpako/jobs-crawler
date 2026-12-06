@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
 import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.Clock;
 import java.util.List;
@@ -40,6 +41,11 @@ public class CvAgentAdviceService implements WriteCvAdviceUseCase {
         this.stores = stores;
         this.guides = guides;
         this.clock = clock;
+    }
+
+    @Override
+    public MainLanguage mainLanguage() {
+        return stores.language();
     }
 
     @Override

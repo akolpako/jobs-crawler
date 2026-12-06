@@ -20,9 +20,11 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
@@ -45,10 +47,9 @@ class CvAgentAdviceServiceTest {
     private final FakeCvRepository records = new FakeCvRepository();
     private final FakeCvFitRepository fits = new FakeCvFitRepository();
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
+    private final FakeSettingsRepository settings = new FakeSettingsRepository();
     private final CvAgentAdviceService service = new CvAgentAdviceService(
-            new CvAdviceStores(records, fits, vacancies, new FakeSettingsRepository()),
-            new CvGuides(),
-            new MutableClock(NOW));
+            new CvAdviceStores(records, fits, vacancies, settings), new CvGuides(), new MutableClock(NOW));
 
     private void storedCv() {
         records.save(CvFixture.create()
@@ -59,6 +60,13 @@ class CvAgentAdviceServiceTest {
 
     private Vacancy shortlisted() {
         return store(vacancies, VacancyFixture.create().withText(KOTLIN_TEXT).decided(VacancyStatus.SHORTLISTED));
+    }
+
+    @Test
+    void mainLanguage_isTheLanguageOfTheSettings() {
+        settings.replace(SettingsFixture.create().withLanguage(MainLanguage.RU).build());
+
+        assertThat(service.mainLanguage()).isEqualTo(MainLanguage.RU);
     }
 
     @Test

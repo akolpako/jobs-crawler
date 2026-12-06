@@ -122,6 +122,18 @@ describe('attentionItems', () => {
       link: '/settings/proposals',
     });
   });
+
+  it('sends a missing CV to Your CV of Prepare', () => {
+    const [item] = attentionItems(en, F, [attention({ kind: 'cv_missing' })]);
+
+    expect(item).toEqual({
+      status: 'idle',
+      text: 'Vacancies wait in Prepare, and there is no CV to check against them.',
+      linkLabel: 'Your CV',
+      link: '/prepare',
+      queryParams: { list: 'cv' },
+    });
+  });
 });
 
 describe('attentionItems in Russian', () => {

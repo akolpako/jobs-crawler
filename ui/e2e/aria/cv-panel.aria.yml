@@ -1,0 +1,33 @@
+- status
+- heading "Your CV" [level=2]
+- paragraph: One CV for every application. Replace it when you change it.
+- text: CV_Mira_Beispiel.pdf PDF · 1 page · 1 KB · added 6 Dec
+- link "Open ↗":
+  - /url: /api/cv/file
+- button "Text"
+- button "Replace…"
+- button "Delete"
+- region "What an ATS sees":
+  - heading "What an ATS seeschecked without a model" [level=3]
+  - list:
+    - listitem: "/Text · fine Read in full: \\d+ characters\\./"
+    - listitem: Copy protection · fine Copying is allowed.
+    - listitem: "Contacts · fine Contacts in the text: E-mail. Not found: Phone and LinkedIn."
+    - listitem: "Sections · fine Standard headings: Experience, Education, Skills and Profile."
+    - listitem: Dates · fine Dates newest first.
+    - listitem: /Length · fine 1 page, \d+ words\./
+    - listitem: "Fonts · warning Fonts not embedded: Helvetica. On another computer the text lays out differently."
+    - listitem: Pictures · fine No pictures.
+    - listitem: Layout · fine One column, no tables and no text boxes.
+    - listitem: Characters · fine No ligatures or rare bullets.
+    - listitem: Size · fine 1 KB.
+    - listitem: Language · note English.
+- region "Recommendations":
+  - heading "Recommendations" [level=3]
+  - list:
+    - listitem:
+      - text: high Headline Your CV Mira Beispiel
+      - paragraph: The headline does not say what you do (e2e)
+      - paragraph: Name your role and your main skill in the first line (e2e)
+  - text: /Sonnet 5\.5 · \$\d+\.\d+ · 6 Dec/
+  - button "Check again"

@@ -13,6 +13,8 @@ import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/t
 import { company, detail, summary } from '../review/test-data';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { PreparePage } from './prepare-page';
+import { CvResponse } from '../api/cv';
+import { cvResponse } from './cv/test-data';
 
 const LISTS: Readonly<Record<string, string>> = {
   prepared: 'ready',
@@ -90,6 +92,9 @@ describe('PreparePage', () => {
   let group: RelatedMember[];
   /** The status whose list the server fails to read; `null` for none. */
   let failing: string | null = null;
+  /** What `GET /api/cv` answers. */
+  let cv: CvResponse = cvResponse();
+  let cvDown = false;
 
   async function open(
     url: string,
@@ -152,6 +157,8 @@ describe('PreparePage', () => {
     } else if (url.startsWith('/api/vacancies/')) {
       vacancyReads.push(url);
       read.flush(stored(url.split('/').at(-1)!));
+    } else if (url === '/api/cv' && !cvDown) {
+      read.flush(cv);
     } else if (url.startsWith('/api/companies/')) {
       read.flush(company());
     } else {
@@ -180,9 +187,10 @@ describe('PreparePage', () => {
 
   function navRows(): string[] {
     return [...element.querySelectorAll('app-screen-nav .rows button')].map((button) =>
-      [button.querySelector('.name')?.textContent, button.querySelector('.n')?.textContent].join(
-        ' ',
-      ),
+      [button.querySelector('.name')?.textContent, button.querySelector('.n')?.textContent]
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
     );
   }
 
@@ -218,19 +226,24 @@ describe('PreparePage', () => {
   afterEach(() => {
     http.verify();
     failing = null;
+    cv = cvResponse();
+    cvDown = false;
   });
 
   it('opens the first list with rows, the lists counted in the side panel, Closed under Other', async () => {
     await open('/prepare', { work: [], todo: [HALDEN, SIHLTAL], closed: [LINDWURM] });
 
     expect(navRows()).toEqual([
+      'Your CV',
       'Ready to apply 0',
       'In work 0',
       'Not started 2',
       'Closed by the employer 1',
     ]);
+    expect(texts('app-screen-nav .rows .note')).toEqual(['CV_Mira_Beispiel.pdf']);
     expect(texts('app-screen-nav .rows .label')).toEqual(['Other']);
     expect(texts('app-screen-nav .segments button')).toEqual([
+      'CV',
       'Ready 0',
       'In work 0',
       'Not started 2',
@@ -346,7 +359,7 @@ describe('PreparePage', () => {
       expect(element.querySelector('app-prepare-pane .state-note a')?.getAttribute('href')).toBe(
         '/applied?vacancy=v3',
       );
-      expect(navRows()[0]).toBe('Ready to apply 1');
+      expect(navRows()[1]).toBe('Ready to apply 1');
     });
 
     it('sends nothing when the question is cancelled', async () => {
@@ -476,6 +489,48 @@ describe('PreparePage', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/review');
+  });
+
+  describe('Your CV', () => {
+    it('opens above the lists with the file and what an ATS sees', async () => {
+      await open('/prepare?list=cv', { todo: [HALDEN] });
+
+      expect(element.querySelector('app-cv-panel h2')?.textContent).toBe('Your CV');
+      expect(texts('app-cv-panel .file b')).toEqual(['CV_Mira_Beispiel.pdf']);
+      expect(element.querySelector('app-pick-list')).toBeNull();
+      expect(
+        element.querySelector('app-screen-nav .rows button[aria-current=page] .name')?.textContent,
+      ).toContain('Your CV');
+    });
+
+    it('opens by itself when nothing waits and there is no CV, Add CV violet', async () => {
+      cv = cvResponse(null);
+
+      await open('/prepare', {});
+
+      expect(TestBed.inject(Router).url).toBe('/prepare?list=cv');
+      expect(texts('app-screen-nav .rows button.want')).toEqual(['Add CV']);
+      expect(texts('app-screen-nav .segments button.want')).toEqual(['Add CV']);
+      expect(texts('app-cv-panel .drop h3')).toEqual(['Add your CV']);
+    });
+
+    it('leaves the lists first while a vacancy waits, even without a CV', async () => {
+      cv = cvResponse(null);
+
+      await open('/prepare', { todo: [HALDEN] });
+
+      expect(TestBed.inject(Router).url).toBe('/prepare?list=todo');
+      expect(texts('app-screen-nav .rows button')[0]).toBe('Add CV');
+    });
+
+    it('opens the lists when the CV cannot be read', async () => {
+      cvDown = true;
+
+      await open('/prepare', {});
+
+      expect(TestBed.inject(Router).url).toBe('/prepare?list=ready');
+      expect(navRows()[0]).toBe('Your CV');
+    });
   });
 
   it('says why a list could not be read', async () => {

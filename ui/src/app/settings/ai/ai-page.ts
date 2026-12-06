@@ -18,6 +18,7 @@ const EMPTY: AiDraft = {
   large: '',
   briefs: true,
   translate: true,
+  cvAdvice: true,
   vacancies: 100,
   cost: 2,
 };

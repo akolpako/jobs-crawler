@@ -37,6 +37,28 @@ describe('ScreenNav', () => {
     expect(selected).toEqual(['runs']);
   });
 
+  it('shows the note of an item under its name and a wanted item as a violet button', () => {
+    const fixture = TestBed.createComponent(ScreenNav);
+    fixture.componentRef.setInput('entries', [
+      { id: 'cv', name: 'Add CV', count: null, want: true },
+      { id: 'file', name: 'Your file', count: null, note: 'CV_Mira_Beispiel.pdf' },
+    ]);
+    fixture.componentRef.setInput('twoLevels', true);
+    fixture.componentRef.setInput('selected', 'file');
+    const selected: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    const wanted = element.querySelector<HTMLButtonElement>('.rows button.btn.primary.want')!;
+    expect(wanted.textContent?.trim()).toBe('Add CV');
+    expect(element.querySelector('.rows .tab .note')?.textContent).toBe('CV_Mira_Beispiel.pdf');
+    expect(element.querySelector('.segments button.want')?.textContent?.trim()).toBe('Add CV');
+
+    wanted.click();
+    expect(selected).toEqual(['cv']);
+  });
+
   describe('in two levels', () => {
     const ENTRIES = [
       { id: 'filtered', name: 'Filtered out', short: 'Filtered', count: 31 },

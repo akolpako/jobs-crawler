@@ -214,6 +214,15 @@
             {{ w().translate }}
           </label>
           <p class="note sw" id="ai-translate-why">{{ w().translateWhy }}</p>
+          <label class="check">
+            <input
+              type="checkbox"
+              [formField]="aiForm.cvAdvice"
+              aria-describedby="ai-cv-advice-why"
+            />
+            {{ w().cvAdvice }}
+          </label>
+          <p class="note sw" id="ai-cv-advice-why">{{ w().cvAdviceWhy }}</p>
         </div>
         <div class="frow limits">
           <label class="field-group">

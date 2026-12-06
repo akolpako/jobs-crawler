@@ -88,11 +88,14 @@ describe('AiPage', () => {
     await fixture.whenStable();
   }
 
-  async function toggle(label: string): Promise<void> {
-    const box = [...element.querySelectorAll<HTMLInputElement>('.check input')].find((input) =>
+  function checkbox(label: string): HTMLInputElement {
+    return [...element.querySelectorAll<HTMLInputElement>('.check input')].find((input) =>
       text(input.parentElement).startsWith(label),
     )!;
-    box.click();
+  }
+
+  async function toggle(label: string): Promise<void> {
+    checkbox(label).click();
     await fixture.whenStable();
   }
 
@@ -366,6 +369,27 @@ describe('AiPage', () => {
         smallModel: HAIKU,
         largeModel: SONNET,
       });
+    });
+
+    it('sends CV advice switched off', async () => {
+      await open();
+
+      await toggle('CV advice');
+      await save();
+
+      expect(http.expectOne({ method: 'PUT', url: '/api/model/settings' }).request.body).toEqual({
+        ...SETTINGS,
+        cvAdvice: false,
+      });
+    });
+
+    it('opens with CV advice as stored', async () => {
+      await open(CHECKED, ACCEPTED_KEY, { ...SETTINGS, cvAdvice: false });
+
+      expect(checkbox('CV advice').checked).toBe(false);
+      expect(text(element.querySelector('#ai-cv-advice-why'))).toBe(
+        'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
+      );
     });
 
     it('reads the settings again after a 409', async () => {

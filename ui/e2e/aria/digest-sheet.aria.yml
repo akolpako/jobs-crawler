@@ -31,6 +31,10 @@
     - link "Vacancy":
       - /url: /vacancy/:id
   - listitem:
+    - text: Waiting Vacancies wait in Prepare, and there is no CV to check against them.
+    - link "Your CV":
+      - /url: /prepare?list=cv
+  - listitem:
     - text: Waiting 2 unrecognised places, 1 possible duplicate place.
     - link "Places":
       - /url: /settings/places

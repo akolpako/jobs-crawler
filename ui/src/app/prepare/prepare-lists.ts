@@ -10,6 +10,9 @@ export interface PrepareList {
 
 export type PrepareListId = 'ready' | 'work' | 'todo' | 'closed';
 
+/** Your CV in the query (`?list=cv`): a view of its own above the lists. */
+export const CV_VIEW = 'cv';
+
 /** The lists of what waits: Ready to apply, In work, Not started, in the order of the side panel and the empty states. */
 export const PREPARE_LISTS: readonly PrepareList[] = [
   {

@@ -12,6 +12,10 @@ export interface ScreenNavItem {
   readonly short?: string;
   /** A CSS colour of the dot before a second-level item on a phone, such as a band; no dot when absent. */
   readonly dot?: string;
+  /** A quiet second line under the name, such as the file of an item; none when absent. */
+  readonly note?: string;
+  /** The main action of the screen while it is missing: a violet button in the side panel and a violet segment. */
+  readonly want?: boolean;
 }
 
 interface NavGroup {
@@ -41,16 +45,32 @@ export interface ScreenNavLabel {
         @if (isLabel(entry)) {
           <p class="label">{{ entry.label }}</p>
         } @else {
-          <button
-            type="button"
-            class="tab"
-            [class.sub-item]="entry.level === 2"
-            [attr.aria-current]="entry.id === selected() ? 'page' : null"
-            (click)="picked.emit(entry.id)"
-          >
-            <span class="name">{{ entry.name }}</span>
-            <span class="n" [class.zero]="!entry.count">{{ entry.count ?? '' }}</span>
-          </button>
+          @if (entry.want) {
+            <button
+              type="button"
+              class="btn primary want"
+              [attr.aria-current]="entry.id === selected() ? 'page' : null"
+              (click)="picked.emit(entry.id)"
+            >
+              {{ entry.name }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="tab"
+              [class.sub-item]="entry.level === 2"
+              [attr.aria-current]="entry.id === selected() ? 'page' : null"
+              (click)="picked.emit(entry.id)"
+            >
+              <span class="what">
+                <span class="name">{{ entry.name }}</span>
+                @if (entry.note) {
+                  <span class="note">{{ entry.note }}</span>
+                }
+              </span>
+              <span class="n" [class.zero]="!entry.count">{{ entry.count ?? '' }}</span>
+            </button>
+          }
         }
       }
     </nav>
@@ -60,6 +80,7 @@ export interface ScreenNavLabel {
           @for (group of groups(); track group.item.id) {
             <button
               type="button"
+              [class.want]="group.item.want"
               [attr.aria-current]="
                 group === open() ? (group.item.id === selected() ? 'page' : 'true') : null
               "
@@ -144,6 +165,23 @@ export interface ScreenNavLabel {
       color: var(--text);
       font-weight: 500;
     }
+    .what {
+      min-width: 0;
+    }
+    .note {
+      display: block;
+      overflow: hidden;
+      color: var(--faint);
+      font-size: var(--t-meta);
+      font-weight: 400;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rows .want {
+      justify-content: center;
+      width: 100%;
+      margin-bottom: 8px;
+    }
     .sub-item {
       padding-left: 26px;
     }
@@ -214,6 +252,10 @@ export interface ScreenNavLabel {
         color: var(--text);
         font-weight: 500;
         box-shadow: inset 0 0 0 1px var(--line-strong);
+      }
+      .segments button.want {
+        color: var(--accent-strong);
+        font-weight: 500;
       }
       .levels .n {
         min-width: 0;

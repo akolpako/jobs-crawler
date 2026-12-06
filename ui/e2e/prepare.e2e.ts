@@ -288,6 +288,7 @@ test.describe('Prepare on a phone', () => {
     const segments = page.locator('app-screen-nav .levels .segments');
 
     await expect(segments.locator('button')).toHaveText([
+      'Add CV',
       'Ready 1',
       'In work 0',
       'Not started 0',

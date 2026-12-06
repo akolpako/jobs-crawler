@@ -3,7 +3,7 @@
     [label]="t().prepare.title"
     twoLevels
     [entries]="entries()"
-    [selected]="open()?.id ?? ''"
+    [selected]="cvShown() ? 'cv' : (open()?.id ?? '')"
     (picked)="pickList($event)"
   />
   <app-stage-hint cards [title]="t().prepare.hintTitle">
@@ -11,101 +11,112 @@
   </app-stage-hint>
 </app-side-panel>
 
-<app-sheet variant="split" [stackPane]="current() !== null" [paneLabel]="t().review.paneLabel">
-  <div list>
-    @if (open(); as list) {
-      @let words = t().prepare.lists[list.id];
-      <div class="screen-head">
-        <div>
-          <h2>{{ words.name }}</h2>
-          <p>
-            @if (list.id === 'todo') {
-              {{ t().prepare.todoRuleStart }} <code>/jobs prepare</code>
-              {{ t().prepare.todoRuleEnd }}
-            } @else {
-              {{ words.rule }}
-            }
-          </p>
+@if (cvShown()) {
+  <app-sheet variant="one">
+    <app-cv-panel
+      [response]="cvResponse()"
+      [loadError]="cvLoadError()"
+      (stored)="cvStored($event)"
+      (reload)="cvReload()"
+    />
+  </app-sheet>
+} @else {
+  <app-sheet variant="split" [stackPane]="current() !== null" [paneLabel]="t().review.paneLabel">
+    <div list>
+      @if (open(); as list) {
+        @let words = t().prepare.lists[list.id];
+        <div class="screen-head">
+          <div>
+            <h2>{{ words.name }}</h2>
+            <p>
+              @if (list.id === 'todo') {
+                {{ t().prepare.todoRuleStart }} <code>/jobs prepare</code>
+                {{ t().prepare.todoRuleEnd }}
+              } @else {
+                {{ words.rule }}
+              }
+            </p>
+          </div>
         </div>
-      </div>
-      <div aria-live="polite">
-        @if (error(); as message) {
+        <div aria-live="polite">
+          @if (error(); as message) {
+            <p class="notice-error message" role="alert">{{ message }}</p>
+          }
+        </div>
+        @if (loadError(); as message) {
           <p class="notice-error message" role="alert">{{ message }}</p>
         }
-      </div>
-      @if (loadError(); as message) {
-        <p class="notice-error message" role="alert">{{ message }}</p>
-      }
-      @if (result(); as found) {
-        @if (rows().length > 0) {
-          <app-pick-list
-            [label]="words.name"
-            [items]="rows()"
-            [current]="current()"
-            (picked)="select($event)"
-          />
-          @if (found.total > found.size) {
-            <app-pager
-              [(page)]="page"
-              [size]="found.size"
-              [total]="found.total"
-              [label]="t().prepare.pages"
+        @if (result(); as found) {
+          @if (rows().length > 0) {
+            <app-pick-list
+              [label]="words.name"
+              [items]="rows()"
+              [current]="current()"
+              (picked)="select($event)"
             />
+            @if (found.total > found.size) {
+              <app-pager
+                [(page)]="page"
+                [size]="found.size"
+                [total]="found.total"
+                [label]="t().prepare.pages"
+              />
+            }
+          } @else {
+            <div class="list-empty">
+              <app-empty-state
+                kind="empty"
+                [title]="words.emptyTitle"
+                [text]="words.emptyText"
+                [actionLabel]="goLabel()"
+                (action)="goOn()"
+              />
+            </div>
           }
-        } @else {
-          <div class="list-empty">
-            <app-empty-state
-              kind="empty"
-              [title]="words.emptyTitle"
-              [text]="words.emptyText"
-              [actionLabel]="goLabel()"
-              (action)="goOn()"
-            />
-          </div>
+        } @else if (loading()) {
+          <p class="note" role="status">{{ t().common.loading }}</p>
         }
-      } @else if (loading()) {
+      } @else {
         <p class="note" role="status">{{ t().common.loading }}</p>
       }
-    } @else {
-      <p class="note" role="status">{{ t().common.loading }}</p>
-    }
-  </div>
-  <div pane>
-    @if (vacancy(); as selected) {
-      <app-prepare-pane
-        [vacancy]="selected"
-        [list]="open()?.id ?? 'todo'"
-        [outcome]="outcome()"
-        [rejecting]="rejecting()"
-        [reasons]="reasons()"
-        [company]="company()"
-        [version]="version()"
-        [sourceNames]="sourceNames()"
-        [placeLink]="placeLink"
-        (open)="openVacancy(selected.id)"
-        (openPlace)="openPlace($event)"
-        (markApplied)="markApplied()"
-        (reject)="startReject()"
-        (reason)="reject($event)"
-        (cancelled)="rejecting.set(false)"
-      >
-        <app-similar
-          similar
-          [vacancyId]="selected.id"
-          [related]="group()"
-          [sites]="sites()"
-          (opened)="openVacancy($event)"
-          (compared)="compareWith($event)"
-        />
-      </app-prepare-pane>
-    } @else if (current()) {
-      <p class="note" role="status">{{ t().common.loading }}</p>
-    } @else {
-      <p class="pane-empty">{{ t().review.nothingSelected }}</p>
-    }
-  </div>
-  <app-key-hints keys [hints]="keys()" [from]="1180" />
-</app-sheet>
+    </div>
+    <div pane>
+      @if (vacancy(); as selected) {
+        <app-prepare-pane
+          [vacancy]="selected"
+          [list]="open()?.id ?? 'todo'"
+          [outcome]="outcome()"
+          [rejecting]="rejecting()"
+          [reasons]="reasons()"
+          [company]="company()"
+          [version]="version()"
+          [sourceNames]="sourceNames()"
+          [placeLink]="placeLink"
+          (open)="openVacancy(selected.id)"
+          (openPlace)="openPlace($event)"
+          (markApplied)="markApplied()"
+          (reject)="startReject()"
+          (reason)="reject($event)"
+          (cancelled)="rejecting.set(false)"
+        >
+          <app-similar
+            similar
+            [vacancyId]="selected.id"
+            [related]="group()"
+            [sites]="sites()"
+            (opened)="openVacancy($event)"
+            (compared)="compareWith($event)"
+          />
+        </app-prepare-pane>
+      } @else if (current()) {
+        <p class="note" role="status">{{ t().common.loading }}</p>
+      } @else {
+        <p class="pane-empty">{{ t().review.nothingSelected }}</p>
+      }
+    </div>
+    <app-key-hints keys [hints]="keys()" [from]="1180" />
+  </app-sheet>
+}
 
 @if (compare(); as other) {
   @if (compareBase() ?? current(); as base) {

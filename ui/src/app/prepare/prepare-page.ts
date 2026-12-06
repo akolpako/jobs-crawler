@@ -35,9 +35,13 @@ import { Sheet } from '../shared/sheet/sheet';
 import { SidePanel } from '../shared/side-panel/side-panel';
 import { StageHint } from '../shared/stage-hint/stage-hint';
 import { PreparePane } from './prepare-pane/prepare-pane';
+import { CvPanel } from './cv/cv-panel';
+import { CvResponse } from '../api/cv';
 import {
   ALL_LISTS,
+  CV_VIEW,
   firstList,
+  PREPARE_LISTS,
   ListCounts,
   nextList,
   PrepareListId,
@@ -83,6 +87,7 @@ interface Decisions {
     EmptyState,
     KeyHints,
     PreparePane,
+    CvPanel,
     Similar,
     CompareHost,
   ],
@@ -111,6 +116,17 @@ export class PreparePage {
   protected readonly placeLink = placeLink;
 
   private readonly asked = computed(() => prepareList(this.list()));
+  /** Your CV is open instead of a list. */
+  protected readonly cvShown = computed(() => this.list() === CV_VIEW);
+  /** The CV of the user, for its item in the side panel and its view. */
+  protected readonly cvRead = this.api.cv();
+  protected readonly cvResponse = computed(() =>
+    this.cvRead.hasValue() ? this.cvRead.value() : null,
+  );
+  protected readonly cvLoadError = computed(() => {
+    const error = this.cvRead.error();
+    return error ? problemMessage(error, this.t().problem) : null;
+  });
   /** The page of the pager in the open list; another list starts on its first. */
   protected readonly page = linkedSignal({ source: this.asked, computation: () => 0 });
   private readonly reads = {
@@ -126,8 +142,23 @@ export class PreparePage {
   /** The row Compare was opened from, kept while it is open. */
   protected readonly compareBase = signal<string | null>(null);
 
-  /** The open list; `null` while the lists are counted to find the first with rows. */
-  protected readonly open = computed(() => this.asked() ?? firstList(this.totals()));
+  /** The open list; `null` while Your CV is open or the lists are counted to find the first with rows. */
+  protected readonly open = computed(() =>
+    this.cvShown() ? null : (this.asked() ?? firstList(this.totals())),
+  );
+  /**
+   * What opens without a view in the address: the first list with rows, or Your CV when nothing waits and there is
+   * no CV; `null` until both are known. A CV that cannot be read leaves the lists.
+   */
+  private readonly firstView = computed(() => {
+    const first = firstList(this.totals());
+    if (!first) return null;
+    const nothing = PREPARE_LISTS.every((list) => this.totals()[list.id] === 0);
+    if (!nothing || this.cvRead.error()) return first.id;
+    const read = this.cvResponse();
+    if (read === null) return null;
+    return read.cv === null ? CV_VIEW : first.id;
+  });
   private readonly decided = computed(() => {
     const decisions = this.decisions();
     return decisions.list === this.open()?.id ? decisions.items : {};
@@ -169,6 +200,26 @@ export class PreparePage {
 
   protected readonly entries = computed<(ScreenNavItem | ScreenNavLabel)[]>(() => {
     const w = this.t().prepare;
+    return [this.cvEntry(), ...this.listEntries(w)];
+  });
+
+  /** Your CV with the name of its file, or the violet Add CV while there is none. */
+  private cvEntry(): ScreenNavItem {
+    const w = this.t().cv;
+    const read = this.cvResponse();
+    const cv = read?.cv ?? null;
+    const missing = read !== null && cv === null;
+    return {
+      id: CV_VIEW,
+      name: missing ? w.add : w.view,
+      short: missing ? w.add : w.short,
+      count: null,
+      ...(cv ? { note: cv.fileName } : {}),
+      ...(missing ? { want: true } : {}),
+    };
+  }
+
+  private listEntries(w: Catalog['prepare']): (ScreenNavItem | ScreenNavLabel)[] {
     return ALL_LISTS.flatMap((list) => [
       ...(list.other ? [{ label: w.other }] : []),
       {
@@ -178,7 +229,7 @@ export class PreparePage {
         count: this.counts()[list.id],
       },
     ]);
-  });
+  }
   protected readonly rows = computed<PickItem[]>(() => {
     const closed = this.open()?.id === 'closed';
     return (this.result()?.items ?? []).map((vacancy) => this.row(vacancy, closed));
@@ -244,10 +295,10 @@ export class PreparePage {
     // Without a list in the address, the first list with rows goes into it once all are counted, so picking a row
     // keeps it and the pager has a list to page.
     effect(() => {
-      const first = this.asked() ? null : this.open();
+      const first = this.asked() || this.cvShown() ? null : this.firstView();
       if (first) {
         void this.router.navigate(['/prepare'], {
-          queryParams: { list: first.id },
+          queryParams: { list: first },
           queryParamsHandling: 'merge',
           replaceUrl: true,
         });
@@ -268,6 +319,15 @@ export class PreparePage {
         if (left && decided) this.reads[left].reload();
       });
     });
+  }
+
+  /** An upload answers with the CV as stored: the side panel and the view take it without another read. */
+  protected cvStored(response: CvResponse): void {
+    this.cvRead.set(response);
+  }
+
+  protected cvReload(): void {
+    this.cvRead.reload();
   }
 
   protected pickList(id: string): void {

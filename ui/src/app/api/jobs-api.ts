@@ -11,6 +11,7 @@ import {
 } from './application';
 import { ImportPreview, ImportResult } from './archive';
 import { Company, CompanyEdit } from './company';
+import { CvResponse, CvText } from './cv';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
@@ -140,6 +141,36 @@ export class JobsApi {
 
   settings() {
     return httpResource<Settings>(() => '/api/settings');
+  }
+
+  /** The CV of the user with its checks and general recommendations; `cv: null` without one. */
+  cv() {
+    return httpResource<CvResponse>(() => '/api/cv');
+  }
+
+  cvText(): Promise<CvText> {
+    return firstValueFrom(this.http.get<CvText>('/api/cv/text'));
+  }
+
+  /**
+   * Uploads the CV: without `version` only the first one, a replacement sends the version it read. 400 for a file the
+   * server refuses, 409 when the CV changed meanwhile.
+   */
+  uploadCv(file: File, version: number | null): Promise<CvResponse> {
+    const body = new FormData();
+    body.append('file', file, file.name);
+    const params: Record<string, number> = version === null ? {} : { version };
+    return firstValueFrom(this.http.post<CvResponse>('/api/cv', body, { params }));
+  }
+
+  /** 409 when the CV changed since `version` was read, 404 when there is none. */
+  deleteCv(version: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>('/api/cv', { params: { version } }));
+  }
+
+  /** Starts the general recommendations in the background; 409 while a call for them goes, 400 when none can start. */
+  startCvReview(): Promise<{ runId: string }> {
+    return firstValueFrom(this.http.post<{ runId: string }>('/api/cv/review', null));
   }
 
   /** The AI settings of this machine; the defaults until they are saved. */

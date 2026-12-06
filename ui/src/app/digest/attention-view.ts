@@ -65,6 +65,14 @@ function attentionItem({ t, f }: Words, item: Attention): AttentionItem {
         linkLabel: t.digest.links.places,
         link: '/settings/places',
       };
+    case 'cv_missing':
+      return {
+        status: 'idle',
+        text: w.cv_missing,
+        linkLabel: t.digest.links.cv,
+        link: '/prepare',
+        queryParams: { list: 'cv' },
+      };
     case 'proposals_waiting':
       return {
         status: 'idle',

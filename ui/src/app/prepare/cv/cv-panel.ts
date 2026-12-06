@@ -1,0 +1,182 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Cv, CvResponse } from '../../api/cv';
+import { JobsApi } from '../../api/jobs-api';
+import { problemMessage } from '../../api/problem';
+import { I18n } from '../../i18n/i18n';
+import { shortDay } from '../../review/review-view';
+import { Confirmation } from '../../shared/confirm/confirmation';
+import { Pill } from '../../shared/pill/pill';
+import { CvAdvicePart } from './cv-advice';
+import { CvLine } from './cv-line';
+import { CvTextDialog } from './cv-text-dialog';
+import { fileSize, findingLine } from './cv-view';
+
+/** How often the CV is read again while Claude reads it. */
+export const ADVICE_POLL_MS = 2000;
+
+/**
+ * Your CV: the one file of the user with what an ATS reads of it and the general recommendations of the model. It adds,
+ * replaces (after a question) and deletes the file, opens it and shows its text as read. The page owns the read of
+ * `GET /api/cv`: an upload hands its answer back by `stored`, anything else that changed the CV asks for `reload`,
+ * and so does every 2 seconds of a running call.
+ */
+@Component({
+  selector: 'app-cv-panel',
+  imports: [CvLine, CvAdvicePart, CvTextDialog, Pill],
+  templateUrl: './cv-panel.html',
+  styleUrl: './cv-panel.css',
+})
+export class CvPanel {
+  private readonly api = inject(JobsApi);
+  private readonly confirmation = inject(Confirmation);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+
+  /** `GET /api/cv` as read; `null` while it is read. */
+  readonly response = input<CvResponse | null>(null);
+  /** Why the read failed; `null` when it did not. */
+  readonly loadError = input<string | null>(null);
+  /** The answer of an upload: the CV as stored now. */
+  readonly stored = output<CvResponse>();
+  readonly reload = output<void>();
+
+  /** The name of the file being read. */
+  protected readonly uploading = signal<string | null>(null);
+  protected readonly uploadError = signal<string | null>(null);
+  /** A replace or delete met a CV changed in another tab. */
+  protected readonly changed = signal(false);
+  protected readonly textOpen = signal(false);
+  /** The start of the recommendations met a call of another tab. */
+  protected readonly busy = signal(false);
+  protected readonly startError = signal<string | null>(null);
+  protected readonly said = signal('');
+
+  private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
+
+  protected readonly cv = computed(() => this.response()?.cv ?? null);
+  protected readonly findings = computed(() =>
+    (this.cv()?.findings ?? []).map((finding) => {
+      const line = findingLine(this.t(), this.i18n.formats(), finding);
+      return { ...line, word: `${line.label} · ${this.t().cv.severity[line.kind] ?? line.kind}` };
+    }),
+  );
+  /** `PDF · 2 pages · 184 KB · added 4 Dec`. */
+  protected readonly facts = computed(() => {
+    const cv = this.cv();
+    return cv ? this.factsOf(cv) : '';
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.cv()?.review.state !== 'running') return;
+      const timer = setTimeout(() => this.reload.emit(), ADVICE_POLL_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  protected choose(): void {
+    this.picker().nativeElement.click();
+  }
+
+  protected async picked(): Promise<void> {
+    const input = this.picker().nativeElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const old = this.cv();
+    if (old && !(await this.askReplace(file, old))) return;
+    await this.upload(file, old?.version ?? null);
+  }
+
+  protected async remove(): Promise<void> {
+    const cv = this.cv();
+    const w = this.t().cv;
+    if (!cv) return;
+    const yes = await this.confirmation.ask({
+      title: w.deleteTitle,
+      text: w.deleteText,
+      confirm: w.deleteConfirm,
+    });
+    if (!yes) return;
+    this.clearNotes();
+    try {
+      await this.api.deleteCv(cv.version);
+      this.said.set(w.deleted);
+    } catch (error) {
+      if (!this.refused(error)) this.uploadError.set(problemMessage(error, this.t().problem));
+    }
+    this.reload.emit();
+  }
+
+  protected async startReview(): Promise<void> {
+    this.busy.set(false);
+    this.startError.set(null);
+    try {
+      await this.api.startCvReview();
+      this.said.set(this.t().cv.advice.running);
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) this.busy.set(true);
+      else this.startError.set(problemMessage(error, this.t().problem));
+    }
+    this.reload.emit();
+  }
+
+  private askReplace(file: File, old: Cv): Promise<boolean> {
+    const w = this.t().cv;
+    return this.confirmation.ask({
+      title: w.replaceTitle,
+      text: w.replaceText(file.name, old.fileName),
+      confirm: w.replaceConfirm,
+    });
+  }
+
+  private async upload(file: File, version: number | null): Promise<void> {
+    this.clearNotes();
+    this.uploading.set(file.name);
+    try {
+      this.stored.emit(await this.api.uploadCv(file, version));
+    } catch (error) {
+      if (!this.refused(error)) this.uploadError.set(problemMessage(error, this.t().problem));
+    } finally {
+      this.uploading.set(null);
+    }
+  }
+
+  /** A 409 or 404 means the CV changed in another tab: it is read again. `false` for any other error. */
+  private refused(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || (error.status !== 409 && error.status !== 404)) {
+      return false;
+    }
+    this.changed.set(true);
+    this.reload.emit();
+    return true;
+  }
+
+  private clearNotes(): void {
+    this.uploadError.set(null);
+    this.changed.set(false);
+    this.said.set('');
+  }
+
+  private factsOf(cv: Cv): string {
+    const w = this.t().cv;
+    const f = this.i18n.formats();
+    return [
+      w.formats[cv.format] ?? cv.format,
+      ...(cv.pages === null ? [] : [w.pages(cv.pages)]),
+      fileSize(w, f, cv.size),
+      w.added(shortDay(f, cv.uploadedAt)),
+    ].join(' · ');
+  }
+}

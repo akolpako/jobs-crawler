@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { StatusIcon, StatusKind } from './status-icon';
+import { IconKind, StatusIcon } from './status-icon';
 
 describe('StatusIcon', () => {
-  function render(kind: StatusKind, label?: string): HTMLElement {
+  function render(kind: IconKind, label?: string): HTMLElement {
     const fixture = TestBed.createComponent(StatusIcon);
     fixture.componentRef.setInput('kind', kind);
     if (label) fixture.componentRef.setInput('label', label);
@@ -16,6 +16,7 @@ describe('StatusIcon', () => {
     ['warn', 'Finished with a problem'],
     ['run', 'Running'],
     ['idle', 'Did not run'],
+    ['info', 'For your information'],
   ] as const)('draws %s with its own glyph and says %s', (kind, word) => {
     const icon = render(kind);
 
@@ -26,11 +27,11 @@ describe('StatusIcon', () => {
   });
 
   it('gives each state a different glyph', () => {
-    const glyphs = (['ok', 'fail', 'warn', 'run', 'idle'] as const).map((kind) =>
+    const glyphs = (['ok', 'fail', 'warn', 'run', 'idle', 'info'] as const).map((kind) =>
       render(kind).querySelector('path')?.getAttribute('d'),
     );
 
-    expect(new Set(glyphs).size).toBe(5);
+    expect(new Set(glyphs).size).toBe(6);
   });
 
   it('takes a word of its own', () => {

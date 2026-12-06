@@ -9,6 +9,7 @@ export interface AiDraft {
   readonly large: string;
   readonly briefs: boolean;
   readonly translate: boolean;
+  readonly cvAdvice: boolean;
   readonly vacancies: number;
   readonly cost: number;
 }
@@ -21,6 +22,7 @@ export function toDraft(settings: ModelSettings): AiDraft {
     large: settings.largeModel ?? '',
     briefs: settings.briefs,
     translate: settings.translate,
+    cvAdvice: settings.cvAdvice,
     vacancies: settings.limits.vacanciesPerStage,
     cost: settings.limits.costUsd,
   };
@@ -37,6 +39,7 @@ export function toSettings(draft: AiDraft, saved: ModelSettings): ModelSettings 
     largeModel: manual ? draft.large.trim() : null,
     briefs: draft.briefs,
     translate: draft.translate,
+    cvAdvice: draft.cvAdvice,
     limits: { vacanciesPerStage: draft.vacancies, costUsd: draft.cost },
   };
 }
@@ -51,6 +54,7 @@ export function draftChanges(draft: AiDraft, saved: ModelSettings): number {
     next.largeModel !== saved.largeModel,
     next.briefs !== saved.briefs,
     next.translate !== saved.translate,
+    next.cvAdvice !== saved.cvAdvice,
     next.limits.vacanciesPerStage !== saved.limits.vacanciesPerStage,
     next.limits.costUsd !== saved.limits.costUsd,
   ].filter(Boolean).length;

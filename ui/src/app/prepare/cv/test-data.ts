@@ -1,4 +1,4 @@
-import { Cv, CvAdvice, CvFinding, CvResponse, CvReview } from '../../api/cv';
+import { Cv, CvAdvice, CvFinding, CvFit, CvFitCall, CvResponse, CvReview } from '../../api/cv';
 
 /** A finding with every value empty but its key and severity. */
 export function finding(
@@ -103,3 +103,38 @@ export function storedCv(values: Partial<Cv> = {}): Cv {
 export function cvResponse(cv: Cv | null = storedCv(), advice: CvAdvice = CAN_RUN): CvResponse {
   return { cv, advice };
 }
+
+/** The CV against a vacancy: two words of the vacancy, one of them in the CV, both in English, the role named. */
+export function cvFit(values: Partial<CvFit> = {}): CvFit {
+  return {
+    cv: true,
+    findings: [
+      finding({
+        key: 'keywords',
+        severity: 'info',
+        source: 'shape',
+        keywords: [
+          { term: 'Kafka', importance: null, found: true },
+          { term: 'Terraform', importance: null, found: false },
+        ],
+      }),
+      finding({ key: 'language_match', severity: 'ok', vacancyLanguage: 'en', language: 'en' }),
+      finding({ key: 'headline', severity: 'ok' }),
+    ],
+    fit: { ...FIT_NOT_ASKED },
+    advice: CAN_RUN,
+    ...values,
+  };
+}
+
+export const FIT_NOT_ASKED: CvFitCall = {
+  state: 'none',
+  runId: null,
+  at: null,
+  by: null,
+  model: null,
+  costUsd: null,
+  reason: null,
+  keywords: [],
+  recommendations: [],
+};

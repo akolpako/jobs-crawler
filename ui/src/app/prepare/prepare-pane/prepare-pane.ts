@@ -16,18 +16,17 @@ import { RatingWhy } from '../../shared/rating-why/rating-why';
 import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
 import { RedFlag } from '../../shared/red-flag/red-flag';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
-import { Steps } from '../../shared/steps/steps';
 import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../../vacancy/vacancy-view';
-import { CvCheckSection } from '../cv-check/cv-check';
+import { CvFitPart } from '../cv/cv-fit';
 import { PrepareListId } from '../prepare-lists';
 import { closedFrom, dayOf, outcomeText, preparationFiles, PrepareOutcome } from '../prepare-view';
 import { I18n } from '../../i18n/i18n';
 
 /**
- * The selected vacancy of a Prepare list: the head with the menu of similar postings (`[similar]`), the actions, the
- * steps of its application with what comes next, the note and files of its preparation and the check of its CV file
- * (not in Closed, where nothing is sent), then what the Review pane shows: facts, why it is in its band, company and
+ * The selected vacancy of a Prepare list: the head with the menu of similar postings (`[similar]`), the actions, what
+ * comes next, the CV for this vacancy with its recommendations (not in Closed, where nothing is sent) and the files of
+ * an old preparation of the agent, read only, then what the Review pane shows: facts, why it is in its band, company and
  * text. The rows of Prepare come from `GET /api/vacancies`, not from the review, so the pane reads the vacancy, its
  * company and the criteria version it was rated by, as the Vacancy screen does. A vacancy decided in this visit shows
  * what was done instead of the actions.
@@ -38,7 +37,7 @@ import { I18n } from '../../i18n/i18n';
     RouterLink,
     CompanyAvatar,
     CompanyCard,
-    CvCheckSection,
+    CvFitPart,
     FactGrid,
     Files,
     PlaceName,
@@ -46,7 +45,6 @@ import { I18n } from '../../i18n/i18n';
     ReasonPicker,
     RedFlag,
     StatusIcon,
-    Steps,
     VacancyText,
   ],
   template: `
@@ -85,7 +83,7 @@ import { I18n } from '../../i18n/i18n';
               >
             }
           </p>
-        } @else if (list() === 'ready') {
+        } @else if (list() === 'apply') {
           <button type="button" class="btn primary" (click)="markApplied.emit()">
             {{ t().review.actions.markApplied }}
           </button>
@@ -112,50 +110,25 @@ import { I18n } from '../../i18n/i18n';
           >
         </p>
       </section>
-    } @else if (outcome()?.kind !== 'rejected') {
-      <section>
-        <h4>{{ t().prepare.pane.application }}</h4>
-        <app-steps [status]="outcome() ? 'applied' : vacancy().status" />
-        @if (!outcome()) {
-          <p class="next">
-            @switch (list()) {
-              @case ('ready') {
-                {{ t().prepare.pane.readySince(day('prepared')) }}
-                <b>{{ t().prepare.pane.sendYourself }}</b>{{ t().prepare.pane.thenMark }}
-              }
-              @case ('work') {
-                {{ t().prepare.pane.workSince(day('preparing')) }}
-                <code>/jobs prepare</code>.
-              }
-              @default {
-                {{ t().prepare.pane.shortlistedOn(day('shortlisted')) }}
-                <code>/jobs prepare</code> {{ t().prepare.pane.shortlistedEnd }}
-              }
-            }
-          </p>
-        }
-      </section>
+    } @else if (!outcome()) {
+      <p class="next">
+        {{ t().prepare.pane.shortlistedOn(day('shortlisted'), was()) }}
+        <b>{{ t().prepare.pane.sendYourself }}</b>{{ t().prepare.pane.thenMark }}
+      </p>
+    }
+    @if (list() !== 'closed') {
+      <app-cv-fit [vacancyId]="vacancy().id" />
     }
     @if (vacancy().preparation) {
       <section>
         <h4>
-          {{ t().prepare.pane.files }}
-          @if (files().length > 0) {
-            <small>{{ t().prepare.pane.copyHint }}</small>
-          }
+          {{ t().prepare.pane.files }}<small>{{ t().prepare.pane.readOnly }}</small>
         </h4>
         @if (files().length > 0) {
           <app-files [files]="files()" />
         } @else {
-          <p class="no-files">
-            {{ t().prepare.pane.noFiles }}
-          </p>
+          <p class="no-files">{{ t().prepare.pane.noFiles }}</p>
         }
-      </section>
-    }
-    @if (list() !== 'closed' && hasCvFile()) {
-      <section>
-        <app-cv-check [check]="null" />
       </section>
     }
 
@@ -267,7 +240,7 @@ import { I18n } from '../../i18n/i18n';
       margin-top: 12px;
     }
     .next {
-      margin: 12px 0 0;
+      margin: 18px 0 0;
       max-width: 68ch;
       color: var(--muted);
       font-size: var(--t-body);
@@ -341,7 +314,7 @@ export class PreparePane {
 
   /** Asks to open the Vacancy screen. */
   readonly open = output();
-  /** Mark applied, on Ready to apply; the page asks first. */
+  /** Mark applied, on To apply; the page asks first. */
   readonly markApplied = output();
   /** Reject or `x`: opens the reason picker. */
   readonly reject = output();
@@ -360,10 +333,11 @@ export class PreparePane {
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
 
   protected readonly files = computed(() => preparationFiles(this.t().vacancy, this.vacancy()));
-  /** The CV check stands once the preparation has a CV file; before, there is nothing to check. */
-  protected readonly hasCvFile = computed(
-    () => this.vacancy().preparation?.files.some((file) => file.kind === 'cv') ?? false,
-  );
+  /** The status of an old preparation of the agent; empty for a shortlisted vacancy. */
+  protected readonly was = computed(() => {
+    const status = this.vacancy().status;
+    return status === 'preparing' || status === 'prepared' ? status : '';
+  });
   protected readonly closedDay = computed(() =>
     dayOf(this.i18n.formats(), this.vacancy(), 'closed'),
   );

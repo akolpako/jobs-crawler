@@ -1,0 +1,15 @@
+- heading "CV for this vacancytechnical words of the vacancy" [level=4]
+- paragraph: In your CV
+- list "In your CV":
+  - listitem: PostgreSQL
+- paragraph: "Not in your CV: add a word only if you have the experience behind it."
+- list "Not in your CV":
+  - listitem: AWS
+- list:
+  - listitem: Language Both in English.
+  - listitem: Headline The top of your CV does not name the role. Recruiters and an ATS read it first.
+- heading "Recommendations for this vacancy" [level=4]
+- text: No API key Recommendations need an API key in
+- link "Settings → AI":
+  - /url: /settings/ai
+- text: . The checks above work without one.

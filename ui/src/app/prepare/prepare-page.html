@@ -7,7 +7,7 @@
     (picked)="pickList($event)"
   />
   <app-stage-hint cards [title]="t().prepare.hintTitle">
-    <p>{{ t().prepare.hintRun }} <code>/jobs prepare</code> {{ t().prepare.hintIn }}</p>
+    <p>{{ t().prepare.hintCv }} <code>/jobs prepare</code> {{ t().prepare.hintSame }}</p>
   </app-stage-hint>
 </app-side-panel>
 
@@ -28,14 +28,7 @@
         <div class="screen-head">
           <div>
             <h2>{{ words.name }}</h2>
-            <p>
-              @if (list.id === 'todo') {
-                {{ t().prepare.todoRuleStart }} <code>/jobs prepare</code>
-                {{ t().prepare.todoRuleEnd }}
-              } @else {
-                {{ words.rule }}
-              }
-            </p>
+            <p>{{ words.rule }}</p>
           </div>
         </div>
         <div aria-live="polite">
@@ -84,7 +77,7 @@
       @if (vacancy(); as selected) {
         <app-prepare-pane
           [vacancy]="selected"
-          [list]="open()?.id ?? 'todo'"
+          [list]="open()?.id ?? 'apply'"
           [outcome]="outcome()"
           [rejecting]="rejecting()"
           [reasons]="reasons()"

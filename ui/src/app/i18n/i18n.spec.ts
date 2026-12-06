@@ -128,11 +128,11 @@ describe('the counts of the catalogs', () => {
 
 describe('a date at the end of a sentence', () => {
   it.each([
-    ['ru', CATALOGS.ru.prepare.pane.readySince('21 нояб.'), 'Готова с 21 нояб.'],
+    ['ru', CATALOGS.ru.prepare.pane.shortlistedOn('21 нояб.', ''), 'В шорт-листе с 21 нояб.'],
     ['ru', CATALOGS.ru.review.rejectedOn('дубль', '4 дек.'), 'Отклонена: дубль, 4 дек.'],
     ['ru', CATALOGS.ru.applied.page.registeredText('A', 'B', '4 дек.'), 'A, B, отправлен 4 дек.'],
-    ['de', CATALOGS.de.prepare.pane.readySince('21. Nov.'), 'Bereit seit 21. Nov.'],
-    ['ru', CATALOGS.ru.prepare.pane.readySince('21 мая'), 'Готова с 21 мая.'],
+    ['de', CATALOGS.de.prepare.pane.shortlistedOn('21. Nov.', ''), 'Ausgewählt 21. Nov.'],
+    ['ru', CATALOGS.ru.prepare.pane.shortlistedOn('21 мая', ''), 'В шорт-листе с 21 мая.'],
   ])('ends with one dot in %s: %s', (_language, text, expected) => {
     expect(text).toBe(expected);
   });

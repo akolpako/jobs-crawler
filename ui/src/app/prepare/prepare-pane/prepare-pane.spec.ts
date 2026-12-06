@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CriteriaVersion } from '../../api/criteria';
@@ -52,10 +54,12 @@ describe('PreparePane', () => {
   let events: string[];
 
   function render(inputs: Record<string, unknown> = {}): HTMLElement {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
     fixture = TestBed.createComponent(PreparePane);
     fixture.componentRef.setInput('vacancy', SHORTLISTED);
-    fixture.componentRef.setInput('list', 'todo');
+    fixture.componentRef.setInput('list', 'apply');
     fixture.componentRef.setInput('sourceNames', { jobsch: 'jobs.ch' });
     for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
     events = [];
@@ -106,50 +110,43 @@ describe('PreparePane', () => {
     );
   });
 
-  it('offers Reject and Open on a vacancy not started yet, with the next step', () => {
+  it('offers Mark applied, Reject and Open on a shortlisted vacancy, then what comes next and its CV', () => {
     const element = render();
 
-    expect(texts(element, '.actions button')).toEqual(['Reject x', 'Open o']);
-    expect(texts(element, 'app-steps li')).toEqual(['Shortlisted', 'In work', 'Ready', 'Applied']);
-    expect(element.querySelector('app-steps [aria-current]')?.textContent?.trim()).toBe(
-      'Shortlisted',
-    );
+    expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
     expect(texts(element, '.next')).toEqual([
-      'Shortlisted 18 Nov. Next: run /jobs prepare in Claude Code; it asks which vacancy to prepare.',
+      'Shortlisted 18 Nov. Send the application yourself, then mark it as applied.',
     ]);
+    expect(element.querySelector('app-cv-fit')).not.toBeNull();
     expect(element.querySelector('app-files')).toBeNull();
     expect(texts(element, 'h4')).not.toContain('Files');
 
-    const [reject, open] = element.querySelectorAll<HTMLButtonElement>('.actions button');
+    const [applied, reject, open] = element.querySelectorAll<HTMLButtonElement>('.actions button');
+    applied.click();
     reject.click();
     open.click();
-    expect(events).toEqual(['reject', 'open']);
+    expect(events).toEqual(['applied', 'reject', 'open']);
   });
 
-  it('offers Mark applied first on a ready vacancy and lists its note, then its files', () => {
+  it('lists the note, then the files of an old preparation, read only', () => {
     const element = render({
-      list: 'ready',
       vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
     });
 
     expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
     expect(texts(element, '.next')).toEqual([
-      'Ready since 21 Nov. Send the files yourself, then mark it as applied.',
+      'Shortlisted 18 Nov; the agent had it prepared. Send the application yourself, then mark it as applied.',
     ]);
-    expect(element.querySelector('app-steps [aria-current]')?.textContent?.trim()).toBe('Ready');
+    expect(texts(element, 'h4 small')).toContain("from the agent's preparation, read only");
     expect(texts(element, 'app-files li')).toEqual([
       `Note ${DIR}/Halden Pay.md`,
       `Cv ${DIR}/CV_Andrea_Muster.pdf`,
       `Letter ${DIR}/Motivationsschreiben_Andrea_Muster.pdf`,
     ]);
-
-    (element.querySelector('.actions .primary') as HTMLButtonElement).click();
-    expect(events).toEqual(['applied']);
   });
 
-  it('says no files are recorded while the agent works without them', () => {
+  it('says the agent recorded no files for an old preparation without them', () => {
     const element = render({
-      list: 'work',
       vacancy: {
         ...SHORTLISTED,
         status: 'preparing',
@@ -159,11 +156,9 @@ describe('PreparePane', () => {
     });
 
     expect(texts(element, '.next')).toEqual([
-      'In work since 19 Nov. The agent asks you in Claude Code as it goes; continue with /jobs prepare.',
+      'Shortlisted 18 Nov; the agent had it in work. Send the application yourself, then mark it as applied.',
     ]);
-    expect(texts(element, '.no-files')).toEqual([
-      'No files recorded yet. The agent records the note and the files as it writes them.',
-    ]);
+    expect(texts(element, '.no-files')).toEqual(['The agent recorded no files.']);
   });
 
   it('shows the reasons instead of the actions while rejecting', () => {
@@ -178,9 +173,9 @@ describe('PreparePane', () => {
     expect(events).toEqual(['reason commute']);
   });
 
-  it('shows what was done after Mark applied, all steps done and a link to its application', () => {
+  it('shows what was done after Mark applied and a link to its application', () => {
     const element = render({
-      list: 'ready',
+      list: 'apply',
       vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
       outcome: { kind: 'applied', files: 3 },
     });
@@ -189,7 +184,6 @@ describe('PreparePane', () => {
       'Applied today. Applied shows the application with its three files.',
     ]);
     expect(texts(element, '.actions button')).toEqual(['Open o']);
-    expect(element.querySelectorAll('app-steps li.done')).toHaveLength(4);
     expect(element.querySelector('.next')).toBeNull();
 
     expect(element.querySelector('.state-note a')?.getAttribute('href')).toBe(
@@ -208,7 +202,6 @@ describe('PreparePane', () => {
 
     expect(texts(element, '.state-note > span')).toEqual([said]);
     expect(texts(element, '.actions button')).toEqual(['Open o']);
-    expect(element.querySelector('app-steps')).toBeNull();
   });
 
   it('offers Open alone on a closed vacancy and says what it was', () => {
@@ -229,43 +222,10 @@ describe('PreparePane', () => {
     expect(texts(element, '.state-note > span')).toEqual([
       'Closed by the employer · 22 Nov. It was in work; there is nothing to send. Its files stay where they are.',
     ]);
-    expect(element.querySelector('app-steps')).toBeNull();
     expect(element.querySelectorAll('app-files li')).toHaveLength(3);
   });
 
-  it('says no check is recorded for a CV file without one', () => {
-    const element = render({
-      list: 'ready',
-      vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
-    });
-
-    expect(texts(element, 'app-cv-check .none')).toEqual(['No check of the CV recorded yet.']);
-  });
-
-  it('shows no CV check before the preparation has a CV file', () => {
-    const element = render({
-      list: 'work',
-      vacancy: {
-        ...SHORTLISTED,
-        status: 'preparing',
-        history: HISTORY.slice(0, 3),
-        preparation: {
-          ...PREPARATION,
-          files: [{ kind: 'letter', path: `${DIR}/Motivationsschreiben_Andrea_Muster.pdf` }],
-        },
-      },
-    });
-
-    expect(element.querySelector('app-cv-check')).toBeNull();
-  });
-
-  it('shows no CV check on a vacancy not started yet', () => {
-    const element = render();
-
-    expect(element.querySelector('app-cv-check')).toBeNull();
-  });
-
-  it('shows no CV check in Closed, where nothing is sent', () => {
+  it('shows no CV for the vacancy in Closed, where nothing is sent', () => {
     const element = render({
       list: 'closed',
       vacancy: {
@@ -280,7 +240,7 @@ describe('PreparePane', () => {
     });
 
     expect(element.querySelectorAll('app-files li')).toHaveLength(3);
-    expect(element.querySelector('app-cv-check')).toBeNull();
+    expect(element.querySelector('app-cv-fit')).toBeNull();
   });
 
   it('names a rule its version lost by its number and warns of the company red flags', () => {

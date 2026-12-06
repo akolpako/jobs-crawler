@@ -15,3 +15,7 @@ export type CvRecommendation = Schemas['CvRecommendationBody'];
 export type AdviceState = Schemas['AdviceState'];
 /** The text of the CV in the order the parser got it. */
 export type CvText = Schemas['CvTextBody'];
+/** `GET /api/vacancies/{id}/cv-fit`: the CV against one vacancy; `cv: false` without a CV. */
+export type CvFit = Schemas['CvFitBody'];
+export type CvFitCall = Schemas['CvFitAdviceBody'];
+export type CvKeyword = Schemas['CvKeywordBody'];

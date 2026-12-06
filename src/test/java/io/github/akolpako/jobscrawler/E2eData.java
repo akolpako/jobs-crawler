@@ -111,6 +111,16 @@ final class E2eData {
 
             English is our working language; German is a plus. Two office days a week in Bern.""";
 
+    /** Names PostgreSQL, which the invented CV of the end-to-end tests has, and AWS, which it lacks. */
+    private static final String CUSTOMER_DATA_TEXT = """
+            Aare Data AG keeps the customer records of Swiss insurers.
+
+            What you will do:
+            - Own the customer data platform in Java and PostgreSQL
+            - Move its services to AWS with the team
+
+            English is our working language.""";
+
     private static final String JUNIOR_GERMAN_TEXT = """
             Aare Data AG sucht einen Junior Java Developer für das Kundendaten-Team in Bern.
 
@@ -361,7 +371,7 @@ final class E2eData {
                 data,
                 LocalDate.of(2026, 11, 12),
                 scoredWithExampleWeights(List.of(1, 2, 3), List.of(), "Technical owner of the customer data platform."),
-                null);
+                CUSTOMER_DATA_TEXT);
         ready.shortlist(Actor.USER, SHORTLISTED_AT);
         String cv = APPLICATIONS + "CV_Andrea_Muster.pdf";
         Preparation readyPreparation = new Preparation(

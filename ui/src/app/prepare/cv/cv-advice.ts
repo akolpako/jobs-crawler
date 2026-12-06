@@ -58,7 +58,7 @@ const PASSING: ReadonlySet<string> = new Set(['interrupted', 'unavailable', 'rat
       @default {
         @switch (c.state) {
           @case ('none') {
-            <app-cv-line kind="idle" [label]="w.noneLabel">{{ w.none }}</app-cv-line>
+            <app-cv-line kind="idle" [label]="w.noneLabel">{{ noneText() ?? w.none }}</app-cv-line>
           }
           @case ('running') {
             <app-cv-line kind="run" [label]="w.runningLabel" role="status"
@@ -134,6 +134,8 @@ export class CvAdvicePart {
   readonly busy = input(false);
   /** The refusal of the last start, the server's sentence; `null` for none. */
   readonly error = input<string | null>(null);
+  /** What "not asked" says instead of the words of the general recommendations; `null` for those. */
+  readonly noneText = input<string | null>(null);
   readonly start = output<void>();
 
   protected readonly footShown = computed(

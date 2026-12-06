@@ -11,7 +11,7 @@ import {
 } from './application';
 import { ImportPreview, ImportResult } from './archive';
 import { Company, CompanyEdit } from './company';
-import { CvResponse, CvText } from './cv';
+import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
@@ -171,6 +171,21 @@ export class JobsApi {
   /** Starts the general recommendations in the background; 409 while a call for them goes, 400 when none can start. */
   startCvReview(): Promise<{ runId: string }> {
     return firstValueFrom(this.http.post<{ runId: string }>('/api/cv/review', null));
+  }
+
+  /** The CV against one vacancy: the checks without a model and the recommendations of a call for it. */
+  cvFit(id: () => string | null) {
+    return httpResource<CvFit>(() => {
+      const value = id();
+      return value === null ? undefined : `/api/vacancies/${encodeURIComponent(value)}/cv-fit`;
+    });
+  }
+
+  /** Starts the recommendations for a vacancy in the background; 409 while a call for it goes, 400 when none can start. */
+  startCvFit(id: string): Promise<{ runId: string }> {
+    return firstValueFrom(
+      this.http.post<{ runId: string }>(`/api/vacancies/${encodeURIComponent(id)}/cv-fit`, null),
+    );
   }
 
   /** The AI settings of this machine; the defaults until they are saved. */

@@ -39,11 +39,10 @@ import { CvPanel } from './cv/cv-panel';
 import { CvResponse } from '../api/cv';
 import {
   ALL_LISTS,
+  APPLY_LIST,
+  APPLY_STATUSES,
   CV_VIEW,
-  firstList,
-  PREPARE_LISTS,
   ListCounts,
-  nextList,
   PrepareListId,
   prepareList,
 } from './prepare-lists';
@@ -51,6 +50,9 @@ import { I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
 import { reasonLabel } from '../shared/mark-words';
 import { applyQuestion, outcomeText, preparationFiles, PrepareOutcome } from './prepare-view';
+
+/** The statuses of the agent's old preparations: their rows carry a quiet pill. */
+const OLD_STATUSES: ReadonlySet<string> = new Set(['preparing', 'prepared']);
 
 /** The key hints of a list; Closed has no Reject. */
 function listKeys(w: Catalog['review']['keys'], closed: boolean): KeyHint[] {
@@ -69,11 +71,11 @@ interface Decisions {
 }
 
 /**
- * The Prepare stage: the vacancies shortlisted, in work and ready to apply, one list per status, and under "Other" those
- * the employer closed while they were prepared. The selected one shows its application, its files and the Review pane;
- * a ready one is marked as applied after a question, any of the three is rejected without Undo. A decided row stays,
+ * The Prepare stage: Your CV, To apply (shortlisted, and the old preparations of the agent with a pill of their status)
+ * and under "Other" those the employer closed while they waited here. The selected one shows its CV for this vacancy
+ * and the Review pane; each is marked as applied after a question or rejected without Undo. A decided row stays,
  * dimmed, until the list is left, and `j` / `k` pass over it. The list and the current row are in the query
- * (`?list=todo&id=…`); without a list the first of the three with rows opens.
+ * (`?list=apply&id=…`); without a list To apply opens, or Your CV when nothing waits and there is no CV.
  */
 @Component({
   selector: 'app-prepare-page',
@@ -130,9 +132,12 @@ export class PreparePage {
   /** The page of the pager in the open list; another list starts on its first. */
   protected readonly page = linkedSignal({ source: this.asked, computation: () => 0 });
   private readonly reads = {
-    ready: this.read('ready'),
-    work: this.read('work'),
-    todo: this.read('todo'),
+    apply: this.api.vacancies(() => ({
+      status: [...APPLY_STATUSES],
+      source: '',
+      q: '',
+      page: this.asked()?.id === 'apply' ? this.page() : 0,
+    })),
     closed: this.api.closedVacancies(() => (this.asked()?.id === 'closed' ? this.page() : 0)),
   };
 
@@ -144,20 +149,19 @@ export class PreparePage {
 
   /** The open list; `null` while Your CV is open or the lists are counted to find the first with rows. */
   protected readonly open = computed(() =>
-    this.cvShown() ? null : (this.asked() ?? firstList(this.totals())),
+    this.cvShown() ? null : (this.asked() ?? (this.totals().apply === null ? null : APPLY_LIST)),
   );
   /**
-   * What opens without a view in the address: the first list with rows, or Your CV when nothing waits and there is
-   * no CV; `null` until both are known. A CV that cannot be read leaves the lists.
+   * What opens without a view in the address: To apply, or Your CV when nothing waits and there is no CV; `null` until
+   * both are known. A CV that cannot be read leaves To apply.
    */
   private readonly firstView = computed(() => {
-    const first = firstList(this.totals());
-    if (!first) return null;
-    const nothing = PREPARE_LISTS.every((list) => this.totals()[list.id] === 0);
-    if (!nothing || this.cvRead.error()) return first.id;
+    const waiting = this.totals().apply;
+    if (waiting === null) return null;
+    if (waiting > 0 || this.cvRead.error()) return APPLY_LIST.id;
     const read = this.cvResponse();
     if (read === null) return null;
-    return read.cv === null ? CV_VIEW : first.id;
+    return read.cv === null ? CV_VIEW : APPLY_LIST.id;
   });
   private readonly decided = computed(() => {
     const decisions = this.decisions();
@@ -166,9 +170,7 @@ export class PreparePage {
 
   /** What the server holds in each list. */
   private readonly totals = computed<ListCounts>(() => ({
-    ready: this.total('ready'),
-    work: this.total('work'),
-    todo: this.total('todo'),
+    apply: this.total('apply'),
     closed: this.total('closed'),
   }));
   /** What is left to do in each list: the open one without its rows decided in this visit. */
@@ -241,19 +243,10 @@ export class PreparePage {
     const id = this.current();
     return id === null ? null : (this.decided()[id] ?? null);
   });
-  /** Where the empty state of the open list leads: another of the three lists with rows; Closed leads nowhere. */
-  protected readonly next = computed(() => {
-    const list = this.open();
-    return list ? nextList(list, this.counts()) : null;
-  });
-
-  /** `Go to In work (1)`, or `Go to Review` when no list has rows; none in Closed. */
-  protected readonly goLabel = computed(() => {
-    if (this.open()?.other) return undefined;
-    const next = this.next();
-    const w = this.t().prepare;
-    return next ? w.goTo(w.lists[next.id].name, this.counts()[next.id]) : w.goToReview;
-  });
+  /** The empty To apply leads to Review; Closed leads nowhere. */
+  protected readonly goLabel = computed(() =>
+    this.open()?.other ? undefined : this.t().prepare.goToReview,
+  );
   protected readonly keys = computed(() =>
     listKeys(this.t().review.keys, this.open()?.id === 'closed'),
   );
@@ -348,9 +341,7 @@ export class PreparePage {
   }
 
   protected goOn(): void {
-    const next = this.next();
-    if (next) this.pickList(next.id);
-    else void this.router.navigate(['/review']);
+    void this.router.navigate(['/review']);
   }
 
   protected openPlace(placeId: string): void {
@@ -371,10 +362,10 @@ export class PreparePage {
     this.related.reload();
   }
 
-  /** Mark applied on a ready vacancy: asks first, since it cannot be taken back. */
+  /** Mark applied on any vacancy of To apply: asks first, since it cannot be taken back. */
   protected async markApplied(): Promise<void> {
     const vacancy = this.waiting();
-    if (!vacancy || this.open()?.id !== 'ready') return;
+    if (!vacancy || this.open()?.id !== 'apply') return;
     if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
     const files = preparationFiles(this.t().vacancy, vacancy).length;
     this.decide(vacancy, { status: 'applied' }, { kind: 'applied', files });
@@ -502,6 +493,7 @@ export class PreparePage {
           ? w.closedOn(shortDay(this.i18n.formats(), vacancy.closedAt))
           : posted,
       ...(closed && posted ? { dateHint: w.postedOn(posted) } : {}),
+      ...(OLD_STATUSES.has(vacancy.status) ? { pill: w.was[vacancy.status] } : {}),
       ...(vacancy.score !== null && vacancy.group
         ? { score: { value: vacancy.score, band: vacancy.group, breakdown: vacancy.breakdown } }
         : {}),
@@ -514,16 +506,6 @@ export class PreparePage {
           }
         : {}),
     };
-  }
-
-  /**
-   * The vacancies of one status: the list in the address on the page of the pager, the others on their first page.
-   * The request follows the page number alone, so opening a list or picking a row does not read the lists again.
-   */
-  private read(id: Exclude<PrepareListId, 'closed'>) {
-    const list = prepareList(id)!;
-    const page = computed(() => (this.asked()?.id === id ? this.page() : 0));
-    return this.api.vacancies(() => ({ status: [list.status], source: '', q: '', page: page() }));
   }
 
   private total(id: PrepareListId): number | null {

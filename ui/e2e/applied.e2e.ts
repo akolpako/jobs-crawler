@@ -137,8 +137,10 @@ test.describe('Applied', () => {
 
   test('shows the application marked in Prepare', async ({ page }) => {
     const { current, pane } = screen(page);
-    await page.goto('/prepare?list=ready');
+    await page.goto('/prepare?list=apply');
+    await page.locator('app-pick-list li', { hasText: READY_ROLE }).locator('.pick').click();
     const prepare = page.locator('app-prepare-pane');
+    await expect(prepare.locator('h3')).toHaveText(READY_ROLE);
     await prepare.getByRole('button', { name: 'Mark applied' }).click();
     await page
       .getByRole('alertdialog', { name: 'Mark as applied?' })

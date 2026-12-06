@@ -1,6 +1,0 @@
-- heading /CV check words only · \d+ \w+/ [level=4]
-- text: Not parsed. Resume-Matcher is off, so the agent compared the words of the vacancy with the text of CV_Andrea_Muster.pdf only.
-- paragraph: "Not in the CV: words of the vacancy the CV as built does not use."
-- list "Words not in the CV":
-  - listitem: Kotlin
-  - listitem: Azure

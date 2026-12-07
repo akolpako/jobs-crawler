@@ -150,7 +150,9 @@ public class CvAdviceService implements AdviseCvUseCase {
         CvReview review = cv.review();
         Instant at = review == null ? null : review.at();
         return new CvReviewView(
-                progress(CvAdviceRun.GENERAL, cv.cvId(), at), review, review == null ? null : costOf(review.runId()));
+                progress(latestCall(CvAdviceRun.GENERAL, cv.cvId()), at),
+                review,
+                review == null ? null : costOf(review.runId()));
     }
 
     @Override
@@ -161,40 +163,54 @@ public class CvAdviceService implements AdviseCvUseCase {
             return Optional.empty();
         }
         String cvId = cv.get().cvId();
+        LatestCall call = latestCall(vacancyId, cvId);
         CvFitAdvice fit = wiring.stores()
                 .fits()
                 .find(vacancyId)
                 .filter(stored -> stored.cvId().equals(cvId))
                 .orElse(null);
         Instant at = fit == null ? null : fit.at();
-        return Optional.of(new CvFitView(progress(vacancyId, cvId, at), fit, fit == null ? null : costOf(fit.runId())));
+        return Optional.of(new CvFitView(progress(call, at), fit, fit == null ? null : costOf(fit.runId())));
     }
 
     /**
-     * The latest call of the target on this upload: going while its lock is held, interrupted when not; failed when
-     * it ended so after what is stored. A call ends by writing its end before it gives the lock back, so a run read
-     * as going whose lock is free is read again: only one still going then lost its server.
+     * The latest call of the target on this upload, {@code null} when there is none, as it stands: a run read as going whose lock is free is read
+     * again, because a call writes its end before it gives the lock back. Read before the advice it stored: a call
+     * stores its advice before it ends, so a call read as ended has its advice in what is read next.
      */
-    private AdviceProgress progress(String target, String cvId, @Nullable Instant storedAt) {
+    private @Nullable LatestCall latestCall(String target, String cvId) {
         Optional<Run> latest = wiring.journal()
                 .latest(target)
                 .filter(run -> run.cvAdvice().orElseThrow().cvId().equals(cvId));
         if (latest.isEmpty()) {
-            return new AdviceProgress.Idle();
+            return null;
         }
         Run run = latest.get();
-        String runId = run.id();
-        if (runId == null) {
-            throw new IllegalStateException("A stored run has no id");
+        if (run.status() != RunStatus.RUNNING) {
+            return new LatestCall(run, false);
         }
+        if (lock.held(target)) {
+            return new LatestCall(run, true);
+        }
+        return new LatestCall(wiring.journal().find(idOf(run)).orElse(run), false);
+    }
+
+    private record LatestCall(Run run, boolean lockHeld) {}
+
+    /**
+     * Going while the call runs with its lock held, interrupted when it runs without; failed when it ended so after
+     * what is stored.
+     */
+    private AdviceProgress progress(@Nullable LatestCall call, @Nullable Instant storedAt) {
+        if (call == null) {
+            return new AdviceProgress.Idle();
+        }
+        Run run = call.run();
+        String runId = idOf(run);
         if (run.status() == RunStatus.RUNNING) {
-            if (lock.held(target)) {
-                return new AdviceProgress.Running(runId);
-            }
-            run = wiring.journal().find(runId).orElse(run);
-            if (run.status() == RunStatus.RUNNING) {
-                return new AdviceProgress.Failed(runId, StopReason.INTERRUPTED);
-            }
+            return call.lockHeld()
+                    ? new AdviceProgress.Running(runId)
+                    : new AdviceProgress.Failed(runId, StopReason.INTERRUPTED);
         }
         Instant finished = run.finishedAt().orElseThrow();
         boolean failedLater = run.status() == RunStatus.FAILED && (storedAt == null || storedAt.isBefore(finished));
@@ -202,6 +218,14 @@ public class CvAdviceService implements AdviseCvUseCase {
                 ? new AdviceProgress.Failed(
                         runId, run.cvAdvice().orElseThrow().findStopReason().orElseThrow())
                 : new AdviceProgress.Idle();
+    }
+
+    private static String idOf(Run run) {
+        String runId = run.id();
+        if (runId == null) {
+            throw new IllegalStateException("A stored run has no id");
+        }
+        return runId;
     }
 
     private @Nullable BigDecimal costOf(@Nullable String runId) {

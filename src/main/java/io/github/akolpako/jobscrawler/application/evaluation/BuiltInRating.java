@@ -33,14 +33,17 @@ import org.jspecify.annotations.Nullable;
  * The step of the rating of one run: a call of the large model per batch, then the briefs its companies need, then,
  * when a brief found a recent red flag, the batch rated once more with it, the answer submitted as the agent's
  * would be, and then the translations of the vacancies it rated. An answer the server does not take goes back to the
- * model with the refusal, at most {@value BuiltInFilter#CORRECTIONS} times; then the ratings are submitted one by one
- * and the run gives up on the vacancies still refused. A batch still unsettled after {@link StageBatches#BATCH_TIME}
+ * model with the refusal, at most {@value BuiltInFilter#CORRECTIONS} times; a rating not in shape fails only its own
+ * vacancy, and only that vacancy goes back. Then the ratings are submitted one by one and the run gives up, each with
+ * its own reason, on the vacancies still without one. A batch still unsettled after {@link StageBatches#BATCH_TIME}
  * goes back to the queue.
  */
 final class BuiltInRating {
 
     /** How many vacancies a batch is asked for; a batch keeps a company together, so it may hold more. */
     static final int BATCH = 10;
+
+    private static final String MISSING = "Give one rating or rejection for every vacancy of the batch; missing: ";
 
     private final RunMeter meter;
     private final BuiltInSteps steps;
@@ -217,12 +220,8 @@ final class BuiltInRating {
     private @Nullable String problemOf(Batch batch, RatingReply reply) {
         return switch (reply) {
             case RatingReply.Malformed malformed -> malformed.problem();
-            case RatingReply.Answered answered -> {
-                List<String> missing = missing(batch, answered);
-                yield missing.isEmpty()
-                        ? submit(batch, answered.ratings())
-                        : "Give one rating or rejection for every vacancy of the batch; missing: " + missing;
-            }
+            case RatingReply.Answered answered ->
+                gaps(batch, answered).problem(MISSING).orElseGet(() -> submit(batch, answered.ratings()));
         };
     }
 
@@ -243,13 +242,18 @@ final class BuiltInRating {
      */
     private void giveUp(Batch batch, RatingReply reply, String problem) {
         Set<String> settled = new HashSet<>();
-        if (reply instanceof RatingReply.Answered answered && !submitOneByOne(batch, answered, settled)) {
-            return;
+        AnswerGaps gaps = new AnswerGaps(List.of(), List.of());
+        if (reply instanceof RatingReply.Answered answered) {
+            if (!submitOneByOne(batch, answered, settled)) {
+                return;
+            }
+            gaps = gaps(batch, answered);
         }
+        AnswerGaps open = gaps;
         batch.vacancies().stream()
                 .map(StageBatches::idOf)
                 .filter(id -> !settled.contains(id))
-                .forEach(id -> batches.refuse(batch, id, problem));
+                .forEach(id -> batches.refuse(batch, id, open.reasonFor(id, problem)));
     }
 
     /**
@@ -288,17 +292,14 @@ final class BuiltInRating {
 
     private static boolean complete(Batch batch, RatingReply reply) {
         return reply instanceof RatingReply.Answered answered
-                && missing(batch, answered).isEmpty();
+                && gaps(batch, answered).none();
     }
 
-    private static List<String> missing(Batch batch, RatingReply.Answered answered) {
+    private static AnswerGaps gaps(Batch batch, RatingReply.Answered answered) {
         Set<String> given = Set.copyOf(answered.ratings().stream()
                 .map(RatingSubmission::vacancyId)
                 .distinct()
                 .toList());
-        return batch.vacancies().stream()
-                .map(StageBatches::idOf)
-                .filter(id -> !given.contains(id))
-                .toList();
+        return AnswerGaps.of(batch, given, answered.invalid());
     }
 }

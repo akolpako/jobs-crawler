@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
@@ -233,24 +234,43 @@ class ModelEvaluationTest {
                             "{\"verdicts\": \"all pass\", \"places\": []}",
                             "The answer does not follow the schema of submit_filter"),
                     Arguments.of(
-                            "{\"verdicts\": [{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"maybe\"}]}",
-                            "Vacancy v1: Unknown Verdict maybe"),
-                    Arguments.of(
-                            "{\"verdicts\": [{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\"}]}",
-                            "Vacancy v1: "),
-                    Arguments.of(
                             "{\"verdicts\": [{\"role\": \"R\", \"verdict\": \"pass\"}]}",
                             "The field vacancyId is missing"),
-                    Arguments.of(
-                            "{\"verdicts\": [{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\","
-                                    + " \"rules\": [{\"criterion\": \" \", \"quote\": \"q\"}]}]}",
-                            "Vacancy v1: The field criterion is blank"),
                     Arguments.of(
                             "{\"verdicts\": [], \"places\": [{\"key\": \"bern\", \"remote\": true, \"unsure\": true}]}",
                             "Place bern: give exactly one of paths, remote, unsure or ambiguous"),
                     Arguments.of(
                             "{\"verdicts\": [], \"places\": [{\"key\": \"bern\", \"paths\": [[{\"kind\": \"town\"}]]}]}",
                             "Unknown PlaceKind town"));
+        }
+
+        @ParameterizedTest
+        @MethodSource("invalidVerdict")
+        void filter_oneVerdictNotInShape_keepsOthersAndNamesIt(String verdict, String problem) {
+            FilterReply reply = answering("{\"verdicts\": [" + verdict
+                    + ", {\"vacancyId\": \"v2\", \"role\": \"R\", \"verdict\": \"pass\"}], \"places\": []}");
+
+            assertThat(reply).isInstanceOfSatisfying(FilterReply.Answered.class, answered -> {
+                assertThat(answered.verdicts())
+                        .extracting(FilterSubmission::vacancyId)
+                        .containsExactly("v2");
+                assertThat(answered.invalid()).singleElement().satisfies(part -> {
+                    assertThat(part.vacancyId()).isEqualTo("v1");
+                    assertThat(part.problem()).startsWith(problem);
+                });
+            });
+        }
+
+        static Stream<Arguments> invalidVerdict() {
+            return Stream.of(
+                    Arguments.of(
+                            "{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"maybe\"}",
+                            "Vacancy v1: Unknown Verdict maybe"),
+                    Arguments.of("{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\"}", "Vacancy v1: "),
+                    Arguments.of(
+                            "{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\","
+                                    + " \"rules\": [{\"criterion\": \" \", \"quote\": \"q\"}]}",
+                            "Vacancy v1: The field criterion is blank"));
         }
     }
 
@@ -377,15 +397,17 @@ class ModelEvaluationTest {
         }
 
         @Test
-        void rate_summaryMissing_isMalformedNamingVacancy() {
+        void rate_summaryMissingInOneRating_keepsOthersAndNamesIt() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1]}]}""");
+                    {"ratings": [{"vacancyId": "v1", "plus": [1]},
+                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
 
-            assertThat(reply)
-                    .isInstanceOfSatisfying(
-                            RatingReply.Malformed.class,
-                            malformed -> assertThat(malformed.problem())
-                                    .isEqualTo("Vacancy v1: The field summary is missing"));
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings())
+                        .containsExactly(new RatingSubmission("v2", new RatingRejection("level", "Junior role")));
+                assertThat(answered.invalid())
+                        .containsExactly(new InvalidPart("v1", "Vacancy v1: The field summary is missing"));
+            });
         }
 
         @Test

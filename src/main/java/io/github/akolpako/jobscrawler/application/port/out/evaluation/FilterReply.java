@@ -15,7 +15,13 @@ public sealed interface FilterReply {
     /** The answer as the model gave it, to hand back in a {@link ModelCorrection}. */
     String answer();
 
-    record Answered(List<FilterSubmission> verdicts, List<SpellingAnswer> places, TokenUsage usage, String answer)
+    /** @param invalid the verdicts not in the shape asked for, one per vacancy; the others stand */
+    record Answered(
+            List<FilterSubmission> verdicts,
+            List<SpellingAnswer> places,
+            TokenUsage usage,
+            String answer,
+            List<InvalidPart> invalid)
             implements FilterReply {
 
         public Answered {
@@ -23,6 +29,11 @@ public sealed interface FilterReply {
             places = List.copyOf(places);
             Objects.requireNonNull(usage, "usage");
             Objects.requireNonNull(answer, "answer");
+            invalid = List.copyOf(invalid);
+        }
+
+        public Answered(List<FilterSubmission> verdicts, List<SpellingAnswer> places, TokenUsage usage, String answer) {
+            this(verdicts, places, usage, answer, List.of());
         }
     }
 

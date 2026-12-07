@@ -1,10 +1,13 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
@@ -17,6 +20,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -30,6 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Component
 class ModelEvaluation implements EvaluationModel {
+
+    private static final Logger log = LoggerFactory.getLogger(ModelEvaluation.class);
 
     static final String SUBMIT_FILTER = "submit_filter";
     static final String SUBMIT_RATING = "submit_rating";
@@ -94,16 +101,17 @@ class ModelEvaluation implements EvaluationModel {
                                 target.cancel()));
         JsonNode input = reply.toolInput();
         if (input == null) {
-            return new RatingReply.Malformed(notCalled(reply, SUBMIT_RATING), reply.usage(), reply.text());
+            return malformedRating(notCalled(reply, SUBMIT_RATING), reply, reply.text());
         }
         String answer = json.writeValueAsString(input);
         try {
-            return new RatingReply.Answered(
-                    json.treeToValue(input, RatingAnswer.class).submissions(), reply.usage(), answer);
+            AnswerParts<RatingSubmission> parts =
+                    json.treeToValue(input, RatingAnswer.class).submissions();
+            return new RatingReply.Answered(parts.valid(), reply.usage(), answer, invalid(SUBMIT_RATING, parts));
         } catch (MalformedReplyException e) {
-            return new RatingReply.Malformed(String.valueOf(e.getMessage()), reply.usage(), answer);
+            return malformedRating(String.valueOf(e.getMessage()), reply, answer);
         } catch (JacksonException e) {
-            return new RatingReply.Malformed(notInSchema(SUBMIT_RATING, e), reply.usage(), answer);
+            return malformedRating(notInSchema(SUBMIT_RATING, e), reply, answer);
         }
     }
 
@@ -171,6 +179,35 @@ class ModelEvaluation implements EvaluationModel {
         }
     }
 
+    private static RatingReply malformedRating(String problem, ProviderReply reply, String answer) {
+        warnMalformed(SUBMIT_RATING, problem, answer);
+        return new RatingReply.Malformed(problem, reply.usage(), answer);
+    }
+
+    private static FilterReply malformedFilter(String problem, ProviderReply reply, String answer) {
+        warnMalformed(SUBMIT_FILTER, problem, answer);
+        return new FilterReply.Malformed(problem, reply.usage(), answer);
+    }
+
+    private static void warnMalformed(String tool, String problem, String answer) {
+        log.warn("The answer of the model by {} is not taken: {}; answer: {}", tool, problem, answer);
+    }
+
+    /** The items on a vacancy not in shape, each logged with the item. */
+    private List<InvalidPart> invalid(String tool, AnswerParts<?> parts) {
+        return parts.invalid().stream()
+                .map(slip -> {
+                    log.warn(
+                            "The answer of the model by {} on vacancy {} is not taken: {}; part: {}",
+                            tool,
+                            slip.vacancyId(),
+                            slip.problem(),
+                            json.writeValueAsString(slip.item()));
+                    return new InvalidPart(slip.vacancyId(), slip.problem());
+                })
+                .toList();
+    }
+
     static String notCalled(ProviderReply reply, String tool) {
         return "You ended your turn (" + reply.stopReason() + ") without calling the tool " + tool;
     }
@@ -205,16 +242,18 @@ class ModelEvaluation implements EvaluationModel {
     private FilterReply read(ProviderReply reply) {
         JsonNode input = reply.toolInput();
         if (input == null) {
-            return new FilterReply.Malformed(notCalled(reply, SUBMIT_FILTER), reply.usage(), reply.text());
+            return malformedFilter(notCalled(reply, SUBMIT_FILTER), reply, reply.text());
         }
         String answer = json.writeValueAsString(input);
         try {
             FilterAnswer parsed = json.treeToValue(input, FilterAnswer.class);
-            return new FilterReply.Answered(parsed.submissions(), parsed.answers(), reply.usage(), answer);
+            AnswerParts<FilterSubmission> parts = parsed.submissions();
+            return new FilterReply.Answered(
+                    parts.valid(), parsed.answers(), reply.usage(), answer, invalid(SUBMIT_FILTER, parts));
         } catch (MalformedReplyException e) {
-            return new FilterReply.Malformed(String.valueOf(e.getMessage()), reply.usage(), answer);
+            return malformedFilter(String.valueOf(e.getMessage()), reply, answer);
         } catch (JacksonException e) {
-            return new FilterReply.Malformed(notInSchema(SUBMIT_FILTER, e), reply.usage(), answer);
+            return malformedFilter(notInSchema(SUBMIT_FILTER, e), reply, answer);
         }
     }
 

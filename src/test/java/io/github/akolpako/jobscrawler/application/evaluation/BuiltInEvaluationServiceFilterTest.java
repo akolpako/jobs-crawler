@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
@@ -86,6 +87,20 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                 List.of(),
                 EXPENSIVE,
                 "answer");
+    }
+
+    private static String verdictMissing(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id() + ": The field verdict is missing";
+    }
+
+    private static FilterReply verdictMissingFor(Vacancy invalid, FilterCall call) {
+        return answered(
+                call.batch().vacancies().stream()
+                        .filter(vacancy -> !vacancy.id().equals(invalid.id()))
+                        .map(FakeEvaluationModel::pass)
+                        .toList(),
+                List.of(),
+                List.of(new InvalidPart(invalid.id(), verdictMissing(invalid))));
     }
 
     @Nested
@@ -410,6 +425,24 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             Batch batch = agent().nextBatch(EvaluationStage.FILTER, 10, null).orElseThrow();
 
             assertThat(batch.vacancies()).extracting(Vacancy::id).containsExactly(id);
+        }
+
+        @Test
+        void run_oneVerdictAlwaysInvalid_passesOthersAndRefusesOnlyIt() {
+            Vacancy second = fetched();
+            model.always(call -> verdictMissingFor(first, call));
+
+            Run run = startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.NEW);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.FETCHED);
+            assertThat(model.calls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .containsExactly(verdictMissing(first));
+            RunAssert.assertThat(run)
+                    .hasRefused(new RefusedVacancy(
+                            first.id(), RunStage.FILTER, Journey.CRITERIA.version(), verdictMissing(first)))
+                    .hasErrors(verdictMissing(first));
         }
 
         @Test

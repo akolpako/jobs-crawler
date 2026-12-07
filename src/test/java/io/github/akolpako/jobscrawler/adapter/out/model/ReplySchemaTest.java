@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 import tools.jackson.databind.JsonNode;
@@ -63,5 +64,17 @@ class ReplySchemaTest {
                     .as("minItems in %s", node)
                     .isLessThanOrEqualTo(1);
         });
+    }
+
+    @Test
+    void submitRating_ratingItem_requiresSummary() {
+        assertThat(Schemas.read("submit_rating")
+                        .path("properties")
+                        .path("ratings")
+                        .path("items")
+                        .path("required")
+                        .valueStream()
+                        .map(JsonNode::asString))
+                .contains("vacancyId", "summary");
     }
 }

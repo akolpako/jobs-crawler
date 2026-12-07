@@ -14,12 +14,19 @@ public sealed interface RatingReply {
     /** The answer as the model gave it, to hand back in a {@link ModelCorrection}. */
     String answer();
 
-    record Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer) implements RatingReply {
+    /** @param invalid the ratings not in the shape asked for, one per vacancy; the others stand */
+    record Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer, List<InvalidPart> invalid)
+            implements RatingReply {
 
         public Answered {
             ratings = List.copyOf(ratings);
             Objects.requireNonNull(usage, "usage");
             Objects.requireNonNull(answer, "answer");
+            invalid = List.copyOf(invalid);
+        }
+
+        public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer) {
+            this(ratings, usage, answer, List.of());
         }
     }
 

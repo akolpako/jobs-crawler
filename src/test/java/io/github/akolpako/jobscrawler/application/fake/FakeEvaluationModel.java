@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
@@ -162,6 +163,11 @@ public final class FakeEvaluationModel implements EvaluationModel {
         return new RatingReply.Answered(ratings, USAGE, "ratings " + ratings.size());
     }
 
+    /** The ratings given, and parts on other vacancies not in shape. */
+    public static RatingReply rated(List<RatingSubmission> ratings, List<InvalidPart> invalid) {
+        return new RatingReply.Answered(ratings, USAGE, "ratings " + ratings.size(), invalid);
+    }
+
     public static RatingReply malformedRating(String problem) {
         return new RatingReply.Malformed(problem, USAGE, "a text without the tool call");
     }
@@ -262,6 +268,12 @@ public final class FakeEvaluationModel implements EvaluationModel {
 
     public static FilterReply answered(List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
         return new FilterReply.Answered(verdicts, places, USAGE, "answer " + verdicts.size());
+    }
+
+    /** The verdicts and places given, and parts on other vacancies not in shape. */
+    public static FilterReply answered(
+            List<FilterSubmission> verdicts, List<SpellingAnswer> places, List<InvalidPart> invalid) {
+        return new FilterReply.Answered(verdicts, places, USAGE, "answer " + verdicts.size(), invalid);
     }
 
     public static FilterReply malformed(String problem) {

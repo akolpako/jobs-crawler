@@ -9,14 +9,14 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["vacancyId"],
+        "required": ["vacancyId", "summary"],
         "properties": {
           "vacancyId": {"type": "string", "description": "A vacancy of the batch"},
           "plus": {"type": "array", "description": "Numbers of the pluses the text shows", "items": {"type": "integer"}},
           "minus": {"type": "array", "description": "Numbers of the minuses the text shows", "items": {"type": "integer"}},
           "marks": {"type": "array", "description": "Keys of hard rules whose unclear fits the vacancy", "items": {"type": "string"}},
           "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"},
-          "summary": {"type": "string", "description": "One line: what the job is and why it fits or not; required for a rating, left out with reject"},
+          "summary": {"type": "string", "description": "One line: what the job is and why it fits or not; always given, with reject it says why the vacancy fails"},
           "reject": {
             "type": "object",
             "description": "Only when the vacancy plainly fails a hard rule: then it is filtered out instead of rated",

@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationS
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
@@ -31,6 +32,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
@@ -95,6 +97,18 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                 .toList());
     }
 
+    private static String summaryMissing(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id() + ": The field summary is missing";
+    }
+
+    private static RatingReply summaryMissingFor(Vacancy invalid, RatingCall call) {
+        return rated(
+                fitting(call.batch()).stream()
+                        .filter(rating -> !rating.vacancyId().equals(invalid.id()))
+                        .toList(),
+                List.of(new InvalidPart(invalid.id(), summaryMissing(invalid))));
+    }
+
     @Nested
     class Rates {
 
@@ -147,6 +161,41 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
             assertThat(model.ratingCalls().get(1).corrections())
                     .containsExactly(new ModelCorrection("a text without the tool call", "no tool call"));
+        }
+
+        @Test
+        void run_oneRatingAlwaysWithoutSummary_ratesOthersAndRefusesOnlyIt() {
+            Vacancy other = store(
+                    vacancies,
+                    journeys.discovered("Senior Java Engineer", COMPANY_ID, COMPANY, NOW)
+                            .fetched());
+            model.thenRates(call -> summaryMissingFor(posting, call))
+                    .thenRates(call -> summaryMissingFor(posting, call))
+                    .thenRates(call -> summaryMissingFor(posting, call));
+
+            Run run = startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(other)).hasStatus(VacancyStatus.NEW);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run)
+                    .hasRefused(new RefusedVacancy(
+                            posting.id(), RunStage.RATING, Journey.CRITERIA.version(), summaryMissing(posting)))
+                    .hasErrors(summaryMissing(posting));
+        }
+
+        @Test
+        void run_oneRatingWithoutSummary_correctionNamesOnlyIt() {
+            store(
+                    vacancies,
+                    journeys.discovered("Senior Java Engineer", COMPANY_ID, COMPANY, NOW)
+                            .fetched());
+            model.thenRates(call -> summaryMissingFor(posting, call));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .containsExactly(summaryMissing(posting));
         }
 
         @Test

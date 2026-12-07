@@ -12,16 +12,18 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
- * the batch id. Turned into submissions it is checked as the agent's are; what fails is a {@link
- * MalformedReplyException} for the model to correct.
+ * the batch id. Turned into submissions it is checked as the agent's are; what fails goes back to the model
+ * to correct.
  */
 record RatingAnswer(@Nullable List<RatingJson> ratings) {
 
-    List<RatingSubmission> submissions() {
+    /** The ratings item by item; a rating not in shape fails only its own vacancy. */
+    AnswerParts<RatingSubmission> submissions() {
         List<RatingJson> given = ratings;
-        return given == null
-                ? List.of()
-                : given.stream().map(RatingJson::toSubmission).toList();
+        return AnswerParts.read(
+                given == null ? List.of() : given,
+                rating -> ReplyFields.required(rating.vacancyId(), "vacancyId"),
+                RatingJson::toSubmission);
     }
 
     record RatingJson(

@@ -33,8 +33,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The step of the hard rules and places of one run: a call of the small model per batch, its answer submitted as the
  * agent's would be. An answer the server does not take goes back to the model with the refusal, at most
- * {@value #CORRECTIONS} times; then the verdicts are submitted one by one and the run gives up on the vacancies still
- * refused. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
+ * {@value #CORRECTIONS} times; a verdict not in shape fails only its own vacancy, and only that vacancy goes back.
+ * Then the verdicts are submitted one by one and the run gives up, each with its own reason, on the vacancies still
+ * without one. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
  * it over from then on. Every batch the run drops is put back the same way, and so is a batch still unsettled after
  * {@link StageBatches#BATCH_TIME}.
  */
@@ -45,6 +46,8 @@ final class BuiltInFilter {
 
     /** How many times an answer goes back to the model before the run gives up on what is still refused. */
     static final int CORRECTIONS = 2;
+
+    private static final String MISSING = "Give one verdict for every vacancy of the batch; missing: ";
 
     private final RunMeter meter;
     private final BuiltInSteps steps;
@@ -148,12 +151,10 @@ final class BuiltInFilter {
     private @Nullable String problemOf(Batch batch, FilterReply reply) {
         return switch (reply) {
             case FilterReply.Malformed malformed -> malformed.problem();
-            case FilterReply.Answered answered -> {
-                List<String> missing = missing(batch, answered.verdicts());
-                yield missing.isEmpty()
-                        ? submit(batch, answered.verdicts(), answered.places())
-                        : "Give one verdict for every vacancy of the batch; missing: " + missing;
-            }
+            case FilterReply.Answered answered ->
+                gaps(batch, answered)
+                        .problem(MISSING)
+                        .orElseGet(() -> submit(batch, answered.verdicts(), answered.places()));
         };
     }
 
@@ -174,13 +175,18 @@ final class BuiltInFilter {
      */
     private void giveUp(Batch batch, FilterReply reply, String problem) {
         Set<String> settled = new HashSet<>();
-        if (reply instanceof FilterReply.Answered answered && !submitOneByOne(batch, answered, settled)) {
-            return;
+        AnswerGaps gaps = new AnswerGaps(List.of(), List.of());
+        if (reply instanceof FilterReply.Answered answered) {
+            if (!submitOneByOne(batch, answered, settled)) {
+                return;
+            }
+            gaps = gaps(batch, answered);
         }
+        AnswerGaps open = gaps;
         batch.vacancies().stream()
                 .map(BuiltInFilter::idOf)
                 .filter(id -> !settled.contains(id))
-                .forEach(id -> batches.refuse(batch, id, problem));
+                .forEach(id -> batches.refuse(batch, id, open.reasonFor(id, problem)));
     }
 
     /**
@@ -225,13 +231,12 @@ final class BuiltInFilter {
         meter.change(run -> run.counted(new BuiltInCounters(passed, filtered, places)));
     }
 
-    private static List<String> missing(Batch batch, List<FilterSubmission> verdicts) {
-        Set<String> given = Set.copyOf(
-                verdicts.stream().map(FilterSubmission::vacancyId).distinct().toList());
-        return batch.vacancies().stream()
-                .map(BuiltInFilter::idOf)
-                .filter(id -> !given.contains(id))
-                .toList();
+    private static AnswerGaps gaps(Batch batch, FilterReply.Answered answered) {
+        Set<String> given = Set.copyOf(answered.verdicts().stream()
+                .map(FilterSubmission::vacancyId)
+                .distinct()
+                .toList());
+        return AnswerGaps.of(batch, given, answered.invalid());
     }
 
     private EvaluateUseCase evaluate() {

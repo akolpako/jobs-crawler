@@ -17,17 +17,19 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The input of the tool {@code submit_filter}, in the shape of the input of {@code evaluation_submit_filter} without
- * the batch id. Turned into submissions it is checked as the agent's are; what fails is a {@link
- * MalformedReplyException} for the model to correct.
+ * the batch id. Turned into submissions it is checked as the agent's are; what fails goes back to the model
+ * to correct.
  */
 record FilterAnswer(
         @Nullable List<VerdictJson> verdicts, @Nullable List<PlaceJson> places) {
 
-    List<FilterSubmission> submissions() {
+    /** The verdicts item by item; a verdict not in shape fails only its own vacancy. */
+    AnswerParts<FilterSubmission> submissions() {
         List<VerdictJson> given = verdicts;
-        return given == null
-                ? List.of()
-                : given.stream().map(VerdictJson::toSubmission).toList();
+        return AnswerParts.read(
+                given == null ? List.of() : given,
+                verdict -> required(verdict.vacancyId(), "vacancyId"),
+                VerdictJson::toSubmission);
     }
 
     List<SpellingAnswer> answers() {

@@ -2,14 +2,10 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, ShedLocks.class, MongoEvaluateLock.class, MongoCollectLock.class})
+@MongoSliceTest
 class MongoEvaluateLockTest {
 
     @Autowired

@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
@@ -38,12 +37,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoVacancyRepository.class, MongoVacancyFinder.class})
+@MongoSliceTest
 class MongoVacancyFinderTest {
 
     private static final Instant NOW = Instant.parse("2026-11-14T08:00:00Z");

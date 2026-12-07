@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.config.Schedule;
@@ -17,12 +16,9 @@ import java.util.List;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoSettingsRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoSettingsRepositoryTest extends SettingsRepositoryContract {
 
     @Autowired

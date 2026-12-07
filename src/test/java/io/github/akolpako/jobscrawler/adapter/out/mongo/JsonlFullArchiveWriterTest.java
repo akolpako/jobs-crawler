@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveSink;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import java.time.Instant;
@@ -24,12 +23,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, JsonlFullArchiveWriter.class, MongoSettingsRepository.class})
+@MongoSliceTest
 class JsonlFullArchiveWriterTest {
 
     private static final Instant EXPORTED_AT = Instant.parse("2026-11-27T10:00:00Z");

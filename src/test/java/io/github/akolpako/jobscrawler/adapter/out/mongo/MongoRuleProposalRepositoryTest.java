@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.RuleProposalFixture;
@@ -17,12 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoRuleProposalRepository.class, StoredDocuments.class
-})
+@MongoSliceTest
 class MongoRuleProposalRepositoryTest extends RuleProposalRepositoryContract {
 
     private static final Instant DECIDED_AT = Instant.parse("2026-11-21T08:00:00Z");

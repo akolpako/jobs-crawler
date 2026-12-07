@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
@@ -20,9 +19,7 @@ import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -35,38 +32,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
-@DataMongoTest
-@Import({
-    EmbeddedMongoConfiguration.class,
-    MongoIndexes.class,
-    MongoLegacyDocuments.class,
-    MongoVacancyRepository.class,
-    MongoCompanyRepository.class,
-    MongoApplicationRepository.class,
-    MongoLegacyDocumentsTest.FixedClock.class,
-    StoredDocuments.class
-})
+@MongoSliceTest
 class MongoLegacyDocumentsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-14T08:00:00Z");
-    private static final Instant MIGRATED_AT = Instant.parse("2026-11-24T08:00:00Z");
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class FixedClock {
-
-        @Bean
-        Clock clock() {
-            return Clock.fixed(MIGRATED_AT, ZoneOffset.UTC);
-        }
-    }
+    private static final Instant MIGRATED_AT = SliceClock.NOW;
 
     private static final TitleRules RULES = new TitleRules(List.of("engineer"), List.of(), List.of());
 

@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
@@ -12,12 +11,9 @@ import java.time.Instant;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoCriteriaRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoCriteriaRepositoryTest extends CriteriaRepositoryContract {
 
     private static final CriteriaVersion VERSION =

@@ -1,0 +1,54 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo;
+
+import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import java.lang.annotation.Documented;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
+import org.springframework.context.annotation.Import;
+
+/**
+ * A Mongo slice with every adapter the tests use, so all of them share one cached Spring context
+ * instead of starting one each. A test adds nothing to it: another bean or property starts a new context.
+ */
+@Target(ElementType.TYPE)
+@Retention(RetentionPolicy.RUNTIME)
+@Documented
+@DataMongoTest
+@Import({
+    EmbeddedMongoConfiguration.class,
+    SliceClock.class,
+    StoredDocuments.class,
+    MongoIndexes.class,
+    OpenRunIndex.class,
+    ShedLocks.class,
+    MongoCollectLock.class,
+    MongoEvaluateLock.class,
+    MongoSchemaStore.class,
+    MongoLegacyDocuments.class,
+    MongoArchiveLoader.class,
+    JsonlFullArchiveWriter.class,
+    MongoApplicationRepository.class,
+    MongoCompanyLogoStore.class,
+    MongoCompanyRepository.class,
+    MongoCriteriaRepository.class,
+    MongoCvFileStore.class,
+    MongoCvFitRepository.class,
+    MongoCvRepository.class,
+    MongoDuplicateDecisionRepository.class,
+    MongoLimitResets.class,
+    MongoModelKeyRepository.class,
+    MongoModelSettingsRepository.class,
+    MongoPlaceRepository.class,
+    MongoRequestBudget.class,
+    MongoRuleProposalRepository.class,
+    MongoRunRepository.class,
+    MongoSettingsRepository.class,
+    MongoSourceConfigRepository.class,
+    MongoTownRepository.class,
+    MongoVacancyFinder.class,
+    MongoVacancyRepository.class
+})
+@interface MongoSliceTest {}

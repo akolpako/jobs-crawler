@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
@@ -18,12 +17,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoApplicationRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoApplicationRepositoryTest extends ApplicationRepositoryContract {
 
     private static final String LEGACY_ID = "6a1f00000000000000000001";

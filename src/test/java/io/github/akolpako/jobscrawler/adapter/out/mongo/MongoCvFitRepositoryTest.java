@@ -1,16 +1,12 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepository;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoCvFitRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoCvFitRepositoryTest extends CvFitRepositoryContract {
 
     @Autowired

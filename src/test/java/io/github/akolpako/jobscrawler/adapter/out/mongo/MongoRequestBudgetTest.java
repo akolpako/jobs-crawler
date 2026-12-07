@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudgetContract;
 import java.time.Duration;
@@ -16,13 +15,10 @@ import java.util.concurrent.Future;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.index.IndexInfo;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoRequestBudget.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoRequestBudgetTest extends RequestBudgetContract {
 
     @Autowired

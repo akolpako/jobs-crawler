@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.TownFixture;
@@ -9,11 +8,8 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoTownRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoTownRepositoryTest extends TownRepositoryContract {
 
     private static final Instant NOW = Instant.parse("2026-11-24T08:00:00Z");

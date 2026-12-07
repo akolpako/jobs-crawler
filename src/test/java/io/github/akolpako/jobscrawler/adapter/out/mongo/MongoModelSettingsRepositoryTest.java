@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
@@ -8,11 +7,8 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import org.bson.types.Decimal128;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoModelSettingsRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoModelSettingsRepositoryTest extends ModelSettingsRepositoryContract {
 
     @Autowired

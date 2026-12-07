@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.duplicate.UserVerdict;
@@ -11,14 +10,11 @@ import java.util.List;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.index.IndexField;
 import org.springframework.data.mongodb.core.query.Query;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoDuplicateDecisionRepository.class})
+@MongoSliceTest
 class MongoDuplicateDecisionRepositoryTest extends DuplicateDecisionRepositoryContract {
 
     @Autowired

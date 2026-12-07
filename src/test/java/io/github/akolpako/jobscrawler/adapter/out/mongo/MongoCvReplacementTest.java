@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.cv.CvService;
 import io.github.akolpako.jobscrawler.application.cv.CvStorage;
 import io.github.akolpako.jobscrawler.application.fake.FakeCvFitRepository;
@@ -22,12 +21,9 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoOperations;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoCvRepository.class, MongoCvFileStore.class})
+@MongoSliceTest
 class MongoCvReplacementTest {
 
     private static final Instant NOW = Instant.parse("2026-12-01T09:00:00Z");

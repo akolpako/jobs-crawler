@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
@@ -9,11 +8,8 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoIndexes.class, MongoPlaceRepository.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoPlaceRepositoryTest extends PlaceRepositoryContract {
 
     @Autowired

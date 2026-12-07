@@ -1,16 +1,12 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
-import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResetsContract;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.mongodb.test.autoconfigure.DataMongoTest;
-import org.springframework.context.annotation.Import;
 
-@DataMongoTest
-@Import({EmbeddedMongoConfiguration.class, MongoLimitResets.class, StoredDocuments.class})
+@MongoSliceTest
 class MongoLimitResetsTest extends LimitResetsContract {
 
     @Autowired

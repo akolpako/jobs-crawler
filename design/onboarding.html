@@ -52,7 +52,7 @@
   .ob-ico { width: 48px; height: 48px; margin-bottom: 14px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .ob-ico .tone { fill: var(--accent-soft); }
   .ob-ico .dotf { fill: currentColor; stroke: none; }
-  [data-motion="on"] .ob-ico:hover, [data-motion="on"] .ob-page:focus-within .ob-ico.ob-focusdraw { animation: ob-nod 0.6s var(--ease); }
+  [data-motion="on"] .ob-ico:hover, [data-motion="on"] .ob-page:focus-within .ob-ico { animation: ob-nod 0.6s var(--ease); }
   [data-motion="on"] .ob-ico:hover .ln { stroke-dasharray: 1; animation: ob-draw 0.6s var(--ease); }
   @keyframes ob-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes ob-nod { 40% { transform: rotate(4deg); } }
@@ -86,6 +86,7 @@
   @keyframes ob-up-in { from { opacity: 0; transform: translateY(60%); } }
   @keyframes ob-up-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-60%); } }
   .ob-stop { font-size: var(--t-meta); padding: 2px 10px; }
+  .ob-stop[hidden] { display: none; }
   .ob-sub { margin-top: 4px; font-size: var(--t-head); font-weight: 500; }
   .ob-spider { position: absolute; top: 0; right: 48px; width: 56px; height: 194px; z-index: 2; }
   .ob-langs { border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
@@ -303,7 +304,7 @@
     .ob-foot { position: sticky; bottom: 0; z-index: 4; padding: 10px 16px; }
     .ob-foot .ob-why { max-width: 200px; }
     .ob-pm { grid-template-columns: minmax(0, 1fr); }
-    .ob-spider { right: 20px; }
+    .ob-spider { right: 20px; top: 96px; height: 74px; }
     .ob-word { min-width: 0; flex: 1; }
     .ob-word span { font-size: 34px; }
     .ob-mock { padding: 0 16px 20px; }
@@ -422,7 +423,7 @@
       : imported ? `<ul class="ob-prev"><li>${d.lang === 'en' ? 'Settings' : 'Настройки'}<b>1</b></li><li>${d.lang === 'en' ? 'Sources' : 'Источники'}<b>3</b></li><li>${d.lang === 'en' ? 'Criteria' : 'Критерии'}<b>1</b></li><li>${d.lang === 'en' ? 'Companies' : 'Компании'}<b>42</b></li></ul>
           <p class="ob-note">jobs-config-2026-12-01.zip · config</p><button type="button" class="btn primary" data-doimport>${d.lang === 'en' ? 'Import' : 'Импортировать'}</button> <button type="button" class="btn" data-noimport>${d.lang === 'en' ? 'Cancel' : 'Отмена'}</button>`
       : `<button type="button" class="btn" data-import>${x.file}</button>`;
-    return `<div class="ob-spider" id="spider">${App.spider('idle', 150)}</div>
+    return `<div class="ob-spider" id="spider">${App.spider('idle', matchMedia('(max-width: 640px)').matches ? 30 : 150)}</div>
       ${icon(1)}
       <h1 id="ob-h" tabindex="-1"><span class="ob-sr">${x.welcome}</span><span class="ob-hello" aria-hidden="true"><span class="ob-word" id="word"></span></span></h1>
       <div style="display:flex;align-items:center;gap:10px"><p class="ob-sub">${x.choose}</p><button type="button" class="btn ob-stop" id="stop">${x.stop}</button></div>
@@ -719,7 +720,7 @@
   function page10() {
     const sum = [
       ['Слов поиска', d.keywords.length, 3], ['Правил', (d.rules ?? defaultRules()).filter((r) => r.on).length, 5],
-      ['Плюсов', 3, 6], ['Минусов', 2, 6], ['Сайтов', Object.values(d.sources).filter(Boolean).length, 7], ['Ключ', d.mode === 'builtin' ? 'есть' : 'нет', 8], ['CV', d.cv === 'file' ? 'выбрано' : 'нет', 9],
+      ['Плюсов', d.plus ? d.plus.filter((p) => p.on).length : 3, 6], ['Минусов', d.minus ? d.minus.filter((p) => p.on).length : 2, 6], ['Сайтов', Object.values(d.sources).filter(Boolean).length, 7], ['Ключ', d.mode === 'builtin' && d.keyCheck === 'ok' ? 'есть' : 'нет', 8], ['CV', d.cv === 'file' ? 'выбрано' : 'нет', 9],
     ];
     const err = saveState === 'server' ? '<p class="ob-err" role="alert">Не сохранено: критерии: у правила «Роль» нет текста «Отсеять, если». <a href="?step=5&state=invalid">Жёсткие правила</a></p>'
       : saveState === 'conflict' ? '<p class="ob-warn" role="alert">Настройки уже заданы, например в другой вкладке. <a href="digest.html">Открыть приложение</a></p>'
@@ -895,6 +896,7 @@
     if (b.dataset.newpm) { (b.dataset.newpm === 'p' ? d.plus : d.minus).push({ text: 'Свой пункт: впишите текст', w: 1, on: true, short: 'Свой пункт' }); tilt = b.dataset.newpm; return render(); }
     if (b.matches('[data-import]')) { imported = true; return render(); }
     if (b.matches('[data-noimport]')) { imported = false; return render(); }
+    if (b.matches('[data-copy]')) { navigator.clipboard?.writeText(b.dataset.copy).catch(() => {}); App.toast('Скопировано'); return; }
     if (b.matches('[data-doimport]')) { App.toast(d.lang === 'en' ? 'Imported. Digest opens in the language of the archive.' : 'Импортировано. Открывается Digest на языке архива.'); setTimeout(() => { location.href = 'digest.html'; }, 1500); return; }
     if (b.matches('[data-savekey]')) {
       if (STATE === 'invalid' || STATE === 'server') return;
@@ -906,7 +908,7 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.name === 'lang') { d.lang = el.value; if (greetTimer) { /* the circle goes on and ends on the new greeting */ } render(); document.querySelector(`[name=lang][value=${el.value}]`).focus(); if (!greetTimer && step === 1) startGreeting(); return; }
+    if (el.name === 'lang') { d.lang = el.value; greetAt = GREET.length; clearInterval(greetTimer); greetTimer = null; render(); document.querySelector(`[name=lang][value=${el.value}]`).focus(); return; }
     if (el.dataset.rule !== undefined) { d.rules[el.dataset.rule].on = el.checked; render(); document.querySelector(`[data-rule="${el.dataset.rule}"]`).focus(); return; }
     if (el.dataset.pm) { const p = (el.dataset.pm[0] === 'p' ? d.plus : d.minus)[el.dataset.pm.slice(1)]; p.on = el.checked; tilt = el.dataset.pm[0]; render(); document.querySelector(`[data-pm="${el.dataset.pm}"]`).focus(); return; }
     if (el.dataset.site) {

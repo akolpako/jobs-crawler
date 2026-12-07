@@ -366,6 +366,15 @@ public final class Run {
         this.refusal = Objects.requireNonNull(refusal, "refusal");
     }
 
+    /**
+     * Records that the site showed its check on every attempt of one request: the mark {@link RunMark#THROTTLED} and
+     * what is known of the last refusing answer.
+     */
+    public void throttled(RunRefusal refusal) {
+        mark(RunMark.THROTTLED);
+        this.refusal = Objects.requireNonNull(refusal, "refusal");
+    }
+
     /** Records an error the run survived, such as one vacancy whose text could not be read. */
     public void addError(String error) {
         requireRunning();
@@ -589,7 +598,7 @@ public final class Run {
     }
 
     /**
-     * The answer that blocked this run; {@code null} when the run was not blocked, and for a run blocked before
+     * The answer that blocked or throttled this run; {@code null} when the run was neither, and for a run blocked before
      * refusals were recorded.
      */
     public @Nullable RunRefusal refusal() {

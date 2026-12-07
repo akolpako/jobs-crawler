@@ -20,7 +20,7 @@ import org.jspecify.annotations.Nullable;
  *                   collect run stored before launches existed
  * @param trigger    what started a collection; {@code null} for an evaluation run
  * @param finishedAt {@code null} while the run is {@code running}
- * @param refusal    the answer that blocked the run; {@code null} unless a site blocked it, and for a run
+ * @param refusal    the answer that blocked or throttled the run; {@code null} unless a site did, and for a run
  *                   blocked before refusals were recorded
  * @param model      the model the evaluating agent named; {@code null} for a collect run, a run of the built-in
  *                   evaluation and when the agent named none

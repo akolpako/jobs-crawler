@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.duplicate.VacancyGroups;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
@@ -65,7 +66,7 @@ final class VacancyPages {
             T value;
             try {
                 value = run.caller().call(() -> request.apply(pending));
-            } catch (SourceBlockedException e) {
+            } catch (SourceBlockedException | SourceThrottledException e) {
                 throw e;
             } catch (SourceUnavailableException e) {
                 run.progress().addError(e);

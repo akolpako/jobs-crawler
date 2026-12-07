@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFoundException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
@@ -40,6 +41,9 @@ final class LinkedInSession implements VacancySource {
     private static final int CARDS_PER_PAGE = 10;
     static final int MAX_BODY = 1024 * 1024;
     private static final int BLOCKED_BY_LINKEDIN = 999;
+    /** The cookie the site's check page sets and reads before it loads the address again. */
+    private static final String CHECK_COOKIE = "ccookie";
+
     private static final List<String> LOGIN_PATHS = List.of("/login", "/authwall", "/checkpoint", "/uas/");
 
     /**
@@ -76,7 +80,7 @@ final class LinkedInSession implements VacancySource {
 
     /**
      * A page without cards is the last one. A page after the first that the site refuses with a client error, short
-     * of a block, also ends the search. The first page always has cards: a search that matches nothing gets
+     * of a block or the site's check, also ends the search. The first page always has cards: a search that matches nothing gets
      * unrelated postings, so a first page without a card that can be read is an answer the adapter does not know.
      */
     @Override
@@ -86,7 +90,7 @@ final class LinkedInSession implements VacancySource {
         }
         String request = "LinkedIn search '" + query.keywords() + "' page " + page;
         Answer answer = get(uri -> searchUri(uri, query, period, page), referer(query), request);
-        if (page > 0 && answer.status().is4xxClientError() && !answer.isBlock()) {
+        if (page > 0 && answer.status().is4xxClientError() && !answer.isBlock() && !answer.isCheck()) {
             return new SearchPage(List.of(), true);
         }
         String body = answer.requireOk(request);
@@ -119,11 +123,19 @@ final class LinkedInSession implements VacancySource {
         return new PostingText(posting.text(), posting.attrs(), posting.logoUrl());
     }
 
-    /** Throws {@link SourceException} when the top card does not tell: the banner and the button agree or are gone. */
+    /**
+     * A posting the site answers "not found" for without a page is closed. Throws {@link SourceException} when the top
+     * card does not tell: the banner and the button agree or are gone.
+     */
     @Override
     public boolean isOpen(String externalId) {
         String request = "LinkedIn vacancy " + externalId;
-        JobPosting posting = posting(externalId, request);
+        JobPosting posting;
+        try {
+            posting = posting(externalId, request);
+        } catch (VacancyNotFoundException e) {
+            return false;
+        }
         if (posting.closed() != posting.applyButton()) {
             return posting.applyButton();
         }
@@ -131,10 +143,14 @@ final class LinkedInSession implements VacancySource {
                 + ", apply button " + posting.applyButton() + ")");
     }
 
+    /** @throws VacancyNotFoundException when the site answers "not found" with an empty body */
     private JobPosting posting(String externalId, String request) {
-        String body = get(
-                        uri -> uri.path("/jobs-guest/jobs/api/jobPosting/{id}").build(externalId), SEARCH_PAGE, request)
-                .requireOk(request);
+        Answer answer =
+                get(uri -> uri.path("/jobs-guest/jobs/api/jobPosting/{id}").build(externalId), SEARCH_PAGE, request);
+        if (answer.status().isSameCodeAs(HttpStatus.NOT_FOUND) && answer.body().isBlank()) {
+            throw new VacancyNotFoundException(request + ": HTTP 404 without a page", true);
+        }
+        String body = answer.requireOk(request);
         JobPosting posting = JobPosting.parse(body);
         if (!posting.isOf(externalId)) {
             if (posting.numbers().isEmpty() && containsCaptcha(body)) {
@@ -195,14 +211,18 @@ final class LinkedInSession implements VacancySource {
                 .forEach(header -> headers.set(header.getKey(), header.getValue()));
     }
 
+    /** Takes the cookies of an answer that is neither a block nor the site's check: a repeat goes without them. */
     private Answer answer(HttpStatusCode status, HttpHeaders headers, byte[] body) {
-        cookies.take(headers.getOrEmpty(HttpHeaders.SET_COOKIE), clock.instant());
-        return new Answer(
+        Answer answer = new Answer(
                 status,
                 headers.getLocation(),
                 RetryAfter.of(headers, clock),
                 List.copyOf(headers.headerNames()),
                 new String(body, StandardCharsets.UTF_8));
+        if (!answer.isTooManyRequests() && !answer.isBlock()) {
+            cookies.take(headers.getOrEmpty(HttpHeaders.SET_COOKIE), clock.instant());
+        }
+        return answer;
     }
 
     private static boolean containsCaptcha(String body) {
@@ -228,6 +248,9 @@ final class LinkedInSession implements VacancySource {
                 return body;
             }
             String what = request + ": HTTP " + status.value();
+            if (isCheck()) {
+                throw new SourceThrottledException(what, headers);
+            }
             if (isBlock()) {
                 throw new SourceBlockedException(what + ", blocked", retryAfter, headers);
             }
@@ -237,8 +260,26 @@ final class LinkedInSession implements VacancySource {
             throw new SourceException(status.is3xxRedirection() ? what + ", redirect to " + location : what);
         }
 
+        /**
+         * The site's check: a 429 whose page reads the check cookie, without {@code Retry-After}. The same request
+         * passes after a short wait more often than not.
+         */
+        boolean isCheck() {
+            return isTooManyRequests()
+                    && body.contains(CHECK_COOKIE)
+                    && headers.stream().noneMatch(HttpHeaders.RETRY_AFTER::equalsIgnoreCase);
+        }
+
+        boolean isTooManyRequests() {
+            return status.isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS);
+        }
+
+        /** A refusal short of the site's check. */
         boolean isBlock() {
-            return status.isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS)
+            if (isCheck()) {
+                return false;
+            }
+            return isTooManyRequests()
                     || status.isSameCodeAs(HttpStatus.FORBIDDEN)
                     || status.value() == BLOCKED_BY_LINKEDIN
                     || containsCaptcha(body)

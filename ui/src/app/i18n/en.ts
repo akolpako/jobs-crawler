@@ -937,6 +937,7 @@ export const en = {
         limit: 'Text budget ran out',
         page_cap: 'Page budget reached',
         blocked: 'Blocked by the site',
+        throttled: 'Stopped by the site check',
         skipped: 'Sent no request',
         budget: 'Daily budget spent',
         empty: 'Found nothing',
@@ -946,6 +947,8 @@ export const en = {
         limit: 'The text budget of the run ran out; the next run fetches the rest.',
         page_cap: 'A query reached its page budget before the last page.',
         blocked: 'The source refused the requests.',
+        throttled:
+          'The site showed its check three times in a row on one request; the next run goes at the usual interval.',
         skipped: 'The run sent no request and does not hold off the next one.',
         budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
         empty:

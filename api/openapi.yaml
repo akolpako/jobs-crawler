@@ -6122,6 +6122,7 @@ components:
       - limit
       - page_cap
       - blocked
+      - throttled
       - skipped
       - budget
       - empty

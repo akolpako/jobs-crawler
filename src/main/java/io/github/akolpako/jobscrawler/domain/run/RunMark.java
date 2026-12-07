@@ -11,6 +11,11 @@ public enum RunMark {
     /** The source refused the requests; it is skipped until the next run. */
     BLOCKED,
     /**
+     * The site showed its check three times in a row on one request; the rest waits for the next run, which the
+     * check does not hold off. What the run stored stays, the run ends ok.
+     */
+    THROTTLED,
+    /**
      * The run sent no request: the source has no adapter, its previous run started less than
      * {@link SourceLimits#minIntervalMinutes()} ago, its daily budget was spent from the start, it has nothing to ask
      * for, or the collection could not be started. Such a run does not hold off the next one.

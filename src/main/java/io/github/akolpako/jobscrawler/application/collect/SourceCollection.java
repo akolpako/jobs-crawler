@@ -1,11 +1,13 @@
 package io.github.akolpako.jobscrawler.application.collect;
 
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 
 /**
  * One collection run of one source: the cards, then the texts, then the check for vacancies taken down. A block
- * stops the source until the cooldown after it ends; the run ends {@code ok} with the mark {@code blocked}. When the daily request
+ * stops the source until the cooldown after it ends; the run ends {@code ok} with the mark {@code blocked}. The site's
+ * check on every attempt of one request stops the run without a cooldown, with the mark {@code throttled}. When the daily request
  * budget runs out, the run ends {@code ok} with the mark {@code budget}; what it stored stays. A search that fails
  * after the retries fails the run. A dry run only searches.
  */
@@ -54,6 +56,9 @@ final class SourceCollection {
             progress.succeed();
         } catch (SourceBlockedException e) {
             progress.blocked(e);
+            progress.succeed();
+        } catch (SourceThrottledException e) {
+            progress.throttled(e);
             progress.succeed();
         } catch (RequestBudgetExhaustedException e) {
             progress.mark(RunMark.BUDGET);

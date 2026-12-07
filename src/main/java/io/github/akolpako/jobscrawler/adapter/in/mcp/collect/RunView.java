@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param launchId the start of the collector a collect run belongs to; {@code null} for an evaluation run and an
  *                 old collect run
  * @param trigger  {@code null} for an evaluation run
- * @param refusal    the answer that blocked the run; {@code null} unless a site blocked it, and for a run
+ * @param refusal    the answer that blocked or throttled the run; {@code null} unless a site did, and for a run
  *                   blocked before refusals were recorded
  * @param model    the model the evaluating agent named; {@code null} for a collect run and when it named none
  * @param builtInRunId the run of the built-in evaluation whose batch opened this filter or rating record; {@code

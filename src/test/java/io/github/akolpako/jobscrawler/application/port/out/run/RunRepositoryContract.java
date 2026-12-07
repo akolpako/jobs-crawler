@@ -602,6 +602,18 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
+    void findRecentSearched_onlyThrottledRun_returnsEmpty() {
+        repository()
+                .insert(RunFixture.collect()
+                        .withMarks(RunMark.THROTTLED)
+                        .startedAt(STARTED_AT)
+                        .succeededAt(STARTED_AT.plusSeconds(30))
+                        .build());
+
+        assertThat(repository().findRecentSearched("jobsch", 2)).isEmpty();
+    }
+
+    @Test
     void findLatestCollected_laterRunsFailedDryOrSkipped_returnsLatestOk() {
         Run collected = repository()
                 .insert(RunFixture.collect()

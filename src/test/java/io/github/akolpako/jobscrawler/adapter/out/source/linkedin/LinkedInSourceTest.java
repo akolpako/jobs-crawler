@@ -14,7 +14,9 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFoundException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
@@ -376,6 +378,42 @@ class LinkedInSourceTest extends VacancySourceContract {
         }
 
         @Test
+        void search_laterPageCheck_throwsThrottled() {
+            server.expect(requestTo(SECOND_PAGE_URL)).andRespond(checkPage());
+
+            assertThatThrownBy(() -> source.search(JAVA_IN_SWITZERLAND, DAY, 1))
+                    .isExactlyInstanceOf(SourceThrottledException.class);
+        }
+
+        @Test
+        void search_check_namesTheHeadersOfTheAnswer() {
+            givenSearchResponse(checkPage().header("X-Li-Fabric", "prod-lor1"));
+
+            assertThatThrownBy(() -> source.search(JAVA_IN_SWITZERLAND, DAY, 0))
+                    .asInstanceOf(InstanceOfAssertFactories.type(SourceThrottledException.class))
+                    .extracting(SourceThrottledException::headers)
+                    .asInstanceOf(InstanceOfAssertFactories.list(String.class))
+                    .contains("X-Li-Fabric", "Set-Cookie")
+                    .doesNotContain("prod-lor1");
+        }
+
+        @Test
+        void session_afterCheck_sendsNoCookieOfTheCheck() {
+            givenSearchResponse(checkPage());
+            givenSearchResponse(page("search-page.html"));
+            VacancySource run = source.session();
+            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
+                    .isExactlyInstanceOf(SourceThrottledException.class);
+
+            run.search(JAVA_IN_SWITZERLAND, DAY, 0);
+
+            assertThat(sent.headers())
+                    .last()
+                    .satisfies(headers ->
+                            assertThat(headers.get(HttpHeaders.COOKIE)).isNull());
+        }
+
+        @Test
         void search_laterPageTooManyRequests_throwsBlocked() {
             server.expect(requestTo(SECOND_PAGE_URL)).andRespond(tooManyRequests());
 
@@ -410,7 +448,14 @@ class LinkedInSourceTest extends VacancySourceContract {
                     Arguments.of(redirectTo("https://www.linkedin.com/authwall?trk=x"), SourceBlockedException.class),
                     Arguments.of(redirectTo("https://www.linkedin.com/jobs/view/4000000101"), SourceException.class),
                     Arguments.of(withStatus(HttpStatus.SERVICE_UNAVAILABLE), SourceUnavailableException.class),
-                    Arguments.of(withStatus(HttpStatus.NOT_FOUND), SourceException.class),
+                    Arguments.of(notFoundWithPage(), SourceException.class),
+                    Arguments.of(
+                            withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                                    .contentType(MediaType.TEXT_HTML)
+                                    .body(new ClassPathResource("linkedin/throttled-429.html")),
+                            SourceThrottledException.class),
+                    Arguments.of(checkPage().header(HttpHeaders.RETRY_AFTER, "60"), SourceBlockedException.class),
+                    Arguments.of(tooManyRequests(), SourceBlockedException.class),
                     Arguments.of(
                             withException(new SocketTimeoutException("Read timed out")),
                             SourceUnavailableException.class));
@@ -562,6 +607,16 @@ class LinkedInSourceTest extends VacancySourceContract {
         }
 
         @Test
+        void fetchText_notFoundWithoutBody_throwsNotFound() {
+            givenPostingResponse(OPEN_ID, withStatus(HttpStatus.NOT_FOUND));
+
+            assertThatThrownBy(() -> source.fetchText(OPEN_ID))
+                    .asInstanceOf(InstanceOfAssertFactories.type(VacancyNotFoundException.class))
+                    .extracting(VacancyNotFoundException::bare)
+                    .isEqualTo(true);
+        }
+
+        @Test
         void fetchText_loginWall_throwsTextNotReceived() {
             givenPostingResponse(
                     OPEN_ID,
@@ -611,10 +666,17 @@ class LinkedInSourceTest extends VacancySourceContract {
         }
 
         @Test
-        void isOpen_notFound_throwsUnknown() {
-            givenPostingResponse(CLOSED_ID, withStatus(HttpStatus.NOT_FOUND));
+        void isOpen_notFoundWithPage_throwsUnknown() {
+            givenPostingResponse(CLOSED_ID, notFoundWithPage());
 
             assertThatThrownBy(() -> source.isOpen(CLOSED_ID)).isExactlyInstanceOf(SourceException.class);
+        }
+
+        @Test
+        void isOpen_notFoundWithoutBody_returnsFalse() {
+            givenPostingResponse(CLOSED_ID, withStatus(HttpStatus.NOT_FOUND));
+
+            assertThat(source.isOpen(CLOSED_ID)).isFalse();
         }
     }
 
@@ -630,6 +692,19 @@ class LinkedInSourceTest extends VacancySourceContract {
         return withStatus(HttpStatus.TOO_MANY_REQUESTS)
                 .contentType(MediaType.TEXT_HTML)
                 .body(new ClassPathResource("linkedin/blocked-429.html"));
+    }
+
+    private static DefaultResponseCreator checkPage() {
+        return withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .contentType(MediaType.TEXT_HTML)
+                .header(HttpHeaders.SET_COOKIE, "ccookie=example-check; Path=/")
+                .body(new ClassPathResource("linkedin/throttled-429.html"));
+    }
+
+    private static ResponseCreator notFoundWithPage() {
+        return withStatus(HttpStatus.NOT_FOUND)
+                .contentType(MediaType.TEXT_HTML)
+                .body("<html><body>Not here</body></html>");
     }
 
     private static ResponseCreator redirectTo(String location) {

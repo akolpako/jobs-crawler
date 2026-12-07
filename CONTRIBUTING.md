@@ -37,7 +37,7 @@ private VacancyState state;              // VacancyState.Rejected(reason, label,
 
 Several server instances may share one database, so the server keeps no state between calls.
 
-- **Beans are stateless.** Every field in `application` and `adapter` is `final`, and nothing is `synchronized`; `ArchitectureTest` checks both. Mutable collections in final fields are a review matter. Only objects of one call may change (`CollectProgress`, `CardIntake`, `SourceThrottle`, `PoliteCaller` of one collection run, the writer of one HTML conversion).
+- **Beans are stateless.** Every field in `application` and `adapter` is `final`, and nothing is `synchronized`; `ArchitectureTest` checks both. Mutable collections in final fields are a review matter. Only objects of one call may change (`CollectProgress`, `CardIntake`, `SourceThrottle`, `PoliteCaller`, `TextFetch` of one collection run, the writer of one HTML conversion).
 - **Documents carry a version.** `vacancies`, `companies`, `runs`, `settings`, `sources`, `places` and `place_aliases` are written with optimistic locking (`@Version`, `MongoOperations.save`); a stale write throws `ConcurrentUpdateException`. A use case that reads, changes and writes wraps it in `OptimisticRetry` and reads inside the retried block; a bulk change retries one document at a time.
 - **Partial updates bump the version** (`$inc` on `version`), or a whole write of an older copy would undo them.
 - **Uniqueness lives in indexes**, not in locks: one running run per stage and source, one company per `nameKey`, one place per code and per `nameKey` under its parent, one spelling of a place per key. A duplicate key means another instance got there first.

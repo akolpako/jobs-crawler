@@ -65,6 +65,7 @@ public interface RunRepository {
      * The latest collect runs of the source that read their search results to the end, latest start first, at most
      * {@code limit}: not a dry run, ended {@code ok} and not marked
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED},
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#THROTTLED},
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BUDGET},
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED} or
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#EMPTY}.

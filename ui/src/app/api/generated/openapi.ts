@@ -2288,7 +2288,7 @@ export interface components {
             readonly vacanciesPerStage: number;
         };
         /** @enum {string} */
-        readonly RunMark: "limit" | "page_cap" | "blocked" | "skipped" | "budget" | "empty" | "stopped";
+        readonly RunMark: "limit" | "page_cap" | "blocked" | "throttled" | "skipped" | "budget" | "empty" | "stopped";
         readonly RunRefusalBody: {
             readonly headers: readonly string[];
             /** Format: int32 */

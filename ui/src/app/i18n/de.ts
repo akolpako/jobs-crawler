@@ -918,6 +918,7 @@ export const de: Catalog = {
         limit: 'Textbudget aufgebraucht',
         page_cap: 'Seitenbudget erreicht',
         blocked: 'Von der Seite gesperrt',
+        throttled: 'Von der Prüfung der Seite gestoppt',
         skipped: 'Keine Anfrage gesendet',
         budget: 'Tagesbudget aufgebraucht',
         empty: 'Nichts gefunden',
@@ -927,6 +928,8 @@ export const de: Catalog = {
         limit: 'Das Textbudget des Laufs ist aufgebraucht; der nächste Lauf lädt den Rest.',
         page_cap: 'Eine Suche erreichte ihr Seitenbudget vor der letzten Seite.',
         blocked: 'Die Quelle hat die Anfragen abgelehnt.',
+        throttled:
+          'Die Seite zeigte bei einer Anfrage dreimal in Folge ihre Prüfung; der nächste Lauf folgt im üblichen Abstand.',
         skipped: 'Der Lauf sendete keine Anfrage und hält den nächsten nicht auf.',
         budget: 'Das tägliche Anfragebudget der Quelle ist aufgebraucht; sie wartet bis morgen.',
         empty:

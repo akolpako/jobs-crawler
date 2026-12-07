@@ -43,6 +43,7 @@ public interface VacancySource {
      * @param period how far back the search looks; a site that lists every open posting ignores it
      * @param page   zero-based page number
      * @throws SourceBlockedException     when the site refuses automated access
+     * @throws SourceThrottledException   when the site shows a check instead of the answer; worth a repeat after a wait
      * @throws SourceUnavailableException when the site fails or does not answer in time; worth a retry
      * @throws SourceException            when the request or the response is invalid
      */
@@ -54,6 +55,7 @@ public interface VacancySource {
      * @param externalId {@link io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard#externalId()}
      * @throws VacancyNotFoundException   when the site no longer has the vacancy or marks it taken down
      * @throws SourceBlockedException     when the site refuses automated access
+     * @throws SourceThrottledException   when the site shows a check instead of the answer; worth a repeat after a wait
      * @throws SourceUnavailableException when the site fails or does not answer in time; worth a retry
      * @throws SourceException            when the request or the response is invalid
      */
@@ -65,6 +67,7 @@ public interface VacancySource {
      * @param externalId {@link io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard#externalId()}
      * @return {@code false} when the employer took it down
      * @throws SourceBlockedException     when the site refuses automated access
+     * @throws SourceThrottledException   when the site shows a check instead of the answer; worth a repeat after a wait
      * @throws SourceUnavailableException when the site fails or does not answer in time; worth a retry
      * @throws SourceException            when the request or the response is invalid
      */

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.collect;
 
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -11,6 +12,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -72,9 +74,20 @@ final class CollectProgress {
      * request sent), and records the answer as an error.
      */
     void blocked(SourceBlockedException e) {
-        long seconds = Duration.between(run.startedAt(), clock.instant()).toSeconds();
-        run.blocked(e.retryAfter(), new RunRefusal(Math.max(1, caller.requests()), Math.max(0, seconds), e.headers()));
+        run.blocked(e.retryAfter(), refusal(e.headers()));
         addError(e);
+    }
+
+    /** Marks the run throttled with what is known of the last refusing answer, and records it as an error. */
+    void throttled(SourceThrottledException e) {
+        run.throttled(refusal(e.headers()));
+        addError(e);
+    }
+
+    /** The refusing answer as the last request sent. */
+    private RunRefusal refusal(List<String> headers) {
+        long seconds = Duration.between(run.startedAt(), clock.instant()).toSeconds();
+        return new RunRefusal(Math.max(1, caller.requests()), Math.max(0, seconds), headers);
     }
 
     void addError(String error) {
@@ -137,6 +150,14 @@ final class CollectProgress {
         run.count(counters());
         if (caller.requests() == 0) {
             run.mark(RunMark.SKIPPED);
+        }
+        if (caller.throttled() > 0) {
+            log.info(
+                    "Collect run {} of {}: the site showed its check on {} first attempts, {} repeats passed",
+                    run.id(),
+                    run.source(),
+                    caller.throttled(),
+                    caller.repeatsPassed());
         }
     }
 

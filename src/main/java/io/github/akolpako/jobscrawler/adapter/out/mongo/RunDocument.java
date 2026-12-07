@@ -41,7 +41,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
  * @param lastSubmittedAt absent for collect runs and evaluation runs nobody submitted to
  * @param retryAfter      absent unless a site blocked the run with a readable {@code Retry-After}, and in runs
  *                        stored before it existed
- * @param refusal         absent unless a site blocked the run, and in runs blocked before it existed
+ * @param refusal         absent unless a site blocked or throttled the run, and in runs blocked before it existed
  * @param model           absent for collect runs, evaluation runs whose agent named no model and runs stored
  *                        before it existed
  * @param builtInRunId    the run of the built-in evaluation that opened a record of the stage {@code filter} or

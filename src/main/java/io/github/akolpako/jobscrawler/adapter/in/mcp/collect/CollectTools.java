@@ -67,7 +67,7 @@ public class CollectTools {
             name = "runs_last",
             description = """
             The latest runs of the journal, newest first: collect runs (one per source, with counters found, new, \
-            titleRejected, saved, fetched, requests and marks such as limit, blocked, budget, skipped) and \
+            titleRejected, saved, fetched, requests and marks such as limit, blocked, throttled, budget, skipped) and \
             evaluation runs of the stages filter and rating (counters taken and submitted).""",
             annotations =
                     @McpAnnotations(

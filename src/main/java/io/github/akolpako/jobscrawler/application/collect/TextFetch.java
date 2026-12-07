@@ -27,14 +27,22 @@ import java.util.Set;
  * the vacancy goes on, the {@link DuplicateCheck} links it to an earlier one or merges it into that one, in the same
  * write as the text. A check that fails leaves the vacancy without a link; a journal entry that fails to be written
  * leaves the decision as it is: the journal explains decisions, it does not make them. Both go to the run's errors.
+ *
+ * <p>A bare "not found", without a page that says so, may be a refusal rather than a posting taken down: the third
+ * such answer in a row closes nothing and ends the texts of this run. Any other answer to a text breaks the row.
+ * One per run.
  */
 final class TextFetch {
+
+    static final int BARE_NOT_FOUND_IN_A_ROW = 3;
+    static final String BARE_NOT_FOUND_ERROR = "three postings in a row answered 404";
 
     private final SourceRun run;
     private final VacancyPages pages;
     private final VacancyRepository vacancies;
     private final DuplicateCheck duplicates;
     private final DuplicateOutcome outcome;
+    private int bareNotFound;
 
     TextFetch(SourceRun run, VacancyPages pages, VacancyRepository vacancies, DuplicateCheck duplicates) {
         this.run = run;
@@ -48,19 +56,30 @@ final class TextFetch {
         List<SourceVacancy> queue = pages.waiting(List.of(VacancyStatus.DISCOVERED)).stream()
                 .sorted(Comparator.comparing(SourceVacancy::postedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
-        pages.askEach(queue, this::download, this::take);
+        try {
+            pages.askEach(queue, this::download, this::take);
+        } catch (BareNotFoundInARow e) {
+            run.progress().addError(BARE_NOT_FOUND_ERROR);
+        }
     }
 
     private Answer download(SourceVacancy pending) {
         try {
-            return new Answer.Text(run.source().fetchText(pending.externalId()));
+            Answer.Text text = new Answer.Text(run.source().fetchText(pending.externalId()));
+            bareNotFound = 0;
+            return text;
         } catch (VacancyNotFoundException e) {
+            bareNotFound = e.bare() ? bareNotFound + 1 : 0;
             return new Answer.Gone();
+        } catch (RuntimeException e) {
+            bareNotFound = 0;
+            throw e;
         }
     }
 
     private void take(SourceVacancy pending, Answer answer) {
         switch (answer) {
+            case Answer.Gone gone when bareNotFound == BARE_NOT_FOUND_IN_A_ROW -> throw new BareNotFoundInARow();
             case Answer.Gone gone -> {
                 pages.takeDown(pending, Set.of(VacancyStatus.DISCOVERED));
                 run.progress().progress();
@@ -154,6 +173,14 @@ final class TextFetch {
         record Alone() implements Judged {}
 
         record Failed(RuntimeException error) implements Judged {}
+    }
+
+    /** Ends the texts of the run, see the class comment. */
+    private static final class BareNotFoundInARow extends RuntimeException {
+
+        BareNotFoundInARow() {
+            super(BARE_NOT_FOUND_ERROR, null, false, false);
+        }
     }
 
     private sealed interface Answer {

@@ -156,6 +156,7 @@ class MongoRunRepository implements RunRepository {
                         .and("marks")
                         .nin(
                                 Keys.of(RunMark.BLOCKED),
+                                Keys.of(RunMark.THROTTLED),
                                 Keys.of(RunMark.BUDGET),
                                 Keys.of(RunMark.SKIPPED),
                                 Keys.of(RunMark.EMPTY)))

@@ -26,7 +26,7 @@ import java.util.Set;
 public final class FakeRunRepository implements RunRepository {
 
     private static final Set<RunMark> INCOMPLETE_SEARCH =
-            Set.of(RunMark.BLOCKED, RunMark.BUDGET, RunMark.SKIPPED, RunMark.EMPTY);
+            Set.of(RunMark.BLOCKED, RunMark.THROTTLED, RunMark.BUDGET, RunMark.SKIPPED, RunMark.EMPTY);
 
     private final Map<String, Run> runs = new LinkedHashMap<>();
     private int nextId = 1;

@@ -458,7 +458,7 @@ class TwoInstancesTest {
                             new StepSaving(companyService, new TranslationService(vacancies, Clock.systemUTC())),
                             new StepStores(criteria, settings, vacancies, pipelineClock)),
                     new MongoEvaluateLock(locks),
-                    new BuiltInJournal(runs, Clock.systemUTC()),
+                    new BuiltInJournal(runs, new MongoRefusalResets(mongo), Clock.systemUTC()),
                     executor);
         }
 

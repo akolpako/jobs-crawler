@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.SettingsReposi
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RefusalResets;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
@@ -61,8 +62,8 @@ class EvaluationUseCaseConfiguration {
     }
 
     @Bean
-    BuiltInJournal builtInJournal(RunRepository runs, Clock clock) {
-        return new BuiltInJournal(runs, clock);
+    BuiltInJournal builtInJournal(RunRepository runs, RefusalResets resets, Clock clock) {
+        return new BuiltInJournal(runs, resets, clock);
     }
 
     @Bean

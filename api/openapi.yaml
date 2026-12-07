@@ -781,6 +781,52 @@ paths:
           description: A fault of the server
       tags:
       - built-in-run-controller
+  /api/evaluation/skipped:
+    get:
+      operationId: skippedVacancyList
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SkippedVacancyResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - skipped-vacancy-controller
+  /api/evaluation/skipped/reset:
+    post:
+      operationId: skippedVacancyReset
+      responses:
+        "204":
+          description: No Content
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - skipped-vacancy-controller
   /api/export:
     get:
       operationId: exportExport
@@ -6363,6 +6409,34 @@ components:
       - sameSite
       - title
       - words
+    SkippedVacancyResponse:
+      type: object
+      properties:
+        company:
+          type:
+          - string
+          - "null"
+        reason:
+          type: string
+        refusedAt:
+          type: string
+          format: date-time
+        runId:
+          type: string
+        stage:
+          $ref: "#/components/schemas/RunStage"
+        title:
+          type: string
+        vacancyId:
+          type: string
+      required:
+      - company
+      - reason
+      - refusedAt
+      - runId
+      - stage
+      - title
+      - vacancyId
     SourceBadgeBody:
       type: object
       properties:

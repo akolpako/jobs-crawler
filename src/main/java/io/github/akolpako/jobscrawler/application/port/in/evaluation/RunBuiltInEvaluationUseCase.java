@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.in.evaluation;
 
 import io.github.akolpako.jobscrawler.domain.run.Run;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,6 +29,16 @@ public interface RunBuiltInEvaluationUseCase {
      * @throws io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException when the run is over
      */
     Optional<Run> stop(String runId);
+
+    /** The vacancies the runs pass over now, latest refusal first; {@link BuiltInStatus#skipped()} counts them. */
+    List<SkippedVacancy> skippedVacancies();
+
+    /**
+     * Lets the next run take the skipped vacancies again; the records of the runs that gave up on them stay.
+     *
+     * @throws io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException while a run goes
+     */
+    void resetSkipped();
 
     /** Whether a run goes or could start now, for the button of the pipeline. */
     BuiltInStatus status();

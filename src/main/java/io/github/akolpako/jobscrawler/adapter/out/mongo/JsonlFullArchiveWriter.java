@@ -47,7 +47,8 @@ class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
             TownFileDocument.COLLECTION,
             TownDocument.COLLECTION,
             MongoRequestBudget.COLLECTION,
-            MongoLimitResets.COLLECTION);
+            MongoLimitResets.COLLECTION,
+            MongoRefusalResets.COLLECTION);
 
     static final Set<String> LEFT_OUT = Set.of(
             ShedLocks.COLLECTION,

@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStat
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus.Blocker;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
@@ -20,11 +21,12 @@ import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /** Starts a run of the built-in evaluation under its lock and hands it to the executor; stops it on request. */
@@ -116,35 +118,62 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                     run.counters().taken(),
                     evaluation.costUsd(),
                     costLimit(evaluation.limits()),
-                    skipped(),
+                    skippedCount(),
                     null);
         }
-        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, null, skipped(), blocker());
+        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, null, skippedCount(), blocker());
     }
 
     private static @Nullable BigDecimal costLimit(ModelLimits limits) {
         return limits.costUsd().signum() > 0 ? limits.costUsd() : null;
     }
 
+    @Override
+    public List<SkippedVacancy> skippedVacancies() {
+        return steps.criteria()
+                .findActive()
+                .map(active -> Stream.concat(
+                                waitingRefused(RunStage.FILTER, VacancyStatus.FETCHED, active.version()),
+                                waitingRefused(RunStage.RATING, VacancyStatus.PASSED, active.version()))
+                        .sorted(Comparator.comparing(SkippedVacancy::refusedAt)
+                                .reversed()
+                                .thenComparing(SkippedVacancy::vacancyId))
+                        .toList())
+                .orElseGet(List::of);
+    }
+
+    @Override
+    public void resetSkipped() {
+        if (!journal.runningIds().isEmpty()) {
+            throw new IllegalTransitionException(BuiltInRefusal.RESET_WHILE_RUNNING.with());
+        }
+        journal.resetRefusals();
+    }
+
+    private int skippedCount() {
+        return skippedVacancies().size();
+    }
+
     /**
      * The vacancies runs of the last days gave up on with the active criteria that still wait in the queue of their
      * stage: one the agent has judged meanwhile waits no more.
      */
-    private int skipped() {
-        return steps.criteria()
-                .findActive()
-                .map(active -> waitingRefused(RunStage.FILTER, VacancyStatus.FETCHED, active.version())
-                        + waitingRefused(RunStage.RATING, VacancyStatus.PASSED, active.version()))
-                .orElse(0);
-    }
-
-    private int waitingRefused(RunStage stage, VacancyStatus queue, int criteriaVersion) {
-        Set<String> refused = journal.refusedSince(journal.now().minus(BuiltInRun.REFUSED_FOR), stage, criteriaVersion);
-        return (int) refused.stream()
-                .map(id -> steps.stores().vacancies().findById(id))
-                .flatMap(Optional::stream)
-                .filter(vacancy -> vacancy.status() == queue)
-                .count();
+    private Stream<SkippedVacancy> waitingRefused(RunStage stage, VacancyStatus queue, int criteriaVersion) {
+        return journal.refusedLately(stage, criteriaVersion).values().stream()
+                .flatMap(refusal -> steps
+                        .stores()
+                        .vacancies()
+                        .findById(refusal.refused().vacancyId())
+                        .filter(vacancy -> vacancy.status() == queue)
+                        .map(vacancy -> new SkippedVacancy(
+                                refusal.refused().vacancyId(),
+                                vacancy.role(),
+                                vacancy.company(),
+                                stage,
+                                refusal.refused().reason(),
+                                refusal.runId(),
+                                refusal.at()))
+                        .stream());
     }
 
     private @Nullable Blocker blocker() {

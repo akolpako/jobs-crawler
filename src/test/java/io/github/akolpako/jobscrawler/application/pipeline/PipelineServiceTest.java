@@ -30,6 +30,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeRefusalResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRuleProposalRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
@@ -167,7 +168,7 @@ class PipelineServiceTest {
                             new TranslationService(vacancies, clock)),
                     new StepStores(criteria, new FakeSettingsRepository(), vacancies, pipelineClock)),
             new FakeEvaluateLock(),
-            new BuiltInJournal(runs, clock),
+            new BuiltInJournal(runs, new FakeRefusalResets(), clock),
             new QueuedExecutor());
     private final PipelineService service = new PipelineService(
             vacancies,

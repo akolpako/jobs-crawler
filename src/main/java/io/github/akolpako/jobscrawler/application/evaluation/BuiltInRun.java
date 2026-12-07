@@ -149,11 +149,12 @@ final class BuiltInRun implements Runnable {
         return new BuiltInRating(meter, steps, large, excluded(RunStage.RATING), followUps).run();
     }
 
-    /** The vacancies runs of the stage gave up on lately with the active criteria. */
+    /** The vacancies runs of the stage gave up on lately with the active criteria, since the last reset. */
     private Set<String> excluded(RunStage stage) {
         return steps.criteria()
                 .findActive()
-                .map(active -> journal.refusedSince(journal.now().minus(REFUSED_FOR), stage, active.version()))
+                .map(active -> new HashSet<>(
+                        journal.refusedLately(stage, active.version()).keySet()))
                 .orElseGet(HashSet::new);
     }
 

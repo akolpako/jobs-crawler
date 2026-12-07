@@ -1,24 +1,25 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.model.MeteredRuns;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RefusalResets;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
-import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,10 +32,12 @@ public final class BuiltInJournal implements MeteredRuns {
     private static final Logger log = LoggerFactory.getLogger(BuiltInJournal.class);
 
     private final RunRepository runs;
+    private final RefusalResets resets;
     private final Clock clock;
 
-    public BuiltInJournal(RunRepository runs, Clock clock) {
+    public BuiltInJournal(RunRepository runs, RefusalResets resets, Clock clock) {
         this.runs = runs;
+        this.resets = resets;
         this.clock = clock;
     }
 
@@ -81,16 +84,32 @@ public final class BuiltInJournal implements MeteredRuns {
     }
 
     /**
-     * The vacancies runs of the built-in evaluation started since {@code since} gave up on at {@code stage} with the
-     * criteria of {@code criteriaVersion}.
+     * The vacancies the runs of the built-in evaluation gave up on at {@code stage} with the criteria of {@code
+     * criteriaVersion}, each with the latest run that did: runs of the last {@link BuiltInRun#REFUSED_FOR} started
+     * after the last reset.
      */
-    Set<String> refusedSince(Instant since, RunStage stage, int criteriaVersion) {
-        return runs.findStartedSince(RunStage.EVALUATE, since).stream()
-                .flatMap(run -> run.builtIn().stream())
+    Map<String, RunRefusal> refusedLately(RunStage stage, int criteriaVersion) {
+        Instant window = now().minus(BuiltInRun.REFUSED_FOR);
+        Optional<Instant> reset = resets.last();
+        return runs.findStartedSince(RunStage.EVALUATE, window).stream()
+                .filter(run -> reset.map(run.startedAt()::isAfter).orElse(true))
+                .flatMap(run -> refusalsOf(run, stage, criteriaVersion))
+                .collect(Collectors.toMap(
+                        refusal -> refusal.refused().vacancyId(),
+                        Function.identity(),
+                        (one, other) -> other.at().isAfter(one.at()) ? other : one));
+    }
+
+    private static Stream<RunRefusal> refusalsOf(Run run, RunStage stage, int criteriaVersion) {
+        return run.builtIn().stream()
                 .flatMap(evaluation -> evaluation.refused().stream())
                 .filter(refused -> refused.stage() == stage && refused.criteriaVersion() == criteriaVersion)
-                .map(RefusedVacancy::vacancyId)
-                .collect(Collectors.toCollection(HashSet::new));
+                .map(refused -> new RunRefusal(refused, idOf(run), run.startedAt()));
+    }
+
+    /** Lets the next runs take again the vacancies the runs so far gave up on; their records stay as they are. */
+    void resetRefusals() {
+        resets.record(now());
     }
 
     Run insert(Run run) {

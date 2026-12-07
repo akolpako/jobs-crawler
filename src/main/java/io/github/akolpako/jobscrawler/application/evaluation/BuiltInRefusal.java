@@ -3,10 +3,11 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import io.github.akolpako.jobscrawler.domain.shared.MessageKey;
 import java.util.Locale;
 
-/** Refusals of starting and stopping the built-in evaluation. */
+/** Refusals of starting and stopping the built-in evaluation and of resetting its skipped vacancies. */
 public enum BuiltInRefusal implements MessageKey {
     NOTHING_WAITS,
-    RUN_NOT_RUNNING;
+    RUN_NOT_RUNNING,
+    RESET_WHILE_RUNNING;
 
     @Override
     public String key() {

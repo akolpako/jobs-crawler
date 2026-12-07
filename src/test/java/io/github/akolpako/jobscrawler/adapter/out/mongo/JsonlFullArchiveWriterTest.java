@@ -133,7 +133,7 @@ class JsonlFullArchiveWriterTest {
                         {"vacancies": 0, "applications": 0, "duplicate_decisions": 0, "runs": 0,
                          "rule_proposals": 0, "criteria": 0, "settings": 0, "sources": 0, "companies": 0,
                          "company_logos": 2, "place_aliases": 0, "places": 0, "town_files": 1, "towns": 0,
-                         "request_budget": 0, "limit_resets": 0}"""));
+                         "request_budget": 0, "limit_resets": 0, "refusal_resets": 0}"""));
     }
 
     @Test

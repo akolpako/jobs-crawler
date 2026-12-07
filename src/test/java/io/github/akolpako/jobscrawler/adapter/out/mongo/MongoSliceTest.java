@@ -39,6 +39,7 @@ import org.springframework.context.annotation.Import;
     MongoCvRepository.class,
     MongoDuplicateDecisionRepository.class,
     MongoLimitResets.class,
+    MongoRefusalResets.class,
     MongoModelKeyRepository.class,
     MongoModelSettingsRepository.class,
     MongoPlaceRepository.class,

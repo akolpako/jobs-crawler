@@ -1,0 +1,95 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.evaluation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.verify;
+
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.application.evaluation.BuiltInRefusal;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+@WebMvcTest(SkippedVacancyController.class)
+class SkippedVacancyControllerTest {
+
+    private static final Instant REFUSED_AT = Instant.parse("2026-12-05T10:00:00Z");
+
+    @Autowired
+    private MockMvcTester mvc;
+
+    @MockitoBean
+    private RunBuiltInEvaluationUseCase builtIn;
+
+    @Test
+    void list_skipped_answersWithReasonStageAndRun() {
+        given(builtIn.skippedVacancies())
+                .willReturn(List.of(
+                        new SkippedVacancy(
+                                "v1",
+                                "Senior Java Engineer",
+                                "Example Systems AG",
+                                RunStage.RATING,
+                                "Vacancy v1: the answer gave nothing for it",
+                                "r2",
+                                REFUSED_AT),
+                        new SkippedVacancy(
+                                "v2",
+                                "Platform Engineer",
+                                null,
+                                RunStage.FILTER,
+                                "Vacancy v2: bad role",
+                                "r1",
+                                REFUSED_AT.minusSeconds(3600))));
+
+        assertThat(mvc.get().uri("/api/evaluation/skipped"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                        [{"vacancyId": "v1", "title": "Senior Java Engineer", "company": "Example Systems AG",
+                          "stage": "rating", "reason": "Vacancy v1: the answer gave nothing for it", "runId": "r2",
+                          "refusedAt": "2026-12-05T10:00:00Z"},
+                         {"vacancyId": "v2", "title": "Platform Engineer", "company": null,
+                          "stage": "filter", "reason": "Vacancy v2: bad role", "runId": "r1",
+                          "refusedAt": "2026-12-05T09:00:00Z"}]""");
+    }
+
+    @Test
+    void list_none_answersEmpty() {
+        given(builtIn.skippedVacancies()).willReturn(List.of());
+
+        assertThat(mvc.get().uri("/api/evaluation/skipped"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("[]");
+    }
+
+    @Test
+    void reset_free_answersNoContent() {
+        assertThat(mvc.post().uri("/api/evaluation/skipped/reset")).hasStatus(HttpStatus.NO_CONTENT);
+
+        verify(builtIn).resetSkipped();
+    }
+
+    @Test
+    void reset_runGoes_answersConflict() {
+        willThrow(new IllegalTransitionException(BuiltInRefusal.RESET_WHILE_RUNNING.with()))
+                .given(builtIn)
+                .resetSkipped();
+
+        ProblemAssert.assertThat(mvc.post().uri("/api/evaluation/skipped/reset").exchange())
+                .isProblem(
+                        HttpStatus.CONFLICT,
+                        "An evaluation by the model is running: reset its skipped vacancies after it ends");
+    }
+}

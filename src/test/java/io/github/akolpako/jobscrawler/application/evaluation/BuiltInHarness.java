@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeRefusalResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
@@ -78,7 +79,8 @@ abstract class BuiltInHarness {
     final FakeSettingsRepository mainSettings = new FakeSettingsRepository();
     final FakeCompanyRepository companies = new FakeCompanyRepository();
     final PipelineClock calendar = new PipelineClock(mainSettings, clock);
-    final BuiltInJournal journal = new BuiltInJournal(runs, clock);
+    final FakeRefusalResets resets = new FakeRefusalResets();
+    final BuiltInJournal journal = new BuiltInJournal(runs, resets, clock);
     Vacancy first;
     final BuiltInEvaluationService service = service(executor, vacancies);
 

@@ -194,7 +194,7 @@ record RunDocument(
             int briefs,
             int briefsSkipped,
             int translated,
-            int ratedAfterPassing,
+            @Nullable Integer ratedAfterPassing,
             @Nullable List<RefusedDocument> refused,
             boolean stopRequested,
             @Nullable String stopReason) {
@@ -254,7 +254,7 @@ record RunDocument(
                                 briefs,
                                 briefsSkipped,
                                 translated,
-                                ratedAfterPassing),
+                                ratedAfterPassing == null ? 0 : ratedAfterPassing),
                         refused == null
                                 ? List.of()
                                 : refused.stream()

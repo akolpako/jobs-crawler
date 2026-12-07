@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.out.run.RunRepositoryCont
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
@@ -137,6 +138,21 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
         assertThat(repository.findById(stored.id()))
                 .get(RunAssert.RUN)
                 .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET, false, true));
+    }
+
+    @Test
+    void findById_builtInStoredWithoutRatedAfterPassing_readsZero() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 4))
+                .build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update().unset("builtIn.ratedAfterPassing"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 0));
     }
 
     @Test

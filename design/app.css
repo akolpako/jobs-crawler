@@ -862,3 +862,37 @@ dialog.ask p { color: var(--text); font-size: var(--t-body); line-height: 1.5; }
 dialog.ask p.fine { margin-top: 8px; color: var(--muted); font-size: var(--t-meta); }
 dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .toast { position: fixed; left: 50%; bottom: 24px; z-index: 20; max-width: calc(100vw - 32px); padding: 10px 14px; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); color: var(--text); box-shadow: var(--float); font-size: var(--t-body); translate: -50% 0; }
+
+/* ---------- Widget: the spider of Onboarding (shared/spider) ----------
+   Body --text, eyes --panel in both themes. Motion only under [data-motion="on"], which the page sets when
+   prefers-reduced-motion does not ask for less. */
+.spider-art { display: block; overflow: visible; fill: none; stroke: var(--text); stroke-linecap: round; stroke-linejoin: round; }
+.spider-art .sp-thread, .spider-art .sp-thread-down { stroke-width: 1.2; stroke: var(--faint); }
+.spider-art .sp-thread-down { display: none; }
+.spider-art[data-pose="peek"] .sp-thread { display: none; }
+.spider-art[data-pose="peek"] .sp-thread-down { display: inline; }
+.spider-art .sp-leg { stroke-width: 2.6; }
+.spider-art .sp-body { fill: var(--text); stroke: none; }
+.spider-art .sp-eye { fill: var(--panel); stroke: none; }
+.spider-art .sp-pupil { fill: var(--text); stroke: none; }
+.spider-art .sp-eyes { transform-origin: 32px 23.5px; }
+.spider-art .sp-swing { transform-origin: 32px 0; }
+.spider-art .sp-r1 { transform-origin: 38px 26px; }
+[data-motion="on"] .spider-art[data-pose="idle"]:hover .sp-eyes { animation: sp-blink 0.32s ease-in-out 2; }
+[data-motion="on"] .spider-art[data-pose="idle"]:hover .sp-swing { animation: sp-sway 1.4s var(--ease); }
+[data-motion="on"] .spider-art[data-pose="leave-up"] .sp-all { animation: sp-leave 0.7s cubic-bezier(0.55, 0, 0.75, 0.2) forwards; }
+[data-motion="on"] .spider-art[data-pose="leave-up"] .sp-leg { animation: sp-step 0.18s ease-in-out infinite alternate; }
+[data-motion="off"] .spider-art[data-pose="leave-up"] { opacity: 0; transition: opacity 0.4s; }
+[data-motion="on"] .spider-art[data-pose="peek"] .sp-all { animation: sp-peek 2.4s var(--ease) forwards; }
+[data-motion="on"] .spider-art[data-pose="peek"] .sp-eyes { animation: sp-blink 0.3s ease-in-out 0.8s 1; }
+[data-motion="on"] .spider-art[data-pose="peek"] .sp-r1 { animation: sp-wave 0.36s ease-in-out 1.05s 3 alternate; }
+[data-motion="off"] .spider-art[data-pose="peek"] { display: none; }
+.spider-art .sp-l1, .spider-art .sp-r2, .spider-art .sp-l3, .spider-art .sp-r4 { animation-delay: -0.09s !important; }
+.spider-art .sp-l1 { transform-origin: 26px 26px; } .spider-art .sp-l2 { transform-origin: 25px 31px; } .spider-art .sp-l3 { transform-origin: 25px 37px; } .spider-art .sp-l4 { transform-origin: 27px 42px; }
+.spider-art .sp-r2 { transform-origin: 39px 31px; } .spider-art .sp-r3 { transform-origin: 39px 37px; } .spider-art .sp-r4 { transform-origin: 37px 42px; }
+@keyframes sp-blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.1); } }
+@keyframes sp-sway { 0% { transform: rotate(0); } 25% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 100% { transform: rotate(0); } }
+@keyframes sp-step { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+@keyframes sp-leave { 0% { transform: translateY(0); } 15% { transform: translateY(6px); } 100% { transform: translateY(-260px); } }
+@keyframes sp-peek { 0% { transform: translateY(110px); } 25%, 75% { transform: translateY(0); } 100% { transform: translateY(110px); } }
+@keyframes sp-wave { from { transform: rotate(0); } to { transform: rotate(-38deg); } }

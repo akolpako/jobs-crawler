@@ -420,5 +420,32 @@ const App = (() => {
     return { open };
   })();
 
-  return { shell, flow, evalState: () => evalState, evalRun, evalAttention, toast, startEvaluate, stopEvaluate, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
+
+  // ---------- The spider (shared/spider) ----------
+  // The cartoon spider of Onboarding, drawn after the mark: a round body, a slightly larger head with two dot eyes,
+  // eight legs as arcs, a thread. Decoration only: aria-hidden, never focusable. `pose` is idle (hangs still; on hover
+  // it blinks and sways), leave-up (climbs its thread out of the column, 700ms) or peek (comes up from the bottom edge,
+  // blinks, waves a front leg and goes back, about 2.4 s). `thread` is how far the thread reaches above the head. Parts are groups so CSS can turn each leg about its joint.
+  function spider(pose = 'idle', thread = 48) {
+    const legs = [
+      'M26 26 Q15 15 9 22', 'M25 31 Q13 26 7 33', 'M25 37 Q13 38 9 47', 'M27 42 Q20 49 18 57',
+    ];
+    const side = (k) => legs.map((d, i) => {
+      const dd = k === 'r' ? d.replace(/(\d+(?:\.\d+)?) (\d+(?:\.\d+)?)/g, (m, x, y) => `${64 - x} ${y}`) : d;
+      return `<path class="sp-leg sp-${k}${i + 1}" d="${dd}"/>`;
+    }).join('');
+    return `<svg class="spider-art" data-pose="${pose}" viewBox="0 -${thread} 64 ${thread + 72}" aria-hidden="true" focusable="false">
+      <g class="sp-all">
+        <line class="sp-thread" x1="32" y1="-${thread}" x2="32" y2="17"/>
+        <line class="sp-thread-down" x1="32" y1="52" x2="32" y2="72"/>
+        <g class="sp-swing">${side('l')}${side('r')}
+          <ellipse class="sp-body" cx="32" cy="40" rx="10" ry="11"/>
+          <circle class="sp-body" cx="32" cy="24" r="8.5"/>
+          <g class="sp-eyes"><circle class="sp-eye" cx="28.6" cy="23.5" r="2.8"/><circle class="sp-eye" cx="35.4" cy="23.5" r="2.8"/>
+            <circle class="sp-pupil" cx="29" cy="24.2" r="1.3"/><circle class="sp-pupil" cx="35" cy="24.2" r="1.3"/></g>
+        </g>
+      </g></svg>`;
+  }
+
+  return { spider, shell, flow, evalState: () => evalState, evalRun, evalAttention, toast, startEvaluate, stopEvaluate, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
 })();

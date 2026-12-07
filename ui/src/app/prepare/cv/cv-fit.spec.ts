@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { CvFit } from '../../api/cv';
 import { flushProblem } from '../../api/problem-testing';
 import { de } from '../../i18n/de';
+import { en } from '../../i18n/en';
 import { Formats } from '../../i18n/formats';
 import { ru } from '../../i18n/ru';
 import { CvFitPart } from './cv-fit';
@@ -131,6 +132,20 @@ describe('CvFitPart', () => {
     ]);
 
     expect(`${headline.head} ${headline.rest}`).toBe(line);
+  });
+
+  it('marks an unrecognised language as information, not as passed', () => {
+    const [language] = fitLines(en, new Formats('en'), [
+      finding({ key: 'language_match', severity: 'info', vacancyLanguage: null, language: 'en' }),
+    ]);
+
+    expect(language.kind).toBe('info');
+  });
+
+  it('gives no headline line for an empty role', () => {
+    expect(
+      fitLines(en, new Formats('en'), [finding({ key: 'headline', severity: 'info', role: '' })]),
+    ).toEqual([]);
   });
 
   it('leads to Your CV without a CV', async () => {

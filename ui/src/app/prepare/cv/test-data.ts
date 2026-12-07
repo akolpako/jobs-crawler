@@ -120,7 +120,7 @@ export function cvFit(values: Partial<CvFit> = {}): CvFit {
         ],
       }),
       finding({ key: 'language_match', severity: 'ok', vacancyLanguage: 'en', language: 'en' }),
-      finding({ key: 'headline', severity: 'ok' }),
+      finding({ key: 'headline', severity: 'ok', role: 'Java Engineer' }),
     ],
     fit: { ...FIT_NOT_ASKED },
     advice: CAN_RUN,

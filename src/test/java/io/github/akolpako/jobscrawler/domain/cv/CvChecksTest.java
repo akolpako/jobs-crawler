@@ -106,9 +106,19 @@ class CvChecksTest {
                 .containsExactly(
                         CvFindingKey.EXTRACTION,
                         CvFindingKey.COPY_PROTECTION,
-                        CvFindingKey.FONTS,
                         CvFindingKey.PICTURES,
                         CvFindingKey.FILE_SIZE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"(m/w/d)", "80-100%", " (w/m/d) 100 % "})
+    void forVacancy_roleOfOnlyMarks_givesNoHeadline(String role) {
+        List<CvFinding> findings =
+                checks.forVacancy(CvExtractFixture.create().build(), new CvVacancy(role, "We use AWS.", null));
+
+        assertThat(findings)
+                .extracting(CvFinding::key)
+                .containsExactly(CvFindingKey.KEYWORDS, CvFindingKey.LANGUAGE_MATCH);
     }
 
     @Test
@@ -594,11 +604,11 @@ class CvChecksTest {
         }
 
         @Test
-        void unknownLanguage_isOk() {
+        void unknownLanguage_isInfo() {
             CvFinding.LanguageMatch finding =
                     forVacancy(CV_TEXT, new CvVacancy("Java Engineer", "Java", null), CvFinding.LanguageMatch.class);
 
-            assertThat(finding.severity()).isEqualTo(CvSeverity.OK);
+            assertThat(finding.severity()).isEqualTo(CvSeverity.INFO);
         }
     }
 

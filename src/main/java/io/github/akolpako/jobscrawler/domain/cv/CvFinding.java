@@ -279,7 +279,7 @@ public sealed interface CvFinding {
         public CvSeverity severity() {
             String vacancy = vacancyLanguage;
             String cv = cvLanguage;
-            return vacancy == null || cv == null || vacancy.equals(cv) ? CvSeverity.OK : CvSeverity.INFO;
+            return vacancy != null && vacancy.equals(cv) ? CvSeverity.OK : CvSeverity.INFO;
         }
     }
 

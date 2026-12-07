@@ -10,7 +10,7 @@ export function fitLines(t: Catalog, f: Formats, findings: readonly CvFinding[])
       case 'language_match':
         return [languageLine(t, f, finding)];
       case 'headline':
-        return [headlineLine(t, finding)];
+        return finding.role?.trim() ? [headlineLine(t, finding)] : [];
       default:
         return [];
     }
@@ -22,7 +22,7 @@ function languageLine(t: Catalog, f: Formats, finding: CvFinding): FindingLine {
   const label = t.cv.findings.labels['language_match'];
   const vacancy = finding.vacancyLanguage;
   const cv = finding.language;
-  if (!vacancy || !cv) return { kind: 'ok', label, head: w.languageUnknown, rest: '' };
+  if (!vacancy || !cv) return { kind: 'info', label, head: w.languageUnknown, rest: '' };
   if (vacancy === cv)
     return { kind: 'ok', label, head: w.languageSame(f.languageName(cv)), rest: '' };
   return {

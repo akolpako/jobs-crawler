@@ -73,7 +73,7 @@ public final class CvChecks {
     /**
      * The checks of the CV alone, in the order the interface shows them. Only the checks that apply to the file are
      * given, so none passes for want of something to judge: the rights and the fonts only of a PDF, and of a CV
-     * without text (a scan) only what does not read its text.
+     * without text (a scan) only what does not read its text. A scan has no fonts to judge, so it gets no fonts check.
      */
     public List<CvFinding> general(Cv cv) {
         CvExtract extract = cv.extract();
@@ -91,7 +91,7 @@ public final class CvChecks {
             findings.add(CvDates.find(extract.text()));
             findings.add(new CvFinding.Length(extract.pages(), extract.words()));
         }
-        if (pdf) {
+        if (pdf && text) {
             findings.add(new CvFinding.Fonts(notEmbedded(extract)));
         }
         findings.add(new CvFinding.Pictures(extract.pictures()));
@@ -119,7 +119,10 @@ public final class CvChecks {
         return extraction(extract).level() != ExtractionLevel.NONE;
     }
 
-    /** The checks of the CV against a vacancy: its technical words, its language and its role. */
+    /**
+     * The checks of the CV against a vacancy: its technical words, its language and its role. A role that is nothing
+     * but gender marks and the workload gives no headline check.
+     */
     public List<CvFinding> forVacancy(CvExtract extract, CvVacancy vacancy) {
         String text = vacancy.text();
         String cvText = CvTerms.normalize(extract.text());
@@ -155,10 +158,11 @@ public final class CvChecks {
             language = CvLanguage.of(text);
         }
         String role = checkedRole(vacancy.role());
-        return List.of(
-                keywords,
-                new CvFinding.LanguageMatch(language, extract.language()),
-                new CvFinding.Headline(namesRole(extract.text(), role), role));
+        CvFinding.LanguageMatch languageMatch = new CvFinding.LanguageMatch(language, extract.language());
+        if (role.isEmpty()) {
+            return List.of(keywords, languageMatch);
+        }
+        return List.of(keywords, languageMatch, new CvFinding.Headline(namesRole(extract.text(), role), role));
     }
 
     static CvFinding.Extraction extraction(CvExtract extract) {

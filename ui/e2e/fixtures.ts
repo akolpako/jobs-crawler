@@ -15,14 +15,35 @@ import { FIRST_PORT } from '../playwright.config';
  */
 export const SERVER = `http://127.0.0.1:${FIRST_PORT + Number(process.env['TEST_PARALLEL_INDEX'] ?? 0)}`;
 
-/** Every test starts from the data of `E2eData` on the server of its worker. */
-export const test = base.extend<{ reset: void }>({
+/** The hosts of this machine: the UI and the server of every worker. */
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+/**
+ * Every test starts from the data of `E2eData` on the server of its worker, and its page asks no host but this machine:
+ * the fonts and everything else come from the build.
+ */
+export const test = base.extend<{ reset: void; ownHostsOnly: void }>({
   baseURL: async ({}, use) => use(SERVER),
   reset: [
     async ({ request }, use) => {
       const response = await request.post(`${SERVER}/e2e/reset`);
       expect(response.status()).toBe(204);
       await use();
+    },
+    { auto: true },
+  ],
+  ownHostsOnly: [
+    async ({ page }, use) => {
+      const hosts = new Set<string>();
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.protocol === 'http:' || url.protocol === 'https:') hosts.add(url.hostname);
+      });
+      await use();
+      expect(
+        [...hosts].filter((host) => !LOCAL_HOSTS.includes(host)),
+        'hosts asked',
+      ).toEqual([]);
     },
     { auto: true },
   ],

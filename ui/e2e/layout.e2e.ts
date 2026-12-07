@@ -1,3 +1,4 @@
+import { type Page } from '@playwright/test';
 import { expect, expectWithin, LONG_REASON, test } from './fixtures';
 
 const SCREENS = [
@@ -18,65 +19,83 @@ const SCREENS = [
   '/settings/title-rules',
 ];
 
+/** Opens `path` and waits for the heading of its screen. */
+async function openScreen(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+}
+
+/** How far the page reaches past its window: sideways or downwards. */
+function pageOverflow(page: Page, axis: 'x' | 'y'): Promise<number> {
+  return page.evaluate((along) => {
+    const root = document.documentElement;
+    return along === 'x'
+      ? root.scrollWidth - root.clientWidth
+      : root.scrollHeight - root.clientHeight;
+  }, axis);
+}
+
 test.describe('Layout on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  for (const path of SCREENS) {
-    test(`${path} does not scroll sideways`, async ({ page }) => {
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(overflow).toBe(0);
-    });
-  }
+  test('no screen scrolls sideways', async ({ page }) => {
+    test.setTimeout(90_000);
+    for (const path of SCREENS) {
+      await openScreen(page, path);
+      expect.soft(await pageOverflow(page, 'x'), `${path} scrolls sideways`).toBe(0);
+    }
+  });
 });
 
 const STAGE_SCREENS = ['/collect/runs', '/evaluate', '/review', '/prepare', '/applied'];
 
+/** The stages of the strip on `path` that stand outside the window. */
+async function stagesOutside(page: Page, path: string): Promise<(string | null)[]> {
+  await page.goto(path);
+  const stages = page.locator('app-pipeline li.stage');
+  await expect.soft(stages, `${path} shows five stages`).toHaveCount(5);
+  return stages.evaluateAll((items) =>
+    items
+      .filter((item) => {
+        const box = item.getBoundingClientRect();
+        return box.left < 0 || box.right > window.innerWidth;
+      })
+      .map((item) => item.getAttribute('data-stage')),
+  );
+}
+
 test.describe('Pipeline strip on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  for (const path of STAGE_SCREENS) {
-    test(`${path} shows all five stages and the name of the open one`, async ({ page }) => {
-      await page.goto(path);
-      const stages = page.locator('app-pipeline li.stage');
-      await expect(stages).toHaveCount(5);
-
-      const outside = await stages.evaluateAll((items) =>
-        items
-          .filter((item) => {
-            const box = item.getBoundingClientRect();
-            return box.left < 0 || box.right > window.innerWidth;
-          })
-          .map((item) => item.getAttribute('data-stage')),
-      );
-      expect(outside).toEqual([]);
-      await expect(page.locator('app-pipeline li.stage.current .word')).toBeVisible();
-      await expect(page.locator('app-pipeline li.stage:not(.current) .word').first()).toHaveCSS(
-        'width',
-        '1px',
-      );
-    });
-  }
+  test('every stage screen shows all five stages and the name of the open one', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    for (const path of STAGE_SCREENS) {
+      expect.soft(await stagesOutside(page, path), `${path}: stages outside`).toEqual([]);
+      await expect
+        .soft(page.locator('app-pipeline li.stage.current .word'), `${path}: open stage named`)
+        .toBeVisible();
+      await expect
+        .soft(
+          page.locator('app-pipeline li.stage:not(.current) .word').first(),
+          `${path}: others hidden`,
+        )
+        .toHaveCSS('width', '1px');
+    }
+  });
 });
 
 test.describe('Layout on a desktop', () => {
   test.use({ viewport: { width: 1600, height: 900 } });
 
-  for (const path of SCREENS) {
-    test(`${path} scrolls inside its sheet, not the whole page`, async ({ page }) => {
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
-      );
-      expect(overflow).toBe(0);
-    });
-  }
+  test('every screen scrolls inside its sheet, not the whole page', async ({ page }) => {
+    test.setTimeout(90_000);
+    for (const path of SCREENS) {
+      await openScreen(page, path);
+      expect.soft(await pageOverflow(page, 'y'), `${path} scrolls the whole page`).toBe(0);
+    }
+  });
 });
 
 test.describe('Raw vacancies at 1024px', () => {
@@ -95,23 +114,28 @@ test.describe('Raw vacancies at 1024px', () => {
 
 const DIGEST_WIDTHS = [390, 1024, 1180, 1440];
 
-for (const width of DIGEST_WIDTHS) {
-  test.describe(`Digest at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 } });
-
-    test('keeps a long reject reason, its bar and its count inside the block', async ({ page }) => {
-      await page.goto('/digest');
-      const reasons = page
-        .locator('.box')
-        .filter({ has: page.getByRole('heading', { name: /Why you reject/ }) });
-      const label = reasons.locator('.lab', { hasText: LONG_REASON });
-      await expect(label).toHaveAttribute('title', LONG_REASON);
-
-      await expectWithin(reasons, '.lab, .track, .val');
-      const column = await page
-        .locator('app-digest-page .sheet')
-        .evaluate((sheet) => sheet.scrollWidth - sheet.clientWidth);
-      expect(column).toBe(0);
-    });
-  });
+/** Opens Digest at `width` and measures how far its sheet scrolls sideways, once the long reason is in its block. */
+async function digestAt(page: Page, width: number): Promise<number> {
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('/digest');
+  const reasons = page
+    .locator('.box')
+    .filter({ has: page.getByRole('heading', { name: /Why you reject/ }) });
+  const label = reasons.locator('.lab', { hasText: LONG_REASON });
+  await expect.soft(label, `Digest at ${width}px: tooltip`).toHaveAttribute('title', LONG_REASON);
+  await test.step(`Digest at ${width}px: reason inside its block`, () =>
+    expectWithin(reasons, '.lab, .track, .val'));
+  return page
+    .locator('app-digest-page .sheet')
+    .evaluate((sheet) => sheet.scrollWidth - sheet.clientWidth);
 }
+
+test.describe('Digest', () => {
+  test('keeps a long reject reason, its bar and its count inside the block at every width', async ({
+    page,
+  }) => {
+    for (const width of DIGEST_WIDTHS) {
+      expect.soft(await digestAt(page, width), `Digest at ${width}px scrolls sideways`).toBe(0);
+    }
+  });
+});

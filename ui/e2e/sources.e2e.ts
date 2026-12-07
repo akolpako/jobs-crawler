@@ -245,33 +245,30 @@ async function insetsOfNotice(page: Page, kind: 'ok' | 'error') {
   };
 }
 
+function expectAtInsetOfContent(
+  insets: Awaited<ReturnType<typeof insetsOfNotice>>,
+  notice: string,
+) {
+  expect.soft(insets.left, `${notice}: left`).toBe(insets.content);
+  expect.soft(insets.right, `${notice}: right`).toBe(insets.content);
+  expect.soft(insets.above, `${notice}: above and below`).toBe(insets.below);
+}
+
 for (const width of [1280, 390]) {
   test.describe(`Settings, sources, notice at ${width}px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test('keeps the saved notice inside the card at the inset of its content', async ({ page }) => {
+    test('keeps the saved and the error notice inside the card at the inset of its content', async ({
+      page,
+    }) => {
       await jobschSentRequests(page);
       await page.goto('/settings/sources');
       await resetLimitsOfJobsch(page);
+      expectAtInsetOfContent(await insetsOfNotice(page, 'ok'), 'saved notice');
 
-      const insets = await insetsOfNotice(page, 'ok');
-
-      expect(insets.left).toBe(insets.content);
-      expect(insets.right).toBe(insets.content);
-      expect(insets.above).toBe(insets.below);
-    });
-
-    test('keeps the error notice inside the card at the inset of its content', async ({ page }) => {
       await answerResetWithConflict(page);
-      await jobschSentRequests(page);
-      await page.goto('/settings/sources');
       await resetLimitsOfJobsch(page);
-
-      const insets = await insetsOfNotice(page, 'error');
-
-      expect(insets.left).toBe(insets.content);
-      expect(insets.right).toBe(insets.content);
-      expect(insets.above).toBe(insets.below);
+      expectAtInsetOfContent(await insetsOfNotice(page, 'error'), 'error notice');
     });
   });
 }

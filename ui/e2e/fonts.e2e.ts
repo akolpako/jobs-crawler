@@ -1,36 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
-const SCREENS = [
-  '/digest',
-  '/collect/runs',
-  '/collect/raw',
-  '/collect/duplicates',
-  '/evaluate',
-  '/review',
-  '/prepare',
-  '/applied',
-  '/companies',
-  '/settings/criteria',
-  '/settings/sources',
-  '/settings/places',
-  '/settings/proposals',
-  '/settings/schedule',
-  '/settings/export',
-  '/settings/title-rules',
-];
-
-const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
-
-function requestedHosts(page: Page): Set<string> {
-  const hosts = new Set<string>();
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (url.protocol === 'http:' || url.protocol === 'https:') hosts.add(url.hostname);
-  });
-  return hosts;
-}
-
 function loadedFonts(page: Page): Promise<boolean[]> {
   return page.evaluate(async () => {
     const faces = [
@@ -44,20 +14,9 @@ function loadedFonts(page: Page): Promise<boolean[]> {
 }
 
 test.describe('Own fonts', () => {
-  for (const path of SCREENS) {
-    test(`${path} asks no host but this one`, async ({ page }) => {
-      const hosts = requestedHosts(page);
-
-      await page.goto(path);
-      await page.waitForLoadState('networkidle');
-
-      expect([...hosts].filter((host) => !LOCAL_HOSTS.includes(host))).toEqual([]);
-    });
-  }
-
   test('text and numbers are set in the fonts of the build', async ({ page }) => {
     await page.goto('/review');
-    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
 
     expect(await loadedFonts(page)).toEqual([true, true, true]);
   });

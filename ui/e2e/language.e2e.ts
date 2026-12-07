@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type Page } from '@playwright/test';
 import {
   expect,
@@ -223,27 +224,37 @@ const ALL_SCREENS: readonly (readonly [string, string])[] = [
   ['/settings/language', 'app-language-page'],
 ];
 
+/** The axe violations of the whole page, each with its rule and elements. */
+async function violations(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page })
+    .include('body')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`);
+}
+
+/** Opens `address` and waits for the heading of its page `host`. */
+async function openScreen(page: Page, address: string, host: string): Promise<void> {
+  await page.goto(address);
+  await expect(page.locator(`${host} h2`).first()).toBeVisible();
+}
+
+async function expectScreenAccessible(page: Page, address: string, language: string) {
+  await expect.soft(page.locator('html'), `${address}: lang`).toHaveAttribute('lang', language);
+  expect.soft(await violations(page), `${address}: axe`).toEqual([]);
+}
+
 for (const language of ['ru', 'de'] as const) {
   test.describe(`every screen, ${language}`, () => {
-    for (const [address, host] of ALL_SCREENS) {
-      test(`${address} passes axe`, async ({ page }) => {
-        await speak(page, language);
-        await page.goto(address);
-        await expect(page.locator(`${host} h2`).first()).toBeVisible();
-        await page.waitForLoadState('networkidle');
-
-        await expect(page.locator('html')).toHaveAttribute('lang', language);
-        await expectAccessible(page, 'body');
-      });
-    }
-
-    test('Vacancy passes axe', async ({ page }) => {
+    test('every screen and Vacancy pass axe', async ({ page }) => {
+      test.setTimeout(180_000);
       await speak(page, language);
+      for (const [address, host] of ALL_SCREENS) {
+        await openScreen(page, address, host);
+        await expectScreenAccessible(page, address, language);
+      }
       await openVacancy(page);
-      await page.waitForLoadState('networkidle');
-
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
-      await expectAccessible(page, 'body');
+      await expectScreenAccessible(page, '/vacancy', language);
     });
   });
 }
@@ -284,18 +295,33 @@ function cutBarLabels(page: Page): Promise<string[]> {
 
 /** Whether the text of the empty line of the Digest sources table sticks out of the visible part of its table. */
 function emptyLineOverflow(page: Page): Promise<{ left: boolean; right: boolean }> {
-  return page
-    .locator('app-digest-page app-data-table')
-    .evaluate((table) => {
-      const wrap = table.querySelector<HTMLElement>('.dt-wrap');
-      const cell = table.querySelector<HTMLElement>('td.empty');
-      if (!wrap || !cell) return { left: true, right: true };
-      const range = document.createRange();
-      range.selectNodeContents(cell);
-      const text = range.getBoundingClientRect();
-      const visible = wrap.getBoundingClientRect();
-      return { left: text.left < visible.left, right: text.right > visible.right };
-    });
+  return page.locator('app-digest-page app-data-table').evaluate((table) => {
+    const wrap = table.querySelector<HTMLElement>('.dt-wrap');
+    const cell = table.querySelector<HTMLElement>('td.empty');
+    if (!wrap || !cell) return { left: true, right: true };
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    const text = range.getBoundingClientRect();
+    const visible = wrap.getBoundingClientRect();
+    return { left: text.left < visible.left, right: text.right > visible.right };
+  });
+}
+
+/** Digest before any run: the empty line of the sources table stays inside the visible part of its table. */
+async function digestEmptyLineWhole(page: Page): Promise<void> {
+  await page.goto('/digest');
+  await expect(page.locator('app-digest-page app-data-table td.empty')).toBeVisible();
+  expect
+    .soft(await emptyLineOverflow(page), '/digest: empty line of the sources')
+    .toEqual({ left: false, right: false });
+}
+
+/** Digest after the runs: no step of the funnel ends with an ellipsis. */
+async function digestFunnelWhole(page: Page, request: APIRequestContext): Promise<void> {
+  await request.post(`${SERVER}/e2e/runs`);
+  await page.goto('/digest');
+  await expect(page.locator('app-bar-list .lab').first()).toBeVisible();
+  expect.soft(await cutBarLabels(page), '/digest: cut funnel steps').toEqual([]);
 }
 
 const NOTHING_TO_ADD = async () => {};
@@ -328,34 +354,20 @@ for (const language of ['ru', 'de'] as const) {
     test.describe(`texts that fit, ${language}, ${look}`, () => {
       test.use(options);
 
-      for (const [address, host, arrange] of SEARCH_SCREENS) {
-        test(`${address} shows its placeholders whole`, async ({ page, request }) => {
+      test('placeholders, funnel steps and the empty line of the sources show whole', async ({
+        page,
+        request,
+      }) => {
+        test.setTimeout(120_000);
+        await speak(page, language);
+        for (const [address, host, arrange] of SEARCH_SCREENS) {
           await arrange(request);
-          await speak(page, language);
           await page.goto(address);
           await expect(page.locator(`${host} input[placeholder]:visible`).first()).toBeVisible();
-          await page.waitForLoadState('networkidle');
-
-          expect(await cutPlaceholders(page)).toEqual([]);
-        });
-      }
-
-      test('Digest shows the steps of the funnel whole', async ({ page, request }) => {
-        await speak(page, language);
-        await request.post(`${SERVER}/e2e/runs`);
-        await page.goto('/digest');
-        await expect(page.locator('app-bar-list .lab').first()).toBeVisible();
-
-        expect(await cutBarLabels(page)).toEqual([]);
-      });
-
-      test('Digest shows the empty line of the sources whole', async ({ page }) => {
-        await speak(page, language);
-        await page.goto('/digest');
-        const empty = page.locator('app-digest-page app-data-table td.empty');
-        await expect(empty).toBeVisible();
-
-        expect(await emptyLineOverflow(page)).toEqual({ left: false, right: false });
+          expect.soft(await cutPlaceholders(page), `${address}: cut placeholders`).toEqual([]);
+        }
+        await digestEmptyLineWhole(page);
+        await digestFunnelWhole(page, request);
       });
     });
   }

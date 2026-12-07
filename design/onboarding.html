@@ -9,105 +9,113 @@
 
   ?step=1…10        the page
   &state=           (empty)   defaults as a new user sees them
-                    empty     nothing chosen: page 3 no words, 4 no pass word, 5 all rules off, 6 nothing on,
-                              7 no site, 8 no card chosen, 9 "Без CV"; "Дальше" inactive with its reason where the page is required
+                    empty     nothing chosen: page 3 no words, 4 no required word, 5 all rules off, 6 nothing on,
+                              7 no site, 8 no mode chosen, 9 "Без CV"; "Дальше" inactive with its reason where the page is required
                     warn      page 1 the database already has vacancies, 3 eight words, 4 a word in both lists,
                               5 all rules off, 7 no site enabled
                     invalid   a check failed: 3 a word over 80 characters, 4 "*" inside a word, 5 "Роль" on without text,
                               6 a salary point on without a sum, 8 a key not in the key format, 9 a file over 5 MB,
                               10 the server refused the CV ("Выбрать другой файл")
+                    own       page 5 with a new own rule open and still empty: neither "Отсеять" nor "Пометить"
                     server    the server failed: 1 the archive could not be read, 7 GET /api/sources failed,
                               8 the provider refused the key, 10 POST /api/onboarding refused a part (link to its page)
                     conflict  10: 409 onboarding.already_configured (another tab saved first)
                     draft     the draft of localStorage: "Продолжаем с того места…" on any page; 9 "Выберите файл снова"
                     reduced   prefers-reduced-motion as if the system asked for it (the real media query works too)
-  &mode=agent|builtin   the card of page 8 (agent by default); pages 9 and 10 follow it
-  &lang=en              page 1 and the frame in English (the language switch redraws them as well)
+  &mode=agent|builtin   the switch of page 8 (agent by default); pages 9 and 10 follow it
+  &lang=en              page 1, page 4 and the frame in English (the language switch redraws them as well)
   &theme=dark|light     forces the theme; by default it follows the system
 -->
 <link rel="stylesheet" href="app.css">
 <style>
-  .ob { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 32px 16px 24px; }
-  .ob-col { position: relative; width: 100%; max-width: 640px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); overflow: clip; }
-  .ob-col.ob-wide { max-width: 960px; }
-  .ob-head { padding: 18px 28px 0; }
-  .ob-top { display: flex; align-items: center; gap: 10px; }
-  .ob-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; text-decoration: none; }
+  /* The frame: one open surface, a column of 640px in the middle, the foot stuck to the bottom of the window */
+  body { background: var(--panel); }
+  .ob { position: relative; min-height: 100vh; display: flex; flex-direction: column; overflow-x: clip; }
+  .ob-top { display: flex; align-items: center; gap: 12px; padding: 16px 24px; }
+  .ob-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
   .ob-brand .logo { width: 28px; height: 28px; margin: 0; border-radius: var(--r-m); }
   .ob-brand .logo .mark { width: 28px; height: 28px; }
-  .ob-top .ob-imp { margin-left: auto; color: var(--muted); font-size: var(--t-meta); }
-  .ob-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 16px; }
+  .ob-top .ob-imp { margin-left: auto; min-width: 0; color: var(--muted); font-size: var(--t-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ob-main { flex: 1; width: 100%; max-width: 688px; margin: 0 auto; padding: 8px 24px 56px; }
+  .ob-bar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; }
   .ob-bar li { height: 4px; border-radius: 2px; background: var(--line); }
   .ob-bar li.done { background: var(--accent-line); }
   .ob-bar li[aria-current] { background: var(--accent); }
+  [data-motion="on"] .ob-bar li[aria-current] { animation: ob-seg 0.4s var(--ease); transform-origin: left; }
+  @keyframes ob-seg { from { transform: scaleX(0); } }
   .ob-cap { margin-top: 8px; color: var(--muted); font-size: var(--t-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ob-draft { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 14px 28px 0; padding: 8px 12px; border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-meta); }
+  .ob-draft { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; padding: 8px 12px; border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-meta); }
   .ob-draft button { padding: 0; border: 0; background: none; color: var(--text); text-decoration: underline; cursor: pointer; }
 
-  .ob-page { padding: 24px 28px 28px; }
+  .ob-page { padding-top: 40px; }
   [data-motion="on"] .ob-page.fwd { animation: ob-in-r 0.24s var(--ease); }
   [data-motion="on"] .ob-page.back { animation: ob-in-l 0.24s var(--ease); }
   @keyframes ob-in-r { from { opacity: 0; transform: translateX(24px); } }
   @keyframes ob-in-l { from { opacity: 0; transform: translateX(-24px); } }
-  .ob-ico { width: 48px; height: 48px; margin-bottom: 14px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .ob-ico { display: block; width: 48px; height: 48px; margin-bottom: 16px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .ob-ico .tone { fill: var(--accent-soft); }
   .ob-ico .dotf { fill: currentColor; stroke: none; }
   [data-motion="on"] .ob-ico:hover, [data-motion="on"] .ob-page:focus-within .ob-ico { animation: ob-nod 0.6s var(--ease); }
   [data-motion="on"] .ob-ico:hover .ln { stroke-dasharray: 1; animation: ob-draw 0.6s var(--ease); }
   @keyframes ob-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes ob-nod { 40% { transform: rotate(4deg); } }
-  .ob-page h1 { font-size: var(--t-title); line-height: 1.3; outline: none; }
-  .ob-lead { margin-top: 6px; color: var(--muted); text-wrap: pretty; }
-  .ob-lead code, .ob-note code { font-family: var(--font-num); font-size: var(--t-meta); }
-  .ob-body { margin-top: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .ob-page h1 { font-size: 28px; line-height: 1.2; font-weight: 500; outline: none; text-wrap: balance; }
+  .ob-lead { margin-top: 10px; max-width: 62ch; color: var(--muted); font-size: var(--t-head); line-height: 1.5; text-wrap: pretty; }
+  .ob-lead code, .ob-note code { font-family: var(--font-num); font-size: 0.875em; }
+  .ob-body { margin-top: 28px; display: flex; flex-direction: column; gap: 16px; }
   .ob-note { color: var(--muted); font-size: var(--t-meta); }
-  .ob-warn { padding: 8px 12px; border-radius: var(--r-m); background: var(--minus-soft); color: var(--minus); font-size: var(--t-body); }
-  .ob-err { padding: 8px 12px; border-radius: var(--r-m); background: var(--red-soft); color: var(--red); font-size: var(--t-body); }
+  .ob-warn { padding: 10px 12px; border-radius: var(--r-m); background: var(--minus-soft); color: var(--minus); font-size: var(--t-body); }
+  .ob-err { padding: 10px 12px; border-radius: var(--r-m); background: var(--red-soft); color: var(--red); font-size: var(--t-body); }
   .ob-err a, .ob-warn a { color: inherit; }
-  .ob-label { font-size: var(--t-meta); font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+  .ob-label { font-size: var(--t-meta); font-weight: 500; color: var(--muted); margin-bottom: 8px; }
+  .ob-sub { font-size: var(--t-head); font-weight: 500; }
 
-  /* Foot: Back left, Skip and Next right; under 640px a bar stuck to the bottom of the screen */
-  .ob-foot { display: flex; align-items: flex-start; gap: 8px; padding: 14px 28px; border-top: 1px solid var(--line); background: var(--panel); }
+  /* Foot: Back left, Skip and Next right, on every width */
+  .ob-foot { position: sticky; bottom: 0; z-index: 4; border-top: 1px solid var(--line); background: var(--panel); }
+  .ob-foot-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 688px; margin: 0 auto; padding: 12px 24px; }
   .ob-foot .ob-sp { flex: 1; }
-  .ob-foot .ob-next { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-  .ob-foot .ob-why { max-width: 320px; color: var(--muted); font-size: var(--t-meta); text-align: right; }
+  .ob-foot .btn { padding: 8px 16px; }
+  .ob-foot .ob-why { flex-basis: 100%; color: var(--muted); font-size: var(--t-meta); text-align: right; }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .btn.primary:disabled:hover { background: var(--btn); }
-  .ob-link { padding: 4px 8px; border: 0; background: none; color: var(--muted); font-weight: 500; cursor: pointer; }
+  .ob-link { padding: 8px; border: 0; background: none; color: var(--muted); font-weight: 500; cursor: pointer; }
   .ob-link:hover { color: var(--text); }
 
   /* Greeting (page 1) */
-  .ob-hello { position: relative; display: flex; align-items: center; gap: 12px; height: 56px; }
-  .ob-word { position: relative; display: block; height: 56px; min-width: 220px; overflow: hidden; }
-  .ob-word span { position: absolute; left: 0; top: 0; font-size: 40px; line-height: 56px; font-weight: 500; white-space: nowrap; }
+  .ob-hello { position: relative; display: flex; align-items: center; gap: 12px; height: 64px; }
+  .ob-word { position: relative; display: block; height: 64px; min-width: 240px; overflow: hidden; }
+  .ob-word span { position: absolute; left: 0; top: 0; font-size: 48px; line-height: 64px; font-weight: 500; white-space: nowrap; }
   [data-motion="on"] .ob-word .in { animation: ob-up-in 0.5s var(--ease) both; }
   [data-motion="on"] .ob-word .out { animation: ob-up-out 0.45s var(--ease) both; }
   .ob-word .out { opacity: 0; }
   @keyframes ob-up-in { from { opacity: 0; transform: translateY(60%); } }
   @keyframes ob-up-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-60%); } }
+  .ob-choose { display: flex; align-items: center; gap: 10px; margin-top: 4px; min-height: 28px; }
   .ob-stop { font-size: var(--t-meta); padding: 2px 10px; }
   .ob-stop[hidden] { display: none; }
-  .ob-sub { margin-top: 4px; font-size: var(--t-head); font-weight: 500; }
-  .ob-spider { position: absolute; top: 0; right: 48px; width: 56px; height: 194px; z-index: 2; }
-  .ob-langs { border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
-  .ob-lrow { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid var(--line); cursor: pointer; }
-  .ob-lrow:first-child { border-top: 0; }
-  .ob-lrow:hover { background: var(--panel-2); }
-  .ob-lrow input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-  .ob-lrow .own { color: var(--muted); }
-  .ob-card { border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px 16px; }
+  .ob-spider { position: absolute; top: 0; right: max(24px, calc(50% - 424px)); width: 64px; z-index: 2; }
+  .ob-langs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ob-lang { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-l); cursor: pointer; }
+  .ob-lang:hover { border-color: var(--accent-line); }
+  .ob-lang b { font-size: var(--t-head); font-weight: 500; }
+  .ob-lang .here { min-height: 18px; color: var(--muted); font-size: var(--t-meta); }
+  .ob-lang:has(input:checked) { background: var(--accent-soft); border-color: var(--accent-line); }
+  .ob-lang:has(input:checked) b { color: var(--accent-strong); }
+  .ob-lang:has(input:focus-visible), .ob-mode label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ob-card { margin-top: 8px; padding: 16px; border-radius: var(--r-l); background: var(--panel-2); }
   .ob-card h3 { font-size: var(--t-body); font-weight: 500; }
   .ob-card p { color: var(--muted); font-size: var(--t-body); margin-top: 2px; }
-  .ob-card .btn { margin-top: 10px; }
+  .ob-card .btn { margin-top: 12px; }
   .ob-prev { margin-top: 10px; border-top: 1px solid var(--line); }
   .ob-prev li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: var(--t-body); }
   .ob-prev b { font-family: var(--font-num); font-weight: 500; }
 
   /* Country (page 2) */
-  .ob-pick { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--r-l); background: var(--accent-soft); }
+  .ob-pick { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--accent-line); border-radius: var(--r-l); background: var(--accent-soft); }
+  .ob-pick b { font-size: var(--t-head); font-weight: 500; color: var(--accent-strong); }
   .ob-pick .ob-check { margin-left: auto; color: var(--accent); }
   .ob-pick .ob-code { font-family: var(--font-num); color: var(--muted); font-size: var(--t-meta); }
-  .ob-map { width: 100%; max-width: 420px; height: auto; align-self: center; color: var(--accent); }
+  .ob-map { width: 100%; max-width: 440px; height: auto; align-self: center; margin-top: 8px; color: var(--accent); }
   .ob-map .shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
   .ob-map .city { fill: var(--accent); }
   .ob-map text { fill: var(--muted); font: 400 11px var(--font-ui); }
@@ -117,35 +125,55 @@
   @keyframes ob-light { from { opacity: 0; transform: scale(0.4); } }
   .ob-map .town { transform-box: fill-box; transform-origin: center; }
 
-  /* Chips */
-  .ob-chips { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
-  .ob-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); font-size: var(--t-body); cursor: pointer; }
+  /* Chips: a chosen one differs by colour only, so its box never changes and its neighbours never move */
+  .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ob-chip { padding: 7px 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--text); font-size: var(--t-body); font-weight: 400; line-height: 20px; cursor: pointer; }
   .ob-chip:hover { border-color: var(--accent-line); }
   .ob-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-strong); }
-  .ob-chip[aria-pressed="true"]::before { content: ""; width: 10px; height: 6px; margin-top: -3px; border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); }
+  [data-motion="on"] .ob-chip { transition: background 0.15s, border-color 0.15s, color 0.15s; }
   .ob-chip.both { border-color: var(--minus); box-shadow: 0 0 0 2px var(--minus-soft); }
   .ob-mine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 30px; }
   .ob-mine .ob-label { margin: 0 4px 0 0; }
-  .ob-tag { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); font-size: var(--t-body); }
-  .ob-tag button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
-  .ob-tag button:hover { background: var(--line); color: var(--text); }
-  .ob-tag.both { border-color: var(--minus); color: var(--minus); }
-  [data-motion="on"] .ob-tag.new { animation: ob-pop 0.2s var(--ease); }
+  .ob-total { margin-left: auto; color: var(--muted); font-size: var(--t-meta); }
+  .ob-total b { font-family: var(--font-num); font-weight: 500; color: var(--text); }
+  .ob-tag { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-strong); font-size: var(--t-body); }
+  .ob-tag button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  .ob-tag button:hover { background: var(--panel); }
+  .ob-tag.both { border-color: var(--minus); color: var(--minus); background: var(--minus-soft); }
+  [data-motion="on"] .ob-tag.fresh { animation: ob-pop 0.2s var(--ease); }
   [data-motion="on"] .ob-tag.gone { animation: ob-gone 0.15s ease-in forwards; }
-  [data-motion="on"] .ob-tag.flash { animation: ob-flash 0.6s ease-in-out 2; }
-  .ob-tag.flash { outline: 2px solid var(--accent); }
+  .flash { outline: 2px solid var(--accent); outline-offset: 1px; }
+  [data-motion="on"] .flash { animation: ob-flash 0.6s ease-in-out 2; }
   @keyframes ob-pop { from { opacity: 0; transform: scale(0.92); } }
   @keyframes ob-gone { to { opacity: 0; transform: scale(0.7); } }
-  @keyframes ob-flash { 50% { background: var(--accent-soft); } }
+  @keyframes ob-flash { 50% { outline-color: transparent; } }
   .ob-add { display: flex; gap: 8px; }
-  .ob-add .field { flex: 1; min-width: 0; }
+  .ob-add .field { flex: 1; min-width: 0; padding: 8px 12px; }
+  .ob-add .btn { padding: 8px 14px; }
   .field.bad { border-color: var(--red); }
   .ob-fielderr { color: var(--red); font-size: var(--t-meta); margin-top: -10px; }
-  .ob-lens { position: absolute; left: 0; top: 0; width: 22px; height: 22px; pointer-events: none; color: var(--accent); opacity: 0; transition: transform 0.3s var(--ease), opacity 0.15s; }
-  .ob-lens svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  [data-motion="on"] .ob-chips:hover .ob-lens.on { opacity: 1; }
 
-  /* Sieve dot (page 4) */
+  /* The two lists of page 4 and the example under them */
+  .ob-list { display: flex; flex-direction: column; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-l); }
+  .ob-list-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+  .ob-list-h h2 { font-size: var(--t-head); font-weight: 500; }
+  .ob-list-h .ob-opt { color: var(--faint); font-size: var(--t-meta); }
+  .ob-list-h p { flex-basis: 100%; color: var(--muted); }
+  .ob-list.need h2 { color: var(--plus); }
+  .ob-list.stop h2 { color: var(--red); }
+  .ob-try { border-radius: var(--r-l); background: var(--panel-2); padding: 14px 18px; }
+  .ob-try h2 { font-size: var(--t-meta); font-weight: 500; color: var(--muted); }
+  .ob-try li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ob-try li:first-child { border-top: 0; }
+  .ob-try .ttl { font-weight: 500; }
+  .ob-try .cut .ttl { color: var(--muted); }
+  .ob-try mark { padding: 1px 4px; border: 0; border-radius: var(--r-s); box-shadow: none; color: inherit; font-weight: 500; }
+  .ob-try mark.yes { background: var(--plus-soft); color: var(--plus); }
+  .ob-try mark.no { background: var(--red-soft); color: var(--red); }
+  .ob-try .why { font-size: var(--t-meta); }
+  .ob-try .kept .why { color: var(--plus); }
+  .ob-try .cut .why { color: var(--red); }
+  [data-motion="on"] .ob-try li.turn .why { animation: ob-roll 0.3s var(--ease); }
   .ob-ico .grain { opacity: 0; }
   [data-motion="on"] .ob-ico.drop-fail .grain { animation: ob-grain-stop 0.7s ease-in; }
   [data-motion="on"] .ob-ico.drop-pass .grain { animation: ob-grain-pass 0.9s ease-in; }
@@ -154,13 +182,13 @@
 
   /* Rules (page 5) */
   .ob-rules { display: flex; flex-direction: column; gap: 10px; }
-  .ob-rule { border: 1px solid var(--line); border-radius: var(--r-l); padding: 12px 14px; transition: opacity 0.15s; }
+  .ob-rule { border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px 16px; transition: opacity 0.15s; }
   .ob-rule.off { opacity: 0.55; }
   .ob-rule.bad { border-color: var(--red-line); }
   .ob-rule-h { display: flex; align-items: center; gap: 10px; }
-  .ob-rule-h b { font-weight: 500; }
-  .ob-rule dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin-top: 8px; font-size: var(--t-body); }
-  .ob-rule dt { color: var(--muted); }
+  .ob-rule-h b { flex: 1; font-size: var(--t-head); font-weight: 500; }
+  .ob-rule dl, .ob-lines { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: var(--t-body); }
+  .ob-rule dt, .ob-lines label { color: var(--muted); }
   .ob-rule dd.fail { color: var(--red); }
   .ob-rule dd.pass { color: var(--plus); }
   .ob-rule .ed { border-radius: var(--r-s); cursor: text; }
@@ -168,31 +196,45 @@
   .ob-rule .ed:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .ob-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
   .ob-opts .ob-label { margin: 0 4px 0 0; }
-  .ob-opts .ob-chip { padding: 2px 10px; font-size: var(--t-meta); }
-  .ob-rule .field { width: 100%; margin-top: 10px; }
+  .ob-opts .ob-chip { padding: 3px 12px; font-size: var(--t-meta); }
+  .ob-rule > .field { width: 100%; margin-top: 10px; }
+  .ob-rule-h .field { flex: 1; min-width: 0; font-weight: 500; }
+  .ob-lines { align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .ob-lines .field { width: 100%; min-width: 0; }
+  .ob-lines label.fail { color: var(--red); }
+  .ob-lines label.pass { color: var(--plus); }
+  .ob-rmsg { margin-top: 10px; color: var(--muted); font-size: var(--t-meta); }
+  .ob-rule.bad .ob-rmsg { color: var(--red); }
+  .ob-x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); cursor: pointer; }
+  .ob-x:hover { background: var(--panel-2); color: var(--text); }
+  [data-motion="on"] .ob-rule.fresh { animation: ob-pop 0.2s var(--ease); }
   .ob-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: var(--t-body); }
   .ob-switch input { appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: var(--r-l); background: var(--line-strong); cursor: pointer; transition: background 0.15s; }
   .ob-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: left 0.15s; }
   .ob-switch input:checked { background: var(--btn); }
   .ob-switch input:checked::after { left: 16px; }
-  .ob-plus { align-self: flex-start; }
+  [data-motion="off"] .ob-switch input, [data-motion="off"] .ob-switch input::after, [data-motion="off"] .ob-rule { transition: none; }
+  .ob-plus { align-self: flex-start; padding: 8px 14px; }
 
   /* Pluses and minuses (page 6) */
-  .ob-pm { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .ob-pm h3 { font-size: var(--t-body); font-weight: 500; margin-bottom: 8px; }
+  .ob-pm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .ob-pm h3 { font-size: var(--t-head); font-weight: 500; margin-bottom: 8px; }
   .ob-pm h3.p { color: var(--plus); } .ob-pm h3.m { color: var(--minus); }
   .ob-item { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-l); margin-bottom: 8px; transition: opacity 0.15s; }
   .ob-item.off { opacity: 0.55; }
   .ob-item.bad { border-color: var(--red-line); }
   .ob-item .txt { font-size: var(--t-body); }
+  .ob-item > .ob-switch { align-self: start; margin-top: 1px; }
   .ob-item .lbl { color: var(--muted); font-size: var(--t-meta); }
   .ob-item .row2 { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .ob-item .ed { border-radius: var(--r-s); cursor: text; }
+  .ob-item .ed:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
   .ob-w { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--r-m); }
   .ob-w button { width: 26px; height: 26px; border: 0; background: none; cursor: pointer; color: var(--muted); }
   .ob-w button:hover { color: var(--text); }
   .ob-w output { min-width: 28px; text-align: center; font-family: var(--font-num); font-size: var(--t-meta); }
   .ob-item .field { width: 150px; padding: 2px 8px; font-size: var(--t-meta); }
-  .ob-live { padding: 10px 12px; border-radius: var(--r-m); background: var(--panel-2); font-size: var(--t-body); }
+  .ob-live { padding: 12px 16px; border-radius: var(--r-l); background: var(--panel-2); font-size: var(--t-body); }
   .ob-live .num { display: inline-block; font-family: var(--font-num); font-weight: 500; }
   [data-motion="on"] .ob-live .num.roll { animation: ob-roll 0.3s var(--ease); }
   @keyframes ob-roll { from { opacity: 0; transform: translateY(40%); } }
@@ -204,58 +246,84 @@
   details.ob-notes textarea { width: 100%; margin-top: 8px; min-height: 72px; resize: vertical; }
 
   /* Sites (page 7) */
-  .ob-src { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-l); }
+  .ob-src { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-l); }
   .ob-src .ob-letter { position: relative; grid-row: span 3; align-self: start; }
   .ob-src .site { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-m); background: var(--site); color: #fff; font-weight: 600; font-size: var(--t-body); }
+  .ob-src > b { font-size: var(--t-head); font-weight: 500; }
   .ob-src .scope { color: var(--muted); font-size: var(--t-body); }
   .ob-src .lim { grid-column: 2 / 4; color: var(--faint); font-size: var(--t-meta); }
   .ob-src .mini { position: absolute; left: 6px; top: -30px; width: 16px; height: 30px; opacity: 0; }
   [data-motion="on"] .ob-src.drop .mini { animation: ob-descend 1.1s var(--ease); }
   @keyframes ob-descend { 0% { opacity: 1; transform: translateY(-14px); } 60% { opacity: 1; transform: translateY(6px); } 100% { opacity: 0; transform: translateY(6px); } }
-  .ob-sched { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-l); }
+  .ob-sched { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: var(--r-l); background: var(--panel-2); }
   .ob-sched span.zone { color: var(--faint); font-size: var(--t-meta); }
   .xload { padding: 28px 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; }
   .xload p { margin: 4px auto 12px; color: var(--muted); }
 
-  /* Evaluation (page 8) and CV (page 9): two parts */
-  .ob-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-  .ob-radios { display: flex; flex-direction: column; gap: 10px; }
-  .ob-radio { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-l); cursor: pointer; }
-  .ob-radio:hover { background: var(--panel-2); }
-  .ob-radio:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-  .ob-radio input { grid-row: span 2; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
-  .ob-radio b { font-weight: 500; }
-  .ob-radio span { color: var(--muted); font-size: var(--t-body); }
-  .ob-demo { display: flex; flex-direction: column; gap: 12px; }
-  .ob-con { min-height: 150px; padding: 12px 14px; border-radius: var(--r-l); background: oklch(19% 0.008 250); color: oklch(92% 0.005 250); font: 400 var(--t-meta)/1.7 var(--font-num), Menlo, Consolas, monospace; box-shadow: inset 0 0 0 1px oklch(30% 0.01 250); }
+  /* Evaluation (page 8): the switch of two modes, then the example of the chosen one, then its settings */
+  .ob-mode { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel-2); }
+  .ob-mode label { position: relative; z-index: 1; padding: 10px 12px; border-radius: var(--r-m); color: var(--muted); font-size: var(--t-head); font-weight: 500; text-align: center; white-space: nowrap; cursor: pointer; }
+  .ob-mode label:hover { color: var(--text); }
+  .ob-mode label:has(input:checked) { color: var(--accent-strong); }
+  .ob-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: var(--r-m); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); opacity: 0; }
+  .ob-mode[data-mode="agent"] .ob-thumb { opacity: 1; }
+  .ob-mode[data-mode="builtin"] .ob-thumb { opacity: 1; transform: translateX(100%); }
+  [data-motion="on"] .ob-thumb { transition: transform 0.24s var(--ease), opacity 0.15s; }
+  .ob-modebody { display: flex; flex-direction: column; gap: 24px; }
+  [data-motion="on"] .ob-modebody.swap { animation: ob-swap 0.24s var(--ease); }
+  @keyframes ob-swap { from { opacity: 0; transform: translateY(8px); } }
+  .ob-what { color: var(--text); font-size: var(--t-head); text-wrap: pretty; }
+  .ob-part { display: flex; flex-direction: column; gap: 10px; }
+  .ob-part > h2 { font-size: var(--t-meta); font-weight: 500; color: var(--muted); }
+  .ob-con { min-height: 150px; padding: 14px 16px; border-radius: var(--r-l); background: oklch(19% 0.008 250); color: oklch(92% 0.005 250); font: 400 var(--t-meta)/1.7 var(--font-num), Menlo, Consolas, monospace; box-shadow: inset 0 0 0 1px oklch(30% 0.01 250); }
   .ob-con p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ob-con .tool { color: oklch(78% 0.1 288); }
-  .ob-con .done { color: oklch(80% 0.15 150); }
+  .ob-con .fin { color: oklch(80% 0.15 150); }
   [data-motion="on"] .ob-con p.typing { width: 0; animation: ob-type 0.5s steps(28) forwards; }
   [data-motion="on"] .ob-con p.wait { visibility: hidden; }
   @keyframes ob-type { to { width: 100%; } }
-  .ob-mcp { border: 1px solid var(--line); border-radius: var(--r-l); padding: 10px 12px; }
-  .ob-mcp pre { margin: 6px 0 8px; padding: 8px 10px; border-radius: var(--r-m); background: var(--panel-2); font: 400 var(--t-meta)/1.5 var(--font-num); overflow-x: auto; }
-  .ob-stages { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-l); }
-  .ob-stages .tile { --tile: 64px; }
-  .ob-stages .tilewrap { position: relative; }
-  .ob-stages .lbl { font-size: var(--t-meta); color: var(--muted); text-align: center; }
-  .ob-stages .tile.lit { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); transition: box-shadow 0.25s, border-color 0.25s; }
-  .ob-stages .run.press { transform: scale(0.85); transition: transform 0.12s; }
-  .ob-stages .cntr { position: absolute; top: -9px; right: -9px; }
+  .ob-mcp pre { margin: 0; padding: 12px 14px; border-radius: var(--r-l); background: var(--panel-2); font: 400 var(--t-meta)/1.5 var(--font-num); overflow-x: auto; }
+  .ob-mcp .btn { align-self: flex-start; }
+
+  /* A column of stages on one thread: the example of the built-in evaluation and the five stages of page 10 */
+  .ob-stages { display: flex; flex-direction: column; }
+  .ob-stages li { position: relative; display: flex; align-items: center; gap: 16px; padding: 8px 0; }
+  .ob-stages li:not(:last-child)::after { content: ""; position: absolute; left: 28px; top: 64px; width: 1px; height: 16px; background: var(--line-strong); }
+  .ob-stages .tile { --tile: 56px; flex: none; }
+  .ob-stages .tilewrap { position: relative; flex: none; }
+  .ob-stages .run { border-color: var(--panel); cursor: default; }
+  .ob-stages b { font-weight: 500; }
+  .ob-stages .cap { display: block; color: var(--muted); font-size: var(--t-body); }
+  .ob-stages .tile.lit { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  [data-motion="on"] .ob-stages .tile { transition: box-shadow 0.25s, border-color 0.25s; }
+  .ob-stages .run.press { transform: scale(0.85); }
+  [data-motion="on"] .ob-stages .run { transition: transform 0.12s; }
+  .ob-stages .cntr { position: absolute; top: -9px; right: -9px; border-color: var(--panel); }
   .ob-stages .cntr[hidden] { display: none; }
   .ob-stages .tile.falling .fall { animation: fall 1.2s ease-in infinite; }
   .ob-stages .tile.falling .fall:nth-of-type(2) { animation-delay: 0.4s; }
   .ob-stages .tile.falling .fall:nth-of-type(3) { animation-delay: 0.8s; }
   [data-motion="off"] .ob-stages .tile.falling .fall { animation: none; }
+  [data-motion="on"] .ob-five .tile { animation: ob-lit 0.6s both; }
+  @keyframes ob-lit { 0% { border-color: var(--line-strong); color: var(--faint); } 50% { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); } }
   .ob-key { display: flex; flex-direction: column; gap: 8px; }
   .ob-tiers { border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
-  .ob-tiers label { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; font-size: var(--t-body); }
+  .ob-tiers label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: var(--t-body); }
   .ob-tiers label:first-child { border-top: 0; }
+  .ob-tiers label:has(input:checked) { background: var(--accent-soft); }
   .ob-tiers input { accent-color: var(--accent); }
   .ob-tiers .cost { margin-left: auto; color: var(--muted); font-size: var(--t-meta); white-space: nowrap; }
   .ob-tiers .cost b, .ob-sum .n { font-family: var(--font-num); font-weight: 400; }
-  .ob-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; color: var(--muted); }
+
+  /* CV (page 9) */
+  .ob-radios { display: flex; flex-direction: column; gap: 10px; }
+  .ob-radio { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-l); cursor: pointer; }
+  .ob-radio:hover { border-color: var(--accent-line); }
+  .ob-radio:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
+  .ob-radio input { grid-row: span 2; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--accent); }
+  .ob-radio b { font-size: var(--t-head); font-weight: 500; }
+  .ob-radio span { color: var(--muted); font-size: var(--t-body); }
+  .ob-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; color: var(--muted); }
   .ob-drop.has { border-style: solid; color: var(--text); }
   .ob-ico .scan { opacity: 0; }
   [data-motion="on"] .ob-ico.scanning .scan { animation: ob-scan 1.4s ease-in-out; }
@@ -266,67 +334,56 @@
   @keyframes ob-rows { 0% { opacity: 0; } 40% { opacity: 0; } 100% { opacity: 1; } }
 
   /* How it works (page 10) */
-  .ob-five { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-  .ob-five li { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-  .ob-five .tile { --tile: 72px; }
-  [data-motion="on"] .ob-five .tile { animation: ob-lit 0.6s both; }
-  @keyframes ob-lit { 0% { border-color: var(--line-strong); color: var(--faint); } 50% { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); } }
-  .ob-five b { font-weight: 500; }
-  .ob-five span { color: var(--muted); font-size: var(--t-meta); }
-  .ob-sum { border: 1px solid var(--line); border-radius: var(--r-l); }
-  .ob-sum li { display: flex; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); font-size: var(--t-body); }
-  .ob-sum li:first-child { border-top: 0; }
+  .ob-sum { border-top: 1px solid var(--line); }
+  .ob-sum li { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: var(--t-body); }
   .ob-sum li span { flex: 1; }
-  .ob-sum li .n { font-family: var(--font-num); }
   .ob-sum a { color: var(--muted); font-size: var(--t-meta); }
-  .ob-peek { position: absolute; left: 50%; bottom: 0; width: 56px; height: 105px; margin-left: -28px; z-index: 3; pointer-events: none; }
-  [data-motion="on"] .ob-col.fade { animation: ob-fade 0.4s ease-in forwards; }
+  .ob-peek { position: absolute; left: 50%; bottom: 100%; width: 56px; height: 105px; margin-left: -28px; overflow: hidden; pointer-events: none; }
+  [data-motion="on"] .ob-main.fade { animation: ob-fade 0.4s ease-in forwards; }
   @keyframes ob-fade { to { opacity: 0; transform: scale(0.98); } }
 
-  .ob-mock { width: 100%; max-width: 960px; margin-top: 20px; color: var(--faint); font-size: var(--t-meta); line-height: 1.8; }
-  .ob-mock { overflow-x: clip; }
+  .ob-mock { width: 100%; max-width: 688px; margin: 0 auto; padding: 16px 24px 20px; color: var(--faint); font-size: var(--t-meta); line-height: 1.8; overflow-x: clip; }
   .ob-mock a { margin-right: 8px; }
   .ob-mock a[aria-current] { color: var(--accent); font-weight: 600; }
   .ob-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  input.ob-sr { margin: 0; opacity: 0; }
 
-  @media (max-width: 899px) {
-    .ob-two { grid-template-columns: minmax(0, 1fr); }
-    .ob-five { grid-template-columns: minmax(0, 1fr); }
-    .ob-five li { flex-direction: row; text-align: left; }
-    .ob-five .tile { --tile: 56px; flex: none; }
-  }
   @media (max-width: 640px) {
-    .ob { padding: 0; }
-    .ob-col, .ob-col.ob-wide { max-width: none; border: 0; border-radius: 0; overflow: visible; min-height: 100vh; display: flex; flex-direction: column; }
-    .ob-head { padding: 14px 16px 0; }
-    .ob-draft { margin: 12px 16px 0; }
-    .ob-page { flex: 1; padding: 20px 16px 24px; }
-    .ob-foot { position: sticky; bottom: 0; z-index: 4; padding: 10px 16px; }
-    .ob-foot .ob-why { max-width: 200px; }
-    .ob-pm { grid-template-columns: minmax(0, 1fr); }
-    .ob-spider { right: 20px; top: 96px; height: 74px; }
+    .ob-top { padding: 12px 16px; }
+    .ob-main { padding: 4px 16px 40px; }
+    .ob-page { padding-top: 28px; }
+    .ob-page h1 { font-size: 24px; }
+    .ob-body { margin-top: 24px; }
+    .ob-foot-in, .ob-mock { padding-left: 16px; padding-right: 16px; }
+    .ob-pm, .ob-langs { grid-template-columns: minmax(0, 1fr); }
+    .ob-lang { flex-direction: row; align-items: baseline; gap: 8px; }
+    .ob-spider { right: 20px; top: 62px; width: 48px; }
     .ob-word { min-width: 0; flex: 1; }
-    .ob-word span { font-size: 34px; }
-    .ob-mock { padding: 0 16px 20px; }
+    .ob-word span { font-size: 40px; }
+    .ob-list { padding: 14px; }
+    .ob-lines { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .ob-lines .field { margin-bottom: 6px; }
+    .ob-try li { flex-direction: column; }
   }
 </style>
 </head>
 <body>
 <div class="ob">
-  <div class="ob-col" id="col">
-    <header class="ob-head" id="head"></header>
+  <header class="ob-top" id="head"></header>
+  <main class="ob-main" id="main" aria-labelledby="ob-h">
+    <div id="progress"></div>
     <div id="draft"></div>
-    <main class="ob-page" id="page" aria-labelledby="ob-h"></main>
-    <div class="ob-foot" id="foot"></div>
-    <p class="ob-sr" aria-live="polite" id="live"></p>
-  </div>
+    <div class="ob-page" id="page"></div>
+  </main>
+  <div class="ob-foot" id="foot"></div>
+  <p class="ob-sr" aria-live="polite" id="live"></p>
   <nav class="ob-mock" id="mock" aria-label="Макет"></nav>
 </div>
 
 <script src="app.js"></script>
 <script>
   const Q = new URLSearchParams(location.search);
-  const STATES = ['', 'empty', 'warn', 'invalid', 'server', 'conflict', 'draft', 'reduced'];
+  const STATES = ['', 'empty', 'warn', 'invalid', 'own', 'server', 'conflict', 'draft', 'reduced'];
   const STATE = STATES.includes(Q.get('state')) ? Q.get('state') : '';
   let step = Math.min(10, Math.max(1, Number(Q.get('step')) || 1));
   const theme = Q.get('theme');
@@ -336,6 +393,7 @@
   const setMotion = () => { document.documentElement.dataset.motion = motion(); };
   setMotion(); reduceMq.addEventListener('change', setMotion);
   const calm = () => motion() === 'off';
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------- The draft (in the app: localStorage `jobs-crawler.onboarding.v1`) ----------
   const TECH = ['java', 'kotlin', 'spring boot', 'python', 'javascript', 'typescript', 'react', 'angular', 'node.js', 'go', '.net', 'c#', 'c++', 'php', 'kubernetes'];
@@ -355,6 +413,7 @@
   };
   if (STATE === 'empty' && step === 7) d.sources = { jobsch: false, swissdevjobs: false, linkedin: false };
   else if (step >= 8 || (step === 7 && STATE === '')) d.sources.jobsch = step >= 8;
+
 
   // ---------- Texts of the frame and of page 1 in the two languages the mockup shows ----------
   const T = {
@@ -379,6 +438,7 @@
   };
   const t = () => T[d.lang === 'en' ? 'en' : 'ru'];
   const REQUIRED = { 1: true, 2: true, 3: true, 4: true, 5: false, 6: false, 7: false, 8: true, 9: false, 10: true };
+  const en = () => d.lang === 'en';
 
   // ---------- Pictures of the pages: one line each, redrawn on hover (pathLength 1 lets one dash cover any path) ----------
   const L = 'class="ln" pathLength="1"';
@@ -395,13 +455,24 @@
     10: `<path ${L} d="M12 43 V6"/><path class="tone ln" pathLength="1" d="M12 7 H38 V25 H12"/><path ${L} d="M12 13 H38 M12 19 H38 M18.5 7 V25 M25 7 V25 M31.5 7 V25"/>`,
   };
   const icon = (n, extra = '') => `<svg class="ob-ico ${extra}" viewBox="0 0 48 48" aria-hidden="true" data-ico="${n}">${ICONS[n]}</svg>`;
+  ICONS[3] = `<rect class="tone ln" pathLength="1" x="4" y="8" width="28" height="13" rx="6.5"/><rect ${L} x="16" y="27" width="28" height="13" rx="6.5"/><path ${L} d="M11 14.5 H25 M23 33.5 H37"/>`;
 
-  // ---------- Chips ----------
+  // ---------- Chips: the suggestions are buttons; a word of the user's own is a tag with a cross ----------
+  // The helper texts follow the language only on page 4, the one page with them that the mockup shows in English.
+  const U = {
+    ru: { ph: 'Добавить своё…', aria: 'Добавить своё слово', btn: 'Добавить', own: 'Свои слова', none: 'пока нет', total: 'Выбрано', del: 'Убрать' },
+    en: { ph: 'Add your own…', aria: 'Add a word of your own', btn: 'Add', own: 'Your words', none: 'none yet', total: 'Chosen', del: 'Remove' },
+  };
+  const u = () => U[step === 4 && en() ? 'en' : 'ru'];
   const norm = (w) => w.trim().toLowerCase();
   const chips = (list, sel, both = []) => list.map((w) => `<button type="button" class="ob-chip ${both.includes(norm(w)) ? 'both' : ''}" aria-pressed="${sel.some((x) => norm(x) === norm(w))}" data-chip="${w}">${w}</button>`).join('');
-  const group = (id, label, list, sel, both) => `<div role="group" aria-labelledby="${id}"><p class="ob-label" id="${id}">${label}</p><div class="ob-chips">${chips(list, sel, both)}<span class="ob-lens" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15 L21 21"/></svg></span></div></div>`;
-  const mine = (list, key, both = []) => `<div class="ob-mine"><span class="ob-label">Ваш список</span>${list.length ? list.map((w) => `<span class="ob-tag ${both.includes(norm(w)) ? 'both' : ''}" data-tag="${w}">${w}<button type="button" aria-label="Убрать ${w}" data-del="${key}" data-w="${w}"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join('') : '<span class="ob-note">пока пусто</span>'}</div>`;
-  const add = (key, val = '', bad = '') => `<div class="ob-add"><input class="field ${bad ? 'bad' : ''}" data-add="${key}" placeholder="Добавить своё…" aria-label="Добавить своё слово" value="${val}" ${bad ? 'aria-invalid="true" aria-describedby="err-' + key + '"' : ''}><button type="button" class="btn" data-addbtn="${key}">Добавить</button></div>${bad ? `<p class="ob-fielderr" id="err-${key}">${bad}</p>` : ''}`;
+  const group = (id, label, list, sel, both) => `<div role="group" aria-labelledby="${id}"><p class="ob-label" id="${id}">${label}</p><div class="ob-chips">${chips(list, sel, both)}</div></div>`;
+  function mine(key, suggested, both = []) {
+    const own = d[key].filter((w) => !suggested.some((s) => norm(s) === norm(w)));
+    const tags = own.map((w) => `<span class="ob-tag ${both.includes(norm(w)) ? 'both' : ''}" data-tag="${esc(w)}">${esc(w)}<button type="button" aria-label="${u().del} ${esc(w)}" data-del="${key}" data-w="${esc(w)}"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join('');
+    return `<div class="ob-mine"><span class="ob-label">${u().own}</span>${tags || `<span class="ob-note">${u().none}</span>`}<span class="ob-total">${u().total}: <b>${d[key].length}</b></span></div>`;
+  }
+  const add = (key, val = '', bad = '') => `<div class="ob-add"><input class="field ${bad ? 'bad' : ''}" data-add="${key}" placeholder="${u().ph}" aria-label="${u().aria}" value="${val}" ${bad ? 'aria-invalid="true" aria-describedby="err-' + key + '"' : ''}><button type="button" class="btn" data-addbtn="${key}">${u().btn}</button></div>${bad ? `<p class="ob-fielderr" id="err-${key}">${bad}</p>` : ''}`;
 
   // ---------- Pages ----------
   const ROLE = ['developer', 'software engineer', 'backend', 'frontend', 'full stack', 'mobile', 'devops', 'data engineer', 'data scientist', 'QA engineer', 'tech lead', 'architect', 'product manager', 'UX designer'];
@@ -417,16 +488,17 @@
   let greetTimer = null, greetAt = 0, imported = false;
   function page1() {
     const x = t();
-    const rows = x.langs.map(([code, own, here]) => `<label class="ob-lrow"><input type="radio" name="lang" value="${code}" ${d.lang === code ? 'checked' : ''}><span>${own}${own.toLowerCase() === here.toLowerCase() ? '' : ` <span class="own">· ${here}</span>`}</span></label>`).join('');
+    const rows = x.langs.map(([code, own, here]) => `<label class="ob-lang"><input class="ob-sr" type="radio" name="lang" value="${code}" ${d.lang === code ? 'checked' : ''}><b>${own}</b><span class="here">${own.toLowerCase() === here.toLowerCase() ? '' : here}</span></label>`).join('');
     const imp = STATE === 'server'
-      ? `<p class="ob-err" role="alert">${d.lang === 'en' ? 'Could not read the archive: it holds no configuration of jobs-crawler.' : 'Не удалось прочитать архив: в нём нет конфигурации jobs-crawler.'}</p><button type="button" class="btn" data-import>${x.file}</button>`
-      : imported ? `<ul class="ob-prev"><li>${d.lang === 'en' ? 'Settings' : 'Настройки'}<b>1</b></li><li>${d.lang === 'en' ? 'Sources' : 'Источники'}<b>3</b></li><li>${d.lang === 'en' ? 'Criteria' : 'Критерии'}<b>1</b></li><li>${d.lang === 'en' ? 'Companies' : 'Компании'}<b>42</b></li></ul>
-          <p class="ob-note">jobs-config-2026-12-01.zip · config</p><button type="button" class="btn primary" data-doimport>${d.lang === 'en' ? 'Import' : 'Импортировать'}</button> <button type="button" class="btn" data-noimport>${d.lang === 'en' ? 'Cancel' : 'Отмена'}</button>`
+      ? `<p class="ob-err" role="alert" style="margin-top:10px">${en() ? 'Could not read the archive: it holds no configuration of jobs-crawler.' : 'Не удалось прочитать архив: в нём нет конфигурации jobs-crawler.'}</p><button type="button" class="btn" data-import>${x.file}</button>`
+      : imported ? `<ul class="ob-prev"><li>${en() ? 'Settings' : 'Настройки'}<b>1</b></li><li>${en() ? 'Sources' : 'Источники'}<b>3</b></li><li>${en() ? 'Criteria' : 'Критерии'}<b>1</b></li><li>${en() ? 'Companies' : 'Компании'}<b>42</b></li></ul>
+          <p class="ob-note" style="margin-top:8px">jobs-config-2026-12-01.zip · config</p><button type="button" class="btn primary" data-doimport>${en() ? 'Import' : 'Импортировать'}</button> <button type="button" class="btn" data-noimport>${en() ? 'Cancel' : 'Отмена'}</button>`
       : `<button type="button" class="btn" data-import>${x.file}</button>`;
-    return `<div class="ob-spider" id="spider">${App.spider('idle', matchMedia('(max-width: 640px)').matches ? 30 : 150)}</div>
+    const phone = matchMedia('(max-width: 640px)').matches;
+    return `<div class="ob-spider" id="spider">${App.spider('idle', phone ? 30 : 150)}</div>
       ${icon(1)}
       <h1 id="ob-h" tabindex="-1"><span class="ob-sr">${x.welcome}</span><span class="ob-hello" aria-hidden="true"><span class="ob-word" id="word"></span></span></h1>
-      <div style="display:flex;align-items:center;gap:10px"><p class="ob-sub">${x.choose}</p><button type="button" class="btn ob-stop" id="stop">${x.stop}</button></div>
+      <div class="ob-choose"><p class="ob-sub">${x.choose}</p><button type="button" class="btn ob-stop" id="stop">${x.stop}</button></div>
       <p class="ob-lead">${x.p1}</p>
       <div class="ob-body">
         ${STATE === 'warn' ? `<p class="ob-warn">${x.data}</p>` : ''}
@@ -477,34 +549,89 @@
     const val = STATE === 'invalid' ? 'senior software engineer with deep knowledge of distributed systems and event driven design' : '';
     const n = d.keywords.length;
     return `${head(3, 'Что искать на сайтах?', 'Это просто слова для поиска на сайтах вакансий, не фильтр. Хватит двух–пяти: лишнее потом отсеют название и правила. Каждое слово это отдельный поиск на каждом сайте.')}
-      <div class="ob-body">
+      <div class="ob-body" data-list="keywords">
         ${group('g-role', 'Роль', ROLE, d.keywords)}
         ${group('g-tech', 'Технологии', TECH, d.keywords)}
         ${group('g-local', 'По-немецки и по-французски', LOCAL, d.keywords)}
         ${add('keywords', val, bad)}
-        ${mine(d.keywords, 'keywords')}
+        ${mine('keywords', [...ROLE, ...TECH, ...LOCAL])}
         ${n >= 8 ? `<p class="ob-warn" role="status">Каждое слово это поиск на каждом сайте: ${n} слов на 2 сайтах это ${n * 2} поисков за сбор.</p>` : ''}
       </div>`;
   }
 
-  // Page 4: title filter
+  // Page 4: the title filter: required words, stop words and what they do to three invented titles
+  const P4 = {
+    ru: { h: 'Какие названия вакансий смотреть?', lead: 'Сервер смотрит только на название и не скачивает текст тех вакансий, что не прошли. Слово ищется в любом месте названия, <code>*</code> на конце значит «начинается с».',
+      need: 'Нужные слова', needP: 'В названии должно быть хотя бы одно из них.', stop: 'Стоп-слова', stopP: 'С таким словом вакансия отсеивается всегда, даже если нужное слово есть.', opt: 'необязательно',
+      level: 'Уровень', other: 'Другие профессии', whole: 'Стоп-слово ищется целиком: «intern» не задевает «International».',
+      both: (w) => `«${w}» стоит в обоих списках: стоп-слово победит.`, star: 'Звёздочка стоит только на конце слова: «pr*ktikum».',
+      tryH: 'Что будет с тремя названиями', kept: (w) => `Прошла: есть «${w}»`, cut: (w, n) => `Отсеяна: стоп-слово «${w}»${n ? `, хотя «${n}» есть` : ''}`, none: 'Отсеяна: нет нужного слова',
+      noNeed: 'Добавьте хотя бы одно нужное слово.', starWhy: 'Звёздочка стоит только на конце слова.' },
+    en: { h: 'Which job titles to look at?', lead: 'The server looks at the title only and does not download the text of the vacancies that did not pass. A word is found anywhere in the title; <code>*</code> at the end means "starts with".',
+      need: 'Required words', needP: 'The title must contain at least one of them.', stop: 'Stop words', stopP: 'A vacancy with such a word is always dropped, even if a required word is there.', opt: 'optional',
+      level: 'Level', other: 'Other professions', whole: 'A stop word is matched as a whole word: "intern" does not touch "International".',
+      both: (w) => `"${w}" is in both lists: the stop word wins.`, star: 'The asterisk stands only at the end of a word: "pr*ktikum".',
+      tryH: 'What happens to three titles', kept: (w) => `Passed: has "${w}"`, cut: (w, n) => `Dropped: stop word "${w}"${n ? `, although "${n}" is there` : ''}`, none: 'Dropped: no required word',
+      noNeed: 'Add at least one required word.', starWhy: 'The asterisk stands only at the end of a word.' },
+  };
+  const p4 = () => P4[en() ? 'en' : 'ru'];
+  const TITLES = ['Senior Java Developer', 'Junior Java Developer', 'Sales Manager'];
+  const LETTER = '[\\p{L}\\p{N}]';
+  // Where a word of a list stands in a title: [start, length] or null. A required word is found anywhere,
+  // a stop word only as a whole word; "*" at the end of either means "a word that starts with".
+  function hit(word, title, whole) {
+    const w = norm(word), star = w.endsWith('*'), base = star ? w.slice(0, -1) : w;
+    if (!base || base.includes('*')) return null;
+    const core = base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(whole || star ? `(?<!${LETTER})${core}${star ? LETTER + '*' : `(?!${LETTER})`}` : core, 'iu');
+    const m = re.exec(title);
+    return m ? [m.index, m[0].length] : null;
+  }
+  function verdict(title) {
+    const find = (list, whole) => { for (const w of list) { const at = hit(w, title, whole); if (at) return { w, at }; } return null; };
+    return { need: find(d.pass, false), stop: find(d.fail, true) };
+  }
+  let lastTry = '';
+  function tryOut() {
+    const x = p4();
+    const rows = TITLES.map((title) => {
+      const { need, stop } = verdict(title);
+      const marks = [stop && { ...stop, cls: 'no' }, need && { ...need, cls: 'yes' }].filter(Boolean).sort((a, b) => a.at[0] - b.at[0]);
+      let out = '', pos = 0;
+      for (const m of marks) {
+        if (m.at[0] < pos) continue;
+        out += esc(title.slice(pos, m.at[0])) + `<mark class="${m.cls}">${esc(title.slice(m.at[0], m.at[0] + m.at[1]))}</mark>`;
+        pos = m.at[0] + m.at[1];
+      }
+      const why = stop ? x.cut(stop.w, need?.w) : need ? x.kept(need.w) : x.none;
+      return { html: `<span class="ttl">${out + esc(title.slice(pos))}</span><span class="why">${esc(why)}</span>`, ok: !stop && !!need, why };
+    });
+    const before = lastTry.split('|');
+    lastTry = rows.map((r) => r.why).join('|');
+    return `<section class="ob-try" aria-labelledby="h-try" aria-live="polite"><h2 id="h-try">${x.tryH}</h2><ul>${rows.map((r, i) => `<li class="${r.ok ? 'kept' : 'cut'} ${before.length === 3 && before[i] !== r.why ? 'turn' : ''}">${r.html}</li>`).join('')}</ul></section>`;
+  }
   const bothWords = () => d.pass.map(norm).filter((w) => d.fail.map(norm).includes(w));
   function page4() {
-    const both = bothWords();
-    const bad = STATE === 'invalid' ? 'Звёздочка стоит только на конце слова: «pr*ktikum».' : '';
-    return `${head(4, 'Какие названия вакансий смотреть?', 'Сервер смотрит только на название и не скачивает текст тех вакансий, что не прошли. Слово ищется в любом месте названия, <code>*</code> на конце значит «начинается с».')}
+    const both = bothWords(), x = p4();
+    const bad = STATE === 'invalid' ? x.star : '';
+    return `${head(4, x.h, x.lead)}
       <div class="ob-body">
-        <h2 class="ob-sub" id="h-pass">Пропускать, если в названии есть</h2>
-        <div role="group" aria-labelledby="h-pass"><div class="ob-chips">${chips(PASS, d.pass, both)}</div></div>
-        ${add('pass')}
-        ${mine(d.pass, 'pass', both)}
-        <h2 class="ob-sub" id="h-fail">Отсеивать, если есть <span class="ob-note">(необязательно)</span></h2>
-        ${group('g-lvl', 'Уровень', FAIL_LEVEL, d.fail, both)}
-        ${group('g-oth', 'Другие профессии', FAIL_OTHER, d.fail, both)}
-        ${add('fail', bad ? 'pr*ktikum' : '', bad)}
-        ${mine(d.fail, 'fail', both)}
-        <p class="ob-note">Слово отсева ищется целиком: «intern» не задевает «International».</p>
-        ${both.length ? `<p class="ob-warn" role="status">«${both[0]}»: это слово и пропускает, и отсеивает: отсев победит.</p>` : ''}
+        <section class="ob-list need" data-list="pass" aria-labelledby="h-pass">
+          <div class="ob-list-h"><h2 id="h-pass">${x.need}</h2><p>${x.needP}</p></div>
+          <div role="group" aria-labelledby="h-pass"><div class="ob-chips">${chips(PASS, d.pass, both)}</div></div>
+          ${add('pass')}
+          ${mine('pass', PASS, both)}
+        </section>
+        <section class="ob-list stop" data-list="fail" aria-labelledby="h-fail">
+          <div class="ob-list-h"><h2 id="h-fail">${x.stop}</h2><span class="ob-opt">${x.opt}</span><p>${x.stopP}</p></div>
+          ${group('g-lvl', x.level, FAIL_LEVEL, d.fail, both)}
+          ${group('g-oth', x.other, FAIL_OTHER, d.fail, both)}
+          ${add('fail', bad ? 'pr*ktikum' : '', bad)}
+          ${mine('fail', [...FAIL_LEVEL, ...FAIL_OTHER], both)}
+          <p class="ob-note">${x.whole}</p>
+        </section>
+        ${both.length ? `<p class="ob-warn" role="status">${x.both(both[0])}</p>` : ''}
+        ${tryOut()}
       </div>`;
   }
 
@@ -536,19 +663,39 @@
     if (r.input !== undefined) return { fail: r.input ? (r.failPre ?? '') + r.input : '', pass: r.pass };
     return r;
   }
+  // A rule of the user's own has the three lines of a built-in one as fields; "Отсеять" or "Пометить" must be filled.
+  const isOwn = (r) => r.own === true;
+  const ownGap = (r, i) => !r.name.trim() ? 'name' : d.rules.some((o, j) => j !== i && norm(o.name) === norm(r.name)) ? 'twice' : !r.fail.trim() && !r.flag.trim() ? 'lines' : '';
+  const OWN_MSG = {
+    '': 'Хватит одной из двух строк: «Отсеять, если» или «Пометить, если».',
+    lines: 'Заполните «Отсеять, если» или «Пометить, если»: нужна хотя бы одна из двух строк.',
+    name: 'Назовите правило.', twice: 'Правило с таким названием уже есть.',
+  };
+  function ownRule(r, i) {
+    const gap = ownGap(r, i);
+    const line = (k, cls, label, hint) => `<label class="${cls}" for="rf-${i}-${k}">${label}</label><input class="field" id="rf-${i}-${k}" data-rf="${i}" data-k="${k}" placeholder="${hint}" value="${esc(r[k])}">`;
+    return `<div class="ob-rule ${r.on ? '' : 'off'} ${gap && r.touched ? 'bad' : ''}" data-own="${i}">
+      <div class="ob-rule-h"><input class="field" data-rf="${i}" data-k="name" placeholder="Название правила" aria-label="Название правила" value="${esc(r.name)}">
+        <label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать своё правило"></label>
+        <button type="button" class="ob-x" data-delrule="${i}" aria-label="Удалить своё правило"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="ob-lines">${line('fail', 'fail', 'Отсеять, если…', 'например: командировки больше половины времени')}${line('flag', '', 'Пометить, если…', 'например: о командировках ничего не сказано')}${line('pass', 'pass', 'Подходит:', 'например: без командировок или редко')}</div>
+      <p class="ob-rmsg" id="rmsg-${i}" ${gap && r.touched ? 'role="alert"' : ''}>${OWN_MSG[r.touched ? gap : gap === 'lines' ? '' : gap]}</p></div>`;
+  }
   function rule(r, i) {
+    if (isOwn(r)) return ownRule(r, i);
     const x = ruleText(r);
     const bad = r.on && r.input !== undefined && !r.input;
     const line = (dt, cls, v) => v ? `<dt>${dt}</dt><dd class="${cls}"><span class="ed" tabindex="0" title="Нажмите, чтобы изменить">${v}</span></dd>` : '';
     const opts = (list) => `<div class="ob-opts" role="group" aria-label="${r.key === 'level' ? 'Ваш уровень' : 'Языки, на которых вы работаете'}"><span class="ob-label">${r.key === 'level' ? 'Ваш уровень:' : 'Языки, на которых вы работаете:'}</span>${list.map((o) => `<button type="button" class="ob-chip" aria-pressed="${r.pick.includes(o)}" data-opt="${i}" data-v="${o}">${o}</button>`).join('')}</div>`;
     return `<div class="ob-rule ${r.on ? '' : 'off'} ${bad ? 'bad' : ''}">
-      <div class="ob-rule-h"><label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать правило ${r.name}"></label><b>${r.name}</b></div>
+      <div class="ob-rule-h"><b>${r.name}</b><label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать правило ${r.name}"></label></div>
       ${r.pick ? opts(r.key === 'level' ? LEVELS : LANGS) : ''}
-      ${r.input !== undefined ? `<input class="field ${bad ? 'bad' : ''}" data-rinput="${i}" placeholder="${r.hint}" aria-label="${r.name}: что отсеять" value="${r.input}">` : ''}
+      ${r.input !== undefined ? `<input class="field ${bad ? 'bad' : ''}" data-rinput="${i}" placeholder="${r.hint}" aria-label="${r.name}: что отсеять" value="${esc(r.input)}">` : ''}
       <dl>${line('Отсеять, если…', 'fail', x.fail)}${line('Пометить, если…', '', x.flag)}${line('Подходит:', 'pass', x.pass)}</dl></div>`;
   }
+  const newOwnRule = (touched = false) => ({ own: true, key: '', name: 'Своё правило', on: true, fail: '', flag: '', pass: '', touched });
   function page5() {
-    d.rules ??= defaultRules();
+    if (!d.rules) { d.rules = defaultRules(); if (STATE === 'own' && step === 5) d.rules.push(newOwnRule(true)); }
     const on = d.rules.filter((r) => r.on).length;
     return `${head(5, 'Что для вас недопустимо?', 'ИИ читает текст вакансии и отсеивает её, если правило нарушено. Если из текста неясно, вакансия проходит с пометкой. Отсеивается только то, что в тексте сказано прямо.')}
       <div class="ob-body"><div class="ob-rules">${d.rules.map(rule).join('')}</div>
@@ -632,17 +779,10 @@
     </div>`;
   }
 
-  // Page 8: who evaluates; two demonstrations, each moves on hover or focus and once when its card is chosen
-  const CON = [['', '› /jobs evaluate'], ['tool', 'evaluation_next_batch · 12 вакансий'], ['tool', 'evaluation_submit_filter · прошли 9'], ['tool', 'evaluation_submit_rating · зелёных 3'], ['done', 'Готово: 3 в Review']];
+  // Page 8: who evaluates: the switch, then the example of the chosen mode, then its settings.
+  // The example moves on hover or focus and once when its mode is chosen.
+  const CON = [['', '› /jobs evaluate'], ['tool', 'evaluation_next_batch · 12 вакансий'], ['tool', 'evaluation_submit_filter · прошли 9'], ['tool', 'evaluation_submit_rating · зелёных 3'], ['fin', 'Готово: 3 в Review']];
   const origin = location.protocol.startsWith('http') ? location.origin : 'http://localhost:8731';
-  function demoAgent() {
-    return `<div class="ob-demo" id="demo"><div class="ob-con" aria-hidden="true" id="con" tabindex="-1">${CON.map(([c, l]) => `<p class="${c}">${l}</p>`).join('')}</div>
-      <p class="ob-note"><a href="#">Установить скил</a> <code>/jobs</code> для Claude Code.</p>
-      <div class="ob-mcp"><p class="ob-label">Подключение</p><p class="ob-note">Добавьте в <code>.mcp.json</code> проекта, где работает Claude Code:</p>
-        <pre>{"mcpServers": {"jobs": {"type": "http",
-  "url": "${origin}/mcp"}}}</pre><button type="button" class="btn" data-copy='{"mcpServers": {"jobs": {"type": "http", "url": "${origin}/mcp"}}}'>Копировать</button></div>
-      <p class="ob-note">Модель и расход на вашей подписке Claude.</p></div>`;
-  }
   function keyForm() {
     if (d.key) return `<p class="ob-note">Ключ сохранён · …Xq7d</p>${d.keyCheck === 'ok' ? '<p class="ob-note" style="color:var(--plus)">Ключ работает: доступны Haiku 5.5, Sonnet 5.5, Opus 5.5.</p>' : d.keyCheck === 'run' ? '<p class="ob-note" role="status">Проверяю…</p>' : ''}`;
     const bad = STATE === 'invalid' ? 'Ключ не похож на ключ API: нужно от 20 до 300 печатных символов ASCII.' : '';
@@ -651,20 +791,47 @@
       ${bad ? `<p class="ob-fielderr" style="margin-top:0">${bad}</p>` : ''}${refused}
       <p class="ob-note">Ключ остаётся на этом сервере: его не видно и он не выгружается. <a href="#" data-later>Ввести ключ позже</a></p>`;
   }
-  function demoBuiltin() {
-    return `<div class="ob-demo" id="demo"><div class="ob-stages" aria-hidden="true" id="stg">
-        ${['collect', 'evaluate', 'review'].map((k) => `<span class="tilewrap"><span class="tile" data-k="${k}">${App.pic(k)}</span>${k === 'evaluate' ? `<span class="run" id="go"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg></span>` : ''}${k === 'review' ? '<span class="bdg you cntr" id="cnt" hidden>0</span>' : ''}</span><span class="lbl">${k[0].toUpperCase() + k.slice(1)}</span>`).join('')}
-      </div>
-      <div class="ob-key"><p class="ob-label">Ключ API Anthropic</p>${keyForm()}</div>
-      <div class="ob-tiers" role="radiogroup" aria-label="Модели">${[['economy', 'Экономно', '0.40'], ['balanced', 'Сбалансировано · по умолчанию', '1.70'], ['quality', 'Лучше', '3.60']].map(([id, n, c]) => `<label><input type="radio" name="tier" value="${id}" ${d.tier === id ? 'checked' : ''}>${n}<span class="cost">≈ <b>$${c}</b> за 100 вакансий</span></label>`).join('')}</div>
-      <p class="ob-note">Тексты вакансий, ваши критерии и названия компаний уходят в Anthropic. CV, письма и отклики не уходят.</p></div>`;
+  const MODES = {
+    agent: ['Агент', 'Claude Code со скилом <code>/jobs</code> оценивает по вашей команде через MCP.'],
+    builtin: ['Встроенная', 'Приложение оценивает само по зелёной кнопке на вашем ключе API Anthropic.'],
+  };
+  function modeAgent() {
+    const json = `{"mcpServers": {"jobs": {"type": "http", "url": "${origin}/mcp"}}}`;
+    return `<section class="ob-part" id="demo" aria-labelledby="h-ex"><h2 id="h-ex">Так это выглядит в Claude Code</h2>
+        <div class="ob-con" aria-hidden="true" id="con">${CON.map(([c, l]) => `<p class="${c}">${l}</p>`).join('')}</div>
+        <p class="ob-note"><a href="#">Установить скил</a> <code>/jobs</code> для Claude Code.</p></section>
+      <section class="ob-part ob-mcp" aria-labelledby="h-set"><h2 id="h-set">Подключение</h2>
+        <p>Добавьте в <code>.mcp.json</code> проекта, где работает Claude Code:</p>
+        <pre>{"mcpServers": {"jobs": {"type": "http",
+  "url": "${origin}/mcp"}}}</pre><button type="button" class="btn" data-copy='${json}'>Копировать</button>
+        <p class="ob-note">Модель и расход на вашей подписке Claude.</p></section>`;
   }
+  function modeBuiltin() {
+    const CAP = { collect: 'Сайты собраны, вакансии ждут оценки', evaluate: 'Зелёная кнопка запускает оценку', review: 'Лучшие приходят к вам на решение' };
+    const stage = (k) => `<li><span class="tilewrap"><span class="tile" data-k="${k}">${App.pic(k)}</span>${k === 'evaluate' ? `<span class="run" id="go"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg></span>` : ''}${k === 'review' ? '<span class="bdg you cntr" id="cnt" hidden>0</span>' : ''}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${CAP[k]}</span></span></li>`;
+    return `<section class="ob-part" id="demo" aria-labelledby="h-ex"><h2 id="h-ex">Так это выглядит в приложении</h2>
+        <ol class="ob-stages" aria-hidden="true" id="stg">${['collect', 'evaluate', 'review'].map(stage).join('')}</ol></section>
+      <section class="ob-part" aria-labelledby="h-set"><h2 id="h-set">Ключ API Anthropic</h2>
+        <div class="ob-key">${keyForm()}</div></section>
+      <section class="ob-part" aria-labelledby="h-tier"><h2 id="h-tier">Модели</h2>
+        <div class="ob-tiers" role="radiogroup" aria-labelledby="h-tier">${[['economy', 'Экономно', '0.40'], ['balanced', 'Сбалансировано · по умолчанию', '1.70'], ['quality', 'Лучше', '3.60']].map(([id, n, c]) => `<label><input type="radio" name="tier" value="${id}" ${d.tier === id ? 'checked' : ''}>${n}<span class="cost">≈ <b>$${c}</b> за 100 вакансий</span></label>`).join('')}</div>
+        <p class="ob-note">Тексты вакансий, ваши критерии и названия компаний уходят в Anthropic. CV, письма и отклики не уходят.</p></section>`;
+  }
+  const modeBody = () => !d.mode ? '<p class="ob-note">Выберите, кто будет оценивать: ниже появятся пример и настройки.</p>'
+    : `<p class="ob-what">${MODES[d.mode][1]}</p>${d.mode === 'agent' ? modeAgent() : modeBuiltin()}`;
   function page8() {
     return `${head(8, 'Кто будет оценивать вакансии?', 'Оценивает ИИ по вашим правилам. Это может делать агент в чате, Claude Code, по вашей команде, или само приложение по кнопке на вашем ключе API. Можно и так и так.')}
-      <div class="ob-body ob-two"><div class="ob-radios" role="radiogroup" aria-label="Кто оценивает">
-        <label class="ob-radio"><input type="radio" name="mode" value="agent" ${d.mode === 'agent' ? 'checked' : ''}><b>Агент в чате</b><span>Claude Code со скилом <code>/jobs</code> оценивает по вашей команде через MCP.</span></label>
-        <label class="ob-radio"><input type="radio" name="mode" value="builtin" ${d.mode === 'builtin' ? 'checked' : ''}><b>Встроенная оценка</b><span>Приложение оценивает само по зелёной кнопке на вашем ключе API Anthropic.</span></label>
-      </div>${d.mode === 'agent' ? demoAgent() : d.mode === 'builtin' ? demoBuiltin() : '<p class="ob-note">Выберите карточку: справа появится, как это выглядит.</p>'}</div>`;
+      <div class="ob-body"><div class="ob-mode" role="radiogroup" aria-label="Кто оценивает" data-mode="${d.mode ?? ''}" id="mode">
+          ${Object.entries(MODES).map(([id, [name]]) => `<label><input class="ob-sr" type="radio" name="mode" value="${id}" ${d.mode === id ? 'checked' : ''}>${name}</label>`).join('')}<span class="ob-thumb" aria-hidden="true"></span></div>
+        <div class="ob-modebody" id="modebody">${modeBody()}</div></div>`;
+  }
+  // The switch stays in the page while its thumb slides: only what is under it is drawn again.
+  function showMode() {
+    document.getElementById('mode').dataset.mode = d.mode;
+    const body = document.getElementById('modebody');
+    body.innerHTML = modeBody();
+    body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap');
+    foot(); mock(); playDemo();
   }
   let demoTimers = [];
   const later = (ms, f) => demoTimers.push(setTimeout(f, ms));
@@ -672,7 +839,7 @@
     demoTimers.forEach(clearTimeout); demoTimers = [];
     if (d.mode === 'agent') {
       const lines = [...document.querySelectorAll('#con p')];
-      if (calm()) return lines.forEach((p) => { p.className = p.className.replace(/\b(wait|typing)\b/g, ''); });
+      if (calm()) return lines.forEach((p) => p.classList.remove('wait', 'typing'));
       lines.forEach((p) => { p.classList.remove('typing'); p.classList.add('wait'); });
       lines.forEach((p, i) => later(i * 700, () => { p.classList.remove('wait'); p.classList.add('typing'); }));
     }
@@ -718,26 +885,31 @@
   };
   let saveState = '';
   function page10() {
+    const rules = d.rules ?? defaultRules();
     const sum = [
-      ['Слов поиска', d.keywords.length, 3], ['Правил', (d.rules ?? defaultRules()).filter((r) => r.on).length, 5],
+      ['Слов поиска', d.keywords.length, 3], ['Правил', rules.filter((r) => r.on).length, 5],
       ['Плюсов', d.plus ? d.plus.filter((p) => p.on).length : 3, 6], ['Минусов', d.minus ? d.minus.filter((p) => p.on).length : 2, 6], ['Сайтов', Object.values(d.sources).filter(Boolean).length, 7], ['Ключ', d.mode === 'builtin' && d.keyCheck === 'ok' ? 'есть' : 'нет', 8], ['CV', d.cv === 'file' ? 'выбрано' : 'нет', 9],
     ];
     const err = saveState === 'server' ? '<p class="ob-err" role="alert">Не сохранено: критерии: у правила «Роль» нет текста «Отсеять, если». <a href="?step=5&state=invalid">Жёсткие правила</a></p>'
       : saveState === 'conflict' ? '<p class="ob-warn" role="alert">Настройки уже заданы, например в другой вкладке. <a href="digest.html">Открыть приложение</a></p>'
       : saveState === 'invalid' ? '<p class="ob-err" role="alert">CV не принято: в файле 14 страниц, можно до 10. <a href="?step=9">Выбрать другой файл</a></p>' : '';
     return `${head(10, 'Готово. Вот как это работает', 'Каждый день вакансии проходят пять этапов. Ваше дело это Review и отклики, остальное делают сервер и ИИ.')}
-      <div class="ob-body"><ol class="ob-five">${['collect', 'evaluate', 'review', 'prepare', 'applied'].map((k, i) => `<li><span class="tile" style="animation-delay:${i * 150}ms">${App.pic(k)}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><br><span>${typeof PHRASE[k] === 'function' ? PHRASE[k]() : PHRASE[k]}</span></span></li>`).join('')}</ol>
+      <div class="ob-body">${err}<ol class="ob-stages ob-five">${['collect', 'evaluate', 'review', 'prepare', 'applied'].map((k, i) => `<li><span class="tile" style="animation-delay:${i * 150}ms">${App.pic(k)}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${typeof PHRASE[k] === 'function' ? PHRASE[k]() : PHRASE[k]}</span></span></li>`).join('')}</ol>
         <ul class="ob-sum">${sum.map(([n, v, s]) => `<li><span>${n}: ${typeof v === 'number' ? `<span class="n">${v}</span>` : v}</span><a href="?step=${s}">Изменить</a></li>`).join('')}</ul>
-        ${err}</div><div class="ob-peek" id="peek"></div>`;
+        </div>`;
   }
 
   // ---------- Checks: the reason "Дальше" is inactive ----------
   function blocker() {
     if (step === 3 && !d.keywords.length) return 'Выберите хотя бы одно слово.';
     if (step === 3 && STATE === 'invalid') return 'Слово длиннее 80 символов.';
-    if (step === 4 && !d.pass.length) return 'Нужно хотя бы одно слово, которое пропускает.';
-    if (step === 4 && STATE === 'invalid') return 'Звёздочка стоит только на конце слова.';
+    if (step === 4 && !d.pass.length) return p4().noNeed;
+    if (step === 4 && STATE === 'invalid') return p4().starWhy;
     if (step === 5 && d.rules?.some((r) => r.on && r.input !== undefined && !r.input)) return 'Впишите, что отсеять, или выключите правило.';
+    if (step === 5 && d.rules) {
+      const at = d.rules.findIndex((r, i) => isOwn(r) && ownGap(r, i));
+      if (at >= 0) return { name: 'Назовите своё правило или удалите его.', twice: 'Правило с таким названием уже есть.', lines: 'У своего правила заполните «Отсеять, если» или «Пометить, если» или удалите его.' }[ownGap(d.rules[at], at)];
+    }
     if (step === 6 && d.plus && !scores()) return 'Нужен хотя бы один плюс или минус: без них балл не считается.';
     if (step === 6 && d.plus && [...d.plus, ...d.minus].some((p) => p.on && p.sum !== undefined && !/^[\d ]+$/.test(p.sum))) return 'Впишите сумму или выключите пункт.';
     if (step === 8 && !d.mode) return 'Выберите, кто будет оценивать.';
@@ -750,10 +922,10 @@
   function frame() {
     const x = t();
     document.documentElement.lang = d.lang;
-    document.title = (d.lang === 'en' ? 'Getting started' : 'Начало работы') + ' · jobs-crawler';
-    document.getElementById('head').innerHTML = `<div class="ob-top"><span class="ob-brand"><span class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0V11" stroke-width="1.4" stroke-linecap="butt"/><path d="M13 15.5L9.5 12L8 7.5M12.5 17.5L8 16L5 12.5M12.5 20L8 21L5.5 25M13.5 22L11 25.5L10.5 29M19 15.5L22.5 12L24 7.5M19.5 17.5L24 16L27 12.5M19.5 20L24 21L26.5 25M18.5 22L21 25.5L21.5 29" stroke-width="1.9"/><circle cx="16" cy="13.2" r="2.6"/><ellipse cx="16" cy="19.8" rx="3.9" ry="4.9"/></svg></span>jobs-crawler</span>
-        ${step > 1 ? `<a class="ob-imp" href="?step=1#import">${x.imp}</a>` : ''}</div>
-      <ol class="ob-bar" aria-label="${x.progress}">${x.names.map((n, i) => `<li class="${i + 1 < step ? 'done' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}><span class="ob-sr">${n}</span></li>`).join('')}</ol>
+    document.title = (en() ? 'Getting started' : 'Начало работы') + ' · jobs-crawler';
+    document.getElementById('head').innerHTML = `<span class="ob-brand"><span class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0V11" stroke-width="1.4" stroke-linecap="butt"/><path d="M13 15.5L9.5 12L8 7.5M12.5 17.5L8 16L5 12.5M12.5 20L8 21L5.5 25M13.5 22L11 25.5L10.5 29M19 15.5L22.5 12L24 7.5M19.5 17.5L24 16L27 12.5M19.5 20L24 21L26.5 25M18.5 22L21 25.5L21.5 29" stroke-width="1.9"/><circle cx="16" cy="13.2" r="2.6"/><ellipse cx="16" cy="19.8" rx="3.9" ry="4.9"/></svg></span>jobs-crawler</span>
+        ${step > 1 ? `<a class="ob-imp" href="?step=1#import">${x.imp}</a>` : ''}`;
+    document.getElementById('progress').innerHTML = `<ol class="ob-bar" aria-label="${x.progress}">${x.names.map((n, i) => `<li class="${i + 1 < step ? 'done' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}><span class="ob-sr">${n}</span></li>`).join('')}</ol>
       <p class="ob-cap">${x.step(step, 10, x.names[step - 1])}</p>`;
     document.getElementById('draft').innerHTML = STATE === 'draft' ? `<p class="ob-draft" role="status">${x.draft} · <button type="button" data-restart>${x.restart}</button></p>` : '';
     foot();
@@ -761,15 +933,15 @@
   function foot() {
     const x = t(), why = blocker();
     const last = step === 10;
-    document.getElementById('foot').innerHTML = `${step > 1 ? `<button type="button" class="btn" data-back>${x.back}</button>` : ''}<span class="ob-sp"></span>
+    const el = document.getElementById('foot');
+    const peek = el.querySelector('#peek')?.innerHTML ?? '';
+    el.innerHTML = `${last ? `<div class="ob-peek" id="peek">${peek}</div>` : ''}<div class="ob-foot-in">${step > 1 ? `<button type="button" class="btn" data-back>${x.back}</button>` : ''}<span class="ob-sp"></span>
       ${REQUIRED[step] ? '' : `<button type="button" class="ob-link" data-skip>${x.skip}</button>`}
-      <span class="ob-next"><button type="button" class="btn primary" data-next ${why || saveState === 'saving' ? 'disabled' : ''} ${why ? 'aria-describedby="why"' : ''}>${last ? (saveState === 'saving' ? x.saving : x.open) : x.next}</button>${why ? `<span class="ob-why" id="why">${why}</span>` : ''}</span>`;
+      <button type="button" class="btn primary" data-next ${why || saveState === 'saving' ? 'disabled' : ''} ${why ? 'aria-describedby="why"' : ''}>${last ? (saveState === 'saving' ? x.saving : x.open) : x.next}</button>${why ? `<span class="ob-why" id="why">${why}</span>` : ''}</div>`;
   }
   function render(dir = '', focus = false) {
     clearInterval(greetTimer);
-    demoTimers.forEach(clearTimeout);
-    const col = document.getElementById('col');
-    col.classList.toggle('ob-wide', step === 8 || step === 10);
+    demoTimers.forEach(clearTimeout); demoTimers = [];
     const pg = document.getElementById('page');
     pg.className = 'ob-page ' + dir;
     pg.innerHTML = PAGES[step]();
@@ -777,7 +949,6 @@
     if (step === 1) startGreeting();
     if (step === 8) playDemo();
     if (step === 9) scan();
-    if (step === 3) lens();
     if (focus) {
       document.getElementById('ob-h')?.focus({ preventScroll: true });
       document.getElementById('live').textContent = t().live(step, 10, t().names[step - 1]);
@@ -787,8 +958,8 @@
   function go(to, dir) {
     if (to < 1 || to > 10) return;
     const leave = () => {
-      step = to;
-      const u = new URL(location.href); u.searchParams.set('step', step); history.replaceState(null, '', u);
+      step = to; lastTry = '';
+      const u2 = new URL(location.href); u2.searchParams.set('step', step); history.replaceState(null, '', u2);
       render(dir, true);
       scrollTo(0, 0);
     };
@@ -801,12 +972,12 @@
   function finish() {
     if (STATE === 'server' || STATE === 'conflict' || STATE === 'invalid') {
       saveState = 'saving'; foot();
-      return setTimeout(() => { saveState = STATE; render(); }, 600);
+      return setTimeout(() => { saveState = STATE; render(); scrollTo(0, 0); }, 600);
     }
     saveState = 'saving'; foot();
     if (calm()) return setTimeout(() => { location.href = 'digest.html'; }, 400);
     document.getElementById('peek').innerHTML = App.spider('peek');
-    setTimeout(() => document.getElementById('col').classList.add('fade'), 2400);
+    setTimeout(() => document.getElementById('main').classList.add('fade'), 2400);
     setTimeout(() => { location.href = 'digest.html'; }, 2800);
   }
   function scan() {
@@ -814,25 +985,12 @@
     if (!ico) return;
     ico.classList.remove('scanning'); void ico.getBoundingClientRect(); ico.classList.add('scanning');
   }
-  function lens() {
-    for (const box of document.querySelectorAll('.ob-chips')) {
-      const l = box.querySelector('.ob-lens');
-      if (!l) continue;
-      box.addEventListener('pointerover', (e) => {
-        const c = e.target.closest('.ob-chip');
-        if (!c) return;
-        l.classList.add('on');
-        l.style.transform = `translate(${c.offsetLeft + c.offsetWidth - 14}px, ${c.offsetTop - 10}px)`;
-      });
-      box.addEventListener('pointerleave', () => l.classList.remove('on'));
-    }
-  }
 
   // ---------- Events ----------
-  const listOf = (key) => d[key];
+  const stored = (key, w) => key === 'keywords' ? w : w.toLowerCase();
   function toggleWord(key, w) {
-    const list = listOf(key), at = list.findIndex((x) => norm(x) === norm(w));
-    if (at >= 0) list.splice(at, 1); else list.push(key === 'pass' || key === 'fail' ? w.toLowerCase() : w);
+    const list = d[key], at = list.findIndex((x) => norm(x) === norm(w));
+    if (at >= 0) list.splice(at, 1); else list.push(stored(key, w));
     return at < 0;
   }
   function sieve(key) {
@@ -841,22 +999,28 @@
     ico.classList.remove('drop-pass', 'drop-fail'); void ico.getBoundingClientRect();
     ico.classList.add(key === 'fail' ? 'drop-fail' : 'drop-pass');
   }
+  const inList = (key, sel) => [...document.querySelectorAll(`[data-list="${key}"] ${sel}`)];
   function addWord(key, input) {
     const w = input.value.trim();
     if (!w) return;
-    const have = listOf(key).find((x) => norm(x) === norm(w));
+    const have = d[key].find((x) => norm(x) === norm(w));
     if (have) {
-      const tag = [...document.querySelectorAll(`[data-tag]`)].find((x) => norm(x.dataset.tag) === norm(have) && x.querySelector(`[data-del="${key}"]`));
-      tag?.classList.remove('flash'); void tag?.offsetWidth; tag?.classList.add('flash');
+      const el = inList(key, '[data-chip], [data-tag]').find((x) => norm(x.dataset.chip ?? x.dataset.tag) === norm(have));
+      el?.classList.remove('flash'); void el?.offsetWidth; el?.classList.add('flash');
       return;
     }
-    listOf(key).push(key === 'keywords' ? w : w.toLowerCase());
+    d[key].push(stored(key, w));
     render();
-    document.querySelector(`[data-tag="${CSS.escape(key === 'keywords' ? w : w.toLowerCase())}"]`)?.classList.add('new');
+    inList(key, '[data-tag]').find((x) => x.dataset.tag === stored(key, w))?.classList.add('fresh');
     document.querySelector(`[data-add="${key}"]`)?.focus();
     if (step === 4) sieve(key);
   }
-  const keyOfGroup = (el) => step === 3 ? 'keywords' : el.closest('[role=group]')?.getAttribute('aria-labelledby') === 'h-pass' ? 'pass' : 'fail';
+  function ownState(i) {
+    const r = d.rules[i], gap = ownGap(r, i), card = document.querySelector(`[data-own="${i}"]`);
+    card.classList.toggle('bad', !!gap && r.touched);
+    document.getElementById(`rmsg-${i}`).textContent = OWN_MSG[r.touched ? gap : gap === 'lines' ? '' : gap];
+    foot();
+  }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button, a');
     if (!b) return;
@@ -865,17 +1029,16 @@
     if (b.matches('[data-back]')) return go(step - 1, 'back');
     if (b.matches('[data-restart]')) { location.href = '?step=1'; return; }
     if (b.dataset.chip !== undefined) {
-      const key = keyOfGroup(b);
+      const key = b.closest('[data-list]').dataset.list;
       const added = toggleWord(key, b.dataset.chip);
       render();
-      if (added) document.querySelector(`[data-tag="${CSS.escape(key === 'keywords' ? b.dataset.chip : b.dataset.chip.toLowerCase())}"]`)?.classList.add('new');
-      document.querySelector(`[data-chip="${CSS.escape(b.dataset.chip)}"]`)?.focus();
+      inList(key, '[data-chip]').find((x) => x.dataset.chip === b.dataset.chip)?.focus({ preventScroll: true });
       if (step === 4 && added) sieve(key);
       return;
     }
     if (b.dataset.del) {
       const tag = b.closest('.ob-tag');
-      const done = () => { toggleWord(b.dataset.del, b.dataset.w); render(); document.querySelector(`[data-add="${b.dataset.del}"]`)?.focus(); };
+      const done = () => { toggleWord(b.dataset.del, b.dataset.w); render(); document.querySelector(`[data-add="${b.dataset.del}"]`)?.focus({ preventScroll: true }); };
       if (calm()) return done();
       tag.classList.add('gone'); return setTimeout(done, 150);
     }
@@ -884,24 +1047,29 @@
       const r = d.rules[b.dataset.opt], v = b.dataset.v;
       r.pick = r.pick.includes(v) ? r.pick.filter((x) => x !== v) : [...r.pick, v];
       if (r.key === 'level' && !r.pick.length) r.on = false;
-      render(); document.querySelector(`[data-opt="${b.dataset.opt}"][data-v="${v}"]`)?.focus(); return;
+      render(); document.querySelector(`[data-opt="${b.dataset.opt}"][data-v="${v}"]`)?.focus({ preventScroll: true }); return;
     }
     if (b.dataset.w) {
       const p = (b.dataset.w[0] === 'p' ? d.plus : d.minus)[b.dataset.w.slice(1)];
       p.w = Math.min(5, Math.max(1, p.w + Number(b.dataset.d)));
       tilt = b.dataset.w[0];
-      render(); document.querySelector(`[data-w="${b.dataset.w}"][data-d="${b.dataset.d}"]`)?.focus(); return;
+      render(); document.querySelector(`[data-w="${b.dataset.w}"][data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); return;
     }
-    if (b.matches('[data-newrule]')) { d.rules.push({ key: '', name: 'Своё правило', on: true, fail: 'впишите, что отсеять', flag: '' }); return render(); }
+    if (b.matches('[data-newrule]')) {
+      d.rules.push(newOwnRule()); render();
+      const card = document.querySelector(`[data-own="${d.rules.length - 1}"]`);
+      card.classList.add('fresh'); card.querySelector('[data-k="name"]').select(); return;
+    }
+    if (b.dataset.delrule !== undefined) { d.rules.splice(Number(b.dataset.delrule), 1); render(); document.querySelector('[data-newrule]').focus({ preventScroll: true }); return; }
     if (b.dataset.newpm) { (b.dataset.newpm === 'p' ? d.plus : d.minus).push({ text: 'Свой пункт: впишите текст', w: 1, on: true, short: 'Свой пункт' }); tilt = b.dataset.newpm; return render(); }
     if (b.matches('[data-import]')) { imported = true; return render(); }
     if (b.matches('[data-noimport]')) { imported = false; return render(); }
     if (b.matches('[data-copy]')) { navigator.clipboard?.writeText(b.dataset.copy).catch(() => {}); App.toast('Скопировано'); return; }
-    if (b.matches('[data-doimport]')) { App.toast(d.lang === 'en' ? 'Imported. Digest opens in the language of the archive.' : 'Импортировано. Открывается Digest на языке архива.'); setTimeout(() => { location.href = 'digest.html'; }, 1500); return; }
+    if (b.matches('[data-doimport]')) { App.toast(en() ? 'Imported. Digest opens in the language of the archive.' : 'Импортировано. Открывается Digest на языке архива.'); setTimeout(() => { location.href = 'digest.html'; }, 1500); return; }
     if (b.matches('[data-savekey]')) {
       if (STATE === 'invalid' || STATE === 'server') return;
-      d.key = 'set'; d.keyCheck = 'run'; render();
-      setTimeout(() => { d.keyCheck = 'ok'; if (step === 8) render(); }, 1200); return;
+      d.key = 'set'; d.keyCheck = 'run'; showMode();
+      setTimeout(() => { d.keyCheck = 'ok'; if (step === 8) showMode(); }, 1200); return;
     }
     if (b.matches('[data-later]')) { e.preventDefault(); return go(9, 'fwd'); }
     if (b.matches('[data-pickcv]')) { d.cvFile = 'cv-example.pdf'; return render(); }
@@ -909,23 +1077,31 @@
   document.addEventListener('change', (e) => {
     const el = e.target;
     if (el.name === 'lang') { d.lang = el.value; greetAt = GREET.length; clearInterval(greetTimer); greetTimer = null; render(); document.querySelector(`[name=lang][value=${el.value}]`).focus(); return; }
-    if (el.dataset.rule !== undefined) { d.rules[el.dataset.rule].on = el.checked; render(); document.querySelector(`[data-rule="${el.dataset.rule}"]`).focus(); return; }
-    if (el.dataset.pm) { const p = (el.dataset.pm[0] === 'p' ? d.plus : d.minus)[el.dataset.pm.slice(1)]; p.on = el.checked; tilt = el.dataset.pm[0]; render(); document.querySelector(`[data-pm="${el.dataset.pm}"]`).focus(); return; }
+    if (el.dataset.rule !== undefined) { d.rules[el.dataset.rule].on = el.checked; render(); document.querySelector(`[data-rule="${el.dataset.rule}"]`).focus({ preventScroll: true }); return; }
+    if (el.dataset.pm) { const p = (el.dataset.pm[0] === 'p' ? d.plus : d.minus)[el.dataset.pm.slice(1)]; p.on = el.checked; tilt = el.dataset.pm[0]; render(); document.querySelector(`[data-pm="${el.dataset.pm}"]`).focus({ preventScroll: true }); return; }
     if (el.dataset.site) {
       d.sources[el.dataset.site] = el.checked; render();
       const card = document.querySelector(`[data-src="${el.dataset.site}"]`);
       if (el.checked) card.classList.add('drop');
-      document.querySelector(`[data-site="${el.dataset.site}"]`).focus(); return;
+      document.querySelector(`[data-site="${el.dataset.site}"]`).focus({ preventScroll: true }); return;
     }
     if (el.matches('[data-sched]')) { d.schedule = el.checked; return; }
-    if (el.name === 'mode') { d.mode = el.value; render(); document.querySelector(`[name=mode][value=${el.value}]`).focus(); return; }
+    if (el.name === 'mode') { d.mode = el.value; showMode(); return; }
     if (el.name === 'tier') { d.tier = el.value; return; }
-    if (el.name === 'cv') { d.cv = el.value; render(); document.querySelector(`[name=cv][value=${el.value}]`).focus(); return; }
+    if (el.name === 'cv') { d.cv = el.value; render(); document.querySelector(`[name=cv][value=${el.value}]`).focus({ preventScroll: true }); return; }
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.dataset.rf !== undefined) { d.rules[el.dataset.rf][el.dataset.k] = el.value; ownState(el.dataset.rf); return; }
     if (el.dataset.rinput !== undefined) { d.rules[el.dataset.rinput].input = el.value; foot(); return; }
     if (el.dataset.sum) { (el.dataset.sum[0] === 'p' ? d.plus : d.minus)[el.dataset.sum.slice(1)].sum = el.value; el.classList.toggle('bad', !/^[\d ]+$/.test(el.value)); foot(); }
+  });
+  // An own rule shows what it lacks once the user has left one of its fields.
+  document.addEventListener('focusout', (e) => {
+    const el = e.target;
+    if (el.dataset?.rf === undefined || !d.rules?.[el.dataset.rf] || el.closest('[data-own]')?.contains(e.relatedTarget)) return;
+    d.rules[el.dataset.rf].touched = true;
+    if (document.querySelector(`[data-own="${el.dataset.rf}"]`)) ownState(el.dataset.rf);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
@@ -936,7 +1112,7 @@
   });
   // A rule or a point is edited in place: a click makes its text editable.
   document.addEventListener('focusin', (e) => { if (e.target.classList.contains('ed')) e.target.contentEditable = 'plaintext-only'; });
-  // The demonstration of page 8 plays while the pointer is on it or it holds the focus.
+  // The example of page 8 plays while the pointer is on it or it holds the focus.
   document.addEventListener('pointerenter', (e) => { if (e.target.id === 'demo' && !demoTimers.length) playDemo(); }, true);
   document.addEventListener('pointerleave', (e) => { if (e.target.id === 'demo') { demoTimers.forEach(clearTimeout); demoTimers = []; } }, true);
   document.addEventListener('focusin', (e) => { if (e.target.closest?.('#demo') && !demoTimers.length) playDemo(); });
@@ -947,7 +1123,7 @@
     const link = (p, label, cur) => `<a href="?${new URLSearchParams({ ...Object.fromEntries(Q), step, ...p })}" ${cur ? 'aria-current="true"' : ''}>${label}</a>`;
     document.getElementById('mock').innerHTML = `Макет · шаг: ${Array.from({ length: 10 }, (_, i) => link({ step: i + 1 }, i + 1, step === i + 1)).join('')}<br>
       состояние: ${STATES.map((s) => link({ state: s }, s || 'по умолчанию', s === STATE)).join('')}<br>
-      ${link({ mode: 'agent' }, 'агент в чате', d.mode === 'agent')}${link({ mode: 'builtin' }, 'встроенная оценка', d.mode === 'builtin')} · ${link({ lang: 'en' }, 'English', d.lang === 'en')}${link({ lang: 'ru' }, 'Русский', d.lang === 'ru')} · ${link({ theme: 'light' }, 'светлая', theme === 'light')}${link({ theme: 'dark' }, 'тёмная', theme === 'dark')}`;
+      ${link({ mode: 'agent' }, 'агент', d.mode === 'agent')}${link({ mode: 'builtin' }, 'встроенная', d.mode === 'builtin')} · ${link({ lang: 'en' }, 'English', en())}${link({ lang: 'ru' }, 'Русский', d.lang === 'ru')} · ${link({ theme: 'light' }, 'светлая', theme === 'light')}${link({ theme: 'dark' }, 'тёмная', theme === 'dark')}`;
   }
 
   if (step === 10 && STATE === 'conflict') saveState = '';

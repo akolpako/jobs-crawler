@@ -14,6 +14,8 @@ import java.util.stream.IntStream;
  * @param briefsSkipped  briefs a company needed and the run did not write: the provider or the model cannot search
  *                       the web, the provider refused the search, or the model wrote none
  * @param translated     texts of vacancies translated, or found in the main language already
+ * @param ratedAfterPassing vacancies the rating decided on that the filter of the same run had passed: counted in
+ *                       {@code passed} and again in {@code rated} or {@code ratingRejected}
  */
 public record BuiltInCounters(
         int passed,
@@ -23,40 +25,50 @@ public record BuiltInCounters(
         int ratingRejected,
         int briefs,
         int briefsSkipped,
-        int translated) {
+        int translated,
+        int ratedAfterPassing) {
 
     public static final BuiltInCounters ZERO = new BuiltInCounters(0, 0, 0);
 
     public BuiltInCounters {
-        if (IntStream.of(passed, filtered, places, rated, ratingRejected, briefs, briefsSkipped, translated)
+        if (IntStream.of(
+                        passed,
+                        filtered,
+                        places,
+                        rated,
+                        ratingRejected,
+                        briefs,
+                        briefsSkipped,
+                        translated,
+                        ratedAfterPassing)
                 .anyMatch(count -> count < 0)) {
             throw new IllegalArgumentException("Counters must not be negative");
         }
     }
 
-    /** Vacancies the filter and the rating decided on. */
+    /** Vacancies the filter or the rating decided on, each once. */
     public int evaluated() {
-        return passed + filtered + rated + ratingRejected;
+        return passed + filtered + rated + ratingRejected - ratedAfterPassing;
     }
 
     /** What the filter stored. */
     public BuiltInCounters(int passed, int filtered, int places) {
-        this(passed, filtered, places, 0, 0, 0, 0, 0);
+        this(passed, filtered, places, 0, 0, 0, 0, 0, 0);
     }
 
-    /** What the rating stored. */
-    public static BuiltInCounters rating(int rated, int ratingRejected) {
-        return new BuiltInCounters(0, 0, 0, rated, ratingRejected, 0, 0, 0);
+    /** What the rating stored, of it {@code ratedAfterPassing} vacancies the filter of the same run had passed. */
+    public static BuiltInCounters rating(int rated, int ratingRejected, int ratedAfterPassing) {
+        return new BuiltInCounters(0, 0, 0, rated, ratingRejected, 0, 0, 0, ratedAfterPassing);
     }
 
     /** What the briefs came to. */
     public static BuiltInCounters briefs(int written, int skipped) {
-        return new BuiltInCounters(0, 0, 0, 0, 0, written, skipped, 0);
+        return new BuiltInCounters(0, 0, 0, 0, 0, written, skipped, 0, 0);
     }
 
     /** What the translations came to. */
     public static BuiltInCounters translations(int translated) {
-        return new BuiltInCounters(0, 0, 0, 0, 0, 0, 0, translated);
+        return new BuiltInCounters(0, 0, 0, 0, 0, 0, 0, translated, 0);
     }
 
     public BuiltInCounters plus(BuiltInCounters more) {
@@ -68,6 +80,7 @@ public record BuiltInCounters(
                 ratingRejected + more.ratingRejected,
                 briefs + more.briefs,
                 briefsSkipped + more.briefsSkipped,
-                translated + more.translated);
+                translated + more.translated,
+                ratedAfterPassing + more.ratedAfterPassing);
     }
 }

@@ -1,10 +1,14 @@
 import { Formats } from './formats';
 import { LOCALES } from './language';
+import { plural } from './plural';
 import { Catalog } from './en';
 
 const formats = new Formats(LOCALES.de);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
+
+const vacancies = (count: number) =>
+  `${num(count)} ${plural('de', count, { one: 'Stelle', other: 'Stellen' })}`;
 
 const EVALUATE = 'Bewerten';
 const SKIPPED_VIEW = 'Von der eingebauten Bewertung übersprungen';
@@ -44,9 +48,10 @@ export const de: Catalog = {
     home: 'Jobs crawler, Startseite',
     pipeline: 'Pipeline',
     collectNow: 'Jetzt sammeln',
-    waitForAgent: (n) => `${num(n)} warten auf den Agenten`,
+    waitForAgent: (n) =>
+      `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf den Agenten`,
     agentIdle: 'Hier arbeitet der Agent, nichts wartet',
-    waitForYou: (n) => `${num(n)} warten auf Sie`,
+    waitForYou: (n) => `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf Sie`,
     waiting: (total, parts) =>
       `${num(total)} ${total === 1 ? 'wartet' : 'warten'} auf Sie: ${parts}`,
     places: (n) => `${num(n)} ${n === 1 ? 'Ort' : 'Orte'}`,
@@ -94,12 +99,12 @@ export const de: Catalog = {
       start: 'Jetzt mit Claude bewerten',
       noKey: 'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest, um hier zu bewerten',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
-      price: (model: string) =>
-        `Der Preis des manuell gewählten Modells ${model} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0`,
+      price: (model: string | null) =>
+        `Der Preis des manuell gewählten Modells${model ? ` ${model}` : ''} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0`,
       lastDone: (at: string, n: number, cost: string) =>
-        `eingebauter Lauf fertig ${at}: bewertet: ${num(n)} · ${cost}`,
+        `eingebauter Lauf fertig ${at}: ${vacancies(n)} bewertet · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
-        `eingebauter Lauf beendet ${at} (${end}): bewertet: ${num(n)} · ${cost}`,
+        `eingebauter Lauf beendet ${at} (${end}): ${vacancies(n)} bewertet · ${cost}`,
       progress: (n: number, cost: string, limit: string | null) =>
         `bewertet: ${num(n)} · ${cost}${limit ? ` von ${limit}` : ''}`,
       stopTip: (progress: string) => `Bewertung anhalten: ${progress}`,
@@ -2057,7 +2062,7 @@ export const de: Catalog = {
       builtIn: 'Eingebaut',
       builtInHint: 'Der Server hat das Modell mit Ihrem Schlüssel aufgerufen',
       builtInSummary: (n: number, cost: string, end: string) =>
-        `bewertet: ${num(n)} · ${cost} · ${end}`,
+        `${vacancies(n)} bewertet · ${cost} · ${end}`,
       running: 'läuft',
       stopping: 'wird angehalten…',
       statusStopping: 'Wird angehalten…',

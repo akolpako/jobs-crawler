@@ -104,10 +104,9 @@ interface UsageColumn {
         <ul class="refused">
           @for (item of builtIn().refused; track item.vacancyId + item.stage) {
             <li>
-              <a [routerLink]="['/vacancy', item.vacancyId]">{{ item.role ?? item.vacancyId }}</a>{{
-                item.company ? ', ' + item.company : ''
-              }}
-              · {{ stepName(item.stage) }}
+              <a class="link" [routerLink]="['/vacancy', item.vacancyId]">{{
+                item.role ?? item.vacancyId
+              }}</a>{{ item.company ? ', ' + item.company : '' }} · {{ stepName(item.stage) }}
               <span>{{ item.reason }}</span>
             </li>
           }

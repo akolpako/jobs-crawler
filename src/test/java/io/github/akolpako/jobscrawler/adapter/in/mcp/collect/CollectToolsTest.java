@@ -8,26 +8,24 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpSliceTest;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolCallAssert;
+import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.run.QueryRunsUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
-import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
-import io.github.akolpako.jobscrawler.domain.run.RunState;
-import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,27 +77,11 @@ class CollectToolsTest {
 
     @Test
     void runsLast_noLimit_returnsTenNewestRuns() {
-        Run running = Run.restore(new RunSnapshot(
-                "r1",
-                RunStage.COLLECT,
-                "jobsch",
-                false,
-                "launch-1",
-                RunTrigger.AGENT,
-                RunState.RUNNING,
-                new RunCounters(40, 12, 3, 9, 7, 25, 0, 0, 0),
-                Set.of(RunMark.LIMIT),
-                List.of(),
-                STARTED_AT,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                1L,
-                List.of()));
+        Run running = stored(RunFixture.collect()
+                .withTrigger(RunTrigger.AGENT)
+                .startedAt(STARTED_AT)
+                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 0, 0, 0))
+                .withMarks(RunMark.LIMIT));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(running), paging, 1));
 
@@ -113,63 +95,33 @@ class CollectToolsTest {
 
     @Test
     void runsLast_blockedRun_showsRefusal() {
-        Run blocked = Run.restore(new RunSnapshot(
-                "r2",
-                RunStage.COLLECT,
-                "linkedin",
-                false,
-                "launch-1",
-                RunTrigger.AGENT,
-                new RunState.Finished(RunStatus.OK, STARTED_AT.plusSeconds(30)),
-                RunCounters.ZERO,
-                Set.of(RunMark.BLOCKED),
-                List.of("LinkedIn search 'java' page 1: HTTP 429, blocked"),
-                STARTED_AT,
-                null,
-                null,
-                new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")),
-                null,
-                null,
-                null,
-                null,
-                3L,
-                List.of()));
+        Run blocked = stored(RunFixture.collect()
+                .withSource("linkedin")
+                .startedAt(STARTED_AT)
+                .withErrors("LinkedIn search 'java' page 1: HTTP 429, blocked")
+                .blockedBy(new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")))
+                .succeededAt(STARTED_AT.plusSeconds(30)));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(blocked), paging, 1));
 
         ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
-                [{"id": "r2", "marks": ["blocked"],
+                [{"id": "r1", "marks": ["blocked"],
                   "refusal": {"request": 2, "secondsFromStart": 14, "headers": ["Retry-After", "X-Li-Uuid"]}}]""");
     }
 
     @Test
     void runsLast_linkedInRun_showsItsJournal() {
-        Run linkedIn = Run.restore(new RunSnapshot(
-                "r4",
-                RunStage.COLLECT,
-                "linkedin",
-                false,
-                "launch-1",
-                RunTrigger.AGENT,
-                new RunState.Finished(RunStatus.OK, STARTED_AT.plusSeconds(30)),
-                RunCounters.ZERO,
-                Set.of(),
-                List.of(),
-                STARTED_AT,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                1L,
-                List.of(SourceRequestFixture.create().sentAt(STARTED_AT, 900).build())));
+        Run linkedIn = stored(RunFixture.collect()
+                .withSource("linkedin")
+                .startedAt(STARTED_AT)
+                .withJournal(
+                        SourceRequestFixture.create().sentAt(STARTED_AT, 900).build())
+                .succeededAt(STARTED_AT.plusSeconds(30)));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(linkedIn), paging, 1));
 
         ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
-                [{"id": "r4",
+                [{"id": "r1",
                   "requests": [{"n": 1, "endpoint": "search", "target": "start=0", "attempt": 1, "sentAt": "2026-11-15T08:00:00Z",
                               "ms": 900, "status": 429, "outcome": "throttled", "fabric": "prod-lor1",
                               "pop": "pop-ezh1", "setCookieNames": ["ccookie"]}]}]""");
@@ -177,32 +129,19 @@ class CollectToolsTest {
 
     @Test
     void runsLast_stepOfBuiltInRun_namesTheRun() {
-        Run step = Run.restore(new RunSnapshot(
-                "r6",
-                RunStage.RATING,
-                null,
-                false,
-                null,
-                null,
-                RunState.RUNNING,
-                RunCounters.evaluation(3, 0),
-                Set.of(),
-                List.of(),
-                STARTED_AT,
-                null,
-                null,
-                null,
-                null,
-                "r7",
-                null,
-                null,
-                1L,
-                List.of()));
+        Run step = stored(RunFixture.evaluation(RunStage.RATING)
+                .withBuiltInRunId("r7")
+                .startedAt(STARTED_AT)
+                .withCounters(RunCounters.evaluation(3, 0)));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(step), paging, 1));
 
         ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
-                [{"id": "r6", "stage": "rating", "builtInRunId": "r7"}]""");
+                [{"id": "r1", "stage": "rating", "builtInRunId": "r7"}]""");
+    }
+
+    private static Run stored(RunFixture run) {
+        return new FakeRunRepository().insert(run.build());
     }
 
     @Test

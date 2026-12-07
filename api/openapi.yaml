@@ -2911,6 +2911,9 @@ components:
           type:
           - number
           - "null"
+        evaluated:
+          type: integer
+          format: int32
         filtered:
           type: integer
           format: int32
@@ -2977,6 +2980,7 @@ components:
       - briefs
       - briefsSkipped
       - costUsd
+      - evaluated
       - filtered
       - large
       - largeFallback

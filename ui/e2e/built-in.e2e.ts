@@ -74,7 +74,7 @@ test.describe('Built-in evaluation', () => {
 
     await expect(tile(page).locator('.bdg.warn')).toHaveCount(0);
     await expect(tile(page).locator('.state')).toHaveText(
-      /^built-in run done \d{2}:\d{2}: \d+ evaluated · \$\d+\.\d{2}$/,
+      /^built-in run done \d{2}:\d{2}: \d+ vacanc(y|ies) evaluated · \$\d+\.\d{2}$/,
     );
     await page.goto('/evaluate?view=runs');
     await page.getByRole('button', { name: /^Built-in/ }).click();

@@ -166,7 +166,7 @@ function builtInState(
   }
 }
 
-/** "built-in run done 09:18: 17 evaluated · $0.38" for a run that ended today; nothing for an older one. */
+/** "built-in run done 09:18: 17 vacancies evaluated · $0.38" for a run that ended today; nothing for an older one. */
 function lastEnded(
   builtIn: BuiltIn,
   w: StageWords,
@@ -201,7 +201,7 @@ function builtInRun(builtIn: BuiltIn, w: StageWords): StageRun {
     case 'nothing_waits':
       return { act: 'off', tip: words.empty };
     case 'price_unknown':
-      return { act: 'off', tip: words.price(builtIn.unpricedModel ?? '—') };
+      return { act: 'off', tip: words.price(builtIn.unpricedModel) };
     case null:
       return { act: 'evaluate', tip: words.start };
   }

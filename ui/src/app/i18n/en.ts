@@ -1,5 +1,6 @@
 import { Formats } from './formats';
 import { LOCALES } from './language';
+import { plural } from './plural';
 import type { RunMark } from '../api/run';
 import type { VacancyStatus } from '../api/vacancy';
 import type { JournalVerdict } from '../api/duplicate';
@@ -8,6 +9,9 @@ import type { ApplicationStatus } from '../api/application';
 const formats = new Formats(LOCALES.en);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
+
+const vacancies = (count: number) =>
+  `${num(count)} ${plural('en', count, { one: 'vacancy', other: 'vacancies' })}`;
 
 const EVALUATE = 'Evaluate';
 const SKIPPED_VIEW = 'Skipped by the built-in run';
@@ -50,9 +54,11 @@ export const en = {
     home: 'Jobs crawler, home',
     pipeline: 'Pipeline',
     collectNow: 'Collect now',
-    waitForAgent: (n: number) => `${num(n)} wait for the agent`,
+    waitForAgent: (n: number) =>
+      `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for the agent`,
     agentIdle: 'The agent works here, nothing waits',
-    waitForYou: (n: number) => `${num(n)} wait for you`,
+    waitForYou: (n: number) =>
+      `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for you`,
     /** "6 wait for you: 4 places, 2 proposals". */
     waiting: (total: number, parts: string) =>
       `${num(total)} ${total === 1 ? 'waits' : 'wait'} for you: ${parts}`,
@@ -103,12 +109,12 @@ export const en = {
       start: 'Evaluate with Claude now',
       noKey: 'Set an API key in Settings → AI to evaluate here',
       empty: 'Nothing to evaluate: the queues are empty',
-      price: (model: string) =>
-        `The price of ${model}, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI`,
+      price: (model: string | null) =>
+        `The price of ${model ?? 'the model'}, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI`,
       lastDone: (at: string, n: number, cost: string) =>
-        `built-in run done ${at}: ${num(n)} evaluated · ${cost}`,
+        `built-in run done ${at}: ${vacancies(n)} evaluated · ${cost}`,
       lastEnded: (at: string, end: string, n: number, cost: string) =>
-        `built-in run ended ${at} (${end}): ${num(n)} evaluated · ${cost}`,
+        `built-in run ended ${at} (${end}): ${vacancies(n)} evaluated · ${cost}`,
       progress: (n: number, cost: string, limit: string | null) =>
         `evaluated ${num(n)} · ${cost}${limit ? ` of ${limit}` : ''}`,
       stopTip: (progress: string) => `Stop the evaluation: ${progress}`,
@@ -2082,7 +2088,7 @@ export const en = {
       builtIn: 'Built-in',
       builtInHint: 'The server called the model with your key',
       builtInSummary: (n: number, cost: string, end: string) =>
-        `${num(n)} evaluated · ${cost} · ${end}`,
+        `${vacancies(n)} evaluated · ${cost} · ${end}`,
       running: 'running',
       stopping: 'stopping…',
       statusStopping: 'Stopping…',

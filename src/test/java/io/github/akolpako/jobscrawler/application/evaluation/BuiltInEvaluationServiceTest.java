@@ -1,9 +1,11 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
@@ -13,6 +15,8 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -295,6 +299,41 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
 
             assertThat(ended).isZero();
             RunAssert.assertThat(runs.get(runId)).isGoing(false);
+        }
+    }
+
+    @Nested
+    class Evaluated {
+
+        @Test
+        void run_fourVacanciesThroughFilterAndRating_countsFour() {
+            store(vacancies, journeys.discovered(NOW).fetched());
+            store(vacancies, journeys.discovered(NOW).fetched());
+            store(vacancies, journeys.discovered(NOW).fetched());
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 4));
+            assertThat(run.builtIn())
+                    .get()
+                    .extracting(BuiltInEvaluation::counters)
+                    .extracting(BuiltInCounters::evaluated)
+                    .isEqualTo(4);
+            assertThat(service.status().lastEnded())
+                    .extracting(EndedBuiltInRun::evaluated)
+                    .isEqualTo(4);
+        }
+
+        @Test
+        void run_ratesVacancyPassedBefore_countsItOnce() {
+            store(vacancies, journeys.discovered(NOW).passed());
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(1, 0, 0, 2, 0, 0, 0, 2, 1));
+            assertThat(service.status().lastEnded())
+                    .extracting(EndedBuiltInRun::evaluated)
+                    .isEqualTo(2);
         }
     }
 }

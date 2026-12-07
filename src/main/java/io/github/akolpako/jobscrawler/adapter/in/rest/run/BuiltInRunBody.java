@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
  * @param briefs        briefs of companies this run wrote
  * @param briefsSkipped briefs a company needed and this run could not write, such as without a web search
  * @param translated    texts of vacancies this run translated, or found in the main language already
+ * @param evaluated     vacancies the filter or the rating of this run decided on, each counted once
  * @param refused       vacancies the run gave up on; the agent evaluates them
  * @param stopRequested the user asked the run to stop; it ends after the call in progress
  * @param stopReason    why the run ended; {@code null} while it goes
@@ -60,6 +61,7 @@ record BuiltInRunBody(
         int briefs,
         int briefsSkipped,
         int translated,
+        int evaluated,
         List<RunRefusedBody> refused,
         boolean stopRequested,
         @KeysOf(StopReason.class) @Nullable String stopReason) {
@@ -90,6 +92,7 @@ record BuiltInRunBody(
                 evaluation.counters().briefs(),
                 evaluation.counters().briefsSkipped(),
                 evaluation.counters().translated(),
+                evaluation.counters().evaluated(),
                 evaluation.refused().stream().map(RunRefusedBody::from).toList(),
                 evaluation.stopRequested(),
                 evaluation.progress() instanceof Progress.Ended ended ? ApiKeys.of(ended.reason()) : null);

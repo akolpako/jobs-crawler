@@ -266,9 +266,15 @@ export class EvaluationRunsView {
       : null;
   });
 
+  /** The first state seen is the one the list was read in; only a later change reads it again. */
   constructor() {
+    let seen: string | null = null;
     effect(() => {
-      if (this.builtInChange() === null) return;
+      const change = this.builtInChange();
+      if (change === null) return;
+      const first = seen === null;
+      seen = change;
+      if (first) return;
       untracked(() => {
         if (this.builtIns.hasValue()) this.builtIns.reload();
       });

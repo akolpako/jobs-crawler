@@ -192,12 +192,12 @@ describe('stageViews', () => {
       stageViews(withBuiltIn({ ...READY, lastEnded }), () => '', words, atToday)[1].state;
 
     it('says under the tile how the last run of today ended', () => {
-      expect(ended(DONE_TODAY)).toBe('built-in run done 09:18: 17 evaluated · $0.38');
+      expect(ended(DONE_TODAY)).toBe('built-in run done 09:18: 17 vacancies evaluated · $0.38');
     });
 
     it('names why a run of today ended when it did not empty the queues', () => {
       expect(ended({ ...DONE_TODAY, stopReason: 'limit_cost' })).toBe(
-        'built-in run ended 09:18 (Limit of money reached): 17 evaluated · $0.38',
+        'built-in run ended 09:18 (Limit of money reached): 17 vacancies evaluated · $0.38',
       );
     });
 
@@ -207,8 +207,18 @@ describe('stageViews', () => {
 
     it('says how the last run ended in every language', () => {
       expect([ended(DONE_TODAY, ru.pipeline), ended(DONE_TODAY, de.pipeline)]).toEqual([
-        'встроенный запуск закончен в 09:18: оценено 17 · $0.38',
-        'eingebauter Lauf fertig 09:18: bewertet: 17 · $0.38',
+        'встроенный запуск закончен в 09:18: оценено 17 вакансий · $0.38',
+        'eingebauter Lauf fertig 09:18: 17 Stellen bewertet · $0.38',
+      ]);
+    });
+
+    it('says one vacancy evaluated in the singular in every language', () => {
+      const one = { ...DONE_TODAY, evaluated: 1 };
+
+      expect([ended(one), ended(one, ru.pipeline), ended(one, de.pipeline)]).toEqual([
+        'built-in run done 09:18: 1 vacancy evaluated · $0.38',
+        'встроенный запуск закончен в 09:18: оценена 1 вакансия · $0.38',
+        'eingebauter Lauf fertig 09:18: 1 Stelle bewertet · $0.38',
       ]);
     });
 
@@ -222,6 +232,21 @@ describe('stageViews', () => {
 
       expect(tip(ru)).toContain('claude-sonnet-5-7');
       expect(tip(de)).toContain('claude-sonnet-5-7');
+    });
+
+    it('leaves out the name of a model without a price that the server did not give', () => {
+      const tip = (words: typeof ru) =>
+        stageViews(
+          withBuiltIn({ blockedBy: 'price_unknown', unpricedModel: null }),
+          () => '',
+          words.pipeline,
+        )[1].run?.tip;
+
+      expect([tip(en), tip(ru), tip(de)].map((text) => text?.split(':')[0])).toEqual([
+        'The price of the model, chosen under Manual, is unknown',
+        'Цена модели, выбранной вручную, неизвестна',
+        'Der Preis des manuell gewählten Modells ist unbekannt',
+      ]);
     });
 
     it('leads nowhere while nothing is skipped', () => {

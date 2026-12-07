@@ -9,11 +9,6 @@ import { PillTone } from '../shared/pill/pill';
 /** What only a run of the built-in evaluation carries. */
 export type BuiltInRun = NonNullable<Run['builtIn']>;
 
-/** The vacancies a run evaluated: taken by the filter and by the rating. */
-export function evaluatedCount(builtIn: BuiltInRun): number {
-  return builtIn.passed + builtIn.filtered + builtIn.rated + builtIn.ratingRejected;
-}
-
 /** Why the run ended in words; `running` or `stopping…` while it goes. */
 export function endWords(t: Catalog, run: Run, builtIn: BuiltInRun): string {
   if (run.status === 'running') {
@@ -36,10 +31,10 @@ export function builtInMarks(
     }));
 }
 
-/** The line under the title: "19 evaluated · $0.37 · Done: nothing left in the queues". */
+/** The line under the title: "19 vacancies evaluated · $0.37 · Done: nothing left in the queues". */
 export function builtInSummary(t: Catalog, run: Run, builtIn: BuiltInRun): string {
   return t.evaluate.runs.builtInSummary(
-    evaluatedCount(builtIn),
+    builtIn.evaluated,
     usd(builtIn.costUsd),
     endWords(t, run, builtIn),
   );

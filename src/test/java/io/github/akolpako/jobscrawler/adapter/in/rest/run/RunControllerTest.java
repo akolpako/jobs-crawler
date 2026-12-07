@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -321,6 +322,28 @@ class RunControllerTest {
                              "smallInsteadOf": null, "largeInsteadOf": "claude-sonnet-5-5",
                              "refused": [{"vacancyId": "vacancy-1", "stage": "filter", "criteriaVersion": 2,
                                           "reason": "no verdict", "role": "Java Engineer", "company": null}]}}""");
+    }
+
+    @Test
+    void get_builtInRunRatedWhatItPassed_countsEachVacancyOnce() {
+        Run run = RunFixture.builtIn()
+                .withStepCounters(new BuiltInCounters(4, 0, 0, 4, 0, 0, 0, 4, 4))
+                .build();
+        given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
+
+        assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"builtIn": {"passed": 4, "rated": 4, "evaluated": 4}}""");
+    }
+
+    @Test
+    void get_builtInRunStoredWithFallbackButNoInsteadOf_givesTheFallback() {
+        Run run = RunFixture.builtIn()
+                .withModelsChosen(new ChosenModels("claude-sonnet-5-5", "claude-opus-5-5", null, null, true, false))
+                .build();
+        given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
+
+        assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"builtIn": {"smallFallback": true, "largeFallback": false, "smallInsteadOf": null}}""");
     }
 
     @Test

@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelLimits;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -37,6 +38,7 @@ public final class RunFixture {
     private Instant startedAt = Instant.parse("2026-11-14T08:00:00Z");
     private List<RunMark> marks = List.of();
     private @Nullable RunCounters counters;
+    private BuiltInCounters stepCounters = BuiltInCounters.ZERO;
     private @Nullable Instant finishedAt;
     private boolean finishedAMinuteLater;
     private @Nullable String error;
@@ -232,6 +234,12 @@ public final class RunFixture {
         return this;
     }
 
+    /** A run of the built-in evaluation whose steps stored {@code counters}. */
+    public RunFixture withStepCounters(BuiltInCounters counters) {
+        this.stepCounters = counters;
+        return this;
+    }
+
     public RunFixture withCounters(RunCounters counters) {
         this.counters = counters;
         return this;
@@ -334,6 +342,7 @@ public final class RunFixture {
         if (models != null) {
             run.chooseModels(models);
         }
+        run.counted(stepCounters);
         usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
         if (stopRequested) {
             run.requestStop();

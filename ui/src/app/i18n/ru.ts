@@ -100,12 +100,12 @@ export const ru: Catalog = {
       start: 'Оценить моделью Claude сейчас',
       noKey: 'Задайте ключ в Настройках → ИИ, чтобы оценивать здесь',
       empty: 'Оценивать нечего: очереди пусты',
-      price: (model: string) =>
-        `Цена модели ${model}, выбранной вручную, неизвестна: выберите другую модель или уровень либо поставьте лимит по деньгам 0 в Настройках → ИИ`,
+      price: (model: string | null) =>
+        `Цена модели${model ? ` ${model}` : ''}, выбранной вручную, неизвестна: выберите другую модель или уровень либо поставьте лимит по деньгам 0 в Настройках → ИИ`,
       lastDone: (at: string, count: number, cost: string) =>
-        `встроенный запуск закончен в ${at}: оценено ${num(count)} · ${cost}`,
+        `встроенный запуск закончен в ${at}: ${word(count, 'оценена', 'оценено', 'оценено')} ${n(count, 'вакансия', 'вакансии', 'вакансий')} · ${cost}`,
       lastEnded: (at: string, end: string, count: number, cost: string) =>
-        `встроенный запуск закончен в ${at} (${end}): оценено ${num(count)} · ${cost}`,
+        `встроенный запуск закончен в ${at} (${end}): ${word(count, 'оценена', 'оценено', 'оценено')} ${n(count, 'вакансия', 'вакансии', 'вакансий')} · ${cost}`,
       progress: (count: number, cost: string, limit: string | null) =>
         `оценено ${num(count)} · ${cost}${limit ? ` из ${limit}` : ''}`,
       stopTip: (progress: string) => `Остановить оценку: ${progress}`,
@@ -2032,7 +2032,7 @@ export const ru: Catalog = {
       builtIn: 'Встроенный',
       builtInHint: 'Сервер вызывал модель с вашим ключом',
       builtInSummary: (count: number, cost: string, end: string) =>
-        `оценено: ${num(count)} · ${cost} · ${end}`,
+        `${word(count, 'оценена', 'оценено', 'оценено')} ${n(count, 'вакансия', 'вакансии', 'вакансий')} · ${cost} · ${end}`,
       running: 'идёт',
       stopping: 'останавливается…',
       statusStopping: 'Останавливается…',

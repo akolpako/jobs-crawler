@@ -143,7 +143,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isOk()
                     .hasStopReason(StopReason.DONE)
                     .hasCounters(RunCounters.evaluation(3, 3))
-                    .hasStepCounters(new BuiltInCounters(1, 1, 1, 1, 0, 0, 0, 1))
+                    .hasStepCounters(new BuiltInCounters(1, 1, 1, 1, 0, 0, 0, 1, 1))
                     .hasRefused();
             VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
             VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.FILTERED);
@@ -347,7 +347,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1))
+                    .hasStepCounters(new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 1))
                     .hasUsage(
                             new ModelUsage(
                                     ModelTableFixture.HAIKU, FOUR_CALLS, HAIKU_CALL.multiply(BigDecimal.valueOf(4))),

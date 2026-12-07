@@ -112,11 +112,12 @@ final class BuiltInRun implements Runnable {
         ModelTable table = models.tables().table(provider).orElse(null);
         RunMeter meter = new RunMeter(runId, journal, limits, table);
         CallCancel stop = meter::stopRequested;
+        PassedInRun passed = new PassedInRun();
         StopReason filtered = new BuiltInFilter(
-                        meter, steps, target(table, chosen.small(), stop), excluded(RunStage.FILTER))
+                        meter, steps, target(table, chosen.small(), stop), scope(RunStage.FILTER, passed))
                 .run()
                 .orElse(null);
-        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen, offeredModels, stop)), null);
+        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen, offeredModels, passed)), null);
     }
 
     /**
@@ -135,7 +136,8 @@ final class BuiltInRun implements Runnable {
             @Nullable ModelTable table,
             ChosenModels chosen,
             List<OfferedModel> offered,
-            CallCancel stop) {
+            PassedInRun passed) {
+        CallCancel stop = meter::stopRequested;
         String model = chosen.large();
         ModelTarget large = target(table, model, stop);
         boolean searches = steps.model().searchesWeb(provider)
@@ -146,16 +148,17 @@ final class BuiltInRun implements Runnable {
         RatingFollowUps followUps = new RatingFollowUps(
                 new BuiltInBriefs(meter, steps, searches ? large : null, wanted.briefs()),
                 new BuiltInTranslations(meter, steps, target(table, chosen.small(), stop), wanted.translate()));
-        return new BuiltInRating(meter, steps, large, excluded(RunStage.RATING), followUps).run();
+        return new BuiltInRating(meter, steps, large, scope(RunStage.RATING, passed), followUps).run();
     }
 
-    /** The vacancies runs of the stage gave up on lately with the active criteria, since the last reset. */
-    private Set<String> excluded(RunStage stage) {
-        return steps.criteria()
+    /** Leaves out the vacancies runs of the stage gave up on lately with the active criteria, since the last reset. */
+    private StepScope scope(RunStage stage, PassedInRun passed) {
+        Set<String> excluded = steps.criteria()
                 .findActive()
                 .map(active -> new HashSet<>(
                         journal.refusedLately(stage, active.version()).keySet()))
                 .orElseGet(HashSet::new);
+        return new StepScope(excluded, passed);
     }
 
     /**

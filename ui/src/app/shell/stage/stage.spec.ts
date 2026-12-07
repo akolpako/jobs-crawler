@@ -111,6 +111,13 @@ describe('Stage', () => {
       expect(element.querySelector('.cnt.you')?.getAttribute('title')).toBe('100 wait for you');
     });
 
+    it('says one vacancy waits in the singular', () => {
+      const { element } = render({ waitingForAgent: 1, waitingForUser: 1 });
+
+      expect(element.querySelector('.cnt.ai')?.getAttribute('title')).toBe('1 waits for the agent');
+      expect(element.querySelector('.cnt.you')?.getAttribute('title')).toBe('1 waits for you');
+    });
+
     it('keeps a count of 99 as it is', () => {
       const { element } = render({ waitingForAgent: 99 });
 

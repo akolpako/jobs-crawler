@@ -1201,6 +1201,8 @@ export interface components {
             readonly briefsSkipped: number;
             readonly costUsd: number | null;
             /** Format: int32 */
+            readonly evaluated: number;
+            /** Format: int32 */
             readonly filtered: number;
             readonly large: string | null;
             readonly largeFallback: boolean;

@@ -89,7 +89,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     }
 
     @Test
-    void findById_builtInStoredBeforeInsteadOfAndNames_readsNoFallbackAndNoNames() {
+    void findById_builtInStoredBeforeInsteadOfAndNames_readsStoredFallbackAndNoNames() {
         Run run = RunFixture.builtIn()
                 .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
                 .build();
@@ -105,8 +105,38 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
 
         assertThat(repository.findById(stored.id()))
                 .get(RunAssert.RUN)
-                .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, null))
+                .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, null, false, true))
                 .hasRefused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", null, null));
+    }
+
+    @Test
+    void findById_smallFallbackStoredWithoutInsteadOf_readsFallback() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .withModelsChosen(new ChosenModels(SONNET, OPUS, HAIKU, null))
+                .build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update().unset("builtIn.smallInsteadOf"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .hasModelsChosen(new ChosenModels(SONNET, OPUS, null, null, true, false));
+    }
+
+    @Test
+    void findById_builtInStoredWithoutFallbackFlags_derivesThemFromInsteadOf() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
+                .build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update().unset("builtIn.smallFallback").unset("builtIn.largeFallback"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET, false, true));
     }
 
     @Test

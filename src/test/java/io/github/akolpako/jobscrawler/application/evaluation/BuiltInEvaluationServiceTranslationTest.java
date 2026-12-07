@@ -36,8 +36,8 @@ import org.junit.jupiter.api.Test;
 
 class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
 
-    private static final BuiltInCounters ONE_RATED_UNTRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 0);
-    private static final BuiltInCounters ONE_RATED_TRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1);
+    private static final BuiltInCounters ONE_RATED_UNTRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 0, 1);
+    private static final BuiltInCounters ONE_RATED_TRANSLATED = new BuiltInCounters(1, 0, 0, 1, 0, 0, 0, 1, 1);
     private static final String TRANSLATED_ID = "vacancy-translated";
 
     private static RatingReply rejectingAll(RatingCall call) {
@@ -203,7 +203,7 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.translationCalls()).hasSize(2);
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2, 2));
             assertThat(List.of(vacancies.get(first), vacancies.get(second)))
                     .extracting(Vacancy::translation)
                     .doesNotContainNull();

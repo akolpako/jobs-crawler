@@ -123,7 +123,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .isOk()
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0, 2));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 1, 0, 2, 2));
         }
 
         @Test
@@ -333,7 +333,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.briefCalls()).isEmpty();
-            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 0, 2, 2));
         }
 
         @Test
@@ -343,7 +343,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             Run run = startedAndRun();
 
             assertThat(model.briefCalls()).isEmpty();
-            RunAssert.assertThat(run).isOk().hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2));
+            RunAssert.assertThat(run).isOk().hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2));
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
         }
 
@@ -355,7 +355,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
-                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2));
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2));
             assertThat(run.errors()).singleElement().asString().startsWith("No brief of " + COMPANY);
         }
 
@@ -375,7 +375,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .hasStatus(RunStatus.OK)
                     .hasStopReason(StopReason.DONE)
-                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2, 3));
+                    .hasStepCounters(new BuiltInCounters(3, 0, 0, 3, 0, 0, 2, 3, 3));
             assertThat(run.errors()).singleElement().asString().startsWith("Briefs are off for the rest of the run");
         }
     }

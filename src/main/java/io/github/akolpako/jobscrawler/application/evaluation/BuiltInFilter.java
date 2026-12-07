@@ -53,14 +53,15 @@ final class BuiltInFilter {
     private final BuiltInSteps steps;
     private final ModelTarget target;
     private final StageBatches batches;
+    private final PassedInRun passedInRun;
 
-    /** @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on */
-    BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, Set<String> excluded) {
+    BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, StepScope scope) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
-        this.batches =
-                new StageBatches(EvaluationStage.FILTER, meter, steps.waiting().evaluation(), target.model(), excluded);
+        this.passedInRun = scope.passed();
+        this.batches = new StageBatches(
+                EvaluationStage.FILTER, meter, steps.waiting().evaluation(), target.model(), scope.excluded());
     }
 
     /**
@@ -219,9 +220,11 @@ final class BuiltInFilter {
     }
 
     private void count(Submitted submitted) {
-        int passed = (int) submitted.accepted().stream()
+        List<Vacancy> passedNow = submitted.accepted().stream()
                 .filter(vacancy -> vacancy.status() == VacancyStatus.PASSED)
-                .count();
+                .toList();
+        passedInRun.add(passedNow);
+        int passed = passedNow.size();
         int filtered = (int) submitted.accepted().stream()
                 .filter(vacancy -> vacancy.status() == VacancyStatus.FILTERED)
                 .count();

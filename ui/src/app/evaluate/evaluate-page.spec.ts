@@ -53,7 +53,7 @@ describe('EvaluatePage', () => {
   let harness: RouterTestingHarness;
   let element: HTMLElement;
 
-  async function open(url: string): Promise<void> {
+  async function open(url: string, pipelineFirst = true): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClientTesting(),
@@ -70,7 +70,7 @@ describe('EvaluatePage', () => {
     harness = await RouterTestingHarness.create();
     void harness.navigateByUrl(url);
     await vi.waitFor(() => http.expectOne('/api/criteria').flush(CRITERIA));
-    http.expectOne('/api/pipeline').flush(PIPELINE);
+    if (pipelineFirst) http.expectOne('/api/pipeline').flush(PIPELINE);
     element = harness.routeNativeElement as HTMLElement;
   }
 
@@ -589,7 +589,7 @@ describe('EvaluatePage', () => {
       '09:12, Built-in Anthropic',
     );
     expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
-      '19 evaluated · $0.37 · Done: nothing left in the queues',
+      '12 vacancies evaluated · $0.37 · Done: nothing left in the queues',
     );
 
     await pickKind('Agent');
@@ -671,6 +671,26 @@ describe('EvaluatePage', () => {
     expect(pane).not.toContain('instead of');
   });
 
+  it('says one vacancy evaluated in the singular', async () => {
+    await openRuns([], [builtInRunOf({}, { evaluated: 1 })]);
+
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
+      '1 vacancy evaluated · $0.37 · Done: nothing left in the queues',
+    );
+  });
+
+  it('reads the built-in runs once when the pipeline arrives after them', async () => {
+    await open('/evaluate?view=runs', false);
+    await answer('/api/runs?stage=filter&page=0', page([]));
+    await answer('/api/runs?stage=rating&page=0', page([]));
+    await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
+    await answer('/api/model/choices', EXPECTED);
+    await answer('/api/pipeline', PIPELINE);
+    await render();
+
+    http.expectNone('/api/runs?stage=evaluate&page=0');
+  });
+
   it('reads the built-in runs again only when the pipeline shows a change of the built-in evaluation', async () => {
     await openRuns([], [builtInRunOf()]);
     const store = TestBed.inject(PipelineStore);
@@ -726,6 +746,7 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[pane] .refused a')?.getAttribute('href')).toBe(
       '/vacancy/vacancy-1',
     );
+    expect(element.querySelector('[pane] .refused a')?.classList).toContain('link');
     expect(
       [...element.querySelectorAll('[pane] .refused li')].map((li) =>
         li.firstChild?.parentElement?.textContent?.replace(/\s+/g, ' ').split(' · ')[0].trim(),

@@ -50,17 +50,17 @@ final class BuiltInRating {
     private final ModelTarget target;
     private final StageBatches batches;
     private final RatingFollowUps followUps;
+    private final PassedInRun passedInRun;
     private final List<Vacancy> accepted = new ArrayList<>();
 
-    /** @param excluded the vacancies runs gave up on with the active criteria; the step adds those it gives up on */
-    BuiltInRating(
-            RunMeter meter, BuiltInSteps steps, ModelTarget target, Set<String> excluded, RatingFollowUps followUps) {
+    BuiltInRating(RunMeter meter, BuiltInSteps steps, ModelTarget target, StepScope scope, RatingFollowUps followUps) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
         this.followUps = followUps;
-        this.batches =
-                new StageBatches(EvaluationStage.RATING, meter, steps.waiting().evaluation(), target.model(), excluded);
+        this.passedInRun = scope.passed();
+        this.batches = new StageBatches(
+                EvaluationStage.RATING, meter, steps.waiting().evaluation(), target.model(), scope.excluded());
     }
 
     /**
@@ -285,9 +285,10 @@ final class BuiltInRating {
         int rejected = (int) submitted.accepted().stream()
                 .filter(vacancy -> vacancy.status() == VacancyStatus.FILTERED)
                 .count();
+        int passedInThisRun = passedInRun.among(submitted.accepted());
         accepted.addAll(submitted.accepted());
         batches.submitted(submitted.accepted().size());
-        meter.change(run -> run.counted(BuiltInCounters.rating(rated, rejected)));
+        meter.change(run -> run.counted(BuiltInCounters.rating(rated, rejected, passedInThisRun)));
     }
 
     private static boolean complete(Batch batch, RatingReply reply) {

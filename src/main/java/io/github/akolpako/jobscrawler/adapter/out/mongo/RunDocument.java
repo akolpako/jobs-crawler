@@ -179,8 +179,8 @@ record RunDocument(
             @Nullable String largeModel,
             @Nullable String small,
             @Nullable String large,
-            boolean smallFallback,
-            boolean largeFallback,
+            @Nullable Boolean smallFallback,
+            @Nullable Boolean largeFallback,
             @Nullable String smallInsteadOf,
             @Nullable String largeInsteadOf,
             LimitsDocument limits,
@@ -194,6 +194,7 @@ record RunDocument(
             int briefs,
             int briefsSkipped,
             int translated,
+            int ratedAfterPassing,
             @Nullable List<RefusedDocument> refused,
             boolean stopRequested,
             @Nullable String stopReason) {
@@ -225,6 +226,7 @@ record RunDocument(
                     evaluation.counters().briefs(),
                     evaluation.counters().briefsSkipped(),
                     evaluation.counters().translated(),
+                    evaluation.counters().ratedAfterPassing(),
                     evaluation.refused().stream().map(RefusedDocument::from).toList(),
                     evaluation.stopRequested(),
                     evaluation.progress() instanceof Progress.Ended ended ? Keys.of(ended.reason()) : null);
@@ -244,7 +246,15 @@ record RunDocument(
                         chosen(runId),
                         usage.stream().map(UsageDocument::toDomain).toList(),
                         new BuiltInCounters(
-                                passed, filtered, places, rated, ratingRejected, briefs, briefsSkipped, translated),
+                                passed,
+                                filtered,
+                                places,
+                                rated,
+                                ratingRejected,
+                                briefs,
+                                briefsSkipped,
+                                translated,
+                                ratedAfterPassing),
                         refused == null
                                 ? List.of()
                                 : refused.stream()
@@ -264,7 +274,18 @@ record RunDocument(
             }
             return smallChosen == null || largeChosen == null
                     ? null
-                    : new ChosenModels(smallChosen, largeChosen, smallInsteadOf, largeInsteadOf);
+                    : new ChosenModels(
+                            smallChosen,
+                            largeChosen,
+                            smallInsteadOf,
+                            largeInsteadOf,
+                            fallback(smallFallback, smallInsteadOf),
+                            fallback(largeFallback, largeInsteadOf));
+        }
+
+        // A document written before the flags were kept has none; its replaced model says it then.
+        private static boolean fallback(@Nullable Boolean stored, @Nullable String insteadOf) {
+            return stored == null ? insteadOf != null : stored || insteadOf != null;
         }
 
         private Progress progress() {

@@ -13,15 +13,16 @@
                               7 no site, 8 no mode chosen, 9 "Без CV"; "Дальше" inactive with its reason where the page is required
                     warn      page 1 the database already has vacancies, 3 eight words, 4 a word in both lists,
                               5 all rules off, 7 no site enabled
-                    invalid   a check failed: 3 a word over 80 characters, 4 "*" inside a word, 5 "Роль" on without text,
-                              6 a salary point on without a sum, 8 a key not in the key format, 9 a file over 5 MB,
-                              10 the server refused the CV ("Выбрать другой файл")
-                    own       page 5 with a new own rule open and still empty: neither "Отсеять" nor "Пометить"
+                    invalid   a check failed: 3 a word over 80 characters, 4 "*" inside a word, 5 "Роль" on without text
+                              (its card open), 6 a salary point on without a sum, 8 a key not in the key format,
+                              9 a file over 5 MB, 10 the server refused the CV ("Выбрать другой файл")
+                    own       page 5 with a new own rule open, left and still without its "Отсеять, если…"
                     server    the server failed: 1 the archive could not be read, 7 GET /api/sources failed,
                               8 the provider refused the key, 10 POST /api/onboarding refused a part (link to its page)
                     conflict  10: 409 onboarding.already_configured (another tab saved first)
                     draft     the draft of localStorage: "Продолжаем с того места…" on any page; 9 "Выберите файл снова"
-                    reduced   prefers-reduced-motion as if the system asked for it (the real media query works too)
+                    reduced   prefers-reduced-motion as if the system asked for it (the real media query works too):
+                              the greeting of page 1 stands still, pages do not slide, the spider does not climb
   &mode=agent|builtin   the switch of page 8 (agent by default); pages 9 and 10 follow it
   &lang=en              page 1, page 4 and the frame in English (the language switch redraws them as well)
   &theme=dark|light     forces the theme; by default it follows the system
@@ -41,7 +42,7 @@
   .ob-bar li { height: 4px; border-radius: 2px; background: var(--line); }
   .ob-bar li.done { background: var(--accent-line); }
   .ob-bar li[aria-current] { background: var(--accent); }
-  [data-motion="on"] .ob-bar li[aria-current] { animation: ob-seg 0.4s var(--ease); transform-origin: left; }
+  [data-motion="on"] .ob-bar.moved li[aria-current] { animation: ob-seg 0.4s var(--ease); transform-origin: left; }
   @keyframes ob-seg { from { transform: scaleX(0); } }
   .ob-cap { margin-top: 8px; color: var(--muted); font-size: var(--t-meta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ob-draft { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; padding: 8px 12px; border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-meta); }
@@ -55,16 +56,14 @@
   .ob-ico { display: block; width: 48px; height: 48px; margin-bottom: 16px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .ob-ico .tone { fill: var(--accent-soft); }
   .ob-ico .dotf { fill: currentColor; stroke: none; }
-  [data-motion="on"] .ob-ico:hover, [data-motion="on"] .ob-page:focus-within .ob-ico { animation: ob-nod 0.6s var(--ease); }
-  [data-motion="on"] .ob-ico:hover .ln { stroke-dasharray: 1; animation: ob-draw 0.6s var(--ease); }
-  @keyframes ob-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-  @keyframes ob-nod { 40% { transform: rotate(4deg); } }
   .ob-page h1 { font-size: 28px; line-height: 1.2; font-weight: 500; outline: none; text-wrap: balance; }
   .ob-lead { margin-top: 10px; max-width: 62ch; color: var(--muted); font-size: var(--t-head); line-height: 1.5; text-wrap: pretty; }
   .ob-lead code, .ob-note code { font-family: var(--font-num); font-size: 0.875em; }
   .ob-body { margin-top: 28px; display: flex; flex-direction: column; gap: 16px; }
   .ob-note { color: var(--muted); font-size: var(--t-meta); }
   .ob-warn { padding: 10px 12px; border-radius: var(--r-m); background: var(--minus-soft); color: var(--minus); font-size: var(--t-body); }
+  /* A warning a choice may bring stands last on its page and keeps its place while there is nothing to say */
+  .ob-warn.quiet { visibility: hidden; }
   .ob-err { padding: 10px 12px; border-radius: var(--r-m); background: var(--red-soft); color: var(--red); font-size: var(--t-body); }
   .ob-err a, .ob-warn a { color: inherit; }
   .ob-label { font-size: var(--t-meta); font-weight: 500; color: var(--muted); margin-bottom: 8px; }
@@ -73,9 +72,9 @@
   /* Foot: Back left, Skip and Next right, on every width */
   .ob-foot { position: sticky; bottom: 0; z-index: 4; border-top: 1px solid var(--line); background: var(--panel); }
   .ob-foot-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 688px; margin: 0 auto; padding: 12px 24px; }
-  .ob-foot .ob-sp { flex: 1; }
   .ob-foot .btn { padding: 8px 16px; }
-  .ob-foot .ob-why { flex-basis: 100%; color: var(--muted); font-size: var(--t-meta); text-align: right; }
+  /* The reason "Дальше" is inactive has its place in the foot all the time, so the foot never changes its height */
+  .ob-foot .ob-why { flex: 1; min-width: 0; min-height: 16px; padding: 0 8px; color: var(--muted); font-size: var(--t-meta); line-height: 16px; text-align: right; text-wrap: balance; }
   .btn:disabled { opacity: 0.5; cursor: default; }
   .btn.primary:disabled:hover { background: var(--btn); }
   .ob-link { padding: 8px; border: 0; background: none; color: var(--muted); font-weight: 500; cursor: pointer; }
@@ -85,14 +84,12 @@
   .ob-hello { position: relative; display: flex; align-items: center; gap: 12px; height: 64px; }
   .ob-word { position: relative; display: block; height: 64px; min-width: 240px; overflow: hidden; }
   .ob-word span { position: absolute; left: 0; top: 0; font-size: 48px; line-height: 64px; font-weight: 500; white-space: nowrap; }
-  [data-motion="on"] .ob-word .in { animation: ob-up-in 0.5s var(--ease) both; }
-  [data-motion="on"] .ob-word .out { animation: ob-up-out 0.45s var(--ease) both; }
+  [data-motion="on"] .ob-word .in { animation: ob-up-in 0.4s var(--ease) both; }
+  [data-motion="on"] .ob-word .out { animation: ob-up-out 0.3s var(--ease) both; }
   .ob-word .out { opacity: 0; }
   @keyframes ob-up-in { from { opacity: 0; transform: translateY(60%); } }
   @keyframes ob-up-out { from { opacity: 1; } to { opacity: 0; transform: translateY(-60%); } }
-  .ob-choose { display: flex; align-items: center; gap: 10px; margin-top: 4px; min-height: 28px; }
-  .ob-stop { font-size: var(--t-meta); padding: 2px 10px; }
-  .ob-stop[hidden] { display: none; }
+  .ob-page h1 + .ob-sub { margin-top: 6px; }
   .ob-spider { position: absolute; top: 0; right: max(24px, calc(50% - 424px)); width: 64px; z-index: 2; }
   .ob-langs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .ob-lang { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-l); cursor: pointer; }
@@ -103,7 +100,7 @@
   .ob-lang:has(input:checked) b { color: var(--accent-strong); }
   .ob-lang:has(input:focus-visible), .ob-mode label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ob-card { margin-top: 8px; padding: 16px; border-radius: var(--r-l); background: var(--panel-2); }
-  .ob-card h3 { font-size: var(--t-body); font-weight: 500; }
+  .ob-card h2 { font-size: var(--t-body); font-weight: 500; }
   .ob-card p { color: var(--muted); font-size: var(--t-body); margin-top: 2px; }
   .ob-card .btn { margin-top: 12px; }
   .ob-prev { margin-top: 10px; border-top: 1px solid var(--line); }
@@ -119,34 +116,25 @@
   .ob-map .shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
   .ob-map .city { fill: var(--accent); }
   .ob-map text { fill: var(--muted); font: 400 11px var(--font-ui); }
-  [data-motion="on"] .ob-map .shape { stroke-dasharray: 1; animation: ob-draw 0.8s var(--ease) both, ob-fillin 0.8s 0.5s both; }
-  [data-motion="on"] .ob-map .town { animation: ob-light 0.3s both; }
-  @keyframes ob-fillin { from { fill-opacity: 0; } }
-  @keyframes ob-light { from { opacity: 0; transform: scale(0.4); } }
-  .ob-map .town { transform-box: fill-box; transform-origin: center; }
 
-  /* Chips: a chosen one differs by colour only, so its box never changes and its neighbours never move */
+  /* Chips: a chosen one differs by colour only and at once: its box never changes, nothing around it moves or fades */
   .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .ob-chip { padding: 7px 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--text); font-size: var(--t-body); font-weight: 400; line-height: 20px; cursor: pointer; }
   .ob-chip:hover { border-color: var(--accent-line); }
   .ob-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-strong); }
-  [data-motion="on"] .ob-chip { transition: background 0.15s, border-color 0.15s, color 0.15s; }
   .ob-chip.both { border-color: var(--minus); box-shadow: 0 0 0 2px var(--minus-soft); }
-  .ob-mine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 30px; }
+  .ob-mine { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
   .ob-mine .ob-label { margin: 0 4px 0 0; }
-  .ob-total { margin-left: auto; color: var(--muted); font-size: var(--t-meta); }
-  .ob-total b { font-family: var(--font-num); font-weight: 500; color: var(--text); }
+  /* The count of page 3: every number in a box of its own width, so a pick changes digits and nothing else */
+  .ob-count { display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--muted); font-size: var(--t-meta); }
+  .ob-count b { display: inline-block; min-width: 2ch; font-family: var(--font-num); font-weight: 500; color: var(--text); }
+  .ob-count .ob-much { visibility: hidden; color: var(--minus); }
+  .ob-count.much b, .ob-count.much .ob-much { visibility: visible; color: var(--minus); }
   .ob-tag { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px 2px 12px; border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-strong); font-size: var(--t-body); }
-  .ob-tag button { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  .ob-tag button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
   .ob-tag button:hover { background: var(--panel); }
   .ob-tag.both { border-color: var(--minus); color: var(--minus); background: var(--minus-soft); }
-  [data-motion="on"] .ob-tag.fresh { animation: ob-pop 0.2s var(--ease); }
-  [data-motion="on"] .ob-tag.gone { animation: ob-gone 0.15s ease-in forwards; }
   .flash { outline: 2px solid var(--accent); outline-offset: 1px; }
-  [data-motion="on"] .flash { animation: ob-flash 0.6s ease-in-out 2; }
-  @keyframes ob-pop { from { opacity: 0; transform: scale(0.92); } }
-  @keyframes ob-gone { to { opacity: 0; transform: scale(0.7); } }
-  @keyframes ob-flash { 50% { outline-color: transparent; } }
   .ob-add { display: flex; gap: 8px; }
   .ob-add .field { flex: 1; min-width: 0; padding: 8px 12px; }
   .ob-add .btn { padding: 8px 14px; }
@@ -163,64 +151,65 @@
   .ob-list.stop h2 { color: var(--red); }
   .ob-try { border-radius: var(--r-l); background: var(--panel-2); padding: 14px 18px; }
   .ob-try h2 { font-size: var(--t-meta); font-weight: 500; color: var(--muted); }
-  .ob-try li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ob-try li { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; gap: 2px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ob-try .why { text-align: right; }
   .ob-try li:first-child { border-top: 0; }
   .ob-try .ttl { font-weight: 500; }
   .ob-try .cut .ttl { color: var(--muted); }
-  .ob-try mark { padding: 1px 4px; border: 0; border-radius: var(--r-s); box-shadow: none; color: inherit; font-weight: 500; }
-  .ob-try mark.yes { background: var(--plus-soft); color: var(--plus); }
-  .ob-try mark.no { background: var(--red-soft); color: var(--red); }
+  /* A marked word takes no room of its own (the tint is painted around it), so marking a word moves no letter */
+  .ob-try mark { --tint: transparent; padding: 1px 0; border: 0; border-radius: 1px; background: var(--tint); box-shadow: -3px 0 0 var(--tint), 3px 0 0 var(--tint); color: inherit; font-weight: 500; }
+  .ob-try mark.yes { --tint: var(--plus-soft); color: var(--plus); }
+  .ob-try mark.no { --tint: var(--red-soft); color: var(--red); }
   .ob-try .why { font-size: var(--t-meta); }
+  .ob-try .ob-clash { margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-meta); }
+  .ob-try .ob-clash.on { color: var(--minus); }
   .ob-try .kept .why { color: var(--plus); }
   .ob-try .cut .why { color: var(--red); }
-  [data-motion="on"] .ob-try li.turn .why { animation: ob-roll 0.3s var(--ease); }
-  .ob-ico .grain { opacity: 0; }
-  [data-motion="on"] .ob-ico.drop-fail .grain { animation: ob-grain-stop 0.7s ease-in; }
-  [data-motion="on"] .ob-ico.drop-pass .grain { animation: ob-grain-pass 0.9s ease-in; }
-  @keyframes ob-grain-stop { 0% { opacity: 1; transform: translateY(-10px); } 70% { opacity: 1; transform: translateY(6px); } 100% { opacity: 0; transform: translateY(6px); } }
-  @keyframes ob-grain-pass { 0% { opacity: 1; transform: translateY(-10px); } 90% { opacity: 1; } 100% { opacity: 0; transform: translateY(26px); } }
 
   /* Rules (page 5) */
   .ob-rules { display: flex; flex-direction: column; gap: 10px; }
-  .ob-rule { border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px 16px; transition: opacity 0.15s; }
+  /* A rule at rest is its name, its switch and one line: what it rejects. The line is the button that opens the rule. */
+  .ob-rule { border: 1px solid var(--line); border-radius: var(--r-l); padding: 12px 16px; }
   .ob-rule.off { opacity: 0.55; }
   .ob-rule.bad { border-color: var(--red-line); }
-  .ob-rule-h { display: flex; align-items: center; gap: 10px; }
-  .ob-rule-h b { flex: 1; font-size: var(--t-head); font-weight: 500; }
-  .ob-rule dl, .ob-lines { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin-top: 10px; font-size: var(--t-body); }
-  .ob-rule dt, .ob-lines label { color: var(--muted); }
-  .ob-rule dd.fail { color: var(--red); }
-  .ob-rule dd.pass { color: var(--plus); }
-  .ob-rule .ed { border-radius: var(--r-s); cursor: text; }
-  .ob-rule .ed:hover { background: var(--panel-2); }
-  .ob-rule .ed:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .ob-opts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+  .ob-rule-h { display: flex; align-items: center; gap: 10px; min-height: 24px; }
+  .ob-rule-h b { flex: 1; min-width: 0; font-size: var(--t-head); font-weight: 500; overflow-wrap: anywhere; }
+  .ob-rule-h .field { flex: 1; min-width: 0; font-weight: 500; }
+  .ob-line { display: flex; align-items: flex-start; gap: 8px; width: calc(100% + 16px); margin: 4px -8px -4px; padding: 4px 8px; border: 0; border-radius: var(--r-m); background: none; color: var(--red); font-size: var(--t-body); text-align: left; cursor: pointer; }
+  .ob-line:hover { background: var(--panel-2); }
+  .ob-line > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ob-line .i { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--muted); }
+  .ob-line.flag { color: var(--muted); }
+  .ob-line .todo { color: var(--faint); }
+  .ob-k { font-weight: 500; }
+  .ob-edit { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .ob-edit .field { width: 100%; padding: 8px 12px; }
+  .ob-edit label.ob-k { color: var(--muted); }
+  .ob-edit label.ob-k.fail, .ob-derived { color: var(--red); }
+  .ob-derived { min-height: 1lh; }
+  .ob-opts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ob-opts .ob-label { margin: 0 4px 0 0; }
   .ob-opts .ob-chip { padding: 3px 12px; font-size: var(--t-meta); }
-  .ob-rule > .field { width: 100%; margin-top: 10px; }
-  .ob-rule-h .field { flex: 1; min-width: 0; font-weight: 500; }
-  .ob-lines { align-items: center; gap: 8px 12px; margin-top: 12px; }
-  .ob-lines .field { width: 100%; min-width: 0; }
-  .ob-lines label.fail { color: var(--red); }
-  .ob-lines label.pass { color: var(--plus); }
-  .ob-rmsg { margin-top: 10px; color: var(--muted); font-size: var(--t-meta); }
+  .ob-rmsg { min-height: 1lh; margin-top: -2px; color: var(--muted); font-size: var(--t-meta); }
   .ob-rule.bad .ob-rmsg { color: var(--red); }
-  .ob-x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); cursor: pointer; }
-  .ob-x:hover { background: var(--panel-2); color: var(--text); }
-  [data-motion="on"] .ob-rule.fresh { animation: ob-pop 0.2s var(--ease); }
-  .ob-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: var(--t-body); }
-  .ob-switch input { appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: var(--r-l); background: var(--line-strong); cursor: pointer; transition: background 0.15s; }
-  .ob-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: left 0.15s; }
+  .ob-markrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+  .ob-more { padding: 2px 0; border: 0; background: none; color: var(--text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; cursor: pointer; }
+  .ob-more:hover { text-decoration-color: currentColor; }
+  .ob-acts { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .ob-acts .btn { padding: 6px 14px; }
+  /* Switches flip at once: no slide of the knob, no fade of the track */
+  .ob-switch { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; font-size: var(--t-body); }
+  .ob-switch input { appearance: none; position: relative; flex: none; width: 34px; height: 20px; margin: 0; border-radius: var(--r-l); background: var(--line-strong); cursor: pointer; }
+  .ob-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); }
   .ob-switch input:checked { background: var(--btn); }
   .ob-switch input:checked::after { left: 16px; }
-  [data-motion="off"] .ob-switch input, [data-motion="off"] .ob-switch input::after, [data-motion="off"] .ob-rule { transition: none; }
   .ob-plus { align-self: flex-start; padding: 8px 14px; }
 
   /* Pluses and minuses (page 6) */
   .ob-pm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
-  .ob-pm h3 { font-size: var(--t-head); font-weight: 500; margin-bottom: 8px; }
-  .ob-pm h3.p { color: var(--plus); } .ob-pm h3.m { color: var(--minus); }
-  .ob-item { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-l); margin-bottom: 8px; transition: opacity 0.15s; }
+  .ob-pm h2 { font-size: var(--t-head); font-weight: 500; margin-bottom: 8px; }
+  .ob-pm h2.p { color: var(--plus); } .ob-pm h2.m { color: var(--minus); }
+  .ob-item { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-l); margin-bottom: 8px; }
   .ob-item.off { opacity: 0.55; }
   .ob-item.bad { border-color: var(--red-line); }
   .ob-item .txt { font-size: var(--t-body); }
@@ -234,44 +223,36 @@
   .ob-w button:hover { color: var(--text); }
   .ob-w output { min-width: 28px; text-align: center; font-family: var(--font-num); font-size: var(--t-meta); }
   .ob-item .field { width: 150px; padding: 2px 8px; font-size: var(--t-meta); }
-  .ob-live { padding: 12px 16px; border-radius: var(--r-l); background: var(--panel-2); font-size: var(--t-body); }
-  .ob-live .num { display: inline-block; font-family: var(--font-num); font-weight: 500; }
-  [data-motion="on"] .ob-live .num.roll { animation: ob-roll 0.3s var(--ease); }
-  @keyframes ob-roll { from { opacity: 0; transform: translateY(40%); } }
-  .ob-ico .beam { transform-origin: 24px 14px; transition: transform 0.3s var(--ease); }
-  .ob-ico[data-tilt="p"] .beam { transform: rotate(-8deg); }
-  .ob-ico[data-tilt="m"] .beam { transform: rotate(8deg); }
-  [data-motion="off"] .ob-ico .beam { transition: none; }
+  /* The live score: two rows of one line each whatever is switched, so the block keeps its height */
+  .ob-live { display: flex; flex-direction: column; gap: 4px; min-height: calc(2lh + 28px); padding: 12px 16px; border-radius: var(--r-l); background: var(--panel-2); font-size: var(--t-body); }
+  .ob-live p { display: flex; justify-content: space-between; gap: 16px; }
+  .ob-live p span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ob-live p b { flex: none; min-width: 3ch; font-family: var(--font-num); font-weight: 500; text-align: right; }
+  .ob-live p.none { display: block; color: var(--red); }
   details.ob-notes summary { cursor: pointer; font-weight: 500; }
   details.ob-notes textarea { width: 100%; margin-top: 8px; min-height: 72px; resize: vertical; }
 
   /* Sites (page 7) */
   .ob-src { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-l); }
-  .ob-src .ob-letter { position: relative; grid-row: span 3; align-self: start; }
+  .ob-src .ob-letter { grid-row: span 3; align-self: start; }
   .ob-src .site { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-m); background: var(--site); color: #fff; font-weight: 600; font-size: var(--t-body); }
   .ob-src > b { font-size: var(--t-head); font-weight: 500; }
   .ob-src .scope { color: var(--muted); font-size: var(--t-body); }
   .ob-src .lim { grid-column: 2 / 4; color: var(--faint); font-size: var(--t-meta); }
-  .ob-src .mini { position: absolute; left: 6px; top: -30px; width: 16px; height: 30px; opacity: 0; }
-  [data-motion="on"] .ob-src.drop .mini { animation: ob-descend 1.1s var(--ease); }
-  @keyframes ob-descend { 0% { opacity: 1; transform: translateY(-14px); } 60% { opacity: 1; transform: translateY(6px); } 100% { opacity: 0; transform: translateY(6px); } }
+  .ob-src:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
+  .ob-src:has(input:checked) > b { color: var(--accent-strong); }
   .ob-sched { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 14px 16px; border-radius: var(--r-l); background: var(--panel-2); }
   .ob-sched span.zone { color: var(--faint); font-size: var(--t-meta); }
   .xload { padding: 28px 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; }
+  .xload h2 { font-size: var(--t-head); font-weight: 500; }
   .xload p { margin: 4px auto 12px; color: var(--muted); }
 
   /* Evaluation (page 8): the switch of two modes, then the example of the chosen one, then its settings */
-  .ob-mode { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel-2); }
-  .ob-mode label { position: relative; z-index: 1; padding: 10px 12px; border-radius: var(--r-m); color: var(--muted); font-size: var(--t-head); font-weight: 500; text-align: center; white-space: nowrap; cursor: pointer; }
+  .ob-mode { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel-2); }
+  .ob-mode label { padding: 10px 12px; border-radius: var(--r-m); color: var(--muted); font-size: var(--t-head); font-weight: 500; text-align: center; white-space: nowrap; cursor: pointer; }
   .ob-mode label:hover { color: var(--text); }
-  .ob-mode label:has(input:checked) { color: var(--accent-strong); }
-  .ob-thumb { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: var(--r-m); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); opacity: 0; }
-  .ob-mode[data-mode="agent"] .ob-thumb { opacity: 1; }
-  .ob-mode[data-mode="builtin"] .ob-thumb { opacity: 1; transform: translateX(100%); }
-  [data-motion="on"] .ob-thumb { transition: transform 0.24s var(--ease), opacity 0.15s; }
+  .ob-mode label:has(input:checked) { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--accent-strong); }
   .ob-modebody { display: flex; flex-direction: column; gap: 24px; }
-  [data-motion="on"] .ob-modebody.swap { animation: ob-swap 0.24s var(--ease); }
-  @keyframes ob-swap { from { opacity: 0; transform: translateY(8px); } }
   .ob-what { color: var(--text); font-size: var(--t-head); text-wrap: pretty; }
   .ob-part { display: flex; flex-direction: column; gap: 10px; }
   .ob-part > h2 { font-size: var(--t-meta); font-weight: 500; color: var(--muted); }
@@ -279,9 +260,6 @@
   .ob-con p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ob-con .tool { color: oklch(78% 0.1 288); }
   .ob-con .fin { color: oklch(80% 0.15 150); }
-  [data-motion="on"] .ob-con p.typing { width: 0; animation: ob-type 0.5s steps(28) forwards; }
-  [data-motion="on"] .ob-con p.wait { visibility: hidden; }
-  @keyframes ob-type { to { width: 100%; } }
   .ob-mcp pre { margin: 0; padding: 12px 14px; border-radius: var(--r-l); background: var(--panel-2); font: 400 var(--t-meta)/1.5 var(--font-num); overflow-x: auto; }
   .ob-mcp .btn { align-self: flex-start; }
 
@@ -295,17 +273,7 @@
   .ob-stages b { font-weight: 500; }
   .ob-stages .cap { display: block; color: var(--muted); font-size: var(--t-body); }
   .ob-stages .tile.lit { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-  [data-motion="on"] .ob-stages .tile { transition: box-shadow 0.25s, border-color 0.25s; }
-  .ob-stages .run.press { transform: scale(0.85); }
-  [data-motion="on"] .ob-stages .run { transition: transform 0.12s; }
   .ob-stages .cntr { position: absolute; top: -9px; right: -9px; border-color: var(--panel); }
-  .ob-stages .cntr[hidden] { display: none; }
-  .ob-stages .tile.falling .fall { animation: fall 1.2s ease-in infinite; }
-  .ob-stages .tile.falling .fall:nth-of-type(2) { animation-delay: 0.4s; }
-  .ob-stages .tile.falling .fall:nth-of-type(3) { animation-delay: 0.8s; }
-  [data-motion="off"] .ob-stages .tile.falling .fall { animation: none; }
-  [data-motion="on"] .ob-five .tile { animation: ob-lit 0.6s both; }
-  @keyframes ob-lit { 0% { border-color: var(--line-strong); color: var(--faint); } 50% { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); } }
   .ob-key { display: flex; flex-direction: column; gap: 8px; }
   .ob-tiers { border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
   .ob-tiers label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 14px; border-top: 1px solid var(--line); cursor: pointer; font-size: var(--t-body); }
@@ -325,13 +293,8 @@
   .ob-radio span { color: var(--muted); font-size: var(--t-body); }
   .ob-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 24px 20px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; color: var(--muted); }
   .ob-drop.has { border-style: solid; color: var(--text); }
-  .ob-ico .scan { opacity: 0; }
-  [data-motion="on"] .ob-ico.scanning .scan { animation: ob-scan 1.4s ease-in-out; }
-  [data-motion="on"] .ob-ico.scanning .rowl { animation: ob-rows 1.4s ease-in both; }
-  [data-motion="on"] .ob-ico.scanning .rowl:nth-of-type(2) { animation-delay: 0.25s; }
-  [data-motion="on"] .ob-ico.scanning .rowl:nth-of-type(3) { animation-delay: 0.5s; }
-  @keyframes ob-scan { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(30px); } }
-  @keyframes ob-rows { 0% { opacity: 0; } 40% { opacity: 0; } 100% { opacity: 1; } }
+  .ob-cvmore { display: flex; flex-direction: column; gap: 10px; }
+  .ob-cvmore:empty { display: none; }
 
   /* How it works (page 10) */
   .ob-sum { border-top: 1px solid var(--line); }
@@ -361,9 +324,15 @@
     .ob-word { min-width: 0; flex: 1; }
     .ob-word span { font-size: 40px; }
     .ob-list { padding: 14px; }
-    .ob-lines { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-    .ob-lines .field { margin-bottom: 6px; }
-    .ob-try li { flex-direction: column; }
+    .ob-try li { grid-template-columns: minmax(0, 1fr); }
+    .ob-try .why { min-height: 2lh; text-align: left; }
+    .ob-try .ob-clash { min-height: calc(2lh + 10px); }
+    .ob-derived { min-height: 2lh; }
+    .ob-foot-in { justify-content: flex-end; }
+    .ob-foot [data-back] { margin-right: auto; }
+    .ob-foot .ob-why { order: 3; flex: none; width: 100%; min-height: 16px; padding: 0; }
+    .ob-foot .ob-why:empty { display: none; }
+    .ob-foot.checks .ob-why:empty { display: block; }
   }
 </style>
 </head>
@@ -402,6 +371,7 @@
     keywords: STATE === 'empty' && step === 3 ? [] : STATE === 'warn' && step === 3
       ? ['developer', 'software engineer', 'backend', 'java', 'kotlin', 'spring boot', 'Entwickler', 'Softwareentwickler'] : ['developer', 'java', 'spring boot'],
     pass: STATE === 'empty' && step === 4 ? [] : ['developer', 'java', 'spring boot'],
+    own: { keywords: [], pass: [], fail: STATE === 'warn' && step === 4 ? ['developer'] : [] },
     fail: STATE === 'warn' && step === 4 ? ['junior', 'praktik*', 'developer'] : ['junior', 'praktik*'],
     rules: null, plus: null, minus: null,
     sources: { jobsch: false, swissdevjobs: false, linkedin: false },
@@ -421,7 +391,7 @@
       step: (n, of, name) => `Шаг ${n} из ${of} · ${name}`, live: (n, of, name) => `Шаг ${n} из ${of}: ${name}`,
       imp: 'Импортировать конфигурацию', back: 'Назад', skip: 'Пропустить', next: 'Дальше', open: 'Открыть приложение', saving: 'Сохраняю…',
       draft: 'Продолжаем с того места, где вы остановились', restart: 'Начать заново', progress: 'Шаги',
-      welcome: 'Добро пожаловать в jobs-crawler', choose: 'Выберите язык', stop: 'Остановить',
+      welcome: 'Добро пожаловать в jobs-crawler', choose: 'Выберите язык',
       p1: 'На этом языке будут интерфейс, сообщения сервера, переводы вакансий и тексты оценки. Поменять можно в любой момент в Настройках → Язык.',
       langs: [['en', 'English', 'английский'], ['de', 'Deutsch', 'немецкий'], ['ru', 'Русский', 'русский']],
       has: 'Уже есть конфигурация?', hasP: 'Архив выгрузки из другой установки (Настройки → Экспорт / импорт). Импорт заменяет настройки, источники и критерии.', file: 'Выбрать файл (.zip)',
@@ -430,7 +400,7 @@
       step: (n, of, name) => `Step ${n} of ${of} · ${name}`, live: (n, of, name) => `Step ${n} of ${of}: ${name}`,
       imp: 'Import a configuration', back: 'Back', skip: 'Skip', next: 'Next', open: 'Open the app', saving: 'Saving…',
       draft: 'Picking up where you left off', restart: 'Start over', progress: 'Steps',
-      welcome: 'Welcome to jobs-crawler', choose: 'Choose your language', stop: 'Stop',
+      welcome: 'Welcome to jobs-crawler', choose: 'Choose your language',
       p1: 'The interface, the server\'s messages, translations of vacancies and the texts of the evaluation will be in this language. Change it any time in Settings → Language.',
       langs: [['en', 'English', 'English'], ['de', 'Deutsch', 'German'], ['ru', 'Русский', 'Russian']],
       has: 'Already have a configuration?', hasP: 'An export from another installation (Settings → Export / import). Import replaces the settings, sources and criteria.', file: 'Choose a file (.zip)',
@@ -440,37 +410,36 @@
   const REQUIRED = { 1: true, 2: true, 3: true, 4: true, 5: false, 6: false, 7: false, 8: true, 9: false, 10: true };
   const en = () => d.lang === 'en';
 
-  // ---------- Pictures of the pages: one line each, redrawn on hover (pathLength 1 lets one dash cover any path) ----------
-  const L = 'class="ln" pathLength="1"';
+  // ---------- Pictures of the pages: one line each, still ----------
+  const L = 'class="ln"';
   const ICONS = {
     1: `<circle ${L} cx="24" cy="24" r="17"/><path ${L} d="M7 24 H41 M24 7 C16 14 16 34 24 41 M24 7 C32 14 32 34 24 41 M10 15 H38 M10 33 H38"/>`,
     2: `<path ${L} d="M12 42 V6"/><path class="tone ln" pathLength="1" d="M12 8 H38 L33 16 L38 24 H12"/><path ${L} d="M25 11 V21 M20 16 H30"/>`,
     3: `<circle ${L} cx="20" cy="20" r="12"/><path ${L} d="M29 29 L41 41"/><path ${L} d="M14 20 A6 6 0 0 1 20 14"/>`,
-    4: `<path class="tone ln" pathLength="1" d="M6 14 H42 L34 30 H14 Z"/><path ${L} d="M12 20 H36 M15 25 H33 M20 30 L22 38 M28 30 L26 38"/><circle class="dotf grain" cx="24" cy="12" r="2"/>`,
+    4: `<path class="tone ln" pathLength="1" d="M6 14 H42 L34 30 H14 Z"/><path ${L} d="M12 20 H36 M15 25 H33 M20 30 L22 38 M28 30 L26 38"/>`,
     5: `<path class="tone ln" pathLength="1" d="M24 5 L40 11 V23 C40 33 33 40 24 43 C15 40 8 33 8 23 V11 Z"/><path ${L} d="M17 24 L22 29 L31 19"/>`,
-    6: `<path ${L} d="M24 6 V40 M16 42 H32"/><g class="beam"><path ${L} d="M8 14 H40"/><path ${L} d="M8 14 L3 26 H13 Z M40 14 L35 26 H45 Z"/><path ${L} d="M6 21 H10 M8 19 V23 M38 21 H42"/></g>`,
+    6: `<path ${L} d="M24 6 V40 M16 42 H32"/><path ${L} d="M8 14 H40"/><path ${L} d="M8 14 L3 26 H13 Z M40 14 L35 26 H45 Z"/><path ${L} d="M6 21 H10 M8 19 V23 M38 21 H42"/>`,
     7: `<path ${L} d="M16 6 V15 M32 6 V15"/><path class="tone ln" pathLength="1" d="M10 15 H38 V22 C38 30 32 34 24 34 C16 34 10 30 10 22 Z"/><path ${L} d="M24 34 V43"/>`,
     8: `<rect class="tone ln" pathLength="1" x="10" y="12" width="28" height="22" rx="5"/><path ${L} d="M24 12 V6 M20 6 H28"/><circle class="dotf" cx="19" cy="22" r="2"/><circle class="dotf" cx="29" cy="22" r="2"/><path ${L} d="M16 40 L20 37 L16 34 M23 41 H31"/>`,
-    9: `<path class="tone ln" pathLength="1" d="M11 5 H28 L37 14 V43 H11 Z"/><path ${L} d="M28 5 V14 H37"/><circle ${L} cx="19" cy="15" r="3"/><path class="ln rowl" pathLength="1" d="M16 24 H32"/><path class="ln rowl" pathLength="1" d="M16 30 H30"/><path class="ln rowl" pathLength="1" d="M16 36 H25"/><path class="scan" d="M9 10 H39" stroke-width="2"/>`,
+    9: `<path class="tone ln" pathLength="1" d="M11 5 H28 L37 14 V43 H11 Z"/><path ${L} d="M28 5 V14 H37"/><circle ${L} cx="19" cy="15" r="3"/><path ${L} d="M16 24 H32 M16 30 H30 M16 36 H25"/>`,
     10: `<path ${L} d="M12 43 V6"/><path class="tone ln" pathLength="1" d="M12 7 H38 V25 H12"/><path ${L} d="M12 13 H38 M12 19 H38 M18.5 7 V25 M25 7 V25 M31.5 7 V25"/>`,
   };
   const icon = (n, extra = '') => `<svg class="ob-ico ${extra}" viewBox="0 0 48 48" aria-hidden="true" data-ico="${n}">${ICONS[n]}</svg>`;
   ICONS[3] = `<rect class="tone ln" pathLength="1" x="4" y="8" width="28" height="13" rx="6.5"/><rect ${L} x="16" y="27" width="28" height="13" rx="6.5"/><path ${L} d="M11 14.5 H25 M23 33.5 H37"/>`;
 
-  // ---------- Chips: the suggestions are buttons; a word of the user's own is a tag with a cross ----------
+  // ---------- Chips: what the page offers is a button; "Свои слова" holds only what was typed into the field of this list ----------
   // The helper texts follow the language only on page 4, the one page with them that the mockup shows in English.
   const U = {
-    ru: { ph: 'Добавить своё…', aria: 'Добавить своё слово', btn: 'Добавить', own: 'Свои слова', none: 'пока нет', total: 'Выбрано', del: 'Убрать' },
-    en: { ph: 'Add your own…', aria: 'Add a word of your own', btn: 'Add', own: 'Your words', none: 'none yet', total: 'Chosen', del: 'Remove' },
+    ru: { ph: 'Добавить своё…', aria: 'Добавить своё слово', btn: 'Добавить', own: 'Свои слова', none: 'пока нет', del: 'Убрать' },
+    en: { ph: 'Add your own…', aria: 'Add a word of your own', btn: 'Add', own: 'Your words', none: 'none yet', del: 'Remove' },
   };
   const u = () => U[step === 4 && en() ? 'en' : 'ru'];
   const norm = (w) => w.trim().toLowerCase();
-  const chips = (list, sel, both = []) => list.map((w) => `<button type="button" class="ob-chip ${both.includes(norm(w)) ? 'both' : ''}" aria-pressed="${sel.some((x) => norm(x) === norm(w))}" data-chip="${w}">${w}</button>`).join('');
+  const chips = (list, sel, both = []) => list.map((w) => `<button type="button" class="ob-chip ${both.includes(norm(w)) ? 'both' : ''}" aria-pressed="${sel.some((x) => norm(x) === norm(w))}" data-chip="${esc(w)}">${esc(w)}</button>`).join('');
   const group = (id, label, list, sel, both) => `<div role="group" aria-labelledby="${id}"><p class="ob-label" id="${id}">${label}</p><div class="ob-chips">${chips(list, sel, both)}</div></div>`;
-  function mine(key, suggested, both = []) {
-    const own = d[key].filter((w) => !suggested.some((s) => norm(s) === norm(w)));
-    const tags = own.map((w) => `<span class="ob-tag ${both.includes(norm(w)) ? 'both' : ''}" data-tag="${esc(w)}">${esc(w)}<button type="button" aria-label="${u().del} ${esc(w)}" data-del="${key}" data-w="${esc(w)}"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join('');
-    return `<div class="ob-mine"><span class="ob-label">${u().own}</span>${tags || `<span class="ob-note">${u().none}</span>`}<span class="ob-total">${u().total}: <b>${d[key].length}</b></span></div>`;
+  function mine(key, both = []) {
+    const tags = d.own[key].map((w) => `<span class="ob-tag ${both.includes(norm(w)) ? 'both' : ''}" data-tag="${esc(w)}">${esc(w)}<button type="button" aria-label="${u().del} ${esc(w)}" data-del="${key}" data-w="${esc(w)}"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M6 6l12 12M18 6 6 18"/></svg></button></span>`).join('');
+    return `<div class="ob-mine" data-mine="${key}"><span class="ob-label">${u().own}</span>${tags || `<span class="ob-note">${u().none}</span>`}</div>`;
   }
   const add = (key, val = '', bad = '') => `<div class="ob-add"><input class="field ${bad ? 'bad' : ''}" data-add="${key}" placeholder="${u().ph}" aria-label="${u().aria}" value="${val}" ${bad ? 'aria-invalid="true" aria-describedby="err-' + key + '"' : ''}><button type="button" class="btn" data-addbtn="${key}">${u().btn}</button></div>${bad ? `<p class="ob-fielderr" id="err-${key}">${bad}</p>` : ''}`;
 
@@ -483,9 +452,13 @@
   const head = (n, title, lead) => `${icon(n)}<h1 id="ob-h" tabindex="-1">${title}</h1><p class="ob-lead">${lead}</p>`;
 
   // Page 1: language and import
-  const GREET = [['Hello', 'en'], ['Grüezi', 'de-CH'], ['Bonjour', 'fr'], ['Ciao', 'it'], ['Allegra', 'rm'], ['Привет', 'ru'], ['Hallo', 'de']];
-  const MINE_GREET = { en: 'Hello', de: 'Hallo', ru: 'Привет' };
-  let greetTimer = null, greetAt = 0, imported = false;
+  // The greeting turns by itself through four words and comes to rest on the greeting of the language the page
+  // opened in (in the app: the language of the browser, or English). It is counted from the load of the page, so it
+  // stands still 3.6 s after it whatever the timers did: under the 5 s that WCAG 2.2.2 lets motion run without a stop.
+  const GREET = [['Hello', 'en'], ['Grüezi', 'de-CH'], ['Bonjour', 'fr'], ['Ciao', 'it'], ['Allegra', 'rm']];
+  const MINE_GREET = { en: ['Hello', 'en'], de: ['Hallo', 'de'], ru: ['Привет', 'ru'] };
+  const GREET_STEP = 800, GREET_WORDS = 4;
+  let greetTimer = null, greetDone = false, imported = false;
   function page1() {
     const x = t();
     const rows = x.langs.map(([code, own, here]) => `<label class="ob-lang"><input class="ob-sr" type="radio" name="lang" value="${code}" ${d.lang === code ? 'checked' : ''}><b>${own}</b><span class="here">${own.toLowerCase() === here.toLowerCase() ? '' : here}</span></label>`).join('');
@@ -498,35 +471,39 @@
     return `<div class="ob-spider" id="spider">${App.spider('idle', phone ? 30 : 150)}</div>
       ${icon(1)}
       <h1 id="ob-h" tabindex="-1"><span class="ob-sr">${x.welcome}</span><span class="ob-hello" aria-hidden="true"><span class="ob-word" id="word"></span></span></h1>
-      <div class="ob-choose"><p class="ob-sub">${x.choose}</p><button type="button" class="btn ob-stop" id="stop">${x.stop}</button></div>
+      <p class="ob-sub">${x.choose}</p>
       <p class="ob-lead">${x.p1}</p>
       <div class="ob-body">
         ${STATE === 'warn' ? `<p class="ob-warn">${x.data}</p>` : ''}
         <div class="ob-langs" role="radiogroup" aria-label="${x.choose}">${rows}</div>
-        <div class="ob-card" id="import"><h3>${x.has}</h3><p>${x.hasP}</p>${imp}</div>
+        <div class="ob-card" id="import"><h2>${x.has}</h2><p>${x.hasP}</p>${imp}</div>
       </div>`;
   }
   function startGreeting() {
     clearInterval(greetTimer);
     const word = document.getElementById('word');
-    const stopBtn = document.getElementById('stop');
     if (!word) return;
-    const show = (w, lang, animate) => {
+    const show = ([w, lang], animate) => {
       const old = word.querySelector('.in, .still');
-      if (old && animate) { old.className = 'out'; setTimeout(() => old.remove(), 460); } else if (old) old.remove();
+      if (old && animate) { old.className = 'out'; setTimeout(() => old.remove(), 310); } else if (old) old.remove();
+      word.querySelectorAll('.out').forEach((s) => { if (!animate) s.remove(); });
       const s = document.createElement('span'); s.textContent = w; s.lang = lang; s.className = animate ? 'in' : 'still';
+      s.addEventListener('animationend', () => { if (s.className === 'in') s.className = 'still'; });
       word.append(s);
     };
-    const finish = () => { clearInterval(greetTimer); greetTimer = null; stopBtn.hidden = true; show(MINE_GREET[d.lang], d.lang, !calm()); };
-    if (calm() || greetAt >= GREET.length) { show(MINE_GREET[d.lang], d.lang, false); stopBtn.hidden = true; return; }
-    show(GREET[greetAt][0], GREET[greetAt][1], false);
-    stopBtn.hidden = false;
-    stopBtn.onclick = () => { greetAt = GREET.length; finish(); };
+    const last = MINE_GREET[d.lang] ?? MINE_GREET.en;
+    const turn = GREET.filter(([w]) => w !== last[0]).slice(0, GREET_WORDS);
+    const at = () => Math.floor(performance.now() / GREET_STEP);
+    let seen = at();
+    if (calm() || greetDone || seen >= turn.length) { greetDone = true; return show(last, false); }
+    show(turn[seen], false);
     greetTimer = setInterval(() => {
-      greetAt += 1;
-      if (greetAt >= GREET.length) return finish();
-      show(GREET[greetAt][0], GREET[greetAt][1], true);
-    }, 1600);
+      const now = at();
+      if (now === seen) return;
+      seen = now;
+      if (calm() || now >= turn.length) { clearInterval(greetTimer); greetTimer = null; greetDone = true; return show(last, !calm()); }
+      show(turn[now], true);
+    }, 50);
   }
 
   // Page 2: country, drawn as a simple outline of our own; the app takes a simplified Natural Earth path (public domain)
@@ -537,8 +514,8 @@
         <div class="ob-pick" role="radiogroup" aria-label="Страна"><span role="radio" aria-checked="true" tabindex="0"><b>Швейцария</b> <span class="ob-code">· CH</span></span><svg class="i ob-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
         <p class="ob-note">Пока приложение умеет только Швейцарию: сайты для других стран добавятся позже.</p>
         <svg class="ob-map" viewBox="0 0 300 190" aria-hidden="true">
-          <path class="shape" pathLength="1" d="M104 40 L132 36 L146 46 L170 40 L196 50 L230 46 L262 62 L284 76 L276 98 L252 104 L240 124 L226 120 L222 160 L204 170 L196 150 L176 134 L150 140 L120 152 L96 150 L70 162 L44 176 L18 168 L24 148 L52 122 L58 100 L78 82 L92 60 Z"/>
-          ${towns.map(([x, y, n], i) => `<g class="town" style="animation-delay:${0.8 + i * 0.15}s"><circle class="city" cx="${x}" cy="${y}" r="3.5"/><text x="${x + 6}" y="${y + 4}">${n}</text></g>`).join('')}
+          <path class="shape" d="M104 40 L132 36 L146 46 L170 40 L196 50 L230 46 L262 62 L284 76 L276 98 L252 104 L240 124 L226 120 L222 160 L204 170 L196 150 L176 134 L150 140 L120 152 L96 150 L70 162 L44 176 L18 168 L24 148 L52 122 L58 100 L78 82 L92 60 Z"/>
+          ${towns.map(([x, y, n]) => `<g class="town"><circle class="city" cx="${x}" cy="${y}" r="3.5"/><text x="${x + 6}" y="${y + 4}">${n}</text></g>`).join('')}
         </svg>
       </div>`;
   }
@@ -547,29 +524,38 @@
   function page3() {
     const bad = STATE === 'invalid' ? 'Слово длиннее 80 символов: 94. Сократите его.' : '';
     const val = STATE === 'invalid' ? 'senior software engineer with deep knowledge of distributed systems and event driven design' : '';
-    const n = d.keywords.length;
     return `${head(3, 'Что искать на сайтах?', 'Это просто слова для поиска на сайтах вакансий, не фильтр. Хватит двух–пяти: лишнее потом отсеют название и правила. Каждое слово это отдельный поиск на каждом сайте.')}
       <div class="ob-body" data-list="keywords">
         ${group('g-role', 'Роль', ROLE, d.keywords)}
         ${group('g-tech', 'Технологии', TECH, d.keywords)}
         ${group('g-local', 'По-немецки и по-французски', LOCAL, d.keywords)}
         ${add('keywords', val, bad)}
-        ${mine('keywords', [...ROLE, ...TECH, ...LOCAL])}
-        ${n >= 8 ? `<p class="ob-warn" role="status">Каждое слово это поиск на каждом сайте: ${n} слов на 2 сайтах это ${n * 2} поисков за сбор.</p>` : ''}
+        ${mine('keywords')}
+        ${count()}
       </div>`;
+  }
+  // The count stands under the words from the start and only its digits change; from 8 words it turns amber and says so.
+  const MANY = 8;
+  function count() {
+    const n = d.keywords.length;
+    return `<p class="ob-count ${n >= MANY ? 'much' : ''}" id="count" role="status"><span>Выбрано: <b>${n}</b></span><span>Поисков за сбор на 2 сайтах: <b style="min-width:3ch">${n * 2}</b></span><span class="ob-much">Это много: хватит двух–пяти слов</span></p>`;
   }
 
   // Page 4: the title filter: required words, stop words and what they do to three invented titles
   const P4 = {
     ru: { h: 'Какие названия вакансий смотреть?', lead: 'Сервер смотрит только на название и не скачивает текст тех вакансий, что не прошли. Слово ищется в любом месте названия, <code>*</code> на конце значит «начинается с».',
       need: 'Нужные слова', needP: 'В названии должно быть хотя бы одно из них.', stop: 'Стоп-слова', stopP: 'С таким словом вакансия отсеивается всегда, даже если нужное слово есть.', opt: 'необязательно',
+      from: 'Взяты из слов поиска', more: 'Ещё часто пишут в названиях',
       level: 'Уровень', other: 'Другие профессии', whole: 'Стоп-слово ищется целиком: «intern» не задевает «International».',
+      wins: 'Слово в обоих списках считается стоп-словом.',
       both: (w) => `«${w}» стоит в обоих списках: стоп-слово победит.`, star: 'Звёздочка стоит только на конце слова: «pr*ktikum».',
       tryH: 'Что будет с тремя названиями', kept: (w) => `Прошла: есть «${w}»`, cut: (w, n) => `Отсеяна: стоп-слово «${w}»${n ? `, хотя «${n}» есть` : ''}`, none: 'Отсеяна: нет нужного слова',
       noNeed: 'Добавьте хотя бы одно нужное слово.', starWhy: 'Звёздочка стоит только на конце слова.' },
     en: { h: 'Which job titles to look at?', lead: 'The server looks at the title only and does not download the text of the vacancies that did not pass. A word is found anywhere in the title; <code>*</code> at the end means "starts with".',
       need: 'Required words', needP: 'The title must contain at least one of them.', stop: 'Stop words', stopP: 'A vacancy with such a word is always dropped, even if a required word is there.', opt: 'optional',
+      from: 'Taken from the search words', more: 'Also common in titles',
       level: 'Level', other: 'Other professions', whole: 'A stop word is matched as a whole word: "intern" does not touch "International".',
+      wins: 'A word in both lists counts as a stop word.',
       both: (w) => `"${w}" is in both lists: the stop word wins.`, star: 'The asterisk stands only at the end of a word: "pr*ktikum".',
       tryH: 'What happens to three titles', kept: (w) => `Passed: has "${w}"`, cut: (w, n) => `Dropped: stop word "${w}"${n ? `, although "${n}" is there` : ''}`, none: 'Dropped: no required word',
       noNeed: 'Add at least one required word.', starWhy: 'The asterisk stands only at the end of a word.' },
@@ -591,10 +577,9 @@
     const find = (list, whole) => { for (const w of list) { const at = hit(w, title, whole); if (at) return { w, at }; } return null; };
     return { need: find(d.pass, false), stop: find(d.fail, true) };
   }
-  let lastTry = '';
-  function tryOut() {
+  function tryRows() {
     const x = p4();
-    const rows = TITLES.map((title) => {
+    return TITLES.map((title) => {
       const { need, stop } = verdict(title);
       const marks = [stop && { ...stop, cls: 'no' }, need && { ...need, cls: 'yes' }].filter(Boolean).sort((a, b) => a.at[0] - b.at[0]);
       let out = '', pos = 0;
@@ -604,107 +589,134 @@
         pos = m.at[0] + m.at[1];
       }
       const why = stop ? x.cut(stop.w, need?.w) : need ? x.kept(need.w) : x.none;
-      return { html: `<span class="ttl">${out + esc(title.slice(pos))}</span><span class="why">${esc(why)}</span>`, ok: !stop && !!need, why };
-    });
-    const before = lastTry.split('|');
-    lastTry = rows.map((r) => r.why).join('|');
-    return `<section class="ob-try" aria-labelledby="h-try" aria-live="polite"><h2 id="h-try">${x.tryH}</h2><ul>${rows.map((r, i) => `<li class="${r.ok ? 'kept' : 'cut'} ${before.length === 3 && before[i] !== r.why ? 'turn' : ''}">${r.html}</li>`).join('')}</ul></section>`;
+      return `<li class="${!stop && need ? 'kept' : 'cut'}"><span class="ttl">${out + esc(title.slice(pos))}</span><span class="why">${esc(why)}</span></li>`;
+    }).join('');
   }
   const bothWords = () => d.pass.map(norm).filter((w) => d.fail.map(norm).includes(w));
+  const clash = (both) => both.length ? p4().both(both[0]) : p4().wins;
+  // The required words start from the search words of page 3: each is a chosen chip of the first group, never an own word.
+  // A search word added on page 3 later joins the list; one removed there leaves it unless it was typed here as well.
+  let passSeen = ['developer', 'java', 'spring boot'];
+  const fromSearch = () => [...new Set(d.keywords.map(norm))];
+  function syncPass() {
+    const from = fromSearch(), has = (w) => d.pass.some((x) => norm(x) === w);
+    from.filter((w) => !passSeen.includes(w) && !has(w)).forEach((w) => d.pass.push(w));
+    const left = passSeen.filter((w) => !from.includes(w) && !d.own.pass.includes(w));
+    d.pass = d.pass.filter((w) => !left.includes(norm(w)));
+    passSeen = from;
+  }
   function page4() {
-    const both = bothWords(), x = p4();
+    syncPass();
+    const both = bothWords(), x = p4(), from = fromSearch();
     const bad = STATE === 'invalid' ? x.star : '';
     return `${head(4, x.h, x.lead)}
       <div class="ob-body">
         <section class="ob-list need" data-list="pass" aria-labelledby="h-pass">
           <div class="ob-list-h"><h2 id="h-pass">${x.need}</h2><p>${x.needP}</p></div>
-          <div role="group" aria-labelledby="h-pass"><div class="ob-chips">${chips(PASS, d.pass, both)}</div></div>
+          ${from.length ? group('g-from', x.from, from, d.pass, both) : ''}
+          ${group('g-more', x.more, PASS.filter((w) => !from.includes(w)), d.pass, both)}
           ${add('pass')}
-          ${mine('pass', PASS, both)}
+          ${mine('pass', both)}
         </section>
         <section class="ob-list stop" data-list="fail" aria-labelledby="h-fail">
           <div class="ob-list-h"><h2 id="h-fail">${x.stop}</h2><span class="ob-opt">${x.opt}</span><p>${x.stopP}</p></div>
           ${group('g-lvl', x.level, FAIL_LEVEL, d.fail, both)}
           ${group('g-oth', x.other, FAIL_OTHER, d.fail, both)}
           ${add('fail', bad ? 'pr*ktikum' : '', bad)}
-          ${mine('fail', [...FAIL_LEVEL, ...FAIL_OTHER], both)}
+          ${mine('fail', both)}
           <p class="ob-note">${x.whole}</p>
         </section>
-        ${both.length ? `<p class="ob-warn" role="status">${x.both(both[0])}</p>` : ''}
-        ${tryOut()}
+        <section class="ob-try" aria-labelledby="h-try" aria-live="polite"><h2 id="h-try">${x.tryH}</h2><ul id="try">${tryRows()}</ul>
+          <p class="ob-clash ${both.length ? 'on' : ''}" id="clash">${esc(clash(both))}</p></section>
       </div>`;
   }
 
-  // Page 5: hard rules; the text of Level and Languages is built from the choice
+  // Page 5: hard rules. Onboarding shows of a rule only what it rejects; "Подходит:" is never shown or asked here:
+  // the built-in rules carry it themselves. "Пометить, если…" waits behind one link, and a built-in rule keeps its default.
   const LEVELS = ['Junior', 'Mid', 'Senior', 'Lead'];
   const LANGS = ['English', 'Deutsch', 'Français', 'Italiano'];
   function defaultRules() {
     const allOff = (STATE === 'empty' || STATE === 'warn') && step === 5;
+    const roleOpen = STATE === 'invalid' && step === 5;
     return [
-      { key: 'level', name: 'Уровень', on: true, pick: ['Senior', 'Lead'] },
+      { key: 'level', name: 'Уровень', on: true, pick: ['Senior', 'Lead'], flag: '' },
       { key: 'language', name: 'Языки', on: true, pick: ['English', 'Deutsch'] },
-      { key: 'country', name: 'Страна', on: true, fail: 'работодатель или офис вне Швейцарии', pass: 'Швейцария, в том числе удалённо из неё' },
-      { key: 'employment', name: 'Занятость', on: true, fail: 'временная работа, фриланс, контракт', pass: 'постоянная' },
-      { key: 'client', name: 'Посредник', on: true, flag: 'вакансия агентства без имени клиента; напиши в сводке догадку о клиенте' },
-      { key: 'office', name: 'Офис', on: false, fail: 'явно требуется 4–5 дней в офисе', flag: 'режим работы не указан', pass: 'удалённо или до 3 дней в офисе' },
-      { key: 'role', name: 'Роль', on: STATE === 'invalid' && step === 5, input: '', hint: 'например: только управление, продажи', pass: 'developer, java, spring boot' },
-      { key: 'domain', name: 'Отрасль', on: false, input: '', hint: 'например: оборонная промышленность', pass: 'всё остальное', failPre: 'основной бизнес компании: ' },
+      { key: 'country', name: 'Страна', on: true, fail: 'работодатель или офис вне Швейцарии', flag: '' },
+      { key: 'employment', name: 'Занятость', on: true, fail: 'временная работа, фриланс, контракт', flag: '' },
+      { key: 'client', name: 'Посредник', on: true, fail: '', flag: 'вакансия агентства без имени клиента; напиши в сводке догадку о клиенте', markOpen: true },
+      { key: 'office', name: 'Офис', on: false, fail: 'явно требуется 4–5 дней в офисе', flag: 'режим работы не указан' },
+      { key: 'role', name: 'Роль', on: roleOpen, open: roleOpen, need: true, fail: '', flag: '', hint: 'например: только управление, продажи' },
+      { key: 'domain', name: 'Отрасль', on: false, need: true, fail: '', flag: '', hint: 'например: оборонная промышленность', pre: 'основной бизнес компании' },
     ].map((r) => allOff ? { ...r, on: false } : r);
   }
-  function ruleText(r) {
-    if (r.key === 'level') {
-      const no = LEVELS.filter((l) => !r.pick.includes(l));
-      return { fail: [...no, 'стажировки'].join(', '), pass: r.pick.join(', ') };
-    }
-    if (r.key === 'language') {
-      const no = LANGS.filter((l) => !r.pick.includes(l));
-      return { fail: no.length ? `требуется ${no.join(' или ')} на уровне B2 и выше` : '', flag: no.length ? `текст на ${no.join(' или ')} и о требованиях к языку молчит` : '', pass: `${r.pick.join(', ')}; другие только как «плюс»` };
-    }
-    if (r.input !== undefined) return { fail: r.input ? (r.failPre ?? '') + r.input : '', pass: r.pass };
-    return r;
-  }
-  // A rule of the user's own has the three lines of a built-in one as fields; "Отсеять" or "Пометить" must be filled.
   const isOwn = (r) => r.own === true;
-  const ownGap = (r, i) => !r.name.trim() ? 'name' : d.rules.some((o, j) => j !== i && norm(o.name) === norm(r.name)) ? 'twice' : !r.fail.trim() && !r.flag.trim() ? 'lines' : '';
-  const OWN_MSG = {
-    '': 'Хватит одной из двух строк: «Отсеять, если» или «Пометить, если».',
-    lines: 'Заполните «Отсеять, если» или «Пометить, если»: нужна хотя бы одна из двух строк.',
+  const others = (r) => (r.key === 'level' ? LEVELS : LANGS).filter((l) => !r.pick.includes(l));
+  function failText(r) {
+    if (r.key === 'level') return [...others(r), 'стажировки'].join(', ');
+    if (r.key === 'language') return others(r).length ? `требуется ${others(r).join(' или ')} на уровне B2 и выше` : '';
+    return r.fail.trim() ? (r.pre ? r.pre + ': ' : '') + r.fail.trim() : '';
+  }
+  // The mark of Languages follows the chips until the user writes one of their own.
+  const flagText = (r) => r.flag !== undefined ? r.flag
+    : others(r).length ? `текст на ${others(r).join(' или ')} и о требованиях к языку молчит` : '';
+  // What a rule lacks: an own rule its name or its "Отсеять, если…", a built-in one with a field its text while it is on.
+  function gap(r, i) {
+    if (!isOwn(r)) return r.need && r.on && !r.fail.trim() ? 'fail' : '';
+    if (!r.name.trim()) return 'name';
+    if (d.rules.some((o, j) => j !== i && norm(o.name) === norm(r.name))) return 'twice';
+    return r.fail.trim() ? '' : 'fail';
+  }
+  const shown = (r, i) => isOwn(r) && !r.touched ? '' : gap(r, i);
+  const RULE_MSG = {
     name: 'Назовите правило.', twice: 'Правило с таким названием уже есть.',
+    fail: 'Впишите, что отсеять: без этой строки правило ничего не делает.', need: 'Впишите, что отсеять, или выключите правило.',
   };
-  function ownRule(r, i) {
-    const gap = ownGap(r, i);
-    const line = (k, cls, label, hint) => `<label class="${cls}" for="rf-${i}-${k}">${label}</label><input class="field" id="rf-${i}-${k}" data-rf="${i}" data-k="${k}" placeholder="${hint}" value="${esc(r[k])}">`;
-    return `<div class="ob-rule ${r.on ? '' : 'off'} ${gap && r.touched ? 'bad' : ''}" data-own="${i}">
-      <div class="ob-rule-h"><input class="field" data-rf="${i}" data-k="name" placeholder="Название правила" aria-label="Название правила" value="${esc(r.name)}">
-        <label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать своё правило"></label>
-        <button type="button" class="ob-x" data-delrule="${i}" aria-label="Удалить своё правило"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-      <div class="ob-lines">${line('fail', 'fail', 'Отсеять, если…', 'например: командировки больше половины времени')}${line('flag', '', 'Пометить, если…', 'например: о командировках ничего не сказано')}${line('pass', 'pass', 'Подходит:', 'например: без командировок или редко')}</div>
-      <p class="ob-rmsg" id="rmsg-${i}" ${gap && r.touched ? 'role="alert"' : ''}>${OWN_MSG[r.touched ? gap : gap === 'lines' ? '' : gap]}</p></div>`;
+  // The line under the field says what is missing from the start, in grey; it turns red with the card once that blocks.
+  const ruleMsg = (r, i) => isOwn(r) ? (RULE_MSG[gap(r, i)] ?? '') : r.need && !r.fail.trim() ? RULE_MSG.need : '';
+  const CHEVRON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const MARK_HINT = 'Такая вакансия не отсеивается: она проходит и получает в Review пометку «?».';
+  function ruleLine(r, i) {
+    const fail = failText(r), flag = flagText(r);
+    const words = fail ? `<b class="ob-k">Отсеять, если…</b> ${esc(fail)}`
+      : flag && !r.need && !isOwn(r) ? `<b class="ob-k">Пометить, если…</b> ${esc(flag)}`
+      : `<b class="ob-k">Отсеять, если…</b> <span class="todo">${r.pick ? 'ничего: подходят все языки' : 'впишите, что отсеять'}</span>`;
+    return `<button type="button" class="ob-line ${fail || !flag || r.need || isOwn(r) ? '' : 'flag'}" data-open="${i}" aria-expanded="false"><span>${words}<span class="ob-sr">. Изменить правило</span></span>${CHEVRON}</button>`;
+  }
+  function ruleEdit(r, i) {
+    const msg = ruleMsg(r, i);
+    const what = r.pick
+      ? `<div class="ob-opts" role="group" aria-label="${r.key === 'level' ? 'Ваш уровень' : 'Языки, на которых вы работаете'}"><span class="ob-label">${r.key === 'level' ? 'Ваш уровень:' : 'Языки, на которых вы работаете:'}</span>${(r.key === 'level' ? LEVELS : LANGS).map((o) => `<button type="button" class="ob-chip" aria-pressed="${r.pick.includes(o)}" data-opt="${i}" data-v="${o}">${o}</button>`).join('')}</div>
+        <p class="ob-derived" aria-live="polite"><b class="ob-k">Отсеять, если…</b> <span id="dv-${i}">${esc(failText(r)) || 'ничего: подходят все языки'}</span></p>`
+      : `<label class="ob-k fail" for="rf-${i}">Отсеять, если${r.pre ? ' ' + r.pre : ''}…</label>
+        <input class="field" id="rf-${i}" data-rf="${i}" data-k="fail" placeholder="${r.hint ?? (isOwn(r) ? 'например: командировки больше половины времени' : 'что в тексте вакансии для вас недопустимо')}" value="${esc(r.fail)}" ${r.need || isOwn(r) ? `aria-describedby="rmsg-${i}"` : ''}>`;
+    const mark = r.markOpen
+      ? `<label class="ob-k" for="rg-${i}">Пометить, если…</label>
+        <input class="field" id="rg-${i}" data-rf="${i}" data-k="flag" placeholder="например: об этом в тексте ничего не сказано" value="${esc(flagText(r))}" aria-describedby="rh-${i}">
+        <p class="ob-markrow"><span class="ob-note" id="rh-${i}">${MARK_HINT}</span><button type="button" class="ob-more" data-unmark="${i}">Не помечать</button></p>`
+      : `<p class="ob-markrow"><button type="button" class="ob-more" data-mark="${i}" aria-expanded="false" aria-describedby="rh-${i}">+ если не указано — пометить</button><span class="ob-note" id="rh-${i}">${MARK_HINT}</span></p>`;
+    return `<div class="ob-edit">${what}${r.need || isOwn(r) ? `<p class="ob-rmsg" id="rmsg-${i}" ${shown(r, i) ? 'role="alert"' : ''}>${msg}</p>` : ''}${mark}
+      <div class="ob-acts"><button type="button" class="btn" data-close="${i}">Готово</button>${isOwn(r) ? `<button type="button" class="ob-link" data-delrule="${i}">Удалить правило</button>` : ''}</div></div>`;
   }
   function rule(r, i) {
-    if (isOwn(r)) return ownRule(r, i);
-    const x = ruleText(r);
-    const bad = r.on && r.input !== undefined && !r.input;
-    const line = (dt, cls, v) => v ? `<dt>${dt}</dt><dd class="${cls}"><span class="ed" tabindex="0" title="Нажмите, чтобы изменить">${v}</span></dd>` : '';
-    const opts = (list) => `<div class="ob-opts" role="group" aria-label="${r.key === 'level' ? 'Ваш уровень' : 'Языки, на которых вы работаете'}"><span class="ob-label">${r.key === 'level' ? 'Ваш уровень:' : 'Языки, на которых вы работаете:'}</span>${list.map((o) => `<button type="button" class="ob-chip" aria-pressed="${r.pick.includes(o)}" data-opt="${i}" data-v="${o}">${o}</button>`).join('')}</div>`;
-    return `<div class="ob-rule ${r.on ? '' : 'off'} ${bad ? 'bad' : ''}">
-      <div class="ob-rule-h"><b>${r.name}</b><label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать правило ${r.name}"></label></div>
-      ${r.pick ? opts(r.key === 'level' ? LEVELS : LANGS) : ''}
-      ${r.input !== undefined ? `<input class="field ${bad ? 'bad' : ''}" data-rinput="${i}" placeholder="${r.hint}" aria-label="${r.name}: что отсеять" value="${esc(r.input)}">` : ''}
-      <dl>${line('Отсеять, если…', 'fail', x.fail)}${line('Пометить, если…', '', x.flag)}${line('Подходит:', 'pass', x.pass)}</dl></div>`;
+    const name = isOwn(r) && r.open
+      ? `<input class="field" data-rf="${i}" data-k="name" placeholder="Название правила" aria-label="Название правила" value="${esc(r.name)}" aria-describedby="rmsg-${i}">`
+      : `<b>${esc(r.name)}</b>`;
+    return `<div class="ob-rule ${r.on ? '' : 'off'} ${shown(r, i) ? 'bad' : ''}" data-r="${i}">
+      <div class="ob-rule-h">${name}<label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать правило ${esc(r.name)}"></label></div>
+      ${r.open ? ruleEdit(r, i) : ruleLine(r, i)}</div>`;
   }
-  const newOwnRule = (touched = false) => ({ own: true, key: '', name: 'Своё правило', on: true, fail: '', flag: '', pass: '', touched });
+  const newOwnRule = (touched = false) => ({ own: true, key: '', name: 'Своё правило', on: true, open: true, fail: '', flag: '', touched });
+  const NO_RULES = 'Без правил ИИ ничего не отсеет, только оценит.';
   function page5() {
     if (!d.rules) { d.rules = defaultRules(); if (STATE === 'own' && step === 5) d.rules.push(newOwnRule(true)); }
-    const on = d.rules.filter((r) => r.on).length;
-    return `${head(5, 'Что для вас недопустимо?', 'ИИ читает текст вакансии и отсеивает её, если правило нарушено. Если из текста неясно, вакансия проходит с пометкой. Отсеивается только то, что в тексте сказано прямо.')}
-      <div class="ob-body"><div class="ob-rules">${d.rules.map(rule).join('')}</div>
+    const on = d.rules.some((r) => r.on);
+    return `${head(5, 'Что для вас недопустимо?', 'ИИ читает текст вакансии и отсеивает её, если правило нарушено. Отсеивается только то, что в тексте сказано прямо: когда из текста неясно, вакансия проходит.')}
+      <div class="ob-body"><div class="ob-rules" id="rules">${d.rules.map(rule).join('')}</div>
         <button type="button" class="btn ob-plus" data-newrule>+ Своё правило</button>
-        ${on ? '' : '<p class="ob-warn" role="status">Без правил ИИ ничего не отсеет, только оценит.</p>'}</div>`;
+        <p class="ob-warn ${on ? 'quiet' : ''}" id="norules">${NO_RULES}</p></div>`;
   }
 
   // Page 6: pluses and minuses with the live score (Score.of: round(100 · (raw − min) / (max − min)))
-  let tilt = '', lastScores = '';
   function defaultPm() {
     const none = STATE === 'empty' && step === 6;
     const tech = d.keywords.filter((k) => TECH.includes(k.toLowerCase()));
@@ -726,7 +738,7 @@
   }
   function item(p, side, i) {
     const bad = p.on && p.sum !== undefined && !/^[\d ]+$/.test(p.sum);
-    return `<div class="ob-item ${p.on ? '' : 'off'} ${bad ? 'bad' : ''}"><label class="ob-switch"><input type="checkbox" role="switch" data-pm="${side}${i}" ${p.on ? 'checked' : ''} aria-label="${p.short}"></label>
+    return `<div class="ob-item ${p.on ? '' : 'off'} ${bad ? 'bad' : ''}" data-item="${side}${i}"><label class="ob-switch"><input type="checkbox" role="switch" data-pm="${side}${i}" ${p.on ? 'checked' : ''} aria-label="${p.short}"></label>
       <div><span class="txt ed" tabindex="0" title="Нажмите, чтобы изменить">${p.text}</span>${p.label ? `<br><span class="lbl">подпись: ${p.label}</span>` : ''}</div>
       <div class="row2"><span class="ob-w" role="group" aria-label="Вес"><button type="button" data-w="${side}${i}" data-d="-1" aria-label="Меньше">−</button><output>${side === 'm' ? '−' : ''}${p.w}</output><button type="button" data-w="${side}${i}" data-d="1" aria-label="Больше">+</button></span>
         ${p.sum !== undefined ? `<input class="field ${bad ? 'bad' : ''}" inputmode="numeric" data-sum="${side}${i}" placeholder="${p.sumLabel}, CHF" aria-label="${p.sumLabel}" value="${p.sum}">` : ''}</div></div>`;
@@ -741,19 +753,17 @@
   }
   function live() {
     const s = scores();
-    if (!s) return '<p class="ob-err" role="status">Нужен хотя бы один плюс или минус: без них балл не считается.</p>';
-    const key = `${s.all}/${s.one}`;
-    const roll = key !== lastScores && lastScores !== '' ? 'roll' : '';
-    lastScores = key;
-    return `<p class="ob-live" aria-live="polite">Вакансия со всеми плюсами и без минусов: <span class="num ${roll}">${s.all}</span>.${s.one === null ? '' : ` Только с минусом «${s.name}»: <span class="num ${roll}">${s.one}</span>.`}</p>`;
+    if (!s) return '<p class="none">Нужен хотя бы один плюс или минус: без них балл не считается.</p>';
+    return `<p><span>Все плюсы, ни одного минуса</span><b>${s.all}</b></p>
+      <p><span>${s.one === null ? 'Ни один минус не включён' : `Только минус «${esc(s.name)}»`}</span><b>${s.one ?? '–'}</b></p>`;
   }
   function page6() {
     if (!d.plus) defaultPm();
-    return `${head(6, 'Что делает вакансию лучше или хуже?', 'Прошедшие правила вакансии ИИ отмечает плюсами и минусами, а сервер считает балл от 0 до 100 по их весам. Зелёная полоса от 80, жёлтая от 50. Вес это насколько пункт для вас важен.').replace('data-ico="6"', `data-ico="6" data-tilt="${tilt}"`)}
+    return `${head(6, 'Что делает вакансию лучше или хуже?', 'Прошедшие правила вакансии ИИ отмечает плюсами и минусами, а сервер считает балл от 0 до 100 по их весам. Зелёная полоса от 80, жёлтая от 50. Вес это насколько пункт для вас важен.')}
       <div class="ob-body">
-        <div class="ob-pm"><section aria-labelledby="h-p"><h3 class="p" id="h-p">Плюсы</h3>${d.plus.map((p, i) => item(p, 'p', i)).join('')}<button type="button" class="btn" data-newpm="p">+ Свой пункт</button></section>
-          <section aria-labelledby="h-m"><h3 class="m" id="h-m">Минусы</h3>${d.minus.map((p, i) => item(p, 'm', i)).join('')}<button type="button" class="btn" data-newpm="m">+ Свой пункт</button></section></div>
-        <div id="live6">${live()}</div>
+        <div class="ob-pm"><section aria-labelledby="h-p"><h2 class="p" id="h-p">Плюсы</h2>${d.plus.map((p, i) => item(p, 'p', i)).join('')}<button type="button" class="btn" data-newpm="p">+ Свой пункт</button></section>
+          <section aria-labelledby="h-m"><h2 class="m" id="h-m">Минусы</h2>${d.minus.map((p, i) => item(p, 'm', i)).join('')}<button type="button" class="btn" data-newpm="m">+ Свой пункт</button></section></div>
+        <div class="ob-live" id="live6" aria-live="polite">${live()}</div>
         <details class="ob-notes"><summary>Заметки для ИИ</summary><textarea class="field" aria-label="Заметки для ИИ">${d.notes}</textarea></details>
       </div>`;
   }
@@ -764,23 +774,22 @@
     { id: 'swissdevjobs', name: 'swissdevjobs', scope: 'Только Швейцария', lim: 'до 200 запросов в день · раз в час' },
     { id: 'linkedin', name: 'LinkedIn', scope: 'По всему миру: будет искать в Швейцарии', lim: 'до 150 запросов в день · раз в 2 часа' },
   ];
-  const MINI = '<svg class="mini" viewBox="0 0 16 30" aria-hidden="true"><path d="M8 0 V18" stroke="currentColor" stroke-width="1"/><g fill="currentColor"><circle cx="8" cy="20" r="2.4"/><ellipse cx="8" cy="25" rx="3.2" ry="3.8"/></g><path d="M5 21 L1 19 M5 24 L1 25 M11 21 L15 19 M11 24 L15 25" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>';
+  const NO_SITES = 'Без сайтов сбор ничего не найдёт. Включить их можно потом в Настройках → Источники.';
   function page7() {
     const h = head(7, 'Где искать?', 'Все сайты выключены, пока вы не включите их сами. Некоторые сайты запрещают автоматический доступ в своих условиях: прочитайте их до включения. За соблюдение отвечаете вы.');
-    if (STATE === 'server') return `${h}<div class="ob-body"><div class="xload" role="alert"><h3>Не удалось загрузить сайты</h3><p>Сервер не ответил.</p><button type="button" class="btn">Повторить</button></div></div>`;
+    if (STATE === 'server') return `${h}<div class="ob-body"><div class="xload" role="alert"><h2>Не удалось загрузить сайты</h2><p>Сервер не ответил.</p><button type="button" class="btn">Повторить</button></div></div>`;
     const any = Object.values(d.sources).some(Boolean);
     return `${h}<div class="ob-body">
-      ${SRC.map((s) => `<div class="ob-src" data-src="${s.id}"><span class="ob-letter">${MINI}${App.site(s.name)}</span><b>${s.name}</b>
+      ${SRC.map((s) => `<div class="ob-src" data-src="${s.id}"><span class="ob-letter">${App.site(s.name)}</span><b>${s.name}</b>
         <label class="ob-switch"><input type="checkbox" role="switch" data-site="${s.id}" ${d.sources[s.id] ? 'checked' : ''} aria-label="Собирать с ${s.name}"> Собирать</label>
         <span class="scope">${s.scope}</span><span></span><span class="lim">${s.lim}</span></div>`).join('')}
       <p class="ob-note">Лимиты меняются в Настройках → Источники.</p>
       <div class="ob-sched"><label class="ob-switch"><input type="checkbox" role="switch" data-sched ${d.schedule ? 'checked' : ''}> Собирать каждый день в 07:00</label><span class="zone">по времени Europe/Zurich</span></div>
-      ${any ? '' : '<p class="ob-warn" role="status">Без сайтов сбор ничего не найдёт. Включить их можно потом в Настройках → Источники.</p>'}
+      <p class="ob-warn ${any ? 'quiet' : ''}" id="nosites">${NO_SITES}</p>
     </div>`;
   }
 
-  // Page 8: who evaluates: the switch, then the example of the chosen mode, then its settings.
-  // The example moves on hover or focus and once when its mode is chosen.
+  // Page 8: who evaluates: the switch, then the example of the chosen mode, then its settings. The example is a still picture.
   const CON = [['', '› /jobs evaluate'], ['tool', 'evaluation_next_batch · 12 вакансий'], ['tool', 'evaluation_submit_filter · прошли 9'], ['tool', 'evaluation_submit_rating · зелёных 3'], ['fin', 'Готово: 3 в Review']];
   const origin = location.protocol.startsWith('http') ? location.origin : 'http://localhost:8731';
   function keyForm() {
@@ -808,7 +817,7 @@
   }
   function modeBuiltin() {
     const CAP = { collect: 'Сайты собраны, вакансии ждут оценки', evaluate: 'Зелёная кнопка запускает оценку', review: 'Лучшие приходят к вам на решение' };
-    const stage = (k) => `<li><span class="tilewrap"><span class="tile" data-k="${k}">${App.pic(k)}</span>${k === 'evaluate' ? `<span class="run" id="go"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg></span>` : ''}${k === 'review' ? '<span class="bdg you cntr" id="cnt" hidden>0</span>' : ''}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${CAP[k]}</span></span></li>`;
+    const stage = (k) => `<li><span class="tilewrap"><span class="tile ${k === 'review' ? 'lit' : ''}">${App.pic(k)}</span>${k === 'evaluate' ? `<span class="run"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg></span>` : ''}${k === 'review' ? '<span class="bdg you cntr">3</span>' : ''}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${CAP[k]}</span></span></li>`;
     return `<section class="ob-part" id="demo" aria-labelledby="h-ex"><h2 id="h-ex">Так это выглядит в приложении</h2>
         <ol class="ob-stages" aria-hidden="true" id="stg">${['collect', 'evaluate', 'review'].map(stage).join('')}</ol></section>
       <section class="ob-part" aria-labelledby="h-set"><h2 id="h-set">Ключ API Anthropic</h2>
@@ -821,60 +830,35 @@
     : `<p class="ob-what">${MODES[d.mode][1]}</p>${d.mode === 'agent' ? modeAgent() : modeBuiltin()}`;
   function page8() {
     return `${head(8, 'Кто будет оценивать вакансии?', 'Оценивает ИИ по вашим правилам. Это может делать агент в чате, Claude Code, по вашей команде, или само приложение по кнопке на вашем ключе API. Можно и так и так.')}
-      <div class="ob-body"><div class="ob-mode" role="radiogroup" aria-label="Кто оценивает" data-mode="${d.mode ?? ''}" id="mode">
-          ${Object.entries(MODES).map(([id, [name]]) => `<label><input class="ob-sr" type="radio" name="mode" value="${id}" ${d.mode === id ? 'checked' : ''}>${name}</label>`).join('')}<span class="ob-thumb" aria-hidden="true"></span></div>
+      <div class="ob-body"><div class="ob-mode" role="radiogroup" aria-label="Кто оценивает">
+          ${Object.entries(MODES).map(([id, [name]]) => `<label><input class="ob-sr" type="radio" name="mode" value="${id}" ${d.mode === id ? 'checked' : ''}>${name}</label>`).join('')}</div>
         <div class="ob-modebody" id="modebody">${modeBody()}</div></div>`;
   }
-  // The switch stays in the page while its thumb slides: only what is under it is drawn again.
+  // The switch stays in the page: only what is under it is drawn again, at once.
   function showMode() {
-    document.getElementById('mode').dataset.mode = d.mode;
-    const body = document.getElementById('modebody');
-    body.innerHTML = modeBody();
-    body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap');
-    foot(); mock(); playDemo();
-  }
-  let demoTimers = [];
-  const later = (ms, f) => demoTimers.push(setTimeout(f, ms));
-  function playDemo() {
-    demoTimers.forEach(clearTimeout); demoTimers = [];
-    if (d.mode === 'agent') {
-      const lines = [...document.querySelectorAll('#con p')];
-      if (calm()) return lines.forEach((p) => p.classList.remove('wait', 'typing'));
-      lines.forEach((p) => { p.classList.remove('typing'); p.classList.add('wait'); });
-      lines.forEach((p, i) => later(i * 700, () => { p.classList.remove('wait'); p.classList.add('typing'); }));
-    }
-    if (d.mode === 'builtin') {
-      const tile = (k) => document.querySelector(`#stg .tile[data-k="${k}"]`);
-      const cnt = document.getElementById('cnt'), go = document.getElementById('go');
-      if (!tile('collect')) return;
-      const lit = (k) => ['collect', 'evaluate', 'review'].forEach((x) => tile(x).classList.toggle('lit', x === k));
-      if (calm()) { lit('review'); cnt.hidden = false; cnt.textContent = 3; return; }
-      cnt.hidden = true; lit('collect');
-      later(700, () => lit('evaluate'));
-      later(1200, () => go.classList.add('press'));
-      later(1350, () => { go.classList.remove('press'); tile('evaluate').classList.add('falling'); });
-      later(2700, () => { tile('evaluate').classList.remove('falling'); lit('review'); cnt.hidden = false; cnt.textContent = 1; });
-      later(2950, () => { cnt.textContent = 2; });
-      later(3200, () => { cnt.textContent = 3; });
-    }
+    document.getElementById('modebody').innerHTML = modeBody();
+    why(); mock();
   }
 
-  // Page 9: Prepare and CV
-  function page9() {
+  // Page 9: Prepare and CV. The two cards keep their place; what a loaded CV needs stands under both.
+  function cvMore() {
+    if (d.cv !== 'file') return '';
     const tooBig = STATE === 'invalid';
     const file = d.cvFile
       ? `<div class="ob-drop has"><b>${tooBig ? 'cv-long.pdf · 7.4 МБ' : d.cvFile + ' · 182 КБ'}</b><button type="button" class="btn" data-pickcv>Выбрать другой файл</button></div>${tooBig ? '<p class="ob-err" role="alert">Файл больше 5 МБ: 7.4 МБ. Выберите файл до 5 МБ.</p>' : ''}`
       : `<div class="ob-drop"><span>${STATE === 'draft' ? 'Выберите файл снова: браузер не сохраняет его в черновике.' : 'Перетащите файл сюда'}</span><span class="ob-note">PDF или .docx, до 5 МБ и 10 страниц</span><button type="button" class="btn" data-pickcv>Выбрать файл</button></div>`;
-    const extra = d.cv !== 'file' ? '' : d.mode === 'builtin'
+    const extra = d.mode === 'builtin'
       ? `<label class="ob-switch"><input type="checkbox" role="switch" ${d.cvAdvice ? 'checked' : ''}> Рекомендации ИИ к CV</label><p class="ob-note">Провайдеру уходят имя и текст CV; адреса, телефоны и ссылки заменяются.</p>`
       : '<p class="ob-note">Агент в чате проверит CV под вакансию, когда вы его попросите: файл он читает с сервера через MCP.</p>';
+    return file + extra;
+  }
+  function page9() {
     return `${head(9, 'Нужна ли помощь с CV?', 'Prepare необязателен: отобранную вакансию можно сразу отметить отправленной. Если загрузить CV, приложение без ИИ покажет, что увидит система отбора (ATS), и сравнит CV с вакансией.')}
       <div class="ob-body"><div class="ob-radios" role="radiogroup" aria-label="CV">
         <label class="ob-radio"><input type="radio" name="cv" value="file" ${d.cv === 'file' ? 'checked' : ''}><b>Загрузить CV</b><span>Проверка CV под вакансию в Prepare.</span></label>
-        ${d.cv === 'file' ? file + extra : ''}
-        <label class="ob-radio"><input type="radio" name="cv" value="none" ${d.cv === 'none' ? 'checked' : ''}><b>Без CV</b><span>Загрузить можно потом в Prepare.</span></label>
+        <label class="ob-radio"><input type="radio" name="cv" value="none" ${d.cv === 'none' ? 'checked' : ''}><b>Без CV</b><span>Загрузить можно потом в Prepare. Отклик можно отметить и без CV.</span></label>
       </div>
-      <p class="ob-note">Отклик можно отметить и без CV.</p></div>`;
+      <div class="ob-cvmore" id="cvmore">${cvMore()}</div></div>`;
   }
 
   // Page 10: how it works and the one write
@@ -894,7 +878,7 @@
       : saveState === 'conflict' ? '<p class="ob-warn" role="alert">Настройки уже заданы, например в другой вкладке. <a href="digest.html">Открыть приложение</a></p>'
       : saveState === 'invalid' ? '<p class="ob-err" role="alert">CV не принято: в файле 14 страниц, можно до 10. <a href="?step=9">Выбрать другой файл</a></p>' : '';
     return `${head(10, 'Готово. Вот как это работает', 'Каждый день вакансии проходят пять этапов. Ваше дело это Review и отклики, остальное делают сервер и ИИ.')}
-      <div class="ob-body">${err}<ol class="ob-stages ob-five">${['collect', 'evaluate', 'review', 'prepare', 'applied'].map((k, i) => `<li><span class="tile" style="animation-delay:${i * 150}ms">${App.pic(k)}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${typeof PHRASE[k] === 'function' ? PHRASE[k]() : PHRASE[k]}</span></span></li>`).join('')}</ol>
+      <div class="ob-body">${err}<ol class="ob-stages ob-five">${['collect', 'evaluate', 'review', 'prepare', 'applied'].map((k) => `<li><span class="tile">${App.pic(k)}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${typeof PHRASE[k] === 'function' ? PHRASE[k]() : PHRASE[k]}</span></span></li>`).join('')}</ol>
         <ul class="ob-sum">${sum.map(([n, v, s]) => `<li><span>${n}: ${typeof v === 'number' ? `<span class="n">${v}</span>` : v}</span><a href="?step=${s}">Изменить</a></li>`).join('')}</ul>
         </div>`;
   }
@@ -905,12 +889,12 @@
     if (step === 3 && STATE === 'invalid') return 'Слово длиннее 80 символов.';
     if (step === 4 && !d.pass.length) return p4().noNeed;
     if (step === 4 && STATE === 'invalid') return p4().starWhy;
-    if (step === 5 && d.rules?.some((r) => r.on && r.input !== undefined && !r.input)) return 'Впишите, что отсеять, или выключите правило.';
     if (step === 5 && d.rules) {
-      const at = d.rules.findIndex((r, i) => isOwn(r) && ownGap(r, i));
-      if (at >= 0) return { name: 'Назовите своё правило или удалите его.', twice: 'Правило с таким названием уже есть.', lines: 'У своего правила заполните «Отсеять, если» или «Пометить, если» или удалите его.' }[ownGap(d.rules[at], at)];
+      const at = d.rules.findIndex(gap);
+      if (at >= 0 && !isOwn(d.rules[at])) return `«${d.rules[at].name}»: впишите, что отсеять, или выключите.`;
+      if (at >= 0) return { name: 'Назовите своё правило или удалите его.', twice: 'Правило с таким названием уже есть.', fail: 'Своё правило: впишите, что отсеять.' }[gap(d.rules[at], at)];
     }
-    if (step === 6 && d.plus && !scores()) return 'Нужен хотя бы один плюс или минус: без них балл не считается.';
+    if (step === 6 && d.plus && !scores()) return 'Нужен хотя бы один плюс или минус.';
     if (step === 6 && d.plus && [...d.plus, ...d.minus].some((p) => p.on && p.sum !== undefined && !/^[\d ]+$/.test(p.sum))) return 'Впишите сумму или выключите пункт.';
     if (step === 8 && !d.mode) return 'Выберите, кто будет оценивать.';
     if (step === 9 && STATE === 'invalid') return 'Файл больше 5 МБ.';
@@ -919,13 +903,14 @@
 
   // ---------- Frame ----------
   const PAGES = { 1: page1, 2: page2, 3: page3, 4: page4, 5: page5, 6: page6, 7: page7, 8: page8, 9: page9, 10: page10 };
-  function frame() {
+  const CHECKED = [3, 4, 5, 6, 8];
+  function frame(moved) {
     const x = t();
     document.documentElement.lang = d.lang;
     document.title = (en() ? 'Getting started' : 'Начало работы') + ' · jobs-crawler';
     document.getElementById('head').innerHTML = `<span class="ob-brand"><span class="logo"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0V11" stroke-width="1.4" stroke-linecap="butt"/><path d="M13 15.5L9.5 12L8 7.5M12.5 17.5L8 16L5 12.5M12.5 20L8 21L5.5 25M13.5 22L11 25.5L10.5 29M19 15.5L22.5 12L24 7.5M19.5 17.5L24 16L27 12.5M19.5 20L24 21L26.5 25M18.5 22L21 25.5L21.5 29" stroke-width="1.9"/><circle cx="16" cy="13.2" r="2.6"/><ellipse cx="16" cy="19.8" rx="3.9" ry="4.9"/></svg></span>jobs-crawler</span>
         ${step > 1 ? `<a class="ob-imp" href="?step=1#import">${x.imp}</a>` : ''}`;
-    document.getElementById('progress').innerHTML = `<ol class="ob-bar" aria-label="${x.progress}">${x.names.map((n, i) => `<li class="${i + 1 < step ? 'done' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}><span class="ob-sr">${n}</span></li>`).join('')}</ol>
+    document.getElementById('progress').innerHTML = `<ol class="ob-bar ${moved ? 'moved' : ''}" aria-label="${x.progress}">${x.names.map((n, i) => `<li class="${i + 1 < step ? 'done' : ''}" ${i + 1 === step ? 'aria-current="step"' : ''}><span class="ob-sr">${n}</span></li>`).join('')}</ol>
       <p class="ob-cap">${x.step(step, 10, x.names[step - 1])}</p>`;
     document.getElementById('draft').innerHTML = STATE === 'draft' ? `<p class="ob-draft" role="status">${x.draft} · <button type="button" data-restart>${x.restart}</button></p>` : '';
     foot();
@@ -935,20 +920,26 @@
     const last = step === 10;
     const el = document.getElementById('foot');
     const peek = el.querySelector('#peek')?.innerHTML ?? '';
-    el.innerHTML = `${last ? `<div class="ob-peek" id="peek">${peek}</div>` : ''}<div class="ob-foot-in">${step > 1 ? `<button type="button" class="btn" data-back>${x.back}</button>` : ''}<span class="ob-sp"></span>
+    el.className = 'ob-foot ' + (CHECKED.includes(step) || why ? 'checks' : '');
+    el.innerHTML = `${last ? `<div class="ob-peek" id="peek">${peek}</div>` : ''}<div class="ob-foot-in">${step > 1 ? `<button type="button" class="btn" data-back>${x.back}</button>` : ''}<span class="ob-why" id="why" aria-live="polite">${why}</span>
       ${REQUIRED[step] ? '' : `<button type="button" class="ob-link" data-skip>${x.skip}</button>`}
-      <button type="button" class="btn primary" data-next ${why || saveState === 'saving' ? 'disabled' : ''} ${why ? 'aria-describedby="why"' : ''}>${last ? (saveState === 'saving' ? x.saving : x.open) : x.next}</button>${why ? `<span class="ob-why" id="why">${why}</span>` : ''}</div>`;
+      <button type="button" class="btn primary" data-next ${why || saveState === 'saving' ? 'disabled' : ''} aria-describedby="why">${last ? (saveState === 'saving' ? x.saving : x.open) : x.next}</button></div>`;
   }
+  // After a choice only the reason and the button change: the foot is not drawn again.
+  function why() {
+    const reason = blocker(), el = document.getElementById('why');
+    if (el.textContent !== reason) el.textContent = reason;
+    document.querySelector('[data-next]').disabled = !!reason || saveState === 'saving';
+  }
+  // A whole page is drawn on a change of page (dir) and where its content is replaced: the language, a new word or rule.
+  // A choice never comes here: it changes the one element and the texts that count it.
   function render(dir = '', focus = false) {
     clearInterval(greetTimer);
-    demoTimers.forEach(clearTimeout); demoTimers = [];
     const pg = document.getElementById('page');
     pg.className = 'ob-page ' + dir;
     pg.innerHTML = PAGES[step]();
-    frame();
+    frame(dir !== '');
     if (step === 1) startGreeting();
-    if (step === 8) playDemo();
-    if (step === 9) scan();
     if (focus) {
       document.getElementById('ob-h')?.focus({ preventScroll: true });
       document.getElementById('live').textContent = t().live(step, 10, t().names[step - 1]);
@@ -958,7 +949,7 @@
   function go(to, dir) {
     if (to < 1 || to > 10) return;
     const leave = () => {
-      step = to; lastTry = '';
+      step = to;
       const u2 = new URL(location.href); u2.searchParams.set('step', step); history.replaceState(null, '', u2);
       render(dir, true);
       scrollTo(0, 0);
@@ -980,46 +971,79 @@
     setTimeout(() => document.getElementById('main').classList.add('fade'), 2400);
     setTimeout(() => { location.href = 'digest.html'; }, 2800);
   }
-  function scan() {
-    const ico = document.querySelector('[data-ico="9"]');
-    if (!ico) return;
-    ico.classList.remove('scanning'); void ico.getBoundingClientRect(); ico.classList.add('scanning');
-  }
 
   // ---------- Events ----------
+  // A choice (a chip, a switch, a card) changes its own element at once and the texts that count it, in place:
+  // nothing is drawn again, nothing moves and nothing is animated.
   const stored = (key, w) => key === 'keywords' ? w : w.toLowerCase();
+  const say = (text) => { document.getElementById('live').textContent = text; };
   function toggleWord(key, w) {
     const list = d[key], at = list.findIndex((x) => norm(x) === norm(w));
     if (at >= 0) list.splice(at, 1); else list.push(stored(key, w));
     return at < 0;
   }
-  function sieve(key) {
-    const ico = document.querySelector('[data-ico="4"]');
-    if (!ico) return;
-    ico.classList.remove('drop-pass', 'drop-fail'); void ico.getBoundingClientRect();
-    ico.classList.add(key === 'fail' ? 'drop-fail' : 'drop-pass');
-  }
   const inList = (key, sel) => [...document.querySelectorAll(`[data-list="${key}"] ${sel}`)];
+  // What a list of words shows besides its chips: the count of page 3, the amber pairs and the example of page 4.
+  function wordsChanged() {
+    if (step === 3) document.getElementById('count').outerHTML = count();
+    if (step === 4) {
+      const both = bothWords();
+      document.querySelectorAll('[data-chip], [data-tag]').forEach((el) => el.classList.toggle('both', both.includes(norm(el.dataset.chip ?? el.dataset.tag))));
+      document.getElementById('try').innerHTML = tryRows();
+      const line = document.getElementById('clash');
+      line.textContent = clash(both); line.classList.toggle('on', both.length > 0);
+    }
+    why();
+  }
+  let flashTimer = null;
+  function flash(el) {
+    document.querySelector('.flash')?.classList.remove('flash');
+    clearTimeout(flashTimer);
+    el.classList.add('flash'); el.scrollIntoView({ block: 'nearest' });
+    flashTimer = setTimeout(() => el.classList.remove('flash'), 1500);
+  }
+  const drawMine = (key) => { document.querySelector(`[data-mine="${key}"]`).outerHTML = mine(key, step === 4 ? bothWords() : []); };
+  // A typed word the list already offers chooses that chip; a word typed twice shows its tag. Both get an outline.
   function addWord(key, input) {
     const w = input.value.trim();
     if (!w) return;
-    const have = d[key].find((x) => norm(x) === norm(w));
-    if (have) {
-      const el = inList(key, '[data-chip], [data-tag]').find((x) => norm(x.dataset.chip ?? x.dataset.tag) === norm(have));
-      el?.classList.remove('flash'); void el?.offsetWidth; el?.classList.add('flash');
-      return;
+    const chip = inList(key, '[data-chip]').find((x) => norm(x.dataset.chip) === norm(w));
+    const tag = inList(key, '[data-tag]').find((x) => norm(x.dataset.tag) === norm(w));
+    input.value = '';
+    if (chip) {
+      if (chip.getAttribute('aria-pressed') !== 'true') { toggleWord(key, chip.dataset.chip); chip.setAttribute('aria-pressed', 'true'); }
+      flash(chip); return wordsChanged();
     }
-    d[key].push(stored(key, w));
-    render();
-    inList(key, '[data-tag]').find((x) => x.dataset.tag === stored(key, w))?.classList.add('fresh');
-    document.querySelector(`[data-add="${key}"]`)?.focus();
-    if (step === 4) sieve(key);
+    if (tag) return flash(tag);
+    d[key].push(stored(key, w)); d.own[key].push(stored(key, w));
+    drawMine(key); wordsChanged();
   }
-  function ownState(i) {
-    const r = d.rules[i], gap = ownGap(r, i), card = document.querySelector(`[data-own="${i}"]`);
-    card.classList.toggle('bad', !!gap && r.touched);
-    document.getElementById(`rmsg-${i}`).textContent = OWN_MSG[r.touched ? gap : gap === 'lines' ? '' : gap];
-    foot();
+  // Page 5: one card is drawn again when it opens or closes; a switch or a chip inside it changes in place.
+  const card = (i) => document.querySelector(`[data-r="${i}"]`);
+  function drawRule(i, focus) {
+    card(i).outerHTML = rule(d.rules[i], i);
+    card(i).querySelector(focus)?.focus({ preventScroll: true });
+    why();
+  }
+  function ruleChanged(i) {
+    const r = d.rules[i], el = card(i), msg = el.querySelector('.ob-rmsg');
+    el.classList.toggle('off', !r.on);
+    el.classList.toggle('bad', !!shown(r, i));
+    if (msg && msg.textContent !== ruleMsg(r, i)) msg.textContent = ruleMsg(r, i);
+    const none = !d.rules.some((x) => x.on), warn = document.getElementById('norules');
+    if (none && warn.classList.contains('quiet')) say(NO_RULES);
+    warn.classList.toggle('quiet', !none);
+    why();
+  }
+  const pm = (id) => (id[0] === 'p' ? d.plus : d.minus)[id.slice(1)];
+  const sumBad = (p) => p.on && p.sum !== undefined && !/^[\d ]+$/.test(p.sum);
+  function pmChanged(id) {
+    const p = pm(id), el = document.querySelector(`[data-item="${id}"]`);
+    el.classList.toggle('off', !p.on);
+    el.classList.toggle('bad', sumBad(p));
+    el.querySelector('output').textContent = (id[0] === 'm' ? '−' : '') + p.w;
+    document.getElementById('live6').innerHTML = live();
+    why();
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button, a');
@@ -1029,39 +1053,42 @@
     if (b.matches('[data-back]')) return go(step - 1, 'back');
     if (b.matches('[data-restart]')) { location.href = '?step=1'; return; }
     if (b.dataset.chip !== undefined) {
-      const key = b.closest('[data-list]').dataset.list;
-      const added = toggleWord(key, b.dataset.chip);
-      render();
-      inList(key, '[data-chip]').find((x) => x.dataset.chip === b.dataset.chip)?.focus({ preventScroll: true });
-      if (step === 4 && added) sieve(key);
-      return;
+      const added = toggleWord(b.closest('[data-list]').dataset.list, b.dataset.chip);
+      b.setAttribute('aria-pressed', String(added));
+      return wordsChanged();
     }
     if (b.dataset.del) {
-      const tag = b.closest('.ob-tag');
-      const done = () => { toggleWord(b.dataset.del, b.dataset.w); render(); document.querySelector(`[data-add="${b.dataset.del}"]`)?.focus({ preventScroll: true }); };
-      if (calm()) return done();
-      tag.classList.add('gone'); return setTimeout(done, 150);
+      const key = b.dataset.del, gone = (x) => norm(x) !== norm(b.dataset.w);
+      d[key] = d[key].filter(gone); d.own[key] = d.own[key].filter(gone);
+      drawMine(key); wordsChanged();
+      document.querySelector(`[data-add="${key}"]`)?.focus({ preventScroll: true }); return;
     }
     if (b.dataset.addbtn) return addWord(b.dataset.addbtn, document.querySelector(`[data-add="${b.dataset.addbtn}"]`));
     if (b.dataset.opt !== undefined) {
-      const r = d.rules[b.dataset.opt], v = b.dataset.v;
+      const i = b.dataset.opt, r = d.rules[i], v = b.dataset.v;
       r.pick = r.pick.includes(v) ? r.pick.filter((x) => x !== v) : [...r.pick, v];
-      if (r.key === 'level' && !r.pick.length) r.on = false;
-      render(); document.querySelector(`[data-opt="${b.dataset.opt}"][data-v="${v}"]`)?.focus({ preventScroll: true }); return;
+      b.setAttribute('aria-pressed', String(r.pick.includes(v)));
+      if (r.key === 'level' && !r.pick.length) { r.on = false; card(i).querySelector('[data-rule]').checked = false; }
+      document.getElementById(`dv-${i}`).textContent = failText(r) || 'ничего: подходят все языки';
+      return ruleChanged(i);
     }
+    if (b.dataset.open !== undefined) { d.rules[b.dataset.open].open = true; return drawRule(b.dataset.open, '.ob-edit .ob-chip, .ob-edit .field'); }
+    if (b.dataset.close !== undefined) { const r = d.rules[b.dataset.close]; r.open = false; r.touched = true; return drawRule(b.dataset.close, '[data-open]'); }
+    if (b.dataset.mark !== undefined) { d.rules[b.dataset.mark].markOpen = true; return drawRule(b.dataset.mark, '[data-k="flag"]'); }
+    if (b.dataset.unmark !== undefined) { const r = d.rules[b.dataset.unmark]; r.flag = ''; r.markOpen = false; return drawRule(b.dataset.unmark, '[data-mark]'); }
     if (b.dataset.w) {
-      const p = (b.dataset.w[0] === 'p' ? d.plus : d.minus)[b.dataset.w.slice(1)];
+      const p = pm(b.dataset.w);
       p.w = Math.min(5, Math.max(1, p.w + Number(b.dataset.d)));
-      tilt = b.dataset.w[0];
-      render(); document.querySelector(`[data-w="${b.dataset.w}"][data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true }); return;
+      return pmChanged(b.dataset.w);
     }
     if (b.matches('[data-newrule]')) {
-      d.rules.push(newOwnRule()); render();
-      const card = document.querySelector(`[data-own="${d.rules.length - 1}"]`);
-      card.classList.add('fresh'); card.querySelector('[data-k="name"]').select(); return;
+      d.rules.push(newOwnRule());
+      const i = d.rules.length - 1;
+      document.getElementById('rules').insertAdjacentHTML('beforeend', rule(d.rules[i], i));
+      card(i).querySelector('[data-k="name"]').select(); return ruleChanged(i);
     }
     if (b.dataset.delrule !== undefined) { d.rules.splice(Number(b.dataset.delrule), 1); render(); document.querySelector('[data-newrule]').focus({ preventScroll: true }); return; }
-    if (b.dataset.newpm) { (b.dataset.newpm === 'p' ? d.plus : d.minus).push({ text: 'Свой пункт: впишите текст', w: 1, on: true, short: 'Свой пункт' }); tilt = b.dataset.newpm; return render(); }
+    if (b.dataset.newpm) { (b.dataset.newpm === 'p' ? d.plus : d.minus).push({ text: 'Свой пункт: впишите текст', w: 1, on: true, short: 'Свой пункт' }); return render(); }
     if (b.matches('[data-import]')) { imported = true; return render(); }
     if (b.matches('[data-noimport]')) { imported = false; return render(); }
     if (b.matches('[data-copy]')) { navigator.clipboard?.writeText(b.dataset.copy).catch(() => {}); App.toast('Скопировано'); return; }
@@ -1072,36 +1099,35 @@
       setTimeout(() => { d.keyCheck = 'ok'; if (step === 8) showMode(); }, 1200); return;
     }
     if (b.matches('[data-later]')) { e.preventDefault(); return go(9, 'fwd'); }
-    if (b.matches('[data-pickcv]')) { d.cvFile = 'cv-example.pdf'; return render(); }
+    if (b.matches('[data-pickcv]')) { d.cvFile = 'cv-example.pdf'; document.getElementById('cvmore').innerHTML = cvMore(); return; }
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (el.name === 'lang') { d.lang = el.value; greetAt = GREET.length; clearInterval(greetTimer); greetTimer = null; render(); document.querySelector(`[name=lang][value=${el.value}]`).focus(); return; }
-    if (el.dataset.rule !== undefined) { d.rules[el.dataset.rule].on = el.checked; render(); document.querySelector(`[data-rule="${el.dataset.rule}"]`).focus({ preventScroll: true }); return; }
-    if (el.dataset.pm) { const p = (el.dataset.pm[0] === 'p' ? d.plus : d.minus)[el.dataset.pm.slice(1)]; p.on = el.checked; tilt = el.dataset.pm[0]; render(); document.querySelector(`[data-pm="${el.dataset.pm}"]`).focus({ preventScroll: true }); return; }
+    if (el.name === 'lang') { d.lang = el.value; greetDone = true; render(); document.querySelector(`[name=lang][value=${el.value}]`).focus(); return; }
+    if (el.dataset.rule !== undefined) { d.rules[el.dataset.rule].on = el.checked; return ruleChanged(el.dataset.rule); }
+    if (el.dataset.pm) { pm(el.dataset.pm).on = el.checked; return pmChanged(el.dataset.pm); }
     if (el.dataset.site) {
-      d.sources[el.dataset.site] = el.checked; render();
-      const card = document.querySelector(`[data-src="${el.dataset.site}"]`);
-      if (el.checked) card.classList.add('drop');
-      document.querySelector(`[data-site="${el.dataset.site}"]`).focus({ preventScroll: true }); return;
+      d.sources[el.dataset.site] = el.checked;
+      const on = Object.values(d.sources).filter(Boolean).length;
+      document.getElementById('nosites').classList.toggle('quiet', on > 0);
+      return say(on ? `Сайтов включено: ${on}` : NO_SITES);
     }
     if (el.matches('[data-sched]')) { d.schedule = el.checked; return; }
     if (el.name === 'mode') { d.mode = el.value; showMode(); return; }
     if (el.name === 'tier') { d.tier = el.value; return; }
-    if (el.name === 'cv') { d.cv = el.value; render(); document.querySelector(`[name=cv][value=${el.value}]`).focus({ preventScroll: true }); return; }
+    if (el.name === 'cv') { d.cv = el.value; document.getElementById('cvmore').innerHTML = cvMore(); return; }
   });
   document.addEventListener('input', (e) => {
     const el = e.target;
-    if (el.dataset.rf !== undefined) { d.rules[el.dataset.rf][el.dataset.k] = el.value; ownState(el.dataset.rf); return; }
-    if (el.dataset.rinput !== undefined) { d.rules[el.dataset.rinput].input = el.value; foot(); return; }
-    if (el.dataset.sum) { (el.dataset.sum[0] === 'p' ? d.plus : d.minus)[el.dataset.sum.slice(1)].sum = el.value; el.classList.toggle('bad', !/^[\d ]+$/.test(el.value)); foot(); }
+    if (el.dataset.rf !== undefined) { d.rules[el.dataset.rf][el.dataset.k] = el.value; return ruleChanged(el.dataset.rf); }
+    if (el.dataset.sum) { const p = pm(el.dataset.sum); p.sum = el.value; el.classList.toggle('bad', sumBad(p)); pmChanged(el.dataset.sum); }
   });
-  // An own rule shows what it lacks once the user has left one of its fields.
+  // An own rule shows what it lacks once the user has left its fields.
   document.addEventListener('focusout', (e) => {
-    const el = e.target;
-    if (el.dataset?.rf === undefined || !d.rules?.[el.dataset.rf] || el.closest('[data-own]')?.contains(e.relatedTarget)) return;
-    d.rules[el.dataset.rf].touched = true;
-    if (document.querySelector(`[data-own="${el.dataset.rf}"]`)) ownState(el.dataset.rf);
+    const el = e.target, i = el.dataset?.rf;
+    if (i === undefined || !d.rules?.[i] || el.closest('[data-r]')?.contains(e.relatedTarget)) return;
+    d.rules[i].touched = true;
+    if (card(i)?.contains(el)) ruleChanged(i);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
@@ -1110,13 +1136,8 @@
     if (el.classList?.contains('ed')) { e.preventDefault(); el.blur(); return; }
     if (el.matches?.('input.field') && !blocker()) { e.preventDefault(); go(step + 1, 'fwd'); }
   });
-  // A rule or a point is edited in place: a click makes its text editable.
+  // A point of page 6 is edited in place: a click makes its text editable.
   document.addEventListener('focusin', (e) => { if (e.target.classList.contains('ed')) e.target.contentEditable = 'plaintext-only'; });
-  // The example of page 8 plays while the pointer is on it or it holds the focus.
-  document.addEventListener('pointerenter', (e) => { if (e.target.id === 'demo' && !demoTimers.length) playDemo(); }, true);
-  document.addEventListener('pointerleave', (e) => { if (e.target.id === 'demo') { demoTimers.forEach(clearTimeout); demoTimers = []; } }, true);
-  document.addEventListener('focusin', (e) => { if (e.target.closest?.('#demo') && !demoTimers.length) playDemo(); });
-  document.addEventListener('pointerenter', (e) => { if (e.target.matches?.('[data-ico="9"]')) scan(); }, true);
 
   // ---------- The switch of the mockup ----------
   function mock() {

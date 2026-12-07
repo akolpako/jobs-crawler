@@ -44,9 +44,9 @@ test.describe('Skipped by the built-in evaluation', () => {
     );
     await expect(page.locator('app-empty-state')).toContainText('Nothing is skipped');
     await page.goto('/digest');
-    await expect(
-      page.locator('app-digest-page li.stage[data-stage="evaluate"] .state'),
-    ).toHaveCount(0);
+    const tile = page.locator('app-digest-page li.stage[data-stage="evaluate"]');
+    await expect(tile.locator('.drop')).toContainText('filtered out');
+    await expect(tile.locator('.state')).toHaveCount(0);
   });
 
   test('says nothing is skipped', async ({ page }) => {

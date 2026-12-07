@@ -20,6 +20,8 @@ import org.jspecify.annotations.Nullable;
  * @param builtIn         exactly for a run of the stage {@link RunStage#EVALUATE}
  * @param cvAdvice        exactly for a run of the stage {@link RunStage#CV}
  * @param version         the stored version; {@code null} only for a document stored before versions existed
+ * @param requests        the attempts the run sent to a site that keeps a journal of them; empty for every other
+ *                        run and a run stored before the journal existed
  */
 public record RunSnapshot(
         String id,
@@ -40,4 +42,5 @@ public record RunSnapshot(
         @Nullable String builtInRunId,
         @Nullable BuiltInEvaluation builtIn,
         @Nullable CvAdviceRun cvAdvice,
-        @Nullable Long version) {}
+        @Nullable Long version,
+        List<SourceRequest> requests) {}

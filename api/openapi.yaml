@@ -5712,6 +5712,20 @@ components:
       required:
       - id
       - members
+    RequestEndpoint:
+      type: string
+      enum:
+      - search
+      - posting
+    RequestOutcome:
+      type: string
+      enum:
+      - ok
+      - throttled
+      - blocked
+      - gone
+      - unavailable
+      - error
     ResolveRequest:
       type: object
       properties:
@@ -6171,6 +6185,61 @@ components:
       - role
       - stage
       - vacancyId
+    RunRequestBody:
+      type: object
+      properties:
+        attempt:
+          type: integer
+          format: int32
+        endpoint:
+          $ref: "#/components/schemas/RequestEndpoint"
+        fabric:
+          type:
+          - string
+          - "null"
+        ms:
+          type: integer
+          format: int64
+        "n":
+          type: integer
+          format: int32
+        outcome:
+          $ref: "#/components/schemas/RequestOutcome"
+        pop:
+          type:
+          - string
+          - "null"
+        retryAfter:
+          type:
+          - string
+          - "null"
+        sentAt:
+          type: string
+          format: date-time
+        setCookieNames:
+          type: array
+          items:
+            type: string
+        status:
+          type:
+          - integer
+          - "null"
+          format: int32
+        target:
+          type: string
+      required:
+      - attempt
+      - endpoint
+      - fabric
+      - ms
+      - "n"
+      - outcome
+      - pop
+      - retryAfter
+      - sentAt
+      - setCookieNames
+      - status
+      - target
     RunResponse:
       type: object
       properties:
@@ -6217,6 +6286,10 @@ components:
           oneOf:
           - $ref: "#/components/schemas/RunRefusalBody"
           - type: "null"
+        requests:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunRequestBody"
         source:
           type:
           - string
@@ -6245,6 +6318,7 @@ components:
       - marks
       - model
       - refusal
+      - requests
       - source
       - stage
       - startedAt

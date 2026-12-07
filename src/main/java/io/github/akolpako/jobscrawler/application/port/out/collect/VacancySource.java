@@ -2,7 +2,9 @@ package io.github.akolpako.jobscrawler.application.port.out.collect;
 
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.time.Duration;
+import java.util.List;
 
 /**
  * One job site. Each call is a single request to the site: pauses between requests, retries and budgets are
@@ -35,6 +37,14 @@ public interface VacancySource {
      */
     default VacancySource session() {
         return this;
+    }
+
+    /**
+     * The attempts this session has sent so far, in the order sent, for the record of its run. A site whose refusals
+     * are still being learned keeps them; by default nothing is kept.
+     */
+    default List<SourceRequest> journal() {
+        return List.of();
     }
 
     /**

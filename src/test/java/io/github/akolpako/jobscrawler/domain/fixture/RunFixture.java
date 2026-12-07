@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -51,6 +52,7 @@ public final class RunFixture {
     private @Nullable StopReason stopReason;
     private @Nullable String vacancyId;
     private String cvId = CvFixture.CV_ID;
+    private List<SourceRequest> requests = List.of();
 
     private RunFixture(
             RunStage stage, @Nullable String source, @Nullable String launchId, @Nullable RunTrigger trigger) {
@@ -217,6 +219,12 @@ public final class RunFixture {
         return this;
     }
 
+    /** With the journal of the attempts a LinkedIn run sent. */
+    public RunFixture withJournal(SourceRequest... requests) {
+        this.requests = List.of(requests);
+        return this;
+    }
+
     public RunFixture withCounters(RunCounters counters) {
         this.counters = counters;
         return this;
@@ -262,6 +270,9 @@ public final class RunFixture {
             run.count(counted);
         }
         marks.forEach(run::mark);
+        if (!requests.isEmpty()) {
+            run.recordRequests(requests);
+        }
         String named = model;
         if (named != null) {
             run.takenBy(named);

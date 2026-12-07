@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.collect;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
+import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -32,6 +33,7 @@ final class CollectProgress {
 
     private final RunRepository runs;
     private final PoliteCaller caller;
+    private final VacancySource source;
     private final Clock clock;
     private Run run;
     private int found;
@@ -41,10 +43,12 @@ final class CollectProgress {
     private int fetched;
     private int closed;
 
-    CollectProgress(Run run, RunRepository runs, PoliteCaller caller, Clock clock) {
+    /** @param source the session of the run, whose journal of requests goes into the record */
+    CollectProgress(Run run, RunRepository runs, PoliteCaller caller, VacancySource source, Clock clock) {
         this.run = run;
         this.runs = runs;
         this.caller = caller;
+        this.source = source;
         this.clock = clock;
     }
 
@@ -125,6 +129,7 @@ final class CollectProgress {
     /** Writes the counters so far. */
     void progress() {
         run.count(counters());
+        run.recordRequests(source.journal());
         store();
     }
 
@@ -148,6 +153,7 @@ final class CollectProgress {
 
     private void end() {
         run.count(counters());
+        run.recordRequests(source.journal());
         if (caller.requests() == 0) {
             run.mark(RunMark.SKIPPED);
         }

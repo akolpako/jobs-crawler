@@ -60,7 +60,8 @@ class RunTest {
                 builtInRunId,
                 builtIn,
                 null,
-                1L);
+                1L,
+                List.of());
     }
 
     @ParameterizedTest

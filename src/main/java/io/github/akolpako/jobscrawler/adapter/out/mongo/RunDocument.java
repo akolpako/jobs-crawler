@@ -13,6 +13,8 @@ import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -22,6 +24,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
@@ -49,6 +52,8 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                        existed
  * @param builtIn         exactly in a run of the stage {@code evaluate}
  * @param cvAdvice        exactly in a run of the stage {@code cv}
+ * @param requests        the attempts a LinkedIn run sent; absent in every other run and in runs stored before it
+ *                        existed
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
  *                startup sets it to 0
  */
@@ -73,6 +78,7 @@ record RunDocument(
         @Nullable String builtInRunId,
         @Nullable BuiltInDocument builtIn,
         @Nullable CvAdviceDocument cvAdvice,
+        @Nullable List<RequestDocument> requests,
         @Version @Nullable Long version) {
 
     static final String COLLECTION = "runs";
@@ -98,6 +104,9 @@ record RunDocument(
                 run.builtInRunId(),
                 run.builtIn().map(BuiltInDocument::from).orElse(null),
                 run.cvAdvice().map(CvAdviceDocument::from).orElse(null),
+                run.requests().isEmpty()
+                        ? null
+                        : run.requests().stream().map(RequestDocument::from).toList(),
                 run.version());
     }
 
@@ -138,7 +147,15 @@ record RunDocument(
                 builtInRunId,
                 builtIn == null ? null : builtIn.toDomain(id),
                 cvAdvice == null ? null : cvAdvice.toDomain(id),
-                version));
+                version,
+                storedRequests()));
+    }
+
+    private List<SourceRequest> storedRequests() {
+        List<RequestDocument> stored = requests;
+        return stored == null
+                ? List.of()
+                : stored.stream().map(RequestDocument::toDomain).toList();
     }
 
     /**
@@ -447,6 +464,61 @@ record RunDocument(
 
         private static int zero(@Nullable Integer counter) {
             return counter == null ? 0 : counter;
+        }
+    }
+
+    /**
+     * One attempt a LinkedIn run sent; {@code setCookieNames} holds names only.
+     *
+     * @param status     absent when no answer came
+     * @param fabric     absent when the answer had no {@code x-li-fabric}
+     * @param pop        absent when the answer had no {@code x-li-pop}
+     * @param retryAfter absent when the answer had no {@code Retry-After}
+     */
+    record RequestDocument(
+            int n,
+            String endpoint,
+            String target,
+            int attempt,
+            Instant sentAt,
+            long ms,
+            @Nullable Integer status,
+            String outcome,
+            @Nullable String fabric,
+            @Nullable String pop,
+            @Nullable String retryAfter,
+            List<String> setCookieNames) {
+
+        static RequestDocument from(SourceRequest request) {
+            return new RequestDocument(
+                    request.n(),
+                    Keys.of(request.endpoint()),
+                    request.target(),
+                    request.attempt(),
+                    request.sentAt(),
+                    request.ms(),
+                    request.status(),
+                    Keys.of(request.outcome()),
+                    request.fabric(),
+                    request.pop(),
+                    request.retryAfter(),
+                    request.setCookieNames());
+        }
+
+        SourceRequest toDomain() {
+            return new SourceRequest(
+                    n,
+                    Keys.parse(RequestEndpoint.class, endpoint),
+                    target,
+                    attempt,
+                    sentAt,
+                    ms,
+                    status,
+                    Keys.parse(RequestOutcome.class, outcome),
+                    fabric,
+                    pop,
+                    retryAfter,
+                    setCookieNames);
         }
     }
 }

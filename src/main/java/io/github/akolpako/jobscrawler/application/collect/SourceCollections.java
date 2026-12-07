@@ -38,12 +38,13 @@ public final class SourceCollections {
     SourceCollection create(
             VacancySource source, SourceConfig config, Settings settings, Set<String> appliedLinks, Run run) {
         PoliteCaller caller = pacing.caller(config);
-        CollectProgress progress = new CollectProgress(run, runs, caller, clock);
+        VacancySource session = source.session();
+        CollectProgress progress = new CollectProgress(run, runs, caller, session, clock);
         List<Run> searched = runs.findRecentSearched(source.id(), CardsExpected.SEARCHES_COMPARED);
         Instant lastSearch = searched.isEmpty() ? null : searched.getFirst().startedAt();
         Duration period = SearchPeriod.since(lastSearch, clock.instant());
         SourceRun sourceRun =
-                new SourceRun(source.session(), config, period, CardsExpected.after(searched), caller, progress, clock);
+                new SourceRun(session, config, period, CardsExpected.after(searched), caller, progress, clock);
         VacancyPages pages = new VacancyPages(sourceRun, vacancies);
         return new SourceCollection(
                 progress,

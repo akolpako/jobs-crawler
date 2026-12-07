@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.time.Duration;
@@ -38,6 +39,7 @@ public final class FakeVacancySource implements VacancySource {
     private final List<String> requests = new ArrayList<>();
     private final List<Duration> searchPeriods = new ArrayList<>();
     private int sessions;
+    private List<SourceRequest> journal = List.of();
 
     public FakeVacancySource(String id) {
         this.id = id;
@@ -88,6 +90,17 @@ public final class FakeVacancySource implements VacancySource {
     public FakeVacancySource withClosed(String externalId) {
         closed.add(externalId);
         return this;
+    }
+
+    /** The journal every session reports, as a site that keeps one would after its requests. */
+    public FakeVacancySource withJournal(SourceRequest... requests) {
+        this.journal = List.of(requests);
+        return this;
+    }
+
+    @Override
+    public List<SourceRequest> journal() {
+        return journal;
     }
 
     /** The next calls of {@code request} throw these errors in turn, the calls after them succeed. */

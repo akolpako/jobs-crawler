@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConf
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -62,7 +63,8 @@ class RunControllerTest {
             null,
             null,
             null,
-            3L));
+            3L,
+            List.of()));
     private static final String FINISHED_JSON = """
             {"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
              "trigger": "schedule", "status": "ok",
@@ -70,7 +72,8 @@ class RunControllerTest {
                           "closed": 0, "taken": 0, "submitted": 0},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
-             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null}""";
+             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null,
+             "requests": []}""";
 
     @Autowired
     private MockMvcTester mvc;
@@ -90,6 +93,39 @@ class RunControllerTest {
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo("{\"items\": [" + FINISHED_JSON + "], \"page\": 0, \"size\": 50, \"total\": 1}");
+    }
+
+    @Test
+    void list_linkedInRun_returnsItsJournal() {
+        Paging paging = new Paging(0, RunController.PAGE_SIZE);
+        Run linkedIn = Run.restore(new RunSnapshot(
+                "r4",
+                RunStage.COLLECT,
+                "linkedin",
+                false,
+                "launch-1",
+                RunTrigger.SCHEDULE,
+                new RunState.Finished(RunStatus.OK, FINISHED_AT),
+                RunCounters.ZERO,
+                Set.of(),
+                List.of(),
+                STARTED_AT,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                1L,
+                List.of(SourceRequestFixture.create().sentAt(STARTED_AT, 900).build())));
+        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(linkedIn), paging, 1));
+
+        assertThat(mvc.get().uri("/api/runs")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"items": [{"id": "r4",
+                            "requests": [{"n": 1, "endpoint": "search", "target": "start=0", "attempt": 1, "sentAt": "2026-11-14T08:00:00Z",
+                              "ms": 900, "status": 429, "outcome": "throttled", "fabric": "prod-lor1",
+                              "pop": "pop-ezh1", "retryAfter": null, "setCookieNames": ["ccookie"]}]}]}""");
     }
 
     @Test
@@ -114,7 +150,8 @@ class RunControllerTest {
                 null,
                 null,
                 null,
-                2L));
+                2L,
+                List.of()));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(FINISHED, failed)), paging, 1));
 
         assertThat(mvc.get().uri("/api/runs?stage=collect"))
@@ -152,7 +189,8 @@ class RunControllerTest {
                 null,
                 null,
                 null,
-                0L));
+                0L,
+                List.of()));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(old)), paging, 1));
 
         assertThat(mvc.get().uri("/api/runs?stage=collect"))
@@ -184,7 +222,8 @@ class RunControllerTest {
                 null,
                 null,
                 null,
-                4L));
+                4L,
+                List.of()));
         given(runs.list(RunStage.FILTER, paging)).willReturn(new ResultPage<>(List.of(filter), paging, 1));
 
         assertThat(mvc.get().uri("/api/runs?stage=filter"))
@@ -217,7 +256,8 @@ class RunControllerTest {
                 "r7",
                 null,
                 null,
-                1L));
+                1L,
+                List.of()));
         given(runs.list(RunStage.RATING, paging)).willReturn(new ResultPage<>(List.of(rating), paging, 1));
 
         assertThat(mvc.get().uri("/api/runs?stage=rating"))
@@ -260,7 +300,8 @@ class RunControllerTest {
                 null,
                 null,
                 null,
-                0L));
+                0L,
+                List.of()));
         given(runs.find("r2")).willReturn(Optional.of(running));
 
         assertThat(mvc.get().uri("/api/runs/r2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""

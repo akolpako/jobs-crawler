@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import java.time.Instant;
 import org.assertj.core.api.AbstractObjectAssert;
@@ -99,6 +100,13 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     public RunAssert hasRefusal(@Nullable RunRefusal expected) {
         isNotNull();
         Assertions.assertThat(actual.refusal()).as("refusal of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** The journal of the attempts, in the order sent; none for a run of a source that keeps none. */
+    public RunAssert hasJournal(SourceRequest... expected) {
+        isNotNull();
+        Assertions.assertThat(actual.requests()).as("journal of %s", subject()).containsExactly(expected);
         return this;
     }
 

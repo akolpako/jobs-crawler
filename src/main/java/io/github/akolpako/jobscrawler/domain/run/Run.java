@@ -47,6 +47,7 @@ public final class Run {
     private @Nullable BuiltInEvaluation builtIn;
     private @Nullable CvAdviceRun cvAdvice;
     private final @Nullable Long version;
+    private List<SourceRequest> requests = List.of();
 
     private Run(
             @Nullable String id,
@@ -282,7 +283,7 @@ public final class Run {
 
     /** Rebuilds a stored run. For repositories only. */
     public static Run restore(RunSnapshot stored) {
-        return new Run(
+        Run run = new Run(
                 Objects.requireNonNull(stored.id(), "id"),
                 stored.stage(),
                 stored.source(),
@@ -302,6 +303,8 @@ public final class Run {
                 stored.builtIn(),
                 stored.cvAdvice(),
                 stored.version());
+        run.requests = List.copyOf(Objects.requireNonNull(stored.requests(), "requests"));
+        return run;
     }
 
     public void count(RunCounters counters) {
@@ -373,6 +376,15 @@ public final class Run {
     public void throttled(RunRefusal refusal) {
         mark(RunMark.THROTTLED);
         this.refusal = Objects.requireNonNull(refusal, "refusal");
+    }
+
+    /**
+     * Replaces the journal of the attempts the run has sent so far; the source keeps it whole for the run, so each
+     * write carries all of it.
+     */
+    public void recordRequests(List<SourceRequest> requests) {
+        requireRunning();
+        this.requests = List.copyOf(Objects.requireNonNull(requests, "requests"));
     }
 
     /** Records an error the run survived, such as one vacancy whose text could not be read. */
@@ -629,6 +641,13 @@ public final class Run {
     /** What only a call for CV advice has; empty for every other stage. */
     public Optional<CvAdviceRun> cvAdvice() {
         return Optional.ofNullable(cvAdvice);
+    }
+
+    /**
+     * The attempts the run sent to a site that keeps a journal of them, in the order sent; empty for every other run.
+     */
+    public List<SourceRequest> requests() {
+        return requests;
     }
 
     /** The optimistic lock version of the stored run; {@code null} until the run is saved. */

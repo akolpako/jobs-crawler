@@ -35,16 +35,25 @@ final class GuestCookies {
         setCookies.forEach(setCookie -> take(setCookie, now));
     }
 
+    /** The name a {@code Set-Cookie} header sets; empty when it has none. */
+    static Optional<String> name(String setCookie) {
+        String pair = setCookie.split(";", 2)[0];
+        int equals = pair.indexOf('=');
+        if (equals <= 0) {
+            return Optional.empty();
+        }
+        String name = pair.substring(0, equals).strip();
+        return name.isEmpty() ? Optional.empty() : Optional.of(name);
+    }
+
     private void take(String setCookie, Instant now) {
+        Optional<String> named = name(setCookie);
+        if (named.isEmpty()) {
+            return;
+        }
+        String name = named.get();
         String[] parts = setCookie.split(";");
         int equals = parts[0].indexOf('=');
-        if (equals <= 0) {
-            return;
-        }
-        String name = parts[0].substring(0, equals).strip();
-        if (name.isEmpty()) {
-            return;
-        }
         if (expired(parts, now)) {
             values.remove(name);
             return;

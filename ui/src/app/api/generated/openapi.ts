@@ -2147,6 +2147,10 @@ export interface components {
             readonly id: string;
             readonly members: readonly components["schemas"]["RelatedBody"][];
         };
+        /** @enum {string} */
+        readonly RequestEndpoint: "search" | "posting";
+        /** @enum {string} */
+        readonly RequestOutcome: "ok" | "throttled" | "blocked" | "gone" | "unavailable" | "error";
         readonly ResolveRequest: {
             readonly key?: string | null;
             readonly paths?: readonly (readonly components["schemas"]["StepRequest"][])[] | null;
@@ -2305,6 +2309,25 @@ export interface components {
             readonly stage: components["schemas"]["RunStage"];
             readonly vacancyId: string;
         };
+        readonly RunRequestBody: {
+            /** Format: int32 */
+            readonly attempt: number;
+            readonly endpoint: components["schemas"]["RequestEndpoint"];
+            readonly fabric: string | null;
+            /** Format: int64 */
+            readonly ms: number;
+            /** Format: int32 */
+            readonly n: number;
+            readonly outcome: components["schemas"]["RequestOutcome"];
+            readonly pop: string | null;
+            readonly retryAfter: string | null;
+            /** Format: date-time */
+            readonly sentAt: string;
+            readonly setCookieNames: readonly string[];
+            /** Format: int32 */
+            readonly status: number | null;
+            readonly target: string;
+        };
         readonly RunResponse: {
             readonly builtIn: components["schemas"]["BuiltInRunBody"] | null;
             readonly builtInRunId: string | null;
@@ -2319,6 +2342,7 @@ export interface components {
             readonly marks: readonly components["schemas"]["RunMark"][];
             readonly model: string | null;
             readonly refusal: components["schemas"]["RunRefusalBody"] | null;
+            readonly requests: readonly components["schemas"]["RunRequestBody"][];
             readonly source: string | null;
             readonly stage: components["schemas"]["RunStage"];
             /** Format: date-time */

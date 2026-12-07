@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
  *                   {@code null} for every other stage
  * @param cvAdvice   the target, model, usage and end of a call for CV advice ({@code cv}); {@code null} for every
  *                   other stage
+ * @param requests   the attempts a LinkedIn run sent, repeats included; empty for every other run and a run stored
+ *                   before the journal existed
  */
 public record RunResponse(
         String id,
@@ -48,7 +50,8 @@ public record RunResponse(
         @Nullable String model,
         @Nullable String builtInRunId,
         @Nullable BuiltInRunBody builtIn,
-        @Nullable CvAdviceRunBody cvAdvice) {
+        @Nullable CvAdviceRunBody cvAdvice,
+        List<RunRequestBody> requests) {
 
     public static RunResponse from(Run run) {
         return new RunResponse(
@@ -68,6 +71,7 @@ public record RunResponse(
                 run.model(),
                 run.builtInRunId(),
                 run.builtIn().map(BuiltInRunBody::from).orElse(null),
-                run.cvAdvice().map(CvAdviceRunBody::from).orElse(null));
+                run.cvAdvice().map(CvAdviceRunBody::from).orElse(null),
+                run.requests().stream().map(RunRequestBody::from).toList());
     }
 }

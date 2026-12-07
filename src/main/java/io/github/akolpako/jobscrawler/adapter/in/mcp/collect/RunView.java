@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
  * @param model    the model the evaluating agent named; {@code null} for a collect run and when it named none
  * @param builtInRunId the run of the built-in evaluation whose batch opened this filter or rating record; {@code
  *     null} when the agent's batch did, and for every other stage
+ * @param requests   the attempts a LinkedIn run sent, repeats included; empty for every other run and a run stored
+ *                   before the journal existed
  */
 public record RunView(
         String id,
@@ -32,7 +34,8 @@ public record RunView(
         @Nullable Instant finishedAt,
         @Nullable RefusalView refusal,
         @Nullable String model,
-        @Nullable String builtInRunId) {
+        @Nullable String builtInRunId,
+        List<RunRequestView> requests) {
 
     public static RunView from(Run run) {
         return new RunView(
@@ -50,6 +53,7 @@ public record RunView(
                 run.finishedAt().orElse(null),
                 RefusalView.from(run.refusal()),
                 run.model(),
-                run.builtInRunId());
+                run.builtInRunId(),
+                run.requests().stream().map(RunRequestView::from).toList());
     }
 }

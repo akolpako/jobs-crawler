@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.source.linkedin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import io.github.akolpako.jobscrawler.adapter.out.source.SentRequests;
 import io.github.akolpako.jobscrawler.adapter.out.source.VacancySourceContract;
+import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
@@ -20,7 +22,11 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFou
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
+import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.io.IOException;
@@ -29,6 +35,7 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -677,6 +684,122 @@ class LinkedInSourceTest extends VacancySourceContract {
             givenPostingResponse(CLOSED_ID, withStatus(HttpStatus.NOT_FOUND));
 
             assertThat(source.isOpen(CLOSED_ID)).isFalse();
+        }
+    }
+
+    @Nested
+    class Journal {
+
+        private static final Instant SENT_AT = Instant.parse("2026-11-21T21:10:00Z");
+        private static final String CHECK_COOKIE_VALUE = "example-check";
+        private static final String GUEST_COOKIE_VALUE = "\"v=2&example-guest-value\"";
+
+        private final MutableClock clock = new MutableClock(SENT_AT);
+        private final VacancySource run = new LinkedInSource(builder, clock).session();
+
+        @Test
+        void journal_checkThenPassedRepeatThenPostingGone_recordsEveryAttempt() {
+            givenCheckThenPassedRepeatThenPostingGone();
+
+            searchTwiceAndFetchText();
+
+            assertThat(run.journal())
+                    .containsExactly(
+                            SourceRequestFixture.create().sentAt(SENT_AT, 900).build(),
+                            SourceRequestFixture.create()
+                                    .withN(2)
+                                    .withAttempt(2)
+                                    .sentAt(SENT_AT.plusMillis(900), 400)
+                                    .answered(200, RequestOutcome.OK)
+                                    .withHeaders("prod-lva1", null, null)
+                                    .withSetCookieNames("bcookie", "lidc")
+                                    .build(),
+                            SourceRequestFixture.create()
+                                    .withN(3)
+                                    .ofPosting(OPEN_ID)
+                                    .sentAt(SENT_AT.plusMillis(1300), 300)
+                                    .answered(404, RequestOutcome.GONE)
+                                    .withHeaders(null, null, null)
+                                    .withSetCookieNames()
+                                    .build());
+        }
+
+        @Test
+        void journal_answersSettingCookies_holdsNoCookieValue() {
+            givenCheckThenPassedRepeatThenPostingGone();
+
+            searchTwiceAndFetchText();
+
+            assertThat(run.journal().toString())
+                    .doesNotContain(CHECK_COOKIE_VALUE, "example-guest-value", "example-lidc-value");
+        }
+
+        @Test
+        void journal_blockWithRetryAfterAndTimeout_recordsThemWithoutAnswerForTheTimeout() {
+            givenSearchResponse(tooManyRequests().header(HttpHeaders.RETRY_AFTER, "3600"));
+            givenPostingResponse(OPEN_ID, withException(new SocketTimeoutException("read timed out")));
+
+            searchThenFetchTextBothFailing();
+
+            assertThat(run.journal())
+                    .extracting(
+                            SourceRequest::endpoint,
+                            SourceRequest::status,
+                            SourceRequest::outcome,
+                            SourceRequest::retryAfter)
+                    .containsExactly(
+                            tuple(RequestEndpoint.SEARCH, 429, RequestOutcome.BLOCKED, "3600"),
+                            tuple(RequestEndpoint.POSTING, null, RequestOutcome.UNAVAILABLE, null));
+        }
+
+        @Test
+        void journal_sourceOutsideARun_isEmpty() {
+            givenSearchResponse(page("search-page.html"));
+            source.search(JAVA_IN_SWITZERLAND, DAY, 0);
+
+            List<SourceRequest> journal = source.journal();
+
+            assertThat(journal).isEmpty();
+        }
+
+        private void givenCheckThenPassedRepeatThenPostingGone() {
+            givenSearchResponse(after(
+                    Duration.ofMillis(900),
+                    checkPage().header("x-li-fabric", "prod-lor1").header("x-li-pop", "pop-ezh1")));
+            givenSearchResponse(after(
+                    Duration.ofMillis(400),
+                    withSuccess(new ClassPathResource("linkedin/search-page.html"), MediaType.TEXT_HTML)
+                            .header(HttpHeaders.SET_COOKIE, "bcookie=" + GUEST_COOKIE_VALUE + "; Path=/")
+                            .header(HttpHeaders.SET_COOKIE, "lidc=example-lidc-value; Path=/")
+                            .header("x-li-fabric", "prod-lva1")));
+            givenPostingResponse(OPEN_ID, after(Duration.ofMillis(300), withStatus(HttpStatus.NOT_FOUND)));
+        }
+
+        private ResponseCreator after(Duration took, ResponseCreator response) {
+            return request -> {
+                clock.advance(took);
+                return response.createResponse(request);
+            };
+        }
+
+        private void searchTwiceAndFetchText() {
+            try {
+                run.search(JAVA_IN_SWITZERLAND, DAY, 0);
+            } catch (SourceThrottledException e) {
+                run.search(JAVA_IN_SWITZERLAND, DAY, 0);
+            }
+            try {
+                run.fetchText(OPEN_ID);
+            } catch (VacancyNotFoundException e) {
+                return;
+            }
+            throw new AssertionError("the posting should be gone");
+        }
+
+        private void searchThenFetchTextBothFailing() {
+            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
+                    .isExactlyInstanceOf(SourceBlockedException.class);
+            assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isExactlyInstanceOf(SourceUnavailableException.class);
         }
     }
 

@@ -6,14 +6,17 @@ import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
@@ -195,6 +198,68 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .hasMarks(RunMark.BLOCKED)
                 .hasRetryAfter(null)
                 .hasRefusal(null);
+    }
+
+    @Test
+    void findById_storedBeforeJournal_readsNone() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                new Document("_id", id)
+                        .append("stage", "collect")
+                        .append("source", "linkedin")
+                        .append("dryRun", false)
+                        .append("status", "ok")
+                        .append("counters", new Document("requests", 2))
+                        .append("marks", List.of())
+                        .append("errors", List.of())
+                        .append("startedAt", STARTED_AT)
+                        .append("finishedAt", FINISHED_AT),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(RunAssert.RUN)
+                .isOk()
+                .hasJournal();
+    }
+
+    @Test
+    void insert_runWithJournal_storesItAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .withJournal(
+                        SourceRequestFixture.create().sentAt(STARTED_AT, 900).build())
+                .startedAt(STARTED_AT)
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("requests[0].n", 1)
+                .hasField("requests[0].endpoint", "search")
+                .hasField("requests[0].target", "start=0")
+                .hasField("requests[0].attempt", 1)
+                .hasField("requests[0].sentAt", Date.from(STARTED_AT))
+                .hasField("requests[0].ms", 900L)
+                .hasField("requests[0].status", 429)
+                .hasField("requests[0].outcome", "throttled")
+                .hasField("requests[0].fabric", "prod-lor1")
+                .hasField("requests[0].pop", "pop-ezh1")
+                .hasField("requests[0].setCookieNames", List.of("ccookie"))
+                .hasNoFields("requests[0].retryAfter");
+    }
+
+    @Test
+    void findById_runWithJournal_readsItBack() {
+        SourceRequest refused = SourceRequestFixture.create().build();
+        SourceRequest timedOut = SourceRequestFixture.create()
+                .withN(2)
+                .ofPosting("4000000101")
+                .answered(null, RequestOutcome.UNAVAILABLE)
+                .withHeaders(null, null, null)
+                .withSetCookieNames()
+                .build();
+        Run stored = repository.insert(
+                RunFixture.collect().withJournal(refused, timedOut).build());
+
+        assertThat(repository.findById(stored.id())).get(RunAssert.RUN).hasJournal(refused, timedOut);
     }
 
     @Test

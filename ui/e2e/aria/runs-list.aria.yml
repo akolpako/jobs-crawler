@@ -4,3 +4,5 @@
     - button /Succeeded \d+:\d+, schedule \d+ new, text limit reached, 2 taken down 6 min/ [pressed]
   - listitem:
     - button /Succeeded \d+:\d+, Collect now, dry run nothing saved, \d+ would be new \d+ s/
+  - listitem:
+    - button /Finished with a problem \d+:\d+, schedule 6 new, LinkedIn stopped by the site check \d+ s/

@@ -54,6 +54,29 @@ describe('launchRow', () => {
     expect(row.summary).toBe('11 new, LinkedIn blocked');
   });
 
+  it('names a throttled source and a problem status', () => {
+    const row = launchRow(
+      WORDS,
+      launch({
+        runs: [
+          run(),
+          run({
+            id: 'r2',
+            source: 'linkedin',
+            marks: ['throttled'],
+            counters: { ...run().counters, new: 2 },
+            errors: ["LinkedIn search 'Java' page 0: HTTP 429"],
+          }),
+        ],
+      }),
+      names,
+    );
+
+    expect(row.status).toBe('warn');
+    expect(row.statusText).toBe('Finished with a problem');
+    expect(row.summary).toBe('11 new, LinkedIn stopped by the site check');
+  });
+
   it('is failed when every run failed', () => {
     const row = launchRow(
       WORDS,
@@ -166,6 +189,7 @@ describe('sourceRows', () => {
           run(),
           run({ id: 'r2', source: 'linkedin', marks: ['blocked'] }),
           run({ id: 'r3', source: null, status: 'failed', marks: ['skipped'] }),
+          run({ id: 'r4', source: 'linkedin', marks: ['throttled'] }),
         ],
       }),
       names,
@@ -175,6 +199,7 @@ describe('sourceRows', () => {
       ['jobs.ch', 'ok', 'ok'],
       ['LinkedIn', 'warn', 'stopped'],
       ['—', 'idle', 'skipped'],
+      ['LinkedIn', 'warn', 'stopped'],
     ]);
     expect(rows[0]).toMatchObject({
       found: 251,

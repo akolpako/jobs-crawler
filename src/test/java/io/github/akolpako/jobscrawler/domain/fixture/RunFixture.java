@@ -53,6 +53,7 @@ public final class RunFixture {
     private @Nullable String vacancyId;
     private String cvId = CvFixture.CV_ID;
     private List<SourceRequest> requests = List.of();
+    private List<String> survivedErrors = List.of();
 
     private RunFixture(
             RunStage stage, @Nullable String source, @Nullable String launchId, @Nullable RunTrigger trigger) {
@@ -183,6 +184,12 @@ public final class RunFixture {
         return this;
     }
 
+    /** Errors the run survived, recorded before it ends. */
+    public RunFixture withErrors(String... errors) {
+        this.survivedErrors = List.of(errors);
+        return this;
+    }
+
     /** Marked blocked by the answer {@code refusal} describes, with the {@code Retry-After} given apart, if any. */
     public RunFixture blockedBy(RunRefusal refusal) {
         this.refusal = refusal;
@@ -270,6 +277,7 @@ public final class RunFixture {
             run.count(counted);
         }
         marks.forEach(run::mark);
+        survivedErrors.forEach(run::addError);
         if (!requests.isEmpty()) {
             run.recordRequests(requests);
         }

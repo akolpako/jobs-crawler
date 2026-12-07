@@ -34,10 +34,7 @@ export function launchStatus(launch: Launch): StatusKind {
   const runs = launch.runs.filter((run) => !isSkipped(run));
   if (runs.length === 0) return 'idle';
   if (runs.every((run) => run.status === 'failed')) return 'fail';
-  const trouble = runs.some(
-    (run) =>
-      run.status === 'failed' || run.marks.includes('blocked') || run.marks.includes('budget'),
-  );
+  const trouble = runs.some((run) => run.status === 'failed' || stoppedEarly(run));
   return trouble ? 'warn' : 'ok';
 }
 
@@ -74,6 +71,7 @@ function summary(w: Words, launch: Launch, status: StatusKind, names: SourceName
   for (const run of launch.runs) {
     const name = names(run.source);
     if (run.marks.includes('blocked')) parts.push(w.sourceBlocked(name));
+    else if (run.marks.includes('throttled')) parts.push(w.sourceThrottled(name));
     else if (run.status === 'failed' && !isSkipped(run)) parts.push(w.sourceFailed(name));
     if (run.marks.includes('budget')) parts.push(w.sourceBudget(name));
   }
@@ -125,13 +123,20 @@ export function runStatus(run: Run): StatusKind {
   if (run.status === 'running') return 'run';
   if (isSkipped(run)) return 'idle';
   if (run.status === 'failed') return 'fail';
-  return run.marks.includes('blocked') || run.marks.includes('budget') ? 'warn' : 'ok';
+  return stoppedEarly(run) ? 'warn' : 'ok';
+}
+
+/** The site refused, showed its check every time or the budget ran out: the run did not get through. */
+function stoppedEarly(run: Run): boolean {
+  return (
+    run.marks.includes('blocked') || run.marks.includes('throttled') || run.marks.includes('budget')
+  );
 }
 
 export function runResult(w: Words, run: Run): string {
   if (run.status === 'running') return w.result.running;
   if (isSkipped(run)) return w.result.skipped;
-  if (run.marks.includes('blocked')) return w.result.stopped;
+  if (run.marks.includes('blocked') || run.marks.includes('throttled')) return w.result.stopped;
   if (run.status === 'failed') return w.result.failed;
   return run.dryRun ? w.result.dryRun : w.result.ok;
 }

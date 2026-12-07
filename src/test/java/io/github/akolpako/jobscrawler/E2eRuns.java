@@ -11,11 +11,13 @@ import java.time.Instant;
  * The collection runs of the end-to-end tests of Collect and Digest, stored on request only, so the strip and the
  * sources of the other screens stay as {@link E2eData} leaves them. Two launches on 13 Nov 2026: a scheduled one in
  * which jobs.ch ran out of its text budget and of the pages of a query while swissdevjobs ended plain, and an earlier
- * dry run of jobs.ch by hand. None of the marks is a problem, so no stage gets its {@code !}.
+ * dry run of jobs.ch by hand, and before it a scheduled LinkedIn run the site stopped with its check. Only that one
+ * is a problem: Collect shows it as a warning.
  */
 final class E2eRuns {
 
     private static final Instant SCHEDULED_AT = Instant.parse("2026-11-13T06:00:00Z");
+    private static final Instant THROTTLED_AT = Instant.parse("2026-11-13T04:00:00Z");
     private static final Instant DRY_RUN_AT = Instant.parse("2026-11-13T05:10:00Z");
 
     private final RunRepository runs;
@@ -25,6 +27,16 @@ final class E2eRuns {
     }
 
     void seed() {
+        runs.insert(RunFixture.collect()
+                .withSource("linkedin")
+                .withLaunchId("e2e-throttled")
+                .withTrigger(RunTrigger.SCHEDULE)
+                .startedAt(THROTTLED_AT)
+                .withCounters(new RunCounters(25, 6, 0, 0, 0, 0, 0, 0, 0))
+                .withMarks(RunMark.THROTTLED)
+                .withErrors("LinkedIn search 'Java' page 0: HTTP 429")
+                .succeededAt(THROTTLED_AT.plusSeconds(40))
+                .build());
         runs.insert(RunFixture.collect()
                 .withLaunchId("e2e-dry")
                 .dryRun()

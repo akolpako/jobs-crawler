@@ -1815,6 +1815,7 @@ export const de: Catalog = {
     nothingSaved: (n) => `nichts gespeichert, ${num(n)} wären neu`,
     fresh: (n) => `${num(n)} neu`,
     sourceBlocked: (name) => `${name} blockiert`,
+    sourceThrottled: (name) => `${name} von der Prüfung der Seite gestoppt`,
     sourceFailed: (name) => `${name} fehlgeschlagen`,
     sourceBudget: (name) => `${name} ohne Budget`,
     textLimit: 'Textlimit erreicht',

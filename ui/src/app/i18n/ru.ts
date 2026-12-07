@@ -1793,6 +1793,7 @@ export const ru: Catalog = {
     nothingSaved: (count) => `ничего не сохранено, новых было бы ${num(count)}`,
     fresh: (count) => `новых: ${num(count)}`,
     sourceBlocked: (name) => `${name} заблокирован`,
+    sourceThrottled: (name) => `${name} остановлен проверкой сайта`,
     sourceFailed: (name) => `${name}: сбой`,
     sourceBudget: (name) => `${name}: бюджет исчерпан`,
     textLimit: 'достигнут лимит текстов',

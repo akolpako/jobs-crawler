@@ -1841,6 +1841,7 @@ export const en = {
     nothingSaved: (n: number) => `nothing saved, ${num(n)} would be new`,
     fresh: (n: number) => `${num(n)} new`,
     sourceBlocked: (name: string) => `${name} blocked`,
+    sourceThrottled: (name: string) => `${name} stopped by the site check`,
     sourceFailed: (name: string) => `${name} failed`,
     sourceBudget: (name: string) => `${name} out of budget`,
     textLimit: 'text limit reached',

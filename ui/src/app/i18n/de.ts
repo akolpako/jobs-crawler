@@ -97,7 +97,7 @@ export const de: Catalog = {
       stopTip: (progress: string) => `Bewertung anhalten: ${progress}`,
       stopping: (progress: string) => `wird angehalten… ${progress}`,
       skipped: (n: number) =>
-        `die eingebaute Bewertung konnte Stellen nicht bewerten: ${num(n)}; /jobs evaluate bewertet sie`,
+        `die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: ${num(n)}; Liste und „Neu bewerten“ unter Evaluate → Übersprungen`,
       failedRun: 'Die letzte eingebaute Bewertung ist fehlgeschlagen',
       reasons: {
         done: 'Fertig: Die Warteschlangen sind leer',
@@ -1933,6 +1933,8 @@ export const de: Catalog = {
       rated: 'Bewertet',
       waiting: 'Warten auf den Agenten',
       waitingShort: 'Wartend',
+      skipped: 'Von der eingebauten Bewertung übersprungen',
+      skippedShort: 'Übersprungen',
       history: 'Verlauf',
       runs: 'Läufe',
     },
@@ -1999,6 +2001,20 @@ export const de: Catalog = {
       notTaken: 'Nicht genommen',
       inBatch: (until) => `In einem Stapel bis ${until}`,
       ranOut: (at) => `Ein Stapel lief um ${at} ab; wieder frei`,
+    },
+    skipped: {
+      lead: 'Stellen, die ein eingebauter Lauf aufgegeben hat. Die eingebaute Bewertung überspringt sie bis zu 7 Tage oder bis „Neu bewerten“; /jobs evaluate im Chat nimmt sie weiterhin.',
+      list: 'Stellen, die die eingebaute Bewertung überspringt',
+      reset: 'Neu bewerten',
+      resetting: 'Wird zurückgesetzt…',
+      resetBusy: 'Verfügbar, sobald der eingebaute Lauf beendet ist.',
+      resetDone: 'Der nächste eingebaute Lauf nimmt diese Stellen wieder.',
+      resetConflict:
+        'Inzwischen hat ein eingebauter Lauf begonnen; setzen Sie zurück, wenn er beendet ist.',
+      emptyTitle: 'Nichts übersprungen',
+      emptyText: 'Die eingebaute Bewertung nimmt jede wartende Stelle.',
+      refused: (at) => `abgelehnt ${at}`,
+      run: 'der Lauf',
     },
     runs: {
       pane: 'Gewählter Lauf',

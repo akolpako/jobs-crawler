@@ -71,6 +71,9 @@ export function stageViews(
       problem: evaluate.problem ? evaluateProblem(attention, w) : null,
       run: builtInRun(evaluate.builtIn, w),
       state: builtInState(evaluate.builtIn, w),
+      ...(evaluate.builtIn.state === 'idle' && evaluate.builtIn.skipped > 0 && !evaluate.problem
+        ? { stateQuery: { view: 'skipped' } }
+        : {}),
       waitingForAgent: evaluate.waitingForAgent,
       facts: [
         {

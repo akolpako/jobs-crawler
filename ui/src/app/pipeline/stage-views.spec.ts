@@ -149,10 +149,17 @@ describe('stageViews', () => {
       );
     });
 
-    it('says how many vacancies wait for the agent after the built-in run refused them', () => {
-      expect(evaluate({ ...READY, skipped: 2 }).state).toBe(
-        'the built-in evaluation could not evaluate 2 vacancies; /jobs evaluate evaluates them',
+    it('says how long the built-in evaluation skips the vacancies it refused and leads to their list', () => {
+      const stage = evaluate({ ...READY, skipped: 2 });
+
+      expect(stage.state).toBe(
+        'the built-in evaluation skips 2 vacancies until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → Skipped',
       );
+      expect(stage.stateQuery).toEqual({ view: 'skipped' });
+    });
+
+    it('leads nowhere while nothing is skipped', () => {
+      expect(evaluate(READY).stateQuery).toBeUndefined();
     });
 
     it.each([

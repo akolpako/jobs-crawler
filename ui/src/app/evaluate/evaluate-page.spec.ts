@@ -185,6 +185,24 @@ describe('EvaluatePage', () => {
     expect(phoneNav('.chips')).toEqual(['All 31', 'Language 20', 'Level 13']);
   });
 
+  it('opens the vacancies the built-in evaluation skips under Waiting', async () => {
+    await open('/evaluate?view=skipped');
+    await answer('/api/evaluation/skipped', []);
+    await render();
+
+    const items = [...element.querySelectorAll('app-screen-nav .rows button')].map(
+      (b) => b.querySelector('.name')?.textContent,
+    );
+    expect(items.slice(-3)).toEqual([
+      'Waiting for the agent',
+      'Skipped by the built-in run',
+      'Runs',
+    ]);
+    expect(element.querySelector('app-skipped-view h2')?.textContent).toBe(
+      'Skipped by the built-in run',
+    );
+  });
+
   it('puts the bands under Rated on a phone, each with the dot of its colour', async () => {
     await open('/evaluate?view=rated&key=green');
     await answer(

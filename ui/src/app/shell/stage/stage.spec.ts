@@ -216,6 +216,15 @@ describe('Stage', () => {
       expect(element.querySelector('button.run.stop')).not.toBeNull();
     });
 
+    it('links the state line to the list it names', () => {
+      const { element } = render(
+        { link: '/evaluate', state: '2 skipped', stateQuery: { view: 'skipped' } },
+        'large',
+      );
+
+      expect(element.querySelector('a.state')?.getAttribute('href')).toBe('/evaluate?view=skipped');
+    });
+
     it('shows the violet mark when the user has something waiting', () => {
       const { element } = render({ waitingForUser: 2, waitingForAgent: null }, 'large');
 

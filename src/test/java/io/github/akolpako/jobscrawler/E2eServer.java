@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseC
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownRepository;
 import io.github.akolpako.jobscrawler.application.port.out.proposal.RuleProposalRepository;
@@ -32,8 +33,8 @@ import org.springframework.web.servlet.function.ServerResponse;
 /**
  * The server of the end-to-end tests of the UI ({@code ui/e2e}, {@code npm run e2e}): the application on the
  * embedded MongoDB with the example preset and {@link E2eData}. {@code POST /e2e/reset} restores the data before
- * each test; {@code POST /e2e/proposals}, {@code POST /e2e/runs} and {@code POST /e2e/filter-batch} add what
- * only some tests need. Started by Playwright with {@code mvn spring-boot:test-run}; never part of the built jar.
+ * each test; {@code POST /e2e/proposals}, {@code POST /e2e/runs}, {@code POST /e2e/filter-batch} and
+ * {@code POST /e2e/skipped} add what only some tests need. Started by Playwright with {@code mvn spring-boot:test-run}; never part of the built jar.
  *
  * <p>The server reaches nothing outside the machine, whatever flags it is started with: the sources can be
  * switched on from the UI, and a collection would otherwise go to a job site. Every connection to a host other
@@ -110,8 +111,17 @@ public final class E2eServer {
         }
 
         @Bean
+        E2eSkipped e2eSkipped(
+                E2eFilterBatch filterBatch,
+                VacancyRepository vacancies,
+                CriteriaRepository criteria,
+                RunRepository runs) {
+            return new E2eSkipped(filterBatch, vacancies, criteria, runs);
+        }
+
+        @Bean
         RouterFunction<ServerResponse> e2eReset(
-                E2eData data, E2eProposals proposals, E2eRuns runs, E2eFilterBatch filterBatch) {
+                E2eData data, E2eProposals proposals, E2eRuns runs, E2eFilterBatch filterBatch, E2eSkipped skipped) {
             return RouterFunctions.route()
                     .POST("/e2e/reset", request -> {
                         data.reset();
@@ -123,6 +133,10 @@ public final class E2eServer {
                     })
                     .POST("/e2e/filter-batch", request -> {
                         filterBatch.seed();
+                        return ServerResponse.noContent().build();
+                    })
+                    .POST("/e2e/skipped", request -> {
+                        skipped.seed();
                         return ServerResponse.noContent().build();
                     })
                     .POST("/e2e/runs", request -> {

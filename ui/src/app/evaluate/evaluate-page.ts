@@ -15,10 +15,11 @@ import { StageHint } from '../shared/stage-hint/stage-hint';
 import { FilteredView } from './filtered-view';
 import { RatedView } from './rated-view';
 import { EvaluationRunsView } from './runs-view';
+import { SkippedView } from './skipped-view';
 import { WaitingView } from './waiting-view';
 
-export type EvaluateView = 'filtered' | 'rated' | 'waiting' | 'runs';
-const VIEWS: readonly EvaluateView[] = ['filtered', 'rated', 'waiting', 'runs'];
+export type EvaluateView = 'filtered' | 'rated' | 'waiting' | 'skipped' | 'runs';
+const VIEWS: readonly EvaluateView[] = ['filtered', 'rated', 'waiting', 'skipped', 'runs'];
 /** The dot of a band among the chips on a phone. */
 const BAND_DOTS: Readonly<Record<string, string>> = {
   green: 'var(--plus)',
@@ -41,6 +42,7 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
     FilteredView,
     RatedView,
     WaitingView,
+    SkippedView,
     EvaluationRunsView,
   ],
   template: `
@@ -73,6 +75,9 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
           [selected]="id() ?? null"
           (pick)="select($event)"
         />
+      }
+      @case ('skipped') {
+        <app-skipped-view />
       }
       @case ('runs') {
         <app-evaluation-runs-view [selected]="id() ?? null" (pick)="select($event)" />
@@ -128,6 +133,7 @@ export class EvaluatePage {
     const evaluate = this.pipeline.value()?.evaluate;
     const byCriterion = Object.entries(evaluate?.filteredByCriterion ?? {});
     const groups: readonly string[] = BANDS;
+    const skipped = evaluate?.builtIn.skipped ?? 0;
     const t = this.t();
     const w = t.evaluate.nav;
     return [
@@ -157,6 +163,17 @@ export class EvaluatePage {
         short: w.waitingShort,
         count: evaluate?.waitingForAgent ?? null,
       },
+      ...(skipped > 0 || this.current() === 'skipped'
+        ? [
+            {
+              id: 'skipped',
+              name: w.skipped,
+              short: w.skippedShort,
+              count: skipped,
+              level: 2 as const,
+            },
+          ]
+        : []),
       { label: w.history },
       { id: 'runs', name: w.runs, count: null },
     ];

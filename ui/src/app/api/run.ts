@@ -40,3 +40,6 @@ export function runMarkWord(words: Catalog['shared']['runMarks'], mark: string):
 export function runMarkHint(words: Catalog['shared']['runMarks'], mark: string): string {
   return (words.hints as Readonly<Record<string, string>>)[mark] ?? '';
 }
+
+/** A vacancy the built-in evaluation passes over after a run gave up on it (`GET /api/evaluation/skipped`). */
+export type SkippedVacancy = Schemas['SkippedVacancyResponse'];

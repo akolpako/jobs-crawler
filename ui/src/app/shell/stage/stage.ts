@@ -82,7 +82,11 @@ import { StageAct, stageTip, StageView } from './stage-view';
       <span class="name" aria-hidden="true">{{ stage().name }}</span>
       <span class="stage-facts">
         @if (stage().problem ?? stage().state; as state) {
-          <span class="state">{{ state }}</span><br />
+          @if (!stage().problem && stage().stateQuery; as query) {
+            <a class="state" [routerLink]="stage().link" [queryParams]="query">{{ state }}</a><br />
+          } @else {
+            <span class="state">{{ state }}</span><br />
+          }
         }
         @for (fact of stage().facts; track $index) {
           @if (fact.count !== undefined) {

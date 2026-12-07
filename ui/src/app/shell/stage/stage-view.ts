@@ -39,6 +39,8 @@ export interface StageView {
   readonly run: StageRun | null;
   /** How a run of the stage goes or went, such as `evaluated 24 · $0.31 of $2.00`; `null` when there is nothing to say. */
   readonly state: string | null;
+  /** The query of the stage screen the state line leads to, such as the skipped vacancies; plain text when absent. */
+  readonly stateQuery?: Readonly<Record<string, string>>;
 }
 
 /** The tooltip of a stage: the problem and the numbers. */

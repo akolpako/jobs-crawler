@@ -29,7 +29,7 @@ import {
 } from './place';
 import { ProposalAnswer, RuleProposal } from './proposal';
 import { RejectReason, Review } from './review';
-import { CollectRequest, CollectResponse, LaunchPage, Run, RunPage } from './run';
+import { CollectRequest, CollectResponse, LaunchPage, Run, RunPage, SkippedVacancy } from './run';
 import { Settings, TitleAudit, TitleRules, TitleRulesChange } from './settings';
 import { SourceConfig, SourceEdit } from './source';
 import { Stats } from './stats';
@@ -209,6 +209,16 @@ export class JobsApi {
    */
   startBuiltIn(): Promise<{ runId: string }> {
     return firstValueFrom(this.http.post<{ runId: string }>('/api/evaluation/runs', null));
+  }
+
+  /** The vacancies the built-in evaluation passes over, the latest refusal first. */
+  skippedVacancies() {
+    return httpResource<SkippedVacancy[]>(() => '/api/evaluation/skipped');
+  }
+
+  /** Lets the next built-in run take the skipped vacancies again; rejects with a 409 while a run goes. */
+  resetSkipped(): Promise<void> {
+    return firstValueFrom(this.http.post<void>('/api/evaluation/skipped/reset', null));
   }
 
   /** Asks the built-in run to stop after the call under way; rejects with a 409 when it no longer runs. */

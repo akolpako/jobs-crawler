@@ -65,12 +65,13 @@ export const de: Catalog = {
       prepare: 'Vorbereiten',
       applied: 'Beworben',
     },
-    waitingForText: () => 'warten auf den Text',
+    waitingForText: (n) => `${plural('de', n, { one: 'wartet', other: 'warten' })} auf den Text`,
     lastRun: (at) => `letzter Lauf ${at}`,
     droppedByTitle: (n) => `${num(n)} nach Titel aussortiert`,
     byBlockedCompany: (n) => `${num(n)} wegen einer gesperrten Firma`,
     merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
-    waitingForAgent: () => 'warten auf den Agenten',
+    waitingForAgent: (n) =>
+      `${plural('de', n, { one: 'wartet', other: 'warten' })} auf den Agenten`,
     withAgent: () => 'gerade beim Agenten',
     filteredOut: (n) => `${num(n)} herausgefiltert`,
     /** The groups of rated vacancies in the facts of Review. */

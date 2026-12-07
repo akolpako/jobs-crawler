@@ -40,6 +40,35 @@ describe('stageViews', () => {
     ]);
   });
 
+  it('agrees the waiting words with a count of one and of many', () => {
+    const words = (catalog: typeof en) => [
+      catalog.pipeline.waitingForAgent(1),
+      catalog.pipeline.waitingForAgent(2),
+      catalog.pipeline.waitingForText(1),
+      catalog.pipeline.waitingForText(2),
+      catalog.shell.waitForAgent(1),
+      catalog.shell.waitForAgent(2),
+    ];
+
+    expect(words(de)).toEqual([
+      'wartet auf den Agenten',
+      'warten auf den Agenten',
+      'wartet auf den Text',
+      'warten auf den Text',
+      '1 wartet auf den Agenten',
+      '2 warten auf den Agenten',
+    ]);
+    expect(words(en)).toEqual([
+      'waiting for the agent',
+      'waiting for the agent',
+      'waiting for text',
+      'waiting for text',
+      '1 waits for the agent',
+      '2 wait for the agent',
+    ]);
+    expect(words(ru).slice(0, 2)).toEqual(['ждёт агента', 'ждут агента']);
+  });
+
   it('gives Prepare one number of vacancies to apply to', () => {
     expect(views[3].facts).toEqual([{ count: 4, text: 'to apply' }]);
     expect(views[3].drop).toBe('1 closed by the employer');

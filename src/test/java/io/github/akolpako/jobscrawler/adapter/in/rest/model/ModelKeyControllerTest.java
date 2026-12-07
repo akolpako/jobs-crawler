@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
@@ -23,14 +24,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest(ModelKeyController.class)
+@RestSliceTest
 class ModelKeyControllerTest {
 
     private static final String NO_KEY_JSON = """
@@ -45,7 +44,7 @@ class ModelKeyControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ManageModelKeyUseCase keys;
 
     @BeforeEach

@@ -16,6 +16,14 @@ public class EnglishMainLanguage {
     @Bean
     @ConditionalOnMissingBean
     MainLanguageQuery mainLanguage() {
-        return () -> MainLanguage.EN;
+        return new English();
+    }
+
+    private static final class English implements MainLanguageQuery {
+
+        @Override
+        public MainLanguage mainLanguage() {
+            return MainLanguage.EN;
+        }
     }
 }

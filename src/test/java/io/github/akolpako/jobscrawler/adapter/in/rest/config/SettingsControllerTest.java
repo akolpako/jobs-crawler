@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
@@ -22,13 +23,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(SettingsController.class)
+@RestSliceTest
 class SettingsControllerTest {
 
     private static final String SETTINGS_JSON = """
@@ -54,7 +53,7 @@ class SettingsControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ConfigureUseCase configure;
 
     @Test

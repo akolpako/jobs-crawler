@@ -2,28 +2,20 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
-import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
-import io.github.akolpako.jobscrawler.application.model.ModelChoicesService;
-import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
-import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Instant;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(ModelChoicesController.class)
+@RestSliceTest
 class ModelChoicesControllerTest {
 
     private static final Instant CHECKED = Instant.parse("2026-12-05T09:05:00Z");
@@ -94,23 +86,5 @@ class ModelChoicesControllerTest {
                     "cost": {"filter": 0.8000, "translation": 1.5200, "rating": 0.4800, "briefs": 2.2000}},
                    {"id": "claude-sonnet-5-7", "name": "Claude Sonnet 5.7", "line": "sonnet", "lifecycle": "active",
                     "available": true, "priced": false, "known": false, "webSearch": null, "cost": null}]}""");
-    }
-
-    @TestConfiguration
-    static class Services {
-
-        @Bean
-        FakeModelKeyRepository keys() {
-            return new FakeModelKeyRepository();
-        }
-
-        @Bean
-        ModelChoicesService choices(FakeModelKeyRepository keys) {
-            return new ModelChoicesService(
-                    new ModelSettingsService(
-                            new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                    keys,
-                    new FakeModelTables(ModelTableFixture.create().build()));
-        }
     }
 }

@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveImport;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
@@ -24,13 +25,11 @@ import java.util.SequencedMap;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(ImportController.class)
+@RestSliceTest
 class ImportControllerTest {
 
     private static final MediaType ZIP = MediaType.parseMediaType("application/zip");
@@ -45,7 +44,7 @@ class ImportControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ImportArchiveUseCase importArchive;
 
     @Test

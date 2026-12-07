@@ -6,6 +6,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
@@ -15,12 +16,10 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(SkippedVacancyController.class)
+@RestSliceTest
 class SkippedVacancyControllerTest {
 
     private static final Instant REFUSED_AT = Instant.parse("2026-12-05T10:00:00Z");
@@ -28,7 +27,7 @@ class SkippedVacancyControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private RunBuiltInEvaluationUseCase builtIn;
 
     @Test

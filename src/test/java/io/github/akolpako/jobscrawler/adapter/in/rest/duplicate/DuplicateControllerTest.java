@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.collect.DuplicateRecheck;
 import io.github.akolpako.jobscrawler.application.port.in.collect.RecheckDuplicatesUseCase;
@@ -36,12 +37,10 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(DuplicateController.class)
+@RestSliceTest
 class DuplicateControllerTest {
 
     private static final Paging FIRST_PAGE = new Paging(0, DuplicateController.PAGE_SIZE);
@@ -49,13 +48,13 @@ class DuplicateControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private QueryDuplicatesUseCase duplicates;
 
-    @MockitoBean
+    @Autowired
     private LocateVacanciesUseCase places;
 
-    @MockitoBean
+    @Autowired
     private RecheckDuplicatesUseCase recheck;
 
     private static Vacancy earlier() {

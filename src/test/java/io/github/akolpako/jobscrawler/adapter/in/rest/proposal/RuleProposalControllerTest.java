@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ManageRuleProposalsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ProposalAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.UnknownProposalException;
@@ -17,14 +18,12 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest(RuleProposalController.class)
+@RestSliceTest
 class RuleProposalControllerTest {
 
     private static final Instant DECIDED_AT = Instant.parse("2026-11-21T08:00:00Z");
@@ -32,7 +31,7 @@ class RuleProposalControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ManageRuleProposalsUseCase proposals;
 
     @Test

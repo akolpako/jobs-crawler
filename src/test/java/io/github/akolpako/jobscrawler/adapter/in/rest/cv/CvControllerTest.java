@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
@@ -38,14 +39,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest(CvController.class)
+@RestSliceTest
 class CvControllerTest {
 
     private static final String MISSING = "No CV is uploaded";
@@ -84,13 +83,13 @@ class CvControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ManageCvUseCase cvs;
 
-    @MockitoBean
+    @Autowired
     private CheckCvUseCase checks;
 
-    @MockitoBean
+    @Autowired
     private AdviseCvUseCase advice;
 
     @BeforeEach

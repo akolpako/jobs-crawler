@@ -3,23 +3,22 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.ReasonInUse;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(RejectReasonController.class)
+@RestSliceTest
 class RejectReasonControllerTest {
 
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private DecideUseCase decide;
 
     @Test

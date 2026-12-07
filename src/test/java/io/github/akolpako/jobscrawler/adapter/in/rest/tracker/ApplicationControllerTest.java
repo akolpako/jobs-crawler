@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationAnchor;
@@ -38,6 +39,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,18 +47,12 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
 
-@WebMvcTest(ApplicationController.class)
-@Import(ApplicationControllerTest.FixedCalendarConfiguration.class)
+@RestSliceTest
 class ApplicationControllerTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 1);
@@ -70,19 +66,13 @@ class ApplicationControllerTest {
     private static final ApplicationUpdate INTERVIEW_TODAY = new ApplicationUpdate(
             new TimelineEntry(null, ApplicationStatus.INTERVIEW, null), null, null, null, null, List.of());
 
-    @TestConfiguration
-    static class FixedCalendarConfiguration {
-
-        @Bean
-        PipelineCalendar calendar() {
-            return new FixedCalendar(NOON_1_DEC_ZURICH, FixedCalendar.ZURICH);
-        }
-    }
-
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
+    private PipelineCalendar calendar;
+
+    @Autowired
     private TrackApplicationsUseCase applications;
 
     private static ApplicationFixture brisago() {
@@ -143,6 +133,11 @@ class ApplicationControllerTest {
                         3L),
                 1,
                 Map.of(ApplicationStatus.APPLIED, 1L, ApplicationStatus.REJECTED, 2L));
+    }
+
+    @BeforeEach
+    void standTheCalendar() {
+        new FixedCalendar(NOON_1_DEC_ZURICH, FixedCalendar.ZURICH).stub(calendar);
     }
 
     @Nested

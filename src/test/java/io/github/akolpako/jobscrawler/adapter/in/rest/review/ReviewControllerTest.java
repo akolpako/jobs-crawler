@@ -3,12 +3,11 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.review;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
-import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review;
 import io.github.akolpako.jobscrawler.application.port.in.review.ReviewUseCase;
-import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
@@ -25,15 +24,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(ReviewController.class)
-@Import(ReviewControllerTest.FixedCalendarConfiguration.class)
+@RestSliceTest
 class ReviewControllerTest {
 
     private static final Review.Duplicates NO_DUPLICATES =
@@ -42,22 +35,13 @@ class ReviewControllerTest {
             new Review.ReviewList("rejected", "Rejected", "Turned down lately", List.of());
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
 
-    @TestConfiguration
-    static class FixedCalendarConfiguration {
-
-        @Bean
-        PipelineCalendar calendar() {
-            return new FixedCalendar(HALF_PAST_MIDNIGHT_16_NOV_ZURICH, FixedCalendar.ZURICH);
-        }
-    }
-
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ReviewUseCase review;
 
-    @MockitoBean
+    @Autowired
     private LocateVacanciesUseCase places;
 
     @Test

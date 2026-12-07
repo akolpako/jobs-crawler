@@ -3,22 +3,21 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelSpending;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(ModelUsageController.class)
+@RestSliceTest
 class ModelUsageControllerTest {
 
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ModelUsageQuery usage;
 
     @Test

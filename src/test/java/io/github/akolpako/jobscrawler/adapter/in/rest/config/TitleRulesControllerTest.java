@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.config.AuditTitleRulesUseCase;
 import io.github.akolpako.jobscrawler.domain.config.FailWordUse;
 import io.github.akolpako.jobscrawler.domain.config.NearPass;
@@ -15,19 +16,17 @@ import io.github.akolpako.jobscrawler.domain.config.TitleRulesChange;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(TitleRulesController.class)
+@RestSliceTest
 class TitleRulesControllerTest {
 
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private AuditTitleRulesUseCase audit;
 
     @Test

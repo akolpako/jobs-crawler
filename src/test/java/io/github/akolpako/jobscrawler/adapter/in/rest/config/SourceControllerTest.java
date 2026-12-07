@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
@@ -27,14 +28,12 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest(SourceController.class)
+@RestSliceTest
 class SourceControllerTest {
 
     private static final SourceConfig JOBSCH = SourceConfigFixture.create()
@@ -79,10 +78,10 @@ class SourceControllerTest {
                 .build();
     }
 
-    @MockitoBean
+    @Autowired
     private ConfigureUseCase configure;
 
-    @MockitoBean
+    @Autowired
     private ResetSourceLimitsUseCase limits;
 
     @Test

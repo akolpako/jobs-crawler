@@ -5,21 +5,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import io.github.akolpako.jobscrawler.adapter.in.rest.config.SourceController;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(controllers = SourceController.class, properties = "jobs.web.allowed-origins=http://jobs.home.lan:8080")
+@RestSliceTest
 class OriginFilterTest {
 
     private static final String SOURCE_JSON = """
@@ -28,10 +25,10 @@ class OriginFilterTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private ConfigureUseCase configure;
 
-    @MockitoBean
+    @Autowired
     private ResetSourceLimitsUseCase limits;
 
     @Test

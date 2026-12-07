@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
@@ -22,41 +23,35 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(PipelineController.class)
-@Import(PipelineControllerTest.FixedCalendarConfiguration.class)
+@RestSliceTest
 class PipelineControllerTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
     private static final BuiltInStatus NOTHING_WAITS = new BuiltInStatus(
             BuiltInStatus.State.IDLE, null, null, 0, null, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS);
 
-    @TestConfiguration
-    static class FixedCalendarConfiguration {
-
-        @Bean
-        PipelineCalendar calendar() {
-            return new FixedCalendar(HALF_PAST_MIDNIGHT_16_NOV_ZURICH, FixedCalendar.ZURICH);
-        }
-    }
-
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
+    private PipelineCalendar calendar;
+
+    @Autowired
     private PipelineUseCase pipeline;
 
-    @MockitoBean
+    @Autowired
     private StatsUseCase stats;
+
+    @BeforeEach
+    void standTheCalendar() {
+        new FixedCalendar(HALF_PAST_MIDNIGHT_16_NOV_ZURICH, FixedCalendar.ZURICH).stub(calendar);
+    }
 
     @Test
     void pipeline_stagesAndAttention_returnsThemWithCommonFields() {

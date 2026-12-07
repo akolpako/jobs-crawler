@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willAnswer;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveSink;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigExport;
@@ -20,42 +21,36 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.SequencedMap;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-@WebMvcTest(ExportController.class)
-@Import(ExportControllerTest.NewYorkCalendar.class)
+@RestSliceTest
 class ExportControllerTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_20_NOV_ZURICH = Instant.parse("2026-11-19T23:30:00Z");
     private static final ConfigExport EXPORT = new ConfigExport(HALF_PAST_MIDNIGHT_20_NOV_ZURICH, files());
 
-    @TestConfiguration
-    static class NewYorkCalendar {
-
-        @Bean
-        PipelineCalendar calendar() {
-            return new FixedCalendar(HALF_PAST_MIDNIGHT_20_NOV_ZURICH, ZoneId.of("America/New_York"));
-        }
-    }
-
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
+    private PipelineCalendar calendar;
+
+    @Autowired
     private ExportConfigUseCase exportConfig;
 
-    @MockitoBean
+    @Autowired
     private ExportFullUseCase exportFull;
+
+    @BeforeEach
+    void standTheCalendar() {
+        new FixedCalendar(HALF_PAST_MIDNIGHT_20_NOV_ZURICH, ZoneId.of("America/New_York")).stub(calendar);
+    }
 
     @Test
     void export_config_returnsZipOfFiles() throws IOException {

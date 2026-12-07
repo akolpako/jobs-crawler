@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
@@ -26,12 +27,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(CvFitController.class)
+@RestSliceTest
 class CvFitControllerTest {
 
     private static final String NO_VALUES = """
@@ -50,13 +49,13 @@ class CvFitControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private CheckCvUseCase checks;
 
-    @MockitoBean
+    @Autowired
     private AdviseCvUseCase advice;
 
-    @MockitoBean
+    @Autowired
     private ManageCvUseCase cvs;
 
     @BeforeEach

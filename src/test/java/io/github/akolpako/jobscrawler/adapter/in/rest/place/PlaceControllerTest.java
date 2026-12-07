@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.place.FoundPlace;
 import io.github.akolpako.jobscrawler.application.port.in.place.KnownMatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
@@ -42,13 +43,11 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(PlaceController.class)
+@RestSliceTest
 class PlaceControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-24T08:00:00Z");
@@ -56,16 +55,16 @@ class PlaceControllerTest {
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private QueryPlacesUseCase query;
 
-    @MockitoBean
+    @Autowired
     private ManagePlacesUseCase manage;
 
-    @MockitoBean
+    @Autowired
     private SearchPlacesUseCase search;
 
-    @MockitoBean
+    @Autowired
     private TownFilesUseCase towns;
 
     private MockMvcTester.MockMvcRequestBuilder resolve(String body) {

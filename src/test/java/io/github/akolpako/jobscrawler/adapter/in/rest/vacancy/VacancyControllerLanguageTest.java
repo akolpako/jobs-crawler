@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 import static org.mockito.BDDMockito.given;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
@@ -22,31 +23,29 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(VacancyController.class)
+@RestSliceTest
 class VacancyControllerLanguageTest {
 
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
     private QueryVacanciesUseCase vacancies;
 
-    @MockitoBean
+    @Autowired
     private DecideUseCase decide;
 
-    @MockitoBean
+    @Autowired
     private MergeDuplicatesUseCase duplicates;
 
-    @MockitoBean
+    @Autowired
     private LocateVacanciesUseCase places;
 
-    @MockitoBean
+    @Autowired
     private MainLanguageQuery language;
 
     static Stream<Arguments> transitionRefusals() {

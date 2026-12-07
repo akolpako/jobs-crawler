@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.company.CompanyLogoUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
@@ -27,19 +28,14 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-@WebMvcTest(CompanyController.class)
-@Import(CompanyControllerTest.FixedCalendarConfiguration.class)
+@RestSliceTest
 class CompanyControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
@@ -56,26 +52,25 @@ class CompanyControllerTest {
             .withVersion(4L)
             .build();
 
-    @TestConfiguration
-    static class FixedCalendarConfiguration {
-
-        @Bean
-        PipelineCalendar calendar() {
-            return new FixedCalendar(NOW, FixedCalendar.ZURICH);
-        }
-    }
-
     @Autowired
     private MockMvcTester mvc;
 
-    @MockitoBean
+    @Autowired
+    private PipelineCalendar calendar;
+
+    @Autowired
     private QueryCompaniesUseCase query;
 
-    @MockitoBean
+    @Autowired
     private ManageCompaniesUseCase manage;
 
-    @MockitoBean
+    @Autowired
     private CompanyLogoUseCase logos;
+
+    @BeforeEach
+    void standTheCalendar() {
+        new FixedCalendar(NOW, FixedCalendar.ZURICH).stub(calendar);
+    }
 
     @Test
     void list_storedCompanies_returnsThemWithBriefsAndVersion() {

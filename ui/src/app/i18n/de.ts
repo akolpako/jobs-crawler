@@ -5,6 +5,10 @@ import { Catalog } from './en';
 const formats = new Formats(LOCALES.de);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
+
+const EVALUATE = 'Bewerten';
+const SKIPPED_VIEW = 'Von der eingebauten Bewertung übersprungen';
+const EVALUATE_AGAIN = 'Neu bewerten';
 /** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
 const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
@@ -22,7 +26,7 @@ export const de: Catalog = {
   screens: {
     digest: 'Übersicht',
     collect: 'Sammeln',
-    evaluate: 'Bewerten',
+    evaluate: EVALUATE,
     review: 'Sichten',
     prepare: 'Vorbereiten',
     applied: 'Beworben',
@@ -51,7 +55,7 @@ export const de: Catalog = {
   pipeline: {
     stages: {
       collect: 'Sammeln',
-      evaluate: 'Bewerten',
+      evaluate: EVALUATE,
       review: 'Sichten',
       prepare: 'Vorbereiten',
       applied: 'Beworben',
@@ -96,8 +100,9 @@ export const de: Catalog = {
         `bewertet: ${num(n)} · ${cost}${limit ? ` von ${limit}` : ''}`,
       stopTip: (progress: string) => `Bewertung anhalten: ${progress}`,
       stopping: (progress: string) => `wird angehalten… ${progress}`,
-      skipped: (n: number) =>
-        `die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: ${num(n)}; Liste und „Neu bewerten“ unter Evaluate → Übersprungen`,
+      skipped: (n: number) => `Übersprungen: ${num(n)}`,
+      skippedTip: (n: number) =>
+        `Die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: ${num(n)}; Liste und „${EVALUATE_AGAIN}“ unter ${EVALUATE} → ${SKIPPED_VIEW}`,
       failedRun: 'Die letzte eingebaute Bewertung ist fehlgeschlagen',
       reasons: {
         done: 'Fertig: Die Warteschlangen sind leer',
@@ -1933,7 +1938,7 @@ export const de: Catalog = {
       rated: 'Bewertet',
       waiting: 'Warten auf den Agenten',
       waitingShort: 'Wartend',
-      skipped: 'Von der eingebauten Bewertung übersprungen',
+      skipped: SKIPPED_VIEW,
       skippedShort: 'Übersprungen',
       history: 'Verlauf',
       runs: 'Läufe',
@@ -2005,7 +2010,7 @@ export const de: Catalog = {
     skipped: {
       lead: 'Stellen, die ein eingebauter Lauf aufgegeben hat. Die eingebaute Bewertung überspringt sie bis zu 7 Tage oder bis „Neu bewerten“; /jobs evaluate im Chat nimmt sie weiterhin.',
       list: 'Stellen, die die eingebaute Bewertung überspringt',
-      reset: 'Neu bewerten',
+      reset: EVALUATE_AGAIN,
       resetting: 'Wird zurückgesetzt…',
       resetBusy: 'Verfügbar, sobald der eingebaute Lauf beendet ist.',
       resetDone: 'Der nächste eingebaute Lauf nimmt diese Stellen wieder.',
@@ -2079,7 +2084,7 @@ export const de: Catalog = {
       translated: 'Übersetzt',
       refused: 'Zurückgestellt',
       refusedNote: (n: number) =>
-        `${num(n)}: Der Agent bewertet sie; der eingebaute Lauf versucht es in 7 Tagen oder mit neuen Kriterien erneut`,
+        `${num(n)}: Der Agent bewertet sie; der eingebaute Lauf versucht es in 7 Tagen, mit neuen Kriterien oder nach „${EVALUATE_AGAIN}“ unter ${EVALUATE} → ${SKIPPED_VIEW} erneut`,
       refusedAt: (step: string) => `im Schritt „${step}“`,
       tokens: 'Tokens und Kosten',
       total: (cost: string) => `gesamt ${cost}`,

@@ -11,6 +11,10 @@ const word = (count: number, one: string, few: string, many: string) =>
 const formats = new Formats(LOCALES.ru);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
+
+const EVALUATE = 'Оценка';
+const SKIPPED_VIEW = 'Пропущены встроенной оценкой';
+const EVALUATE_AGAIN = 'Оценить заново';
 /** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
 const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
@@ -28,7 +32,7 @@ export const ru: Catalog = {
   screens: {
     digest: 'Сводка',
     collect: 'Сбор',
-    evaluate: 'Оценка',
+    evaluate: EVALUATE,
     review: 'Просмотр',
     prepare: 'Подготовка',
     applied: 'Отклики',
@@ -57,7 +61,7 @@ export const ru: Catalog = {
   pipeline: {
     stages: {
       collect: 'Сбор',
-      evaluate: 'Оценка',
+      evaluate: EVALUATE,
       review: 'Просмотр',
       prepare: 'Подготовка',
       applied: 'Отклики',
@@ -102,8 +106,9 @@ export const ru: Catalog = {
         `оценено ${num(count)} · ${cost}${limit ? ` из ${limit}` : ''}`,
       stopTip: (progress: string) => `Остановить оценку: ${progress}`,
       stopping: (progress: string) => `останавливается… ${progress}`,
-      skipped: (count: number) =>
-        `встроенная оценка пропускает вакансии до сброса или до 7 дней: ${num(count)}; список и «Оценить заново» в Evaluate → Пропущенные`,
+      skipped: (count: number) => `Пропущено: ${num(count)}`,
+      skippedTip: (count: number) =>
+        `Встроенная оценка пропускает вакансии до сброса или до 7 дней: ${num(count)}; список и «${EVALUATE_AGAIN}» в ${EVALUATE} → ${SKIPPED_VIEW}`,
       failedRun: 'Последняя встроенная оценка не удалась',
       reasons: {
         done: 'Готово: очереди пусты',
@@ -1910,7 +1915,7 @@ export const ru: Catalog = {
       rated: 'Оценены',
       waiting: 'Ждут агента',
       waitingShort: 'Ждут',
-      skipped: 'Пропущены встроенной оценкой',
+      skipped: SKIPPED_VIEW,
       skippedShort: 'Пропущенные',
       history: 'История',
       runs: 'Запуски',
@@ -1981,7 +1986,7 @@ export const ru: Catalog = {
     skipped: {
       lead: 'Вакансии, от которых отказался встроенный запуск. Встроенная оценка пропускает их до 7 дней или до «Оценить заново»; /jobs evaluate в чате их по-прежнему берёт.',
       list: 'Вакансии, которые пропускает встроенная оценка',
-      reset: 'Оценить заново',
+      reset: EVALUATE_AGAIN,
       resetting: 'Сбрасываю…',
       resetBusy: 'Доступно, когда встроенный запуск закончится.',
       resetDone: 'Следующий встроенный запуск снова возьмёт эти вакансии.',
@@ -2053,7 +2058,7 @@ export const ru: Catalog = {
       translated: 'Переведено',
       refused: 'Отложено',
       refusedNote: (count: number) =>
-        `${num(count)}: их оценит агент; встроенный запуск попробует снова через 7 дней или с новыми критериями`,
+        `${num(count)}: их оценит агент; встроенный запуск попробует снова через 7 дней, с новыми критериями или после «${EVALUATE_AGAIN}» в ${EVALUATE} → ${SKIPPED_VIEW}`,
       refusedAt: (step: string) => `на шаге «${step}»`,
       tokens: 'Токены и стоимость',
       total: (cost: string) => `итого ${cost}`,

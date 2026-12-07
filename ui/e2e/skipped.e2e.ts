@@ -22,7 +22,8 @@ test.describe('Skipped by the built-in evaluation', () => {
     await page.goto('/digest');
 
     const line = page.locator('app-digest-page li.stage[data-stage="evaluate"] a.state');
-    await expect(line).toContainText('the built-in evaluation skips 2 vacancies until a reset');
+    await expect(line).toHaveText('2 skipped');
+    await expect(line).toHaveAttribute('title', /^The built-in evaluation skips 2 vacancies/);
     await line.click();
 
     await expect(page).toHaveURL(/\/evaluate\?view=skipped$/);
@@ -118,3 +119,16 @@ for (const [look, use] of Object.entries(LOOKS)) {
     });
   });
 }
+
+test.describe('Skipped line of the Digest, dark theme at 390px', () => {
+  test.use({ colorScheme: 'dark', viewport: { width: 390, height: 844 } });
+
+  test('shows a short link under the Evaluate tile', async ({ page, request }) => {
+    await skipTwo(request);
+    await page.goto('/digest');
+
+    const tile = page.locator('app-digest-page li.stage[data-stage="evaluate"]');
+    await expect(tile.locator('a.state')).toHaveText('2 skipped');
+    await expect(tile).toHaveScreenshot('digest-skipped-dark-phone.png');
+  });
+});

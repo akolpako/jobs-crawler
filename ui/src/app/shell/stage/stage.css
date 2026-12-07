@@ -299,6 +299,13 @@ a.run.off:hover {
   color: var(--text);
   font-weight: 500;
 }
+/* The state line that leads to a list reads as a link, not as a status. */
+.stage-facts a.state {
+  font-weight: 400;
+}
+.stage-facts a.state:hover {
+  color: var(--accent-strong);
+}
 :host(.warned) .stage-facts .state {
   color: var(--minus);
 }

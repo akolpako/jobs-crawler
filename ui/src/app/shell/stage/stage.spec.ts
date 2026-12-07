@@ -218,11 +218,18 @@ describe('Stage', () => {
 
     it('links the state line to the list it names', () => {
       const { element } = render(
-        { link: '/evaluate', state: '2 skipped', stateQuery: { view: 'skipped' } },
+        {
+          link: '/evaluate',
+          state: '2 skipped',
+          stateQuery: { view: 'skipped' },
+          stateTip: 'The built-in evaluation skips 2 vacancies',
+        },
         'large',
       );
 
-      expect(element.querySelector('a.state')?.getAttribute('href')).toBe('/evaluate?view=skipped');
+      const line = element.querySelector('a.state.link');
+      expect(line?.getAttribute('href')).toBe('/evaluate?view=skipped');
+      expect(line?.getAttribute('title')).toBe('The built-in evaluation skips 2 vacancies');
     });
 
     it('shows the violet mark when the user has something waiting', () => {

@@ -41,6 +41,8 @@ export interface StageView {
   readonly state: string | null;
   /** The query of the stage screen the state line leads to, such as the skipped vacancies; plain text when absent. */
   readonly stateQuery?: Readonly<Record<string, string>>;
+  /** The whole sentence behind a short state line, shown as its tooltip. */
+  readonly stateTip?: string;
 }
 
 /** The tooltip of a stage: the problem and the numbers. */

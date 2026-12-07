@@ -72,7 +72,10 @@ export function stageViews(
       run: builtInRun(evaluate.builtIn, w),
       state: builtInState(evaluate.builtIn, w),
       ...(evaluate.builtIn.state === 'idle' && evaluate.builtIn.skipped > 0 && !evaluate.problem
-        ? { stateQuery: { view: 'skipped' } }
+        ? {
+            stateQuery: { view: 'skipped' },
+            stateTip: w.builtIn.skippedTip(evaluate.builtIn.skipped),
+          }
         : {}),
       waitingForAgent: evaluate.waitingForAgent,
       facts: [

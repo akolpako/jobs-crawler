@@ -9,6 +9,10 @@ const formats = new Formats(LOCALES.en);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
 const num = (count: number) => formats.number(count);
 
+const EVALUATE = 'Evaluate';
+const SKIPPED_VIEW = 'Skipped by the built-in run';
+const EVALUATE_AGAIN = 'Evaluate again';
+
 /**
  * The texts of the interface in English, by screen and widget. A text with numbers, names or cases is a function of
  * them. The other languages are typed {@link Catalog}, so a missing key or another signature does not build.
@@ -28,7 +32,7 @@ export const en = {
   screens: {
     digest: 'Digest',
     collect: 'Collect',
-    evaluate: 'Evaluate',
+    evaluate: EVALUATE,
     review: 'Review',
     prepare: 'Prepare',
     applied: 'Applied',
@@ -58,7 +62,7 @@ export const en = {
   pipeline: {
     stages: {
       collect: 'Collect',
-      evaluate: 'Evaluate',
+      evaluate: EVALUATE,
       review: 'Review',
       prepare: 'Prepare',
       applied: 'Applied',
@@ -105,8 +109,9 @@ export const en = {
         `evaluated ${num(n)} · ${cost}${limit ? ` of ${limit}` : ''}`,
       stopTip: (progress: string) => `Stop the evaluation: ${progress}`,
       stopping: (progress: string) => `stopping… ${progress}`,
-      skipped: (n: number) =>
-        `the built-in evaluation skips ${num(n)} ${n === 1 ? 'vacancy' : 'vacancies'} until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → Skipped`,
+      skipped: (n: number) => `${num(n)} skipped`,
+      skippedTip: (n: number) =>
+        `The built-in evaluation skips ${num(n)} ${n === 1 ? 'vacancy' : 'vacancies'} until a reset or for up to 7 days; the list and ${EVALUATE_AGAIN} are under ${EVALUATE} → ${SKIPPED_VIEW}`,
       failedRun: 'The last built-in evaluation failed',
       reasons: {
         done: 'Done: nothing left in the queues',
@@ -1959,7 +1964,7 @@ export const en = {
       rated: 'Rated',
       waiting: 'Waiting for the agent',
       waitingShort: 'Waiting',
-      skipped: 'Skipped by the built-in run',
+      skipped: SKIPPED_VIEW,
       skippedShort: 'Skipped',
       history: 'History',
       runs: 'Runs',
@@ -2031,7 +2036,7 @@ export const en = {
     skipped: {
       lead: 'Vacancies a built-in run gave up on. The built-in evaluation passes over them for up to 7 days or until Evaluate again; /jobs evaluate in the chat still takes them.',
       list: 'Vacancies the built-in evaluation skips',
-      reset: 'Evaluate again',
+      reset: EVALUATE_AGAIN,
       resetting: 'Resetting…',
       resetBusy: 'Available once the built-in run has ended.',
       resetDone: 'The next built-in run takes these vacancies again.',
@@ -2103,7 +2108,7 @@ export const en = {
       translated: 'Translated',
       refused: 'Refused',
       refusedNote: (n: number) =>
-        `${num(n)}: the agent evaluates them; the built-in run tries again in 7 days or with new criteria`,
+        `${num(n)}: the agent evaluates them; the built-in run tries again in 7 days, with new criteria or after ${EVALUATE_AGAIN} in ${EVALUATE} → ${SKIPPED_VIEW}`,
       refusedAt: (step: string) => `at the step ${step}`,
       tokens: 'Tokens and cost',
       total: (cost: string) => `total ${cost}`,

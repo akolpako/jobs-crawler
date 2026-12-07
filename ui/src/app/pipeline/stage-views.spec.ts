@@ -152,10 +152,30 @@ describe('stageViews', () => {
     it('says how long the built-in evaluation skips the vacancies it refused and leads to their list', () => {
       const stage = evaluate({ ...READY, skipped: 2 });
 
-      expect(stage.state).toBe(
-        'the built-in evaluation skips 2 vacancies until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → Skipped',
+      expect(stage.state).toBe('2 skipped');
+      expect(stage.stateTip).toBe(
+        'The built-in evaluation skips 2 vacancies until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → Skipped by the built-in run',
       );
       expect(stage.stateQuery).toEqual({ view: 'skipped' });
+    });
+
+    it('names the stage, the view and the reset as the interface does in its language', () => {
+      const tip = (words: typeof ru) =>
+        stageViews(withBuiltIn({ ...READY, skipped: 2 }), () => '', words.pipeline)[1].stateTip;
+
+      expect(tip(ru)).toBe(
+        'Встроенная оценка пропускает вакансии до сброса или до 7 дней: 2; список и «Оценить заново» в Оценка → Пропущены встроенной оценкой',
+      );
+      expect(tip(de)).toBe(
+        'Die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: 2; Liste und „Neu bewerten“ unter Bewerten → Von der eingebauten Bewertung übersprungen',
+      );
+    });
+
+    it('keeps the line short in every language', () => {
+      const line = (words: typeof ru) =>
+        stageViews(withBuiltIn({ ...READY, skipped: 2 }), () => '', words.pipeline)[1].state;
+
+      expect([line(ru), line(de)]).toEqual(['Пропущено: 2', 'Übersprungen: 2']);
     });
 
     it('leads nowhere while nothing is skipped', () => {

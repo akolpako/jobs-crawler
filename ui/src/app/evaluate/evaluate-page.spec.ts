@@ -664,6 +664,9 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[pane] .refused span')?.textContent).toBe(
       'Vacancy vacancy-1: quote not found',
     );
+    expect(element.querySelector('[pane] h4:has(+ .refused) small')?.textContent).toBe(
+      '1: the agent evaluates them; the built-in run tries again in 7 days, with new criteria or after Evaluate again in Evaluate → Skipped by the built-in run',
+    );
   });
 
   it('says a run that found no model spent no tokens', async () => {

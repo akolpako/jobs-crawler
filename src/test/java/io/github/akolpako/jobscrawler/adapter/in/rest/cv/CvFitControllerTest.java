@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.inOrder;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceAvailability;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -89,6 +91,18 @@ class CvFitControllerTest {
                                 + ", \"language\": \"en\", \"vacancyLanguage\": \"de\", \"source\": null, \"keywords\": [], \"role\": null},"
                                 + "{\"key\": \"headline\", \"severity\": \"info\", " + NO_VALUES
                                 + ", \"language\": null, \"vacancyLanguage\": null, \"source\": null, \"keywords\": [], \"role\": \"Java Engineer\"}]}");
+    }
+
+    @Test
+    void get_readsAdviceBeforeChecks() {
+        given(advice.fit("vacancy-1")).willReturn(Optional.of(NONE));
+        given(checks.fit("vacancy-1")).willReturn(new CvFit(true, List.of()));
+
+        assertThat(mvc.get().uri("/api/vacancies/vacancy-1/cv-fit")).hasStatusOk();
+
+        InOrder reads = inOrder(advice, checks);
+        reads.verify(advice).fit("vacancy-1");
+        reads.verify(checks).fit("vacancy-1");
     }
 
     @Test

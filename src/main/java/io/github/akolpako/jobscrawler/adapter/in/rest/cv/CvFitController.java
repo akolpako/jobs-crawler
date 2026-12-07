@@ -4,8 +4,10 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,11 +29,16 @@ class CvFitController {
         this.cvs = cvs;
     }
 
+    /**
+     * Reads the advice before the checks: a call stores its keywords before it ends, so the checks read after a
+     * finished call always see the keywords of the model it ended with.
+     */
     @GetMapping("/api/vacancies/{id}/cv-fit")
     CvFitBody fit(@PathVariable String id) {
         try {
+            Optional<CvFitView> stored = advice.fit(id);
             return CvFitBody.from(
-                    checks.fit(id), advice.fit(id), advice.availability(cvs.cv().orElse(null)));
+                    checks.fit(id), stored, advice.availability(cvs.cv().orElse(null)));
         } catch (UnknownVacancyException e) {
             throw new NotFoundException(RestRefusal.NO_VACANCY.with(e.id()));
         }

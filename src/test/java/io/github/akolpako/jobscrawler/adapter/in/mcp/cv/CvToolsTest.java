@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpCalls;
@@ -49,6 +50,7 @@ import java.util.Set;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.JsonNode;
@@ -330,6 +332,19 @@ class CvToolsTest {
                          "fitRunning": true,
                          "fit": {"by": "agent", "keywords": [{"term": "Kotlin"}]}}
                         """);
+    }
+
+    @Test
+    void fitGet_readsAdviceBeforeChecks() {
+        when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
+        when(advice.fit("vacancy-1")).thenReturn(Optional.of(new CvFitView(new AdviceProgress.Idle(), null, null)));
+        when(checks.fit("vacancy-1")).thenReturn(new CvFit(true, List.of()));
+
+        mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1"));
+
+        InOrder reads = inOrder(advice, checks);
+        reads.verify(advice).fit("vacancy-1");
+        reads.verify(checks).fit("vacancy-1");
     }
 
     @Test

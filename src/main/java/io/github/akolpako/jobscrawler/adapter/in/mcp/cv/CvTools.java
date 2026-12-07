@@ -135,8 +135,8 @@ public class CvTools {
                             openWorldHint = false))
     CallToolResult fitGet(@McpToolParam(description = "The vacancy id") String vacancyId) {
         return results.call("cv_fit_get", () -> {
-            CvFit fit = checks.fit(vacancyId);
             Optional<CvFitView> stored = advice.fit(vacancyId);
+            CvFit fit = checks.fit(vacancyId);
             if (!fit.cv() || stored.isEmpty()) {
                 throw new CvMissingException();
             }

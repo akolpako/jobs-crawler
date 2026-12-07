@@ -15,7 +15,7 @@ const SKIPPED: SkippedVacancy[] = [
     stage: 'rating',
     reason: 'the rating stayed invalid after two corrections',
     runId: 'run-3',
-    refusedAt: '2026-12-05T08:12:00Z',
+    refusedAt: new Date(2026, 11, 5, 9, 12).toISOString(),
   },
   {
     vacancyId: 'vacancy-2',
@@ -24,7 +24,7 @@ const SKIPPED: SkippedVacancy[] = [
     stage: 'filter',
     reason: 'no verdict for a hard rule',
     runId: 'run-2',
-    refusedAt: '2026-12-04T08:12:00Z',
+    refusedAt: new Date(2026, 11, 4, 9, 12).toISOString(),
   },
 ];
 

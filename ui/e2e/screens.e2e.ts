@@ -146,7 +146,6 @@ for (const screen of SCREENS) {
       test('looks as agreed and passes the accessibility checks', async ({ page, request }) => {
         await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
         await screen.open(page, request);
-        await page.waitForLoadState('networkidle');
 
         await expect(page).toHaveScreenshot(`${screen.name}-${look}.png`);
         await expectAccessible(page, screen.host);

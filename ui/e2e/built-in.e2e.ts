@@ -147,7 +147,6 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await page.getByRole('button', { name: /^Built-in/ }).click();
       const pane = page.locator('app-sheet [pane]');
       await expect(pane).toContainText('Automatic · Balanced');
-      await page.waitForLoadState('networkidle');
       await expect(page.locator('app-toolbar button').filter({ hasText: /^\s*Agent/ })).toHaveText(
         /Agent\s*0/,
       );

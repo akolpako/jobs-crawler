@@ -100,7 +100,6 @@ for (const [look, options] of Object.entries(LOOKS)) {
 
     test('looks as agreed', async ({ page }) => {
       await open(page);
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`language-${look}.png`, { fullPage: look === 'phone' });
       await expectAccessible(page, 'app-language-page');
@@ -117,7 +116,6 @@ for (const language of ['ru', 'de'] as const) {
       await page.locator(`app-language-page input[value=${language}]`).check();
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page.locator('app-language-page input').first()).toBeEnabled();
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`language-${language}-light.png`, {
         mask: [page.locator('app-language-page .message')],
@@ -157,7 +155,6 @@ for (const language of ['ru', 'de'] as const) {
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
       await expect(page.getByText(LAST_COLLECTION[language])).toBeVisible();
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`digest-${language}-light.png`);
       await expectAccessible(page, 'app-digest-page');
@@ -169,7 +166,6 @@ for (const language of ['ru', 'de'] as const) {
       await page.goto('/review?list=green');
       await expect(review.current).toBeVisible();
       await expect(review.pane).toContainText('Own the architecture of the settlement services');
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`review-${language}-light.png`);
       await expectAccessible(page, 'app-review-page');
@@ -178,7 +174,6 @@ for (const language of ['ru', 'de'] as const) {
     test('Vacancy looks as agreed', async ({ page }) => {
       await speak(page, language);
       await openVacancy(page);
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`vacancy-${language}-light.png`);
       await expectAccessible(page, 'app-vacancy-page');
@@ -193,7 +188,6 @@ for (const language of ['ru', 'de'] as const) {
       const review = new ReviewScreen(page);
       await page.goto('/review?list=green');
       await expect(review.current).toBeVisible();
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`review-${language}-phone-dark.png`, {
         mask: [page.locator('app-red-flag')],
@@ -379,7 +373,6 @@ for (const language of ['ru', 'de'] as const) {
       await speak(page, language);
       await page.goto('/settings/criteria');
       await expect(page.locator('app-criteria-page h2')).toBeVisible();
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`criteria-${language}-light.png`, {
         mask: [page.locator('app-criteria-page .screen-head p')],

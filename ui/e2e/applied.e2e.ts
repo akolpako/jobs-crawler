@@ -348,7 +348,6 @@ for (const look of LOOKS) {
 
       await page.goto('/applied');
       await expect(screen(page).rows).toHaveCount(50);
-      await page.waitForLoadState('networkidle');
 
       const quiet = await dayMasks(page, {
         // Only the rows above the key hints: a mask is drawn over whatever covers its element.

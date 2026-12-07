@@ -115,7 +115,6 @@ for (const [look, options] of Object.entries(LOOKS)) {
       await open(page);
       await choose(page, await download(page, 'Configuration', 'jobs-config.zip'));
       await expect(page.locator('app-import-preview')).toBeVisible();
-      await page.waitForLoadState('networkidle');
 
       await expect(page).toHaveScreenshot(`export-${look}.png`, {
         fullPage: look === 'phone',

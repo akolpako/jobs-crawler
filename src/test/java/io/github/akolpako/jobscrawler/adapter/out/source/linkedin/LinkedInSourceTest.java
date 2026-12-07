@@ -753,6 +753,34 @@ class LinkedInSourceTest extends VacancySourceContract {
         }
 
         @Test
+        void journal_captchaPagesAnsweredOk_recordsThemBlocked() {
+            givenSearchResponse(page("captcha-200.html"));
+            givenPostingResponse(OPEN_ID, page("captcha-200.html"));
+
+            searchThenFetchTextBlocked();
+
+            assertThat(run.journal())
+                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
+                    .containsExactly(
+                            tuple(RequestEndpoint.SEARCH, 200, RequestOutcome.BLOCKED),
+                            tuple(RequestEndpoint.POSTING, 200, RequestOutcome.BLOCKED));
+        }
+
+        @Test
+        void journal_unreadablePagesAnsweredOk_recordsThemAsErrors() {
+            givenSearchResponse(page("job-posting-open.html"));
+            givenPostingResponse(CLOSED_ID, page("job-posting-open.html"));
+
+            searchThenFetchTextUnreadable();
+
+            assertThat(run.journal())
+                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
+                    .containsExactly(
+                            tuple(RequestEndpoint.SEARCH, 200, RequestOutcome.ERROR),
+                            tuple(RequestEndpoint.POSTING, 200, RequestOutcome.ERROR));
+        }
+
+        @Test
         void journal_sourceOutsideARun_isEmpty() {
             givenSearchResponse(page("search-page.html"));
             source.search(JAVA_IN_SWITZERLAND, DAY, 0);
@@ -794,6 +822,18 @@ class LinkedInSourceTest extends VacancySourceContract {
                 return;
             }
             throw new AssertionError("the posting should be gone");
+        }
+
+        private void searchThenFetchTextBlocked() {
+            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
+                    .isExactlyInstanceOf(SourceBlockedException.class);
+            assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isExactlyInstanceOf(SourceBlockedException.class);
+        }
+
+        private void searchThenFetchTextUnreadable() {
+            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
+                    .isExactlyInstanceOf(SourceException.class);
+            assertThatThrownBy(() -> run.fetchText(CLOSED_ID)).isExactlyInstanceOf(SourceException.class);
         }
 
         private void searchThenFetchTextBothFailing() {

@@ -44,6 +44,30 @@ final class RequestJournal {
                 heard.setCookieNames()));
     }
 
+    /**
+     * Renames the outcome of the last attempt when the request reads in its answer what the status does not say: a
+     * captcha page sent with 200 is a block, a 200 page the request cannot read is an error.
+     */
+    void endLastAs(RequestOutcome outcome) {
+        if (requests.isEmpty()) {
+            throw new IllegalStateException("no attempt to rename");
+        }
+        SourceRequest last = requests.removeLast();
+        requests.add(new SourceRequest(
+                last.n(),
+                last.endpoint(),
+                last.target(),
+                last.attempt(),
+                last.sentAt(),
+                last.ms(),
+                last.status(),
+                outcome,
+                last.fabric(),
+                last.pop(),
+                last.retryAfter(),
+                last.setCookieNames()));
+    }
+
     private int attempt(Sent sent) {
         if (requests.isEmpty()) {
             return 1;

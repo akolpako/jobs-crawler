@@ -13,3 +13,4 @@ place, text, number, link and image address in it is invented.
 | `blocked-429.html` | the body of a 429 answer in `text/html`: a script page with `<meta http-equiv="refresh" content="1;url=https://www.linkedin.com">` | an invented script |
 | `throttled-429.html` | the body of the site's check, answered 429 without `Retry-After`: a script page that reads the cookie `ccookie`, sets it when it is missing and loads the same address again with the parameter `original_referer` | an invented script |
 | `search-made-up.html` | a search page with what a real one rarely shows at once: a card whose link carries tracking parameters, a card without company and with a link that is not a posting address, a card without a title and a second card of the same posting | four cards |
+| `captcha-200.html` | a security check page answered 200 instead of a search page or a posting: no card, no posting number, the word `captcha` in the body | an invented check page |

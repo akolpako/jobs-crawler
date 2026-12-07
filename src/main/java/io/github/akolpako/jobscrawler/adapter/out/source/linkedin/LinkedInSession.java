@@ -111,9 +111,11 @@ final class LinkedInSession implements VacancySource {
         String body = answer.requireOk(request);
         SearchCards cards = SearchCards.parse(body);
         if (cards.items() == 0 && containsCaptcha(body)) {
+            journal.endLastAs(RequestOutcome.BLOCKED);
             throw new SourceBlockedException(request + ": captcha, blocked");
         }
         if (page == 0 && cards.cards().isEmpty()) {
+            journal.endLastAs(RequestOutcome.ERROR);
             throw new SourceException(
                     request + ": no card on the first page (" + cards.items() + " list items), not a search result");
         }
@@ -172,8 +174,10 @@ final class LinkedInSession implements VacancySource {
         JobPosting posting = JobPosting.parse(body);
         if (!posting.isOf(externalId)) {
             if (posting.numbers().isEmpty() && containsCaptcha(body)) {
+                journal.endLastAs(RequestOutcome.BLOCKED);
                 throw new SourceBlockedException(request + ": captcha, blocked");
             }
+            journal.endLastAs(RequestOutcome.ERROR);
             throw new SourceException(request + ": response is not of this posting " + posting.numbers());
         }
         return posting;
@@ -289,7 +293,7 @@ final class LinkedInSession implements VacancySource {
             throw new SourceException(status.is3xxRedirection() ? what + ", redirect to " + location : what);
         }
 
-        /** How the journal names this answer: by what it is, whatever the request then reads in it. */
+        /** How the journal names this answer by its status; the request renames it when the page says otherwise. */
         RequestOutcome outcome(RequestEndpoint endpoint) {
             if (status.isSameCodeAs(HttpStatus.OK)) {
                 return RequestOutcome.OK;

@@ -1,7 +1,7 @@
 - status
 - heading "Your CV" [level=2]
 - paragraph: One CV for every application. Replace it when you change it.
-- text: CV_Mira_Beispiel.pdf PDF · 1 page · 1 KB · added 6 Dec
+- text: /CV_Mira_Beispiel\.pdf PDF · 1 page · 1 KB · added \d+ \w+/
 - link "Open ↗":
   - /url: /api/cv/file
 - button "Text"
@@ -29,5 +29,5 @@
       - text: high Headline Your CV Mira Beispiel
       - paragraph: The headline does not say what you do (e2e)
       - paragraph: Name your role and your main skill in the first line (e2e)
-  - text: /Opus 5\.5 · \$\d+\.\d+ · 6 Dec/
+  - text: /Opus 5\.5 · \$\d+\.\d+ · \d+ \w+/
   - button "Check again"

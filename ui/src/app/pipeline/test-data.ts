@@ -62,6 +62,8 @@ export const PIPELINE: Pipeline = {
       skipped: 0,
       canStart: false,
       blockedBy: 'key_missing',
+      unpricedModel: null,
+      lastEnded: null,
     },
   },
   review: {

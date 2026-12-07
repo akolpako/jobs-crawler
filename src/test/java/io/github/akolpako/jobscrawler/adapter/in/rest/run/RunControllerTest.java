@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
+import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
@@ -14,6 +15,9 @@ import io.github.akolpako.jobscrawler.application.port.in.run.QueryRunsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -261,6 +265,21 @@ class RunControllerTest {
 
         assertThat(mvc.get().uri("/api/runs/r2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"id": "r2", "dryRun": true, "status": "running", "finishedAt": null}""");
+    }
+
+    @Test
+    void get_builtInRun_givesWhatFallbackStandsInForAndNamesOfRefused() {
+        Run run = RunFixture.builtIn()
+                .withModelsChosen(new ChosenModels("claude-haiku-5-5", "claude-opus-5-5", null, "claude-sonnet-5-5"))
+                .build();
+        run.refused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", "Java Engineer", null));
+        given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
+
+        assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"builtIn": {"smallFallback": false, "largeFallback": true,
+                             "smallInsteadOf": null, "largeInsteadOf": "claude-sonnet-5-5",
+                             "refused": [{"vacancyId": "vacancy-1", "stage": "filter", "criteriaVersion": 2,
+                                          "reason": "no verdict", "role": "Java Engineer", "company": null}]}}""");
     }
 
     @Test

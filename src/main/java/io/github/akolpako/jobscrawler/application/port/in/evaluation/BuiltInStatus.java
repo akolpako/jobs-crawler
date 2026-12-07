@@ -15,6 +15,9 @@ import org.jspecify.annotations.Nullable;
  * @param costLimitUsd the limit by money the run started with; {@code null} when none goes or it has no such limit
  * @param skipped   vacancies the recent runs gave up on, left for the agent
  * @param blockedBy why a run cannot start now; {@code null} when it can or one goes
+ * @param unpricedModel the model chosen by hand the server has no price of, when that blocks a start; {@code null}
+ *     otherwise
+ * @param lastEnded the latest run that has ended; {@code null} while one goes or before the first
  */
 public record BuiltInStatus(
         State state,
@@ -24,7 +27,9 @@ public record BuiltInStatus(
         @Nullable BigDecimal costUsd,
         @Nullable BigDecimal costLimitUsd,
         int skipped,
-        @Nullable Blocker blockedBy) {
+        @Nullable Blocker blockedBy,
+        @Nullable String unpricedModel,
+        @Nullable EndedBuiltInRun lastEnded) {
 
     public BuiltInStatus {
         Objects.requireNonNull(state, "state");

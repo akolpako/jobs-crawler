@@ -44,6 +44,13 @@ public interface RunBuiltInEvaluationUseCase {
     BuiltInStatus status();
 
     /**
+     * {@link #status()} by the activity of the stages the caller has read already, so it is not read twice.
+     *
+     * @param activity what {@link EvaluateUseCase#activity()} gave
+     */
+    BuiltInStatus status(List<EvaluationActivity> activity);
+
+    /**
      * Ends the runs a stopped server left going, when no instance holds the lock of the evaluation.
      *
      * @return how many it ended

@@ -6,6 +6,8 @@ import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -22,12 +24,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.index.IndexField;
 import org.springframework.data.mongodb.core.index.IndexInfo;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 
 @MongoSliceTest
 class MongoRunRepositoryTest extends RunRepositoryContract {
 
     private static final Instant STARTED_AT = Instant.parse("2026-11-14T08:00:00Z");
     private static final Instant FINISHED_AT = Instant.parse("2026-11-14T08:10:00Z");
+    private static final String HAIKU = "claude-haiku-5-5";
+    private static final String SONNET = "claude-sonnet-5-5";
+    private static final String OPUS = "claude-opus-5-5";
 
     @Autowired
     private MongoRunRepository repository;
@@ -75,6 +83,39 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
 
         documents.assertThat(RunDocument.COLLECTION, stored.id()).hasField("builtInRunId", "built-in-1");
         assertThat(repository.findById(stored.id())).get(RunAssert.RUN).hasBuiltInRunId("built-in-1");
+    }
+
+    @Test
+    void findById_builtInStoredBeforeInsteadOfAndNames_readsNoFallbackAndNoNames() {
+        Run run = RunFixture.builtIn()
+                .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
+                .build();
+        run.refused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", "Java Engineer", "Example AG"));
+        Run stored = repository.insert(run);
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update()
+                        .unset("builtIn.largeInsteadOf")
+                        .unset("builtIn.refused.0.role")
+                        .unset("builtIn.refused.0.company"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .hasModelsChosen(new ChosenModels(HAIKU, OPUS, null, null))
+                .hasRefused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "no verdict", null, null));
+    }
+
+    @Test
+    void insert_fallbackModel_storesWhatItStandsInFor() {
+        Run stored = repository.insert(RunFixture.builtIn()
+                .withModelsChosen(new ChosenModels(HAIKU, OPUS, null, SONNET))
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("builtIn.largeFallback", true)
+                .hasField("builtIn.largeInsteadOf", SONNET);
     }
 
     @Test

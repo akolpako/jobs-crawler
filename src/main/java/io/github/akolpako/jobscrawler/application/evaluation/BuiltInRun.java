@@ -182,7 +182,11 @@ final class BuiltInRun implements Runnable {
                             + " is available to the key of " + provider.display());
             return null;
         }
-        return new ChosenModels(small.model(), large.model(), small.fallback(), large.fallback());
+        return new ChosenModels(
+                small.model(),
+                large.model(),
+                small.fallback() ? small.preferred() : null,
+                large.fallback() ? large.preferred() : null);
     }
 
     private @Nullable ChosenModels byHand(ModelChoice.Manual manual, Set<String> offered) {
@@ -195,7 +199,7 @@ final class BuiltInRun implements Runnable {
                 return null;
             }
         }
-        return new ChosenModels(manual.smallModel(), manual.largeModel(), false, false);
+        return new ChosenModels(manual.smallModel(), manual.largeModel(), null, null);
     }
 
     private static StopReason reasonOf(ProviderFailure failure) {

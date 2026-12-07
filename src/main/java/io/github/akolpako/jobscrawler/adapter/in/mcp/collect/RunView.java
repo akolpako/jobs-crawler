@@ -14,6 +14,8 @@ import org.jspecify.annotations.Nullable;
  * @param refusal    the answer that blocked the run; {@code null} unless a site blocked it, and for a run
  *                   blocked before refusals were recorded
  * @param model    the model the evaluating agent named; {@code null} for a collect run and when it named none
+ * @param builtInRunId the run of the built-in evaluation whose batch opened this filter or rating record; {@code
+ *     null} when the agent's batch did, and for every other stage
  */
 public record RunView(
         String id,
@@ -29,7 +31,8 @@ public record RunView(
         Instant startedAt,
         @Nullable Instant finishedAt,
         @Nullable RefusalView refusal,
-        @Nullable String model) {
+        @Nullable String model,
+        @Nullable String builtInRunId) {
 
     public static RunView from(Run run) {
         return new RunView(
@@ -46,6 +49,7 @@ public record RunView(
                 run.startedAt(),
                 run.finishedAt().orElse(null),
                 RefusalView.from(run.refusal()),
-                run.model());
+                run.model(),
+                run.builtInRunId());
     }
 }

@@ -111,7 +111,7 @@ public final class RunFixture {
 
     /** Chose Haiku 5.5 and Sonnet 5.5, the first models of the tier balanced. */
     public RunFixture withModelsChosen() {
-        return withModelsChosen(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", false, false));
+        return withModelsChosen(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", null, null));
     }
 
     public RunFixture withModelsChosen(ChosenModels chosen) {

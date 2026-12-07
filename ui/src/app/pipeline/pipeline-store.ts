@@ -3,7 +3,7 @@ import { computed, effect, inject, Service, signal } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { collectQuestionNow } from '../collect/collect-question';
-import { I18n } from '../i18n/i18n';
+import { Formats, I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { StageAct } from '../shell/stage/stage-view';
 import { builtInQuestion } from './built-in-question';
@@ -32,7 +32,12 @@ export class PipelineStore {
     const words = this.i18n.t().pipeline;
     const formats = this.i18n.formats();
     return this.resource.hasValue()
-      ? stageViews(this.resource.value(), (at) => formats.dateTime(at), words)
+      ? stageViews(
+          this.resource.value(),
+          (at) => formats.dateTime(at),
+          words,
+          (at) => endedToday(at, formats),
+        )
       : emptyStages(words);
   });
   readonly working = computed(() => this.stages().some((stage) => stage.running));
@@ -195,4 +200,10 @@ export class PipelineStore {
 function isRunRunning(error: HttpErrorResponse): boolean {
   const body: unknown = error.error;
   return typeof body === 'object' && body !== null && 'runIds' in body;
+}
+
+/** The time of `at` when it was today here; `null` for an earlier day. */
+function endedToday(at: string, formats: Formats, now: Date = new Date()): string | null {
+  const ended = new Date(at);
+  return ended.toDateString() === now.toDateString() ? formats.time(ended) : null;
 }

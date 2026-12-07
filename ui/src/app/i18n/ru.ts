@@ -100,8 +100,12 @@ export const ru: Catalog = {
       start: 'Оценить моделью Claude сейчас',
       noKey: 'Задайте ключ в Настройках → ИИ, чтобы оценивать здесь',
       empty: 'Оценивать нечего: очереди пусты',
-      price:
-        'Цена модели, выбранной вручную, неизвестна: выберите другую модель или уровень либо поставьте лимит по деньгам 0 в Настройках → ИИ',
+      price: (model: string) =>
+        `Цена модели ${model}, выбранной вручную, неизвестна: выберите другую модель или уровень либо поставьте лимит по деньгам 0 в Настройках → ИИ`,
+      lastDone: (at: string, count: number, cost: string) =>
+        `встроенный запуск закончен в ${at}: оценено ${num(count)} · ${cost}`,
+      lastEnded: (at: string, end: string, count: number, cost: string) =>
+        `встроенный запуск закончен в ${at} (${end}): оценено ${num(count)} · ${cost}`,
       progress: (count: number, cost: string, limit: string | null) =>
         `оценено ${num(count)} · ${cost}${limit ? ` из ${limit}` : ''}`,
       stopTip: (progress: string) => `Остановить оценку: ${progress}`,

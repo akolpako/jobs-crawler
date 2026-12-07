@@ -54,11 +54,17 @@ public abstract class RunRepositoryContract {
                         .withLimits(20, "1.50")
                         .startedAt(STARTED_AT)
                         .build());
-        run.chooseModels(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", false, true));
+        run.chooseModels(new ChosenModels("claude-haiku-5-5", "claude-sonnet-5-5", null, "claude-opus-5-5"));
         run.used("claude-haiku-5-5", new TokenUsage(1000, 100, 20, 30, 0), new BigDecimal("0.12"));
         run.used("claude-x", new TokenUsage(10, 1, 0, 0, 2), null);
         run.counted(new BuiltInCounters(3, 2, 1));
-        run.refused(new RefusedVacancy("vacancy-1", RunStage.FILTER, 2, "Vacancy vacancy-1: the role does not match"));
+        run.refused(new RefusedVacancy(
+                "vacancy-1",
+                RunStage.FILTER,
+                2,
+                "Vacancy vacancy-1: the role does not match",
+                "Senior Java Engineer",
+                "Example Systems AG"));
         run.requestStop();
         run.end(StopReason.STOPPED, null, FINISHED_AT);
 

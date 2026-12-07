@@ -46,8 +46,20 @@ final class E2eSkipped {
                 .toList();
         Instant startedAt = Instant.now().minus(Duration.ofHours(1));
         Run run = RunFixture.builtIn().startedAt(startedAt).withModelsChosen().build();
-        run.refused(new RefusedVacancy(fetched.get(0).id(), RunStage.FILTER, version, FIRST_REASON));
-        run.refused(new RefusedVacancy(fetched.get(1).id(), RunStage.FILTER, version, SECOND_REASON));
+        run.refused(new RefusedVacancy(
+                fetched.get(0).id(),
+                RunStage.FILTER,
+                version,
+                FIRST_REASON,
+                fetched.get(0).role(),
+                null));
+        run.refused(new RefusedVacancy(
+                fetched.get(1).id(),
+                RunStage.FILTER,
+                version,
+                SECOND_REASON,
+                fetched.get(1).role(),
+                null));
         run.end(StopReason.DONE, null, startedAt.plusSeconds(40));
         runs.insert(run);
     }

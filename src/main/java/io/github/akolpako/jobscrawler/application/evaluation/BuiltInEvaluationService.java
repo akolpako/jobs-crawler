@@ -3,6 +3,8 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus.Blocker;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationActivity;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
@@ -21,11 +23,14 @@ import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -107,7 +112,17 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
 
     @Override
     public BuiltInStatus status() {
-        Optional<Run> going = journal.latest().filter(run -> run.status() == RunStatus.RUNNING);
+        return status(waiting::none);
+    }
+
+    @Override
+    public BuiltInStatus status(List<EvaluationActivity> activity) {
+        return status(() -> waiting.none(activity));
+    }
+
+    private BuiltInStatus status(BooleanSupplier nothingWaits) {
+        Optional<Run> latest = journal.latest();
+        Optional<Run> going = latest.filter(run -> run.status() == RunStatus.RUNNING);
         if (going.isPresent()) {
             Run run = going.get();
             BuiltInEvaluation evaluation = run.builtIn().orElseThrow();
@@ -119,9 +134,38 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                     evaluation.costUsd(),
                     costLimit(evaluation.limits()),
                     skippedCount(),
+                    null,
+                    null,
                     null);
         }
-        return new BuiltInStatus(BuiltInStatus.State.IDLE, null, null, 0, null, null, skippedCount(), blocker());
+        ModelSettings settings = settings();
+        Optional<String> unpriced = unpriced(settings);
+        return new BuiltInStatus(
+                BuiltInStatus.State.IDLE,
+                null,
+                null,
+                0,
+                null,
+                null,
+                skippedCount(),
+                blocker(settings, unpriced.isPresent(), nothingWaits),
+                unpriced.orElse(null),
+                latest.flatMap(BuiltInEvaluationService::ended).orElse(null));
+    }
+
+    private static Optional<EndedBuiltInRun> ended(Run run) {
+        String id = run.id();
+        Optional<Instant> finishedAt = run.finishedAt();
+        return run.builtIn()
+                .filter(evaluation -> id != null && finishedAt.isPresent())
+                .flatMap(evaluation -> evaluation
+                        .findStopReason()
+                        .map(reason -> new EndedBuiltInRun(
+                                Objects.requireNonNull(id),
+                                finishedAt.orElseThrow(),
+                                evaluation.counters().evaluated(),
+                                evaluation.costUsd(),
+                                reason)));
     }
 
     private static @Nullable BigDecimal costLimit(ModelLimits limits) {
@@ -176,15 +220,14 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
                         .stream());
     }
 
-    private @Nullable Blocker blocker() {
-        ModelSettings settings = settings();
+    private @Nullable Blocker blocker(ModelSettings settings, boolean unpriced, BooleanSupplier nothingWaits) {
         if (models.keys().find(settings.provider()).isEmpty()) {
             return Blocker.KEY_MISSING;
         }
-        if (unpriced(settings).isPresent()) {
+        if (unpriced) {
             return Blocker.PRICE_UNKNOWN;
         }
-        return waiting.none() ? Blocker.NOTHING_WAITS : null;
+        return nothingWaits.getAsBoolean() ? Blocker.NOTHING_WAITS : null;
     }
 
     @Override

@@ -455,14 +455,18 @@ public final class Run {
     }
 
     /**
-     * Ends a run of the built-in evaluation: ok or failed and marked as the reason says.
+     * Ends a run of the built-in evaluation: ok or failed and marked as the reason says. A run asked to stop that
+     * ends as {@link StopReason#DONE} ends as {@link StopReason#STOPPED}: the stop came after its last check.
      *
      * @param error English, for the journal; {@code null} when there is nothing to add
      */
-    public void end(StopReason reason, @Nullable String error, Instant now) {
+    public void end(StopReason given, @Nullable String error, Instant now) {
         requireRunning();
         CvAdviceRun advice = cvAdvice;
         BuiltInEvaluation evaluation = advice == null ? requireBuiltIn() : null;
+        StopReason reason = given == StopReason.DONE && evaluation != null && evaluation.stopRequested()
+                ? StopReason.STOPPED
+                : given;
         if (error != null) {
             addError(error);
         }

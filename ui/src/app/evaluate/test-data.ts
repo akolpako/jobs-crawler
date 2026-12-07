@@ -15,6 +15,8 @@ export function builtIn(overrides: Partial<BuiltInRun> = {}): BuiltInRun {
     large: SONNET,
     smallFallback: false,
     largeFallback: false,
+    smallInsteadOf: null,
+    largeInsteadOf: null,
     limits: { vacanciesPerStage: 100, costUsd: 2 },
     passed: 7,
     filtered: 5,

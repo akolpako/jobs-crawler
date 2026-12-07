@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import java.math.BigDecimal;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -20,6 +21,9 @@ import org.jspecify.annotations.Nullable;
  * @param skipped   vacancies the built-in evaluation gave up on, left for the agent
  * @param canStart  nothing goes and nothing blocks a start
  * @param blockedBy why a run cannot start; {@code null} when it can or one goes
+ * @param unpricedModel the model chosen by hand the server has no price of, when that blocks a start; {@code null}
+ *     otherwise
+ * @param lastEnded the latest run that has ended; {@code null} while one goes or before the first
  */
 record BuiltInStageBody(
         @KeysOf(BuiltInStatus.State.class) String state,
@@ -30,9 +34,12 @@ record BuiltInStageBody(
         @Nullable BigDecimal costLimitUsd,
         int skipped,
         boolean canStart,
-        @KeysOf(BuiltInStatus.Blocker.class) @Nullable String blockedBy) {
+        @KeysOf(BuiltInStatus.Blocker.class) @Nullable String blockedBy,
+        @Nullable String unpricedModel,
+        @Nullable EndedBuiltInRunBody lastEnded) {
 
     static BuiltInStageBody from(BuiltInStatus status) {
+        EndedBuiltInRun lastEnded = status.lastEnded();
         return new BuiltInStageBody(
                 ApiKeys.of(status.state()),
                 status.runId(),
@@ -42,6 +49,8 @@ record BuiltInStageBody(
                 status.costLimitUsd(),
                 status.skipped(),
                 status.canStart(),
-                ApiKeys.ofNullable(status.blockedBy()));
+                ApiKeys.ofNullable(status.blockedBy()),
+                status.unpricedModel(),
+                lastEnded == null ? null : EndedBuiltInRunBody.from(lastEnded));
     }
 }

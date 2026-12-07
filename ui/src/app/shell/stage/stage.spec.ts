@@ -118,6 +118,18 @@ describe('Stage', () => {
       expect(element.querySelector('.cnt.ai')?.textContent).not.toContain('99+');
     });
 
+    it('says in its tooltip all that the state line of Digest says in its own', () => {
+      const { element } = render({
+        state: '2 skipped',
+        stateQuery: { view: 'skipped' },
+        stateTip: 'The built-in evaluation skips 2 vacancies until a reset',
+      });
+
+      expect(element.querySelector('a')?.title).toBe(
+        'The built-in evaluation skips 2 vacancies until a reset; 0 waiting for the agent',
+      );
+    });
+
     it('has the name in its own element, which a phone hides on the stages that are not open', () => {
       expect(render({}).element.querySelector('.word')?.textContent).toBe('Evaluate');
     });

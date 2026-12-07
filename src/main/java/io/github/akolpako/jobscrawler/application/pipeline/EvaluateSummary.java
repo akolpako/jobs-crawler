@@ -68,7 +68,7 @@ public final class EvaluateSummary {
             attention.add(EvaluationFailed.of(lastBuiltIn.get()));
             problem = true;
         }
-        BuiltInStatus going = builtIn.status();
+        BuiltInStatus going = builtIn.status(activity);
         int waitingForFilter = 0;
         int waitingForRating = 0;
         int leased = 0;

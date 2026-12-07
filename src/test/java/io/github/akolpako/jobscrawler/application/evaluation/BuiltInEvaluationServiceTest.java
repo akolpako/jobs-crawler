@@ -40,7 +40,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
                     .isOk()
                     .hasStopReason(StopReason.DONE)
                     .hasChoice(new ModelChoice.Auto(ModelTier.BALANCED))
-                    .hasModelsChosen(new ChosenModels(ModelTableFixture.HAIKU, ModelTableFixture.SONNET, false, false));
+                    .hasModelsChosen(new ChosenModels(ModelTableFixture.HAIKU, ModelTableFixture.SONNET, null, null));
             assertThat(run.trigger()).isEqualTo(RunTrigger.MANUAL);
         }
 
@@ -49,7 +49,8 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             catalog.offers(List.of(HAIKU, OPUS));
 
             RunAssert.assertThat(startedAndRun())
-                    .hasModelsChosen(new ChosenModels(ModelTableFixture.HAIKU, ModelTableFixture.OPUS, false, true));
+                    .hasModelsChosen(new ChosenModels(
+                            ModelTableFixture.HAIKU, ModelTableFixture.OPUS, null, ModelTableFixture.SONNET));
         }
 
         @Test
@@ -68,7 +69,7 @@ class BuiltInEvaluationServiceTest extends BuiltInHarness {
             RunAssert.assertThat(startedAndRun())
                     .hasStopReason(StopReason.DONE)
                     .hasChoice(new ModelChoice.Manual(ModelTableFixture.SONNET, ModelTableFixture.OPUS))
-                    .hasModelsChosen(new ChosenModels(ModelTableFixture.SONNET, ModelTableFixture.OPUS, false, false));
+                    .hasModelsChosen(new ChosenModels(ModelTableFixture.SONNET, ModelTableFixture.OPUS, null, null));
         }
 
         @Test

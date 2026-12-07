@@ -39,6 +39,20 @@ async function evaluateFromDigest(page: Page): Promise<void> {
   });
 }
 
+/** The table of tokens and cost is no wider than its pane, and the cost of every model is in view. */
+async function expectWholeTable(page: Page): Promise<void> {
+  const wrap = page.locator('app-sheet [pane] .usage-wrap');
+  await expect(wrap).toBeVisible();
+  const outside = await wrap.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [...element.querySelectorAll('th, td')]
+      .map((cell) => cell.getBoundingClientRect())
+      .filter((cell) => cell.left < box.left - 0.5 || cell.right > box.right + 0.5).length;
+  });
+  expect(outside).toBe(0);
+  expect(await wrap.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+}
+
 test.describe('Built-in evaluation', () => {
   test('without a key play is a grey link to Settings → AI', async ({ page }) => {
     await page.goto('/evaluate');
@@ -59,6 +73,9 @@ test.describe('Built-in evaluation', () => {
     await evaluateFromDigest(page);
 
     await expect(tile(page).locator('.bdg.warn')).toHaveCount(0);
+    await expect(tile(page).locator('.state')).toHaveText(
+      /^built-in run done \d{2}:\d{2}: \d+ evaluated · \$\d+\.\d{2}$/,
+    );
     await page.goto('/evaluate?view=runs');
     await page.getByRole('button', { name: /^Built-in/ }).click();
     const row = page.locator('app-run-list .runrow').first();
@@ -67,10 +84,23 @@ test.describe('Built-in evaluation', () => {
     const pane = page.locator('app-sheet [pane]');
     await expect(pane).toContainText('Automatic · Balanced');
     await expect(pane).toContainText('claude-haiku-5-5 for the filter, places and translation');
-    await expect(pane.locator('app-data-table tbody tr').first()).toContainText('claude-haiku-5-5');
+    await expect(pane.locator('.usage tbody tr').first()).toContainText('claude-haiku-5-5');
     await expect(pane).toContainText('At the prices of');
     await expect(pane).not.toContainText('0 taken: 0 passed');
     await expectAccessible(page, 'app-evaluate-page');
+  });
+
+  test('the table of tokens and cost shows every column without scrolling at 1360px', async ({
+    page,
+    request,
+  }) => {
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await readyToEvaluate(request);
+    await evaluateFromDigest(page);
+    await page.goto('/evaluate?view=runs');
+    await page.getByRole('button', { name: /^Built-in/ }).click();
+
+    await expectWholeTable(page);
   });
 
   test('the question before a run links to Settings → AI', async ({ page, request }) => {
@@ -150,10 +180,7 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await expect(page.locator('app-toolbar button').filter({ hasText: /^\s*Agent/ })).toHaveText(
         /Agent\s*0/,
       );
-      const cost = pane.locator('app-data-table th').filter({ hasText: 'Cost' });
-      const box = await cost.boundingBox();
-      const width = page.viewportSize()?.width ?? 0;
-      expect((box?.x ?? width) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      await expectWholeTable(page);
 
       await expect(pane).toHaveScreenshot(`built-in-pane-${look}.png`, {
         mask: [
@@ -163,6 +190,17 @@ for (const [look, use] of Object.entries(LOOKS)) {
         ],
       });
       await expectAccessible(page, 'app-evaluate-page');
+    });
+
+    test('the line of the last run on Digest passes the accessibility checks', async ({
+      page,
+      request,
+    }) => {
+      await readyToEvaluate(request);
+      await evaluateFromDigest(page);
+
+      await expect(tile(page).locator('.state')).toContainText('built-in run done');
+      await expectAccessible(page, 'app-digest-page');
     });
   });
 }

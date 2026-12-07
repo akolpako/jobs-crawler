@@ -76,6 +76,14 @@ public record PlaceAlias(
         return new PlaceAlias(key, raw, new AliasState.Pending(lease), by, at, version);
     }
 
+    /** The spelling free again for the next batch; unchanged when batch {@code batchId} does not hold it. */
+    public PlaceAlias released(String batchId, Instant now) {
+        if (!leasedTo(batchId, now)) {
+            return this;
+        }
+        return new PlaceAlias(key, raw, new AliasState.Pending(), by, at, version);
+    }
+
     /** The spelling with place {@code from} replaced by {@code to}; unchanged when it does not name {@code from}. */
     public PlaceAlias replacePlace(String from, String to) {
         if (!(state instanceof AliasState.Resolved resolved)

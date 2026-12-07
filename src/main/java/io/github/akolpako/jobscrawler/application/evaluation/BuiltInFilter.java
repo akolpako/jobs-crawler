@@ -171,7 +171,7 @@ final class BuiltInFilter {
 
     /**
      * Submits what the server takes of the last answer verdict by verdict and gives up on every vacancy left without
-     * one. Nothing is given up on when the batch is gone meanwhile.
+     * one; the spellings of places it did not take are freed. Nothing is given up on when the batch is gone meanwhile.
      */
     private void giveUp(Batch batch, FilterReply reply, String problem) {
         Set<String> settled = new HashSet<>();
@@ -187,6 +187,7 @@ final class BuiltInFilter {
                 .map(BuiltInFilter::idOf)
                 .filter(id -> !settled.contains(id))
                 .forEach(id -> batches.refuse(batch, id, open.reasonFor(id, problem)));
+        batches.release(batch);
     }
 
     /**

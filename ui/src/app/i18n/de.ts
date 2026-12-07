@@ -94,8 +94,12 @@ export const de: Catalog = {
       start: 'Jetzt mit Claude bewerten',
       noKey: 'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest, um hier zu bewerten',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
-      price:
-        'Der Preis eines manuell gewählten Modells ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0',
+      price: (model: string) =>
+        `Der Preis des manuell gewählten Modells ${model} ist unbekannt: Wählen Sie ein anderes Modell oder eine Stufe, oder setzen Sie das Geldlimit unter Einstellungen → KI auf 0`,
+      lastDone: (at: string, n: number, cost: string) =>
+        `eingebauter Lauf fertig ${at}: bewertet: ${num(n)} · ${cost}`,
+      lastEnded: (at: string, end: string, n: number, cost: string) =>
+        `eingebauter Lauf beendet ${at} (${end}): bewertet: ${num(n)} · ${cost}`,
       progress: (n: number, cost: string, limit: string | null) =>
         `bewertet: ${num(n)} · ${cost}${limit ? ` von ${limit}` : ''}`,
       stopTip: (progress: string) => `Bewertung anhalten: ${progress}`,

@@ -2920,6 +2920,10 @@ components:
           - "null"
         largeFallback:
           type: boolean
+        largeInsteadOf:
+          type:
+          - string
+          - "null"
         limits:
           $ref: "#/components/schemas/RunLimitsBody"
         mode:
@@ -2948,6 +2952,10 @@ components:
           - "null"
         smallFallback:
           type: boolean
+        smallInsteadOf:
+          type:
+          - string
+          - "null"
         stopReason:
           oneOf:
           - $ref: "#/components/schemas/StopReason"
@@ -2972,6 +2980,7 @@ components:
       - filtered
       - large
       - largeFallback
+      - largeInsteadOf
       - limits
       - mode
       - passed
@@ -2982,6 +2991,7 @@ components:
       - refused
       - small
       - smallFallback
+      - smallInsteadOf
       - stopReason
       - stopRequested
       - tier
@@ -3004,6 +3014,10 @@ components:
           type:
           - number
           - "null"
+        lastEnded:
+          oneOf:
+          - $ref: "#/components/schemas/EndedBuiltInRunBody"
+          - type: "null"
         runId:
           type:
           - string
@@ -3021,16 +3035,22 @@ components:
         taken:
           type: integer
           format: int32
+        unpricedModel:
+          type:
+          - string
+          - "null"
       required:
       - blockedBy
       - canStart
       - costLimitUsd
       - costUsd
+      - lastEnded
       - runId
       - skipped
       - startedAt
       - state
       - taken
+      - unpricedModel
     BuiltInStartResponse:
       type: object
       properties:
@@ -4336,6 +4356,29 @@ components:
       - reviews
       - source
       - value
+    EndedBuiltInRunBody:
+      type: object
+      properties:
+        costUsd:
+          type:
+          - number
+          - "null"
+        evaluated:
+          type: integer
+          format: int32
+        finishedAt:
+          type: string
+          format: date-time
+        runId:
+          type: string
+        stopReason:
+          $ref: "#/components/schemas/StopReason"
+      required:
+      - costUsd
+      - evaluated
+      - finishedAt
+      - runId
+      - stopReason
     EvaluateStageBody:
       type: object
       properties:
@@ -6103,18 +6146,28 @@ components:
     RunRefusedBody:
       type: object
       properties:
+        company:
+          type:
+          - string
+          - "null"
         criteriaVersion:
           type: integer
           format: int32
         reason:
           type: string
+        role:
+          type:
+          - string
+          - "null"
         stage:
           $ref: "#/components/schemas/RunStage"
         vacancyId:
           type: string
       required:
+      - company
       - criteriaVersion
       - reason
+      - role
       - stage
       - vacancyId
     RunResponse:

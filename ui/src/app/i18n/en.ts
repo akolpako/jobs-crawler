@@ -103,8 +103,12 @@ export const en = {
       start: 'Evaluate with Claude now',
       noKey: 'Set an API key in Settings → AI to evaluate here',
       empty: 'Nothing to evaluate: the queues are empty',
-      price:
-        'The price of a model chosen under Manual is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI',
+      price: (model: string) =>
+        `The price of ${model}, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI`,
+      lastDone: (at: string, n: number, cost: string) =>
+        `built-in run done ${at}: ${num(n)} evaluated · ${cost}`,
+      lastEnded: (at: string, end: string, n: number, cost: string) =>
+        `built-in run ended ${at} (${end}): ${num(n)} evaluated · ${cost}`,
       progress: (n: number, cost: string, limit: string | null) =>
         `evaluated ${num(n)} · ${cost}${limit ? ` of ${limit}` : ''}`,
       stopTip: (progress: string) => `Stop the evaluation: ${progress}`,

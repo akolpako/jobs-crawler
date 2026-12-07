@@ -2,6 +2,7 @@ import { attention, PIPELINE, withBuiltIn } from './test-data';
 import { stageViews } from './stage-views';
 import { ru } from '../i18n/ru';
 import { de } from '../i18n/de';
+import { en } from '../i18n/en';
 
 describe('stageViews', () => {
   const views = stageViews(PIPELINE, () => '16 Nov 2026, 06:00');
@@ -120,9 +121,9 @@ describe('stageViews', () => {
       ['empty', { blockedBy: 'nothing_waits' }, 'off', 'Nothing to evaluate: the queues are empty'],
       [
         'price',
-        { blockedBy: 'price_unknown' },
+        { blockedBy: 'price_unknown', unpricedModel: 'claude-sonnet-5-7' },
         'off',
-        'The price of a model chosen under Manual is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI',
+        'The price of claude-sonnet-5-7, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI',
       ],
       ['running', RUNNING, 'stop', 'Stop the evaluation: evaluated 24 · $0.31 of $2.00'],
       [
@@ -176,6 +177,51 @@ describe('stageViews', () => {
         stageViews(withBuiltIn({ ...READY, skipped: 2 }), () => '', words.pipeline)[1].state;
 
       expect([line(ru), line(de)]).toEqual(['Пропущено: 2', 'Übersprungen: 2']);
+    });
+
+    const DONE_TODAY = {
+      runId: 'run-8',
+      finishedAt: '2026-12-07T08:18:00Z',
+      evaluated: 17,
+      costUsd: 0.38,
+      stopReason: 'done',
+    } as const;
+    const atToday = (at: string) => (at === DONE_TODAY.finishedAt ? '09:18' : null);
+    type LastEnded = NonNullable<Parameters<typeof withBuiltIn>[0]['lastEnded']>;
+    const ended = (lastEnded: LastEnded, words = en.pipeline) =>
+      stageViews(withBuiltIn({ ...READY, lastEnded }), () => '', words, atToday)[1].state;
+
+    it('says under the tile how the last run of today ended', () => {
+      expect(ended(DONE_TODAY)).toBe('built-in run done 09:18: 17 evaluated · $0.38');
+    });
+
+    it('names why a run of today ended when it did not empty the queues', () => {
+      expect(ended({ ...DONE_TODAY, stopReason: 'limit_cost' })).toBe(
+        'built-in run ended 09:18 (Limit of money reached): 17 evaluated · $0.38',
+      );
+    });
+
+    it('says nothing of a run that ended before today', () => {
+      expect(ended({ ...DONE_TODAY, finishedAt: '2026-12-01T08:18:00Z' })).toBeNull();
+    });
+
+    it('says how the last run ended in every language', () => {
+      expect([ended(DONE_TODAY, ru.pipeline), ended(DONE_TODAY, de.pipeline)]).toEqual([
+        'встроенный запуск закончен в 09:18: оценено 17 · $0.38',
+        'eingebauter Lauf fertig 09:18: bewertet: 17 · $0.38',
+      ]);
+    });
+
+    it('names the model without a price in every language', () => {
+      const tip = (words: typeof ru) =>
+        stageViews(
+          withBuiltIn({ blockedBy: 'price_unknown', unpricedModel: 'claude-sonnet-5-7' }),
+          () => '',
+          words.pipeline,
+        )[1].run?.tip;
+
+      expect(tip(ru)).toContain('claude-sonnet-5-7');
+      expect(tip(de)).toContain('claude-sonnet-5-7');
     });
 
     it('leads nowhere while nothing is skipped', () => {

@@ -25,7 +25,7 @@ import type { Catalog } from '../i18n/en';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { BuiltInPane } from './built-in-pane';
-import { builtInMarks, builtInSummary, Preferred } from './built-in-run';
+import { builtInMarks, builtInSummary } from './built-in-run';
 
 /** Which runs the list shows. */
 export type RunKind = 'all' | 'agent' | 'builtIn';
@@ -162,7 +162,6 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
             [run]="run()!"
             [builtIn]="builtIn"
             [title]="title()"
-            [preferred]="preferred()"
             [pricesAsOf]="pricesAsOf()"
             [stopping]="pipeline.starting()"
             (stop)="pipeline.stopEvaluation(run()!.id)"
@@ -254,23 +253,22 @@ export class EvaluationRunsView {
   protected readonly days = computed(() =>
     evaluationDays(this.t(), this.i18n.formats(), this.runs(), new Date()),
   );
-  protected readonly preferred = computed<Preferred>(() => {
-    const run = this.run();
-    const tier = run?.builtIn?.tier;
-    const choice = this.choices.hasValue()
-      ? this.choices.value().tiers.find((candidate) => candidate.tier === tier)
-      : undefined;
-    return { small: choice?.smallPreferred ?? null, large: choice?.largePreferred ?? null };
-  });
   protected readonly pricesAsOf = computed(() => {
     const day = this.choices.hasValue() ? this.choices.value().pricesAsOf : null;
     return day ? this.i18n.formats().date(day) : null;
   });
 
+  /** What of the built-in evaluation changes the list: a run started, took more, stopped or ended. */
+  private readonly builtInChange = computed(() => {
+    const builtIn = this.pipeline.value()?.evaluate.builtIn;
+    return builtIn
+      ? [builtIn.state, builtIn.runId, builtIn.taken, builtIn.lastEnded?.runId].join('|')
+      : null;
+  });
+
   constructor() {
     effect(() => {
-      const builtIn = this.pipeline.value()?.evaluate.builtIn;
-      if (!builtIn) return;
+      if (this.builtInChange() === null) return;
       untracked(() => {
         if (this.builtIns.hasValue()) this.builtIns.reload();
       });

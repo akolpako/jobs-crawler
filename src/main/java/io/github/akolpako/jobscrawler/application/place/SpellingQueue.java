@@ -91,6 +91,21 @@ public final class SpellingQueue implements CountSpellingsUseCase {
                 .anyMatch(alias -> alias.leasedTo(batchId, now));
     }
 
+    /** Frees the spellings batch {@code batchId} holds, so they do not wait for its lease to run out. */
+    public void release(String batchId) {
+        Instant now = clock.instant();
+        for (PlaceAlias alias : places.findAliasesByKind(Set.of(AliasKind.PENDING))) {
+            if (!alias.leasedTo(batchId, now)) {
+                continue;
+            }
+            try {
+                places.updateAlias(alias.released(batchId, now));
+            } catch (ConcurrentUpdateException e) {
+                // Marked meanwhile: no longer the batch's.
+            }
+        }
+    }
+
     /** Marks the spellings the batch holds as answered; an answer that cannot be taken is refused with its reason. */
     public List<SpellingOutcome> answer(String batchId, List<SpellingAnswer> answers) {
         Set<String> seen = new HashSet<>();

@@ -9,14 +9,6 @@ import { PillTone } from '../shared/pill/pill';
 /** What only a run of the built-in evaluation carries. */
 export type BuiltInRun = NonNullable<Run['builtIn']>;
 
-/** The models a tier prefers now, to name what a second choice stood in for. */
-export interface Preferred {
-  readonly small: string | null;
-  readonly large: string | null;
-}
-
-const NO_PREFERRED: Preferred = { small: null, large: null };
-
 /** The vacancies a run evaluated: taken by the filter and by the rating. */
 export function evaluatedCount(builtIn: BuiltInRun): number {
   return builtIn.passed + builtIn.filtered + builtIn.rated + builtIn.ratingRejected;
@@ -54,17 +46,12 @@ export function builtInSummary(t: Catalog, run: Run, builtIn: BuiltInRun): strin
 }
 
 /** Provider, models and how they were chosen, the limits and why the run ended. */
-export function builtInFacts(
-  t: Catalog,
-  run: Run,
-  builtIn: BuiltInRun,
-  preferred: Preferred = NO_PREFERRED,
-): KvPair[] {
+export function builtInFacts(t: Catalog, run: Run, builtIn: BuiltInRun): KvPair[] {
   const w = t.evaluate.runs;
   const cost = builtIn.limits.costUsd;
   return [
     { label: w.provider, value: t.settings.ai.providers[builtIn.provider] },
-    { label: w.models, value: modelsWords(t, run, builtIn, preferred) },
+    { label: w.models, value: modelsWords(t, run, builtIn) },
     {
       label: w.limits,
       value: w.limitsValue(builtIn.limits.vacanciesPerStage, cost > 0 ? usd(cost) : null),
@@ -82,7 +69,11 @@ export function builtInFacts(
   ];
 }
 
-function modelsWords(t: Catalog, run: Run, builtIn: BuiltInRun, preferred: Preferred): string {
+/**
+ * How the models were chosen and what each does; a second choice of the tier names the model it stood in for, as the
+ * run recorded it. A run recorded before the server kept that name says nothing about it.
+ */
+function modelsWords(t: Catalog, run: Run, builtIn: BuiltInRun): string {
   const w = t.evaluate.runs;
   const how =
     builtIn.mode === 'manual'
@@ -92,11 +83,11 @@ function modelsWords(t: Catalog, run: Run, builtIn: BuiltInRun, preferred: Prefe
   if (small === null || large === null) {
     return `${how}: ${run.status === 'running' ? w.notChosen : w.noModel}`;
   }
-  const smallLine = builtIn.smallFallback
-    ? `${w.smallDoes(small)} (${w.instead(preferred.small)})`
+  const smallLine = builtIn.smallInsteadOf
+    ? `${w.smallDoes(small)} (${w.instead(builtIn.smallInsteadOf)})`
     : w.smallDoes(small);
-  const largeLine = builtIn.largeFallback
-    ? `${w.largeDoes(large)} (${w.instead(preferred.large)})`
+  const largeLine = builtIn.largeInsteadOf
+    ? `${w.largeDoes(large)} (${w.instead(builtIn.largeInsteadOf)})`
     : w.largeDoes(large);
   return `${how}. ${smallLine}; ${largeLine}`;
 }

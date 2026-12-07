@@ -3,19 +3,18 @@ import { RouterLink } from '@angular/router';
 import { usd } from '../api/money';
 import { Run } from '../api/run';
 import { I18n } from '../i18n/i18n';
-import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Kv } from '../shared/kv/kv';
 import { Pill, PillTone } from '../shared/pill/pill';
-import {
-  BuiltInRun,
-  builtInFacts,
-  builtInMarks,
-  builtInSteps,
-  Preferred,
-  tokens,
-} from './built-in-run';
+import { BuiltInRun, builtInFacts, builtInMarks, builtInSteps, tokens } from './built-in-run';
 
 type Usage = BuiltInRun['usage'][number];
+
+/** A column of the table of tokens and cost: its header and what a model's row shows in it. */
+interface UsageColumn {
+  readonly key: string;
+  readonly header: string;
+  readonly value: (usage: Usage) => string;
+}
 
 /**
  * The pane of a built-in run: how the models were chosen, the limits and why it ended, the vacancies by step, tokens
@@ -23,7 +22,7 @@ type Usage = BuiltInRun['usage'][number];
  */
 @Component({
   selector: 'app-built-in-pane',
-  imports: [Kv, Pill, DataTable, CellTemplate, RouterLink],
+  imports: [Kv, Pill, RouterLink],
   template: `
     <div class="screen-head">
       <div>
@@ -64,11 +63,32 @@ type Usage = BuiltInRun['usage'][number];
         {{ w().tokens }}<small>{{ w().total(cost()) }}</small>
       </h4>
       @if (builtIn().usage.length > 0) {
-        <app-data-table [caption]="w().tokens" [columns]="columns()" [rows]="usage()">
-          <ng-template appCell="model" let-row>
-            <span class="model">{{ asUsage(row).model }}</span>
-          </ng-template>
-        </app-data-table>
+        <div class="usage-wrap">
+          <table class="usage">
+            <caption class="sr-only">
+              {{
+                w().tokens
+              }}
+            </caption>
+            <thead>
+              <tr>
+                @for (column of columns(); track column.key) {
+                  <th scope="col" [class.num]="column.key !== 'model'">{{ column.header }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of usage(); track row.model) {
+                <tr>
+                  <th scope="row" class="model">{{ row.model }}</th>
+                  @for (cell of row.cells; track cell.key) {
+                    <td class="num" [attr.data-label]="cell.header">{{ cell.value }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       } @else {
         <p class="note">{{ w().noTokens }}</p>
       }
@@ -84,7 +104,9 @@ type Usage = BuiltInRun['usage'][number];
         <ul class="refused">
           @for (item of builtIn().refused; track item.vacancyId + item.stage) {
             <li>
-              <a [routerLink]="['/vacancy', item.vacancyId]">{{ item.vacancyId }}</a>
+              <a [routerLink]="['/vacancy', item.vacancyId]">{{ item.role ?? item.vacancyId }}</a>{{
+                item.company ? ', ' + item.company : ''
+              }}
               · {{ stepName(item.stage) }}
               <span>{{ item.reason }}</span>
             </li>
@@ -132,10 +154,81 @@ type Usage = BuiltInRun['usage'][number];
       color: var(--muted);
       font-size: var(--t-meta);
     }
+    /* Every column is seen without scrolling: a narrow pane, as on a phone, gives each model a block of its own. */
+    .usage-wrap {
+      margin-top: 12px;
+      border-block: 1px solid var(--line);
+      container-type: inline-size;
+    }
+    .usage {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--t-body);
+    }
+    .usage th,
+    .usage td {
+      padding: 8px 6px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .usage thead th {
+      color: var(--muted);
+      font-size: var(--t-meta);
+      font-weight: 500;
+      border-bottom: 1px solid var(--line);
+    }
+    .usage tbody tr + tr > * {
+      border-top: 1px solid var(--line);
+    }
+    .usage .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .usage thead .num {
+      white-space: normal;
+    }
     .model {
       font-family: var(--font-num);
       font-size: var(--t-meta);
-      white-space: nowrap;
+      font-weight: 400;
+      overflow-wrap: anywhere;
+    }
+    @container (max-width: 479px) {
+      .usage thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .usage tbody tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 4px 12px;
+        padding: 8px 0;
+      }
+      .usage tbody tr + tr {
+        border-top: 1px solid var(--line);
+      }
+      .usage tbody tr + tr > * {
+        border-top: 0;
+      }
+      .usage tbody th {
+        grid-column: 1 / -1;
+        padding: 0;
+      }
+      .usage tbody td {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 0;
+      }
+      .usage tbody td::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-size: var(--t-meta);
+      }
     }
   `,
 })
@@ -148,8 +241,6 @@ export class BuiltInPane {
   readonly builtIn = input.required<BuiltInRun>();
   /** Such as `Today 09:12`. */
   readonly title = input.required<string>();
-  /** The models the tiers prefer now; nothing named before they are read. */
-  readonly preferred = input<Preferred>({ small: null, large: null });
   /** The day of the price table, already in words; `null` before it is read. */
   readonly pricesAsOf = input<string | null>(null);
   /** A stop request is on its way. */
@@ -157,9 +248,7 @@ export class BuiltInPane {
   /** Stop was pressed. */
   readonly stop = output();
 
-  protected readonly facts = computed(() =>
-    builtInFacts(this.t(), this.run(), this.builtIn(), this.preferred()),
-  );
+  protected readonly facts = computed(() => builtInFacts(this.t(), this.run(), this.builtIn()));
   protected readonly marks = computed(() => builtInMarks(this.t(), this.run()));
   protected readonly steps = computed(() =>
     builtInSteps(this.t(), this.i18n.formats(), this.builtIn()),
@@ -179,38 +268,34 @@ export class BuiltInPane {
     return status === 'failed' ? 'red' : 'ok';
   });
 
-  protected readonly columns = computed<readonly Column[]>(() => {
+  protected readonly columns = computed<readonly UsageColumn[]>(() => {
     const c = this.w().columns;
-    // The cost follows the model, so it is seen where the table is wider than the pane and the rest scrolls.
+    const f = this.i18n.formats();
     return [
-      { key: 'model', header: c.model },
-      { key: 'cost', header: c.cost, num: true },
-      { key: 'input', header: c.input, num: true },
-      { key: 'output', header: c.output, num: true },
-      { key: 'cacheWrite', header: c.cacheWrite, num: true, wide: true },
-      { key: 'cacheRead', header: c.cacheRead, num: true, wide: true },
-      { key: 'searches', header: c.searches, num: true },
+      { key: 'model', header: c.model, value: (usage) => usage.model },
+      { key: 'cost', header: c.cost, value: (usage) => usd(usage.costUsd) },
+      { key: 'input', header: c.input, value: (usage) => tokens(f, usage.inputTokens) },
+      { key: 'output', header: c.output, value: (usage) => tokens(f, usage.outputTokens) },
+      {
+        key: 'cacheWrite',
+        header: c.cacheWrite,
+        value: (usage) => tokens(f, usage.cacheWriteTokens),
+      },
+      { key: 'cacheRead', header: c.cacheRead, value: (usage) => tokens(f, usage.cacheReadTokens) },
+      { key: 'searches', header: c.searches, value: (usage) => f.number(usage.webSearches) },
     ];
   });
-  protected readonly usage = computed<TableRow<unknown>[]>(() => {
-    const f = this.i18n.formats();
+  protected readonly usage = computed(() => {
+    const numbers = this.columns().slice(1);
     return this.builtIn().usage.map((usage) => ({
-      key: usage.model,
-      data: {
-        ...usage,
-        input: tokens(f, usage.inputTokens),
-        output: tokens(f, usage.outputTokens),
-        cacheWrite: tokens(f, usage.cacheWriteTokens),
-        cacheRead: tokens(f, usage.cacheReadTokens),
-        searches: f.number(usage.webSearches),
-        cost: usd(usage.costUsd),
-      },
+      model: usage.model,
+      cells: numbers.map((column) => ({
+        key: column.key,
+        header: column.header,
+        value: column.value(usage),
+      })),
     }));
   });
-
-  protected asUsage(row: unknown): Usage {
-    return row as Usage;
-  }
 
   protected stepName(stage: string): string {
     return stage === 'rating' ? this.t().evaluate.steps.rating : this.t().evaluate.steps.filter;

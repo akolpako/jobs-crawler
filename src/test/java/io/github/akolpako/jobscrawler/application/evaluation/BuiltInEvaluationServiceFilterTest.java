@@ -31,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
@@ -81,6 +82,25 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                         .mapToObj(i -> i == 0 ? wrongRole(batch.get(i)) : pass(batch.get(i)))
                         .toList(),
                 List.of());
+    }
+
+    private static final SpellingAnswer BERN_IN_UNKNOWN_PLACE =
+            new SpellingAnswer("bern", new PlaceAnswer.Located(List.of(List.of(PlaceStep.known("place-unknown")))));
+
+    private static FilterReply wrongRolesWithUnknownPlace(FilterCall call) {
+        return answered(
+                call.batch().vacancies().stream()
+                        .map(FakeEvaluationModel::wrongRole)
+                        .toList(),
+                List.of(BERN_IN_UNKNOWN_PLACE));
+    }
+
+    private void bernWaits() {
+        places.insertAlias(PlaceAliasFixture.create().unsaved().withRaw("Bern").build());
+    }
+
+    private boolean bernFree() {
+        return places.findAlias("bern").orElseThrow().free(clock.instant());
     }
 
     private static FilterReply costly(FilterCall call) {
@@ -349,6 +369,20 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
         }
 
         @Test
+        void run_placeAnswerRefusedOneByOne_freesSpellingForNextBatch() {
+            bernWaits();
+            model.always(BuiltInEvaluationServiceFilterTest::wrongRolesWithUnknownPlace);
+
+            startedAndRun();
+
+            assertThat(model.calls())
+                    .extracting(call -> call.batch().places().spellings().size())
+                    .containsExactly(1, 1, 1, 1);
+            assertThat(model.calls().getLast().batch().id())
+                    .isNotEqualTo(model.calls().getFirst().batch().id());
+        }
+
+        @Test
         void run_refusedVacancy_goesBackToQueueAtOnce() {
             hopelessRun();
             String id = model.calls().getFirst().batch().vacancies().getFirst().id();
@@ -519,7 +553,12 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .containsExactly(verdictMissing(first));
             RunAssert.assertThat(run)
                     .hasRefused(new RefusedVacancy(
-                            first.id(), RunStage.FILTER, Journey.CRITERIA.version(), verdictMissing(first)))
+                            first.id(),
+                            RunStage.FILTER,
+                            Journey.CRITERIA.version(),
+                            verdictMissing(first),
+                            first.role(),
+                            first.company()))
                     .hasErrors(verdictMissing(first));
         }
 
@@ -549,7 +588,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                             first.id(),
                             RunStage.FILTER,
                             Journey.CRITERIA.version(),
-                            "The provider refused the request as too large"));
+                            "The provider refused the request as too large",
+                            first.role(),
+                            first.company()));
         }
     }
 
@@ -682,6 +723,17 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .hasFailedWith("Anthropic answered with KEY_REJECTED")
                     .hasStopReason(StopReason.KEY_REJECTED);
             assertThat(vacancies.get(first).lease()).isNull();
+        }
+
+        @Test
+        void run_keyRejected_freesSpellingOfBatch() {
+            bernWaits();
+            model.thenFails(ProviderFailure.KEY_REJECTED);
+
+            startedAndRun();
+
+            assertThat(model.calls().getFirst().batch().places().spellings()).isNotEmpty();
+            assertThat(bernFree()).isTrue();
         }
 
         @Test

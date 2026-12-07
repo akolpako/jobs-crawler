@@ -1154,6 +1154,30 @@ class EvaluationServiceTest {
         }
 
         @Test
+        void release_wholeBatch_freesItsSpellings() {
+            waiting("Bern");
+            fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            service.release(batch.id(), List.of());
+
+            assertThat(places.findAlias("bern").orElseThrow().free(clock.instant()))
+                    .isTrue();
+        }
+
+        @Test
+        void release_namedVacancies_keepsSpellings() {
+            waiting("Bern");
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            service.release(batch.id(), List.of(id));
+
+            assertThat(places.findAlias("bern").orElseThrow().leasedTo(batch.id(), clock.instant()))
+                    .isTrue();
+        }
+
+        @Test
         void nextBatch_secondBatch_getsNoSpellingOfTheFirst() {
             waiting("Bern");
             fetched(LocalDate.of(2026, 11, 13));

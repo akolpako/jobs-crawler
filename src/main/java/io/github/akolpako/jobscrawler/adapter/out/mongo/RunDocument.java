@@ -164,6 +164,8 @@ record RunDocument(
             @Nullable String large,
             boolean smallFallback,
             boolean largeFallback,
+            @Nullable String smallInsteadOf,
+            @Nullable String largeInsteadOf,
             LimitsDocument limits,
             List<UsageDocument> usage,
             @Nullable Decimal128 costUsd,
@@ -193,6 +195,8 @@ record RunDocument(
                     chosen == null ? null : chosen.large(),
                     chosen != null && chosen.smallFallback(),
                     chosen != null && chosen.largeFallback(),
+                    chosen == null ? null : chosen.smallInsteadOf(),
+                    chosen == null ? null : chosen.largeInsteadOf(),
                     LimitsDocument.from(evaluation.limits()),
                     evaluation.usage().stream().map(UsageDocument::from).toList(),
                     cost == null ? null : new Decimal128(cost),
@@ -243,7 +247,7 @@ record RunDocument(
             }
             return smallChosen == null || largeChosen == null
                     ? null
-                    : new ChosenModels(smallChosen, largeChosen, smallFallback, largeFallback);
+                    : new ChosenModels(smallChosen, largeChosen, smallInsteadOf, largeInsteadOf);
         }
 
         private Progress progress() {
@@ -322,15 +326,28 @@ record RunDocument(
     }
 
     /** A vacancy the run gave up on. */
-    record RefusedDocument(String vacancyId, String stage, int criteriaVersion, String reason) {
+    /** @param role absent in documents written before runs kept it, as {@code company} */
+    record RefusedDocument(
+            String vacancyId,
+            String stage,
+            int criteriaVersion,
+            String reason,
+            @Nullable String role,
+            @Nullable String company) {
 
         static RefusedDocument from(RefusedVacancy refused) {
             return new RefusedDocument(
-                    refused.vacancyId(), Keys.of(refused.stage()), refused.criteriaVersion(), refused.reason());
+                    refused.vacancyId(),
+                    Keys.of(refused.stage()),
+                    refused.criteriaVersion(),
+                    refused.reason(),
+                    refused.role(),
+                    refused.company());
         }
 
         RefusedVacancy toDomain() {
-            return new RefusedVacancy(vacancyId, Keys.parse(RunStage.class, stage), criteriaVersion, reason);
+            return new RefusedVacancy(
+                    vacancyId, Keys.parse(RunStage.class, stage), criteriaVersion, reason, role, company);
         }
     }
 

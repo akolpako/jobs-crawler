@@ -71,6 +71,11 @@ public record BuiltInEvaluation(
         return total;
     }
 
+    /** Why the run ended; empty while it goes. */
+    public Optional<StopReason> findStopReason() {
+        return progress instanceof Progress.Ended ended ? Optional.of(ended.reason()) : Optional.empty();
+    }
+
     public boolean stopRequested() {
         return progress instanceof Progress.Running running && running.stopRequested();
     }

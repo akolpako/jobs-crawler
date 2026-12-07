@@ -142,6 +142,9 @@ public class EvaluationService implements EvaluateUseCase {
                 released += release(member, batchId) ? 1 : 0;
             }
         }
+        if (named.isEmpty()) {
+            spellings.release(batchId);
+        }
         return released;
     }
 

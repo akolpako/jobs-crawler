@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The batches of one stage of one run: it takes them up to the limit of the run, counts what it took and what was
@@ -106,8 +107,20 @@ final class StageBatches {
             case FILTER -> RunStage.FILTER;
             case RATING -> RunStage.RATING;
         };
+        @Nullable
+        Vacancy vacancy = batch.vacancies().stream()
+                .filter(member -> idOf(member).equals(vacancyId))
+                .findFirst()
+                .orElse(null);
+        RefusedVacancy refused = new RefusedVacancy(
+                vacancyId,
+                runStage,
+                batch.criteria().version(),
+                reason,
+                vacancy == null ? null : vacancy.role(),
+                vacancy == null ? null : vacancy.company());
         meter.change(run -> {
-            run.refused(new RefusedVacancy(vacancyId, runStage, batch.criteria().version(), reason));
+            run.refused(refused);
             run.addError(reason.startsWith("Vacancy ") ? reason : "Vacancy " + vacancyId + ": " + reason);
         });
     }

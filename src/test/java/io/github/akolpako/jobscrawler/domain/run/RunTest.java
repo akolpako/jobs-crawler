@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 class RunTest {
@@ -35,6 +36,11 @@ class RunTest {
     }
 
     private static RunSnapshot snapshot(Run run, RunStage stage, RunState state, BuiltInEvaluation builtIn) {
+        return snapshot(run, stage, state, null, builtIn);
+    }
+
+    private static RunSnapshot snapshot(
+            Run run, RunStage stage, RunState state, String builtInRunId, BuiltInEvaluation builtIn) {
         return new RunSnapshot(
                 "r1",
                 stage,
@@ -51,10 +57,61 @@ class RunTest {
                 null,
                 null,
                 null,
-                null,
+                builtInRunId,
                 builtIn,
                 null,
                 1L);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = RunStage.class,
+            names = {"FILTER", "RATING"})
+    void startStage_byBuiltInRun_isRunningAndNamesIt(RunStage stage) {
+        Run run = Run.startStage(stage, "evaluate-1", STARTED_AT);
+
+        RunAssert.assertThat(run).hasStage(stage).hasStatus(RunStatus.RUNNING).hasBuiltInRunId("evaluate-1");
+    }
+
+    @Test
+    void startStage_byAgent_namesNoBuiltInRun() {
+        Run run = Run.startStage(RunStage.FILTER, null, STARTED_AT);
+
+        RunAssert.assertThat(run).hasBuiltInRunId(null);
+    }
+
+    @Test
+    void startStage_builtInRunOfCollect_throws() {
+        assertThatThrownBy(() -> Run.startStage(RunStage.COLLECT, "evaluate-1", STARTED_AT))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void restore_builtInRunOfCollect_throws() {
+        Run run = Run.start(RunStage.COLLECT, "jobsch", false, STARTED_AT);
+
+        assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.COLLECT, RunState.RUNNING, "evaluate-1", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void end_doneAfterStopRequested_endsStopped() {
+        Run run = RunFixture.builtIn().build();
+        run.requestStop();
+
+        run.end(StopReason.DONE, null, FINISHED_AT);
+
+        RunAssert.assertThat(run).isOk().hasMarks(RunMark.STOPPED).hasStopReason(StopReason.STOPPED);
+    }
+
+    @Test
+    void end_limitAfterStopRequested_keepsLimit() {
+        Run run = RunFixture.builtIn().build();
+        run.requestStop();
+
+        run.end(StopReason.LIMIT_VACANCIES, null, FINISHED_AT);
+
+        RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_VACANCIES);
     }
 
     @Test
@@ -122,7 +179,7 @@ class RunTest {
     @Test
     void chooseModels_chosenAlready_throws() {
         Run run = RunFixture.builtIn().withModelsChosen().build();
-        ChosenModels other = new ChosenModels(HAIKU, HAIKU, false, true);
+        ChosenModels other = new ChosenModels(HAIKU, HAIKU, null, "claude-sonnet-5-5");
 
         assertThatThrownBy(() -> run.chooseModels(other)).isInstanceOf(IllegalStateException.class);
     }

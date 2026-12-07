@@ -61,7 +61,8 @@ public interface EvaluateUseCase {
      * Puts vacancies of a batch back in the queue without verdicts, so that a batch given up on is not left to run
      * out its lease. A vacancy no longer leased to the batch is left as it is.
      *
-     * @param vacancyIds the vacancies to put back; empty for every vacancy of the batch still without a verdict
+     * @param vacancyIds the vacancies to put back; empty for every vacancy of the batch still without a verdict and
+     *     every spelling of a place it holds without an answer
      * @return how many went back
      */
     int release(String batchId, List<String> vacancyIds);

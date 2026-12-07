@@ -38,11 +38,13 @@ export function emptyStages(words: StageWords = en.pipeline): StageView[] {
  *
  * @param lastRun formats the start of the last collect run
  * @param w the texts of the language of the interface
+ * @param endedToday the time of an end that was today, `null` for an earlier one: Digest names only a run of today
  */
 export function stageViews(
   pipeline: Pipeline,
   lastRun: (at: string) => string,
   w: StageWords = en.pipeline,
+  endedToday: (at: string) => string | null = () => null,
 ): StageView[] {
   const { collect, evaluate, review, prepare, applied, attention } = pipeline;
   const source = collect.sources.find((s) => s.badge !== null)?.badge ?? null;
@@ -70,7 +72,7 @@ export function stageViews(
       running: evaluate.running,
       problem: evaluate.problem ? evaluateProblem(attention, w) : null,
       run: builtInRun(evaluate.builtIn, w),
-      state: builtInState(evaluate.builtIn, w),
+      state: builtInState(evaluate.builtIn, w, endedToday),
       ...(evaluate.builtIn.state === 'idle' && evaluate.builtIn.skipped > 0 && !evaluate.problem
         ? {
             stateQuery: { view: 'skipped' },
@@ -147,15 +149,41 @@ function progress(builtIn: BuiltIn, w: StageWords): string {
   return w.builtIn.progress(builtIn.taken, usd(builtIn.costUsd), limit);
 }
 
-function builtInState(builtIn: BuiltIn, w: StageWords): string | null {
+function builtInState(
+  builtIn: BuiltIn,
+  w: StageWords,
+  endedToday: (at: string) => string | null,
+): string | null {
   switch (builtIn.state) {
     case 'running':
       return progress(builtIn, w);
     case 'stopping':
       return w.builtIn.stopping(progress(builtIn, w));
     case 'idle':
-      return builtIn.skipped > 0 ? w.builtIn.skipped(builtIn.skipped) : null;
+      return builtIn.skipped > 0
+        ? w.builtIn.skipped(builtIn.skipped)
+        : lastEnded(builtIn, w, endedToday);
   }
+}
+
+/** "built-in run done 09:18: 17 evaluated · $0.38" for a run that ended today; nothing for an older one. */
+function lastEnded(
+  builtIn: BuiltIn,
+  w: StageWords,
+  endedToday: (at: string) => string | null,
+): string | null {
+  const last = builtIn.lastEnded;
+  const at = last ? endedToday(last.finishedAt) : null;
+  if (!last || at === null) return null;
+  const cost = usd(last.costUsd);
+  return last.stopReason === 'done'
+    ? w.builtIn.lastDone(at, last.evaluated, cost)
+    : w.builtIn.lastEnded(
+        at,
+        w.builtIn.reasons[last.stopReason] ?? last.stopReason,
+        last.evaluated,
+        cost,
+      );
 }
 
 /** Play, Stop or a grey button by `builtIn` of Evaluate. */
@@ -173,7 +201,7 @@ function builtInRun(builtIn: BuiltIn, w: StageWords): StageRun {
     case 'nothing_waits':
       return { act: 'off', tip: words.empty };
     case 'price_unknown':
-      return { act: 'off', tip: words.price };
+      return { act: 'off', tip: words.price(builtIn.unpricedModel ?? '—') };
     case null:
       return { act: 'evaluate', tip: words.start };
   }

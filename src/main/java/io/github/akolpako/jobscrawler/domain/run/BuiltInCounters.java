@@ -34,6 +34,11 @@ public record BuiltInCounters(
         }
     }
 
+    /** Vacancies the filter and the rating decided on. */
+    public int evaluated() {
+        return passed + filtered + rated + ratingRejected;
+    }
+
     /** What the filter stored. */
     public BuiltInCounters(int passed, int filtered, int places) {
         this(passed, filtered, places, 0, 0, 0, 0, 0);

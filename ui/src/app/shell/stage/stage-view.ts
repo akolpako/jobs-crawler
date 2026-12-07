@@ -50,7 +50,7 @@ export function stageTip(stage: StageView): string {
   const facts = stage.facts.map((fact) =>
     fact.count === undefined ? fact.text : `${fact.count} ${fact.text}`,
   );
-  return [stage.problem ?? stage.state, ...facts]
+  return [stage.problem ?? stage.stateTip ?? stage.state, ...facts]
     .filter((part): part is string => !!part)
     .join('; ');
 }

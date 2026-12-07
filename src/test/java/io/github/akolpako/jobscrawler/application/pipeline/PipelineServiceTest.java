@@ -3,6 +3,8 @@ package io.github.akolpako.jobscrawler.application.pipeline;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
@@ -47,6 +49,7 @@ import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
@@ -76,6 +79,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
@@ -129,14 +133,14 @@ class PipelineServiceTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final PipelineClock pipelineClock = new PipelineClock(new FakeSettingsRepository(), clock);
     private final FakeVacancySource jobsch = new FakeVacancySource("jobsch");
-    private final EvaluationService evaluation = new EvaluationService(
+    private final EvaluationService evaluation = spy(new EvaluationService(
             new EvaluationStores(vacancies, criteria, runs),
             new CompanyFacts(companies, applications, pipelineClock),
             new SpellingQueue(
                     new PlaceStores(places, vacancies, sources),
                     new FakeTownRepository().downloads(places, clock),
                     clock),
-            clock);
+            clock));
     private final FakeModelKeyRepository modelKeys = new FakeModelKeyRepository();
     private final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();
     private final FakeModelTables modelTables =
@@ -268,7 +272,9 @@ class PipelineServiceTest {
                                     null,
                                     null,
                                     0,
-                                    BuiltInStatus.Blocker.KEY_MISSING)));
+                                    BuiltInStatus.Blocker.KEY_MISSING,
+                                    null,
+                                    null)));
             assertThat(pipeline.review())
                     .isEqualTo(new Pipeline.ReviewStage(Map.of("green", 1, "yellow", 0, "red", 1), 1, 1, 1, 0));
             assertThat(pipeline.prepare()).isEqualTo(new Pipeline.Prepare(3, 1));
@@ -697,8 +703,60 @@ class PipelineServiceTest {
                             new BigDecimal("0.00"),
                             new BigDecimal("2.00"),
                             0,
+                            null,
+                            null,
                             null));
             assertThat(pipeline.attention()).isEmpty();
+        }
+
+        @Test
+        void pipeline_builtInIdle_readsActivityOnce() {
+            store(vacancies, journeys.discovered(WEEK_AGO).fetched());
+            modelKeys.save(ModelKeyFixture.create().build());
+
+            service.pipeline();
+
+            verify(evaluation).activity();
+        }
+
+        @Test
+        void pipeline_builtInRunEnded_givesItAsLastEnded() {
+            Run ended = runs.insert(RunFixture.builtIn()
+                    .startedAt(WEEK_AGO)
+                    .withUsage(ModelTableFixture.HAIKU, "0.38")
+                    .endedAt(WEEK_AGO.plusSeconds(90), StopReason.DONE, null)
+                    .build());
+
+            assertThat(service.pipeline().evaluate().builtIn().lastEnded())
+                    .isEqualTo(new EndedBuiltInRun(
+                            ended.id(), WEEK_AGO.plusSeconds(90), 0, new BigDecimal("0.38"), StopReason.DONE));
+        }
+
+        @Test
+        void pipeline_builtInRunGoesAfterAnother_givesNoLastEnded() {
+            runs.insert(RunFixture.builtIn()
+                    .startedAt(WEEK_AGO)
+                    .endedAt(WEEK_AGO.plusSeconds(90), StopReason.DONE, null)
+                    .build());
+            store(vacancies, journeys.discovered(WEEK_AGO).fetched());
+            modelKeys.save(ModelKeyFixture.create().build());
+            builtIn.start();
+
+            assertThat(service.pipeline().evaluate().builtIn().lastEnded()).isNull();
+        }
+
+        @Test
+        void pipeline_manualModelWithoutPrice_namesIt() {
+            store(vacancies, journeys.discovered(WEEK_AGO).fetched());
+            modelKeys.save(ModelKeyFixture.create().build());
+            modelSettings.save(ModelSettingsFixture.create()
+                    .withModels(ModelTableFixture.HAIKU, "claude-new-6")
+                    .build());
+
+            BuiltInStatus status = service.pipeline().evaluate().builtIn();
+
+            assertThat(status.blockedBy()).isEqualTo(BuiltInStatus.Blocker.PRICE_UNKNOWN);
+            assertThat(status.unpricedModel()).isEqualTo("claude-new-6");
         }
 
         @Test

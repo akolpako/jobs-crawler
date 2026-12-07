@@ -140,6 +140,35 @@ class CollectToolsTest {
     }
 
     @Test
+    void runsLast_stepOfBuiltInRun_namesTheRun() {
+        Run step = Run.restore(new RunSnapshot(
+                "r6",
+                RunStage.RATING,
+                null,
+                false,
+                null,
+                null,
+                RunState.RUNNING,
+                RunCounters.evaluation(3, 0),
+                Set.of(),
+                List.of(),
+                STARTED_AT,
+                null,
+                null,
+                null,
+                null,
+                "r7",
+                null,
+                null,
+                1L));
+        Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
+        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(step), paging, 1));
+
+        ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
+                [{"id": "r6", "stage": "rating", "builtInRunId": "r7"}]""");
+    }
+
+    @Test
     void runsLast_limitOutOfRange_answersError() {
         ToolCallAssert.assertThat(mcp.call("runs_last", Map.of("limit", 51)))
                 .isError("limit muss zwischen 1 und 50 liegen");

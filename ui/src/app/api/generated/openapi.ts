@@ -1204,6 +1204,7 @@ export interface components {
             readonly filtered: number;
             readonly large: string | null;
             readonly largeFallback: boolean;
+            readonly largeInsteadOf: string | null;
             readonly limits: components["schemas"]["RunLimitsBody"];
             readonly mode: components["schemas"]["ModelMode"];
             /** Format: int32 */
@@ -1218,6 +1219,7 @@ export interface components {
             readonly refused: readonly components["schemas"]["RunRefusedBody"][];
             readonly small: string | null;
             readonly smallFallback: boolean;
+            readonly smallInsteadOf: string | null;
             readonly stopReason: components["schemas"]["StopReason"] | null;
             readonly stopRequested: boolean;
             readonly tier: components["schemas"]["ModelTier"] | null;
@@ -1230,6 +1232,7 @@ export interface components {
             readonly canStart: boolean;
             readonly costLimitUsd: number | null;
             readonly costUsd: number | null;
+            readonly lastEnded: components["schemas"]["EndedBuiltInRunBody"] | null;
             readonly runId: string | null;
             /** Format: int32 */
             readonly skipped: number;
@@ -1238,6 +1241,7 @@ export interface components {
             readonly state: components["schemas"]["BuiltInStatusState"];
             /** Format: int32 */
             readonly taken: number;
+            readonly unpricedModel: string | null;
         };
         readonly BuiltInStartResponse: {
             readonly runId: string;
@@ -1653,6 +1657,15 @@ export interface components {
             readonly source: string;
             /** Format: double */
             readonly value: number;
+        };
+        readonly EndedBuiltInRunBody: {
+            readonly costUsd: number | null;
+            /** Format: int32 */
+            readonly evaluated: number;
+            /** Format: date-time */
+            readonly finishedAt: string;
+            readonly runId: string;
+            readonly stopReason: components["schemas"]["StopReason"];
         };
         readonly EvaluateStageBody: {
             readonly builtIn: components["schemas"]["BuiltInStageBody"];
@@ -2284,9 +2297,11 @@ export interface components {
             readonly secondsFromStart: number;
         };
         readonly RunRefusedBody: {
+            readonly company: string | null;
             /** Format: int32 */
             readonly criteriaVersion: number;
             readonly reason: string;
+            readonly role: string | null;
             readonly stage: components["schemas"]["RunStage"];
             readonly vacancyId: string;
         };

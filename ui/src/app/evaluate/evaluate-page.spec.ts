@@ -8,7 +8,7 @@ import { PIPELINE } from '../pipeline/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
-import { builtInRunOf } from './test-data';
+import { builtInRunOf, HAIKU } from './test-data';
 import { EXPECTED } from '../settings/ai/ai-testing';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
@@ -620,7 +620,15 @@ describe('EvaluatePage', () => {
   });
 
   it('shows the models, the steps, tokens and cost of a built-in run in the pane', async () => {
-    await openRuns([], [builtInRunOf({}, { largeFallback: true, large: 'claude-sonnet-5' })]);
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          {},
+          { largeFallback: true, large: 'claude-sonnet-5', largeInsteadOf: 'claude-sonnet-5-5' },
+        ),
+      ],
+    );
     const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
 
     expect(pane).toContain('Automatic · Balanced');
@@ -632,8 +640,55 @@ describe('EvaluatePage', () => {
     expect(pane).toContain('7 taken: 6 rated, 1 rejected by a red flag');
     expect(pane).toContain('total $0.37');
     expect(pane).toContain('At the prices of');
-    expect(element.querySelectorAll('[pane] app-data-table tbody tr')).toHaveLength(2);
-    expect(element.querySelector('[pane] app-data-table tbody tr')?.textContent).toContain('61.8k');
+    expect(element.querySelectorAll('[pane] .usage tbody tr')).toHaveLength(2);
+    expect(element.querySelector('[pane] .usage tbody tr')?.textContent).toContain('61.8k');
+    expect(
+      [...element.querySelectorAll('[pane] .usage thead th')].map((th) => th.textContent?.trim()),
+    ).toEqual(['Model', 'Cost', 'Input', 'Output', 'Cache write', 'Cache read', 'Searches']);
+    expect(
+      [...element.querySelectorAll('[pane] .usage tbody tr:first-child td')].map((td) =>
+        td.getAttribute('data-label'),
+      ),
+    ).toEqual(['Cost', 'Input', 'Output', 'Cache write', 'Cache read', 'Searches']);
+  });
+
+  it('names what a second choice stood in for from the run, not from the tiers now', async () => {
+    await openRuns(
+      [],
+      [builtInRunOf({}, { smallFallback: true, small: 'claude-haiku-5', smallInsteadOf: HAIKU })],
+    );
+    const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    expect(pane).toContain(
+      'claude-haiku-5 for the filter, places and translation (instead of claude-haiku-5-5: not available to this key)',
+    );
+  });
+
+  it('names no model a second choice stood in for in a run recorded before the server kept it', async () => {
+    await openRuns([], [builtInRunOf({}, { largeFallback: true, large: 'claude-sonnet-5' })]);
+    const pane = element.querySelector('[pane]')?.textContent ?? '';
+
+    expect(pane).not.toContain('instead of');
+  });
+
+  it('reads the built-in runs again only when the pipeline shows a change of the built-in evaluation', async () => {
+    await openRuns([], [builtInRunOf()]);
+    const store = TestBed.inject(PipelineStore);
+
+    store.reload();
+    await answer('/api/pipeline', PIPELINE);
+    await render();
+    http.expectNone('/api/runs?stage=evaluate&page=0');
+
+    store.reload();
+    await answer('/api/pipeline', {
+      ...PIPELINE,
+      evaluate: {
+        ...PIPELINE.evaluate,
+        builtIn: { ...PIPELINE.evaluate.builtIn, state: 'running', runId: 'e2', taken: 4 },
+      },
+    });
+    await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
   });
 
   it('marks a run stopped at its limit and lists the vacancies it refused', async () => {
@@ -650,6 +705,16 @@ describe('EvaluatePage', () => {
                 stage: 'filter',
                 criteriaVersion: 3,
                 reason: 'Vacancy vacancy-1: quote not found',
+                role: 'Senior Java Engineer',
+                company: 'Example Systems AG',
+              },
+              {
+                vacancyId: 'vacancy-2',
+                stage: 'rating',
+                criteriaVersion: 3,
+                reason: 'Vacancy vacancy-2: summary missing',
+                role: null,
+                company: null,
               },
             ],
           },
@@ -661,11 +726,16 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[pane] .refused a')?.getAttribute('href')).toBe(
       '/vacancy/vacancy-1',
     );
+    expect(
+      [...element.querySelectorAll('[pane] .refused li')].map((li) =>
+        li.firstChild?.parentElement?.textContent?.replace(/\s+/g, ' ').split(' · ')[0].trim(),
+      ),
+    ).toEqual(['Senior Java Engineer, Example Systems AG', 'vacancy-2']);
     expect(element.querySelector('[pane] .refused span')?.textContent).toBe(
       'Vacancy vacancy-1: quote not found',
     );
     expect(element.querySelector('[pane] h4:has(+ .refused) small')?.textContent).toBe(
-      '1: the agent evaluates them; the built-in run tries again in 7 days, with new criteria or after Evaluate again in Evaluate → Skipped by the built-in run',
+      '2: the agent evaluates them; the built-in run tries again in 7 days, with new criteria or after Evaluate again in Evaluate → Skipped by the built-in run',
     );
   });
 

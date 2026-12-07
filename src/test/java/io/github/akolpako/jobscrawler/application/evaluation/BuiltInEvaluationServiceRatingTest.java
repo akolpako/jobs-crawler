@@ -179,7 +179,12 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
             RunAssert.assertThat(run)
                     .hasRefused(new RefusedVacancy(
-                            posting.id(), RunStage.RATING, Journey.CRITERIA.version(), summaryMissing(posting)))
+                            posting.id(),
+                            RunStage.RATING,
+                            Journey.CRITERIA.version(),
+                            summaryMissing(posting),
+                            posting.role(),
+                            posting.company()))
                     .hasErrors(summaryMissing(posting));
         }
 

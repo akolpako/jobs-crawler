@@ -22,6 +22,9 @@ import org.jspecify.annotations.Nullable;
  *                      and for a run that found no model
  * @param large         the model of the rating and the briefs; {@code null} as {@code small}
  * @param smallFallback whether the tier gave another model than the first of its list
+ * @param smallInsteadOf the first model of the tier's list that {@code small} stands in for; {@code null} when it
+ *     stands in for none, and for runs before the server kept it
+ * @param largeInsteadOf the same for {@code large}
  * @param usage         by model, in the order of first use
  * @param costUsd       of every call together, in dollars; {@code null} when the price of a model used is unknown
  * @param passed        vacancies that passed the hard rules in this run
@@ -44,6 +47,8 @@ record BuiltInRunBody(
         @Nullable String large,
         boolean smallFallback,
         boolean largeFallback,
+        @Nullable String smallInsteadOf,
+        @Nullable String largeInsteadOf,
         RunLimitsBody limits,
         List<RunUsageBody> usage,
         @Nullable BigDecimal costUsd,
@@ -70,6 +75,8 @@ record BuiltInRunBody(
                 chosen == null ? null : chosen.large(),
                 chosen != null && chosen.smallFallback(),
                 chosen != null && chosen.largeFallback(),
+                chosen == null ? null : chosen.smallInsteadOf(),
+                chosen == null ? null : chosen.largeInsteadOf(),
                 new RunLimitsBody(
                         evaluation.limits().vacanciesPerStage(),
                         evaluation.limits().costUsd()),

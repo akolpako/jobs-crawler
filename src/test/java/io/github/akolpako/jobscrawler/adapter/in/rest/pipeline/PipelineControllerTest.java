@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Stats;
@@ -34,7 +35,7 @@ class PipelineControllerTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
     private static final BuiltInStatus NOTHING_WAITS = new BuiltInStatus(
-            BuiltInStatus.State.IDLE, null, null, 0, null, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS);
+            BuiltInStatus.State.IDLE, null, null, 0, null, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS, null, null);
 
     @Autowired
     private MockMvcTester mvc;
@@ -210,6 +211,8 @@ class PipelineControllerTest {
                                         new BigDecimal("0.31"),
                                         new BigDecimal("2.00"),
                                         0,
+                                        null,
+                                        null,
                                         null)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
@@ -247,7 +250,9 @@ class PipelineControllerTest {
                                         null,
                                         null,
                                         0,
-                                        BuiltInStatus.Blocker.KEY_MISSING)),
+                                        BuiltInStatus.Blocker.KEY_MISSING,
+                                        null,
+                                        null)),
                         new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
                         new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
@@ -257,6 +262,51 @@ class PipelineControllerTest {
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"evaluate": {"builtIn": {"state": "idle", "runId": null, "canStart": false,
                                           "blockedBy": "key_missing"}}}""");
+    }
+
+    @Test
+    void pipeline_builtInIdleAfterRun_givesLastEndedAndUnpricedModel() {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(false, List.of(), false, 0, HALF_PAST_MIDNIGHT_16_NOV_ZURICH, 0, 0, 0),
+                        new Pipeline.Evaluate(
+                                false,
+                                false,
+                                4,
+                                0,
+                                0,
+                                null,
+                                0,
+                                Map.of(),
+                                Map.of(),
+                                new BuiltInStatus(
+                                        BuiltInStatus.State.IDLE,
+                                        null,
+                                        null,
+                                        0,
+                                        null,
+                                        null,
+                                        0,
+                                        BuiltInStatus.Blocker.PRICE_UNKNOWN,
+                                        "claude-new-6",
+                                        new EndedBuiltInRun(
+                                                "r9",
+                                                HALF_PAST_MIDNIGHT_16_NOV_ZURICH,
+                                                17,
+                                                new BigDecimal("0.38"),
+                                                StopReason.DONE))),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(),
+                        0));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"evaluate": {"builtIn": {"state": "idle", "blockedBy": "price_unknown",
+                                          "unpricedModel": "claude-new-6",
+                                          "lastEnded": {"runId": "r9", "finishedAt": "2026-11-15T23:30:00Z",
+                                                        "evaluated": 17, "costUsd": 0.38,
+                                                        "stopReason": "done"}}}}""");
     }
 
     @Test

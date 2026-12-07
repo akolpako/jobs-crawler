@@ -781,6 +781,38 @@ class LinkedInSourceTest extends VacancySourceContract {
         }
 
         @Test
+        void journal_postingWithoutDescription_recordsItAsError() {
+            givenPostingResponse(
+                    OPEN_ID,
+                    withSuccess(
+                            html("job-posting-open.html")
+                                    .replace("show-more-less-html__markup", "show-more-less-html__skeleton"),
+                            MediaType.TEXT_HTML));
+
+            assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isExactlyInstanceOf(SourceException.class);
+
+            assertThat(run.journal())
+                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
+                    .containsExactly(tuple(RequestEndpoint.POSTING, 200, RequestOutcome.ERROR));
+        }
+
+        @Test
+        void journal_openCheckWithoutBannerOrApplyButton_recordsItAsError() {
+            givenPostingResponse(
+                    CLOSED_ID,
+                    withSuccess(
+                            html("job-posting-closed.html")
+                                    .replace(CLOSED_BANNER, "<figure class=\"topcard__flavor-row\">"),
+                            MediaType.TEXT_HTML));
+
+            assertThatThrownBy(() -> run.isOpen(CLOSED_ID)).isExactlyInstanceOf(SourceException.class);
+
+            assertThat(run.journal())
+                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
+                    .containsExactly(tuple(RequestEndpoint.POSTING, 200, RequestOutcome.ERROR));
+        }
+
+        @Test
         void journal_sourceOutsideARun_isEmpty() {
             givenSearchResponse(page("search-page.html"));
             source.search(JAVA_IN_SWITZERLAND, DAY, 0);

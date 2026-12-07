@@ -135,6 +135,7 @@ final class LinkedInSession implements VacancySource {
             throw new VacancyNotFoundException(request + ": no longer accepting applications");
         }
         if (posting.text().isEmpty()) {
+            journal.endLastAs(RequestOutcome.ERROR);
             throw new SourceException(request + ": response has no description");
         }
         return new PostingText(posting.text(), posting.attrs(), posting.logoUrl());
@@ -156,6 +157,7 @@ final class LinkedInSession implements VacancySource {
         if (posting.closed() != posting.applyButton()) {
             return posting.applyButton();
         }
+        journal.endLastAs(RequestOutcome.ERROR);
         throw new SourceException(request + ": cannot tell whether it is open (closed banner " + posting.closed()
                 + ", apply button " + posting.applyButton() + ")");
     }

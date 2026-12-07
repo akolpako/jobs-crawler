@@ -10,7 +10,6 @@ import io.github.akolpako.jobscrawler.domain.cv.CvUpload;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.io.IOException;
 import java.util.Objects;
-import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -46,7 +45,7 @@ class CvController {
 
     @GetMapping
     CvResponse get() {
-        return CvResponse.of(cvs.cv(), checks, advice);
+        return CvResponse.of(checks, advice);
     }
 
     /** Without {@code version} only the first upload; a replacement sends the version it read, 409 when stale. */
@@ -57,7 +56,8 @@ class CvController {
             throw new InvalidValueException(CvRefusal.TOO_LARGE.with(CvUpload.MAX_MEGABYTES));
         }
         String name = Objects.requireNonNullElse(file.getOriginalFilename(), "");
-        return CvResponse.of(Optional.of(cvs.upload(new CvUpload(name, file.getBytes()), version)), checks, advice);
+        cvs.upload(new CvUpload(name, file.getBytes()), version);
+        return CvResponse.of(checks, advice);
     }
 
     /** Starts the general recommendations in the background; 409 while a call for them goes. */

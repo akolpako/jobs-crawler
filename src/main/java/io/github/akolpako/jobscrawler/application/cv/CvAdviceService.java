@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningExce
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
+import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
@@ -146,13 +147,23 @@ public class CvAdviceService implements AdviseCvUseCase {
     }
 
     @Override
-    public CvReviewView review(Cv cv) {
+    public Optional<ReviewedCv> reviewed() {
+        Optional<Cv> upload = wiring.stores().records().find();
+        if (upload.isEmpty()) {
+            return Optional.empty();
+        }
+        String cvId = upload.get().cvId();
+        LatestCall call = latestCall(CvAdviceRun.GENERAL, cvId);
+        return wiring.stores().records().find().map(cv -> {
+            LatestCall ofCv = cv.cvId().equals(cvId) ? call : latestCall(CvAdviceRun.GENERAL, cv.cvId());
+            return new ReviewedCv(cv, reviewOf(cv, ofCv));
+        });
+    }
+
+    private CvReviewView reviewOf(Cv cv, @Nullable LatestCall call) {
         CvReview review = cv.review();
         Instant at = review == null ? null : review.at();
-        return new CvReviewView(
-                progress(latestCall(CvAdviceRun.GENERAL, cv.cvId()), at),
-                review,
-                review == null ? null : costOf(review.runId()));
+        return new CvReviewView(progress(call, at), review, review == null ? null : costOf(review.runId()));
     }
 
     @Override

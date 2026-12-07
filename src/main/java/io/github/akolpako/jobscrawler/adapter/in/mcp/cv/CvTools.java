@@ -8,7 +8,6 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvFit;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvGuideKind;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
-import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.WriteCvAdviceUseCase;
 import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
@@ -33,19 +32,12 @@ public class CvTools {
     private static final String MODEL = "The model you run on, its exact id such as claude-sonnet-5-5, at most 100 "
             + "characters; the server stores it with the recommendations";
 
-    private final ManageCvUseCase cvs;
     private final CheckCvUseCase checks;
     private final AdviseCvUseCase advice;
     private final WriteCvAdviceUseCase writing;
     private final ToolResults results;
 
-    CvTools(
-            ManageCvUseCase cvs,
-            CheckCvUseCase checks,
-            AdviseCvUseCase advice,
-            WriteCvAdviceUseCase writing,
-            ToolResults results) {
-        this.cvs = cvs;
+    CvTools(CheckCvUseCase checks, AdviseCvUseCase advice, WriteCvAdviceUseCase writing, ToolResults results) {
         this.checks = checks;
         this.advice = advice;
         this.writing = writing;
@@ -70,9 +62,9 @@ public class CvTools {
     CallToolResult get() {
         return results.call(
                 "cv_get",
-                () -> cvs.cv()
-                        .<Object>map(
-                                cv -> CvView.from(writing.mainLanguage(), cv, checks.findings(cv), advice.review(cv)))
+                () -> advice.reviewed()
+                        .<Object>map(read -> CvView.from(
+                                writing.mainLanguage(), read.cv(), checks.findings(read.cv()), read.review()))
                         .orElse(NO_CV));
     }
 

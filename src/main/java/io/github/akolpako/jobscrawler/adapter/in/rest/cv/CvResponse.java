@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -12,10 +13,13 @@ import org.jspecify.annotations.Nullable;
  */
 record CvResponse(@Nullable CvBody cv, CvAdviceBody advice) {
 
-    static CvResponse of(Optional<Cv> cv, CheckCvUseCase checks, AdviseCvUseCase advice) {
-        Cv stored = cv.orElse(null);
+    /** Reads the CV through the advice, which reads the call for the recommendations before the CV that holds them. */
+    static CvResponse of(CheckCvUseCase checks, AdviseCvUseCase advice) {
+        Optional<ReviewedCv> reviewed = advice.reviewed();
+        Cv stored = reviewed.map(ReviewedCv::cv).orElse(null);
         return new CvResponse(
-                stored == null ? null : CvBody.from(stored, checks.findings(stored), advice.review(stored)),
+                reviewed.map(read -> CvBody.from(read.cv(), checks.findings(read.cv()), read.review()))
+                        .orElse(null),
                 CvAdviceBody.from(advice.availability(stored)));
     }
 }

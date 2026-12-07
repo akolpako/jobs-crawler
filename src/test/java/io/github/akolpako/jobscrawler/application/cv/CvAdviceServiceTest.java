@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingCvFitRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingCvRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
@@ -28,8 +29,10 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.AdviceProgress;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvAdviceRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
+import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepository;
+import io.github.akolpako.jobscrawler.application.port.out.cv.CvRepository;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewCall;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
@@ -48,6 +51,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvRecommendationFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CvReviewFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitRecommendationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -61,6 +65,7 @@ import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
@@ -117,6 +122,10 @@ class CvAdviceServiceTest {
     }
 
     private CvAdviceService serviceOver(RunRepository journalRuns, CvFitRepository storedFits) {
+        return serviceOver(journalRuns, storedFits, records);
+    }
+
+    private CvAdviceService serviceOver(RunRepository journalRuns, CvFitRepository storedFits, CvRepository storedCvs) {
         return new CvAdviceService(
                 new CvAdviceParts(
                         new ModelAccess(
@@ -133,7 +142,7 @@ class CvAdviceServiceTest {
                         model,
                         new CvGuides(),
                         new CvChecks(SECTIONS)),
-                new CvAdviceStores(records, storedFits, vacancies, new FakeSettingsRepository()),
+                new CvAdviceStores(storedCvs, storedFits, vacancies, new FakeSettingsRepository()),
                 new CvAdviceJournal(journalRuns, clock),
                 lock,
                 executor);
@@ -446,7 +455,7 @@ class CvAdviceServiceTest {
         void review_runningWithLockFree_readsInterrupted() {
             Cv cv = records.find().orElseThrow();
 
-            AdviceProgress progress = service.review(cv).progress();
+            AdviceProgress progress = service.reviewed().orElseThrow().review().progress();
 
             assertThat(progress).isEqualTo(new AdviceProgress.Failed(abandoned.id(), StopReason.INTERRUPTED));
         }
@@ -456,7 +465,7 @@ class CvAdviceServiceTest {
             lock.tryAcquire("general");
             Cv cv = records.find().orElseThrow();
 
-            AdviceProgress progress = service.review(cv).progress();
+            AdviceProgress progress = service.reviewed().orElseThrow().review().progress();
 
             assertThat(progress).isEqualTo(new AdviceProgress.Running(abandoned.id()));
         }
@@ -466,9 +475,28 @@ class CvAdviceServiceTest {
             Cv cv = records.find().orElseThrow();
             CvAdviceService racing = serviceOver(new CallEndsAfterLatestRead(runs, clock));
 
-            AdviceProgress progress = racing.review(cv).progress();
+            AdviceProgress progress = racing.reviewed().orElseThrow().review().progress();
 
             assertThat(progress).isEqualTo(new AdviceProgress.Failed(abandoned.id(), StopReason.FAULT));
+        }
+
+        @Test
+        void reviewed_callEndsAfterCvRead_readsItsReview() {
+            CvAdviceLock.Held held = lock.tryAcquire(CvAdviceRun.GENERAL).orElseThrow();
+            CvAdviceService racing =
+                    serviceOver(runs, fits, new CallEndsAfterCvRead(records, runs, abandoned.id(), held, clock));
+
+            CvReviewView view = racing.reviewed().orElseThrow().review();
+
+            assertThat(view.progress()).isEqualTo(new AdviceProgress.Idle());
+            assertThat(view.review()).isNotNull();
+        }
+
+        @Test
+        void reviewed_noCv_isEmpty() {
+            records.delete(records.find().orElseThrow().version());
+
+            assertThat(service.reviewed()).isEmpty();
         }
 
         @Test
@@ -634,6 +662,42 @@ class CvAdviceServiceTest {
                 held.release();
             }
             return delegate.find(vacancyId);
+        }
+    }
+
+    private static final class CallEndsAfterCvRead extends ForwardingCvRepository {
+
+        private final CvRepository delegate;
+        private final RunRepository runs;
+        private final String runId;
+        private final CvAdviceLock.Held held;
+        private final MutableClock clock;
+
+        CallEndsAfterCvRead(
+                CvRepository delegate, RunRepository runs, String runId, CvAdviceLock.Held held, MutableClock clock) {
+            super(delegate);
+            this.delegate = delegate;
+            this.runs = runs;
+            this.runId = runId;
+            this.held = held;
+            this.clock = clock;
+        }
+
+        @Override
+        public Optional<Cv> find() {
+            Optional<Cv> read = delegate.find();
+            Run going = runs.findById(runId).orElseThrow();
+            if (going.status() == RunStatus.RUNNING) {
+                Cv stored = delegate.find().orElseThrow();
+                delegate.save(stored.withReview(CvReviewFixture.create()
+                        .withRunId(runId)
+                        .withAt(clock.instant())
+                        .build()));
+                going.end(StopReason.DONE, null, clock.instant());
+                runs.update(going);
+                held.release();
+            }
+            return read;
         }
     }
 

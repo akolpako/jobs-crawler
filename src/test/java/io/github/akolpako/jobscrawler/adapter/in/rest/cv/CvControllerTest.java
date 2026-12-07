@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvFile;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvFinding;
@@ -94,7 +95,7 @@ class CvControllerTest {
 
     @BeforeEach
     void adviceDoneAndPossible() {
-        given(advice.review(STORED)).willReturn(DONE);
+        given(advice.reviewed()).willReturn(Optional.of(new ReviewedCv(STORED, DONE)));
         given(advice.availability(STORED)).willReturn(new AdviceAvailability(null, ESTIMATE));
         given(advice.availability(null))
                 .willReturn(new AdviceAvailability(AdviceAvailability.Blocker.NO_TEXT, ESTIMATE));
@@ -102,14 +103,13 @@ class CvControllerTest {
 
     @Test
     void get_none_returnsNullCv() {
-        given(cvs.cv()).willReturn(Optional.empty());
+        given(advice.reviewed()).willReturn(Optional.empty());
 
         assertThat(mvc.get().uri("/api/cv")).hasStatusOk().bodyJson().isStrictlyEqualTo(NO_CV_JSON);
     }
 
     @Test
     void get_stored_returnsItWithFindingsWithoutText() {
-        given(cvs.cv()).willReturn(Optional.of(STORED));
         given(checks.findings(STORED)).willReturn(PROTECTED);
 
         assertThat(mvc.get().uri("/api/cv")).hasStatusOk().bodyJson().isStrictlyEqualTo(STORED_JSON);

@@ -41,8 +41,8 @@ public interface AdviseCvUseCase {
      */
     String startFit(String vacancyId);
 
-    /** The general recommendations on this CV and where their call stands. */
-    CvReviewView review(Cv cv);
+    /** The CV with its general recommendations and where their call stands; empty while no CV is uploaded. */
+    Optional<ReviewedCv> reviewed();
 
     /**
      * The recommendations for a vacancy on the CV as it is; empty while no CV is uploaded.

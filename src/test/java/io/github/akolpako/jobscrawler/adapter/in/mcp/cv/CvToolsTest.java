@@ -27,7 +27,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvFit;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvGuideKind;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvReviewView;
-import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.cv.ReviewedCv;
 import io.github.akolpako.jobscrawler.application.port.in.cv.WriteCvAdviceUseCase;
 import io.github.akolpako.jobscrawler.domain.cv.AdviceAuthor;
 import io.github.akolpako.jobscrawler.domain.cv.ContactPlace;
@@ -65,9 +65,6 @@ class CvToolsTest {
 
     @Autowired
     private MockMvcTester mvc;
-
-    @Autowired
-    private ManageCvUseCase cvs;
 
     @Autowired
     private CheckCvUseCase checks;
@@ -132,12 +129,13 @@ class CvToolsTest {
         Cv reviewed = CvFixture.create()
                 .withReview(CvReviewFixture.create().byAgent().build())
                 .build();
-        when(cvs.cv()).thenReturn(Optional.of(reviewed));
         when(checks.findings(reviewed))
                 .thenReturn(List.of(
                         new CvFinding.Contacts(ContactPlace.BODY, ContactPlace.HEADER_ONLY, ContactPlace.MISSING)));
         when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
-        when(advice.review(reviewed)).thenReturn(new CvReviewView(new AdviceProgress.Idle(), reviewed.review(), null));
+        when(advice.reviewed())
+                .thenReturn(Optional.of(new ReviewedCv(
+                        reviewed, new CvReviewView(new AdviceProgress.Idle(), reviewed.review(), null))));
 
         ToolCallAssert.assertThat(mcp.call("cv_get")).containsJson("""
                         {"fileName": "alex-example-cv.pdf", "format": "pdf", "pages": 1, "cvLanguage": "en", "mainLanguage": "de",
@@ -153,7 +151,7 @@ class CvToolsTest {
 
     @Test
     void get_noCv_tellsToAddItInTheInterface() {
-        when(cvs.cv()).thenReturn(Optional.empty());
+        when(advice.reviewed()).thenReturn(Optional.empty());
 
         ToolCallAssert.assertThat(mcp.call("cv_get"))
                 .isText("No CV is uploaded: ask the user to add one on the Prepare screen of the interface.");

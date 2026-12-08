@@ -31,17 +31,8 @@
 -->
 <link rel="stylesheet" href="app.css">
 <style>
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: brand · redesign: full
- * paper: oklch(99.5% 0.002 250) · accent: oklch(50% 0.22 285) · display: Host Grotesk · body: Host Grotesk
- * nav: a rail of the ten named steps on one thread, the bar of ten segments under 960px · signature: what a choice does, shown beside the controls (the three titles, the live score, the count of searches) · states: empty, warn, invalid, own, server, conflict, draft, reduced
- * axes: neutral paper/grotesk/violet · posture: restrained · contrast: pass · copy: verbatim · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, a wizard with a step rail is the familiar shape; kept it because ten steps earn the rail, and spent the difference on the consequence panel */
-/* Hallmark · waive 24b · three paddings of 6px, each an optical nudge · they set the 14px line of a rule and of a point on the baseline of its 16px name and beside its 32px switch */
-/* Hallmark · answered F7 · the eight selectors are controls, and controls share the one control radius of app.css */
-/* Hallmark · dismissed 63 · the single dots stand in texts the specification fixes word for word, each one dot in a caption or a live line */
   /* Tokens of this page: what app.css has no name for */
   :root {
-    --on-fill: light-dark(oklch(99.5% 0.002 250), oklch(99.5% 0.002 250));
     --knob-shadow: 0 1px 2px light-dark(oklch(20% 0.01 250 / 0.25), oklch(10% 0.01 250 / 0.5));
     --edge: light-dark(oklch(63% 0.008 250), oklch(56% 0.012 250));
     --con-bg: oklch(19% 0.008 250);
@@ -51,6 +42,10 @@
     --con-fin: oklch(80% 0.15 150);
   }
   html, body { overflow-x: clip; }
+  /* Host Grotesk has latin letters only: a Russian page is set in the system face as a whole, so no word mixes two faces */
+  :lang(ru) { --font-ui: ui-sans-serif, system-ui, sans-serif; }
+  /* The foot sticks to the bottom: a field reached by Tab scrolls up out from under it (WCAG 2.4.11) */
+  html { scroll-padding-bottom: var(--foot-h, 72px); }
   body { background: var(--panel); }
 
   /* The frame. One capped container holds the brand, the steps, the page and the foot.
@@ -208,10 +203,6 @@
   .ob-pick b { font-size: var(--t-head); font-weight: 500; color: var(--accent-strong); }
   .ob-pick .ob-check { margin-left: auto; color: var(--accent); }
   .ob-pick .ob-code { font-family: var(--font-num); color: var(--muted); font-size: var(--t-meta); }
-  .ob-map { width: 100%; max-width: 440px; height: auto; align-self: center; color: var(--accent); }
-  .ob-map .shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
-  .ob-map .city { fill: var(--accent); }
-  .ob-map text { fill: var(--muted); font: 400 11px var(--font-ui); }
 
   /* Chips: a chosen one differs by colour only and at once: its box never changes, nothing around it moves or fades */
   .ob-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -653,17 +644,12 @@
     }, 50);
   }
 
-  // Page 2: country, drawn as a simple outline of our own; the app takes a simplified Natural Earth path (public domain)
+  // Page 2: country
   function page2() {
-    const towns = [[118, 58, 'Basel'], [178, 74, 'Zürich'], [128, 104, 'Bern'], [62, 140, 'Lausanne'], [30, 160, 'Genève'], [214, 146, 'Lugano']];
     return `${head(2, 'Где вы ищете работу?', 'По стране сервер скачивает список её городов, чтобы узнавать места в вакансиях. Сайты, которые ищут по всему миру, будут искать в этой стране.')}
-      <div class="ob-body split">
+      <div class="ob-body">
         <div class="ob-pick" role="radiogroup" aria-label="Страна"><span role="radio" aria-checked="true" tabindex="0"><b>Швейцария</b> <span class="ob-code">· CH</span></span><svg class="i ob-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
         <p class="ob-note">Пока приложение умеет только Швейцарию: сайты для других стран добавятся позже.</p>
-        <svg class="ob-map ob-aside" viewBox="0 0 300 190" aria-hidden="true">
-          <path class="shape" d="M104 40 L132 36 L146 46 L170 40 L196 50 L230 46 L262 62 L284 76 L276 98 L252 104 L240 124 L226 120 L222 160 L204 170 L196 150 L176 134 L150 140 L120 152 L96 150 L70 162 L44 176 L18 168 L24 148 L52 122 L58 100 L78 82 L92 60 Z"/>
-          ${towns.map(([x, y, n]) => `<g class="town"><circle class="city" cx="${x}" cy="${y}" r="3.5"/><text x="${x + 6}" y="${y + 4}">${n}</text></g>`).join('')}
-        </svg>
       </div>`;
   }
 
@@ -1102,6 +1088,8 @@
     document.getElementById('draft').innerHTML = STATE === 'draft' ? `<p class="ob-draft" role="status">${x.draft} · <button type="button" data-restart>${x.restart}</button></p>` : '';
     foot();
   }
+  // The page scrolls a focused field out from under the sticky foot by the foot's own height
+  new ResizeObserver(([e]) => document.documentElement.style.setProperty('--foot-h', `${Math.ceil(e.borderBoxSize[0].blockSize) + 8}px`)).observe(document.getElementById('foot'));
   function foot() {
     const x = t(), why = blocker(), note = skipNote(why);
     const last = step === 10;

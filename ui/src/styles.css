@@ -167,6 +167,13 @@
     grid-template-columns: 64px minmax(0, 1fr);
     min-height: 100vh;
   }
+  /* Onboarding: no rail, the screen over the whole window. */
+  .app.bare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app.bare .work {
+    display: block;
+  }
   .work {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

@@ -51,50 +51,7 @@
       <div class="sec-head">
         <h3 id="import-head">{{ w().import }}</h3>
       </div>
-      <div class="body">
-        @switch (step()) {
-          @case ('checking') {
-            <p class="note" role="status">{{ w().checking(file()?.name ?? '') }}</p>
-          }
-          @case ('importing') {}
-          @default {
-            <div class="pick">
-              <input
-                type="file"
-                id="archive-file"
-                accept=".zip,application/zip"
-                (change)="chosen($event)"
-              />
-              <label for="archive-file" class="btn">{{
-                file() ? w().chooseAnother : w().choose
-              }}</label>
-              <span class="chosen">{{ file()?.name ?? w().chooseHint }}</span>
-            </div>
-          }
-        }
-        @if (checkFailure(); as failed) {
-          <p class="notice-error" role="alert">
-            {{ failed.text }}
-            @if (failed.retry) {
-              <button type="button" class="link" (click)="retry()">{{ w().tryAgain }}</button>
-            }
-          </p>
-        }
-        @if (done(); as words) {
-          <p class="notice-ok" role="status">{{ words }}</p>
-        }
-      </div>
-      @if (preview(); as checked) {
-        @if (step() === 'preview' || step() === 'importing') {
-          <app-import-preview
-            [preview]="checked"
-            [busy]="step() === 'importing'"
-            [error]="importError()"
-            (cancelled)="cancel()"
-            (confirmed)="confirm()"
-          />
-        }
-      }
+      <app-archive-import (imported)="imported($event)" />
     </section>
   </div>
 } @else {

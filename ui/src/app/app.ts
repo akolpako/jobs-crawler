@@ -1,5 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { ResolveEnd, Router, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { filter, map } from 'rxjs';
 import { CompanyLogos } from './api/company-logos';
 import { PipelineStore } from './pipeline/pipeline-store';
 import { STAGE_KEYS } from './pipeline/stage-views';
@@ -11,7 +13,7 @@ import { Confirmation } from './shared/confirm/confirmation';
 import { Pipeline } from './shell/pipeline/pipeline';
 import { Rail, RailItem } from './shell/rail/rail';
 
-/** The shell: the rail, the strip of stages on every screen but Digest, the screen and the open question. */
+/** The shell, except on Onboarding: the rail, the strip of stages on every screen but Digest, the screen and the open question. */
 @Component({
   imports: [RouterOutlet, Rail, Pipeline, Confirm],
   selector: 'app-root',
@@ -60,8 +62,19 @@ export class App {
   protected readonly railItem = computed(() =>
     this.menu().some((item) => item.id === this.screen()) ? this.screen() : null,
   );
+  /**
+   * Onboarding is a screen of its own: no rail, no strip. Known before the route is activated, so the shell is gone
+   * when its page comes.
+   */
+  protected readonly onboarding = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof ResolveEnd),
+      map((event) => event.urlAfterRedirects.startsWith('/onboarding')),
+    ),
+    { initialValue: false },
+  );
   /** Digest shows the same flow large and has no strip. */
-  protected readonly strip = computed(() => this.screen() !== 'digest');
+  protected readonly strip = computed(() => this.screen() !== 'digest' && !this.onboarding());
 }
 
 /** "6 wait for you: 4 places, 2 proposals": only the parts that wait. */

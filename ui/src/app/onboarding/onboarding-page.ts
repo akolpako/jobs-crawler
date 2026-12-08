@@ -1,0 +1,244 @@
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { JobsApi } from '../api/jobs-api';
+import { I18n } from '../i18n/i18n';
+import { Language, preferredLanguage } from '../i18n/language';
+import { PAGE_LOAD } from '../routing/stale-build';
+import { Imported, RELOAD_MS } from '../settings/archive-import/archive-import';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { SpiderPose } from '../shared/spider/spider';
+import { COUNTRY, CountryStep } from './country-step';
+import { LanguageStep } from './language-step';
+import { OnboardingGate } from './onboarding-gate';
+import { clearDraft, PAGES, readDraft, writeDraft } from './onboarding-draft';
+import { PendingStep } from './pending-step';
+
+/** The pages "Пропустить" may leave as Onboarding proposed them. */
+const OPTIONAL: ReadonlySet<number> = new Set([5, 6, 7, 9]);
+
+/** How a page came: from the right on Next, from the left on Back, in place when drawn again. */
+type Arrival = '' | 'fwd' | 'back';
+
+/**
+ * Onboarding: ten pages outside the shell that end in one write of the settings. The answers live in a draft in the
+ * browser until then, so a tab closed midway opens on the same page. The frame holds the steps, the page and the
+ * foot; a page says what it needs through its inputs and outputs.
+ */
+@Component({
+  selector: 'app-onboarding-page',
+  imports: [CountryStep, LanguageStep, PendingStep],
+  templateUrl: './onboarding-page.html',
+  styleUrl: './onboarding-page.css',
+  host: { '[attr.data-motion]': "motion ? 'on' : 'off'" },
+})
+export class OnboardingPage {
+  private readonly api = inject(JobsApi);
+  private readonly i18n = inject(I18n);
+  private readonly gate = inject(OnboardingGate);
+  private readonly router = inject(Router);
+  private readonly confirmation = inject(Confirmation);
+  private readonly pageLoad = inject(PAGE_LOAD);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
+  private readonly storage = globalThis.localStorage;
+  protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().onboarding);
+
+  /** The system does not ask for less motion. */
+  protected readonly motion = !matches('(prefers-reduced-motion: reduce)');
+  protected readonly phone = matches('(max-width: 640px)');
+  protected readonly total = PAGES;
+
+  protected readonly page = signal(1);
+  /** The farthest page seen: the steps up to it are links. */
+  protected readonly reached = signal(1);
+  protected readonly arrival = signal<Arrival>('');
+  /** Opened from a draft: the line "Продолжаем…" stands above the page until Onboarding starts over. */
+  protected readonly resumed = signal(false);
+  /** The greeting already turned once, or a language was picked: it stands still. */
+  protected readonly greeted = signal(!this.motion);
+  protected readonly spiderPose = signal<SpiderPose>('idle');
+  protected readonly live = signal('');
+  protected readonly vacancies = signal(0);
+
+  protected readonly steps = computed(() =>
+    this.w().names.map((name, i) => {
+      const n = i + 1;
+      return {
+        n,
+        name,
+        current: n === this.page(),
+        seen: n !== this.page() && n <= this.reached(),
+      };
+    }),
+  );
+  protected readonly caption = computed(() =>
+    this.w().stepOf(this.page(), PAGES, this.w().names[this.page() - 1]),
+  );
+  /** Why "Дальше" is inactive; pages 1 and 2 always pass. */
+  protected readonly blocker = computed(() => '');
+  protected readonly optional = computed(() => OPTIONAL.has(this.page()));
+  /** The summary was seen: an earlier page offers the way back to it. */
+  protected readonly seenAll = computed(() => this.reached() === PAGES && this.page() < PAGES);
+  /** What "Пропустить" leaves, while the page is as proposed; the pages that offer it fill it in. */
+  protected readonly skipNote = computed(() => '');
+  protected readonly last = computed(() => this.page() === PAGES);
+
+  private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
+  private readonly pageView = viewChild.required<ElementRef<HTMLElement>>('pageView');
+
+  constructor() {
+    const draft = readDraft(this.storage);
+    if (draft) {
+      this.page.set(draft.page);
+      this.reached.set(draft.reached);
+      this.resumed.set(true);
+      this.greeted.set(true);
+      void this.i18n.use(draft.language);
+    } else {
+      void this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
+    }
+    this.gate.read().then(
+      (status) => this.vacancies.set(status.vacancies),
+      () => this.vacancies.set(0),
+    );
+    this.keepFootClear();
+  }
+
+  protected go(to: number, arrival: Arrival): void {
+    if (to < 1 || to > PAGES || to === this.page()) return;
+    if (to > this.page() && this.blocker()) return;
+    if (this.page() === 1) this.greeted.set(true);
+    this.spiderPose.set('idle');
+    this.page.set(to);
+    this.reached.update((reached) => Math.max(reached, to));
+    this.arrival.set(arrival);
+    this.save(this.i18n.language());
+    this.live.set(this.w().live(to, PAGES, this.w().names[to - 1]));
+    afterNextRender(
+      () => {
+        this.slideIn(arrival);
+        this.document.getElementById('ob-h')?.focus({ preventScroll: true });
+        globalThis.scrollTo?.(0, 0);
+      },
+      { injector: this.injector },
+    );
+  }
+
+  protected step(to: number, event: Event): void {
+    event.preventDefault();
+    this.go(to, to > this.page() ? 'fwd' : 'back');
+  }
+
+  /** On page 1 the spider climbs out first, and page 2 comes when it is gone. */
+  protected next(): void {
+    if (this.blocker() || this.last()) return;
+    if (this.page() === 1) {
+      this.spiderPose.set('leave-up');
+      return;
+    }
+    this.go(this.page() + 1, 'fwd');
+  }
+
+  protected spiderGone(pose: SpiderPose): void {
+    if (pose === 'leave-up' && this.page() === 1) this.go(2, 'fwd');
+  }
+
+  protected pick(language: Language): void {
+    this.greeted.set(true);
+    this.save(language);
+    void this.i18n.use(language);
+  }
+
+  /** "Импортировать конфигурацию" of the top: page 1, where the import is, with the focus on its button. */
+  protected openImport(event: Event): void {
+    event.preventDefault();
+    this.go(1, 'back');
+    afterNextRender(() => this.document.getElementById('archive-file')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected async restart(): Promise<void> {
+    const q = this.w().restartQuestion;
+    if (!(await this.confirmation.ask({ title: q.title, text: q.text, confirm: q.confirm })))
+      return;
+    this.resumed.set(false);
+    this.reached.set(1);
+    this.go(1, 'back');
+    clearDraft(this.storage);
+    await this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
+  }
+
+  /**
+   * An imported configuration holds settings: the draft goes and Digest opens in the language of the archive. A whole
+   * database loads the app anew, as after an import in Settings.
+   */
+  protected async imported({ result }: Imported): Promise<void> {
+    clearDraft(this.storage);
+    this.gate.finished();
+    if (result.scope === 'full') {
+      setTimeout(() => this.pageLoad('/digest'), RELOAD_MS);
+      return;
+    }
+    try {
+      await this.i18n.use((await this.api.readSettings()).language);
+    } finally {
+      await this.router.navigateByUrl('/digest');
+    }
+  }
+
+  /** The new page slides in 24px from the side it comes from, with a fade; nothing moves without motion. */
+  private slideIn(arrival: Arrival): void {
+    if (!this.motion || arrival === '') return;
+    const from = arrival === 'fwd' ? 24 : -24;
+    this.pageView().nativeElement.animate?.(
+      [
+        { opacity: 0, transform: `translateX(${from}px)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    );
+  }
+
+  private save(language: Language): void {
+    writeDraft(this.storage, {
+      page: this.page(),
+      reached: this.reached(),
+      language,
+      country: COUNTRY,
+    });
+  }
+
+  /** A control reached with Tab scrolls out from under the foot, which sticks to the bottom (WCAG 2.4.11). */
+  private keepFootClear(): void {
+    const root = this.document.documentElement;
+    let observer: ResizeObserver | null = null;
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      observer = new ResizeObserver(([entry]) => {
+        root.style.scrollPaddingBottom = `${Math.ceil(entry.contentRect.height) + 8}px`;
+      });
+      observer.observe(this.foot().nativeElement);
+    });
+    inject(DestroyRef).onDestroy(() => {
+      observer?.disconnect();
+      root.style.removeProperty('scroll-padding-bottom');
+    });
+  }
+}
+
+function matches(query: string): boolean {
+  return globalThis.matchMedia?.(query).matches ?? false;
+}

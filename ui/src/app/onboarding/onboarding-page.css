@@ -1,0 +1,405 @@
+/*
+ * The frame of Onboarding. Under 960px the bar of ten segments over one column of 640px; from 960px the ten steps
+ * by name in a rail on the left, the page to the right of it. The foot sticks to the bottom on every width.
+ */
+:host {
+  --edge: light-dark(oklch(63% 0.008 250), oklch(56% 0.012 250));
+  display: block;
+  min-height: 100dvh;
+  background: var(--panel);
+  overflow-x: clip;
+}
+/* Host Grotesk has latin letters only: a Russian page is set in the system face as a whole. */
+:host:lang(ru) {
+  --font-ui: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-ui);
+}
+.ob {
+  --pad: 24px;
+  --rail: 0px;
+  --gapx: 0px;
+  --wrap: 688px;
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.top,
+.frame,
+.foot-in {
+  width: 100%;
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-inline: var(--pad);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.logo {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-m);
+  background: var(--btn);
+  color: #fff;
+}
+.mark {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mark path {
+  fill: none;
+}
+.imp {
+  margin-left: auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--t-body);
+  line-height: 32px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-strong);
+}
+.imp:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+.frame {
+  flex: 1;
+  padding-bottom: 56px;
+}
+.main {
+  min-width: 0;
+}
+.cap {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--t-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.draft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  max-width: 640px;
+  margin: 16px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--r-m);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: var(--t-meta);
+}
+.draft button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bar {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The steps as a bar: a page seen is a link; the bar stays 4px, the link around it 24px high (44px on a phone). */
+@media (max-width: 959.98px) {
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 4px;
+  }
+  .bar li {
+    position: relative;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+  }
+  .bar li.done {
+    background: var(--accent-line);
+  }
+  .bar li:has(a:hover),
+  .bar li[aria-current] {
+    background: var(--accent);
+  }
+  .bar a.step {
+    position: absolute;
+    inset: -10px 0;
+    border-radius: 2px;
+  }
+  .n,
+  .nm {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  :host([data-motion='on']) .bar.moved li[aria-current] {
+    animation: seg 0.4s var(--ease);
+    transform-origin: left;
+  }
+}
+@keyframes seg {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* The steps as a rail: number, name, one thread through the marks. Seen is a tick and a link, the current a tint. */
+@media (min-width: 960px) {
+  .ob {
+    --rail: 224px;
+    --gapx: 40px;
+    --wrap: 1320px;
+  }
+  .frame {
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    column-gap: var(--gapx);
+    align-items: start;
+  }
+  .rail {
+    position: sticky;
+    top: 16px;
+    padding-top: 16px;
+  }
+  .cap {
+    display: none;
+  }
+  .bar {
+    display: flex;
+    flex-direction: column;
+    margin-left: -12px;
+  }
+  .bar li {
+    position: relative;
+  }
+  .bar li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 23.5px;
+    top: 32px;
+    width: 1px;
+    height: 16px;
+    background: var(--line-strong);
+  }
+  .step {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border-radius: var(--r-m);
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .n {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-s);
+    background: var(--panel);
+    color: var(--faint);
+    font: 500 var(--t-meta) / 1 var(--font-num);
+    font-variant-numeric: tabular-nums;
+  }
+  .tick {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .nm {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar li.done .step {
+    color: var(--text);
+  }
+  .bar li.done .n {
+    border-color: var(--accent-line);
+    color: var(--accent);
+  }
+  .bar a.step:hover {
+    background: var(--panel-2);
+  }
+  .bar a.step:active {
+    background: var(--nav-active);
+  }
+  .bar li[aria-current] .step {
+    background: var(--accent-soft);
+    color: var(--accent-strong);
+    font-weight: 500;
+  }
+  .bar li[aria-current] .n {
+    border-color: var(--btn);
+    background: var(--btn);
+    color: #fff;
+  }
+}
+
+/* A page slides in from the right on Next, from the left on Back (OnboardingPage.slideIn). */
+.page {
+  padding-top: 32px;
+}
+
+/* The foot: Back left, Skip and Next right. The reason Next is inactive keeps its place, so the foot keeps its height. */
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.foot-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  padding-block: 12px;
+}
+.foot .btn {
+  padding: 8px 16px;
+  white-space: nowrap;
+}
+.foot .btn:active {
+  background: var(--nav-active);
+}
+.foot .btn.primary:active {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.foot .btn:disabled,
+.foot .btn.primary:disabled {
+  border-color: var(--line-strong);
+  background: var(--panel-2);
+  color: var(--faint);
+  opacity: 1;
+}
+.why {
+  flex: 1;
+  min-width: 0;
+  min-height: 20px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--t-body);
+  line-height: 20px;
+  text-align: right;
+  text-wrap: balance;
+}
+.foot-row:has(.primary:disabled) .why {
+  color: var(--text);
+}
+.link {
+  padding: 8px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.link:hover {
+  color: var(--text);
+}
+.link:active {
+  color: var(--accent-strong);
+}
+.link.gone {
+  visibility: hidden;
+}
+@media (min-width: 960px) {
+  .foot-in {
+    padding-left: calc(var(--pad) + var(--rail) + var(--gapx));
+  }
+}
+@media (min-width: 1280px) {
+  .foot-row {
+    max-width: 1008px;
+  }
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .ob {
+    --pad: 16px;
+  }
+  .top {
+    min-height: 48px;
+  }
+  .imp {
+    line-height: 44px;
+    font-size: var(--t-meta);
+  }
+  .frame {
+    padding-bottom: 40px;
+  }
+  .main {
+    padding-top: 12px;
+  }
+  .bar a.step {
+    inset: -12px 0 -28px;
+  }
+  .page {
+    padding-top: 24px;
+  }
+  .foot-row {
+    justify-content: flex-end;
+  }
+  .foot-row > .btn:first-child:not(.primary) {
+    margin-right: auto;
+  }
+  .why {
+    order: 3;
+    flex: none;
+    width: 100%;
+    padding: 0;
+    font-size: var(--t-meta);
+    line-height: 16px;
+    min-height: 16px;
+  }
+  .why:empty {
+    display: none;
+  }
+}

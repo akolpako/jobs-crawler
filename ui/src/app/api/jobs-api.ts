@@ -15,6 +15,7 @@ import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
+import { OnboardingStatus } from './onboarding';
 import { Pipeline } from './pipeline';
 import {
   Place,
@@ -137,6 +138,14 @@ export class JobsApi {
   /** The sources as they are now, such as before a start asks how many requests it may send. */
   readSources(): Promise<SourceConfig[]> {
     return firstValueFrom(this.http.get<SourceConfig[]>('/api/sources'));
+  }
+
+  readOnboarding(): Promise<OnboardingStatus> {
+    return firstValueFrom(this.http.get<OnboardingStatus>('/api/onboarding'));
+  }
+
+  readSettings(): Promise<Settings> {
+    return firstValueFrom(this.http.get<Settings>('/api/settings'));
   }
 
   settings() {

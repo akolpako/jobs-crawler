@@ -3,14 +3,7 @@ import { Component, computed, inject, linkedSignal, signal } from '@angular/core
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { I18n } from '../i18n/i18n';
-import { Language, LANGUAGES } from '../i18n/language';
-
-/** Each language by its own name, the same in every interface. */
-const OWN_NAMES: Readonly<Record<Language, string>> = {
-  en: 'English',
-  de: 'Deutsch',
-  ru: 'Русский',
-};
+import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
 
 /**
  * The main language: the interface, the server's messages and the agent's texts. A pick is saved at once with the

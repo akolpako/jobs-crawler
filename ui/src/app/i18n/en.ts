@@ -2405,6 +2405,55 @@ export const en = {
       kinds: { cv: 'CV', letter: 'Letter', other: 'Other' },
     },
   },
+  onboarding: {
+    title: 'Getting started',
+    steps: 'Steps',
+    names: [
+      'Language',
+      'Country',
+      'Search words',
+      'Title filter',
+      'Hard rules',
+      'Pluses and minuses',
+      'Sites',
+      'Evaluation',
+      'Prepare and CV',
+      'How it works',
+    ] as readonly string[],
+    stepOf: (n: number, of: number, name: string) => `Step ${num(n)} of ${num(of)} · ${name}`,
+    live: (n: number, of: number, name: string) => `Step ${num(n)} of ${num(of)}: ${name}`,
+    importConfig: 'Import a configuration',
+    back: 'Back',
+    skip: 'Skip',
+    next: 'Next',
+    open: 'Open the app',
+    summary: 'To the summary',
+    draft: 'Picking up where you left off',
+    restart: 'Start over',
+    restartQuestion: {
+      title: 'Start over?',
+      text: 'Everything you chose on the pages so far is erased. This cannot be taken back.',
+      confirm: 'Start over',
+    },
+    language: {
+      welcome: 'Welcome to jobs-crawler',
+      choose: 'Choose your language',
+      lead: "The interface, the server's messages, translations of vacancies and the texts of the evaluation will be in this language. Change it any time in Settings → Language.",
+      has: 'Already have a configuration?',
+      hasText:
+        'An export from another installation (Settings → Export / import). Import replaces the settings, sources and criteria.',
+      file: 'Choose a file (.zip)',
+      data: (count: number) =>
+        `The database already holds data: ${vacancies(count)}. They stay; Onboarding sets only the settings.`,
+    },
+    country: {
+      title: 'Where are you looking for work?',
+      lead: 'By the country the server downloads the list of its towns, to recognise places in vacancies. Sites that search the whole world will search in this country.',
+      label: 'Country',
+      switzerland: 'Switzerland',
+      only: 'For now the app knows only Switzerland: sites for other countries come later.',
+    },
+  },
 };
 
 export type Catalog = typeof en;

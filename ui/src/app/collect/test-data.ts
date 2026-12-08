@@ -67,6 +67,7 @@ export function source(id: string, overrides: Partial<SourceConfig> = {}): Sourc
       requestsPerDay: 400,
     },
     adapter: true,
+    countries: [],
     badge: null,
     requestsToday: 0,
     nextRunAt: null,

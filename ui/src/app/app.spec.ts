@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Route, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
+import { appWhenConfigured, onboardingWhenNeeded } from './onboarding/onboarding-gate';
 import { I18n } from './i18n/i18n';
 import { attention, PIPELINE } from './pipeline/test-data';
 import { discardUnsavedChanges, HasUnsavedChanges } from './routing/unsaved-changes';
@@ -135,6 +136,15 @@ describe('App', () => {
     document.documentElement.setAttribute('lang', 'en');
   });
 
+  it('shows Onboarding alone: no rail, no strip', async () => {
+    const element = await open('/onboarding');
+
+    expect(element.querySelector('app-rail')).toBeNull();
+    expect(element.querySelector('app-pipeline')).toBeNull();
+    expect(element.querySelector('.app')?.classList).toContain('bare');
+    expect(element.querySelector('router-outlet')).not.toBeNull();
+  });
+
   it('shows the strip with the open stage on a stage screen', async () => {
     const element = await open('/collect/raw');
 
@@ -187,21 +197,30 @@ describe('routes', () => {
   }
 
   it('open on the Digest and send unknown addresses there', async () => {
-    const { routes } = await import('./app.routes');
+    const { screens } = await import('./app.routes');
 
-    expect(routes[0]).toMatchObject({ path: '', redirectTo: 'digest' });
-    expect(routes.at(-1)).toMatchObject({ path: '**', redirectTo: 'digest' });
+    expect(screens[0]).toMatchObject({ path: '', redirectTo: 'digest' });
+    expect(screens.at(-1)).toMatchObject({ path: '**', redirectTo: 'digest' });
+  });
+
+  it('open Onboarding outside the shell, and the screens only past its gate', async () => {
+    const { routes, screens } = await import('./app.routes');
+
+    expect(routes).toEqual([
+      expect.objectContaining({ path: 'onboarding', canMatch: [onboardingWhenNeeded] }),
+      { path: '', canMatch: [appWhenConfigured], children: screens },
+    ]);
   });
 
   it('ask before a page with drafts goes', async () => {
-    const { routes } = await import('./app.routes');
+    const { screens } = await import('./app.routes');
     const guarded = (list: readonly Route[], prefix = ''): string[] =>
       list.flatMap((route) => [
         ...(route.canDeactivate?.includes(discardUnsavedChanges) ? [prefix + route.path] : []),
         ...guarded(route.children ?? [], `${prefix}${route.path}/`),
       ]);
 
-    expect(guarded(routes)).toEqual([
+    expect(guarded(screens)).toEqual([
       'companies',
       'settings/criteria',
       'settings/sources',
@@ -212,8 +231,8 @@ describe('routes', () => {
   });
 
   it('ask before the edited company gives way to another one', async () => {
-    const { routes } = await import('./app.routes');
-    const companies = routes.find((route) => route.path === 'companies')!;
+    const { screens } = await import('./app.routes');
+    const companies = screens.find((route) => route.path === 'companies')!;
     TestBed.configureTestingModule({
       providers: [
         provideRouter([{ ...companies, loadComponent: undefined, component: EditedCompany }]),

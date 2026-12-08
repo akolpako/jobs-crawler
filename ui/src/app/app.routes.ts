@@ -1,12 +1,10 @@
 import { Routes } from '@angular/router';
 import { pageTitle } from './routing/page-title';
 import { discardUnsavedChanges } from './routing/unsaved-changes';
+import { appWhenConfigured, onboardingWhenNeeded } from './onboarding/onboarding-gate';
 
-/**
- * The server answers `index.html` for these paths too, so a reload stays on the page (`UiRoutesController`).
- * The app opens on the Digest.
- */
-export const routes: Routes = [
+/** The screens of the app inside the shell. */
+export const screens: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'digest' },
   {
     path: 'digest',
@@ -164,4 +162,18 @@ export const routes: Routes = [
   },
   { path: 'vacancies', redirectTo: 'collect/raw' },
   { path: '**', redirectTo: 'digest' },
+];
+
+/**
+ * The server answers `index.html` for these paths too, so a reload stays on the page (`UiRoutesController`).
+ * The app opens on the Digest; a database without settings opens Onboarding instead, outside the shell.
+ */
+export const routes: Routes = [
+  {
+    path: 'onboarding',
+    title: pageTitle((t) => t.onboarding.title),
+    canMatch: [onboardingWhenNeeded],
+    loadComponent: () => import('./onboarding/onboarding-page').then((m) => m.OnboardingPage),
+  },
+  { path: '', canMatch: [appWhenConfigured], children: screens },
 ];

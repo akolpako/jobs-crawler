@@ -1,0 +1,110 @@
+<div class="ob">
+  <header class="top">
+    <span class="brand">
+      <span class="logo">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 0V11" stroke-width="1.4" stroke-linecap="butt" />
+          <path
+            d="M13 15.5L9.5 12L8 7.5M12.5 17.5L8 16L5 12.5M12.5 20L8 21L5.5 25M13.5 22L11 25.5L10.5 29M19 15.5L22.5 12L24 7.5M19.5 17.5L24 16L27 12.5M19.5 20L24 21L26.5 25M18.5 22L21 25.5L21.5 29"
+            stroke-width="1.9"
+          />
+          <circle cx="16" cy="13.2" r="2.6" />
+          <ellipse cx="16" cy="19.8" rx="3.9" ry="4.9" />
+        </svg>
+      </span>
+      {{ t().titles.app }}
+    </span>
+    @if (page() > 1) {
+      <a class="imp" href="/onboarding" (click)="openImport($event)">{{ w().importConfig }}</a>
+    }
+  </header>
+  <div class="frame">
+    <nav class="rail" [attr.aria-label]="w().steps">
+      <ol class="bar" [class.moved]="arrival() !== ''">
+        @for (s of steps(); track s.n) {
+          <li [class.done]="s.seen" [attr.aria-current]="s.current ? 'step' : null">
+            @if (s.seen) {
+              <a class="step" href="/onboarding" (click)="step(s.n, $event)" [title]="s.name">
+                <span class="n" aria-hidden="true"
+                  ><svg class="tick" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg
+                ></span>
+                <span class="nm">{{ s.name }}</span>
+              </a>
+            } @else {
+              <span class="step">
+                <span class="n" aria-hidden="true">{{ s.n }}</span>
+                <span class="nm">{{ s.name }}</span>
+              </span>
+            }
+          </li>
+        }
+      </ol>
+      <p class="cap">{{ caption() }}</p>
+    </nav>
+    <main class="main" aria-labelledby="ob-h">
+      @if (resumed()) {
+        <p class="draft" role="status">
+          {{ w().draft }} ·
+          <button type="button" (click)="restart()">{{ w().restart }}</button>
+        </p>
+      }
+      <div class="page" #pageView>
+        @switch (page()) {
+          @case (1) {
+            <app-language-step
+              [vacancies]="vacancies()"
+              [still]="greeted()"
+              [motion]="motion"
+              [phone]="phone"
+              [spiderPose]="spiderPose()"
+              (picked)="pick($event)"
+              (imported)="imported($event)"
+              (spiderDone)="spiderGone($event)"
+            />
+          }
+          @case (2) {
+            <app-country-step />
+          }
+          @default {
+            <app-pending-step [page]="page()" />
+          }
+        }
+      </div>
+    </main>
+  </div>
+  <div class="foot" #foot>
+    <div class="foot-in">
+      <div class="foot-row">
+        @if (page() > 1) {
+          <button type="button" class="btn" (click)="go(page() - 1, 'back')">{{ w().back }}</button>
+        }
+        <span class="why" id="why" aria-live="polite">{{ blocker() || skipNote() }}</span>
+        @if (seenAll()) {
+          <button type="button" class="link" [class.gone]="blocker()" (click)="go(total, 'fwd')">
+            {{ w().summary }}
+          </button>
+        } @else if (optional()) {
+          <button
+            type="button"
+            class="link"
+            [class.gone]="!skipNote()"
+            aria-describedby="why"
+            (click)="go(page() + 1, 'fwd')"
+          >
+            {{ w().skip }}
+          </button>
+        }
+        <button
+          type="button"
+          class="btn primary"
+          [disabled]="!!blocker() || last()"
+          [attr.aria-describedby]="blocker() ? 'why' : null"
+          (click)="next()"
+        >
+          {{ last() ? w().open : w().next }}
+        </button>
+      </div>
+    </div>
+  </div>
+  <p class="sr" aria-live="polite">{{ live() }}</p>
+</div>

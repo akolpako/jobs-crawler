@@ -1,5 +1,7 @@
-<div class="app">
-  <app-rail [items]="menu()" [current]="railItem()" home="/digest" />
+<div class="app" [class.bare]="onboarding()">
+  @if (!onboarding()) {
+    <app-rail [items]="menu()" [current]="railItem()" home="/digest" />
+  }
   <div class="work" [class.no-top]="!strip()">
     @if (strip()) {
       <header class="topbar">

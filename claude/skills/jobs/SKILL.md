@@ -5,7 +5,7 @@ description: Job search pipeline on the jobs-crawler server (MCP `jobs`). Comman
 
 # /jobs
 
-The `jobs-crawler` server (tools `mcp__jobs__*`, its address in the project's `.mcp.json`) collects vacancies and keeps all the state; its README describes its behaviour. The skill runs the evaluation and shows the result.
+The `jobs-crawler` server (the MCP server named `jobs`, tools `mcp__jobs__*`) collects vacancies and keeps all the state; its README describes its behaviour. The skill runs the evaluation and shows the result.
 
 | Command | Does |
 |---|---|
@@ -30,7 +30,7 @@ Without a command or with another command: show this table.
 - No shell command is needed except waiting and the clipboard: find and check files with Glob and Read, so the skill works the same on macOS, Linux and Windows.
 - The server does not answer: say that it is started with `docker compose up -d` in the jobs-crawler folder, and stop.
 
-The UI is at http://localhost:8731; a vacancy is `http://localhost:8731/vacancy/<id>`.
+The UI is at the address of the `jobs` MCP server without `/mcp`: the `url` of `jobs` in the project's `.mcp.json` (Read), and `http://localhost:8731` when the file or the entry is missing. A vacancy is `<UI>/vacancy/<id>`.
 
 ## /jobs collect
 
@@ -156,7 +156,7 @@ The summary comes from `applications_list` only: where the notes differ, the ser
    - "Not on the server": show what would go into `application_register` for each ("Applications", item 4; `files` are only the files sent that the note names and that exist). Register after a "yes"; the user may drop or correct lines.
    - "Time to follow up": a follow-up letter for one of the user's choice (item 6).
    - "No answer": close them as "no answer" (item 7); the user may drop lines.
-6. **Follow-up letter.** One at a time. Short: the addressee (a contact from the events or the note, otherwise "Hiring team" / "Sehr geehrte Damen und Herren"), the role, the date sent, interest in the role, a question about the status. For `interview`: thanks for the round (date and people from the latest `interview` note, if given) and a question about the next step. In the language of the vacancy (`vacancy_get` by `vacancyId`; without one, English); a German letter is marked "needs proofreading". Style: the profile's `style.skill` (a skill to load) and `style.rules` (a file; with `style.section`, that section of it); without them, none. About the candidate only what the CV on the server says (`text` of `cv_get`: the name for the signature, a fact for the interest); no CV uploaded: nothing about the candidate, and the signature is left for the user to fill in. Show it as plain text and put it on the clipboard (`pbcopy` on macOS, `Set-Clipboard` in PowerShell on Windows, `wl-copy` or `xclip -selection clipboard` on Linux; none: only show it). The letter records nothing: ask the user to say when it is sent ("Applications", item 2).
+6. **Follow-up letter.** One at a time. Short: the addressee (a contact from the events or the note, otherwise the usual greeting to an unnamed reader in the letter's language, such as "Hiring team" or "Sehr geehrte Damen und Herren"), the role, the date sent, interest in the role, a question about the status. For `interview`: thanks for the round (date and people from the latest `interview` note, if given) and a question about the next step. In the language of the vacancy (`vacancy_get` by `vacancyId`; without one, English); a letter in a language other than `language` is marked "needs proofreading". Style: the profile's `style.skill` (a skill to load) and `style.rules` (a file; with `style.section`, that section of it); without them, none. About the candidate only what the CV on the server says (`text` of `cv_get`: the name for the signature, a fact for the interest); no CV uploaded: nothing about the candidate, and the signature is left for the user to fill in. Show it as plain text and put it on the clipboard (`pbcopy` on macOS, `Set-Clipboard` in PowerShell on Windows, `wl-copy` or `xclip -selection clipboard` on Linux; none: only show it). The letter records nothing: ask the user to say when it is sent ("Applications", item 2).
 7. **No answer.** For each record left in the list after a "yes": `application_update` with `status: "no_response"` and `note` "No response <N> days after the follow-up" in `language`, `<N>` the record's `quietDays`. A refusal: show it and go on. After success the line in the note ("Applications", item 3). At the end: how many were closed, which refusals.
 
 ## Applications

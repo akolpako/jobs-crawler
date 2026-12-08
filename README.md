@@ -217,7 +217,11 @@ Copy-Item claude\agents\jobs-*.md "$HOME\.claude\agents\"
 
 Run the commands from the repository root. A symlink follows `git pull`; a copy has to be made again.
 
+The MCP server must be named `jobs`: the subagents list their tools as `mcp__jobs__…`. The links to the UI in the skill's answers use the address of that server in the project's `.mcp.json` without `/mcp`, and `http://localhost:8731` when the project has no such file.
+
 The skill reads a few keys of `.config/jobs-crawler/profile.yaml` in your home folder, all optional: `applications`, the folder of application notes `/jobs status` checks (or name it in the command); `style`, the style rules of a follow-up letter (`style.skill`, a skill to load, and `style.rules`, a file, with `style.section` for one section of it; no key: none). Without them the commands work and skip that part. What a follow-up letter says about you comes only from the CV you uploaded on Prepare.
+
+An application note is a Markdown file named like its company folder: `<folder>/<Company>/<Company>.md`, and `<folder>/<Company>/<Position>/<Company>.md` for a further application to the same company; other files of the folder are not read. `/jobs status` takes `company`, `role`, `link`, `applied` (the date sent; a note without it is skipped), `channel` and `salary` from the frontmatter and the link to the vacancy in the UI from the text. An event you tell the skill adds a line under the heading `## Timeline`, or under the heading the note already has for it, and a changed status updates the free text `status` of the frontmatter. Nothing else in a note is changed.
 
 
 ## Develop

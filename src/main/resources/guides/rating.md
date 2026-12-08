@@ -8,7 +8,7 @@ Give one answer per vacancy of the batch. `vacancyId` is the `id` of the vacancy
 
 ## Hard rules once more
 
-First check the hard rules (`criteria.hardRules`) once more: you read the whole text, the filter may have missed something. When the vacancy plainly fails the `fail` of a hard rule, in words the rule's `fail` describes, do not rate it: answer `reject` with the hard rule's `key` as `criterion` and a quote copied character for character from `text`, `role`, `city` or `company`, and leave out `plus`, `minus` and `summary`. When a rule fails by what a list leaves out, quote the line with the list. The server checks the quote: one that is not in the vacancy refuses the whole answer, so copy exactly. When in doubt, rate.
+First check the hard rules (`criteria.hardRules`) once more: you read the whole text, the filter may have missed something. When the vacancy plainly fails the `fail` of a hard rule, in words the rule's `fail` describes, do not rate it: answer `reject` with the hard rule's `key` as `criterion` and a quote copied character for character from `text`, `role`, `city` or `company`, and leave out `plus`, `minus` and `summary`. A `fail` that is a lack ("not X", "does not allow X") is shown by the line that says what the job has in the place of X: quote that line; a text that says nothing on that side of the job passes. The server checks the quote: one that is not in the vacancy refuses the whole answer, so copy exactly. When in doubt, rate.
 
 ## Pluses, minuses and marks
 

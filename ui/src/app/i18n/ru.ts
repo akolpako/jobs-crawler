@@ -113,7 +113,7 @@ export const ru: Catalog = {
       stopping: (progress: string) => `останавливается… ${progress}`,
       skipped: (count: number) => `Пропущено: ${num(count)}`,
       skippedTip: (count: number) =>
-        `Встроенная оценка пропускает вакансии до сброса или до 7 дней: ${num(count)}; список и «${EVALUATE_AGAIN}» в ${EVALUATE} → ${SKIPPED_VIEW}`,
+        `Встроенная оценка пропускает вакансии до сброса или до 7 дней: ${num(count)}; список и «${EVALUATE_AGAIN}» на этапе «${EVALUATE}» → ${SKIPPED_VIEW}`,
       failedRun: 'Последняя встроенная оценка не удалась',
       reasons: {
         done: 'Готово: очереди пусты',
@@ -2067,7 +2067,7 @@ export const ru: Catalog = {
       translated: 'Переведено',
       refused: 'Отложено',
       refusedNote: (count: number) =>
-        `${num(count)}: их оценит агент; встроенный запуск попробует снова через 7 дней, с новыми критериями или после «${EVALUATE_AGAIN}» в ${EVALUATE} → ${SKIPPED_VIEW}`,
+        `${num(count)}: их оценит агент; встроенный запуск попробует снова через 7 дней, с новыми критериями или после «${EVALUATE_AGAIN}» на этапе «${EVALUATE}» → ${SKIPPED_VIEW}`,
       refusedAt: (step: string) => `на шаге «${step}»`,
       tokens: 'Токены и стоимость',
       total: (cost: string) => `итого ${cost}`,

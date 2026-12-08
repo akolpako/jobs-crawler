@@ -309,7 +309,7 @@ class CvToolsTest {
                                 "model", MODEL,
                                 "keywords", List.of(),
                                 "recommendations", List.of())))
-                .isError("Empfehlungen für eine Stelle gibt es nur in Prepare; Status: applied");
+                .isError("Empfehlungen für eine Stelle gibt es nur unter „Vorbereiten“; Status: applied");
     }
 
     @Test

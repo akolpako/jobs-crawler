@@ -194,7 +194,7 @@ describe('stageViews', () => {
         stageViews(withBuiltIn({ ...READY, skipped: 2 }), () => '', words.pipeline)[1].stateTip;
 
       expect(tip(ru)).toBe(
-        'Встроенная оценка пропускает вакансии до сброса или до 7 дней: 2; список и «Оценить заново» в Оценка → Пропущены встроенной оценкой',
+        'Встроенная оценка пропускает вакансии до сброса или до 7 дней: 2; список и «Оценить заново» на этапе «Оценка» → Пропущены встроенной оценкой',
       );
       expect(tip(de)).toBe(
         'Die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: 2; Liste und „Neu bewerten“ unter Bewerten → Von der eingebauten Bewertung übersprungen',

@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -63,6 +64,7 @@ public class JobsChSource implements VacancySource {
     static final String ID = "jobsch";
 
     private static final SourceBadge BADGE = new SourceBadge("jobs.ch", "J", "#1f4fd1");
+    private static final URI TERMS = URI.create("https://www.jobs.ch/en/terms/");
     /**
      * Off and without keywords: what to search is the user's choice. The site answers JSON quickly, so a second
      * between requests and 400 requests a day.
@@ -115,6 +117,11 @@ public class JobsChSource implements VacancySource {
     @Override
     public SourceBadge badge() {
         return BADGE;
+    }
+
+    @Override
+    public Optional<URI> termsUrl() {
+        return Optional.of(TERMS);
     }
 
     @Override

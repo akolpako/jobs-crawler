@@ -82,6 +82,11 @@ class JobsChSourceTest extends VacancySourceContract {
     }
 
     @Override
+    protected URI expectedTermsUrl() {
+        return URI.create("https://www.jobs.ch/en/terms/");
+    }
+
+    @Override
     protected SearchQuery givenSearchWithCards() {
         givenSearchResponse(json("search-first-page.json"));
         return JAVA;

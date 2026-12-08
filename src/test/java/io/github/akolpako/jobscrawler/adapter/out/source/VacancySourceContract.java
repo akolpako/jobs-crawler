@@ -81,6 +81,9 @@ public abstract class VacancySourceContract {
     /** The {@code Accept} and {@code User-Agent} the site is asked with. */
     protected abstract Map<String, String> expectedHeaders();
 
+    /** The page of the site's terms of use the adapter declares. */
+    protected abstract URI expectedTermsUrl();
+
     @Test
     void search_sendsHeadersOfTheSite() {
         SearchQuery query = givenSearchWithCards();
@@ -141,11 +144,8 @@ public abstract class VacancySourceContract {
     }
 
     @Test
-    void termsUrl_whenDeclared_isAnHttpsPage() {
-        assertThat(adapter().termsUrl().stream())
-                .allSatisfy(url -> assertThat(url)
-                        .hasScheme("https")
-                        .satisfies(page -> assertThat(page.getHost()).isNotBlank()));
+    void termsUrl_isTheSiteTermsPage() {
+        assertThat(adapter().termsUrl()).contains(expectedTermsUrl());
     }
 
     @Test

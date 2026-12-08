@@ -169,8 +169,6 @@ interface SummaryRow {
     .err a,
     .warn a {
       color: inherit;
-    }
-    .warn a {
       text-decoration: underline;
       text-underline-offset: 3px;
     }

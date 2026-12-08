@@ -2632,7 +2632,7 @@ export const en = {
     },
     sites: {
       title: 'Where to search?',
-      lead: 'All sites are off until you switch them on yourself. Some sites forbid automated access in their terms: read them before you switch a site on. You are responsible for complying.',
+      lead: 'All sites are off until you switch them on yourself. Some sites forbid automated access in their terms: read them through the Terms link before you switch a site on. You are responsible for complying.',
       collect: 'Collect',
       collectFrom: (name: string) => `Collect from ${name}`,
       terms: 'Terms',

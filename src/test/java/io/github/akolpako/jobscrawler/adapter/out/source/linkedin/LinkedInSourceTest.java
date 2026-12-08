@@ -95,6 +95,11 @@ class LinkedInSourceTest extends VacancySourceContract {
     }
 
     @Override
+    protected URI expectedTermsUrl() {
+        return URI.create("https://www.linkedin.com/legal/user-agreement");
+    }
+
+    @Override
     protected SearchQuery givenSearchWithCards() {
         givenSearchResponse(page("search-page.html"));
         return JAVA_IN_SWITZERLAND;

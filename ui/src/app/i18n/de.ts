@@ -2607,7 +2607,7 @@ export const de: Catalog = {
     },
     sites: {
       title: 'Wo suchen?',
-      lead: 'Alle Seiten sind aus, bis Sie sie selbst einschalten. Manche Seiten verbieten den automatisierten Zugriff in ihren Bedingungen: Lesen Sie sie vor dem Einschalten. Für die Einhaltung sind Sie verantwortlich.',
+      lead: 'Alle Seiten sind aus, bis Sie sie selbst einschalten. Manche Seiten verbieten den automatisierten Zugriff in ihren Bedingungen: Lesen Sie sie über den Link „AGB“ vor dem Einschalten. Für die Einhaltung sind Sie verantwortlich.',
       collect: 'Sammeln',
       collectFrom: (name: string) => `Von ${name} sammeln`,
       terms: 'AGB',

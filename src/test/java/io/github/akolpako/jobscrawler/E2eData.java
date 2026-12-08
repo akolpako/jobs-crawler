@@ -79,10 +79,10 @@ final class E2eData {
     private static final String SOURCES_AS_LOADED = "e2e_sources_as_loaded";
     private static final String SETTINGS_AS_LOADED = "e2e_settings_as_loaded";
     private static final String CRITERIA_AS_LOADED = "e2e_criteria_as_loaded";
-    /** A source stored without an adapter in this server, as a preset may carry one. */
     /** The made-up site of the stand that declares its terms; only a database without a preset has its config. */
     static final String TERMS_SITE = "examplejobs";
 
+    /** A source stored without an adapter in this server, as a preset may carry one. */
     private static final SourceConfig WITHOUT_ADAPTER =
             SourceConfig.unsaved("careers", false, List.of("java"), List.of(), new SourceLimits(5, 20, 1000, 60, 100));
     /**

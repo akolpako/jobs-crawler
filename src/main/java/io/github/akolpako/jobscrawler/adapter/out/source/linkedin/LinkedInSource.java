@@ -7,9 +7,11 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -31,6 +33,7 @@ public class LinkedInSource implements VacancySource {
     static final String BASE_URL = "https://www.linkedin.com";
 
     private static final SourceBadge BADGE = new SourceBadge("LinkedIn", "L", "#0a66c2");
+    private static final URI TERMS = URI.create("https://www.linkedin.com/legal/user-agreement");
     /**
      * Off and without keywords. The guest search blocks fast: eight to twelve seconds between requests, six hours
      * between runs, 150 requests a day, ten pages of ten cards a search.
@@ -75,6 +78,11 @@ public class LinkedInSource implements VacancySource {
     @Override
     public SourceBadge badge() {
         return BADGE;
+    }
+
+    @Override
+    public Optional<URI> termsUrl() {
+        return Optional.of(TERMS);
     }
 
     @Override

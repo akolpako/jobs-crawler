@@ -81,6 +81,11 @@ class SwissDevJobsSourceTest extends VacancySourceContract {
     }
 
     @Override
+    protected URI expectedTermsUrl() {
+        return URI.create("https://static.swissdevjobs.ch/documents/Terms-And-Conditions-2026-current.pdf");
+    }
+
+    @Override
     protected SearchQuery givenSearchWithCards() {
         givenListResponse(json("jobs-light.json"));
         return JAVA;

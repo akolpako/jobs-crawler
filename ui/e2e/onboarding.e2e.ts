@@ -153,7 +153,7 @@ test.describe('Onboarding', () => {
     ).toBeNull();
   });
 
-  test('page 7 links the terms of a site that declares them; pages 8 and 10 as checked', async ({
+  test('page 7 links the terms of every site that declares them; pages 8 and 10 as checked', async ({
     page,
     request,
   }) => {
@@ -165,7 +165,19 @@ test.describe('Onboarding', () => {
     await expect(terms).toHaveAttribute('href', 'https://www.example.com/terms');
     await expect(terms).toHaveAttribute('target', '_blank');
     await expect(terms).toHaveAttribute('rel', 'noopener');
-    await expect(page.locator('app-sites-step a.terms')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Terms of jobs.ch' })).toHaveAttribute(
+      'href',
+      'https://www.jobs.ch/en/terms/',
+    );
+    await expect(page.getByRole('link', { name: 'Terms of LinkedIn' })).toHaveAttribute(
+      'href',
+      'https://www.linkedin.com/legal/user-agreement',
+    );
+    await expect(page.getByRole('link', { name: 'Terms of swissdevjobs' })).toHaveAttribute(
+      'href',
+      'https://static.swissdevjobs.ch/documents/Terms-And-Conditions-2026-current.pdf',
+    );
+    await expect(page.locator('app-sites-step a.terms')).toHaveCount(4);
     expect((await terms.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 
     await page.getByRole('button', { name: 'Next' }).click();

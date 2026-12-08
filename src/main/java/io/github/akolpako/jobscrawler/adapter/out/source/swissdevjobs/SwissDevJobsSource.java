@@ -72,6 +72,8 @@ public class SwissDevJobsSource implements VacancySource {
     static final String USER_AGENT = JobsChSource.USER_AGENT;
 
     private static final SourceBadge BADGE = new SourceBadge("swissdevjobs", "S", "#c2410c");
+    private static final URI TERMS =
+            URI.create("https://static.swissdevjobs.ch/documents/Terms-And-Conditions-2026-current.pdf");
     /**
      * Off and without keywords. The whole list is one request, so a search reads one page; a second between
      * requests and 200 requests a day.
@@ -114,6 +116,11 @@ public class SwissDevJobsSource implements VacancySource {
     @Override
     public SourceBadge badge() {
         return BADGE;
+    }
+
+    @Override
+    public Optional<URI> termsUrl() {
+        return Optional.of(TERMS);
     }
 
     @Override

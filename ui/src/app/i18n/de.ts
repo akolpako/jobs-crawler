@@ -259,6 +259,8 @@ export const de: Catalog = {
         'Den Text Ihres Lebenslaufs (ohne E-Mail, Telefon und Links) für Empfehlungen an Anthropic senden.',
       vacancies: 'Bis zu … Stellen pro Schritt',
       cost: 'Bis zu … $ pro Lauf (0: kein Limit)',
+      vacanciesInvalid: 'Erlaubt: von 1 bis 1000.',
+      costInvalid: 'Erlaubt: von 0 bis 1000, wobei 0 kein Limit ist.',
       limitsNote:
         'Ein Lauf hält nach dem laufenden Stapel an, sobald er eines der Limits erreicht. Die Schätzungen sind keine Limits: ein Lauf mit 100 neuen Stellen, davon etwa 40 bewertet, 20 Firmen mit Profil.',
       prices: (day: string) =>

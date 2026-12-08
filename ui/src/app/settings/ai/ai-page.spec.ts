@@ -292,6 +292,42 @@ describe('AiPage', () => {
     });
   });
 
+  describe('limits', () => {
+    function limit(label: string): HTMLInputElement {
+      return [...element.querySelectorAll<HTMLInputElement>('.limits input')].find((input) =>
+        text(input.parentElement).startsWith(label),
+      )!;
+    }
+
+    function errorOf(input: HTMLInputElement): string {
+      return text(element.querySelector(`#${input.getAttribute('aria-describedby')}`));
+    }
+
+    it.each([
+      ['Up to … vacancies a step', '0', 'Allowed: from 1 to 1000.'],
+      ['Up to … vacancies a step', '1001', 'Allowed: from 1 to 1000.'],
+      ['Up to … $ a run (0: no limit)', '-1', 'Allowed: from 0 to 1000, where 0 is no limit.'],
+    ])('explain an invalid value of %s at the field', async (label, value, error) => {
+      await open();
+
+      await type(label, value);
+
+      expect(limit(label).getAttribute('aria-invalid')).toBe('true');
+      expect(errorOf(limit(label))).toBe(error);
+    });
+
+    it('drop the explanation once the value is valid again', async () => {
+      await open();
+      await type('Up to … $ a run (0: no limit)', '-1');
+
+      await type('Up to … $ a run (0: no limit)', '0');
+
+      expect(limit('Up to … $ a run (0: no limit)').hasAttribute('aria-invalid')).toBe(false);
+      expect(limit('Up to … $ a run (0: no limit)').hasAttribute('aria-describedby')).toBe(false);
+      expect(element.querySelector('.limits .notice-error')).toBeNull();
+    });
+  });
+
   describe('foot', () => {
     it('says the spend of the last 30 days beside the prices', async () => {
       await open();

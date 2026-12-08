@@ -185,8 +185,13 @@ fieldset {
   height: 16px;
   accent-color: var(--accent);
 }
-.limits .field-group {
+.limits .limit {
+  display: grid;
   flex: 0 1 220px;
+  gap: 4px;
+}
+.limit .notice-error {
+  margin: 0;
 }
 .foot {
   display: flex;

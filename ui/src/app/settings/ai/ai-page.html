@@ -226,14 +226,37 @@
           <p class="note sw" id="ai-cv-advice-why">{{ w().cvAdviceWhy }}</p>
         </div>
         <div class="frow limits">
-          <label class="field-group">
-            <span class="field-label">{{ w().vacancies }}</span>
-            <input class="field" type="number" [formField]="aiForm.vacancies" />
-          </label>
-          <label class="field-group">
-            <span class="field-label">{{ w().cost }}</span>
-            <input class="field" type="number" step="0.01" [formField]="aiForm.cost" />
-          </label>
+          <div class="limit">
+            <label class="field-group">
+              <span class="field-label">{{ w().vacancies }}</span>
+              <input
+                class="field"
+                type="number"
+                [formField]="aiForm.vacancies"
+                [attr.aria-invalid]="aiForm.vacancies().invalid() || null"
+                [attr.aria-describedby]="aiForm.vacancies().invalid() ? 'ai-vacancies-error' : null"
+              />
+            </label>
+            @if (aiForm.vacancies().invalid()) {
+              <p class="notice-error" id="ai-vacancies-error">{{ w().vacanciesInvalid }}</p>
+            }
+          </div>
+          <div class="limit">
+            <label class="field-group">
+              <span class="field-label">{{ w().cost }}</span>
+              <input
+                class="field"
+                type="number"
+                step="0.01"
+                [formField]="aiForm.cost"
+                [attr.aria-invalid]="aiForm.cost().invalid() || null"
+                [attr.aria-describedby]="aiForm.cost().invalid() ? 'ai-cost-error' : null"
+              />
+            </label>
+            @if (aiForm.cost().invalid()) {
+              <p class="notice-error" id="ai-cost-error">{{ w().costInvalid }}</p>
+            }
+          </div>
         </div>
         <p class="note">{{ w().limitsNote }}</p>
       </div>

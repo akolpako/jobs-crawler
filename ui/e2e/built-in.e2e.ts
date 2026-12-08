@@ -32,7 +32,7 @@ async function evaluateFromDigest(page: Page): Promise<void> {
   await page.goto('/digest');
   await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
   const question = page.getByRole('alertdialog');
-  await expect(question).toContainText('Evaluate up to 100 vacancies a step with Claude');
+  await expect(question).toContainText('Evaluate with Claude (Anthropic), vacancies a step: up to 100');
   await question.getByRole('button', { name: 'Evaluate' }).click();
   await expect(tile(page).getByRole('button', { name: 'Evaluate with Claude now' })).toBeVisible({
     timeout: 30_000,

@@ -132,7 +132,7 @@ export const ru: Catalog = {
       question: {
         title: 'Оценить моделью Claude?',
         text: (vacancies: number, cost: string | null) =>
-          `Оценить до ${num(vacancies)} вакансий на шаг моделью Claude (Anthropic)${cost ? `, не дороже ${cost}` : ''}? Тексты вакансий и ваши критерии уйдут в Anthropic.`,
+          `Оценить моделью Claude (Anthropic), вакансий на шаг: до ${num(vacancies)}${cost ? `, не дороже ${cost}` : ''}? Тексты вакансий и ваши критерии уйдут в Anthropic.`,
         queues: (filter: number, rating: number) =>
           `Ждут фильтра: ${num(filter)}, рейтинга: ${num(rating)}.`,
         settings: { before: 'Лимиты и модели — в ', text: 'Настройках → ИИ', after: '.' },

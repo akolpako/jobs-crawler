@@ -132,7 +132,7 @@ export const de: Catalog = {
       question: {
         title: 'Mit Claude bewerten?',
         text: (vacancies: number, cost: string | null) =>
-          `Bis zu ${num(vacancies)} Stellen pro Schritt mit Claude (Anthropic) bewerten${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
+          `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
         queues: (filter: number, rating: number) =>
           `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}.`,
         settings: {

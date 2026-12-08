@@ -140,9 +140,9 @@ export const en = {
       question: {
         title: 'Evaluate with Claude?',
         text: (vacancies: number, cost: string | null) =>
-          `Evaluate up to ${num(vacancies)} vacancies a step with Claude (Anthropic)${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
+          `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
         queues: (filter: number, rating: number) =>
-          `${num(filter)} wait for the filter, ${num(rating)} for the rating.`,
+          `Waiting for the filter: ${num(filter)}, for the rating: ${num(rating)}.`,
         settings: { before: 'Limits and models are in ', text: 'Settings → AI', after: '.' },
         confirm: 'Evaluate',
       },

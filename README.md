@@ -173,6 +173,40 @@ The evaluation suits subagents: one for the hard rules on a small model, one for
 
 A tool that fails answers an error result with the reason. Criteria, settings, sources and a company's aliases, block, watch and target have no tools: the user changes them in the UI. The one way round it is a proposal the user accepted in the chat.
 
+### The /jobs skill
+
+`claude/` holds a Claude Code skill that drives the server through the MCP tools above, and the four subagents it starts. The server does not read it; it lies here so that it can be installed next to the `.mcp.json` from [MCP](#mcp), which it needs.
+
+| Command | Does |
+|---|---|
+| `/jobs collect` | starts a collection, waits for it, finds missing company logos (`jobs-logos`) and reports per source |
+| `/jobs evaluate` | the hard rules (`jobs-filter`), the rating with company briefs and translations (`jobs-rating`), then the review by band and proposals to change rules; no request to a job site |
+| `/jobs run` | `/jobs collect`, then `/jobs evaluate` |
+| `/jobs logos` | only the missing company logos |
+| `/jobs prepare [vacancy]` | checks the uploaded CV against a shortlisted vacancy, like the Prepare screen; "I sent it" sets `applied` |
+| `/jobs status [folder]` | the applications with their next step, those due a follow-up (with a draft letter) or without an answer, and a check against the application notes of a folder |
+| no command | events of an application in your words (interview, rejection, offer, withdrawn, follow-up sent) and registering one sent outside the pipeline |
+
+`jobs-filter-check` reads rejected vacancies and reports the rejections it disagrees with. Install the skill for all your projects:
+
+```sh
+mkdir -p ~/.claude/skills ~/.claude/agents
+ln -s "$PWD/claude/skills/jobs" ~/.claude/skills/jobs
+ln -s "$PWD"/claude/agents/jobs-*.md ~/.claude/agents/
+```
+
+or copy it into one project, which also needs the `.mcp.json`:
+
+```sh
+mkdir -p <project>/.claude/skills <project>/.claude/agents
+cp -R claude/skills/jobs <project>/.claude/skills/jobs
+cp claude/agents/jobs-*.md <project>/.claude/agents/
+```
+
+Run the commands from the repository root. A symlink follows `git pull`; a copy has to be made again.
+
+The skill reads a few keys of `~/.config/jobs-crawler/profile.yaml`, all optional: `applications`, the folder of application notes `/jobs status` checks (or name it in the command); `style`, the style rules of a follow-up letter (`none` or no key: none); `cv.path` and `facts`, the only sources of what a follow-up letter says about you. Without them the commands work and skip that part.
+
 There is no authentication. Instead, a request that carries an `Origin` header is refused with `403` unless the origin is the server's own on `localhost`, `127.0.0.1` or `[::1]`: a page of another site open in the browser cannot call the API. Requests without `Origin` (curl, the agent) pass. If you open the server by another name, list that origin in `JOBS_WEB_ALLOWED_ORIGINS`; to reach it from another machine at all, also set `SERVER_ADDRESS` (and publish the port beyond localhost), knowing that anyone on that network can then use it. That includes the settings of the AI and the play button of the built-in evaluation: anyone on that network can start a run that spends money on your key, up to the money limit of a run, and read your CV with your name, contacts and work history (`GET /api/cv`, `/api/cv/text`, `/api/cv/file`). A key entered from another machine travels over plain HTTP: enter the key of the AI provider only on the machine itself.
 
 ## Develop

@@ -46,4 +46,4 @@ translated: <n> (<source language>: <n>, ...), already in language: <n>, kept: <
 problems: <refused submissions or tool errors, or none>
 ```
 
-`watch list suggestions` are the companies the guide tells you to suggest. `translated` counts the texts you saved, `already in language` the calls without a text, `kept` the vacancies skipped because they had a `translation`.
+`queue empty` is `yes` only when the last `evaluation_next_batch` answered "No vacancy waits"; a stop at the batch limit is `no`. `watch list suggestions` are the companies the guide tells you to suggest. `translated` counts the texts you saved, `already in language` the calls without a text, `kept` the vacancies skipped because they had a `translation`.

@@ -45,3 +45,5 @@ places: <n> (resolved: <n>, remote: <n>, unsure: <n>, ambiguous: <n>, refused: <
 queue empty: yes | no
 problems: <refused submissions or tool errors, or none>
 ```
+
+`queue empty` is `yes` only when the last `evaluation_next_batch` answered "No vacancy waits"; a stop at the batch limit is `no`.

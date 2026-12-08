@@ -185,7 +185,11 @@ fieldset {
   height: 16px;
   accent-color: var(--accent);
 }
+.limits {
+  align-items: flex-start;
+}
 .limits .limit {
+  align-content: start;
   display: grid;
   flex: 0 1 220px;
   gap: 4px;

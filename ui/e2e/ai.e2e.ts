@@ -257,6 +257,19 @@ test.describe('Settings, AI', () => {
         await expectAccessible(page, 'app-ai-page');
       });
 
+      test('limit errors keep the fields on one line', async ({ page }) => {
+        await open(page);
+
+        await page.getByLabel('Up to … vacancies a step').fill('1.5');
+        await page.getByLabel('Up to … $ a run (0: no limit)').fill('-1');
+
+        await expect(page.locator('#ai-cost-error')).toBeVisible();
+        await expect(page.locator('app-ai-page .limits')).toHaveScreenshot(
+          `ai-limits-errors-${theme}.png`,
+        );
+        await expectAccessible(page, 'app-ai-page');
+      });
+
       test('the foot with the spend looks as agreed', async ({ page, request }) => {
         await evaluatedOnce(request);
         await open(page);

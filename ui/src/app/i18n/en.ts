@@ -263,7 +263,7 @@ export const en = {
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
       vacancies: 'Up to … vacancies a step',
       cost: 'Up to … $ a run (0: no limit)',
-      vacanciesInvalid: 'Allowed: from 1 to 1000.',
+      vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
       costInvalid: 'Allowed: from 0 to 1000, where 0 is no limit.',
       limitsNote:
         'A run stops after the batch under way once it reaches either limit. The estimates are not limits: a run of 100 new vacancies, about 40 of them rated, 20 companies with a brief.',

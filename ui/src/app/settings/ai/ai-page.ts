@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, Injector, linkedSignal, signal } from '@angular/core';
-import { form, FormField, max, min, required, submit } from '@angular/forms/signals';
+import { form, FormField, max, min, required, submit, validate } from '@angular/forms/signals';
 import { JobsApi } from '../../api/jobs-api';
 import { ModelChoices, ModelKey, ModelTier } from '../../api/model';
 import { problemMessage } from '../../api/problem';
@@ -97,6 +97,9 @@ export class AiPage implements HasUnsavedChanges {
     required(path.vacancies);
     min(path.vacancies, 1);
     max(path.vacancies, 1000);
+    validate(path.vacancies, ({ value }) =>
+      Number.isInteger(value()) ? null : { kind: 'wholeNumber' },
+    );
     required(path.cost);
     min(path.cost, 0);
     max(path.cost, 1000);

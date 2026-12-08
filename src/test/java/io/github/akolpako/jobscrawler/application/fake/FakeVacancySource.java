@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
+import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -41,6 +43,7 @@ public final class FakeVacancySource implements VacancySource {
     private int sessions;
     private List<SourceRequest> journal = List.of();
     private Set<String> countries = Set.of();
+    private Optional<URI> termsUrl = Optional.empty();
 
     public FakeVacancySource(String id) {
         this.id = id;
@@ -132,6 +135,17 @@ public final class FakeVacancySource implements VacancySource {
     /** A site of these countries; by default one of the whole world. */
     public FakeVacancySource withCountries(String... codes) {
         countries = Set.of(codes);
+        return this;
+    }
+
+    @Override
+    public Optional<URI> termsUrl() {
+        return termsUrl;
+    }
+
+    /** A site whose terms of use are at this page; by default it declares none. */
+    public FakeVacancySource withTermsUrl(String url) {
+        termsUrl = Optional.of(URI.create(url));
         return this;
     }
 

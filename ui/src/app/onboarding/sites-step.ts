@@ -18,6 +18,7 @@ interface SiteView {
   readonly letter: string | null;
   readonly color: string | null;
   readonly reach: string;
+  readonly terms: string | null;
   readonly limits: string;
   readonly on: boolean;
 }
@@ -57,6 +58,16 @@ interface SiteView {
             />
             <b>{{ site.name }}</b>
             <span class="reach">{{ site.reach }}</span>
+            @if (site.terms) {
+              <a
+                class="terms"
+                [href]="site.terms"
+                target="_blank"
+                rel="noopener"
+                [attr.aria-label]="w().termsOf(site.name)"
+                >{{ w().terms }}</a
+              >
+            }
             <span class="lim">{{ site.limits }}</span>
             <label class="switch">
               <input
@@ -93,8 +104,8 @@ interface SiteView {
   styles: `
     .src {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: 'letter name switch' 'letter reach switch' 'letter lim switch';
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-areas: 'letter name terms switch' 'letter reach terms switch' 'letter lim terms switch';
       align-items: center;
       gap: 0 16px;
       padding: 12px 16px;
@@ -130,6 +141,30 @@ interface SiteView {
     }
     .src > .switch {
       grid-area: switch;
+    }
+    .terms {
+      grid-area: terms;
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      color: var(--muted);
+      font-size: var(--t-body);
+      text-decoration: underline;
+      text-decoration-color: var(--line-strong);
+      text-underline-offset: 3px;
+    }
+    .terms:hover {
+      color: var(--text);
+      text-decoration-color: currentColor;
+    }
+    @media (max-width: 640px) {
+      .src {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas: 'letter name switch' 'letter reach terms' 'letter lim lim';
+      }
+      .terms {
+        min-height: 44px;
+      }
     }
     .sched {
       display: flex;
@@ -176,6 +211,7 @@ export class SitesStep {
         letter: source.badge?.letter ?? null,
         color: source.badge?.color ?? null,
         reach: this.reach(source),
+        terms: source.termsUrl,
         limits: this.w().limits(source.limits.requestsPerDay, source.limits.minIntervalMinutes),
         on: on.includes(source.id),
       }));

@@ -32,6 +32,7 @@ public final class SourceUsage {
                 config,
                 adapters.badge(config.id()),
                 adapters.countries(config.id()),
+                adapters.termsUrl(config.id()).orElse(null),
                 budget.reserved(config.id(), clock.today()),
                 SourceCooldown.until(runs, resets, config, now).orElse(null),
                 resets.last(config.id()).orElse(null));

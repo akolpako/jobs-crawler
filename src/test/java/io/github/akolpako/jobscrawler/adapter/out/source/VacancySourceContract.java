@@ -141,6 +141,14 @@ public abstract class VacancySourceContract {
     }
 
     @Test
+    void termsUrl_whenDeclared_isAnHttpsPage() {
+        assertThat(adapter().termsUrl().stream())
+                .allSatisfy(url -> assertThat(url)
+                        .hasScheme("https")
+                        .satisfies(page -> assertThat(page.getHost()).isNotBlank()));
+    }
+
+    @Test
     void search_savedPage_returnsCardsOfThisSource() {
         SearchQuery query = givenSearchWithCards();
 

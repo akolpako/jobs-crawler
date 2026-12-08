@@ -271,6 +271,7 @@ export class OnboardingPage {
     this.go(1, 'back');
     clearDraft(this.storage);
     await this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
+    this.live.set(this.w().live(1, PAGES, this.w().names[0]));
   }
 
   /**

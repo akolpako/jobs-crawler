@@ -66,6 +66,7 @@ export class OnboardingWrite {
 
   /** The tier and the CV advice, only when they differ from what the server keeps. */
   private async saveModel(): Promise<void> {
+    if (this.answers.mode() !== 'builtin') return;
     const tier = this.answers.tier();
     const advice = this.answers.cv() === 'file' ? this.answers.cvAdvice() : null;
     if (tier === null && advice === null) return;

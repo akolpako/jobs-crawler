@@ -33,6 +33,7 @@ import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.Test;
 class ConfigurationServiceTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
+    private static final String TERMS = "https://www.example.com/terms";
     private static final LocalDate TODAY_IN_ZURICH = LocalDate.of(2026, 11, 16);
 
     private final FakeSettingsRepository settings = new FakeSettingsRepository();
@@ -52,11 +54,15 @@ class ConfigurationServiceTest {
     private final ConfigurationService service = configurationService();
 
     private ConfigurationService configurationService() {
+        return configurationService(new FakeVacancySource("jobsch"));
+    }
+
+    private ConfigurationService configurationService(FakeVacancySource adapter) {
         MutableClock clock = new MutableClock(HALF_PAST_MIDNIGHT_16_NOV_ZURICH);
         return new ConfigurationService(
                 settings,
                 sources,
-                new SourceAdapters(List.of(new FakeVacancySource("jobsch"))),
+                new SourceAdapters(List.of(adapter)),
                 new SourceUsage(runs, budget, new FakeLimitResets(), new PipelineClock(settings, clock)),
                 places);
     }
@@ -302,6 +308,27 @@ class ConfigurationServiceTest {
         assertThat(service.sources())
                 .singleElement()
                 .extracting(SourceOverview::badge)
+                .isNull();
+    }
+
+    @Test
+    void sources_adapterDeclaringTerms_hasTheirPage() {
+        sources.save(SourceConfigFixture.create().withId("jobsch").build());
+
+        assertThat(configurationService(new FakeVacancySource("jobsch").withTermsUrl(TERMS))
+                        .sources())
+                .singleElement()
+                .extracting(SourceOverview::termsUrl)
+                .isEqualTo(URI.create(TERMS));
+    }
+
+    @Test
+    void sources_adapterDeclaringNoTerms_hasNoTermsPage() {
+        sources.save(SourceConfigFixture.create().withId("jobsch").build());
+
+        assertThat(service.sources())
+                .singleElement()
+                .extracting(SourceOverview::termsUrl)
                 .isNull();
     }
 

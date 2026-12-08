@@ -2528,6 +2528,8 @@ export interface components {
             readonly nextRunReason: "interval" | "blocked" | null;
             /** Format: int32 */
             readonly requestsToday: number;
+            /** Format: uri */
+            readonly termsUrl: string | null;
             /** Format: int64 */
             readonly version: number;
         };

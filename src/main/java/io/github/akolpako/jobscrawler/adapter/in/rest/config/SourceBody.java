@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -19,6 +20,8 @@ import org.jspecify.annotations.Nullable;
  * @param badge         {@code null} when the source has no adapter
  * @param countries     ISO 3166 codes of the countries the site covers, sorted; empty for a site of the whole world
  *                      or without an adapter. A site of its own countries needs no location to stay in them
+ * @param termsUrl      the page of the site's terms of use; {@code null} when the adapter declares none or the source
+ *                      has no adapter
  * @param requestsToday requests reserved today, a day of the pipeline; reserved ones count as spent
  * @param nextRunAt     when the next run may send requests; {@code null} when it may run now
  * @param nextRunReason what holds the next run until {@code nextRunAt}: {@code interval}
@@ -37,6 +40,7 @@ record SourceBody(
         boolean adapter,
         @Nullable SourceBadgeBody badge,
         List<String> countries,
+        @Nullable URI termsUrl,
         int requestsToday,
         @Nullable Instant nextRunAt,
         @KeysOf(values = {"interval", "blocked"}) @Nullable String nextRunReason,
@@ -57,6 +61,7 @@ record SourceBody(
                 badge != null,
                 badge == null ? null : new SourceBadgeBody(badge.name(), badge.letter(), badge.color()),
                 overview.countries().stream().sorted().toList(),
+                overview.termsUrl(),
                 overview.requestsToday(),
                 next == null ? null : next.at(),
                 next == null ? null : reason(next),

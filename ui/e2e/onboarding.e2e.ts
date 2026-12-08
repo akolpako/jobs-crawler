@@ -153,6 +153,34 @@ test.describe('Onboarding', () => {
     ).toBeNull();
   });
 
+  test('page 7 links the terms of a site that declares them; pages 8 and 10 as checked', async ({
+    page,
+    request,
+  }) => {
+    await emptyDatabase(request);
+    await open(page);
+    await walkTo(page, 7);
+
+    const terms = page.getByRole('link', { name: 'Terms of examplejobs site' });
+    await expect(terms).toHaveAttribute('href', 'https://www.example.com/terms');
+    await expect(terms).toHaveAttribute('target', '_blank');
+    await expect(terms).toHaveAttribute('rel', 'noopener');
+    await expect(page.locator('app-sites-step a.terms')).toHaveCount(1);
+    expect((await terms.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
+    await expect(page.locator('app-evaluate-step .con')).toHaveCSS(
+      'font-family',
+      '"Atkinson Hyperlegible Mono", Menlo, Consolas, ui-monospace, monospace',
+    );
+
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    await expect(page.locator('.warn a').first()).toHaveCSS('text-decoration-line', 'underline');
+  });
+
   test('page 1 has the structure agreed', async ({ page, request }) => {
     await emptyDatabase(request);
     await open(page);

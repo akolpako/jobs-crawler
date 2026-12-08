@@ -367,6 +367,22 @@ describe('OnboardingPage', () => {
       expect(TestBed.inject(I18n).language()).toBe('en');
     });
 
+    it('tells the screen reader of page 1 in the language of the browser after starting over', async () => {
+      localStorage.setItem(
+        DRAFT_KEY,
+        draft({ version: 1, page: 2, reached: 2, language: 'ru', country: 'CH' }),
+      );
+      await open();
+
+      button('Начать заново').click();
+      await turn();
+      TestBed.inject(Confirmation).answer(true);
+      await vi.waitFor(() => expect(TestBed.inject(I18n).language()).toBe('en'));
+      await turn();
+
+      expect(words(element.querySelector('p.sr[aria-live]'))).toBe('Step 1 of 10: Language');
+    });
+
     it('keeps everything when the question is answered with Cancel', async () => {
       localStorage.setItem(
         DRAFT_KEY,

@@ -2569,6 +2569,8 @@ export const ru: Catalog = {
       lead: 'Все сайты выключены, пока вы не включите их сами. Некоторые сайты запрещают автоматический доступ в своих условиях: прочитайте их до включения. За соблюдение отвечаете вы.',
       collect: 'Собирать',
       collectFrom: (name: string) => `Собирать с ${name}`,
+      terms: 'Условия',
+      termsOf: (name: string) => `Условия ${name}`,
       only: (countries: string) => `Только ${countries}`,
       world: (country: string) => `По всему миру: будет искать в стране ${country}`,
       limits: (requests: number, minutes: number) =>

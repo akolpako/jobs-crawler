@@ -41,11 +41,15 @@ function source(id: string, name: string, countries: readonly string[]): SourceC
     nextRunAt: null,
     nextRunReason: null,
     requestsToday: 0,
+    termsUrl: null,
     version: 1,
   } as SourceConfig;
 }
 
-const LOCAL = source('local', 'Example Jobs', ['CH']);
+const LOCAL = {
+  ...source('local', 'Example Jobs', ['CH']),
+  termsUrl: 'https://www.example.com/terms',
+};
 const WORLD = source('world', 'World Board', []);
 const SOURCES = [LOCAL, WORLD, { ...source('gone', 'Gone', []), adapter: false }];
 const CV = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
@@ -121,6 +125,10 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       (b) => text(b) === 'Skip',
     )!;
   const answers = () => readDraft(localStorage)!.answers!;
+  const copyButton = () =>
+    [...element.querySelectorAll<HTMLButtonElement>('.part .btn')].find((b) =>
+      ['Copy', 'Copied'].includes(text(b)),
+    )!;
 
   async function click(target: HTMLElement): Promise<void> {
     target.click();
@@ -149,7 +157,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
   async function onSummary(answers: Partial<AnswersSnapshot> = {}, key = NO_KEY): Promise<void> {
     await openOn(10, answers);
-    http.expectOne('/api/model/key').flush(key);
+    if (answers.mode === 'builtin') http.expectOne('/api/model/key').flush(key);
     await turn();
   }
 
@@ -174,6 +182,18 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       ).toEqual([false, false]);
       expect(why()).toBe('Skip: the sites stay off.');
       expect(element.querySelector('.warn')!.classList).not.toContain('quiet');
+    });
+
+    it('links the terms of a site that declares them, in a new tab', async () => {
+      await openOn(7);
+      await flushSources();
+
+      const links = [...element.querySelectorAll<HTMLAnchorElement>('.src a.terms')];
+      expect(
+        links.map((a) => [a.href, a.target, a.rel, a.getAttribute('aria-label'), text(a)]),
+      ).toEqual([
+        ['https://www.example.com/terms', '_blank', 'noopener', 'Terms of Example Jobs', 'Terms'],
+      ]);
     });
 
     it('keeps a site switched on and the schedule in the draft', async () => {
@@ -225,6 +245,30 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       );
       expect(primary().disabled).toBe(false);
       expect(answers().mode).toBe('agent');
+    });
+
+    it('says Copied once the clipboard took the connection', async () => {
+      await openOn(8, { mode: 'agent' });
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: { writeText: () => Promise.resolve() },
+      });
+
+      await click(copyButton());
+
+      expect(text(copyButton())).toBe('Copied');
+    });
+
+    it('does not say Copied when the clipboard refuses', async () => {
+      await openOn(8, { mode: 'agent' });
+      vi.stubGlobal('navigator', {
+        ...navigator,
+        clipboard: { writeText: () => Promise.reject(new DOMException('denied')) },
+      });
+
+      await click(copyButton());
+
+      expect(text(copyButton())).toBe('Copy');
     });
 
     it('saves the key at once and keeps the tier, not the key, in the draft', async () => {
@@ -305,6 +349,25 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await turn();
 
       expect(text(element.querySelector('h1'))).toBe('Where to search?');
+    });
+
+    it('reads no key with the agent', async () => {
+      await onSummary({ mode: 'agent' });
+
+      http.expectNone('/api/model/key');
+      expect([...element.querySelectorAll('.warn')].map(text)).toEqual([
+        'The collection finds nothing: no site is switched on. Sites',
+      ]);
+    });
+
+    it('writes no AI settings with the agent, whatever the tier and the advice say', async () => {
+      await onSummary({ sites: ['world'], mode: 'agent', tier: 'quality' });
+
+      (await openApp()).flush({});
+      await turn();
+
+      http.expectNone('/api/model/settings');
+      expect(TestBed.inject(Router).url).toBe('/digest');
     });
 
     it('writes the answers, then the tier and the CV, and opens Digest', async () => {
@@ -392,8 +455,6 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await openOn(9);
       await chooseFile(CV);
       await click(primary());
-      http.expectOne('/api/model/key').flush(NO_KEY);
-      await turn();
 
       (await openApp()).flush({});
       await turn();

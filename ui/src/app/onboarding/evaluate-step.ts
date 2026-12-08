@@ -200,6 +200,7 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
       background: var(--con-bg);
       color: oklch(92% 0.005 250);
       font: 400 var(--t-meta) / 1.7 var(--font-num);
+      font-family: 'Atkinson Hyperlegible Mono', Menlo, Consolas, ui-monospace, monospace;
       box-shadow: inset 0 0 0 1px oklch(30% 0.01 250);
     }
     .con p {
@@ -409,8 +410,14 @@ export class EvaluateStep {
   }
 
   protected async copy(): Promise<void> {
-    await globalThis.navigator?.clipboard?.writeText(this.mcpJson.replace('\n  ', ' '));
-    this.copied.set(true);
+    const clipboard = globalThis.navigator?.clipboard;
+    if (!clipboard) return;
+    try {
+      await clipboard.writeText(this.mcpJson.replace('\n  ', ' '));
+      this.copied.set(true);
+    } catch {
+      this.copied.set(false);
+    }
   }
 }
 

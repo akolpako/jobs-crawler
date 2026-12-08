@@ -2635,6 +2635,8 @@ export const en = {
       lead: 'All sites are off until you switch them on yourself. Some sites forbid automated access in their terms: read them before you switch a site on. You are responsible for complying.',
       collect: 'Collect',
       collectFrom: (name: string) => `Collect from ${name}`,
+      terms: 'Terms',
+      termsOf: (name: string) => `Terms of ${name}`,
       only: (countries: string) => `Only ${countries}`,
       world: (country: string) => `Worldwide: will search in ${country}`,
       limits: (requests: number, minutes: number) =>

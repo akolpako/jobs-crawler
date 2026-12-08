@@ -68,6 +68,7 @@ export function source(id: string, overrides: Partial<SourceConfig> = {}): Sourc
     },
     adapter: true,
     countries: [],
+    termsUrl: null,
     badge: null,
     requestsToday: 0,
     nextRunAt: null,

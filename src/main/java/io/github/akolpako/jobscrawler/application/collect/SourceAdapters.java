@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.collect;
 
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
+import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,11 @@ public final class SourceAdapters {
     public Set<String> countries(String source) {
         VacancySource adapter = byId.get(source);
         return adapter == null ? Set.of() : adapter.countries();
+    }
+
+    /** Empty for a source without an adapter or whose adapter declares none. */
+    public Optional<URI> termsUrl(String source) {
+        return find(source).flatMap(VacancySource::termsUrl);
     }
 
     /** Ordered by source id. */

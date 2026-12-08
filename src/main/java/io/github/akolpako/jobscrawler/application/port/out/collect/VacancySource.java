@@ -3,8 +3,10 @@ package io.github.akolpako.jobscrawler.application.port.out.collect;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -31,6 +33,16 @@ public interface VacancySource {
 
     /** Name, letter and colour of the source in the UI. */
     SourceBadge badge();
+
+    /**
+     * The page of the site's terms of use, linked where the user chooses the sites. An adapter declares it only once
+     * the owner has read the terms at that address.
+     *
+     * @return empty when the adapter declares none
+     */
+    default Optional<URI> termsUrl() {
+        return Optional.empty();
+    }
 
     /**
      * What the server stores for this source when the database has no config for it: switched off, with searches

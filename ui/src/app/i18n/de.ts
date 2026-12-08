@@ -2610,6 +2610,8 @@ export const de: Catalog = {
       lead: 'Alle Seiten sind aus, bis Sie sie selbst einschalten. Manche Seiten verbieten den automatisierten Zugriff in ihren Bedingungen: Lesen Sie sie vor dem Einschalten. Für die Einhaltung sind Sie verantwortlich.',
       collect: 'Sammeln',
       collectFrom: (name: string) => `Von ${name} sammeln`,
+      terms: 'AGB',
+      termsOf: (name: string) => `AGB von ${name}`,
       only: (countries: string) => `Nur ${countries}`,
       world: (country: string) => `Weltweit: sucht im Land ${country}`,
       limits: (requests: number, minutes: number) =>

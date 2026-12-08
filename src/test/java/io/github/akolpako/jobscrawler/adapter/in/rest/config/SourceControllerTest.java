@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -48,6 +49,7 @@ class SourceControllerTest {
             JOBSCH,
             new SourceBadge("jobs.ch", "J", "#e30613"),
             Set.of("CH"),
+            URI.create("https://www.example.com/terms"),
             40,
             new NextRun.Interval(Instant.parse("2026-11-15T10:30:00Z")),
             null);
@@ -60,6 +62,7 @@ class SourceControllerTest {
              "version": 3}""";
     private static final String OVERVIEW_JSON = JOBSCH_AS_UI_SENDS_IT.replace("\"version\": 3", """
             "adapter": true, "badge": {"name": "jobs.ch", "letter": "J", "color": "#e30613"}, "countries": ["CH"],
+            "termsUrl": "https://www.example.com/terms",
             "requestsToday": 40,
             "nextRunAt": "2026-11-15T10:30:00Z", "nextRunReason": "interval", "blockedInARow": null,
             "limitsResetAt": null, "version": 3""");
@@ -89,7 +92,8 @@ class SourceControllerTest {
 
     @Test
     void resetLimits_known_returnsSourceWithResetTime() {
-        given(limits.resetLimits("jobsch")).willReturn(new SourceOverview(JOBSCH, null, Set.of(), 0, null, RESET_AT));
+        given(limits.resetLimits("jobsch"))
+                .willReturn(new SourceOverview(JOBSCH, null, Set.of(), null, 0, null, RESET_AT));
 
         assertThat(mvc.post().uri("/api/sources/jobsch/reset-limits"))
                 .hasStatusOk()
@@ -137,10 +141,10 @@ class SourceControllerTest {
 
     @Test
     void list_sourceWithoutAdapter_saysSoWithoutBadge() {
-        given(configure.sources()).willReturn(List.of(new SourceOverview(JOBSCH, null, Set.of(), 0, null, null)));
+        given(configure.sources()).willReturn(List.of(new SourceOverview(JOBSCH, null, Set.of(), null, 0, null, null)));
 
         assertThat(mvc.get().uri("/api/sources")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                [{"id": "jobsch", "adapter": false, "badge": null, "requestsToday": 0, "nextRunAt": null}]""");
+                [{"id": "jobsch", "adapter": false, "badge": null, "termsUrl": null, "requestsToday": 0, "nextRunAt": null}]""");
     }
 
     @Test
@@ -150,6 +154,7 @@ class SourceControllerTest {
                         JOBSCH,
                         null,
                         Set.of(),
+                        null,
                         3,
                         new NextRun.Blocked(Instant.parse("2026-11-16T03:10:00Z"), 2),
                         null)));
@@ -250,7 +255,7 @@ class SourceControllerTest {
     void put_linkedLocation_returnsItWithItsPlace() {
         given(configure.sources())
                 .willReturn(List.of(new SourceOverview(
-                        jobschIn(new SourceLocation("Zurich", "place-zurich")), null, Set.of(), 0, null, null)));
+                        jobschIn(new SourceLocation("Zurich", "place-zurich")), null, Set.of(), null, 0, null, null)));
 
         assertThat(mvc.put()
                         .uri("/api/sources/jobsch")

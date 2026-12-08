@@ -1,8 +1,10 @@
 package io.github.akolpako.jobscrawler;
 
 import io.github.akolpako.jobscrawler.application.fake.E2eModelClient;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
+import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
@@ -92,6 +94,16 @@ public final class E2eServer {
                     markPlaces,
                     decisions,
                     configure);
+        }
+
+        /**
+         * A made-up site that only Onboarding shows: it declares the page of its terms, which no real adapter does
+         * yet. Its config is kept out of the preset's sources (see {@link E2eData}), so the other screens stay as
+         * they were.
+         */
+        @Bean
+        VacancySource e2eTermsSite() {
+            return new FakeVacancySource(E2eData.TERMS_SITE).withTermsUrl("https://www.example.com/terms");
         }
 
         @Bean

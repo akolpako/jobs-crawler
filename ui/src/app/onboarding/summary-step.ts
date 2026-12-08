@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import { JobsApi } from '../api/jobs-api';
+import { httpResource } from '@angular/common/http';
+import { ModelKey } from '../api/model';
 import { I18n } from '../i18n/i18n';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { keyWorks } from './evaluate-step';
@@ -169,6 +170,10 @@ interface SummaryRow {
     .warn a {
       color: inherit;
     }
+    .warn a {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
     @media (max-width: 640px) {
       .sum a {
         min-height: 44px;
@@ -181,7 +186,6 @@ export class SummaryStep {
   protected readonly t = inject(I18n).t;
   protected readonly w = computed(() => this.t().onboarding.finish);
   protected readonly names = computed(() => this.t().onboarding.names);
-  private readonly key = inject(JobsApi).modelKey();
 
   readonly refusal = input<WriteRefusal | null>(null);
   /** A link to an earlier page. */
@@ -190,6 +194,10 @@ export class SummaryStep {
   readonly openApp = output();
 
   private readonly builtin = computed(() => this.answers.mode() === 'builtin');
+  /** The key is read only with the built-in evaluation, as on page 8. */
+  private readonly key = httpResource<ModelKey>(() =>
+    this.builtin() ? '/api/model/key' : undefined,
+  );
   private readonly hasKey = computed(() => keyWorks(this.key.value()));
 
   protected readonly stages = computed(() => {

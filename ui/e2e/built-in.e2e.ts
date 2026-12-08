@@ -27,16 +27,23 @@ function stripButton(page: Page) {
   return page.locator('header li.stage[data-stage="evaluate"] .run');
 }
 
-/** Presses play on the Evaluate tile of Digest, agrees and waits until the run has ended. */
+/**
+ * Presses play on the Evaluate tile of Digest, agrees and waits until the run has ended: play comes back, or turns
+ * grey when the run left nothing in the queues.
+ */
 async function evaluateFromDigest(page: Page): Promise<void> {
   await page.goto('/digest');
   await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
   const question = page.getByRole('alertdialog');
-  await expect(question).toContainText('Evaluate with Claude (Anthropic), vacancies a step: up to 100');
+  await expect(question).toContainText(
+    'Evaluate with Claude (Anthropic), vacancies a step: up to 100',
+  );
   await question.getByRole('button', { name: 'Evaluate' }).click();
-  await expect(tile(page).getByRole('button', { name: 'Evaluate with Claude now' })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(
+    tile(page).getByRole('button', {
+      name: /^(Evaluate with Claude now|Nothing to evaluate: the queues are empty)$/,
+    }),
+  ).toBeVisible({ timeout: 20_000 });
 }
 
 /** The table of tokens and cost is no wider than its pane, and the cost of every model is in view. */

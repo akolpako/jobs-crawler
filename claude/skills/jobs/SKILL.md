@@ -63,7 +63,7 @@ Evaluation of what is in the database. Never call `collect_run` here.
 1. `vacancies_search` with `filter: {status: ["fetched"]}`: `total` is the queue of vacancies, `placesWaiting` the queue of spellings of places.
 2. While either queue is not empty: start `jobs-filter` subagents in one message, one per 30 items of the larger queue, at most 3. Prompt: "Run step 2a until the filter queue is empty or your batch limit is reached." The lease keeps two from getting the same item.
 3. Add up their answers and search again. Neither queue shrank in a round: stop the step and report the problem.
-4. Check: `total` of item 1 minus the last `total` must equal `passed` + `rejected` of the subagents (they count from the server's answers). A difference goes into the report with both numbers.
+4. Check: `total` of item 1 minus the last `total` must equal `passed` + `rejected` of the subagents (they count from the server's answers). A difference goes into the report with both numbers: as a note when `runs_last` shows a collect run that is `running` or finished after the latest `filter` run started (the collection added vacancies to the queue), as a problem otherwise.
 
 ### 2. Rating
 

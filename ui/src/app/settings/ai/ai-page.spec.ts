@@ -387,6 +387,7 @@ describe('AiPage', () => {
       await vi.waitFor(() => expect(text(element.querySelector('.notice-ok'))).toBe('Saved.'));
 
       expect(text(element.querySelector('form .sec-head small'))).toBe('version 5');
+      pipelineReads().forEach((read) => read.flush(PIPELINE));
     });
 
     it('sends Manual with its two models and no tier', async () => {
@@ -423,6 +424,56 @@ describe('AiPage', () => {
       expect(text(element.querySelector('#ai-cv-advice-why'))).toBe(
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
       );
+    });
+
+    it('reads the pipeline again once the settings are saved, so the play button follows them', async () => {
+      await open();
+      await pick('economy');
+
+      await save();
+      http
+        .expectOne({ method: 'PUT', url: '/api/model/settings' })
+        .flush({ ...SETTINGS, tier: 'economy' });
+      await fixture.whenStable();
+      TestBed.tick();
+
+      expect(pipelineReads().filter((read) => !read.cancelled)).toHaveLength(1);
+      http.match(() => true);
+    });
+
+    it.each([409, 400, 503] as const)(
+      'does not read the pipeline again when saving answers %i',
+      async (status) => {
+        await open();
+        await pick('economy');
+
+        await save();
+        flushProblem(
+          http.expectOne({ method: 'PUT', url: '/api/model/settings' }),
+          status,
+          'Refused.',
+        );
+        await fixture.whenStable();
+        TestBed.tick();
+
+        expect(pipelineReads()).toHaveLength(0);
+        http.match(() => true);
+      },
+    );
+
+    it('does not read the pipeline again when the network fails', async () => {
+      await open();
+      await pick('economy');
+
+      await save();
+      http
+        .expectOne({ method: 'PUT', url: '/api/model/settings' })
+        .error(new ProgressEvent('error'));
+      await fixture.whenStable();
+      TestBed.tick();
+
+      expect(pipelineReads()).toHaveLength(0);
+      http.match(() => true);
     });
 
     it('reads the settings again after a 409', async () => {

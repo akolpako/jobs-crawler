@@ -50,7 +50,7 @@ interface ListedModel {
 })
 export class AiPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
-  /** The pipeline store is asked for only when the key changes, as the shell has it already. */
+  /** The pipeline store is asked for only when the key or the settings change, as the shell has it already. */
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
@@ -216,6 +216,7 @@ export class AiPage implements HasUnsavedChanges {
       try {
         this.settings.value.set(await this.api.saveModelSettings(toSettings(this.draft(), saved)));
         this.aiForm().reset();
+        this.injector.get(PipelineStore).reload();
         this.message.set({ kind: 'ok', text: this.w().saved });
       } catch (error) {
         this.refused(error);

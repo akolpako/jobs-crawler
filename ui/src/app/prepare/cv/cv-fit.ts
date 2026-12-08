@@ -322,9 +322,18 @@ export class CvFitPart {
     try {
       await this.api.startCvFit(this.vacancyId());
     } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 409) this.busy.set(true);
+      if (isAlreadyRunning(error)) this.busy.set(true);
       else this.startError.set(problemMessage(error, this.t().problem));
     }
     this.read.reload();
   }
+}
+
+/** Only the conflict of a call already going lists its runs; a status the vacancy left Prepare for is a refusal. */
+function isAlreadyRunning(error: unknown): boolean {
+  return (
+    error instanceof HttpErrorResponse &&
+    error.status === 409 &&
+    Array.isArray((error.error as { runIds?: unknown } | null)?.runIds)
+  );
 }

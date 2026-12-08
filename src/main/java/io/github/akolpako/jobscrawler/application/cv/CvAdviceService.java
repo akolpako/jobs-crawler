@@ -31,9 +31,9 @@ import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatusName;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -91,8 +91,7 @@ public class CvAdviceService implements AdviseCvUseCase {
     public String startFit(String vacancyId) {
         Vacancy vacancy = vacancyOf(vacancyId);
         if (!PREPARE.contains(vacancy.status())) {
-            throw new IllegalTransitionException(
-                    CvRefusal.FIT_STATUS.with(vacancy.status().name().toLowerCase(Locale.ROOT)));
+            throw new IllegalTransitionException(CvRefusal.FIT_STATUS.with(VacancyStatusName.of(vacancy.status())));
         }
         return start(vacancy, RunTrigger.MANUAL);
     }

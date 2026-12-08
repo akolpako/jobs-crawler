@@ -18,9 +18,9 @@ import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatusName;
 import java.time.Clock;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -75,8 +75,7 @@ public class CvAgentAdviceService implements WriteCvAdviceUseCase {
         Vacancy vacancy =
                 stores.vacancies().findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
         if (!CvAdviceService.PREPARE.contains(vacancy.status())) {
-            throw new IllegalTransitionException(
-                    CvRefusal.FIT_STATUS.with(vacancy.status().name().toLowerCase(Locale.ROOT)));
+            throw new IllegalTransitionException(CvRefusal.FIT_STATUS.with(VacancyStatusName.of(vacancy.status())));
         }
         refuseModel(model);
         Cv cv = readableCv();

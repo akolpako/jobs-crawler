@@ -238,7 +238,7 @@ class CvAgentAdviceServiceTest {
 
             assertThatThrownBy(() -> service.submitFit(applied.id(), MODEL, List.of(), List.of()))
                     .isInstanceOf(IllegalTransitionException.class)
-                    .hasMessage("Recommendations for a vacancy are written only in Prepare; status: applied");
+                    .hasMessage("Recommendations for a vacancy are written only in Prepare; status: Applied");
         }
 
         @Test

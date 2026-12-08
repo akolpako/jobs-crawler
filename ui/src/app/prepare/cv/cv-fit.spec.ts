@@ -250,6 +250,7 @@ describe('CvFitPart', () => {
       await vi.waitFor(() => http.expectOne({ method: 'POST', url: URL })),
       409,
       'Claude is already reading your CV.',
+      { runIds: ['run-1'] },
     );
     await vi.waitFor(() =>
       http.expectOne(URL).flush(cvFit({ fit: { ...FIT_NOT_ASKED, state: 'running' } })),
@@ -257,6 +258,24 @@ describe('CvFitPart', () => {
     await fixture.whenStable();
 
     expect(texts('app-cv-advice app-cv-line .words')[0]).toContain('Started in another tab.');
+  });
+
+  it('shows the refusal under the button when the vacancy left Prepare in another tab', async () => {
+    await render(cvFit());
+
+    (element.querySelector('app-cv-advice button') as HTMLButtonElement).click();
+    flushProblem(
+      await vi.waitFor(() => http.expectOne({ method: 'POST', url: URL })),
+      409,
+      'Recommendations for a vacancy are written only in Prepare; status: Rejected',
+    );
+    await vi.waitFor(() => http.expectOne(URL).flush(cvFit()));
+    await fixture.whenStable();
+
+    expect(texts('app-cv-advice').join(' ')).toContain(
+      'Recommendations for a vacancy are written only in Prepare; status: Rejected',
+    );
+    expect(texts('app-cv-advice').join(' ')).not.toContain('Started in another tab.');
   });
 
   it('says why the provider failed and offers Try again', async () => {

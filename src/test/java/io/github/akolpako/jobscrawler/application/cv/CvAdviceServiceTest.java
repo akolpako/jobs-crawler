@@ -73,6 +73,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
@@ -587,7 +588,21 @@ class CvAdviceServiceTest {
         void startFit_vacancyNotInPrepare_refuses() {
             Vacancy rated = store(vacancies, VacancyFixture.create().decided(VacancyStatus.APPLIED));
 
-            assertThatThrownBy(() -> service.startFit(rated.id())).isInstanceOf(IllegalTransitionException.class);
+            assertThatThrownBy(() -> service.startFit(rated.id()))
+                    .isInstanceOf(IllegalTransitionException.class)
+                    .hasMessage("Recommendations for a vacancy are written only in Prepare; status: Applied");
+        }
+
+        @Test
+        void startFit_vacancyNotInPrepare_namesTheStatusInTheMainLanguage() {
+            Vacancy rejected = store(vacancies, VacancyFixture.create().decided(VacancyStatus.REJECTED));
+
+            assertThatThrownBy(() -> service.startFit(rejected.id()))
+                    .isInstanceOfSatisfying(
+                            IllegalTransitionException.class,
+                            e -> assertThat(e.message().in(MainLanguage.RU))
+                                    .isEqualTo(
+                                            "Рекомендации под вакансию пишутся только на этапе «Подготовка»; статус: Отклонена"));
         }
 
         @Test

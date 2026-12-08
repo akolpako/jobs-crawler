@@ -21,12 +21,12 @@ services:
       SPRING_MONGODB_URI: mongodb://mongo:27017/jobs
       # The server listens on loopback by default; in the container the published port must reach it.
       SERVER_ADDRESS: 0.0.0.0
-      JOBS_PRESET: /preset
+      JOBS_PRESET: ${JOBS_PRESET_DIR:+/preset}
       # Collections on the schedule of the settings and after a day of downtime; the schedule itself is in the UI.
       # CI sets JOBS_SCHEDULE_ENABLED=false, so its smoke test sends nothing to job sites.
       JOBS_SCHEDULE_ENABLED: "${JOBS_SCHEDULE_ENABLED:-true}"
     volumes:
-      # Read on every start; what the database lacks is added. Set JOBS_PRESET_DIR in .env to use your own preset.
+      # Read on every start when JOBS_PRESET_DIR is set in .env; what the database lacks is added. Without it the first start opens the onboarding.
       - "${JOBS_PRESET_DIR:-./presets/example}:/preset:ro"
     depends_on:
       mongo:

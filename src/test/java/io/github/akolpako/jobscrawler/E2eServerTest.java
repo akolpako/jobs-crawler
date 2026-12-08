@@ -98,6 +98,42 @@ class E2eServerTest {
         assertThat(deadEnd.requests).isEmpty();
     }
 
+    @Test
+    void resetEmpty_afterReset_leavesNoSettingsAndAsksForOnboarding() {
+        RestClient client = local();
+        client.post().uri("/e2e/reset").retrieve().toBodilessEntity();
+
+        client.post().uri("/e2e/reset-empty").retrieve().toBodilessEntity();
+
+        assertThat(statusOf(client, "/api/settings")).isEqualTo(404);
+        assertThat(client.get().uri("/api/onboarding").retrieve().body(String.class))
+                .contains("\"needed\":true");
+    }
+
+    @Test
+    void reset_afterResetEmpty_bringsThePresetBack() {
+        RestClient client = local();
+        client.post().uri("/e2e/reset-empty").retrieve().toBodilessEntity();
+
+        client.post().uri("/e2e/reset").retrieve().toBodilessEntity();
+
+        assertThat(statusOf(client, "/api/settings")).isEqualTo(200);
+        assertThat(client.get().uri("/api/onboarding").retrieve().body(String.class))
+                .contains("\"needed\":false");
+    }
+
+    private static RestClient local() {
+        return RestClient.builder()
+                .baseUrl("http://localhost:" + server.getEnvironment().getProperty("local.server.port"))
+                .build();
+    }
+
+    private static int statusOf(RestClient client, String path) {
+        return client.get()
+                .uri(path)
+                .exchange((request, response) -> response.getStatusCode().value());
+    }
+
     private static HttpServer loopbackAnswering(String text) throws IOException {
         HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         byte[] body = text.getBytes(StandardCharsets.UTF_8);

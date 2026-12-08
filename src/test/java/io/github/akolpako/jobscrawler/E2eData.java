@@ -1,6 +1,5 @@
 package io.github.akolpako.jobscrawler;
 
-import com.mongodb.client.MongoCollection;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
@@ -77,15 +76,18 @@ import org.springframework.data.mongodb.core.MongoOperations;
 final class E2eData {
 
     private static final String SOURCES_AS_LOADED = "e2e_sources_as_loaded";
+    private static final String SETTINGS_AS_LOADED = "e2e_settings_as_loaded";
+    private static final String CRITERIA_AS_LOADED = "e2e_criteria_as_loaded";
     /** A source stored without an adapter in this server, as a preset may carry one. */
     private static final SourceConfig WITHOUT_ADAPTER =
             SourceConfig.unsaved("careers", false, List.of("java"), List.of(), new SourceLimits(5, 20, 1000, 60, 100));
     /**
-     * Kept by a reset: what the preset loaded, the towns of Switzerland, downloaded from the saved file once per
-     * server rather than for every test, and the schema number of the start, which an export writes into its archive.
+     * Kept by a reset: the copies of what the preset loaded, the towns of Switzerland, downloaded from the saved file
+     * once per server rather than for every test, and the schema number of the start, which an export writes into its
+     * archive.
      */
     private static final Set<String> KEPT =
-            Set.of("settings", "criteria", "sources", SOURCES_AS_LOADED, "towns", "town_files", "schema");
+            Set.of(SOURCES_AS_LOADED, SETTINGS_AS_LOADED, CRITERIA_AS_LOADED, "towns", "town_files", "schema");
 
     private static final Instant TOWNS_AT = Instant.parse("2026-11-19T08:00:00Z");
     private static final int TOWNS_WAIT_SECONDS = 30;
@@ -175,36 +177,73 @@ final class E2eData {
 
     /**
      * Empties everything but the preset's settings, criteria and sources, and stores the data again. Versions of the
-     * criteria saved by a test are dropped: the preset's first version is active again. The sources go back to how the
-     * preset loaded them, switched off, so a test that changed one does not leave the change to the next.
+     * criteria saved by a test are dropped: the preset's first version is active again. The settings and the sources
+     * go back to how the preset loaded them, the sources switched off, so a test that changed one does not leave the
+     * change to the next.
      */
     void reset() {
-        for (String collection : mongo.getCollectionNames()) {
-            if (!KEPT.contains(collection)) {
-                mongo.getCollection(collection).deleteMany(new Document());
-            }
-        }
-        Document first = mongo.getCollection("criteria")
-                .find()
-                .sort(new Document("_id", 1))
-                .first();
-        if (first != null) {
-            mongo.getCollection("criteria").deleteMany(new Document("_id", new Document("$gt", first.get("_id"))));
-        }
-        restoreSources();
-        restoreLanguage();
+        empty();
+        restore(SETTINGS_AS_LOADED, "settings");
+        restore(CRITERIA_AS_LOADED, "criteria");
+        restore(SOURCES_AS_LOADED, "sources");
         seed();
         seedPlaces();
         settleTowns();
     }
 
-    /** The interface goes back to English, the language of the preset, so a test that picked another does not leave it. */
-    private void restoreLanguage() {
-        mongo.getCollection("settings")
-                .updateMany(
-                        new Document(),
-                        new Document("$set", new Document("language", "en"))
-                                .append("$inc", new Document("version", 1)));
+    /**
+     * Empties everything, the preset's settings, criteria and sources included, as on a new installation that was
+     * started without a preset. The next {@link #reset()} brings them back.
+     */
+    void resetEmpty() {
+        empty();
+    }
+
+    private void empty() {
+        keepWhatThePresetLoaded();
+        for (String collection : mongo.getCollectionNames()) {
+            if (!KEPT.contains(collection)) {
+                mongo.getCollection(collection).deleteMany(new Document());
+            }
+        }
+    }
+
+    /**
+     * On the first reset of a server copies what the preset loaded: the settings, the first version of the criteria
+     * and the sources, switched off and with {@link #WITHOUT_ADAPTER} next to them.
+     */
+    private void keepWhatThePresetLoaded() {
+        if (mongo.getCollection(SOURCES_AS_LOADED).countDocuments() > 0) {
+            return;
+        }
+        for (SourceConfig source : sources.findAll()) {
+            if (source.enabled()) {
+                sources.save(source.withEnabled(false));
+            }
+        }
+        sources.save(WITHOUT_ADAPTER);
+        copy("sources", SOURCES_AS_LOADED, mongo.getCollection("sources").find().into(new ArrayList<>()));
+        copy(
+                "settings",
+                SETTINGS_AS_LOADED,
+                mongo.getCollection("settings").find().into(new ArrayList<>()));
+        Document first = mongo.getCollection("criteria")
+                .find()
+                .sort(new Document("_id", 1))
+                .first();
+        copy("criteria", CRITERIA_AS_LOADED, first == null ? List.of() : List.of(first));
+    }
+
+    private void copy(String from, String to, List<Document> documents) {
+        if (documents.isEmpty()) {
+            throw new IllegalStateException("The preset loaded no " + from);
+        }
+        mongo.getCollection(to).insertMany(documents);
+    }
+
+    private void restore(String copy, String collection) {
+        mongo.getCollection(collection)
+                .insertMany(mongo.getCollection(copy).find().into(new ArrayList<>()));
     }
 
     /**
@@ -223,26 +262,6 @@ final class E2eData {
         }
         mongo.getCollection("town_files")
                 .updateOne(new Document("_id", "CH"), new Document("$set", new Document("at", Date.from(TOWNS_AT))));
-    }
-
-    private void restoreSources() {
-        MongoCollection<Document> loaded = mongo.getCollection(SOURCES_AS_LOADED);
-        if (loaded.countDocuments() == 0) {
-            for (SourceConfig source : sources.findAll()) {
-                if (source.enabled()) {
-                    sources.save(source.withEnabled(false));
-                }
-            }
-            sources.save(WITHOUT_ADAPTER);
-            List<Document> current = mongo.getCollection("sources").find().into(new ArrayList<>());
-            if (!current.isEmpty()) {
-                loaded.insertMany(current);
-            }
-            return;
-        }
-        MongoCollection<Document> stored = mongo.getCollection("sources");
-        stored.deleteMany(new Document());
-        stored.insertMany(loaded.find().into(new ArrayList<>()));
     }
 
     private void seed() {

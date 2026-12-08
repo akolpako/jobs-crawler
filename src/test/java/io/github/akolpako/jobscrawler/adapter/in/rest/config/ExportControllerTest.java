@@ -104,7 +104,7 @@ class ExportControllerTest {
         ProblemAssert.assertThat(mvc.get().uri("/api/export?scope=config"))
                 .isProblem(
                         HttpStatus.CONFLICT,
-                        "Settings are not configured: load a preset or import a config archive first");
+                        "Settings are not configured: finish the onboarding or import a config archive first");
     }
 
     private static Answer<Void> writesManifestAndEmptyRuns() {

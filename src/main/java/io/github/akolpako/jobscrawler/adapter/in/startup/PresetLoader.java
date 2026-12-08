@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 /**
  * Fills what the database lacks from the preset in {@code JOBS_PRESET} on startup.
  *
+ * <p>An empty {@code JOBS_PRESET} is the same as none: Compose sets it so when no preset directory is given, and
+ * the first start then opens the onboarding.
+ *
  * <p>An unreadable preset stops the server: starting without it would hide the mistake.
  */
 @Component
@@ -37,7 +40,7 @@ class PresetLoader implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         Path preset = properties.preset();
-        if (preset == null) {
+        if (preset == null || preset.toString().isEmpty()) {
             log.info("JOBS_PRESET is not set, no preset to load");
             return;
         }

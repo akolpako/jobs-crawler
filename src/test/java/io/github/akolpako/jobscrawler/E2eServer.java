@@ -33,7 +33,7 @@ import org.springframework.web.servlet.function.ServerResponse;
 /**
  * The server of the end-to-end tests of the UI ({@code ui/e2e}, {@code npm run e2e}): the application on the
  * embedded MongoDB with the example preset and {@link E2eData}. {@code POST /e2e/reset} restores the data before
- * each test; {@code POST /e2e/proposals}, {@code POST /e2e/runs}, {@code POST /e2e/filter-batch} and
+ * each test, {@code POST /e2e/reset-empty} empties the database as on a new installation without a preset; {@code POST /e2e/proposals}, {@code POST /e2e/runs}, {@code POST /e2e/filter-batch} and
  * {@code POST /e2e/skipped} add what only some tests need. Started by Playwright with {@code mvn spring-boot:test-run}; never part of the built jar.
  *
  * <p>The server reaches nothing outside the machine, whatever flags it is started with: the sources can be
@@ -125,6 +125,10 @@ public final class E2eServer {
             return RouterFunctions.route()
                     .POST("/e2e/reset", request -> {
                         data.reset();
+                        return ServerResponse.noContent().build();
+                    })
+                    .POST("/e2e/reset-empty", request -> {
+                        data.resetEmpty();
                         return ServerResponse.noContent().build();
                     })
                     .POST("/e2e/proposals", request -> {

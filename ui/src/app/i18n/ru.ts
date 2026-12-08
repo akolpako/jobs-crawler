@@ -13,6 +13,7 @@ const formats = new Formats(LOCALES.ru);
 const num = (count: number) => formats.number(count);
 
 const EVALUATE = 'Оценка';
+const PREPARE = 'Подготовка';
 const SKIPPED_VIEW = 'Пропущены встроенной оценкой';
 const EVALUATE_AGAIN = 'Оценить заново';
 /** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
@@ -34,7 +35,7 @@ export const ru: Catalog = {
     collect: 'Сбор',
     evaluate: EVALUATE,
     review: 'Просмотр',
-    prepare: 'Подготовка',
+    prepare: PREPARE,
     applied: 'Отклики',
     companies: 'Компании',
     settings: 'Настройки',
@@ -1916,7 +1917,7 @@ export const ru: Catalog = {
     hintTitle: 'Два способа запуска',
     hintBefore: 'Запустите',
     hintAfter:
-      'в Claude Code или нажмите play на Evaluate вверху: сервер оценит с вашим ключом из Настроек → ИИ.',
+      `в Claude Code или нажмите play на этапе «${EVALUATE}» вверху: сервер оценит с вашим ключом из Настроек → ИИ.`,
     nav: {
       filtered: 'Отсеяны',
       filteredShort: 'Отсеяны',
@@ -2008,7 +2009,7 @@ export const ru: Catalog = {
       pane: 'Выбранный запуск',
       lead: 'Один запуск на шаг агента, от первой пачки до пустой очереди или истечения последней пачки; один на встроенный запуск.',
       emptyTitle: 'Запусков оценки ещё нет',
-      emptyText: 'Запустите /jobs evaluate в Claude Code или нажмите play на Evaluate.',
+      emptyText: `Запустите /jobs evaluate в Claude Code или нажмите play на этапе «${EVALUATE}».`,
       stepByAgent: (step) => `Шаг «${step}», запустил агент.`,
       marks: 'Пометки',
       errors: 'Ошибки',
@@ -2132,7 +2133,7 @@ export const ru: Catalog = {
         `Агента ${word(count, 'ждёт', 'ждут', 'ждут')} ${n(count, 'вакансия', 'вакансии', 'вакансий')}. Запустите /jobs evaluate в Claude Code.`,
       duplicates_waiting: (count) =>
         `${n(count, 'возможный дубль', 'возможных дубля', 'возможных дублей')}: решите, объединить или оставить раздельно.`,
-      cv_missing: 'В Prepare ждут вакансии, а CV, с которым их сравнить, нет.',
+      cv_missing: `На этапе «${PREPARE}» ждут вакансии, а CV, с которым их сравнить, нет.`,
       proposals_waiting: (count) =>
         `${n(count, 'предложение', 'предложения', 'предложений')} изменить критерии и правила названий.`,
       unrecognisedPlaces: (count) =>

@@ -11,6 +11,7 @@ const vacancies = (count: number) =>
   `${num(count)} ${plural('de', count, { one: 'Stelle', other: 'Stellen' })}`;
 
 const EVALUATE = 'Bewerten';
+const PREPARE = 'Vorbereiten';
 const SKIPPED_VIEW = 'Von der eingebauten Bewertung übersprungen';
 const EVALUATE_AGAIN = 'Neu bewerten';
 /** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
@@ -32,7 +33,7 @@ export const de: Catalog = {
     collect: 'Sammeln',
     evaluate: EVALUATE,
     review: 'Sichten',
-    prepare: 'Vorbereiten',
+    prepare: PREPARE,
     applied: 'Beworben',
     companies: 'Firmen',
     settings: 'Einstellungen',
@@ -1945,7 +1946,7 @@ export const de: Catalog = {
     hintTitle: 'Zwei Wege zu starten',
     hintBefore: 'Führen Sie',
     hintAfter:
-      'in Claude Code aus, oder drücken Sie oben Play bei Evaluate: Der Server bewertet mit Ihrem Schlüssel aus Einstellungen → KI.',
+      `in Claude Code aus, oder drücken Sie oben Play bei „${EVALUATE}“: Der Server bewertet mit Ihrem Schlüssel aus Einstellungen → KI.`,
     nav: {
       filtered: 'Aussortiert',
       filteredShort: 'Aussortiert',
@@ -2039,7 +2040,7 @@ export const de: Catalog = {
       pane: 'Gewählter Lauf',
       lead: 'Ein Lauf pro Schritt des Agenten, vom ersten Stapel, bis die Warteschlange leer ist oder sein letzter Stapel abläuft; einer pro eingebautem Lauf.',
       emptyTitle: 'Noch keine Bewertungsläufe',
-      emptyText: 'Führen Sie /jobs evaluate in Claude Code aus oder drücken Sie Play bei Evaluate.',
+      emptyText: `Führen Sie /jobs evaluate in Claude Code aus oder drücken Sie Play bei „${EVALUATE}“.`,
       stepByAgent: (step) => `Schritt ${step}, vom Agenten gestartet.`,
       marks: 'Markierungen',
       errors: 'Fehler',
@@ -2165,7 +2166,7 @@ export const de: Catalog = {
       duplicates_waiting: (n) =>
         `${num(n)} ${n === 1 ? 'mögliches Duplikat wartet' : 'mögliche Duplikate warten'} darauf, dass Sie zusammenführen oder trennen.`,
       cv_missing:
-        'In Prepare warten Stellen, aber es gibt keinen Lebenslauf, mit dem sie verglichen werden.',
+        `In „${PREPARE}“ warten Stellen, aber es gibt keinen Lebenslauf, mit dem sie verglichen werden.`,
       proposals_waiting: (n) =>
         `${num(n)} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zur Änderung der Kriterien und Titelregeln.`,
       unrecognisedPlaces: (n) => `${num(n)} ${n === 1 ? 'unerkannter Ort' : 'unerkannte Orte'}`,

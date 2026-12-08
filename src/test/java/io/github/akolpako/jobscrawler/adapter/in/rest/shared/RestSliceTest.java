@@ -27,6 +27,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInE
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelUsageQuery;
+import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.StatsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesUseCase;
@@ -84,6 +85,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ExportConfigUseCase.class,
             ExportFullUseCase.class,
             ConfigureUseCase.class,
+            OnboardUseCase.class,
             ImportArchiveUseCase.class,
             TrackApplicationsUseCase.class,
             ResetSourceLimitsUseCase.class,

@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
@@ -72,6 +73,11 @@ final class LinkedInSession implements VacancySource {
     @Override
     public String id() {
         return source.id();
+    }
+
+    @Override
+    public Set<String> countries() {
+        return source.countries();
     }
 
     @Override

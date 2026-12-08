@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param adapter       whether this server has an adapter for the source; one without is never collected and
  *                      cannot be changed
  * @param badge         {@code null} when the source has no adapter
+ * @param countries     ISO 3166 codes of the countries the site covers, sorted; empty for a site of the whole world
+ *                      or without an adapter. A site of its own countries needs no location to stay in them
  * @param requestsToday requests reserved today, a day of the pipeline; reserved ones count as spent
  * @param nextRunAt     when the next run may send requests; {@code null} when it may run now
  * @param nextRunReason what holds the next run until {@code nextRunAt}: {@code interval}
@@ -34,6 +36,7 @@ record SourceBody(
         SourceLimitsBody limits,
         boolean adapter,
         @Nullable SourceBadgeBody badge,
+        List<String> countries,
         int requestsToday,
         @Nullable Instant nextRunAt,
         @KeysOf(values = {"interval", "blocked"}) @Nullable String nextRunReason,
@@ -53,6 +56,7 @@ record SourceBody(
                 SourceLimitsBody.from(config.limits()),
                 badge != null,
                 badge == null ? null : new SourceBadgeBody(badge.name(), badge.letter(), badge.color()),
+                overview.countries().stream().sorted().toList(),
                 overview.requestsToday(),
                 next == null ? null : next.at(),
                 next == null ? null : reason(next),

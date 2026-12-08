@@ -322,6 +322,57 @@ class CriteriaServiceTest {
         }
 
         @Test
+        void save_givenDaysWithoutSettings_sendsBackPostedWithinThem() {
+            Vacancy recent = store(
+                    vacancies,
+                    VacancyFixture.create()
+                            .withPostedAt(LocalDate.of(2026, 11, 1))
+                            .passed(1));
+            Vacancy older = store(
+                    vacancies,
+                    VacancyFixture.create()
+                            .withIdAndSource("a2")
+                            .withPostedAt(LocalDate.of(2026, 10, 1))
+                            .rated(Band.GREEN, 1));
+
+            CriteriaSaved saved = withoutSettings().save(CHANGED, 30);
+
+            assertThat(saved)
+                    .extracting(s -> s.version().version(), CriteriaSaved::reevaluated)
+                    .containsExactly(2, 1);
+            VacancyAssert.assertThat(vacancies.get(recent)).hasStatus(VacancyStatus.FETCHED);
+            VacancyAssert.assertThat(vacancies.get(older)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void save_givenDaysOnEmptyStore_isVersionOne() {
+            FakeCriteriaRepository empty = new FakeCriteriaRepository();
+            CriteriaService service = new CriteriaService(
+                    empty, new FakeSettingsRepository(), vacancies, new PipelineClock(settings, new MutableClock(NOW)));
+
+            CriteriaSaved saved = service.save(CHANGED, 60);
+
+            assertThat(saved)
+                    .extracting(s -> s.version().version(), CriteriaSaved::reevaluated)
+                    .containsExactly(1, 0);
+        }
+
+        @Test
+        void saveOver_noSettings_throws() {
+            CriteriaService service = withoutSettings();
+
+            assertThatThrownBy(() -> service.saveOver(1, CHANGED)).isInstanceOf(SettingsNotConfiguredException.class);
+        }
+
+        private CriteriaService withoutSettings() {
+            return new CriteriaService(
+                    criteria,
+                    new FakeSettingsRepository(),
+                    vacancies,
+                    new PipelineClock(settings, new MutableClock(NOW)));
+        }
+
+        @Test
         void save_noSettings_storesNoVersion() {
             CriteriaService withoutSettings = new CriteriaService(
                     criteria,

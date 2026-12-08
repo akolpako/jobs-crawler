@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 
 /**
  * One job site. Each call is a single request to the site: pauses between requests, retries and budgets are
@@ -19,6 +20,14 @@ public interface VacancySource {
 
     /** Source id, the same as {@link io.github.akolpako.jobscrawler.domain.config.SourceConfig#id()}. */
     String id();
+
+    /**
+     * The countries the site covers, as ISO 3166 codes: a site of one country searches only there, so a search needs
+     * no location to stay in it.
+     *
+     * @return empty for a site of the whole world
+     */
+    Set<String> countries();
 
     /** Name, letter and colour of the source in the UI. */
     SourceBadge badge();

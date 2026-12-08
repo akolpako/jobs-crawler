@@ -15,7 +15,7 @@ import java.util.Objects;
  * @param language             the main language
  * @param version              the version to send back with a save
  */
-record SettingsBody(
+public record SettingsBody(
         TitleRulesBody titleRules,
         List<String> companySuffixes,
         int reevaluateDays,
@@ -26,7 +26,7 @@ record SettingsBody(
         @KeysOf(MainLanguage.class) String language,
         long version) {
 
-    static SettingsBody from(Settings settings) {
+    public static SettingsBody from(Settings settings) {
         return new SettingsBody(
                 TitleRulesBody.from(settings.titleRules()),
                 settings.companySuffixes(),

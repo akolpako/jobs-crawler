@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.http.client.HttpClientSettings;
@@ -64,6 +65,11 @@ public class LinkedInSource implements VacancySource {
     @Override
     public String id() {
         return ID;
+    }
+
+    @Override
+    public Set<String> countries() {
+        return Set.of();
     }
 
     @Override

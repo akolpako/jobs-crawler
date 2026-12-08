@@ -484,6 +484,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/onboarding": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["onboardingStatus"];
+        readonly put?: never;
+        readonly post: operations["onboardingOnboard"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/pipeline": {
         readonly parameters: {
             readonly query?: never;
@@ -1945,6 +1961,58 @@ export interface components {
             readonly at: string;
             readonly text: string;
         };
+        readonly OnboardedResponse: {
+            /** Format: int32 */
+            readonly criteriaVersion: number;
+            readonly settings: components["schemas"]["SettingsBody"];
+        };
+        readonly OnboardingCriteria: {
+            readonly hardRules?: readonly components["schemas"]["OnboardingHardRule"][] | null;
+            readonly minus?: readonly components["schemas"]["OnboardingRule"][] | null;
+            readonly notes?: string | null;
+            readonly plus?: readonly components["schemas"]["OnboardingRule"][] | null;
+        };
+        readonly OnboardingHardRule: {
+            readonly fail?: string | null;
+            readonly key?: string | null;
+            readonly label?: string | null;
+            readonly pass?: string | null;
+            readonly unclear?: string | null;
+        };
+        readonly OnboardingRequest: {
+            readonly countries?: readonly string[] | null;
+            readonly criteria?: components["schemas"]["OnboardingCriteria"] | null;
+            readonly keywords?: readonly string[] | null;
+            readonly language?: components["schemas"]["MainLanguage"] | null;
+            readonly schedule?: components["schemas"]["OnboardingSchedule"] | null;
+            readonly sources?: readonly components["schemas"]["OnboardingSource"][] | null;
+            readonly titleRules?: components["schemas"]["OnboardingTitleRules"] | null;
+            readonly zone?: string | null;
+        };
+        readonly OnboardingRule: {
+            readonly label?: string | null;
+            /** Format: int32 */
+            readonly n?: number | null;
+            readonly text?: string | null;
+            /** Format: int32 */
+            readonly weight?: number | null;
+        };
+        readonly OnboardingSchedule: {
+            readonly enabled?: boolean | null;
+        };
+        readonly OnboardingSource: {
+            readonly enabled?: boolean | null;
+            readonly id?: string | null;
+        };
+        readonly OnboardingStatusResponse: {
+            readonly needed: boolean;
+            /** Format: int64 */
+            readonly vacancies: number;
+        };
+        readonly OnboardingTitleRules: {
+            readonly fail?: readonly string[] | null;
+            readonly pass?: readonly string[] | null;
+        };
         readonly PageResponseDuplicatePairBody: {
             readonly items: readonly components["schemas"]["DuplicatePairBody"][];
             /** Format: int32 */
@@ -2446,6 +2514,7 @@ export interface components {
             readonly badge: components["schemas"]["SourceBadgeBody"] | null;
             /** Format: int32 */
             readonly blockedInARow: number | null;
+            readonly countries: readonly string[];
             readonly enabled: boolean;
             readonly id: string;
             readonly keywords: readonly string[];
@@ -4283,6 +4352,86 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["ModelUsageBody"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly onboardingStatus: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OnboardingStatusResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly onboardingOnboard: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["OnboardingRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["OnboardedResponse"];
                 };
             };
             /** @description Refused by the server */

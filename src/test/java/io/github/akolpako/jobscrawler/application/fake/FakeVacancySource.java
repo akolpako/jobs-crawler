@@ -40,6 +40,7 @@ public final class FakeVacancySource implements VacancySource {
     private final List<Duration> searchPeriods = new ArrayList<>();
     private int sessions;
     private List<SourceRequest> journal = List.of();
+    private Set<String> countries = Set.of();
 
     public FakeVacancySource(String id) {
         this.id = id;
@@ -121,6 +122,17 @@ public final class FakeVacancySource implements VacancySource {
     @Override
     public String id() {
         return id;
+    }
+
+    @Override
+    public Set<String> countries() {
+        return countries;
+    }
+
+    /** A site of these countries; by default one of the whole world. */
+    public FakeVacancySource withCountries(String... codes) {
+        countries = Set.of(codes);
+        return this;
     }
 
     @Override

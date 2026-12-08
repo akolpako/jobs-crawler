@@ -1132,6 +1132,59 @@ paths:
           description: A fault of the server
       tags:
       - model-usage-controller
+  /api/onboarding:
+    get:
+      operationId: onboardingStatus
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardingStatusResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - onboarding-controller
+    post:
+      operationId: onboardingOnboard
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnboardingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnboardedResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - onboarding-controller
   /api/pipeline:
     get:
       operationId: pipelinePipeline
@@ -5175,6 +5228,171 @@ components:
       required:
       - at
       - text
+    OnboardedResponse:
+      type: object
+      properties:
+        criteriaVersion:
+          type: integer
+          format: int32
+        settings:
+          $ref: "#/components/schemas/SettingsBody"
+      required:
+      - criteriaVersion
+      - settings
+    OnboardingCriteria:
+      type: object
+      properties:
+        hardRules:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/OnboardingHardRule"
+        minus:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/OnboardingRule"
+        notes:
+          type:
+          - string
+          - "null"
+        plus:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/OnboardingRule"
+    OnboardingHardRule:
+      type: object
+      properties:
+        fail:
+          type:
+          - string
+          - "null"
+        key:
+          type:
+          - string
+          - "null"
+        label:
+          type:
+          - string
+          - "null"
+        pass:
+          type:
+          - string
+          - "null"
+        unclear:
+          type:
+          - string
+          - "null"
+    OnboardingRequest:
+      type: object
+      properties:
+        countries:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        criteria:
+          oneOf:
+          - $ref: "#/components/schemas/OnboardingCriteria"
+          - type: "null"
+        keywords:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        language:
+          oneOf:
+          - $ref: "#/components/schemas/MainLanguage"
+          - type: "null"
+        schedule:
+          oneOf:
+          - $ref: "#/components/schemas/OnboardingSchedule"
+          - type: "null"
+        sources:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/OnboardingSource"
+        titleRules:
+          oneOf:
+          - $ref: "#/components/schemas/OnboardingTitleRules"
+          - type: "null"
+        zone:
+          type:
+          - string
+          - "null"
+    OnboardingRule:
+      type: object
+      properties:
+        label:
+          type:
+          - string
+          - "null"
+        "n":
+          type:
+          - integer
+          - "null"
+          format: int32
+        text:
+          type:
+          - string
+          - "null"
+        weight:
+          type:
+          - integer
+          - "null"
+          format: int32
+    OnboardingSchedule:
+      type: object
+      properties:
+        enabled:
+          type:
+          - boolean
+          - "null"
+    OnboardingSource:
+      type: object
+      properties:
+        enabled:
+          type:
+          - boolean
+          - "null"
+        id:
+          type:
+          - string
+          - "null"
+    OnboardingStatusResponse:
+      type: object
+      properties:
+        needed:
+          type: boolean
+        vacancies:
+          type: integer
+          format: int64
+      required:
+      - needed
+      - vacancies
+    OnboardingTitleRules:
+      type: object
+      properties:
+        fail:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
+        pass:
+          type:
+          - array
+          - "null"
+          items:
+            type: string
     PageResponseDuplicatePairBody:
       type: object
       properties:
@@ -6596,6 +6814,10 @@ components:
           - integer
           - "null"
           format: int32
+        countries:
+          type: array
+          items:
+            type: string
         enabled:
           type: boolean
         id:
@@ -6637,6 +6859,7 @@ components:
       - adapter
       - badge
       - blockedInARow
+      - countries
       - enabled
       - id
       - keywords

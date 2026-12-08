@@ -8,7 +8,7 @@ import io.github.akolpako.jobscrawler.domain.config.Schedule;
  * @param cron a Spring cron expression, six fields with seconds first, such as {@code 0 0 7 * * *}
  * @param zone the time zone of {@code cron} and of the days of the pipeline, such as {@code Europe/Zurich}
  */
-record ScheduleBody(boolean enabled, String cron, String zone) {
+public record ScheduleBody(boolean enabled, String cron, String zone) {
 
     static ScheduleBody from(Schedule schedule) {
         return new ScheduleBody(schedule.enabled(), schedule.cron(), schedule.zone());

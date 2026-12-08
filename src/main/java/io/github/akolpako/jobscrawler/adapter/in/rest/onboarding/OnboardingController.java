@@ -1,0 +1,34 @@
+package io.github.akolpako.jobscrawler.adapter.in.rest.onboarding;
+
+import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The first configuration of a database, shown while it has no settings. */
+@RestController
+@RequestMapping("/api/onboarding")
+class OnboardingController {
+
+    private final OnboardUseCase onboard;
+
+    OnboardingController(OnboardUseCase onboard) {
+        this.onboard = onboard;
+    }
+
+    @GetMapping
+    OnboardingStatusResponse status() {
+        return OnboardingStatusResponse.from(onboard.status());
+    }
+
+    /**
+     * Writes the whole configuration; 400 with the {@code part} to correct, 409 when the database has settings
+     * already, for example written from another tab.
+     */
+    @PostMapping
+    OnboardedResponse onboard(@RequestBody OnboardingRequest body) {
+        return OnboardedResponse.from(onboard.onboard(body.toCommand()));
+    }
+}

@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -34,6 +35,12 @@ public final class SourceAdapters {
     public @Nullable SourceBadge badge(String source) {
         VacancySource adapter = byId.get(source);
         return adapter == null ? null : adapter.badge();
+    }
+
+    /** Empty for a source without an adapter, as for one of the whole world. */
+    public Set<String> countries(String source) {
+        VacancySource adapter = byId.get(source);
+        return adapter == null ? Set.of() : adapter.countries();
     }
 
     /** Ordered by source id. */

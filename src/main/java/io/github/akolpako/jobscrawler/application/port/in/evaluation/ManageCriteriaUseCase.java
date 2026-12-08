@@ -44,6 +44,12 @@ public interface ManageCriteriaUseCase {
     CriteriaSaved save(Criteria criteria, boolean reevaluate);
 
     /**
+     * Saves with reevaluation as {@link #save(Criteria, boolean)} does, sending back the vacancies posted at most
+     * {@code reevaluateDays} days ago: for a caller that writes the settings only after the criteria.
+     */
+    CriteriaSaved save(Criteria criteria, int reevaluateDays);
+
+    /**
      * Saves criteria made from version {@code over} as {@link #save} with reevaluation does, only while
      * {@code over} is still the active version, so that a save in between is not undone.
      *

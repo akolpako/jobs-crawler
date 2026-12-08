@@ -81,7 +81,12 @@ public class CriteriaService implements ManageCriteriaUseCase {
 
     @Override
     public CriteriaSaved save(Criteria changed, boolean reevaluate) {
-        return save(criteria.findActive().orElse(null), changed, reevaluate);
+        return save(criteria.findActive().orElse(null), changed, reevaluate, reevaluateDays());
+    }
+
+    @Override
+    public CriteriaSaved save(Criteria changed, int reevaluateDays) {
+        return save(criteria.findActive().orElse(null), changed, true, reevaluateDays);
     }
 
     @Override
@@ -91,17 +96,18 @@ public class CriteriaService implements ManageCriteriaUseCase {
             throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_NOT_ACTIVE.with(over));
         }
         try {
-            return save(active, changed, true);
+            return save(active, changed, true, reevaluateDays());
         } catch (DuplicateCriteriaVersionException e) {
             throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_SAVED_FIRST.with(), e);
         }
     }
 
     /** @param active {@code null} before the first save */
-    private CriteriaSaved save(@Nullable CriteriaVersion active, Criteria changed, boolean reevaluate) {
+    private CriteriaSaved save(
+            @Nullable CriteriaVersion active, Criteria changed, boolean reevaluate, int reevaluateDays) {
         Instant now = clock.now();
         CriteriaVersion version = active == null ? CriteriaVersion.first(changed, now) : active.next(changed, now);
-        Predicate<Vacancy> due = due(version.version());
+        Predicate<Vacancy> due = due(version.version(), reevaluateDays);
         criteria.insert(version);
         if (active != null && active.criteria().sameRulesAs(changed)) {
             return new CriteriaSaved(version, 0, adopt(version));
@@ -110,7 +116,7 @@ public class CriteriaService implements ManageCriteriaUseCase {
             return new CriteriaSaved(version, 0, 0);
         }
         int returned = 0;
-        for (String id : dueIds(version.version(), reevaluateDays())) {
+        for (String id : dueIds(version.version(), reevaluateDays)) {
             if (VacancyChanges.change(vacancies, id, due, vacancy -> vacancy.returnToEvaluation(Actor.SYSTEM, now))) {
                 returned++;
             }
@@ -186,9 +192,9 @@ public class CriteriaService implements ManageCriteriaUseCase {
     }
 
     /** Whether a save of {@code version} sends an evaluated vacancy back. */
-    private Predicate<Vacancy> due(int version) {
+    private Predicate<Vacancy> due(int version, int reevaluateDays) {
         ZoneId zone = clock.zone();
-        LocalDate oldest = oldestDue(reevaluateDays());
+        LocalDate oldest = oldestDue(reevaluateDays);
         Predicate<Vacancy> evaluated = vacancy -> EVALUATED.contains(vacancy.status());
         return evaluated
                 .and(vacancy -> !vacancy.companyBlocked())

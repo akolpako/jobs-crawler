@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
+import io.github.akolpako.jobscrawler.application.port.in.onboarding.InvalidPartException;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.UnknownApplicationException;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
@@ -111,6 +112,14 @@ class RestExceptionHandler {
     ProblemDetail evaluationRunning(EvaluationRunningException e) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
         problem.setProperty("runIds", e.runIds());
+        return problem;
+    }
+
+    /** The answer names the part, so the client leads the user back to its page. */
+    @ExceptionHandler(InvalidPartException.class)
+    ProblemDetail invalidPart(InvalidPartException e) {
+        ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, e);
+        problem.setProperty("part", e.part());
         return problem;
     }
 

@@ -6,12 +6,15 @@ import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
  * A source's config with what the UI shows next to it.
  *
  * @param badge         name, letter and colour the adapter declares; {@code null} when the source has no adapter
+ * @param countries     the countries the site covers ({@code VacancySource.countries()}); empty for a site of the whole
+ *                      world or without an adapter
  * @param requestsToday requests reserved on the day of the pipeline ({@link PipelineCalendar}), which count as spent
  * @param nextRun       when the next run may send requests and what holds it until then; {@code null} when it may
  *                      run now
@@ -20,11 +23,13 @@ import org.jspecify.annotations.Nullable;
 public record SourceOverview(
         SourceConfig config,
         @Nullable SourceBadge badge,
+        Set<String> countries,
         int requestsToday,
         @Nullable NextRun nextRun,
         @Nullable Instant limitsResetAt) {
 
     public SourceOverview {
         Objects.requireNonNull(config, "config");
+        countries = Set.copyOf(countries);
     }
 }

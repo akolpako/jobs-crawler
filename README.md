@@ -193,14 +193,15 @@ There is no authentication. Instead, a request that carries an `Origin` header i
 
 ```sh
 mkdir -p ~/.claude/skills ~/.claude/agents
-ln -s "$PWD/claude/skills/jobs" ~/.claude/skills/jobs
-ln -s "$PWD"/claude/agents/jobs-*.md ~/.claude/agents/
+ln -sfn "$PWD/claude/skills/jobs" ~/.claude/skills/jobs
+ln -sf "$PWD"/claude/agents/jobs-*.md ~/.claude/agents/
 ```
 
 or copy it into one project, which also needs the `.mcp.json`:
 
 ```sh
 mkdir -p <project>/.claude/skills <project>/.claude/agents
+rm -rf <project>/.claude/skills/jobs
 cp -R claude/skills/jobs <project>/.claude/skills/jobs
 cp claude/agents/jobs-*.md <project>/.claude/agents/
 ```

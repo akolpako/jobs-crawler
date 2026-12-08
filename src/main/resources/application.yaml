@@ -63,9 +63,10 @@ spring:
           A batch is leased for 30 minutes. When a submission is refused because the lease ran out or the criteria
           changed, drop the batch and take a new one.
           Logos: company_logos_missing lists companies whose logo the server could not get from the job sites. For
-          each, open only its home page, take the href of <link rel="apple-touch-icon"> made absolute (else its
-          square logo on LinkedIn; never a wide logo or SVG) and pass it with the site to company_save_logo; a
-          logoRefused answer is final for this run.
+          each, find its official site with a web search and pass it as website to company_save_logo: the server
+          reads the home page itself, open no page. Give logoUrl only when a search result shows the direct
+          address of a square picture of the company (never a wide logo or SVG). After logoRefused try one other
+          logoUrl at most; when you found neither a site nor a picture, call it with notFound true.
           The user's decisions said in the chat go to vacancy_set_status, notes to vacancy_add_decision, "these
           two are one vacancy" to vacancy_merge, "this merged one is a vacancy of its own" to vacancy_split and
           "these two are one place" to place_merge; never

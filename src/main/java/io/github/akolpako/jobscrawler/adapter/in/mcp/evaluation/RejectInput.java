@@ -13,7 +13,8 @@ record RejectInput(
         String criterion,
 
         @JsonPropertyDescription("The sentence that shows it, copied character for character from the text, "
-                + "the role, the city or the company. For role, the line listing a stack without Java")
+                + "the role, the city or the company. When the rule fails by what a list leaves out, the "
+                + "line with the list")
         String quote) {
 
     RatingRejection toDomain() {

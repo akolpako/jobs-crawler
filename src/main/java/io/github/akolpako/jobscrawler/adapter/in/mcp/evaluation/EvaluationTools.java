@@ -168,7 +168,7 @@ public class EvaluationTools {
             minusQuotes one short sentence of the text that shows it, copied character for character; the UI marks \
             it in the text. A minus found by what the text leaves out (no salary given) needs no quote. A quote \
             that is not in the text is dropped and listed in quotesNotFound; the rating is stored anyway. A vacancy that plainly fails a hard rule of the criteria after all (another \
-            country, a stack without Java, a required language) is rejected instead of rated: give reject with the \
+            country, a required language) is rejected instead of rated: give reject with the \
             hard rule key and a word-for-word quote from the text, role, city or company, and no pluses, minuses \
             or summary; it is filtered out. A rejection whose quote is not in the vacancy stores nothing of the \
             call. Save a needed company brief with company_save_brief before submitting. Returns the stored \

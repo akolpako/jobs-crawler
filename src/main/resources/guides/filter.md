@@ -16,7 +16,6 @@ Give one verdict per vacancy of the batch. `vacancyId` is the `id` of the vacanc
 - On any verdict, add `marks` with the keys of the hard rules whose `unclear` fits the vacancy, for example the office mode or the language requirement is not stated. Only rules with `unclear` can be marked.
 - When the text leaves something important unclear that no rule's `unclear` covers, write it in `other`: your own words in `language`, at most 30 characters (the user sees them as a badge), such as "Start date not stated" (in `ru`: "Дата начала не указана"). One `other` per vacancy, only when it matters for the decision; the server refuses a longer text, so count the characters. Do not put `other` in `marks`.
 - Marks are for the user; they never reject and do not change the score.
-- A vacancy without text: pass with the marks that fit.
 - Follow `criteria.notes`.
 
 ## How to read a rule

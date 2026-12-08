@@ -55,7 +55,7 @@ The server knows the first-level regions of every country (ISO 3166-2) with thei
 
 ### Company logos
 
-A posting keeps the employer's logo the site shows with it (`sources[].logoUrl`: LinkedIn and swissdevjobs in the search, jobs.ch and LinkedIn in the text). After a collection that is not a dry run, the server downloads the logo once for each company that has none, at most 20 a collection with a second between them, from the site's image store (`media.licdn.com`, `media.jobs.ch`, `static.swissdevjobs.ch`). A company no posting gives a logo is listed by `company_logos_missing` for the logo agent of the `/jobs` skill, which finds the company's official site and passes it to `company_save_logo` (with a square picture only when a search result shows its direct address). The server tries that picture, then reads the home page itself, after redirects and up to 1 MB, for the icon its `<head>` declares (the largest `apple-touch-icon` or `apple-touch-icon-precomposed`, otherwise the largest `icon` with `sizes` of 32 pixels or more, never an SVG), and downloads it; when the page declares none, cannot be read or its icon is refused, `/apple-touch-icon.png` at the root of the site: three requests at most, the page and the pictures behind the same checks (web addresses only, nothing on this machine or its network, three redirects). A link that does not answer in time or answers 408, 429 or 5xx is tried again at the next collection, three times in all; any other refusal is final. PNG, JPEG, GIF, WebP and ICO are taken (ICO and WebP through the TwelveMonkeys ImageIO readers, BSD-3-Clause), SVG, files over 1 MB and pictures under 32 pixels are not. The logo is stored as a PNG of 128 by 128, fitted whole on a transparent ground, in `company_logos`; the company keeps only what was tried (`logo`), so a refused link is not downloaded again.
+A posting keeps the employer's logo the site shows with it (`sources[].logoUrl`: LinkedIn and swissdevjobs in the search, jobs.ch and LinkedIn in the text). After a collection that is not a dry run, the server downloads the logo once for each company that has none, at most 20 a collection with a second between them, from the site's image store (`media.licdn.com`, `media.jobs.ch`, `static.swissdevjobs.ch`). A company no posting gives a logo is listed by `company_logos_missing` for the logo agent of the `/jobs` skill, which finds the company's official site and passes it to `company_save_logo` (with a square picture only when a search result shows its direct address). The server tries that picture, then reads the home page itself, after redirects and up to 1 MB, for the icon its `<head>` declares (the largest `apple-touch-icon` or `apple-touch-icon-precomposed`, otherwise the largest `icon` with `sizes` of 32 pixels or more, never an SVG), and downloads it; when the page declares none, cannot be read or its icon is refused, `/apple-touch-icon.png` and then `/favicon.ico` at the root of the site: four requests a call at most, the page and the pictures behind the same checks (web addresses only, nothing on this machine or its network, three redirects). A link that does not answer in time or answers 408, 429 or 5xx is tried again at the next collection, three times in all; any other refusal is final. PNG, JPEG, GIF, WebP and ICO are taken (ICO and WebP through the TwelveMonkeys ImageIO readers, BSD-3-Clause), SVG, files over 1 MB and pictures under 32 pixels are not. The logo is stored as a PNG of 128 by 128, fitted whole on a transparent ground, in `company_logos`; the company keeps only what was tried (`logo`), so a refused link is not downloaded again.
 
 ### Built-in evaluation
 
@@ -177,7 +177,7 @@ There is no authentication. Instead, a request that carries an `Origin` header i
 
 ### The /jobs skill
 
-`claude/` holds a Claude Code skill that drives the server through the MCP tools above, and the four subagents it starts. The server does not read it; it lies here so that it can be installed next to the `.mcp.json` from [MCP](#mcp), which it needs.
+`claude/` holds a Claude Code skill that drives the server through the MCP tools above, and the three subagents it starts (`jobs-filter`, `jobs-rating`, `jobs-logos`). The server does not read it; it lies here so that it can be installed next to the `.mcp.json` from [MCP](#mcp), which it needs.
 
 | Command | Does |
 |---|---|
@@ -189,7 +189,7 @@ There is no authentication. Instead, a request that carries an `Origin` header i
 | `/jobs status [folder]` | the applications with their next step, those due a follow-up (with a draft letter) or without an answer, and a check against the application notes of a folder |
 | no command | events of an application in your words (interview, rejection, offer, withdrawn, follow-up sent) and registering one sent outside the pipeline |
 
-`jobs-filter-check` reads rejected vacancies and reports the rejections it disagrees with. Install the skill for all your projects (the project you run it in still needs the `.mcp.json`, or add the `jobs` server in your user scope):
+Install the skill for all your projects (the project you run it in still needs the `.mcp.json`, or add the `jobs` server in your user scope):
 
 ```sh
 mkdir -p ~/.claude/skills ~/.claude/agents
@@ -206,9 +206,18 @@ cp -R claude/skills/jobs <project>/.claude/skills/jobs
 cp claude/agents/jobs-*.md <project>/.claude/agents/
 ```
 
+On Windows, in PowerShell (a copy for all your projects; `<project>\.claude` instead of `$HOME\.claude` for one):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.claude\skills", "$HOME\.claude\agents" | Out-Null
+Remove-Item -Recurse -Force "$HOME\.claude\skills\jobs" -ErrorAction SilentlyContinue
+Copy-Item -Recurse claude\skills\jobs "$HOME\.claude\skills\jobs"
+Copy-Item claude\agents\jobs-*.md "$HOME\.claude\agents\"
+```
+
 Run the commands from the repository root. A symlink follows `git pull`; a copy has to be made again.
 
-The skill reads a few keys of `~/.config/jobs-crawler/profile.yaml`, all optional: `applications`, the folder of application notes `/jobs status` checks (or name it in the command); `style`, the style rules of a follow-up letter (`none` or no key: none); `cv.path` and `facts`, the only sources of what a follow-up letter says about you. Without them the commands work and skip that part.
+The skill reads a few keys of `.config/jobs-crawler/profile.yaml` in your home folder, all optional: `applications`, the folder of application notes `/jobs status` checks (or name it in the command); `style`, the style rules of a follow-up letter (`style.skill`, a skill to load, and `style.rules`, a file, with `style.section` for one section of it; no key: none). Without them the commands work and skip that part. What a follow-up letter says about you comes only from the CV you uploaded on Prepare.
 
 
 ## Develop

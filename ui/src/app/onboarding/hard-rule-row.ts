@@ -1,6 +1,5 @@
 import {
   afterNextRender,
-
   Component,
   computed,
   ElementRef,
@@ -12,6 +11,7 @@ import {
 import { I18n } from '../i18n/i18n';
 import { ChipPicker } from '../shared/chip-picker/chip-picker';
 import {
+  DEFAULT_LEVELS,
   failField,
   failText,
   flagText,
@@ -141,7 +141,7 @@ import {
           role="switch"
           [checked]="rule().on"
           [attr.aria-label]="w().use(name())"
-          (change)="edit({ on: checked($event) })"
+          (change)="toggle(checked($event))"
         />
       </label>
     </div>
@@ -415,6 +415,12 @@ export class HardRuleRow {
 
   protected edit(change: Partial<HardRule>): void {
     this.changed.emit(change);
+  }
+
+  protected toggle(on: boolean): void {
+    const rule = this.rule();
+    const empty = on && rule.key === 'level' && rule.picks.length === 0;
+    this.edit(empty ? { on, picks: DEFAULT_LEVELS } : { on });
   }
 
   protected pick(option: string): void {

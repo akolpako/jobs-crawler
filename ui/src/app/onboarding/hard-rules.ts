@@ -45,12 +45,15 @@ const OFF_BY_DEFAULT: ReadonlySet<RuleKey> = new Set(['office', 'role', 'domain'
 /** The rules whose condition is the user's own and must be written while they are on. */
 const WRITTEN: ReadonlySet<RuleKey> = new Set(['role', 'domain']);
 
+/** The levels a Level rule starts with, and gets back when it is switched on with none. */
+export const DEFAULT_LEVELS: readonly string[] = ['Senior', 'Lead'];
+
 function builtIn(key: RuleKey): HardRule {
   return {
     key,
     name: '',
     on: !OFF_BY_DEFAULT.has(key),
-    picks: key === 'level' ? ['Senior', 'Lead'] : key === 'language' ? ['English', 'Deutsch'] : [],
+    picks: key === 'level' ? DEFAULT_LEVELS : key === 'language' ? ['English', 'Deutsch'] : [],
     fail: WRITTEN.has(key) ? '' : null,
     flag: null,
     markOpen: key === 'client',

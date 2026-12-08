@@ -273,6 +273,18 @@ describe('OnboardingPage, pages 3 to 6', () => {
       expect(switchOf(0).checked).toBe(false);
     });
 
+    it('brings back the default levels when Level is switched on with none', async () => {
+      await openOn(5);
+      await click(rows()[0].querySelector<HTMLButtonElement>('.line')!);
+      await click(chip('Senior'));
+      await click(chip('Lead'));
+      await click(switchOf(0));
+
+      expect(switchOf(0).checked).toBe(true);
+      expect(chip('Senior').getAttribute('aria-pressed')).toBe('true');
+      expect(chip('Lead').getAttribute('aria-pressed')).toBe('true');
+    });
+
     it('opens an own rule and shows what it lacks once left: own', async () => {
       await openOn(5);
       await click(element.querySelector<HTMLButtonElement>('.plus')!);

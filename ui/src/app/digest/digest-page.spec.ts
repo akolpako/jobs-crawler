@@ -142,7 +142,9 @@ describe('DigestPage', () => {
   it('gives the Prepare tile one number to apply and no mark of the agent', () => {
     const prepare = element.querySelector('app-pipeline li[data-stage="prepare"]');
 
-    expect(prepare?.querySelector('.stage-facts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('4 to apply');
+    expect(prepare?.querySelector('.stage-facts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '4 to apply',
+    );
     expect(prepare?.querySelector('.ai')).toBeNull();
   });
 

@@ -1,13 +1,4 @@
-import {
-
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  input,
-  output,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { I18n } from '../i18n/i18n';
 import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
 

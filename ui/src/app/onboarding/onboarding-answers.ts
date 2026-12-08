@@ -17,7 +17,13 @@ import {
 } from './points';
 import { FIRST_FAIL, FIRST_KEYWORDS, holds, norm, TECH_WORDS } from './words';
 
-/** The answers of pages 3 to 6 as the draft keeps them. */
+/** Who evaluates, as page 8 chose it; the data knows no mode, only whether a key is there. */
+export type EvaluationMode = 'agent' | 'builtin';
+/** The choice of page 9. */
+export type CvChoice = 'file' | 'none';
+export type Tier = 'economy' | 'balanced' | 'quality';
+
+/** The answers of pages 3 to 9 as the draft keeps them; the key and the CV file are never in it. */
 export interface AnswersSnapshot {
   readonly keywords: readonly string[];
   readonly ownKeywords: readonly string[];
@@ -29,6 +35,15 @@ export interface AnswersSnapshot {
   readonly rules: readonly HardRule[] | null;
   readonly points: Points | null;
   readonly notes: string | null;
+  /** The sources switched on by page 7, by id. */
+  readonly sites: readonly string[];
+  readonly schedule: boolean;
+  readonly mode: EvaluationMode | null;
+  /** `null` while the tier of the server stays. */
+  readonly tier: Tier | null;
+  readonly cv: CvChoice;
+  /** `null` while the switch of the server stays. */
+  readonly cvAdvice: boolean | null;
 }
 
 const FIRST: AnswersSnapshot = {
@@ -42,13 +57,19 @@ const FIRST: AnswersSnapshot = {
   rules: null,
   points: null,
   notes: null,
+  sites: [],
+  schedule: false,
+  mode: null,
+  tier: null,
+  cv: 'file',
+  cvAdvice: null,
 };
 
 /** The pages whose answers live here. */
-export type AnswerPage = 3 | 4 | 5 | 6;
+export type AnswerPage = 3 | 4 | 5 | 6 | 7 | 8 | 9;
 
 /**
- * The answers of pages 3 to 6 while Onboarding runs: one instance per Onboarding, provided by its page. Rules and
+ * The answers of pages 3 to 9 while Onboarding runs: one instance per Onboarding, provided by its page. Rules and
  * points stay `null` until the user changes one, so they follow the search words and the language as proposed.
  */
 @Injectable()
@@ -67,6 +88,14 @@ export class OnboardingAnswers {
   private readonly storedRules = signal<readonly HardRule[] | null>(null);
   private readonly storedPoints = signal<Points | null>(null);
   private readonly storedNotes = signal<string | null>(null);
+  readonly sites = signal<readonly string[]>([]);
+  readonly schedule = signal(false);
+  readonly mode = signal<EvaluationMode | null>(null);
+  readonly tier = signal<Tier | null>(null);
+  readonly cv = signal<CvChoice>('file');
+  readonly cvAdvice = signal<boolean | null>(null);
+  /** The CV chosen on page 9; the browser does not keep it in the draft. */
+  readonly cvFile = signal<File | null>(null);
   /** What the add fields of the open page refuse, by field. */
   readonly typed = signal<Readonly<Record<string, string>>>({});
   /** Grows with every change the user makes, so the draft is written. */
@@ -97,6 +126,12 @@ export class OnboardingAnswers {
       rules: this.storedRules(),
       points: this.storedPoints(),
       notes: this.storedNotes(),
+      sites: this.sites(),
+      schedule: this.schedule(),
+      mode: this.mode(),
+      tier: this.tier(),
+      cv: this.cv(),
+      cvAdvice: this.cvAdvice(),
     };
   }
 
@@ -113,6 +148,13 @@ export class OnboardingAnswers {
     this.storedRules.set(s.rules);
     this.storedPoints.set(s.points);
     this.storedNotes.set(s.notes);
+    this.sites.set(s.sites);
+    this.schedule.set(s.schedule);
+    this.mode.set(s.mode);
+    this.tier.set(s.tier);
+    this.cv.set(s.cv);
+    this.cvAdvice.set(s.cvAdvice);
+    this.cvFile.set(null);
     this.typed.set({});
   }
 
@@ -154,6 +196,10 @@ export class OnboardingAnswers {
         return this.rulesBlocker();
       case 6:
         return this.pointsBlocker();
+      case 8:
+        return this.mode() ? '' : w.evaluate.need;
+      case 9:
+        return typed ?? '';
       default:
         return '';
     }
@@ -165,6 +211,8 @@ export class OnboardingAnswers {
     if (page === 6) {
       return pointsAsProposed(this.points(), this.tech().length > 0) && this.storedNotes() === null;
     }
+    if (page === 7) return !this.schedule() && this.sites().length === 0;
+    if (page === 9) return this.cv() === 'file' && !this.cvFile();
     return false;
   }
 
@@ -199,5 +247,21 @@ export function parseAnswers(value: unknown): AnswersSnapshot | null {
   const rules = Array.isArray(s['rules']) || s['rules'] === null;
   const points = (typeof s['points'] === 'object' && s['points'] !== null) || s['points'] === null;
   const notes = typeof s['notes'] === 'string' || s['notes'] === null;
-  return rules && points && notes ? (value as AnswersSnapshot) : null;
+  if (!(rules && points && notes)) return null;
+  return { ...FIRST, ...(value as AnswersSnapshot), ...later(s) };
+}
+
+const MODES: readonly unknown[] = ['agent', 'builtin'];
+const TIERS: readonly unknown[] = ['economy', 'balanced', 'quality'];
+
+/** The answers of pages 7 to 9, which a draft of pages 3 to 6 does not have yet: the first ones in their place. */
+function later(s: Record<string, unknown>): Partial<AnswersSnapshot> {
+  return {
+    sites: strings(s['sites']) ? s['sites'] : FIRST.sites,
+    schedule: s['schedule'] === true,
+    mode: MODES.includes(s['mode']) ? (s['mode'] as EvaluationMode) : null,
+    tier: TIERS.includes(s['tier']) ? (s['tier'] as Tier) : null,
+    cv: s['cv'] === 'none' ? 'none' : 'file',
+    cvAdvice: typeof s['cvAdvice'] === 'boolean' ? s['cvAdvice'] : null,
+  };
 }

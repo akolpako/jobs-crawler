@@ -32,6 +32,7 @@ async function openWhileCollecting(page: Page, path: string): Promise<void> {
   await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
   await page.goto(path);
   await expect(page.locator('.stage[data-stage="collect"] .src').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
 async function boxOf(element: Locator) {

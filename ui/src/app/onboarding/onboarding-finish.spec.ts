@@ -1,0 +1,399 @@
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { OnboardingRequest } from '../api/onboarding';
+import { flushProblem } from '../api/problem-testing';
+import { SourceConfig } from '../api/source';
+import { PAGE_LOAD } from '../routing/stale-build';
+import { ACCEPTED_KEY, EXPECTED, NO_KEY, SETTINGS } from '../settings/ai/ai-testing';
+import { AnswersSnapshot } from './onboarding-answers';
+import { DRAFT_KEY, readDraft } from './onboarding-draft';
+import { OnboardingGate } from './onboarding-gate';
+import { OnboardingNotice } from './onboarding-notice';
+import { OnboardingPage } from './onboarding-page';
+
+@Component({ template: '' })
+class Blank {}
+
+function source(id: string, name: string, countries: readonly string[]): SourceConfig {
+  return {
+    id,
+    adapter: true,
+    badge: { name, letter: name[0], color: '#336699' },
+    blockedInARow: null,
+    countries,
+    enabled: false,
+    keywords: [],
+    limits: {
+      minIntervalMinutes: 60,
+      pagesPerQuery: 2,
+      pauseMs: 1000,
+      requestsPerDay: 400,
+      textsPerRun: 50,
+    },
+    limitsResetAt: null,
+    locations: [],
+    nextRunAt: null,
+    nextRunReason: null,
+    requestsToday: 0,
+    version: 1,
+  } as SourceConfig;
+}
+
+const LOCAL = source('local', 'Example Jobs', ['CH']);
+const WORLD = source('world', 'World Board', []);
+const SOURCES = [LOCAL, WORLD, { ...source('gone', 'Gone', []), adapter: false }];
+const CV = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
+const TOO_BIG = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.pdf');
+
+describe('OnboardingPage, pages 7 to 10 and the write', () => {
+  let fixture: ComponentFixture<OnboardingPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function turn(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+  }
+
+  async function openOn(page: number, answers: Partial<AnswersSnapshot> = {}): Promise<void> {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        version: 1,
+        page,
+        reached: page,
+        language: 'en',
+        country: 'CH',
+        answers: {
+          keywords: ['developer', 'java'],
+          ownKeywords: [],
+          passOff: [],
+          passPicked: [],
+          ownPass: [],
+          fail: ['junior'],
+          ownFail: [],
+          rules: null,
+          points: null,
+          notes: null,
+          ...answers,
+        },
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([{ path: '**', component: Blank }]),
+        { provide: PAGE_LOAD, useValue: () => undefined },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(OnboardingPage);
+    element = fixture.nativeElement;
+    http.expectOne('/api/onboarding').flush({ needed: true, vacancies: 0 });
+    await turn();
+  }
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+  });
+
+  const text = (part: Element | null | undefined) =>
+    part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const why = () => text(element.querySelector('#why'));
+  const primary = () => element.querySelector<HTMLButtonElement>('.foot .primary')!;
+  const skip = () =>
+    [...element.querySelectorAll<HTMLButtonElement>('.foot .link')].find(
+      (b) => text(b) === 'Skip',
+    )!;
+  const answers = () => readDraft(localStorage)!.answers!;
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await turn();
+  }
+
+  async function flushSources(): Promise<void> {
+    http.expectOne('/api/sources').flush(SOURCES);
+    await turn();
+  }
+
+  async function chooseFile(file: File): Promise<void> {
+    const input = element.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    await turn();
+  }
+
+  async function openApp(): Promise<TestRequest> {
+    primary().click();
+    await turn();
+    http.expectOne('/api/sources').flush(SOURCES);
+    await turn();
+    return http.expectOne({ method: 'POST', url: '/api/onboarding' });
+  }
+
+  async function onSummary(answers: Partial<AnswersSnapshot> = {}, key = NO_KEY): Promise<void> {
+    await openOn(10, answers);
+    http.expectOne('/api/model/key').flush(key);
+    await turn();
+  }
+
+  describe('page 7', () => {
+    it('lists the sites with an adapter, off, with their reach and limits', async () => {
+      await openOn(7);
+      await flushSources();
+
+      expect([...element.querySelectorAll('.src b')].map(text)).toEqual([
+        'Example Jobs',
+        'World Board',
+      ]);
+      expect([...element.querySelectorAll('.src .reach')].map(text)).toEqual([
+        'Only Switzerland',
+        'Worldwide: will search in Switzerland',
+      ]);
+      expect(text(element.querySelector('.src .lim'))).toBe(
+        'up to 400 requests a day · every 60 min',
+      );
+      expect(
+        [...element.querySelectorAll<HTMLInputElement>('.src input')].map((i) => i.checked),
+      ).toEqual([false, false]);
+      expect(why()).toBe('Skip: the sites stay off.');
+      expect(element.querySelector('.warn')!.classList).not.toContain('quiet');
+    });
+
+    it('keeps a site switched on and the schedule in the draft', async () => {
+      await openOn(7);
+      await flushSources();
+
+      await click(
+        element.querySelector<HTMLInputElement>('input[aria-label="Collect from World Board"]')!,
+      );
+      await click(element.querySelector<HTMLInputElement>('.sched input')!);
+
+      expect(answers()).toMatchObject({ sites: ['world'], schedule: true });
+      expect(skip().classList).toContain('gone');
+      expect(element.querySelector('.warn')!.classList).toContain('quiet');
+    });
+
+    it('says when the sites could not be read and reads them again', async () => {
+      await openOn(7);
+      http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Unavailable' });
+      await turn();
+
+      expect(text(element.querySelector('[role=alert] h2'))).toBe('Could not load the sites');
+
+      await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
+      await flushSources();
+
+      expect(element.querySelectorAll('.src')).toHaveLength(2);
+    });
+  });
+
+  describe('page 8', () => {
+    it('asks for a mode before Next', async () => {
+      await openOn(8);
+
+      expect(why()).toBe('Choose who will evaluate.');
+      expect(primary().disabled).toBe(true);
+    });
+
+    it('shows the still console and the link to the skill for the agent', async () => {
+      await openOn(8);
+
+      await click(element.querySelector<HTMLInputElement>('input[name=ob-mode][value=agent]')!);
+
+      expect(text(element.querySelector('.con'))).toBe(
+        '› /jobs evaluate evaluation_next_batch · 12 vacancies evaluation_submit_filter · passed 9 evaluation_submit_rating · green 3 Done: 3 in Review',
+      );
+      expect(element.querySelector<HTMLAnchorElement>('a[target=_blank]')!.href).toBe(
+        'https://github.com/akolpako/jobs-crawler#the-jobs-skill',
+      );
+      expect(primary().disabled).toBe(false);
+      expect(answers().mode).toBe('agent');
+    });
+
+    it('saves the key at once and keeps the tier, not the key, in the draft', async () => {
+      await openOn(8, { mode: 'builtin' });
+      http.expectOne('/api/model/key').flush(NO_KEY);
+      http.expectOne('/api/model/settings').flush(SETTINGS);
+      http.expectOne('/api/model/choices').flush(EXPECTED);
+      await turn();
+
+      const field = element.querySelector<HTMLInputElement>('app-ai-key-card input')!;
+      field.value = 'sk-ant-example-0000000000000000';
+      field.dispatchEvent(new Event('input'));
+      await turn();
+      element.querySelector<HTMLFormElement>('app-ai-key-card form')!.requestSubmit();
+      await turn();
+      const saved = http.expectOne({ method: 'PUT', url: '/api/model/key' });
+      expect(saved.request.body).toEqual({ key: 'sk-ant-example-0000000000000000' });
+      saved.flush({ ...ACCEPTED_KEY, checkOutcome: null });
+      await turn();
+      http.expectOne('/api/model/key/check').flush(ACCEPTED_KEY);
+      await click(element.querySelector<HTMLInputElement>('input[name=ob-tier][value=quality]')!);
+
+      expect(localStorage.getItem(DRAFT_KEY)).not.toContain('sk-ant');
+      expect(answers().tier).toBe('quality');
+    });
+  });
+
+  describe('page 9', () => {
+    it('offers Skip while no file is chosen', async () => {
+      await openOn(9);
+
+      expect(why()).toBe('Skip: no CV, upload it later in Prepare.');
+      expect(text(element.querySelector('.drop'))).toContain(
+        'Choose the file again: the browser does not keep it in the draft.',
+      );
+    });
+
+    it('refuses a file over 5 MB in the browser', async () => {
+      await openOn(9);
+
+      await chooseFile(TOO_BIG);
+
+      expect(text(element.querySelector('[role=alert]'))).toBe('The file is larger than 5 MB.');
+      expect(primary().disabled).toBe(true);
+    });
+
+    it('takes a PDF and offers the AI advice with the built-in evaluation', async () => {
+      await openOn(9, { mode: 'builtin' });
+
+      await chooseFile(CV);
+
+      expect(text(element.querySelector('.drop'))).toContain('cv.pdf');
+      expect(text(element.querySelector('.switch'))).toBe('AI recommendations for the CV');
+      expect(primary().disabled).toBe(false);
+    });
+  });
+
+  describe('page 10', () => {
+    it('says what will not work and links each part to its page', async () => {
+      await onSummary({ mode: 'builtin' });
+
+      expect([...element.querySelectorAll('.warn')].map(text)).toEqual([
+        'The collection finds nothing: no site is switched on. Sites',
+        'The app does not evaluate vacancies: no API key. Evaluation',
+      ]);
+      await click(element.querySelector<HTMLAnchorElement>('a[aria-label="Change: Sites"]')!);
+      http.expectOne('/api/sources').flush(SOURCES);
+      await turn();
+
+      expect(text(element.querySelector('h1'))).toBe('Where to search?');
+    });
+
+    it('writes the answers, then the tier and the CV, and opens Digest', async () => {
+      await onSummary(
+        { sites: ['world'], schedule: true, mode: 'builtin', tier: 'quality' },
+        ACCEPTED_KEY,
+      );
+
+      const write = await openApp();
+      const body: OnboardingRequest = write.request.body;
+
+      expect(body).toMatchObject({
+        language: 'en',
+        countries: ['CH'],
+        keywords: ['developer', 'java'],
+        titleRules: { pass: ['developer', 'java'], fail: ['junior'] },
+        sources: [
+          { id: 'local', enabled: false },
+          { id: 'world', enabled: true },
+        ],
+        schedule: { enabled: true },
+      });
+      expect(body.criteria!.hardRules!.map((r) => r.key)).toEqual([
+        'level',
+        'language',
+        'country',
+        'employment',
+        'client',
+      ]);
+      write.flush({});
+      await turn();
+      http.expectOne({ method: 'GET', url: '/api/model/settings' }).flush(SETTINGS);
+      await turn();
+      const model = http.expectOne({ method: 'PUT', url: '/api/model/settings' });
+      expect(model.request.body).toEqual({ ...SETTINGS, tier: 'quality' });
+      model.flush({ ...SETTINGS, tier: 'quality' });
+      await turn();
+
+      expect(TestBed.inject(Router).url).toBe('/digest');
+      expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
+      expect((await TestBed.inject(OnboardingGate).read()).needed).toBe(false);
+    });
+
+    it('leads to the page of a part the server refuses', async () => {
+      await onSummary();
+
+      flushProblem(await openApp(), 400, 'Onboarding, part criteria: a rule has no text', {
+        part: 'criteria',
+      });
+      await turn();
+
+      expect(text(element.querySelector('.err'))).toBe(
+        'Not saved: Onboarding, part criteria: a rule has no text Hard rules',
+      );
+      expect(primary().disabled).toBe(false);
+      expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull();
+    });
+
+    it('says when the settings exist already and opens the app on the link', async () => {
+      await onSummary();
+
+      flushProblem(await openApp(), 409, 'Settings are configured already');
+      await turn();
+
+      expect(text(element.querySelector('[role=alert]'))).toBe(
+        'Settings are set already, for example in another tab. Open the app',
+      );
+      expect(TestBed.inject(Router).url).not.toBe('/digest');
+
+      await click(element.querySelector<HTMLAnchorElement>('[role=alert] a')!);
+
+      expect(TestBed.inject(Router).url).toBe('/digest');
+    });
+
+    it('stays on the page when the network fails', async () => {
+      await onSummary();
+
+      (await openApp()).error(new ProgressEvent('error'), { status: 0 });
+      await turn();
+
+      expect(text(element.querySelector('.err'))).toBe('Not saved: The server is not reachable.');
+    });
+
+    it('opens Digest with a notice when the CV is refused after the settings', async () => {
+      await openOn(9);
+      await chooseFile(CV);
+      await click(primary());
+      http.expectOne('/api/model/key').flush(NO_KEY);
+      await turn();
+
+      (await openApp()).flush({});
+      await turn();
+      flushProblem(
+        http.expectOne({ method: 'POST', url: '/api/cv' }),
+        400,
+        'The file has 14 pages, at most 10.',
+      );
+      await turn();
+
+      expect(TestBed.inject(Router).url).toBe('/digest');
+      expect(TestBed.inject(OnboardingNotice).message()).toBe(
+        'CV not uploaded: The file has 14 pages, at most 10. Upload it in Prepare.',
+      );
+    });
+  });
+});

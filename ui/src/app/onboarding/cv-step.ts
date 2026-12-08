@@ -1,0 +1,200 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { I18n } from '../i18n/i18n';
+import { CvChoice, OnboardingAnswers } from './onboarding-answers';
+import { StepIcon } from './step-icon';
+
+/** What the browser checks before the server does: the extension and 5 MB. */
+export const CV_MAX_BYTES = 5 * 1024 * 1024;
+const CV_TYPES = /\.(pdf|docx)$/i;
+/** The field of {@link OnboardingAnswers.refuse} that says why the file was not taken. */
+export const CV_FIELD = 'cv';
+
+/** Why the browser does not take `file`; empty when it does. */
+export function cvProblem(file: File, words: { tooBig: string; wrongType: string }): string {
+  if (!CV_TYPES.test(file.name)) return words.wrongType;
+  return file.size > CV_MAX_BYTES ? words.tooBig : '';
+}
+
+/**
+ * Page 9: Prepare and the CV. The two options keep their place; what an uploaded CV needs stands under both. The file
+ * stays in the browser until the settings are written.
+ */
+@Component({
+  selector: 'app-cv-step',
+  imports: [StepIcon],
+  template: `
+    <header class="head">
+      <app-step-icon [page]="9" />
+      <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
+    </header>
+    <p class="lead">{{ w().lead }}</p>
+    <div class="body">
+      <div class="radios" role="radiogroup" [attr.aria-label]="t().onboarding.finish.rows.cv">
+        @for (option of options(); track option.value) {
+          <label class="tile radio">
+            <input
+              type="radio"
+              name="ob-cv"
+              [value]="option.value"
+              [checked]="answers.cv() === option.value"
+              (change)="answers.change(answers.cv, option.value)"
+            />
+            <b>{{ option.name }}</b>
+            <span>{{ option.what }}</span>
+          </label>
+        }
+      </div>
+      @if (answers.cv() === 'file') {
+        @if (answers.cvFile(); as file) {
+          <div class="drop has">
+            <b>{{ file.name }} · {{ size(file) }}</b>
+            <button type="button" class="btn" (click)="picker.click()">{{ w().pickOther }}</button>
+          </div>
+        } @else {
+          <div
+            class="drop"
+            [class.over]="over()"
+            (dragover)="dragOver($event)"
+            (dragleave)="over.set(false)"
+            (drop)="dropped($event)"
+          >
+            <span>{{ draftAgain() ? w().again : w().drop }}</span>
+            <span class="note">{{ w().formats }}</span>
+            <button type="button" class="btn" (click)="picker.click()">{{ w().pick }}</button>
+          </div>
+        }
+        <input
+          #picker
+          class="sr"
+          type="file"
+          accept=".pdf,.docx"
+          tabindex="-1"
+          aria-hidden="true"
+          (change)="picked(picker)"
+        />
+        @if (refused(); as why) {
+          <p class="err" role="alert">{{ why }}</p>
+        }
+        @if (answers.cvFile()) {
+          @if (answers.mode() === 'builtin') {
+            <label class="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                [checked]="answers.cvAdvice() ?? true"
+                (change)="advice($event)"
+              />
+              {{ w().advice }}
+            </label>
+            <p class="note">{{ w().adviceWhat }}</p>
+          } @else {
+            <p class="note">{{ w().agentLine }}</p>
+          }
+        }
+      }
+    </div>
+  `,
+  styleUrls: ['./step.css', './switch.css'],
+  styles: `
+    .radios {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .radio {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 12px;
+      padding: 12px 16px;
+    }
+    .radio input {
+      grid-row: span 2;
+      width: 16px;
+      height: 16px;
+      margin: 4px 0 0;
+      accent-color: var(--accent);
+    }
+    .radio span {
+      color: var(--muted);
+      font-size: var(--t-body);
+    }
+    .drop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 24px 20px;
+      border: 1px dashed var(--edge);
+      border-radius: var(--r-l);
+      text-align: center;
+      color: var(--muted);
+    }
+    .drop.over {
+      border-color: var(--accent);
+    }
+    .drop .btn {
+      margin-top: 8px;
+    }
+    .drop.has {
+      border-style: solid;
+      border-color: var(--line-strong);
+      color: var(--text);
+    }
+    .err {
+      margin: 0;
+      padding: 8px 12px;
+      border-radius: var(--r-m);
+      background: var(--red-soft);
+      color: var(--red);
+    }
+  `,
+})
+export class CvStep {
+  protected readonly answers = inject(OnboardingAnswers);
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().onboarding.cv);
+  /** Opened from a draft: the file has to be chosen again. */
+  readonly resumed = input(false);
+  protected readonly over = signal(false);
+  protected readonly draftAgain = computed(() => this.resumed() && !this.answers.cvFile());
+  protected readonly refused = computed(() => this.answers.typed()[CV_FIELD] ?? '');
+  protected readonly options = computed<{ value: CvChoice; name: string; what: string }[]>(() => [
+    { value: 'file', name: this.w().upload, what: this.w().uploadWhat },
+    { value: 'none', name: this.w().none, what: this.w().noneWhat },
+  ]);
+
+  protected size(file: File): string {
+    const kb = file.size / 1024;
+    return kb < 1024 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`;
+  }
+
+  protected picked(field: HTMLInputElement): void {
+    const file = field.files?.[0];
+    field.value = '';
+    if (file) this.take(file);
+  }
+
+  protected dragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.over.set(true);
+  }
+
+  protected dropped(event: DragEvent): void {
+    event.preventDefault();
+    this.over.set(false);
+    const file = event.dataTransfer?.files[0];
+    if (file) this.take(file);
+  }
+
+  protected advice(event: Event): void {
+    this.answers.change(this.answers.cvAdvice, (event.target as HTMLInputElement).checked);
+  }
+
+  private take(file: File): void {
+    const why = cvProblem(file, this.w());
+    this.answers.refuse(CV_FIELD, why);
+    this.answers.cvFile.set(why ? null : file);
+    this.answers.changes.update((n) => n + 1);
+  }
+}

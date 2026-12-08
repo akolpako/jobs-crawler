@@ -17,6 +17,37 @@ async function open(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 }
 
+const NAMES = [
+  'Language',
+  'Country',
+  'Search words',
+  'Title filter',
+  'Hard rules',
+  'Pluses and minuses',
+  'Sites',
+  'Evaluation',
+  'Prepare and CV',
+  'How it works',
+];
+
+/** "Next" by the keyboard, then the live region names page `to`. */
+async function nextByKeyboard(page: Page, to: number): Promise<void> {
+  await page.getByRole('button', { name: 'Next' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.sr[aria-live=polite]')).toHaveText(
+    `Step ${to} of 10: ${NAMES[to - 1]}`,
+  );
+}
+
+/** Pages 1 to `to` - 1 as proposed, the evaluation by the agent; page `to` open. */
+async function walkTo(page: Page, to: number): Promise<void> {
+  for (let at = 1; at < to; at++) {
+    if (at === 8) await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  }
+}
+
 /** The configuration of `E2eData`, exported while the database still has it. */
 async function exportedConfiguration(request: APIRequestContext) {
   const answer = await request.get(`${SERVER}/api/export?scope=config`);
@@ -90,6 +121,38 @@ test.describe('Onboarding', () => {
     ).toBeNull();
   });
 
+  test('the whole way from page 1 to Digest with the keyboard', async ({ page, request }) => {
+    await emptyDatabase(request);
+    await open(page);
+
+    for (let at = 1; at <= 9; at++) {
+      if (at === 8) {
+        await page.getByRole('radio', { name: 'Agent' }).focus();
+        await page.keyboard.press('Space');
+        await expect(page.getByRole('link', { name: 'Install the skill' })).toHaveAttribute(
+          'href',
+          'https://github.com/akolpako/jobs-crawler#the-jobs-skill',
+        );
+      }
+      if (at === 5) {
+        await page.reload();
+        await expect(page.getByRole('status')).toContainText('Picking up where you left off');
+      }
+      await nextByKeyboard(page, at + 1);
+    }
+    await expect(page.locator('.warn').first()).toHaveText(
+      /The collection finds nothing: no site is switched on\./,
+    );
+    await page.getByRole('button', { name: 'Open the app' }).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/digest$/);
+    expect((await request.get(`${SERVER}/api/settings`)).status()).toBe(200);
+    expect(
+      await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v1')),
+    ).toBeNull();
+  });
+
   test('page 1 has the structure agreed', async ({ page, request }) => {
     await emptyDatabase(request);
     await open(page);
@@ -120,6 +183,21 @@ for (const [look, options] of Object.entries(LOOKS)) {
       ).toBeFocused();
       await expectAccessible(page, 'app-onboarding-page');
       await expect(page).toHaveScreenshot(`onboarding-2-${look}.png`, { fullPage: true });
+    });
+
+    test('pages 7 to 10 look as agreed and pass axe', async ({ page, request }) => {
+      await emptyDatabase(request);
+      await open(page);
+      await walkTo(page, 7);
+      await expect(page.locator('app-sites-step .src').first()).toBeVisible();
+      for (const at of [7, 8, 9, 10]) {
+        if (at === 8)
+          await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
+        await expectAccessible(page, 'app-onboarding-page');
+        await expect(page).toHaveScreenshot(`onboarding-${at}-${look}.png`, { fullPage: true });
+        if (at < 10) await page.getByRole('button', { name: 'Next' }).click();
+        await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+      }
     });
   });
 }

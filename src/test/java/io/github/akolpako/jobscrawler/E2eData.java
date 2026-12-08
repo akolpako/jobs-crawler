@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler;
 
+import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
@@ -153,6 +154,7 @@ final class E2eData {
     private final TownRepository towns;
     private final ManagePlacesUseCase markPlaces;
     private final DuplicateDecisionRepository decisions;
+    private final ConfigureUseCase configure;
 
     E2eData(
             MongoOperations mongo,
@@ -161,7 +163,8 @@ final class E2eData {
             SourceConfigRepository sources,
             Places places,
             ManagePlacesUseCase markPlaces,
-            DuplicateDecisionRepository decisions) {
+            DuplicateDecisionRepository decisions,
+            ConfigureUseCase configure) {
         this.mongo = mongo;
         this.vacancies = vacancies;
         this.companies = companies;
@@ -170,6 +173,7 @@ final class E2eData {
         this.towns = places.towns();
         this.markPlaces = markPlaces;
         this.decisions = decisions;
+        this.configure = configure;
     }
 
     /** Where the places are stored: the places with their spellings, and the towns of the countries. */
@@ -193,10 +197,12 @@ final class E2eData {
 
     /**
      * Empties everything, the preset's settings, criteria and sources included, as on a new installation that was
-     * started without a preset. The next {@link #reset()} brings them back.
+     * started without a preset: only the default config of every adapter, switched off, is stored again, as at the
+     * start of a server. The next {@link #reset()} brings the rest back.
      */
     void resetEmpty() {
         empty();
+        configure.addMissingSources();
     }
 
     private void empty() {

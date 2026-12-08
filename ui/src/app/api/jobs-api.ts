@@ -15,7 +15,7 @@ import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
-import { OnboardingStatus } from './onboarding';
+import { OnboardedResponse, OnboardingRequest, OnboardingStatus } from './onboarding';
 import { Pipeline } from './pipeline';
 import {
   Place,
@@ -142,6 +142,11 @@ export class JobsApi {
 
   readOnboarding(): Promise<OnboardingStatus> {
     return firstValueFrom(this.http.get<OnboardingStatus>('/api/onboarding'));
+  }
+
+  /** Writes the answers of Onboarding; 400 names the part refused, 409 when settings exist already. */
+  onboard(request: OnboardingRequest): Promise<OnboardedResponse> {
+    return firstValueFrom(this.http.post<OnboardedResponse>('/api/onboarding', request));
   }
 
   readSettings(): Promise<Settings> {

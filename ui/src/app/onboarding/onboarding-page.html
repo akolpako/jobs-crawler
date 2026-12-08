@@ -77,8 +77,21 @@
           @case (6) {
             <app-points-step />
           }
+          @case (7) {
+            <app-sites-step />
+          }
+          @case (8) {
+            <app-evaluate-step (later)="go(9, 'fwd')" />
+          }
+          @case (9) {
+            <app-cv-step [resumed]="resumed()" />
+          }
           @default {
-            <app-pending-step [page]="page()" />
+            <app-summary-step
+              [refusal]="refusal()"
+              (goTo)="go($event, 'back')"
+              (openApp)="openApp()"
+            />
           }
         }
       </div>
@@ -109,14 +122,17 @@
         <button
           type="button"
           class="btn primary"
-          [disabled]="!!blocker() || last()"
+          [disabled]="!!blocker() || saving()"
           [attr.aria-describedby]="blocker() ? 'why' : null"
           (click)="next()"
         >
-          {{ last() ? w().open : w().next }}
+          {{ saving() ? t().onboarding.finish.saving : last() ? w().open : w().next }}
         </button>
       </div>
     </div>
   </div>
+  @if (peek()) {
+    <app-spider class="peek" pose="peek" [thread]="40" (done)="peeked()" />
+  }
   <p class="sr" aria-live="polite">{{ live() }}</p>
 </div>

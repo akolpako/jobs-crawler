@@ -111,6 +111,17 @@ class E2eServerTest {
     }
 
     @Test
+    void resetEmpty_afterReset_keepsTheDefaultSourcesSwitchedOff() {
+        RestClient client = local();
+
+        client.post().uri("/e2e/reset-empty").retrieve().toBodilessEntity();
+
+        assertThat(client.get().uri("/api/sources").retrieve().body(String.class))
+                .contains("\"adapter\":true")
+                .doesNotContain("\"enabled\":true");
+    }
+
+    @Test
     void reset_afterResetEmpty_bringsThePresetBack() {
         RestClient client = local();
         client.post().uri("/e2e/reset-empty").retrieve().toBodilessEntity();

@@ -1,12 +1,4 @@
-import {
-  afterNextRender,
-
-  Component,
-  computed,
-  DOCUMENT,
-  inject,
-  Injector,
-} from '@angular/core';
+import { afterNextRender, Component, computed, DOCUMENT, inject, Injector } from '@angular/core';
 import { I18n } from '../i18n/i18n';
 import { HardRule, ownRule } from './hard-rules';
 import { HardRuleRow } from './hard-rule-row';

@@ -26,7 +26,12 @@ import { LanguageStep } from './language-step';
 import { OnboardingAnswers } from './onboarding-answers';
 import { OnboardingGate } from './onboarding-gate';
 import { clearDraft, PAGES, readDraft, writeDraft } from './onboarding-draft';
-import { PendingStep } from './pending-step';
+import { CvStep } from './cv-step';
+import { EvaluateStep } from './evaluate-step';
+import { OnboardingWrite } from './onboarding-write';
+import { SitesStep } from './sites-step';
+import { SummaryStep, WriteRefusal } from './summary-step';
+import { Spider } from '../shared/spider/spider';
 import { PointsStep } from './points-step';
 import { SearchWordsStep } from './search-words-step';
 import { TitleFilterStep } from './title-filter-step';
@@ -46,14 +51,18 @@ type Arrival = '' | 'fwd' | 'back';
   selector: 'app-onboarding-page',
   imports: [
     CountryStep,
+    CvStep,
+    EvaluateStep,
     HardRulesStep,
     LanguageStep,
-    PendingStep,
     PointsStep,
     SearchWordsStep,
+    SitesStep,
+    Spider,
+    SummaryStep,
     TitleFilterStep,
   ],
-  providers: [OnboardingAnswers],
+  providers: [OnboardingAnswers, OnboardingWrite],
   templateUrl: './onboarding-page.html',
   styleUrl: './onboarding-page.css',
   host: { '[attr.data-motion]': "motion ? 'on' : 'off'" },
@@ -69,6 +78,7 @@ export class OnboardingPage {
   private readonly document = inject(DOCUMENT);
   private readonly storage = globalThis.localStorage;
   private readonly answers = inject(OnboardingAnswers);
+  private readonly writer = inject(OnboardingWrite);
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().onboarding);
 
@@ -88,6 +98,12 @@ export class OnboardingPage {
   protected readonly spiderPose = signal<SpiderPose>('idle');
   protected readonly live = signal('');
   protected readonly vacancies = signal(0);
+  /** "Открыть приложение" was pressed and the write is under way. */
+  protected readonly saving = signal(false);
+  protected readonly refusal = signal<WriteRefusal | null>(null);
+  /** The spider of page 10 comes up while the settings are written. */
+  protected readonly peek = signal(false);
+  private spiderDone: (() => void) | null = null;
 
   protected readonly steps = computed(() =>
     this.w().names.map((name, i) => {
@@ -113,8 +129,13 @@ export class OnboardingPage {
     const page = this.page();
     if (this.blocker() || this.seenAll() || !this.answers.asProposed(page)) return '';
     const w = this.w();
-    if (page === 5) return w.rules.skip;
-    return page === 6 ? w.points.skip : '';
+    const notes: Readonly<Record<number, string>> = {
+      5: w.rules.skip,
+      6: w.points.skip,
+      7: w.sites.skip,
+      9: w.cv.skip,
+    };
+    return notes[page] ?? '';
   });
   protected readonly last = computed(() => this.page() === PAGES);
 
@@ -172,12 +193,53 @@ export class OnboardingPage {
 
   /** On page 1 the spider climbs out first, and page 2 comes when it is gone. */
   protected next(): void {
-    if (this.blocker() || this.last()) return;
+    if (this.blocker()) return;
+    if (this.last()) {
+      void this.finish();
+      return;
+    }
     if (this.page() === 1) {
       this.spiderPose.set('leave-up');
       return;
     }
     this.go(this.page() + 1, 'fwd');
+  }
+
+  /**
+   * Writes everything; with motion the spider peeks meanwhile, and Digest opens when both are done. A refusal stays on
+   * page 10 and shows no spider.
+   */
+  protected async finish(): Promise<void> {
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.refusal.set(null);
+    const peeked = this.motion
+      ? new Promise<void>((resolve) => (this.spiderDone = resolve))
+      : Promise.resolve();
+    if (this.motion) this.peek.set(true);
+    const refusal = await this.writer.write();
+    if (refusal) {
+      this.peek.set(false);
+      this.spiderDone = null;
+      this.saving.set(false);
+      this.refusal.set(refusal);
+      return;
+    }
+    await peeked;
+    await this.openApp();
+  }
+
+  protected peeked(): void {
+    this.peek.set(false);
+    this.spiderDone?.();
+    this.spiderDone = null;
+  }
+
+  /** The settings are there: the draft goes and Digest opens in the language of Onboarding. */
+  protected async openApp(): Promise<void> {
+    clearDraft(this.storage);
+    this.gate.finished();
+    await this.router.navigateByUrl('/digest');
   }
 
   protected spiderGone(pose: SpiderPose): void {

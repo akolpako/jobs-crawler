@@ -428,14 +428,4 @@ describe('OnboardingPage', () => {
       expect(element.querySelector('app-language-step')).not.toBeNull();
     });
   });
-
-  it('keeps Open the app inactive while the last page has nothing to write yet', async () => {
-    localStorage.setItem(
-      DRAFT_KEY,
-      draft({ version: 1, page: 10, reached: 10, language: 'en', country: 'CH' }),
-    );
-    await open();
-
-    expect(button('Open the app').disabled).toBe(true);
-  });
 });

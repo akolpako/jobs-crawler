@@ -6,6 +6,15 @@
     </div>
   </div>
 
+  @if (notice.message(); as message) {
+    <div class="notice-warn message toast" role="alert">
+      <span>{{ message }}</span>
+      <button type="button" class="btn" (click)="notice.dismiss()">
+        {{ t().onboarding.finish.close }}
+      </button>
+    </div>
+  }
+
   <section class="block">
     <div class="box flow">
       <app-pipeline

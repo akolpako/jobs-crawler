@@ -121,7 +121,7 @@ test.describe('Onboarding, pages 3 to 6', () => {
     await page.getByRole('switch', { name: 'Consulting' }).focus();
     await page.keyboard.press('Space');
     await expect(page.locator('app-points-step .live')).toContainText('All pluses');
-    await nextByKeyboard(page, 'Sites');
+    await nextByKeyboard(page, 'Where to search?');
   });
 
   for (const [look, viewport] of [

@@ -1,4 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
+import { OnboardingNotice } from '../onboarding/onboarding-notice';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { Run } from '../api/run';
@@ -55,6 +56,7 @@ export class DigestPage {
   protected readonly pipeline = inject(PipelineStore);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  protected readonly notice = inject(OnboardingNotice);
 
   private readonly now = new Date();
   private readonly settings = this.api.settings();

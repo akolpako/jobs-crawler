@@ -65,6 +65,18 @@
           @case (2) {
             <app-country-step />
           }
+          @case (3) {
+            <app-search-words-step />
+          }
+          @case (4) {
+            <app-title-filter-step />
+          }
+          @case (5) {
+            <app-hard-rules-step />
+          }
+          @case (6) {
+            <app-points-step />
+          }
           @default {
             <app-pending-step [page]="page()" />
           }
@@ -74,7 +86,7 @@
   </div>
   <div class="foot" #foot>
     <div class="foot-in">
-      <div class="foot-row">
+      <div class="foot-row" [class.checked]="page() >= 3 && page() <= 9">
         @if (page() > 1) {
           <button type="button" class="btn" (click)="go(page() - 1, 'back')">{{ w().back }}</button>
         }

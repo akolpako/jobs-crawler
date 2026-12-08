@@ -1,0 +1,203 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { I18n } from '../i18n/i18n';
+import {
+  asProposed as rulesAsProposed,
+  defaultRules,
+  firstGap,
+  HardRule,
+  ruleName,
+} from './hard-rules';
+import {
+  asProposed as pointsAsProposed,
+  defaultPoints,
+  liveScore,
+  pointText,
+  Points,
+  sumBad,
+} from './points';
+import { FIRST_FAIL, FIRST_KEYWORDS, holds, norm, TECH_WORDS } from './words';
+
+/** The answers of pages 3 to 6 as the draft keeps them. */
+export interface AnswersSnapshot {
+  readonly keywords: readonly string[];
+  readonly ownKeywords: readonly string[];
+  readonly passOff: readonly string[];
+  readonly passPicked: readonly string[];
+  readonly ownPass: readonly string[];
+  readonly fail: readonly string[];
+  readonly ownFail: readonly string[];
+  readonly rules: readonly HardRule[] | null;
+  readonly points: Points | null;
+  readonly notes: string | null;
+}
+
+const FIRST: AnswersSnapshot = {
+  keywords: FIRST_KEYWORDS,
+  ownKeywords: [],
+  passOff: [],
+  passPicked: [],
+  ownPass: [],
+  fail: FIRST_FAIL,
+  ownFail: [],
+  rules: null,
+  points: null,
+  notes: null,
+};
+
+/** The pages whose answers live here. */
+export type AnswerPage = 3 | 4 | 5 | 6;
+
+/**
+ * The answers of pages 3 to 6 while Onboarding runs: one instance per Onboarding, provided by its page. Rules and
+ * points stay `null` until the user changes one, so they follow the search words and the language as proposed.
+ */
+@Injectable()
+export class OnboardingAnswers {
+  private readonly t = inject(I18n).t;
+
+  readonly keywords = signal<readonly string[]>(FIRST.keywords);
+  readonly ownKeywords = signal<readonly string[]>([]);
+  /** The search words taken out of the required words of page 4, in lower case. */
+  readonly passOff = signal<readonly string[]>([]);
+  /** The required words chosen besides the search words: suggestions and own words, in lower case. */
+  readonly passPicked = signal<readonly string[]>([]);
+  readonly ownPass = signal<readonly string[]>([]);
+  readonly fail = signal<readonly string[]>(FIRST.fail);
+  readonly ownFail = signal<readonly string[]>([]);
+  private readonly storedRules = signal<readonly HardRule[] | null>(null);
+  private readonly storedPoints = signal<Points | null>(null);
+  private readonly storedNotes = signal<string | null>(null);
+  /** What the add fields of the open page refuse, by field. */
+  readonly typed = signal<Readonly<Record<string, string>>>({});
+  /** Grows with every change the user makes, so the draft is written. */
+  readonly changes = signal(0);
+
+  /** The search words in lower case, each once: the first group of the required words. */
+  readonly fromSearch = computed(() => [...new Set(this.keywords().map(norm))]);
+  readonly pass = computed(() => {
+    const kept = this.fromSearch().filter((w) => !this.passOff().includes(w));
+    return [...kept, ...this.passPicked().filter((w) => !kept.includes(w))];
+  });
+  /** Words in both lists of page 4: the stop word wins. */
+  readonly both = computed(() => this.pass().filter((w) => holds(this.fail(), w)));
+  readonly tech = computed(() => this.keywords().filter((w) => holds(TECH_WORDS, w)));
+  readonly rules = computed(() => this.storedRules() ?? defaultRules());
+  readonly points = computed(() => this.storedPoints() ?? defaultPoints(this.tech().length > 0));
+  readonly notes = computed(() => this.storedNotes() ?? this.t().onboarding.points.notesText);
+
+  snapshot(): AnswersSnapshot {
+    return {
+      keywords: this.keywords(),
+      ownKeywords: this.ownKeywords(),
+      passOff: this.passOff(),
+      passPicked: this.passPicked(),
+      ownPass: this.ownPass(),
+      fail: this.fail(),
+      ownFail: this.ownFail(),
+      rules: this.storedRules(),
+      points: this.storedPoints(),
+      notes: this.storedNotes(),
+    };
+  }
+
+  /** Takes the answers of a draft; without one Onboarding starts as proposed. */
+  restore(snapshot: AnswersSnapshot | null): void {
+    const s = snapshot ?? FIRST;
+    this.keywords.set(s.keywords);
+    this.ownKeywords.set(s.ownKeywords);
+    this.passOff.set(s.passOff);
+    this.passPicked.set(s.passPicked);
+    this.ownPass.set(s.ownPass);
+    this.fail.set(s.fail);
+    this.ownFail.set(s.ownFail);
+    this.storedRules.set(s.rules);
+    this.storedPoints.set(s.points);
+    this.storedNotes.set(s.notes);
+    this.typed.set({});
+  }
+
+  /** Records a change of the user; every setter of a step goes through it. */
+  change<T>(target: { set(value: T): void }, value: T): void {
+    target.set(value);
+    this.changes.update((n) => n + 1);
+  }
+
+  setRules(rules: readonly HardRule[]): void {
+    this.change(this.storedRules, rules);
+  }
+
+  setPoints(points: Points): void {
+    this.change(this.storedPoints, points);
+  }
+
+  setNotes(notes: string): void {
+    this.change(this.storedNotes, notes);
+  }
+
+  /** What the add field `field` refuses; empty clears it. */
+  refuse(field: string, why: string): void {
+    this.typed.update((typed) => ({ ...typed, [field]: why }));
+  }
+
+  /** Why "Дальше" is inactive on `page`; empty when it passes. */
+  blocker(page: number): string {
+    const w = this.t().onboarding;
+    const typed = Object.values(this.typed()).find((why) => !!why);
+    switch (page) {
+      case 3:
+        if (!this.keywords().length) return w.search.needOne;
+        return typed ? w.search.badWord : '';
+      case 4:
+        if (!this.pass().length) return w.titleFilter.noNeed;
+        return typed ? w.titleFilter.starWhy : '';
+      case 5:
+        return this.rulesBlocker();
+      case 6:
+        return this.pointsBlocker();
+      default:
+        return '';
+    }
+  }
+
+  /** Page `page` is as Onboarding proposed it, so "Пропустить" may leave it so. */
+  asProposed(page: number): boolean {
+    if (page === 5) return rulesAsProposed(this.rules());
+    if (page === 6) {
+      return pointsAsProposed(this.points(), this.tech().length > 0) && this.storedNotes() === null;
+    }
+    return false;
+  }
+
+  private rulesBlocker(): string {
+    const w = this.t().onboarding.rules;
+    const found = firstGap(this.rules(), w);
+    if (!found) return '';
+    if (found.rule.key !== null) return w.blocked.builtIn(ruleName(found.rule, w));
+    return w.blocked[found.gap === 'twice' ? 'twice' : found.gap === 'name' ? 'name' : 'fail'];
+  }
+
+  private pointsBlocker(): string {
+    const w = this.t().onboarding.points;
+    const points = this.points();
+    const all = [...points.plus, ...points.minus];
+    if (!liveScore(points, w)) return w.noPoint;
+    if (all.some(sumBad)) return w.sumOrOff;
+    return all.some((p) => p.on && !pointText(p, w, this.tech()).trim()) ? w.emptyText : '';
+  }
+}
+
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+
+/** The answers of a stored draft, `null` when they are missing or not of this format. */
+export function parseAnswers(value: unknown): AnswersSnapshot | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const s = value as Record<string, unknown>;
+  const lists = ['keywords', 'ownKeywords', 'passOff', 'passPicked', 'ownPass', 'fail', 'ownFail'];
+  if (!lists.every((key) => strings(s[key]))) return null;
+  const rules = Array.isArray(s['rules']) || s['rules'] === null;
+  const points = (typeof s['points'] === 'object' && s['points'] !== null) || s['points'] === null;
+  const notes = typeof s['notes'] === 'string' || s['notes'] === null;
+  return rules && points && notes ? (value as AnswersSnapshot) : null;
+}

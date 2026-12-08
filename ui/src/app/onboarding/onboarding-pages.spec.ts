@@ -1,0 +1,357 @@
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { Component } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { PAGE_LOAD } from '../routing/stale-build';
+import { AnswersSnapshot } from './onboarding-answers';
+import { DRAFT_KEY, readDraft } from './onboarding-draft';
+import { OnboardingPage } from './onboarding-page';
+
+@Component({ template: '' })
+class Blank {}
+
+const SITES = [
+  { id: 'a', adapter: true },
+  { id: 'b', adapter: true },
+  { id: 'c', adapter: false },
+];
+
+describe('OnboardingPage, pages 3 to 6', () => {
+  let fixture: ComponentFixture<OnboardingPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function turn(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    await fixture.whenStable();
+  }
+
+  async function openOn(
+    page: number,
+    answers: Partial<AnswersSnapshot> | null = null,
+    sources: (request: TestRequest) => void = (r) => r.flush(SITES),
+  ) {
+    const stored = answers && {
+      keywords: ['developer', 'java', 'spring boot'],
+      ownKeywords: [],
+      passOff: [],
+      passPicked: [],
+      ownPass: [],
+      fail: ['junior', 'praktik*'],
+      ownFail: [],
+      rules: null,
+      points: null,
+      notes: null,
+      ...answers,
+    };
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        version: 1,
+        page,
+        reached: page,
+        language: 'en',
+        country: 'CH',
+        answers: stored,
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([{ path: '**', component: Blank }]),
+        { provide: PAGE_LOAD, useValue: () => undefined },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(OnboardingPage);
+    element = fixture.nativeElement;
+    http.expectOne('/api/onboarding').flush({ needed: true, vacancies: 0 });
+    TestBed.tick();
+    if (page === 3) sources(http.expectOne('/api/sources'));
+    await turn();
+  }
+
+  afterEach(() => {
+    http.verify();
+    localStorage.clear();
+  });
+
+  const text = (part: Element | null | undefined) =>
+    part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const why = () => text(element.querySelector('#why'));
+  const next = () => [...element.querySelectorAll<HTMLButtonElement>('.foot .primary')][0];
+  const chip = (word: string) =>
+    [...element.querySelectorAll<HTMLButtonElement>('app-chip-picker button')].find(
+      (b) => text(b) === word,
+    )!;
+  const field = (i = 0) =>
+    element.querySelectorAll<HTMLInputElement>('app-word-list input.field')[i];
+
+  async function click(target: HTMLElement): Promise<void> {
+    target.click();
+    await turn();
+  }
+
+  async function type(input: HTMLInputElement, value: string): Promise<void> {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await turn();
+  }
+
+  describe('page 3', () => {
+    async function openSearch(answers: Partial<AnswersSnapshot> | null = null) {
+      await openOn(3, answers);
+    }
+    const count = () => text(element.querySelector('.count'));
+
+    it('counts the searches on the sites with an adapter and rewrites only the numbers', async () => {
+      await openSearch();
+
+      expect(count()).toContain('Chosen3');
+      expect(count()).toContain('Searches per collection on 2 sites6');
+      await click(chip('kotlin'));
+
+      expect(chip('kotlin').getAttribute('aria-pressed')).toBe('true');
+      expect(count()).toContain('Chosen4');
+      expect(count()).toContain('8');
+      expect(next().disabled).toBe(false);
+    });
+
+    it('counts per site when the sources cannot be read', async () => {
+      await openOn(3, null, (r) => r.flush(null, { status: 503, statusText: 'Down' }));
+
+      expect(count()).toContain('Searches per collection on each site3');
+    });
+
+    it('blocks without a word', async () => {
+      await openSearch({ keywords: [] });
+
+      expect(why()).toBe('Choose at least one word.');
+      expect(next().disabled).toBe(true);
+    });
+
+    it('warns from eight words without blocking', async () => {
+      await openSearch({ keywords: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] });
+
+      expect(element.querySelector('.count')?.classList).toContain('much');
+      expect(next().disabled).toBe(false);
+    });
+
+    it('refuses a word over 80 characters in the field and in the foot', async () => {
+      await openSearch();
+      await type(field(), 'x'.repeat(94));
+
+      expect(text(element.querySelector('app-word-list .why'))).toBe(
+        'A word longer than 80 characters: 94. Shorten it.',
+      );
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect(why()).toBe('A word longer than 80 characters.');
+    });
+
+    it('adds an own word as a tag, chooses an offered one instead and stores the draft', async () => {
+      await openSearch();
+      await type(field(), 'rust');
+      await type(field(), 'Kotlin');
+
+      expect([...element.querySelectorAll('.own .tag')].map(text)).toEqual(['rust']);
+      expect(chip('kotlin').getAttribute('aria-pressed')).toBe('true');
+      expect(readDraft(localStorage)?.answers?.keywords).toEqual([
+        'developer',
+        'java',
+        'spring boot',
+        'rust',
+        'kotlin',
+      ]);
+    });
+  });
+
+  describe('page 4', () => {
+    const example = () => text(element.querySelector('.try'));
+
+    it('starts from the search words, all chosen, and shows what happens to three titles', async () => {
+      await openOn(4);
+
+      const group = element.querySelector('app-chip-picker');
+      expect(text(group)).toBe('Taken from the search words developer java spring boot');
+      expect(example()).toContain('Passed: has “developer”');
+      expect(example()).toContain('Dropped: stop word “junior”, although “developer” is there');
+      expect(example()).toContain('Dropped: no required word');
+    });
+
+    it('blocks without a required word', async () => {
+      await openOn(4, { keywords: [] });
+
+      expect(why()).toBe('Add at least one required word.');
+    });
+
+    it('draws a word in both lists in amber and names it: the conflict', async () => {
+      await openOn(4);
+      await type(field(1), 'developer');
+
+      expect(chip('developer').classList).toContain('warned');
+      expect(text(element.querySelector('.clash'))).toBe(
+        '“developer” is in both lists: the stop word wins.',
+      );
+      expect(example()).toContain('Dropped: stop word “developer”');
+    });
+
+    it('refuses a star inside a word', async () => {
+      await openOn(4);
+      await type(field(1), 'pr*ktikum');
+
+      expect(why()).toBe('The asterisk stands only at the end of a word.');
+    });
+
+    it('takes a search word out with a click', async () => {
+      await openOn(4);
+      await click(chip('developer'));
+      await click(chip('java'));
+      await click(chip('spring boot'));
+
+      expect(why()).toBe('Add at least one required word.');
+    });
+  });
+
+  describe('page 5', () => {
+    const rows = () => [...element.querySelectorAll('app-hard-rule-row')];
+    const switchOf = (i: number) => rows()[i].querySelector<HTMLInputElement>('[role=switch]')!;
+
+    it('offers the rules with "Пропустить" while they are as proposed', async () => {
+      await openOn(5);
+
+      expect(rows().map((r) => text(r.querySelector('.name')))).toEqual([
+        'Level',
+        'Languages',
+        'Country',
+        'Employment',
+        'Agency',
+        'Office',
+        'Role',
+        'Domain',
+      ]);
+      expect(why()).toBe('Skip: the default rules stay.');
+      await click(switchOf(2));
+
+      expect(why()).toBe('');
+      expect(rows()[2].querySelector('.rule')?.classList).toContain('off');
+    });
+
+    it('warns when every rule is off', async () => {
+      await openOn(5);
+      for (const i of [0, 1, 2, 3, 4]) await click(switchOf(i));
+
+      expect(element.querySelector('.warn')?.classList).not.toContain('quiet');
+      expect(text(element.querySelector('.warn'))).toContain(
+        'Without rules the AI rejects nothing',
+      );
+    });
+
+    it('blocks Role on without its text and shows why in its row', async () => {
+      await openOn(5);
+      await click(switchOf(6));
+      await click(rows()[6].querySelector<HTMLButtonElement>('.line')!);
+
+      expect(why()).toBe('“Role”: write what to reject, or switch it off.');
+      expect(rows()[6].querySelector('.rule')?.classList).toContain('bad');
+      expect(text(rows()[6].querySelector('.msg'))).toBe(
+        'Write what to reject, or switch the rule off.',
+      );
+    });
+
+    it('turns Level off when no level is left', async () => {
+      await openOn(5);
+      await click(rows()[0].querySelector<HTMLButtonElement>('.line')!);
+      await click(chip('Senior'));
+      await click(chip('Lead'));
+
+      expect(switchOf(0).checked).toBe(false);
+    });
+
+    it('opens an own rule and shows what it lacks once left: own', async () => {
+      await openOn(5);
+      await click(element.querySelector<HTMLButtonElement>('.plus')!);
+
+      const own = rows()[8];
+      expect(why()).toBe('Own rule: write what to reject.');
+      expect(own.querySelector('.rule')?.classList).not.toContain('bad');
+      await click(own.querySelector<HTMLButtonElement>('.acts .btn')!);
+
+      expect(rows()[8].querySelector('.rule')?.classList).toContain('bad');
+    });
+
+    it('marks a rule and takes the mark back', async () => {
+      await openOn(5);
+      await click(rows()[2].querySelector<HTMLButtonElement>('.line')!);
+      await click(rows()[2].querySelector<HTMLButtonElement>('.more')!);
+
+      expect(rows()[2].querySelector<HTMLInputElement>('#rg-2')).not.toBeNull();
+      await click(rows()[2].querySelector<HTMLButtonElement>('.more')!);
+      expect(rows()[2].querySelector('#rg-2')).toBeNull();
+    });
+  });
+
+  describe('page 6', () => {
+    const live = () => text(element.querySelector('.live'));
+    const row = (short: string) =>
+      [...element.querySelectorAll('app-point-row')].find(
+        (r) => r.querySelector('[role=switch]')?.getAttribute('aria-label') === short,
+      )!;
+
+    it('scores two invented vacancies: 80 and 70 by default', async () => {
+      await openOn(6);
+
+      expect([...element.querySelectorAll('.live p')].map((p) => text(p))).toEqual([
+        'All pluses and the minus “Consulting”80',
+        'Half of the pluses, no minus70',
+      ]);
+      expect(why()).toBe('Skip: the default pluses and minuses stay.');
+    });
+
+    it('rewrites the score when a minus is switched off or a weight changes', async () => {
+      await openOn(6);
+      await click(row('Consulting').querySelector<HTMLInputElement>('[role=switch]')!);
+
+      expect(live()).toContain('All pluses and the minus “Company red flag”');
+      await click(row('Product').querySelector<HTMLButtonElement>('button[aria-label=More]')!);
+
+      expect(text(row('Product').querySelector('output'))).toBe('2');
+      expect(live()).toContain('78');
+      expect(why()).toBe('');
+    });
+
+    it('stops at the end of the weights', async () => {
+      await openOn(6);
+      const less = row('Product').querySelector<HTMLButtonElement>('button[aria-label=Less]')!;
+      await click(less);
+
+      expect(less.getAttribute('aria-disabled')).toBe('true');
+      expect(text(row('Product').querySelector('output'))).toBe('1');
+    });
+
+    it('needs a point and says so in the panel: empty', async () => {
+      await openOn(6);
+      for (const r of element.querySelectorAll<HTMLInputElement>('app-point-row [role=switch]')) {
+        if (r.checked) await click(r);
+      }
+
+      expect(live()).toBe(
+        'At least one plus or minus is needed: without them no score is counted.',
+      );
+      expect(why()).toBe('At least one plus or minus is needed.');
+    });
+
+    it('blocks a salary point on without a sum', async () => {
+      await openOn(6);
+      await click(row('Salary range').querySelector<HTMLInputElement>('[role=switch]')!);
+
+      expect(why()).toBe('Write the sum or switch the point off.');
+      expect(row('Salary range').querySelector('.item')?.classList).toContain('bad');
+    });
+  });
+});

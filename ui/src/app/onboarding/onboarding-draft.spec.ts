@@ -13,7 +13,13 @@ describe('The draft of Onboarding', () => {
       language: 'de',
       country: 'CH',
     });
-    expect(readDraft(localStorage)).toEqual({ page: 3, reached: 5, language: 'de', country: 'CH' });
+    expect(readDraft(localStorage)).toEqual({
+      page: 3,
+      reached: 5,
+      language: 'de',
+      country: 'CH',
+      answers: null,
+    });
   });
 
   it('is none when nothing was written', () => {

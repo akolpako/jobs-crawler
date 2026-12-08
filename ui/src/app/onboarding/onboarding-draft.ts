@@ -1,4 +1,5 @@
 import { isLanguage, Language } from '../i18n/language';
+import { AnswersSnapshot, parseAnswers } from './onboarding-answers';
 
 /** Where the browser keeps the answers until the last page writes them; the number is the version of the format. */
 export const DRAFT_KEY = 'jobs-crawler.onboarding.v1';
@@ -16,6 +17,8 @@ export interface OnboardingDraft {
   readonly language: Language;
   /** The country code of page 2. */
   readonly country: string;
+  /** The answers of pages 3 to 6; `null` or absent while none was given. */
+  readonly answers?: AnswersSnapshot | null;
 }
 
 function isPage(value: unknown): value is number {
@@ -39,14 +42,16 @@ function parse(text: string): OnboardingDraft | null {
     return null;
   }
   if (typeof stored !== 'object' || stored === null) return null;
-  const { version, page, reached, language, country } = stored as Record<string, unknown>;
+  const { version, page, reached, language, country, answers } = stored as Record<string, unknown>;
   const valid =
     version === DRAFT_VERSION &&
     isPage(page) &&
     isPage(reached) &&
     isLanguage(language) &&
     typeof country === 'string';
-  return valid ? { page, reached: Math.max(page, reached), language, country } : null;
+  return valid
+    ? { page, reached: Math.max(page, reached), language, country, answers: parseAnswers(answers) }
+    : null;
 }
 
 export function writeDraft(storage: Storage | undefined, draft: OnboardingDraft): void {

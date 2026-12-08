@@ -4,10 +4,12 @@ import {
   computed,
   DestroyRef,
   DOCUMENT,
+  effect,
   ElementRef,
   inject,
   Injector,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -19,10 +21,15 @@ import { Imported, RELOAD_MS } from '../settings/archive-import/archive-import';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { SpiderPose } from '../shared/spider/spider';
 import { COUNTRY, CountryStep } from './country-step';
+import { HardRulesStep } from './hard-rules-step';
 import { LanguageStep } from './language-step';
+import { OnboardingAnswers } from './onboarding-answers';
 import { OnboardingGate } from './onboarding-gate';
 import { clearDraft, PAGES, readDraft, writeDraft } from './onboarding-draft';
 import { PendingStep } from './pending-step';
+import { PointsStep } from './points-step';
+import { SearchWordsStep } from './search-words-step';
+import { TitleFilterStep } from './title-filter-step';
 
 /** The pages "Пропустить" may leave as Onboarding proposed them. */
 const OPTIONAL: ReadonlySet<number> = new Set([5, 6, 7, 9]);
@@ -37,7 +44,16 @@ type Arrival = '' | 'fwd' | 'back';
  */
 @Component({
   selector: 'app-onboarding-page',
-  imports: [CountryStep, LanguageStep, PendingStep],
+  imports: [
+    CountryStep,
+    HardRulesStep,
+    LanguageStep,
+    PendingStep,
+    PointsStep,
+    SearchWordsStep,
+    TitleFilterStep,
+  ],
+  providers: [OnboardingAnswers],
   templateUrl: './onboarding-page.html',
   styleUrl: './onboarding-page.css',
   host: { '[attr.data-motion]': "motion ? 'on' : 'off'" },
@@ -52,6 +68,7 @@ export class OnboardingPage {
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
   private readonly storage = globalThis.localStorage;
+  private readonly answers = inject(OnboardingAnswers);
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().onboarding);
 
@@ -87,12 +104,18 @@ export class OnboardingPage {
     this.w().stepOf(this.page(), PAGES, this.w().names[this.page() - 1]),
   );
   /** Why "Дальше" is inactive; pages 1 and 2 always pass. */
-  protected readonly blocker = computed(() => '');
+  protected readonly blocker = computed(() => this.answers.blocker(this.page()));
   protected readonly optional = computed(() => OPTIONAL.has(this.page()));
   /** The summary was seen: an earlier page offers the way back to it. */
   protected readonly seenAll = computed(() => this.reached() === PAGES && this.page() < PAGES);
-  /** What "Пропустить" leaves, while the page is as proposed; the pages that offer it fill it in. */
-  protected readonly skipNote = computed(() => '');
+  /** What "Пропустить" leaves, while the page passes and is as proposed. */
+  protected readonly skipNote = computed(() => {
+    const page = this.page();
+    if (this.blocker() || this.seenAll() || !this.answers.asProposed(page)) return '';
+    const w = this.w();
+    if (page === 5) return w.rules.skip;
+    return page === 6 ? w.points.skip : '';
+  });
   protected readonly last = computed(() => this.page() === PAGES);
 
   private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
@@ -105,6 +128,7 @@ export class OnboardingPage {
       this.reached.set(draft.reached);
       this.resumed.set(true);
       this.greeted.set(true);
+      this.answers.restore(draft.answers ?? null);
       void this.i18n.use(draft.language);
     } else {
       void this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
@@ -114,6 +138,10 @@ export class OnboardingPage {
       () => this.vacancies.set(0),
     );
     this.keepFootClear();
+    effect(() => {
+      if (this.answers.changes() === 0) return;
+      untracked(() => this.save(this.i18n.language()));
+    });
   }
 
   protected go(to: number, arrival: Arrival): void {
@@ -121,6 +149,7 @@ export class OnboardingPage {
     if (to > this.page() && this.blocker()) return;
     if (this.page() === 1) this.greeted.set(true);
     this.spiderPose.set('idle');
+    this.answers.typed.set({});
     this.page.set(to);
     this.reached.update((reached) => Math.max(reached, to));
     this.arrival.set(arrival);
@@ -176,6 +205,7 @@ export class OnboardingPage {
       return;
     this.resumed.set(false);
     this.reached.set(1);
+    this.answers.restore(null);
     this.go(1, 'back');
     clearDraft(this.storage);
     await this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
@@ -218,6 +248,7 @@ export class OnboardingPage {
       reached: this.reached(),
       language,
       country: COUNTRY,
+      answers: this.answers.snapshot(),
     });
   }
 

@@ -169,7 +169,13 @@ describe('OnboardingPage', () => {
 
       expect(document.documentElement.lang).toBe('ru');
       expect(words(element.querySelector('.sub'))).toBe('Выберите язык');
-      expect(stored()).toEqual({ version: 1, page: 1, reached: 1, language: 'ru', country: 'CH' });
+      expect(stored()).toMatchObject({
+        version: 1,
+        page: 1,
+        reached: 1,
+        language: 'ru',
+        country: 'CH',
+      });
     });
 
     it('has neither Back nor the import link of the top: the import is on the page', async () => {
@@ -272,9 +278,18 @@ describe('OnboardingPage', () => {
     it('keeps the page and the farthest one seen in the draft', async () => {
       await open();
       await toPage2();
-      await next();
+      button('Next').click();
+      TestBed.tick();
+      http.expectOne('/api/sources').flush([]);
+      await turn();
 
-      expect(stored()).toEqual({ version: 1, page: 3, reached: 3, language: 'en', country: 'CH' });
+      expect(stored()).toMatchObject({
+        version: 1,
+        page: 3,
+        reached: 3,
+        language: 'en',
+        country: 'CH',
+      });
     });
 
     it('takes the import link of the top back to page 1 and its file button', async () => {

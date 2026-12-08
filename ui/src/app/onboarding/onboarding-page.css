@@ -402,4 +402,8 @@
   .why:empty {
     display: none;
   }
+  /* Pages with a check or "Пропустить" keep the place of the line, so the foot has one height whatever is chosen. */
+  .foot-row.checked .why:empty {
+    display: block;
+  }
 }

@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { I18n } from '../i18n/i18n';
+import { fileSize } from '../shared/file-size';
 import { CvChoice, OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
 
@@ -165,8 +166,7 @@ export class CvStep {
   ]);
 
   protected size(file: File): string {
-    const kb = file.size / 1024;
-    return kb < 1024 ? `${Math.max(1, Math.round(kb))} KB` : `${(kb / 1024).toFixed(1)} MB`;
+    return fileSize(this.t().cv, this.i18n.formats(), file.size);
   }
 
   protected picked(field: HTMLInputElement): void {

@@ -63,7 +63,11 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     TestBed.tick();
   }
 
-  async function openOn(page: number, answers: Partial<AnswersSnapshot> = {}): Promise<void> {
+  async function openOn(
+    page: number,
+    answers: Partial<AnswersSnapshot> = {},
+    language = 'en',
+  ): Promise<void> {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
     localStorage.setItem(
       DRAFT_KEY,
@@ -71,7 +75,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
         version: 1,
         page,
         reached: page,
-        language: 'en',
+        language,
         country: 'CH',
         answers: {
           keywords: ['developer', 'java'],
@@ -275,6 +279,16 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(text(element.querySelector('.drop'))).toContain('cv.pdf');
       expect(text(element.querySelector('.switch'))).toBe('AI recommendations for the CV');
       expect(primary().disabled).toBe(false);
+    });
+
+    it('writes the size of the file in the words and numbers of the language', async () => {
+      await openOn(9, {}, 'ru');
+
+      await chooseFile(
+        new File([new Uint8Array(1_572_864)], 'cv.pdf', { type: 'application/pdf' }),
+      );
+
+      expect(text(element.querySelector('.drop'))).toContain('cv.pdf · 1,5 МБ');
     });
   });
 

@@ -1,6 +1,7 @@
 import { CvFinding } from '../../api/cv';
 import type { Catalog } from '../../i18n/en';
 import { Formats } from '../../i18n/i18n';
+import { fileSize } from '../../shared/file-size';
 import { IconKind } from '../../shared/status-icon/status-icon';
 
 type CvWords = Catalog['cv'];
@@ -12,15 +13,6 @@ export interface FindingLine {
   readonly label: string;
   readonly head: string;
   readonly rest: string;
-}
-
-/** The size of a file as people read it: `184 KB`, `2.4 MB`. */
-export function fileSize(w: CvWords, f: Formats, bytes: number): string {
-  if (bytes < 1024 * 1024) return w.kilobytes(Math.max(1, Math.round(bytes / 1024)));
-  const megabytes = new Intl.NumberFormat(f.locale, { maximumFractionDigits: 1 }).format(
-    bytes / (1024 * 1024),
-  );
-  return w.megabytes(megabytes);
 }
 
 /** A model by its id without the family: `claude-sonnet-5-5` reads `Sonnet 5.5`; another id reads as it is. */

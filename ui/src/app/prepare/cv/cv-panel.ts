@@ -20,7 +20,8 @@ import { Pill } from '../../shared/pill/pill';
 import { CvAdvicePart } from './cv-advice';
 import { CvLine } from './cv-line';
 import { CvTextDialog } from './cv-text-dialog';
-import { fileSize, findingLine } from './cv-view';
+import { fileSize } from '../../shared/file-size';
+import { findingLine } from './cv-view';
 
 /** How often the CV is read again while Claude reads it. */
 export const ADVICE_POLL_MS = 2000;

@@ -1,7 +1,7 @@
 import { CvFinding } from '../../api/cv';
 import { en } from '../../i18n/en';
 import { CATALOGS, formatsIn } from '../../i18n/i18n-testing';
-import { fileSize, findingLine, modelName, textPieces } from './cv-view';
+import { findingLine, modelName, textPieces } from './cv-view';
 import { finding } from './test-data';
 
 const F = formatsIn('en');
@@ -208,16 +208,6 @@ describe('findingLine', () => {
 
     expect(line.label).not.toBe('layout');
     expect(line.head).toContain('2');
-  });
-});
-
-describe('fileSize', () => {
-  it.each([
-    [512, '1 KB'],
-    [188_416, '184 KB'],
-    [2_516_582, '2.4 MB'],
-  ])('writes %d bytes as %s', (bytes, text) => {
-    expect(fileSize(en.cv, F, bytes)).toBe(text);
   });
 });
 

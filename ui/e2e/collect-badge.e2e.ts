@@ -66,6 +66,7 @@ for (const [look, options] of Object.entries(LOOKS)) {
       await request.post(`${SERVER}/e2e/runs`);
       await openWhileCollecting(page, '/collect/runs');
       const tab = page.locator('.stage.strip[data-stage="collect"]').first();
+      await expect(tab.locator('a')).toHaveAttribute('aria-current', 'page');
       const picture = await boxOf(tab.locator('svg.pic'));
       const badge = await boxOf(tab.locator('.src rect'));
 

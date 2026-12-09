@@ -205,6 +205,58 @@ class ConfigurationServiceTest {
     }
 
     @Test
+    void saveSource_newLocationTheSiteRefuses_isRefusedWithItsReason() {
+        ConfigurationService refusing =
+                configurationService(new FakeVacancySource("jobsch").withRefusedLocations("Atlantis"));
+        SourceConfig stored =
+                sources.save(SourceConfigFixture.create().withId("jobsch").build());
+
+        assertThatThrownBy(() -> refusing.saveSource(SourceConfigFixture.create()
+                        .withId("jobsch")
+                        .withLocations("Bern", "Atlantis")
+                        .build()
+                        .withVersion(stored.version())))
+                .isInstanceOf(InvalidValueException.class)
+                .hasMessage(FakeVacancySource.refusal("Atlantis").in(MainLanguage.EN));
+    }
+
+    @Test
+    void saveSource_newLocationTheSiteRefuses_keepsTheStoredConfig() {
+        ConfigurationService refusing =
+                configurationService(new FakeVacancySource("jobsch").withRefusedLocations("Atlantis"));
+        SourceConfig stored =
+                sources.save(SourceConfigFixture.create().withId("jobsch").build());
+
+        catchThrowable(() -> refusing.saveSource(SourceConfigFixture.create()
+                .withId("jobsch")
+                .withLocations("Atlantis")
+                .build()
+                .withVersion(stored.version())));
+
+        assertThat(sources.findAll()).containsExactly(stored);
+    }
+
+    @Test
+    void saveSource_refusedLocationSavedBefore_isKept() {
+        ConfigurationService refusing =
+                configurationService(new FakeVacancySource("jobsch").withRefusedLocations("Atlantis"));
+        SourceConfig stored = sources.save(SourceConfigFixture.create()
+                .withId("jobsch")
+                .withLocations("Atlantis")
+                .build());
+        SourceConfig changed = SourceConfigFixture.create()
+                .withId("jobsch")
+                .withKeywords("kotlin")
+                .withLocations("Atlantis")
+                .build()
+                .withVersion(stored.version());
+
+        refusing.saveSource(changed);
+
+        assertThat(sources.findAll()).containsExactly(changed.withVersion(1L));
+    }
+
+    @Test
     void saveSource_staleVersion_isRefused() {
         SourceConfig read =
                 sources.save(SourceConfigFixture.create().withId("jobsch").build());

@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.domain.place;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -52,6 +53,16 @@ class RegionsTest {
         assertThat(Regions.startingWith("cataluna"))
                 .extracting(KnownRegion::code)
                 .containsExactly("ES-CT");
+    }
+
+    @Test
+    void byCode_nameWithAFootnoteInCldr_isWithoutIt() {
+        assertThat(Regions.byCode("ES-RI"))
+                .get()
+                .satisfies(region -> assertThat(region.name()).isEqualTo("La Rioja"))
+                .extracting(KnownRegion::names, InstanceOfAssertFactories.list(String.class))
+                .contains("La Rioja")
+                .noneMatch(name -> name.matches(".*[\\u00B9\\u00B2\\u00B3\\u2070-\\u2079].*"));
     }
 
     @Test

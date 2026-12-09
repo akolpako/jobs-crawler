@@ -40,6 +40,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Nested;
@@ -95,8 +96,8 @@ class LinkedInSourceTest extends VacancySourceContract {
     }
 
     @Override
-    protected URI expectedTermsUrl() {
-        return URI.create("https://www.linkedin.com/legal/user-agreement");
+    protected Optional<URI> expectedTermsUrl() {
+        return Optional.of(URI.create("https://www.linkedin.com/legal/user-agreement"));
     }
 
     @Override
@@ -118,7 +119,12 @@ class LinkedInSourceTest extends VacancySourceContract {
     }
 
     @Override
-    protected URI givenSearchOfJavaInZurich() {
+    protected String townOfTheSite() {
+        return "Zürich";
+    }
+
+    @Override
+    protected URI givenSearchOfJavaInTownOfTheSite() {
         String address = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
                 + "?keywords=java&location=Z%C3%BCrich&f_TPR=r86400&f_JT=F&start=0";
         server.expect(requestTo(address)).andRespond(page("search-page.html"));
@@ -217,7 +223,7 @@ class LinkedInSourceTest extends VacancySourceContract {
 
         @Test
         void search_query_comesFromItsSearchPage() {
-            givenSearchOfJavaInZurich();
+            givenSearchOfJavaInTownOfTheSite();
 
             source.search(new SearchQuery("java", "Zürich"), DAY, 0);
 

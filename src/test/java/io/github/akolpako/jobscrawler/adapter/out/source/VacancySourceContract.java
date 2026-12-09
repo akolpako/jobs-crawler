@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.jspecify.annotations.Nullable;
@@ -26,6 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 
 /**
@@ -68,12 +71,15 @@ public abstract class VacancySourceContract {
      */
     protected abstract SearchQuery givenSearchOfUnknownShape();
 
+    /** A town in the country of the site, spelled as the site's searches take it. */
+    protected abstract String townOfTheSite();
+
     /**
-     * Makes the site answer a search of {@code java} in {@code Zürich}, first page of the last day, with a saved page
-     * holding a card in Zürich; returns the address that search was sent to before locations were linked to places,
-     * written out.
+     * Makes the site answer a search of {@code java} in {@link #townOfTheSite()}, first page of the last day, with a
+     * saved page holding a card in that town; returns the address that search was sent to before locations were
+     * linked to places, written out.
      */
-    protected abstract URI givenSearchOfJavaInZurich();
+    protected abstract URI givenSearchOfJavaInTownOfTheSite();
 
     /** What the adapter's requests were sent with, recorded by {@link SentRequests} on the adapter's client. */
     protected abstract SentRequests sentRequests();
@@ -81,8 +87,12 @@ public abstract class VacancySourceContract {
     /** The {@code Accept} and {@code User-Agent} the site is asked with. */
     protected abstract Map<String, String> expectedHeaders();
 
-    /** The page of the site's terms of use the adapter declares. */
-    protected abstract URI expectedTermsUrl();
+    /**
+     * The page of the site's terms of use the adapter declares.
+     *
+     * @return empty when the adapter declares none
+     */
+    protected abstract Optional<URI> expectedTermsUrl();
 
     @Test
     void search_sendsHeadersOfTheSite() {
@@ -96,17 +106,14 @@ public abstract class VacancySourceContract {
                 .containsAllEntriesOf(expectedHeaders());
     }
 
-    static Stream<SourceLocation> locationsOfZurich() {
-        return Stream.of(SourceLocation.of("Zürich"), new SourceLocation("Zürich", "place-zurich"));
-    }
-
     @ParameterizedTest
-    @MethodSource("locationsOfZurich")
-    void search_locationLinkedToAPlaceOrNot_sendsTheAddressOfItsQuery(SourceLocation location) {
-        URI before = givenSearchOfJavaInZurich();
+    @NullSource
+    @ValueSource(strings = "place-of-the-town")
+    void search_locationLinkedToAPlaceOrNot_sendsTheAddressOfItsQuery(@Nullable String placeId) {
+        URI before = givenSearchOfJavaInTownOfTheSite();
         SearchQuery query = SourceConfigFixture.create()
                 .withKeywords("java")
-                .withLocations(location)
+                .withLocations(new SourceLocation(townOfTheSite(), placeId))
                 .build()
                 .searches()
                 .getFirst();
@@ -145,7 +152,12 @@ public abstract class VacancySourceContract {
 
     @Test
     void termsUrl_isTheSiteTermsPage() {
-        assertThat(adapter().termsUrl()).contains(expectedTermsUrl());
+        assertThat(adapter().termsUrl()).isEqualTo(expectedTermsUrl());
+    }
+
+    @Test
+    void locationRefusal_townOfTheSite_isEmpty() {
+        assertThat(adapter().locationRefusal(townOfTheSite())).isEmpty();
     }
 
     @Test

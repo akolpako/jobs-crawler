@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.port.out.collect;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -41,6 +42,18 @@ public interface VacancySource {
      * @return empty when the adapter declares none
      */
     default Optional<URI> termsUrl() {
+        return Optional.empty();
+    }
+
+    /**
+     * Why the site cannot search in a location, before anything is sent: the settings refuse such a location and a
+     * collection skips its searches. A search without a location searches the whole country of the site and is
+     * never asked about.
+     *
+     * @param location {@link io.github.akolpako.jobscrawler.domain.config.SearchQuery#location()} as the user wrote it
+     * @return empty when the site can search there, as by default
+     */
+    default Optional<Message> locationRefusal(String location) {
         return Optional.empty();
     }
 

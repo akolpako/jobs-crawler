@@ -10,7 +10,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The answers of the onboarding; a list the body omits is empty.
  *
- * @param zone      the time zone of the browser; an unknown one or none gives {@code Europe/Zurich}
+ * @param zone      the time zone of the browser; an unknown one or none gives the zone of the first of
+ *                  {@code countries} that has a preset, and {@code UTC} when none has
  * @param countries ISO 3166 codes of the countries to search in
  * @param keywords  what every chosen source searches for
  * @param sources   the sources to write; the others stay as stored

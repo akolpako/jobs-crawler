@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
@@ -278,6 +279,18 @@ class SourceControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(withLocations("[{\"placeId\": \"place-gone\"}]")))
                 .isProblem(HttpStatus.BAD_REQUEST, "Invalid source config: No place place-gone");
+    }
+
+    @Test
+    void put_locationTheSiteRefuses_returnsBadRequestWithItsReason() {
+        given(configure.saveSource(jobschIn(SourceLocation.of("Atlantis"))))
+                .willThrow(new InvalidValueException(FakeVacancySource.refusal("Atlantis")));
+
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/sources/jobsch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(withLocations("[{\"query\": \"Atlantis\"}]")))
+                .isProblem(HttpStatus.BAD_REQUEST, "No place Atlantis");
     }
 
     @Test

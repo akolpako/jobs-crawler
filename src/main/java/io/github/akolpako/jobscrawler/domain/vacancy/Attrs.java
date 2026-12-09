@@ -8,8 +8,8 @@ import org.jspecify.annotations.Nullable;
  *
  * @param salaryFrom     yearly, in the currency of the posting
  * @param salaryTo       yearly, in the currency of the posting
- * @param currency       ISO 4217 code of the salary; {@code null} when the posting gives no salary or does not
- *                       name its currency
+ * @param currency       ISO 4217 code of the salary, present exactly when a salary is; an adapter whose site does
+ *                       not name the currency gives the one its site pays in
  * @param language       working or required languages as the source states them, for example
  *                       {@code de: Native language, en: Fluent}
  * @param workplace      on-site, hybrid or remote, as the source states it
@@ -27,8 +27,12 @@ public record Attrs(
     public static final Attrs NONE = new Attrs(null, null, null, null, null, null);
 
     public Attrs {
-        if (currency != null && salaryFrom == null && salaryTo == null) {
+        boolean salary = salaryFrom != null || salaryTo != null;
+        if (currency != null && !salary) {
             throw new IllegalArgumentException("A currency " + currency + " without a salary");
+        }
+        if (currency == null && salary) {
+            throw new IllegalArgumentException("A salary without a currency");
         }
     }
 

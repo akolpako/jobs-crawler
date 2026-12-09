@@ -3,6 +3,8 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.onboarding;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
@@ -26,6 +28,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @AutoConfigureMockMvc
 @Import(EmbeddedMongoConfiguration.class)
 class OnboardingIntegrationTest {
+
+    private static final long TOWN_FILE_WAIT_MS = 5000;
 
     private static final String ONBOARDING = """
             {"language": "de", "zone": "Europe/Zurich", "countries": ["CH"], "keywords": ["java"],
@@ -127,5 +131,16 @@ class OnboardingIntegrationTest {
         assertThat(mvc.get().uri("/api/settings")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"companySuffixes": ["S.L.", "S.L.U.", "S.A.", "SL", "SLU", "SA", "Ltd", "Inc"],
                  "schedule": {"zone": "Europe/Madrid"}}""");
+    }
+
+    @Test
+    void onboard_spain_downloadsTheTownsOfSpain() throws IOException {
+        mvc.post()
+                .uri("/api/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SPAIN)
+                .exchange();
+
+        verify(towns, timeout(TOWN_FILE_WAIT_MS)).open("ES");
     }
 }

@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.source.jobsch;
 
+import io.github.akolpako.jobscrawler.adapter.out.source.CrawlerUserAgent;
 import io.github.akolpako.jobscrawler.adapter.out.source.EmployerPage;
 import io.github.akolpako.jobscrawler.adapter.out.source.HtmlText;
 import io.github.akolpako.jobscrawler.adapter.out.source.RetryAfter;
@@ -76,8 +77,6 @@ public class JobsChSource implements VacancySource {
     /** Where the postings' pages take their images from, the employer's logo among them. */
     static final String LOGO_STORE = "https://media.jobs.ch/images/";
 
-    public static final String USER_AGENT = "jobs-crawler";
-
     /** The API rejects more than 20 rows per page. */
     private static final int ROWS = 20;
 
@@ -99,7 +98,7 @@ public class JobsChSource implements VacancySource {
         this.clock = clock;
         this.employerPage = employerPage;
         this.client = builder.baseUrl(BASE_URL)
-                .defaultHeader(HttpHeaders.USER_AGENT, USER_AGENT)
+                .defaultHeader(HttpHeaders.USER_AGENT, CrawlerUserAgent.VALUE)
                 .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
                 .build();
     }

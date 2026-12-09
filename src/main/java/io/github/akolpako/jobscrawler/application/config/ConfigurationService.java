@@ -88,6 +88,7 @@ public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery
             throw new ConcurrentUpdateException(StoreRefusal.SOURCE_UNVERSIONED.with());
         }
         requireNewPlaces(config, stored);
+        requireSearchableLocations(config, stored);
         return sources.save(config);
     }
 
@@ -102,6 +103,20 @@ public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery
         if (unknown.isPresent()) {
             throw noPlace(unknown.get());
         }
+    }
+
+    /** A location saved before stays, as one an imported archive or an older adapter left. */
+    private void requireSearchableLocations(SourceConfig config, SourceConfig stored) {
+        Set<String> before =
+                stored.locations().stream().map(SourceLocation::query).collect(Collectors.toSet());
+        config.locations().stream()
+                .map(SourceLocation::query)
+                .filter(query -> !before.contains(query))
+                .flatMap(query -> adapters.locationRefusal(config.id(), query).stream())
+                .findFirst()
+                .ifPresent(refusal -> {
+                    throw new InvalidValueException(refusal);
+                });
     }
 
     private static InvalidValueException noPlace(String placeId) {

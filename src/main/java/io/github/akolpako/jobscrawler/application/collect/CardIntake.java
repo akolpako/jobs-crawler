@@ -9,6 +9,8 @@ import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -18,6 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -27,7 +30,8 @@ import java.util.Set;
  * application counts as seen. A stored card gets its company from the {@link CompanyRegistry}; a card of a blocked
  * company is stored {@code filtered}. A stored card gets the places of its city from the {@link PlaceLocator}; when looking them up fails, the cards are stored without places and the error
  * goes to the run. A dry run stores nothing and creates no company or spelling. Searches that found no card where the source's recent ones found some mark the
- * run {@code empty}.
+ * run {@code empty}. A search in a location the source refuses is not sent: its refusal goes to the run's errors, and it
+ * does not count for {@code empty}.
  */
 final class CardIntake {
 
@@ -55,13 +59,25 @@ final class CardIntake {
     }
 
     void run() {
-        List<SearchQuery> searches = run.config().searches();
-        for (SearchQuery query : searches) {
+        int searched = 0;
+        for (SearchQuery query : run.config().searches()) {
+            Optional<Message> refusal = refusal(query);
+            if (refusal.isPresent()) {
+                run.progress().addError(refusal.get().in(MainLanguage.EN));
+                continue;
+            }
             search(query);
+            searched++;
         }
-        if (!searches.isEmpty() && run.cardsExpected().isEmptyAnswer(found)) {
+        if (searched > 0 && run.cardsExpected().isEmptyAnswer(found)) {
             run.progress().mark(RunMark.EMPTY);
         }
+    }
+
+    /** Why the source cannot search in the query's location; a search without one is never refused. */
+    private Optional<Message> refusal(SearchQuery query) {
+        String location = query.location();
+        return location == null ? Optional.empty() : run.source().locationRefusal(location);
     }
 
     /** Pages through one query; reaching {@code limits.pagesPerQuery} marks the run {@code page_cap}. */

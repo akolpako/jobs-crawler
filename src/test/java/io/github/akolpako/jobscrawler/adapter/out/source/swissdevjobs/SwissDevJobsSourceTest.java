@@ -30,6 +30,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -81,8 +82,9 @@ class SwissDevJobsSourceTest extends VacancySourceContract {
     }
 
     @Override
-    protected URI expectedTermsUrl() {
-        return URI.create("https://static.swissdevjobs.ch/documents/Terms-And-Conditions-2026-current.pdf");
+    protected Optional<URI> expectedTermsUrl() {
+        return Optional.of(
+                URI.create("https://static.swissdevjobs.ch/documents/Terms-And-Conditions-2026-current.pdf"));
     }
 
     @Override
@@ -104,7 +106,12 @@ class SwissDevJobsSourceTest extends VacancySourceContract {
     }
 
     @Override
-    protected URI givenSearchOfJavaInZurich() {
+    protected String townOfTheSite() {
+        return "Zürich";
+    }
+
+    @Override
+    protected URI givenSearchOfJavaInTownOfTheSite() {
         givenListResponse(json("jobs-light.json"));
         return URI.create("https://swissdevjobs.ch/api/jobsLight");
     }

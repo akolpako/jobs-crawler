@@ -9,6 +9,8 @@ import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
+import io.github.akolpako.jobscrawler.domain.shared.MessageKey;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.net.URI;
@@ -44,6 +46,7 @@ public final class FakeVacancySource implements VacancySource {
     private List<SourceRequest> journal = List.of();
     private Set<String> countries = Set.of();
     private Optional<URI> termsUrl = Optional.empty();
+    private final Set<String> refusedLocations = new HashSet<>();
 
     public FakeVacancySource(String id) {
         this.id = id;
@@ -147,6 +150,26 @@ public final class FakeVacancySource implements VacancySource {
     public FakeVacancySource withTermsUrl(String url) {
         termsUrl = Optional.of(URI.create(url));
         return this;
+    }
+
+    @Override
+    public Optional<Message> locationRefusal(String location) {
+        return refusedLocations.contains(location) ? Optional.of(refusal(location)) : Optional.empty();
+    }
+
+    /** A site that cannot search in these locations; by default it searches anywhere. */
+    public FakeVacancySource withRefusedLocations(String... locations) {
+        refusedLocations.addAll(List.of(locations));
+        return this;
+    }
+
+    /**
+     * What the site says about a location it refuses. The text is borrowed from the refusal of an unknown place
+     * ("No place {0}"), because a template exists only for the refusals of real adapters.
+     */
+    public static Message refusal(String location) {
+        MessageKey key = () -> "config.unknown_place";
+        return key.with(location);
     }
 
     @Override

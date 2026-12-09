@@ -15,6 +15,13 @@ class AttrsTest {
     }
 
     @Test
+    void create_salaryWithoutCurrency_throws() {
+        assertThatThrownBy(() -> new Attrs(100000, null, null, null, null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A salary without a currency");
+    }
+
+    @Test
     void orElse_salaryHere_keepsItWithItsCurrency() {
         Attrs here = new Attrs(24000, null, "EUR", null, null, null);
 

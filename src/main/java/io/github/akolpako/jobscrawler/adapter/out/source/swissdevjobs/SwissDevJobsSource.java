@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.source.swissdevjobs;
 
+import io.github.akolpako.jobscrawler.adapter.out.source.CrawlerUserAgent;
 import io.github.akolpako.jobscrawler.adapter.out.source.EmployerPage;
 import io.github.akolpako.jobscrawler.adapter.out.source.RetryAfter;
-import io.github.akolpako.jobscrawler.adapter.out.source.jobsch.JobsChSource;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
@@ -71,8 +71,8 @@ public class SwissDevJobsSource implements VacancySource {
 
     /** The site lists jobs in Switzerland, and its salaries are in francs. */
     private static final String CURRENCY = "CHF";
-    /** The site answers a client that names itself, like jobs.ch. */
-    static final String USER_AGENT = JobsChSource.USER_AGENT;
+    /** The site answers a client that names itself. */
+    static final String USER_AGENT = CrawlerUserAgent.VALUE;
 
     private static final SourceBadge BADGE = new SourceBadge("swissdevjobs", "S", "#c2410c");
     private static final URI TERMS =

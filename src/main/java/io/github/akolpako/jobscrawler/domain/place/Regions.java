@@ -42,6 +42,9 @@ public final class Regions {
     private static final Map<String, Set<String>> COUNTRY_LANGUAGES = Map.of("es", Set.of("ES"));
     /** Countries whose GeoNames region numbers are their ISO 3166-2 codes. */
     private static final Set<String> ISO_ADMIN1 = Set.of("CH", "US", "GB", "LI", "BE", "ME");
+    /** CLDR marks some names with a footnote in superscript digits: {@code La Rioja²}. */
+    private static final Pattern FOOTNOTE = Pattern.compile("[\u00B9\u00B2\u00B3\u2070-\u2079]+");
+
     /** French names start with the kind of region in lower case: {@code canton de Genève}, {@code province d’Anvers}. */
     private static final Pattern FRENCH_KIND = Pattern.compile("^(?:\\p{Ll}+\\s+)+(?:[dl][’']\\s*)?");
 
@@ -106,8 +109,11 @@ public final class Regions {
                             || (countries != null && !countries.contains(code.substring(0, 2)))) {
                         return;
                     }
-                    String name =
-                            "fr".equals(language) ? FRENCH_KIND.matcher(text).replaceFirst("") : text;
+                    String name = FOOTNOTE.matcher(
+                                    "fr".equals(language)
+                                            ? FRENCH_KIND.matcher(text).replaceFirst("")
+                                            : text)
+                            .replaceAll("");
                     names.computeIfAbsent(type, any -> new LinkedHashSet<>()).add(name.strip());
                     if ("en".equals(language)) {
                         english.put(type, name.strip());

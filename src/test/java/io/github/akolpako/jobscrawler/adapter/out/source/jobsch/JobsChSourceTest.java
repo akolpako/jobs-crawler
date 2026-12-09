@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -82,8 +83,8 @@ class JobsChSourceTest extends VacancySourceContract {
     }
 
     @Override
-    protected URI expectedTermsUrl() {
-        return URI.create("https://www.jobs.ch/en/terms/");
+    protected Optional<URI> expectedTermsUrl() {
+        return Optional.of(URI.create("https://www.jobs.ch/en/terms/"));
     }
 
     @Override
@@ -107,7 +108,12 @@ class JobsChSourceTest extends VacancySourceContract {
     }
 
     @Override
-    protected URI givenSearchOfJavaInZurich() {
+    protected String townOfTheSite() {
+        return "Zürich";
+    }
+
+    @Override
+    protected URI givenSearchOfJavaInTownOfTheSite() {
         String address =
                 "https://www.jobs.ch/api/v1/public/search?query=java&location=Z%C3%BCrich&rows=20&page=1&sort=date";
         server.expect(requestTo(address)).andRespond(json("search-first-page.json"));

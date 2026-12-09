@@ -21,7 +21,7 @@ import { Formats, I18n } from '../i18n/i18n';
 import { reasonLabel } from '../shared/mark-words';
 
 /** The zone of the pipeline on a server without settings, as there. */
-const DEFAULT_ZONE = 'Europe/Zurich';
+const DEFAULT_ZONE = 'UTC';
 
 /** The ISO day `days` before `now` in `zone`, the zone of the pipeline (`schedule.zone` of the settings). */
 export function isoDay(now: Date, zone: string, days = 0): string {

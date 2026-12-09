@@ -2425,10 +2425,12 @@ export const de: Catalog = {
     },
     country: {
       title: 'Wo suchen Sie Arbeit?',
-      lead: 'Zum Land lädt der Server die Liste seiner Orte, um Orte in Stellen zu erkennen. Seiten, die weltweit suchen, suchen in diesem Land.',
-      label: 'Land',
-      switzerland: 'Schweiz',
-      only: 'Vorerst kennt die App nur die Schweiz: Seiten für andere Länder kommen später.',
+      lead: 'Zu jedem Land lädt der Server die Liste seiner Orte, um Orte in Stellen zu erkennen. Wählen Sie eines oder mehrere.',
+      label: 'Länder',
+      note: 'Seiten der ganzen Welt suchen in jedem gewählten Land; eine Seite eines Landes erscheint nur, wenn es gewählt ist.',
+      needOne: 'Wählen Sie mindestens ein Land.',
+      loadFailed: 'Die Länder konnten nicht gelesen werden',
+      none: 'Der Server bietet kein Land an.',
     },
     words: {
       add: 'Eigenes hinzufügen…',
@@ -2443,7 +2445,7 @@ export const de: Catalog = {
       lead: 'Das sind nur Wörter für die Suche auf den Stellenseiten, kein Filter. Zwei bis fünf genügen: den Rest sortieren später der Titel und die Regeln aus. Jedes Wort ist eine eigene Suche auf jeder Seite.',
       role: 'Rolle',
       tech: 'Technologien',
-      local: 'Auf Deutsch und Französisch',
+      local: (list) => `Auf ${new Intl.ListFormat('de', { type: 'conjunction' }).format(list)}`,
       chosen: 'Gewählt',
       onSites: (sites) =>
         `Suchen pro Sammlung auf ${num(sites)} ${plural('de', sites, { one: 'Seite', other: 'Seiten' })}`,
@@ -2516,8 +2518,11 @@ export const de: Catalog = {
       languageFail: (others) => `${others.join(' oder ')} auf Niveau B2 oder höher verlangt`,
       languageFlag: (others) =>
         `der Text ist auf ${others.join(' oder ')} und sagt nichts über verlangte Sprachen`,
+      countryFail: (list) =>
+        list.length === 1
+          ? `der Arbeitgeber oder das Büro ist ausserhalb des Landes ${list[0]}`
+          : `der Arbeitgeber oder das Büro ist ausserhalb der Länder ${new Intl.ListFormat('de', { type: 'conjunction' }).format(list)}`,
       fails: {
-        country: 'der Arbeitgeber oder das Büro ist ausserhalb der Schweiz',
         employment: 'befristete Arbeit, freiberuflich, ein Vertrag auf Zeit',
         office: '4–5 Tage im Büro werden ausdrücklich verlangt',
       },
@@ -2619,7 +2624,11 @@ export const de: Catalog = {
       terms: 'AGB',
       termsOf: (name: string) => `AGB von ${name}`,
       only: (countries: string) => `Nur ${countries}`,
-      world: (country: string) => `Weltweit: sucht im Land ${country}`,
+      world: (list: readonly string[]) =>
+        list.length === 1
+          ? `Weltweit: sucht im Land ${list[0]}`
+          : `Weltweit: sucht in den Ländern ${new Intl.ListFormat('de', { type: 'conjunction' }).format(list)}`,
+      needsKey: 'Braucht einen Anwendungsschlüssel: später in Einstellungen → Quellen eingeben',
       limits: (requests: number, minutes: number) =>
         `Anfragen pro Tag: bis ${num(requests)} · Abstand, Min.: ${num(minutes)}`,
       limitsNote: 'Die Limits ändern Sie in Einstellungen → Quellen.',
@@ -2705,6 +2714,7 @@ export const de: Catalog = {
         applied: 'Bewerbungen und Antworten.',
       },
       rows: {
+        countries: 'Länder',
         keywords: 'Suchwörter',
         rules: 'Regeln',
         plus: 'Pluspunkte',

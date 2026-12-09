@@ -4,7 +4,7 @@ import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { I18n } from '../i18n/i18n';
 import { browserZone } from './sites-step';
-import { COUNTRY } from './country-step';
+import { covers } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { OnboardingNotice } from './onboarding-notice';
 import { onboardingRequest, pageOfPart } from './onboarding-request';
@@ -24,7 +24,10 @@ export class OnboardingWrite {
   /** `null` once the settings are written; the refusal otherwise. */
   async write(): Promise<WriteRefusal | null> {
     try {
-      const sources = (await this.api.readSources()).filter((s) => s.adapter).map((s) => s.id);
+      const countries = this.answers.countries();
+      const sources = (await this.api.readSources())
+        .filter((s) => s.adapter && covers(s, countries))
+        .map((s) => s.id);
       await this.api.onboard(onboardingRequest(this.parts(sources), this.i18n.t().onboarding));
     } catch (error) {
       return this.refusal(error);
@@ -40,7 +43,9 @@ export class OnboardingWrite {
     return {
       language: this.i18n.language(),
       zone: browserZone(),
-      country: COUNTRY,
+      countries: a.countries(),
+      currencies: a.merged().currencies,
+      scope: a.ruleScope(),
       keywords: a.keywords(),
       pass: a.pass(),
       fail: a.fail(),

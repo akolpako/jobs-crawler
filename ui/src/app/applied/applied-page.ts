@@ -45,7 +45,7 @@ import {
 } from './applied-view';
 
 /** The zone of the pipeline on a server without settings, as there. */
-const DEFAULT_ZONE = 'Europe/Zurich';
+const DEFAULT_ZONE = 'UTC';
 
 const SEGMENTS: readonly ApplicationSegment[] = ['open', 'follow_up', 'closed', 'all'];
 

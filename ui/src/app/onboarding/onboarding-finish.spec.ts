@@ -15,6 +15,7 @@ import { AnswersSnapshot } from './onboarding-answers';
 import { DRAFT_KEY, readDraft } from './onboarding-draft';
 import { OnboardingGate } from './onboarding-gate';
 import { OnboardingNotice } from './onboarding-notice';
+import { PRESETS } from './country-presets-testing';
 import { OnboardingPage } from './onboarding-page';
 
 @Component({ template: '' })
@@ -42,7 +43,7 @@ function source(id: string, name: string, countries: readonly string[]): SourceC
     nextRunReason: null,
     requestsToday: 0,
     termsUrl: null,
-    version: 1,
+    version: 2,
   } as SourceConfig;
 }
 
@@ -71,16 +72,17 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     page: number,
     answers: Partial<AnswersSnapshot> = {},
     language = 'en',
+    countries: readonly string[] = ['CH'],
   ): Promise<void> {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }));
     localStorage.setItem(
       DRAFT_KEY,
       JSON.stringify({
-        version: 1,
+        version: 2,
         page,
         reached: page,
         language,
-        country: 'CH',
+        countries,
         answers: {
           keywords: ['developer', 'java'],
           ownKeywords: [],
@@ -107,6 +109,8 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     fixture = TestBed.createComponent(OnboardingPage);
     element = fixture.nativeElement;
     http.expectOne('/api/onboarding').flush({ needed: true, vacancies: 0 });
+    await turn();
+    http.expectOne('/api/onboarding/countries').flush(PRESETS);
     await turn();
   }
 
@@ -182,6 +186,35 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       ).toEqual([false, false]);
       expect(why()).toBe('Skip: the sites stay off.');
       expect(element.querySelector('.warn')!.classList).not.toContain('quiet');
+    });
+
+    it('shows only the sites of the chosen countries and of the whole world', async () => {
+      await openOn(7, {}, 'en', ['ES']);
+      await flushSources();
+
+      expect([...element.querySelectorAll('.src b')].map(text)).toEqual(['World Board']);
+      expect(text(element.querySelector('.src .reach'))).toBe('Worldwide: will search in Spain');
+    });
+
+    it('names every chosen country under a site of the whole world', async () => {
+      await openOn(7, {}, 'en', ['CH', 'ES']);
+      await flushSources();
+
+      expect([...element.querySelectorAll('.src .reach')].map(text)).toEqual([
+        'Only Switzerland',
+        'Worldwide: will search in Switzerland and Spain',
+      ]);
+    });
+
+    it('says under a site that needs an application key where to enter it', async () => {
+      await openOn(7);
+      http.expectOne('/api/sources').flush([LOCAL, { ...WORLD, key: { needed: true } }]);
+      await turn();
+
+      expect([...element.querySelectorAll('.src .reach')].map(text)).toEqual([
+        'Only Switzerland',
+        'Worldwide: will search in Switzerland Needs an application key: enter it later in Settings → Sources',
+      ]);
     });
 
     it('links the terms of a site that declares them, in a new tab', async () => {
@@ -409,6 +442,45 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(TestBed.inject(Router).url).toBe('/digest');
       expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
       expect((await TestBed.inject(OnboardingGate).read()).needed).toBe(false);
+    });
+
+    it('writes only Spain and the sites it shows, without a Languages rule that rejects nothing', async () => {
+      await openOn(10, { sites: ['world', 'local'] }, 'en', ['ES']);
+      await turn();
+
+      const body: OnboardingRequest = (await openApp()).request.body;
+
+      expect(body.countries).toEqual(['ES']);
+      expect(body.sources).toEqual([{ id: 'world', enabled: true }]);
+      expect(body.criteria!.hardRules!.find((r) => r.key === 'country')?.fail).toBe(
+        'the employer or the office is outside Spain',
+      );
+      expect(body.criteria!.hardRules!.map((r) => r.key)).not.toContain('language');
+    });
+
+    it('writes a sum of digits with the one currency and a sum with letters as typed', async () => {
+      const points = {
+        plus: [{ key: 'salaryTarget', text: null, weight: 2, on: true, sum: '120000' }],
+        minus: [{ key: 'salaryFloor', text: null, weight: 2, on: true, sum: '90000 EUR' }],
+      } as const;
+      await onSummary({ points });
+
+      const body: OnboardingRequest = (await openApp()).request.body;
+
+      expect(body.criteria!.plus!.map((p) => p.text)).toEqual([
+        'The published salary range reaches your target: 120000 CHF',
+      ]);
+      expect(body.criteria!.minus![0].text).toMatch(/: 90000 EUR$/);
+    });
+
+    it('lists the chosen countries and leads to page 2', async () => {
+      await openOn(10, {}, 'en', ['CH', 'ES']);
+      await turn();
+
+      expect(text(element.querySelector('.sum li'))).toBe('Countries: Switzerland and SpainChange');
+      await click(element.querySelector<HTMLAnchorElement>('a[aria-label="Change: Countries"]')!);
+
+      expect(text(element.querySelector('h1'))).toBe('Where are you looking for work?');
     });
 
     it('leads to the page of a part the server refuses', async () => {

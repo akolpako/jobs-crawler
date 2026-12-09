@@ -2455,10 +2455,12 @@ export const en = {
     },
     country: {
       title: 'Where are you looking for work?',
-      lead: 'By the country the server downloads the list of its towns, to recognise places in vacancies. Sites that search the whole world will search in this country.',
-      label: 'Country',
-      switzerland: 'Switzerland',
-      only: 'For now the app knows only Switzerland: sites for other countries come later.',
+      lead: 'By each country the server downloads the list of its towns, to recognise places in vacancies. Choose one or several.',
+      label: 'Countries',
+      note: 'Sites of the whole world search in every chosen country; a site of one country shows only when it is chosen.',
+      needOne: 'Choose at least one country.',
+      loadFailed: 'The countries could not be read',
+      none: 'The server offers no country.',
     },
     words: {
       add: 'Add your own…',
@@ -2473,7 +2475,8 @@ export const en = {
       lead: 'These are just words to search the job sites with, not a filter. Two to five are enough: the title and the rules weed out the rest later. Every word is a search of its own on every site.',
       role: 'Role',
       tech: 'Technologies',
-      local: 'In German and French',
+      local: (list: readonly string[]) =>
+        `In ${new Intl.ListFormat('en', { type: 'conjunction' }).format(list)}`,
       chosen: 'Chosen',
       onSites: (sites: number) =>
         `Searches per collection on ${num(sites)} ${plural('en', sites, { one: 'site', other: 'sites' })}`,
@@ -2545,8 +2548,9 @@ export const en = {
         `${others.join(' or ')} required at level B2 or above`,
       languageFlag: (others: readonly string[]) =>
         `the text is in ${others.join(' or ')} and says nothing about languages required`,
+      countryFail: (list: readonly string[]) =>
+        `the employer or the office is outside ${new Intl.ListFormat('en', { type: 'conjunction' }).format(list)}`,
       fails: {
-        country: 'the employer or the office is outside Switzerland',
         employment: 'temporary work, freelance, a contract',
         office: '4–5 days in the office are required explicitly',
       },
@@ -2645,7 +2649,9 @@ export const en = {
       terms: 'Terms',
       termsOf: (name: string) => `Terms of ${name}`,
       only: (countries: string) => `Only ${countries}`,
-      world: (country: string) => `Worldwide: will search in ${country}`,
+      world: (list: readonly string[]) =>
+        `Worldwide: will search in ${new Intl.ListFormat('en', { type: 'conjunction' }).format(list)}`,
+      needsKey: 'Needs an application key: enter it later in Settings → Sources',
       limits: (requests: number, minutes: number) =>
         `up to ${num(requests)} requests a day · every ${num(minutes)} min`,
       limitsNote: 'Limits are changed in Settings → Sources.',
@@ -2728,6 +2734,7 @@ export const en = {
         applied: 'Applications and answers.',
       },
       rows: {
+        countries: 'Countries',
         keywords: 'Search words',
         rules: 'Rules',
         plus: 'Pluses',

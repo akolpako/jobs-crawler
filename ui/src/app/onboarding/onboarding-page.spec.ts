@@ -1,4 +1,8 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -11,8 +15,9 @@ import { CONFIG_PREVIEW, FULL_PREVIEW } from '../settings/archive-testing';
 import { RELOAD_MS } from '../settings/archive-import/archive-import';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Spider } from '../shared/spider/spider';
-import { DRAFT_KEY } from './onboarding-draft';
+import { DRAFT_KEY, DRAFT_V1_KEY, readDraft } from './onboarding-draft';
 import { OnboardingGate } from './onboarding-gate';
+import { PRESETS } from './country-presets-testing';
 import { OnboardingPage } from './onboarding-page';
 
 @Component({ template: '' })
@@ -48,7 +53,11 @@ describe('OnboardingPage', () => {
     await fixture.whenStable();
   }
 
-  async function open(vacancies = 0, browser: readonly string[] = ['en-GB']): Promise<void> {
+  async function open(
+    vacancies = 0,
+    browser: readonly string[] = ['en-GB'],
+    countries: (request: TestRequest) => void = (r) => r.flush(PRESETS),
+  ): Promise<void> {
     loads = [];
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(browser);
     TestBed.configureTestingModule({
@@ -63,6 +72,8 @@ describe('OnboardingPage', () => {
     fixture = TestBed.createComponent(OnboardingPage);
     element = fixture.nativeElement;
     http.expectOne('/api/onboarding').flush({ needed: true, vacancies });
+    TestBed.tick();
+    countries(http.expectOne('/api/onboarding/countries'));
     await turn();
   }
 
@@ -170,11 +181,11 @@ describe('OnboardingPage', () => {
       expect(document.documentElement.lang).toBe('ru');
       expect(words(element.querySelector('.sub'))).toBe('Выберите язык');
       expect(stored()).toMatchObject({
-        version: 1,
+        version: 2,
         page: 1,
         reached: 1,
         language: 'ru',
-        country: 'CH',
+        countries: ['CH'],
       });
     });
 
@@ -210,6 +221,8 @@ describe('OnboardingPage', () => {
       fixture = TestBed.createComponent(OnboardingPage);
       element = fixture.nativeElement;
       http.expectOne('/api/onboarding').flush(null, { status: 503, statusText: 'Down' });
+      TestBed.tick();
+      http.expectOne('/api/onboarding/countries').flush(PRESETS);
       await turn();
 
       expect(element.querySelector('.warn')).toBeNull();
@@ -284,11 +297,11 @@ describe('OnboardingPage', () => {
       await turn();
 
       expect(stored()).toMatchObject({
-        version: 1,
+        version: 2,
         page: 3,
         reached: 3,
         language: 'en',
-        country: 'CH',
+        countries: ['CH'],
       });
     });
 
@@ -304,25 +317,110 @@ describe('OnboardingPage', () => {
   });
 
   describe('the second page', () => {
-    it('offers Switzerland, chosen, and says why there is no other country', async () => {
+    const tile = (code: string) =>
+      [...element.querySelectorAll<HTMLButtonElement>('[role=group] .country')].find((b) =>
+        words(b).endsWith(code),
+      )!;
+    const pressed = () =>
+      [...element.querySelectorAll('[role=group] [aria-pressed=true]')].map((b) => words(b));
+
+    it('offers a tile for every country by code, the first chosen when the browser names none', async () => {
       await open();
       await toPage2();
 
-      expect(radio('country', 'CH').checked).toBe(true);
-      expect(words(element.querySelector('[role=radiogroup] label'))).toBe('Switzerland · CH');
+      expect(element.querySelector('[role=group]')?.getAttribute('aria-label')).toBe('Countries');
+      expect([...element.querySelectorAll('[role=group] .country')].map((b) => words(b))).toEqual([
+        'Switzerland · CH',
+        'Spain · ES',
+      ]);
+      expect(pressed()).toEqual(['Switzerland · CH']);
       expect(words(element.querySelector('app-country-step .note'))).toBe(
-        'For now the app knows only Switzerland: sites for other countries come later.',
+        'Sites of the whole world search in every chosen country; a site of one country shows only when it is chosen.',
       );
       expect(button('Next').disabled).toBe(false);
-      expect(words(element.querySelector('#why'))).toBe('');
+    });
+
+    it('chooses the country of the region of the browser', async () => {
+      await open(0, ['es-ES']);
+      await toPage2();
+
+      expect(pressed()).toEqual(['Spain · ES']);
+    });
+
+    it('takes both countries, keeps them in the draft, and blocks Next without one', async () => {
+      await open();
+      await toPage2();
+
+      tile('ES').click();
+      await turn();
+      expect(pressed()).toEqual(['Switzerland · CH', 'Spain · ES']);
+      expect(readDraft(localStorage)?.countries).toEqual(['CH', 'ES']);
+
+      tile('CH').click();
+      tile('ES').click();
+      await turn();
+      expect(pressed()).toEqual([]);
+      expect(button('Next').disabled).toBe(true);
+      expect(words(element.querySelector('#why'))).toBe('Choose at least one country.');
+    });
+
+    it('says when the countries could not be read and reads them again', async () => {
+      await open(0, ['en-GB'], (r) => r.flush(null, { status: 503, statusText: 'Down' }));
+      await toPage2();
+
+      expect(words(element.querySelector('app-country-step [role=alert] h2'))).toBe(
+        'The countries could not be read',
+      );
+      expect(button('Next').disabled).toBe(true);
+      button('Retry').click();
+      TestBed.tick();
+      http.expectOne('/api/onboarding/countries').flush(PRESETS);
+      await turn();
+      expect(pressed()).toEqual(['Switzerland · CH']);
+    });
+
+    it('says when the server offers no country', async () => {
+      await open(0, ['en-GB'], (r) => r.flush([]));
+      await toPage2();
+
+      expect(words(element.querySelector('app-country-step [role=group] .note'))).toBe(
+        'The server offers no country.',
+      );
+      expect(button('Next').disabled).toBe(true);
     });
   });
 
   describe('the draft', () => {
+    it('opens a draft of one country on its page with that country', async () => {
+      localStorage.setItem(
+        DRAFT_V1_KEY,
+        draft({ version: 1, page: 2, reached: 3, language: 'en', country: 'CH' }),
+      );
+      await open(0, ['es-ES']);
+
+      expect(words(heading())).toBe('Where are you looking for work?');
+      expect(
+        [...element.querySelectorAll('[role=group] [aria-pressed=true]')].map((b) => words(b)),
+      ).toEqual(['Switzerland · CH']);
+      expect(localStorage.getItem(DRAFT_V1_KEY)).toBeNull();
+    });
+
+    it('drops a country of the draft that has no preset and chooses anew', async () => {
+      localStorage.setItem(
+        DRAFT_KEY,
+        draft({ version: 2, page: 2, reached: 2, language: 'en', countries: ['FR'] }),
+      );
+      await open(0, ['es-ES']);
+
+      expect(
+        [...element.querySelectorAll('[role=group] [aria-pressed=true]')].map((b) => words(b)),
+      ).toEqual(['Spain · ES']);
+    });
+
     it('opens on the page of the draft in its language, with the way to start over', async () => {
       localStorage.setItem(
         DRAFT_KEY,
-        draft({ version: 1, page: 2, reached: 4, language: 'ru', country: 'CH' }),
+        draft({ version: 2, page: 2, reached: 4, language: 'ru', countries: ['CH'] }),
       );
       await open();
 
@@ -338,7 +436,7 @@ describe('OnboardingPage', () => {
     it('drops a draft of another format and starts on page 1', async () => {
       localStorage.setItem(
         DRAFT_KEY,
-        draft({ version: 2, page: 4, reached: 4, language: 'ru', country: 'CH' }),
+        draft({ version: 1, page: 4, reached: 4, language: 'ru', country: 'CH' }),
       );
       await open();
 
@@ -350,7 +448,7 @@ describe('OnboardingPage', () => {
     it('starts over after the question: page 1, no draft, the language of the browser', async () => {
       localStorage.setItem(
         DRAFT_KEY,
-        draft({ version: 1, page: 2, reached: 2, language: 'ru', country: 'CH' }),
+        draft({ version: 2, page: 2, reached: 2, language: 'ru', countries: ['CH'] }),
       );
       await open();
 
@@ -370,7 +468,7 @@ describe('OnboardingPage', () => {
     it('tells the screen reader of page 1 in the language of the browser after starting over', async () => {
       localStorage.setItem(
         DRAFT_KEY,
-        draft({ version: 1, page: 2, reached: 2, language: 'ru', country: 'CH' }),
+        draft({ version: 2, page: 2, reached: 2, language: 'ru', countries: ['CH'] }),
       );
       await open();
 
@@ -386,7 +484,7 @@ describe('OnboardingPage', () => {
     it('keeps everything when the question is answered with Cancel', async () => {
       localStorage.setItem(
         DRAFT_KEY,
-        draft({ version: 1, page: 2, reached: 2, language: 'en', country: 'CH' }),
+        draft({ version: 2, page: 2, reached: 2, language: 'en', countries: ['CH'] }),
       );
       await open();
 
@@ -404,7 +502,7 @@ describe('OnboardingPage', () => {
     it('opens Digest in the language of an imported configuration and drops the draft', async () => {
       localStorage.setItem(
         DRAFT_KEY,
-        draft({ version: 1, page: 1, reached: 2, language: 'en', country: 'CH' }),
+        draft({ version: 2, page: 1, reached: 2, language: 'en', countries: ['CH'] }),
       );
       await open();
 

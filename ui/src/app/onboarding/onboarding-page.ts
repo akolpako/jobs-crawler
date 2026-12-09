@@ -20,7 +20,7 @@ import { PAGE_LOAD } from '../routing/stale-build';
 import { Imported, RELOAD_MS } from '../settings/archive-import/archive-import';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { SpiderPose } from '../shared/spider/spider';
-import { COUNTRY, CountryStep } from './country-step';
+import { CountryStep } from './country-step';
 import { HardRulesStep } from './hard-rules-step';
 import { LanguageStep } from './language-step';
 import { OnboardingAnswers } from './onboarding-answers';
@@ -119,7 +119,7 @@ export class OnboardingPage {
   protected readonly caption = computed(() =>
     this.w().stepOf(this.page(), PAGES, this.w().names[this.page() - 1]),
   );
-  /** Why "Дальше" is inactive; pages 1 and 2 always pass. */
+  /** Why "Дальше" is inactive; page 1 always passes, page 2 needs a country. */
   protected readonly blocker = computed(() => this.answers.blocker(this.page()));
   protected readonly optional = computed(() => OPTIONAL.has(this.page()));
   /** The summary was seen: an earlier page offers the way back to it. */
@@ -149,7 +149,7 @@ export class OnboardingPage {
       this.reached.set(draft.reached);
       this.resumed.set(true);
       this.greeted.set(true);
-      this.answers.restore(draft.answers ?? null);
+      this.answers.restore(draft.answers ?? null, draft.countries);
       void this.i18n.use(draft.language);
     } else {
       void this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
@@ -310,7 +310,7 @@ export class OnboardingPage {
       page: this.page(),
       reached: this.reached(),
       language,
-      country: COUNTRY,
+      countries: this.answers.countries(),
       answers: this.answers.snapshot(),
     });
   }

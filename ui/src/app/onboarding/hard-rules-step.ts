@@ -24,6 +24,7 @@ import { StepIcon } from './step-icon';
           <app-hard-rule-row
             [rules]="answers.rules()"
             [at]="$index"
+            [scope]="answers.ruleScope()"
             (changed)="change($index, $event)"
             (removed)="remove($index)"
           />

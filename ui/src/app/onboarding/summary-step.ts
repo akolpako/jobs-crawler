@@ -3,6 +3,7 @@ import { httpResource } from '@angular/common/http';
 import { ModelKey } from '../api/model';
 import { I18n } from '../i18n/i18n';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
+import { andList, countryName } from './country-presets';
 import { keyWorks } from './evaluate-step';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
@@ -181,7 +182,8 @@ interface SummaryRow {
 })
 export class SummaryStep {
   protected readonly answers = inject(OnboardingAnswers);
-  protected readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().onboarding.finish);
   protected readonly names = computed(() => this.t().onboarding.names);
 
@@ -220,7 +222,10 @@ export class SummaryStep {
     const a = this.answers;
     const points = a.points();
     const sites = a.sites().length;
+    const language = this.i18n.language();
+    const countries = a.countries().map((code) => countryName(code, language));
     const rows: SummaryRow[] = [
+      { name: r.countries, value: andList(countries, language), page: 2, lack: '' },
       { name: r.keywords, value: String(a.keywords().length), page: 3, lack: '' },
       { name: r.rules, value: String(a.rules().filter((x) => x.on).length), page: 5, lack: '' },
       { name: r.plus, value: String(points.plus.filter((p) => p.on).length), page: 6, lack: '' },

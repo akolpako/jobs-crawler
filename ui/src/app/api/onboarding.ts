@@ -6,3 +6,6 @@ export type OnboardingStatus = Schemas['OnboardingStatusResponse'];
 /** The answers of Onboarding in one write (`POST /api/onboarding`). */
 export type OnboardingRequest = Schemas['OnboardingRequest'];
 export type OnboardedResponse = Schemas['OnboardedResponse'];
+
+/** What a country brings to Onboarding: its words, languages and currency (`GET /api/onboarding/countries`). */
+export type OnboardingCountry = Schemas['OnboardingCountryResponse'];

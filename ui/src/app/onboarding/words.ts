@@ -1,6 +1,6 @@
 /*
- * The words Onboarding offers as chips. They are not translated: the sites write them so, in English, German and
- * French, and a search or a title is matched against these very words.
+ * The English words Onboarding offers as chips, whatever the country. They are not translated: the sites write them
+ * so, and a search or a title is matched against these very words. The words of a country come from its preset.
  */
 
 export const ROLE_WORDS: readonly string[] = [
@@ -39,43 +39,20 @@ export const TECH_WORDS: readonly string[] = [
   'kubernetes',
 ];
 
-export const LOCAL_WORDS: readonly string[] = [
-  'Entwickler',
-  'Softwareentwickler',
-  'Informatiker',
-  'développeur',
-  'ingénieur logiciel',
-];
-
 /** The search words chosen when Onboarding starts. */
 export const FIRST_KEYWORDS: readonly string[] = ['developer', 'java', 'spring boot'];
 
 /** Required words of a title that are common besides the search words. */
 export const PASS_WORDS: readonly string[] = [
   'developer',
-  'entwickler',
   'engineer',
-  'ingenieur',
-  'ingénieur',
-  'développeur',
   'software',
   'programmer',
   'architect',
-  'architekt',
   'lead',
 ];
 
-export const FAIL_LEVEL_WORDS: readonly string[] = [
-  'junior',
-  'intern',
-  'internship',
-  'praktik*',
-  'trainee',
-  'werkstudent*',
-  'lehrstelle',
-  'stagiaire',
-  'apprenti*',
-];
+export const FAIL_LEVEL_WORDS: readonly string[] = ['junior', 'intern', 'internship', 'trainee'];
 
 export const FAIL_OTHER_WORDS: readonly string[] = [
   'sales',
@@ -88,8 +65,8 @@ export const FAIL_OTHER_WORDS: readonly string[] = [
   'salesforce',
 ];
 
-/** The stop words chosen when Onboarding starts. */
-export const FIRST_FAIL: readonly string[] = ['junior', 'praktik*'];
+/** The English stop words chosen when Onboarding starts; a country adds its own. */
+export const FIRST_FAIL: readonly string[] = ['junior'];
 
 /** The longest search word the sources take. */
 export const MAX_WORD = 80;

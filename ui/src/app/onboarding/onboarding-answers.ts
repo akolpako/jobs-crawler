@@ -1,11 +1,22 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
+import {
+  byCode,
+  countryName,
+  initialCountry,
+  MergedPreset,
+  mergePresets,
+  workLanguage,
+} from './country-presets';
 import {
   asProposed as rulesAsProposed,
   defaultRules,
+  ENGLISH,
   firstGap,
   HardRule,
   ruleName,
+  RuleScope,
 } from './hard-rules';
 import {
   asProposed as pointsAsProposed,
@@ -74,7 +85,27 @@ export type AnswerPage = 3 | 4 | 5 | 6 | 7 | 8 | 9;
  */
 @Injectable()
 export class OnboardingAnswers {
-  private readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  private readonly t = this.i18n.t;
+
+  /** The countries Onboarding offers. */
+  readonly presets = inject(JobsApi).onboardingCountries();
+  /** The countries of page 2, by code. */
+  readonly countries = signal<readonly string[]>([]);
+  /** The countries were restored and are not yet checked against the presets. */
+  private readonly unchecked = signal(true);
+  /** The presets of the chosen countries as one. */
+  readonly merged = computed(() => mergePresets(this.loaded(), this.countries()));
+  /** The languages of work and the chosen countries as page 5 writes them. */
+  readonly ruleScope = computed<RuleScope>(() => {
+    const merged = this.merged();
+    const language = this.i18n.language();
+    return {
+      languages: [ENGLISH, ...merged.languages.map(workLanguage)],
+      firstLanguages: [ENGLISH, ...merged.firstLanguages.map(workLanguage)],
+      countries: this.countries().map((code) => countryName(code, language)),
+    };
+  });
 
   readonly keywords = signal<readonly string[]>(FIRST.keywords);
   readonly ownKeywords = signal<readonly string[]>([]);
@@ -110,9 +141,69 @@ export class OnboardingAnswers {
   /** Words in both lists of page 4: the stop word wins. */
   readonly both = computed(() => this.pass().filter((w) => holds(this.fail(), w)));
   readonly tech = computed(() => this.keywords().filter((w) => holds(TECH_WORDS, w)));
-  readonly rules = computed(() => this.storedRules() ?? defaultRules());
+  readonly rules = computed(() => this.storedRules() ?? defaultRules(this.ruleScope()));
   readonly points = computed(() => this.storedPoints() ?? defaultPoints(this.tech().length > 0));
   readonly notes = computed(() => this.storedNotes() ?? this.t().onboarding.points.notesText);
+
+  constructor() {
+    effect(() => {
+      if (!this.unchecked() || this.presets.status() !== 'resolved') return;
+      untracked(() => this.check());
+    });
+  }
+
+  /** Keeps the restored countries that have a preset; without any, chooses as page 2 starts. */
+  private check(): void {
+    this.unchecked.set(false);
+    const codes = this.loaded().map((p) => p.code);
+    const known = this.countries().filter((code) => codes.includes(code));
+    if (known.length) {
+      this.countries.set(byCode(known));
+      return;
+    }
+    this.countries.set([]);
+    const first = initialCountry(this.loaded(), globalThis.navigator?.languages ?? []);
+    if (first) this.applyCountries([first]);
+  }
+
+  /** The user chose the countries of page 2. */
+  setCountries(codes: readonly string[]): void {
+    this.applyCountries(codes);
+    this.changes.update((n) => n + 1);
+  }
+
+  /**
+   * A country added brings its suggestions unchosen, except its first stop words and its first language; a country
+   * taken away takes out of the choice what no other chosen country suggests and the user did not type.
+   */
+  private applyCountries(codes: readonly string[]): void {
+    const before = this.merged();
+    this.countries.set(byCode(codes));
+    const after = this.merged();
+    const gone = (key: keyof MergedPreset) => before[key].filter((w) => !holds(after[key], w));
+    const keep = (list: readonly string[], drop: readonly string[], own: readonly string[]) =>
+      list.filter((w) => holds(own, w) || !holds(drop, w));
+    this.keywords.set(keep(this.keywords(), gone('searchWords'), this.ownKeywords()));
+    this.passPicked.set(keep(this.passPicked(), gone('passWords'), this.ownPass()));
+    const fail = keep(this.fail(), gone('levelFailWords'), this.ownFail());
+    const newFail = after.firstFail.filter((w) => !holds(before.firstFail, w) && !holds(fail, w));
+    this.fail.set([...fail, ...newFail]);
+    const rules = this.storedRules();
+    if (!rules) return;
+    const dropped = gone('languages').map(workLanguage);
+    const added = after.firstLanguages.filter((l) => !holds(before.languages, l)).map(workLanguage);
+    this.storedRules.set(
+      rules.map((rule) =>
+        rule.key === 'language'
+          ? { ...rule, picks: [...rule.picks.filter((p) => !dropped.includes(p)), ...added] }
+          : rule,
+      ),
+    );
+  }
+
+  private loaded() {
+    return this.presets.status() === 'resolved' ? this.presets.value() : [];
+  }
 
   snapshot(): AnswersSnapshot {
     return {
@@ -135,9 +226,14 @@ export class OnboardingAnswers {
     };
   }
 
-  /** Takes the answers of a draft; without one Onboarding starts as proposed. */
-  restore(snapshot: AnswersSnapshot | null): void {
+  /**
+   * Takes the answers and countries of a draft; without one Onboarding starts as proposed. The countries are checked
+   * against the presets once they are read.
+   */
+  restore(snapshot: AnswersSnapshot | null, countries: readonly string[] = []): void {
     const s = snapshot ?? FIRST;
+    this.countries.set(countries);
+    this.unchecked.set(true);
     this.keywords.set(s.keywords);
     this.ownKeywords.set(s.ownKeywords);
     this.passOff.set(s.passOff);
@@ -186,6 +282,8 @@ export class OnboardingAnswers {
     const w = this.t().onboarding;
     const typed = Object.values(this.typed()).find((why) => !!why);
     switch (page) {
+      case 2:
+        return this.countries().length ? '' : w.country.needOne;
       case 3:
         if (!this.keywords().length) return w.search.needOne;
         return typed ? w.search.badWord : '';
@@ -207,7 +305,7 @@ export class OnboardingAnswers {
 
   /** Page `page` is as Onboarding proposed it, so "Пропустить" may leave it so. */
   asProposed(page: number): boolean {
-    if (page === 5) return rulesAsProposed(this.rules());
+    if (page === 5) return rulesAsProposed(this.rules(), this.ruleScope());
     if (page === 6) {
       return pointsAsProposed(this.points(), this.tech().length > 0) && this.storedNotes() === null;
     }

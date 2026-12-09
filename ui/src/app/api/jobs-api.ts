@@ -15,7 +15,12 @@ import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
-import { OnboardedResponse, OnboardingRequest, OnboardingStatus } from './onboarding';
+import {
+  OnboardedResponse,
+  OnboardingCountry,
+  OnboardingRequest,
+  OnboardingStatus,
+} from './onboarding';
 import { Pipeline } from './pipeline';
 import {
   Place,
@@ -129,6 +134,13 @@ export class JobsApi {
 
   pipeline() {
     return httpResource<Pipeline>(() => '/api/pipeline');
+  }
+
+  /** The countries Onboarding offers, by code. */
+  onboardingCountries() {
+    return httpResource<OnboardingCountry[]>(() => '/api/onboarding/countries', {
+      defaultValue: [],
+    });
   }
 
   sources() {

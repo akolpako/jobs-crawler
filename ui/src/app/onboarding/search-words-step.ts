@@ -1,18 +1,11 @@
 import { Component, computed, inject } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
+import { covers, languageName, searchesPerWord } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
 import { WordGroup, WordList } from './word-list';
-import {
-  holds,
-  LOCAL_WORDS,
-  MANY_KEYWORDS,
-  MAX_WORD,
-  ROLE_WORDS,
-  TECH_WORDS,
-  without,
-} from './words';
+import { holds, MANY_KEYWORDS, MAX_WORD, ROLE_WORDS, TECH_WORDS, without } from './words';
 
 /**
  * Page 3: the search words, one list for every site. The count of searches stands under them from the start and
@@ -93,28 +86,42 @@ import {
   `,
 })
 export class SearchWordsStep {
-  private readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  private readonly t = this.i18n.t;
   protected readonly answers = inject(OnboardingAnswers);
   private readonly sources = inject(JobsApi).sources();
   protected readonly w = computed(() => this.t().onboarding.search);
 
-  protected readonly groups = computed<WordGroup[]>(() => [
-    { label: this.w().role, words: ROLE_WORDS },
-    { label: this.w().tech, words: TECH_WORDS },
-    { label: this.w().local, words: LOCAL_WORDS },
-  ]);
+  protected readonly groups = computed<WordGroup[]>(() => {
+    const merged = this.answers.merged();
+    const groups = [
+      { label: this.w().role, words: ROLE_WORDS },
+      { label: this.w().tech, words: TECH_WORDS },
+    ];
+    if (!merged.searchWords.length) return groups;
+    const language = this.i18n.language();
+    const names = merged.languages.map((code) => languageName(code, language));
+    return [...groups, { label: this.w().local(names), words: merged.searchWords }];
+  });
   protected readonly chosen = computed(() => this.answers.keywords().length);
-  /** The sites a collection searches; `null` while unknown, and then the count is per site. */
-  private readonly sites = computed(() =>
-    !this.sources.error() && this.sources.hasValue()
-      ? this.sources.value().filter((s) => s.adapter).length
-      : null,
-  );
+  /** The sites page 7 shows; `null` while unknown, and then the count is per site. */
+  private readonly shown = computed(() => {
+    const countries = this.answers.countries();
+    return !this.sources.error() && this.sources.hasValue()
+      ? this.sources.value().filter((s) => s.adapter && covers(s, countries))
+      : null;
+  });
+  private readonly sites = computed(() => this.shown()?.length ?? null);
+  /** The searches of one word: a site of the whole world searches in every chosen country. */
+  private readonly perWord = computed(() => {
+    const shown = this.shown();
+    return shown ? searchesPerWord(shown, this.answers.countries()) : 1;
+  });
   protected readonly perCollection = computed(() => {
     const sites = this.sites();
     return sites ? this.w().onSites(sites) : this.w().onEachSite;
   });
-  protected readonly searches = computed(() => this.chosen() * (this.sites() || 1));
+  protected readonly searches = computed(() => this.chosen() * (this.perWord() || 1));
   protected readonly much = computed(() => this.chosen() >= MANY_KEYWORDS);
   protected readonly check = (word: string) =>
     word.length > MAX_WORD ? this.w().tooLong(word.length) : '';

@@ -9,15 +9,16 @@ import { provideRouter } from '@angular/router';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { AnswersSnapshot } from './onboarding-answers';
 import { DRAFT_KEY, readDraft } from './onboarding-draft';
+import { PRESETS } from './country-presets-testing';
 import { OnboardingPage } from './onboarding-page';
 
 @Component({ template: '' })
 class Blank {}
 
 const SITES = [
-  { id: 'a', adapter: true },
-  { id: 'b', adapter: true },
-  { id: 'c', adapter: false },
+  { id: 'a', adapter: true, countries: [] },
+  { id: 'b', adapter: true, countries: ['CH'] },
+  { id: 'c', adapter: false, countries: [] },
 ];
 
 describe('OnboardingPage, pages 3 to 6', () => {
@@ -52,11 +53,11 @@ describe('OnboardingPage, pages 3 to 6', () => {
     localStorage.setItem(
       DRAFT_KEY,
       JSON.stringify({
-        version: 1,
+        version: 2,
         page,
         reached: page,
         language: 'en',
-        country: 'CH',
+        countries: ['CH'],
         answers: stored,
       }),
     );
@@ -71,6 +72,8 @@ describe('OnboardingPage, pages 3 to 6', () => {
     fixture = TestBed.createComponent(OnboardingPage);
     element = fixture.nativeElement;
     http.expectOne('/api/onboarding').flush({ needed: true, vacancies: 0 });
+    TestBed.tick();
+    http.expectOne('/api/onboarding/countries').flush(PRESETS);
     TestBed.tick();
     if (page === 3) sources(http.expectOne('/api/sources'));
     await turn();
@@ -364,6 +367,105 @@ describe('OnboardingPage, pages 3 to 6', () => {
 
       expect(why()).toBe('Write the sum or switch the point off.');
       expect(row('Salary range').querySelector('.item')?.classList).toContain('bad');
+    });
+  });
+
+  describe('several countries', () => {
+    const tile = (code: string) =>
+      [...element.querySelectorAll<HTMLButtonElement>('app-country-step .country')].find((b) =>
+        text(b).endsWith(code),
+      )!;
+    const group = (label: string) =>
+      [...element.querySelectorAll('app-chip-picker')].find((g) =>
+        text(g.querySelector('.label')).startsWith(label),
+      );
+    const chosen = (picker: Element | undefined) =>
+      [...(picker?.querySelectorAll('[aria-pressed=true]') ?? [])].map((b) => text(b));
+    const offered = (picker: Element | undefined) =>
+      [...(picker?.querySelectorAll('button') ?? [])].map((b) => text(b));
+
+    async function choose(...codes: string[]): Promise<void> {
+      await openOn(2, {});
+      for (const code of codes) await click(tile(code));
+    }
+
+    async function toPage(page: number): Promise<void> {
+      next().click();
+      TestBed.tick();
+      http.expectOne('/api/sources').flush(SITES);
+      await turn();
+      for (let at = 3; at < page; at++) await click(next());
+    }
+
+    it('offers the search words of both countries in one group named by their languages', async () => {
+      await choose('ES');
+      await toPage(3);
+
+      const local = group('In German, French, Italian, and Spanish');
+      expect(offered(local)).toEqual([
+        'Entwickler',
+        'Softwareentwickler',
+        'Informatiker',
+        'développeur',
+        'ingénieur logiciel',
+        'desarrollador',
+        'programador',
+        'ingeniero de software',
+        'desarrollador backend',
+      ]);
+      expect(chosen(local)).toEqual([]);
+    });
+
+    it('counts a site of the whole world once per country', async () => {
+      await choose('ES');
+      await toPage(3);
+
+      expect(text(element.querySelector('.count'))).toContain(
+        'Searches per collection on 2 sites9',
+      );
+    });
+
+    it('chooses the first stop words of the country added', async () => {
+      await choose('ES');
+      await toPage(4);
+
+      expect(chosen(group('Level'))).toEqual(['junior', 'praktik*', 'prácticas', 'practicas']);
+    });
+
+    it('offers English and the languages of both, the first of each chosen, and names both countries', async () => {
+      await choose('ES');
+      await toPage(5);
+      const rows = () => [...element.querySelectorAll('app-hard-rule-row')];
+      await click(rows()[1].querySelector<HTMLButtonElement>('.line')!);
+
+      const languages = rows()[1].querySelector('app-chip-picker') ?? undefined;
+      expect(offered(languages)).toEqual(['English', 'Deutsch', 'Français', 'Italiano', 'Español']);
+      expect(chosen(languages)).toEqual(['English', 'Deutsch', 'Español']);
+      expect(text(rows()[2].querySelector('.line'))).toContain(
+        'the employer or the office is outside Switzerland and Spain',
+      );
+    });
+
+    it('takes the Spanish words out of the choice when Spain goes, but not the typed ones', async () => {
+      await openOn(2, {
+        keywords: ['developer', 'desarrollador', 'programador'],
+        ownKeywords: ['programador'],
+      });
+      await click(tile('ES'));
+      await click(tile('ES'));
+
+      expect(readDraft(localStorage)?.countries).toEqual(['CH']);
+      expect(readDraft(localStorage)?.answers?.keywords).toEqual(['developer', 'programador']);
+      expect(readDraft(localStorage)?.answers?.fail).toEqual(['junior', 'praktik*']);
+    });
+
+    it('asks for the sum in the currencies of the countries', async () => {
+      await choose('ES');
+      await toPage(6);
+
+      expect(element.querySelector<HTMLInputElement>('app-point-row .sum')?.placeholder).toBe(
+        'target per year, CHF or EUR',
+      );
     });
   });
 });

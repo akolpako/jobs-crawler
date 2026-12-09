@@ -73,9 +73,11 @@ export function pointShort(p: Point, words: PointWords): string {
   return p.key === null ? words.ownShort : words.shorts[p.key];
 }
 
-/** A salary point on without a sum of digits. */
+/** A salary point on without a sum of digits; a currency code may stand before or after it. */
 export function sumBad(p: Point): boolean {
-  return p.on && p.sum !== null && !/^[\d ]*\d[\d ]*$/.test(p.sum);
+  return (
+    p.on && p.sum !== null && !/^([A-Za-z]{3} ?)?[\d ]*\d[\d ]*( ?[A-Za-z]{3})?$/.test(p.sum.trim())
+  );
 }
 
 /** One row of the live score: what the invented vacancy has and its score. */

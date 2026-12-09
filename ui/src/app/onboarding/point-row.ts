@@ -1,5 +1,7 @@
 import { Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { I18n } from '../i18n/i18n';
+import { orList } from './country-presets';
+import { OnboardingAnswers } from './onboarding-answers';
 import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
 
 /**
@@ -43,7 +45,7 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
             [class.bad]="bad()"
             inputmode="numeric"
             [value]="point().sum"
-            [placeholder]="sumLabel() + ', CHF'"
+            [placeholder]="sumHint()"
             [attr.aria-label]="sumLabel()"
             [attr.aria-invalid]="bad() ? 'true' : null"
             (input)="edit({ sum: value($event) })"
@@ -239,7 +241,9 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
   `,
 })
 export class PointRow {
-  private readonly t = inject(I18n).t;
+  private readonly i18n = inject(I18n);
+  private readonly answers = inject(OnboardingAnswers);
+  private readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().onboarding.points);
 
   readonly point = input.required<Point>();
@@ -260,6 +264,12 @@ export class PointRow {
   protected readonly sumLabel = computed(() =>
     this.point().key === 'salaryFloor' ? this.w().floor : this.w().target,
   );
+  /** The sum and the currencies of the chosen countries: "target per year, CHF or EUR". */
+  protected readonly sumHint = computed(() => {
+    const currencies = this.answers.merged().currencies;
+    if (!currencies.length) return this.sumLabel();
+    return `${this.sumLabel()}, ${orList(currencies, this.i18n.language())}`;
+  });
 
   protected value(event: Event): string {
     return (event.target as HTMLInputElement).value;

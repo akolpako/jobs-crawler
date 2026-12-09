@@ -13,7 +13,7 @@ export const TURN: readonly Greeting[] = [
   { word: 'Grüezi', lang: 'de-CH' },
   { word: 'Bonjour', lang: 'fr' },
   { word: 'Ciao', lang: 'it' },
-  { word: 'Allegra', lang: 'rm' },
+  { word: 'Hola', lang: 'es' },
 ];
 
 /** The greeting the turn comes to rest on: that of the language. */

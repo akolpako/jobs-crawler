@@ -20,8 +20,8 @@ import {
   picked,
   ruleMessage,
   ruleName,
+  RuleScope,
   shownGap,
-  WORK_LANGUAGES,
   written,
 } from './hard-rules';
 
@@ -372,6 +372,7 @@ export class HardRuleRow {
   readonly rules = input.required<readonly HardRule[]>();
   /** The place of this rule in {@link rules}. */
   readonly at = input.required<number>();
+  readonly scope = input.required<RuleScope>();
   /** What changed in the rule; the owner applies it to the rule as it stands then. */
   readonly changed = output<Partial<HardRule>>();
   readonly removed = output<void>();
@@ -379,9 +380,9 @@ export class HardRuleRow {
   protected readonly rule = computed(() => this.rules()[this.at()]);
   protected readonly own = computed(() => this.rule().key === null);
   protected readonly name = computed(() => ruleName(this.rule(), this.w()));
-  protected readonly fail = computed(() => failText(this.rule(), this.w()));
-  protected readonly flag = computed(() => flagText(this.rule(), this.w()));
-  protected readonly failValue = computed(() => failField(this.rule(), this.w()));
+  protected readonly fail = computed(() => failText(this.rule(), this.w(), this.scope()));
+  protected readonly flag = computed(() => flagText(this.rule(), this.w(), this.scope()));
+  protected readonly failValue = computed(() => failField(this.rule(), this.w(), this.scope()));
   protected readonly needs = computed(() => written(this.rule()));
   protected readonly bad = computed(() => shownGap(this.rules(), this.at(), this.w()));
   protected readonly message = computed(() => ruleMessage(this.rules(), this.at(), this.w()));
@@ -397,7 +398,7 @@ export class HardRuleRow {
   protected readonly chips = computed(() => {
     const key = this.rule().key;
     if (key === 'level') return LEVELS;
-    return key === 'language' ? WORK_LANGUAGES : null;
+    return key === 'language' ? this.scope().languages : null;
   });
   protected readonly placeholder = computed(() => {
     const key = this.rule().key;

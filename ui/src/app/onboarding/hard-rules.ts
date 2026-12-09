@@ -6,8 +6,18 @@ export type RuleKey =
   'level' | 'language' | 'country' | 'employment' | 'client' | 'office' | 'role' | 'domain';
 
 export const LEVELS: readonly string[] = ['Junior', 'Mid', 'Senior', 'Lead'];
-/** The languages of work, each by its own name. */
-export const WORK_LANGUAGES: readonly string[] = ['English', 'Deutsch', 'Français', 'Italiano'];
+/** The language of work every country offers, by its own name. */
+export const ENGLISH = 'English';
+
+/**
+ * What the rules take from the chosen countries: the languages of work by their own names (English first), those
+ * chosen from the start, and the names of the countries in the language of the interface.
+ */
+export interface RuleScope {
+  readonly languages: readonly string[];
+  readonly firstLanguages: readonly string[];
+  readonly countries: readonly string[];
+}
 
 /**
  * A rule of page 5 as the user left it. `fail` and `flag` are `null` while the rule keeps the text of the catalog
@@ -48,12 +58,12 @@ const WRITTEN: ReadonlySet<RuleKey> = new Set(['role', 'domain']);
 /** The levels a Level rule starts with, and gets back when it is switched on with none. */
 export const DEFAULT_LEVELS: readonly string[] = ['Senior', 'Lead'];
 
-function builtIn(key: RuleKey): HardRule {
+function builtIn(key: RuleKey, scope: RuleScope): HardRule {
   return {
     key,
     name: '',
     on: !OFF_BY_DEFAULT.has(key),
-    picks: key === 'level' ? DEFAULT_LEVELS : key === 'language' ? ['English', 'Deutsch'] : [],
+    picks: key === 'level' ? DEFAULT_LEVELS : key === 'language' ? scope.firstLanguages : [],
     fail: WRITTEN.has(key) ? '' : null,
     flag: null,
     markOpen: key === 'client',
@@ -63,8 +73,8 @@ function builtIn(key: RuleKey): HardRule {
 }
 
 /** The rules as Onboarding proposes them. */
-export function defaultRules(): HardRule[] {
-  return BUILT_IN.map(builtIn);
+export function defaultRules(scope: RuleScope): HardRule[] {
+  return BUILT_IN.map((key) => builtIn(key, scope));
 }
 
 /** A new own rule, open, with the name to be replaced. */
@@ -88,8 +98,8 @@ function essence(rule: HardRule): unknown[] {
 }
 
 /** The rules are as proposed: "Пропустить" leaves them so. */
-export function asProposed(rules: readonly HardRule[]): boolean {
-  return JSON.stringify(rules.map(essence)) === JSON.stringify(defaultRules().map(essence));
+export function asProposed(rules: readonly HardRule[], scope: RuleScope): boolean {
+  return JSON.stringify(rules.map(essence)) === JSON.stringify(defaultRules(scope).map(essence));
 }
 
 /** The texts of the rules in one language. */
@@ -99,8 +109,8 @@ export function ruleName(rule: HardRule, words: RuleWords): string {
   return rule.key ? words.names[rule.key] : rule.name;
 }
 
-function others(rule: HardRule): string[] {
-  const all = rule.key === 'level' ? LEVELS : WORK_LANGUAGES;
+function others(rule: HardRule, scope: RuleScope): string[] {
+  const all = rule.key === 'level' ? LEVELS : scope.languages;
   return all.filter((v) => !rule.picks.includes(v));
 }
 
@@ -115,25 +125,26 @@ export function written(rule: HardRule): boolean {
 }
 
 /** What the rule rejects, as the line says it; empty when it rejects nothing. */
-export function failText(rule: HardRule, words: RuleWords): string {
-  if (rule.key === 'level') return words.levelFail(others(rule));
+export function failText(rule: HardRule, words: RuleWords, scope: RuleScope): string {
+  if (rule.key === 'level') return words.levelFail(others(rule, scope));
   if (rule.key === 'language') {
-    const rest = others(rule);
+    const rest = others(rule, scope);
     return rest.length ? words.languageFail(rest) : '';
   }
-  const fail = (rule.fail ?? defaultFail(rule.key, words)).trim();
+  const fail = (rule.fail ?? defaultFail(rule.key, words, scope)).trim();
   if (!fail) return '';
   return rule.key === 'domain' ? `${words.domainPrefix}: ${fail}` : fail;
 }
 
 /** The text a field "Отсеять, если…" holds. */
-export function failField(rule: HardRule, words: RuleWords): string {
-  return rule.fail ?? defaultFail(rule.key, words);
+export function failField(rule: HardRule, words: RuleWords, scope: RuleScope): string {
+  return rule.fail ?? defaultFail(rule.key, words, scope);
 }
 
-function defaultFail(key: RuleKey | null, words: RuleWords): string {
+function defaultFail(key: RuleKey | null, words: RuleWords, scope: RuleScope): string {
   switch (key) {
     case 'country':
+      return words.countryFail(scope.countries);
     case 'employment':
     case 'office':
       return words.fails[key];
@@ -148,11 +159,11 @@ function defaultFail(key: RuleKey | null, words: RuleWords): string {
 }
 
 /** What the rule marks; empty when it marks nothing. */
-export function flagText(rule: HardRule, words: RuleWords): string {
+export function flagText(rule: HardRule, words: RuleWords, scope: RuleScope): string {
   if (rule.flag !== null) return rule.flag;
   switch (rule.key) {
     case 'language': {
-      const rest = others(rule);
+      const rest = others(rule, scope);
       return rest.length ? words.languageFlag(rest) : '';
     }
     case 'client':

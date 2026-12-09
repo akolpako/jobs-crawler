@@ -3,13 +3,13 @@ import { JobsApi } from '../api/jobs-api';
 import { SourceConfig } from '../api/source';
 import { I18n } from '../i18n/i18n';
 import { SiteBadge } from '../shared/site-badge/site-badge';
-import { COUNTRY } from './country-step';
+import { andList, countryName, covers, needsKey } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
 
-/** The zone of the browser, which the write sends and the schedule runs in. */
+/** The zone of the browser, which the write sends and the schedule runs in; empty leaves it to the server. */
 export function browserZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Zurich';
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
 }
 
 interface SiteView {
@@ -18,6 +18,7 @@ interface SiteView {
   readonly letter: string | null;
   readonly color: string | null;
   readonly reach: string;
+  readonly key: boolean;
   readonly terms: string | null;
   readonly limits: string;
   readonly on: boolean;
@@ -57,7 +58,12 @@ interface SiteView {
               [name]="site.name"
             />
             <b>{{ site.name }}</b>
-            <span class="reach">{{ site.reach }}</span>
+            <span class="reach"
+              >{{ site.reach }}
+              @if (site.key) {
+                <span class="key">{{ w().needsKey }}</span>
+              }
+            </span>
             @if (site.terms) {
               <a
                 class="terms"
@@ -134,6 +140,11 @@ interface SiteView {
       color: var(--muted);
       font-size: var(--t-body);
     }
+    .key {
+      display: block;
+      color: var(--faint);
+      font-size: var(--t-meta);
+    }
     .lim {
       grid-area: lim;
       color: var(--faint);
@@ -202,15 +213,17 @@ export class SitesStep {
 
   protected readonly sites = computed<readonly SiteView[]>(() => {
     const on = this.answers.sites();
+    const countries = this.answers.countries();
     return this.sources
       .value()
-      .filter((source) => source.adapter)
+      .filter((source) => source.adapter && covers(source, countries))
       .map((source) => ({
         id: source.id,
         name: source.badge?.name ?? source.id,
         letter: source.badge?.letter ?? null,
         color: source.badge?.color ?? null,
         reach: this.reach(source),
+        key: needsKey(source),
         terms: source.termsUrl,
         limits: this.w().limits(source.limits.requestsPerDay, source.limits.minIntervalMinutes),
         on: on.includes(source.id),
@@ -227,10 +240,12 @@ export class SitesStep {
   }
 
   private reach(source: SourceConfig): string {
-    const names = new Intl.DisplayNames([this.i18n.language()], { type: 'region' });
-    const name = (code: string) => names.of(code) ?? code;
-    if (!source.countries.length) return this.w().world(name(COUNTRY));
-    return this.w().only(source.countries.map(name).join(', '));
+    const language = this.i18n.language();
+    const name = (code: string) => countryName(code, language);
+    if (!source.countries.length) {
+      return this.w().world(this.answers.countries().map(name));
+    }
+    return this.w().only(andList(source.countries.map(name), language));
   }
 }
 

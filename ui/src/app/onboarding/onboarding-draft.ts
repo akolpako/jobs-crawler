@@ -2,9 +2,11 @@ import { isLanguage, Language } from '../i18n/language';
 import { AnswersSnapshot, parseAnswers } from './onboarding-answers';
 
 /** Where the browser keeps the answers until the last page writes them; the number is the version of the format. */
-export const DRAFT_KEY = 'jobs-crawler.onboarding.v1';
+export const DRAFT_KEY = 'jobs-crawler.onboarding.v2';
 /** The format of the draft; a draft of another one is dropped. */
-export const DRAFT_VERSION = 1;
+export const DRAFT_VERSION = 2;
+/** The draft of one country, read once as the current format and removed. */
+export const DRAFT_V1_KEY = 'jobs-crawler.onboarding.v1';
 /** The pages of Onboarding. */
 export const PAGES = 10;
 
@@ -15,8 +17,8 @@ export interface OnboardingDraft {
   /** The farthest page seen. */
   readonly reached: number;
   readonly language: Language;
-  /** The country code of page 2. */
-  readonly country: string;
+  /** The country codes of page 2. */
+  readonly countries: readonly string[];
   /** The answers of pages 3 to 6; `null` or absent while none was given. */
   readonly answers?: AnswersSnapshot | null;
 }
@@ -28,13 +30,34 @@ function isPage(value: unknown): value is number {
 /** The draft the browser keeps; `null` when there is none or it is of another format, which is removed. */
 export function readDraft(storage: Storage | undefined): OnboardingDraft | null {
   const text = storage?.getItem(DRAFT_KEY);
-  if (!text) return null;
-  const draft = parse(text);
+  if (!text) return readFirstFormat(storage);
+  const draft = parse(text, DRAFT_VERSION);
   if (!draft) storage?.removeItem(DRAFT_KEY);
   return draft;
 }
 
-function parse(text: string): OnboardingDraft | null {
+/** A draft of one country: its country becomes the list. It is removed; the next write keeps it in the current format. */
+function readFirstFormat(storage: Storage | undefined): OnboardingDraft | null {
+  const text = storage?.getItem(DRAFT_V1_KEY);
+  if (!text) return null;
+  storage?.removeItem(DRAFT_V1_KEY);
+  return parse(text, 1);
+}
+
+function strings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+
+/** The countries of a stored draft of either format; `null` when they are not there. */
+function countriesOf(stored: Record<string, unknown>, version: number): string[] | null {
+  if (stored['version'] !== version) return null;
+  if (version === 1) {
+    return typeof stored['country'] === 'string' ? [stored['country']] : null;
+  }
+  return strings(stored['countries']) ? stored['countries'] : null;
+}
+
+function parse(text: string, version: number): OnboardingDraft | null {
   let stored: unknown;
   try {
     stored = JSON.parse(text);
@@ -42,15 +65,18 @@ function parse(text: string): OnboardingDraft | null {
     return null;
   }
   if (typeof stored !== 'object' || stored === null) return null;
-  const { version, page, reached, language, country, answers } = stored as Record<string, unknown>;
-  const valid =
-    version === DRAFT_VERSION &&
-    isPage(page) &&
-    isPage(reached) &&
-    isLanguage(language) &&
-    typeof country === 'string';
+  const record = stored as Record<string, unknown>;
+  const { page, reached, language, answers } = record;
+  const countries = countriesOf(record, version);
+  const valid = countries !== null && isPage(page) && isPage(reached) && isLanguage(language);
   return valid
-    ? { page, reached: Math.max(page, reached), language, country, answers: parseAnswers(answers) }
+    ? {
+        page,
+        reached: Math.max(page, reached),
+        language,
+        countries,
+        answers: parseAnswers(answers),
+      }
     : null;
 }
 

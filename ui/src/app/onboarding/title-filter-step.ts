@@ -223,11 +223,15 @@ export class TitleFilterStep {
 
   protected readonly passGroups = computed<WordGroup[]>(() => {
     const from = this.answers.fromSearch();
-    const more = { label: this.w().more, words: PASS_WORDS.filter((w) => !from.includes(w)) };
+    const all = [...PASS_WORDS, ...this.answers.merged().passWords];
+    const more = { label: this.w().more, words: all.filter((w) => !from.includes(norm(w))) };
     return from.length ? [{ label: this.w().fromSearch, words: from }, more] : [more];
   });
   protected readonly failGroups = computed<WordGroup[]>(() => [
-    { label: this.w().level, words: FAIL_LEVEL_WORDS },
+    {
+      label: this.w().level,
+      words: [...FAIL_LEVEL_WORDS, ...this.answers.merged().levelFailWords],
+    },
     { label: this.w().other, words: FAIL_OTHER_WORDS },
   ]);
   protected readonly rows = computed(() => {

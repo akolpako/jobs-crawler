@@ -48,6 +48,15 @@ async function walkTo(page: Page, to: number): Promise<void> {
   }
 }
 
+/** Pages `from` to `to` - 1 as they stand, the evaluation by the agent; page `to` open. */
+async function walkFrom(page: Page, from: number, to: number): Promise<void> {
+  for (let at = from; at < to; at++) {
+    if (at === 8) await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  }
+}
+
 /** The configuration of `E2eData`, exported while the database still has it. */
 async function exportedConfiguration(request: APIRequestContext) {
   const answer = await request.get(`${SERVER}/api/export?scope=config`);
@@ -81,7 +90,10 @@ test.describe('Onboarding', () => {
     await page.keyboard.press('Enter');
     const country = page.getByRole('heading', { level: 1, name: 'Wo suchen Sie Arbeit?' });
     await expect(country).toBeFocused();
-    await expect(page.getByRole('radio', { name: /Schweiz/ })).toBeChecked();
+    await expect(page.getByRole('button', { name: /Schweiz/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.locator('[aria-live=polite]').last()).toHaveText('Schritt 2 von 10: Land');
 
     await page.reload();
@@ -117,7 +129,7 @@ test.describe('Onboarding', () => {
       false,
     );
     expect(
-      await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v1')),
+      await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v2')),
     ).toBeNull();
   });
 
@@ -149,8 +161,51 @@ test.describe('Onboarding', () => {
     await expect(page).toHaveURL(/\/digest$/);
     expect((await request.get(`${SERVER}/api/settings`)).status()).toBe(200);
     expect(
-      await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v1')),
+      await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v2')),
     ).toBeNull();
+  });
+
+  test('only Spain: page 7 shows no Swiss site, and the write sends Spain alone', async ({
+    page,
+    request,
+  }) => {
+    await emptyDatabase(request);
+    await open(page);
+    await walkTo(page, 2);
+    await page.getByRole('button', { name: /Spain/ }).click();
+    await page.getByRole('button', { name: /Switzerland/ }).click();
+    await expect(page.getByRole('button', { name: /Spain/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('button', { name: /Switzerland/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await walkFrom(page, 2, 7);
+
+    const sites = page.locator('app-sites-step .src');
+    await expect(sites.first()).toBeVisible();
+    const names = await sites.locator('b').allTextContents();
+    expect(names).toContain('LinkedIn');
+    expect(names).not.toContain('jobs.ch');
+    expect(names).not.toContain('swissdevjobs');
+    const linkedIn = sites.filter({ hasText: 'LinkedIn' });
+    await expect(linkedIn.locator('.reach')).toHaveText('Worldwide: will search in Spain');
+    await expectAccessible(page, 'app-onboarding-page');
+
+    await walkFrom(page, 7, 10);
+    const write = page.waitForRequest(
+      (r) => r.method() === 'POST' && r.url().endsWith('/api/onboarding'),
+    );
+    await page.getByRole('button', { name: 'Open the app' }).click();
+    const body = (await write).postDataJSON();
+    expect(body.countries).toEqual(['ES']);
+    const ids = body.sources.map((s: { id: string }) => s.id);
+    expect(ids).toContain('linkedin');
+    expect(ids).not.toContain('jobsch');
+    expect(ids).not.toContain('swissdevjobs');
+    await expect(page).toHaveURL(/\/digest$/);
   });
 
   test('page 7 links the terms of every site that declares them; pages 8 and 10 as checked', async ({

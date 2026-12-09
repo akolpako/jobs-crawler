@@ -8,8 +8,12 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyReposit
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.time.Instant;
 import java.util.Date;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -47,6 +51,38 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
                 .hasField("hint", "AbCd")
                 .hasField("savedAt", Date.from(ModelKeyFixture.SAVED_AT))
                 .hasNoFields("checkedAt", "checkOutcome");
+    }
+
+    @Test
+    void find_whileStoredKeyIsRewritten_alwaysFindsIt() {
+        repository.save(ModelKeyFixture.create().build());
+
+        assertThat(missesWhileRewritten(200)).isZero();
+    }
+
+    private int missesWhileRewritten(int rewrites) {
+        AtomicInteger misses = new AtomicInteger();
+        CompletableFuture<Void> writer = CompletableFuture.runAsync(() -> rewrite(rewrites));
+        CompletableFuture<?>[] readers = IntStream.range(0, 4)
+                .mapToObj(i -> CompletableFuture.runAsync(() -> countMisses(writer, misses)))
+                .toArray(CompletableFuture[]::new);
+        CompletableFuture.allOf(readers).join();
+        writer.join();
+        return misses.get();
+    }
+
+    private void rewrite(int times) {
+        IntStream.range(0, times)
+                .forEach(i ->
+                        repository.save(repository.find(ProviderKind.ANTHROPIC).orElseThrow()));
+    }
+
+    private void countMisses(CompletableFuture<Void> writer, AtomicInteger misses) {
+        while (!writer.isDone()) {
+            if (repository.find(ProviderKind.ANTHROPIC).isEmpty()) {
+                misses.incrementAndGet();
+            }
+        }
     }
 
     @Nested

@@ -61,6 +61,15 @@ public abstract class ModelKeyRepositoryContract {
     }
 
     @Test
+    void save_overStoredWithStaleVersion_throwsConcurrentUpdateAndKeepsWinner() {
+        ModelKey first = repository().save(CHECKED);
+        ModelKey winner = repository().save(first);
+
+        assertThatThrownBy(() -> repository().save(first)).isInstanceOf(ConcurrentUpdateException.class);
+        assertThat(repository().find(ProviderKind.ANTHROPIC)).contains(winner);
+    }
+
+    @Test
     void delete_stored_leavesNoKey() {
         repository().save(CHECKED);
 

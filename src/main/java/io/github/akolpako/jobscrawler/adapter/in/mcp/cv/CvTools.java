@@ -9,7 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.CvFitView;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvGuideKind;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CvMissingException;
 import io.github.akolpako.jobscrawler.application.port.in.cv.WriteCvAdviceUseCase;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.List;
 import java.util.Objects;

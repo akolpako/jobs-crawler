@@ -13,9 +13,9 @@ import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancy
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ModelRefusal;

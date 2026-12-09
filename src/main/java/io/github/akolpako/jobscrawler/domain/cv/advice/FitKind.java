@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.domain.cv;
+package io.github.akolpako.jobscrawler.domain.cv.advice;
 
 /** What a recommendation for a vacancy asks of the CV; none of them adds a fact the CV does not have. */
 public enum FitKind {

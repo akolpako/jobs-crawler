@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.cv;
 
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 

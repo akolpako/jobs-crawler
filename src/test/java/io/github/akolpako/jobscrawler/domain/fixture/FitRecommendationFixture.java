@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.FitKind;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKind;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 
 /**
  * A recommendation to bring forward the line of the CV of {@link CvExtractFixture} for the requirement of

@@ -1,6 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.out.cv;
 
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.List;
 import java.util.Objects;

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.domain.cv;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import io.github.akolpako.jobscrawler.domain.fixture.CvExtractFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FitKeywordFixture;

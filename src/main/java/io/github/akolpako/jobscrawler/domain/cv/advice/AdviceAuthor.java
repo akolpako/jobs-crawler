@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.domain.cv;
+package io.github.akolpako.jobscrawler.domain.cv.advice;
 
 /** Who wrote recommendations on the CV. */
 public enum AdviceAuthor {

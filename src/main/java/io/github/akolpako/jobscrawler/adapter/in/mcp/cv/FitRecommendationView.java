@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 
 record FitRecommendationView(String kind, String priority, String vacancyQuote, String cvQuote, String suggestion) {
 

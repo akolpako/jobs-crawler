@@ -1,11 +1,11 @@
 package io.github.akolpako.jobscrawler.application.port.in.cv;
 
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;

@@ -3,7 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.cv.CvKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import org.jspecify.annotations.Nullable;
 
 /** @param importance {@code null} for a word told by its shape */

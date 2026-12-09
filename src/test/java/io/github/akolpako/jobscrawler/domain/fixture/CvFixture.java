@@ -3,7 +3,7 @@ package io.github.akolpako.jobscrawler.domain.fixture;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvExtract;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 

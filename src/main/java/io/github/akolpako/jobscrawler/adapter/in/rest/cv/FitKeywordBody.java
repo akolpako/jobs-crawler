@@ -2,8 +2,8 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import java.util.List;
 
 /** A word the vacancy asks for, as the model read it; {@code vacancyQuote} is word for word from the vacancy. */

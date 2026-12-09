@@ -2,8 +2,8 @@ package io.github.akolpako.jobscrawler.application.fake;
 
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvFitRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.CvRefusal;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;

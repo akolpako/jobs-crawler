@@ -1,10 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.FitKind;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
-import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKind;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 

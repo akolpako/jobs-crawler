@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.domain.cv;
 
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;

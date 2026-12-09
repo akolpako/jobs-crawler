@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
-import io.github.akolpako.jobscrawler.domain.cv.AdviceAuthor;
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdviceAuthor;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.time.Instant;
 import java.util.List;

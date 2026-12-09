@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
 
 record CvRecommendationView(String area, String priority, String cvQuote, String problem, String suggestion) {
 

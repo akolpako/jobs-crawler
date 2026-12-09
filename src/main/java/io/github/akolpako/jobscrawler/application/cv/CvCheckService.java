@@ -9,8 +9,8 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyReposi
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
 import io.github.akolpako.jobscrawler.domain.cv.CvChecks;
 import io.github.akolpako.jobscrawler.domain.cv.CvFinding;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.cv.CvVacancy;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.util.List;

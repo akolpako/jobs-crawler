@@ -2,9 +2,9 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.FitKind;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKind;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 
 /** A recommendation for a vacancy, in the shape of {@code submit_cv_fit} the server's own call answers with. */
 record FitRecommendationInput(

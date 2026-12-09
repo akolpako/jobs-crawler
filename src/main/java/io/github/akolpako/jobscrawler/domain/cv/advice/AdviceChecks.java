@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.domain.cv;
+package io.github.akolpako.jobscrawler.domain.cv.advice;
 
 import io.github.akolpako.jobscrawler.domain.evaluation.Quotes;
 import java.util.ArrayList;

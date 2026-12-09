@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import java.time.Instant;
 import java.util.List;
 

@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import java.util.List;
 
 /** A required keyword {@code Kotlin} quoting a vacancy that asks for it. */

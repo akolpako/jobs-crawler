@@ -1,6 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.in.cv;
 
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import java.math.BigDecimal;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;

@@ -2,8 +2,8 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.KeywordImportance;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
 import java.util.List;
 import java.util.Objects;
 

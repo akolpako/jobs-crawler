@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.CvArea;
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvArea;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 

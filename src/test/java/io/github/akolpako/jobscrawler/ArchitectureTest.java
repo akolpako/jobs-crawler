@@ -137,6 +137,9 @@ class ArchitectureTest {
     static final ArchRule mcp_resources_are_free_of_cycles = resourcesOf("..jobscrawler.adapter.in.mcp.(*)..");
 
     @ArchTest
+    static final ArchRule domain_packages_are_free_of_cycles = packagesOf("..jobscrawler.domain.(**)");
+
+    @ArchTest
     static final ArchRule rest_packages_are_free_of_cycles = packagesOf("..jobscrawler.adapter.in.rest.(**)");
 
     @ArchTest

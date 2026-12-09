@@ -2,9 +2,9 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.FitKind;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKind;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 
 /** @param cvQuote word for word from the CV; empty only with {@code add_if_true} */
 record FitRecommendationBody(

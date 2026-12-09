@@ -1,14 +1,14 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
-import io.github.akolpako.jobscrawler.domain.cv.AdviceAuthor;
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
 import io.github.akolpako.jobscrawler.domain.cv.Cv;
-import io.github.akolpako.jobscrawler.domain.cv.CvArea;
 import io.github.akolpako.jobscrawler.domain.cv.CvExtract;
 import io.github.akolpako.jobscrawler.domain.cv.CvFont;
 import io.github.akolpako.jobscrawler.domain.cv.CvFormat;
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
-import io.github.akolpako.jobscrawler.domain.cv.CvReview;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdviceAuthor;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvArea;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvReview;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.time.Instant;
 import java.util.List;

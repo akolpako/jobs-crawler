@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import io.github.akolpako.jobscrawler.domain.fixture.CvFitAdviceFixture;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;

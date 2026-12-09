@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.out.cv;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
-import io.github.akolpako.jobscrawler.domain.cv.CvFitAdvice;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvFitAdvice;
 import java.time.Instant;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;

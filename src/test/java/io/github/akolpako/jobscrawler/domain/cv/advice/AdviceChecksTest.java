@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.domain.cv;
+package io.github.akolpako.jobscrawler.domain.cv.advice;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

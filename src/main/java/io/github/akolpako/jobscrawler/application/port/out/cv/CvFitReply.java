@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.out.cv;
 
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
-import io.github.akolpako.jobscrawler.domain.cv.FitRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.List;
 import java.util.Objects;

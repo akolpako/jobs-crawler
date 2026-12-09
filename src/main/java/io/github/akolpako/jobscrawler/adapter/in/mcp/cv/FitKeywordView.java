@@ -1,7 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.FitKeyword;
+import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
 import java.util.List;
 
 record FitKeywordView(String term, List<String> alsoAs, String importance, String vacancyQuote) {

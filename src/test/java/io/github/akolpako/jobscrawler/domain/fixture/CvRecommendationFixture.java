@@ -1,8 +1,8 @@
 package io.github.akolpako.jobscrawler.domain.fixture;
 
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.CvArea;
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvArea;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
 
 /** A general recommendation on the headline that quotes the CV of {@link CvExtractFixture} and states no number. */
 public final class CvRecommendationFixture {

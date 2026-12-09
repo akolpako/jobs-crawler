@@ -2,9 +2,9 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.cv;
 
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
-import io.github.akolpako.jobscrawler.domain.cv.AdvicePriority;
-import io.github.akolpako.jobscrawler.domain.cv.CvArea;
-import io.github.akolpako.jobscrawler.domain.cv.CvRecommendation;
+import io.github.akolpako.jobscrawler.domain.cv.advice.AdvicePriority;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvArea;
+import io.github.akolpako.jobscrawler.domain.cv.advice.CvRecommendation;
 import java.util.Objects;
 
 /** A general recommendation, in the shape of {@code submit_cv_review} the server's own call answers with. */

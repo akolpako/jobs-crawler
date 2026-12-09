@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { expect, expectAccessible, FRIDAY_13_NOV_ZURICH, SERVER, test } from './fixtures';
 
 /**
@@ -18,17 +18,20 @@ test.afterEach(async ({ page }) => {
 
 const JOBS_CH = { name: 'jobs.ch', letter: 'J', color: '#0a66c2' };
 
-async function openWhileCollecting(page: Page, path: string): Promise<void> {
-  await page.route('**/api/pipeline', async (route) => {
-    const response = await route.fetch();
-    const pipeline = await response.json();
-    pipeline.collect = {
-      ...pipeline.collect,
-      running: true,
-      sources: [{ source: 'jobs-ch', badge: JOBS_CH }],
-    };
-    await route.fulfill({ response, json: pipeline });
-  });
+async function openWhileCollecting(
+  page: Page,
+  request: APIRequestContext,
+  path: string,
+): Promise<void> {
+  const answer = await request.get(`${SERVER}/api/pipeline`);
+  expect(answer.ok()).toBe(true);
+  const pipeline = await answer.json();
+  pipeline.collect = {
+    ...pipeline.collect,
+    running: true,
+    sources: [{ source: 'jobs-ch', badge: JOBS_CH }],
+  };
+  await page.route('**/api/pipeline', (route) => route.fulfill({ json: pipeline }));
   await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
   await page.goto(path);
   await expect(page.locator('.stage[data-stage="collect"] .src').first()).toBeVisible();
@@ -47,7 +50,7 @@ for (const [look, options] of Object.entries(LOOKS)) {
 
     test('sits inside the tile clear of the play button', async ({ page, request }) => {
       await request.post(`${SERVER}/e2e/runs`);
-      await openWhileCollecting(page, '/digest');
+      await openWhileCollecting(page, request, '/digest');
       const stage = page.locator('app-digest-page .stage.large[data-stage="collect"]');
       const tile = await boxOf(stage.locator('.tile'));
       const badge = await boxOf(stage.locator('.tile .src rect'));
@@ -64,7 +67,7 @@ for (const [look, options] of Object.entries(LOOKS)) {
 
     test('sits inside the strip picture', async ({ page, request }) => {
       await request.post(`${SERVER}/e2e/runs`);
-      await openWhileCollecting(page, '/collect/runs');
+      await openWhileCollecting(page, request, '/collect/runs');
       const tab = page.locator('.stage.strip[data-stage="collect"]').first();
       await expect(tab.locator('a')).toHaveAttribute('aria-current', 'page');
       const picture = await boxOf(tab.locator('svg.pic'));

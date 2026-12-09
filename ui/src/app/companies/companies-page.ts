@@ -247,8 +247,14 @@ export class CompaniesPage implements HasUnsavedChanges {
   );
 
   protected readonly adding = signal({ name: '' });
-  /** The refusal of Add, shown by its field and not in the pane of the selected company. */
-  protected readonly addError = signal<string | null>(null);
+  /**
+   * The refusal of Add, shown by its field and not in the pane of the selected company. It goes once the
+   * user edits the name or picks another company, so it never stands for a value no longer there.
+   */
+  protected readonly addError = linkedSignal<unknown, string | null>({
+    source: () => [this.adding().name, this.current()],
+    computation: () => null,
+  });
   protected readonly addForm = form(this.adding, (path) => {
     required(path.name);
   });

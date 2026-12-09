@@ -381,12 +381,9 @@ describe('CompaniesPage', () => {
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/companies?id=c4'));
   });
 
-  it('shows a refusal of Add by its field, not in the pane of the selected company', async () => {
-    await open('/companies?id=c1');
-
+  async function refuseAdd(): Promise<HTMLInputElement> {
     const input = element.querySelector('#new-company') as HTMLInputElement;
-    input.value = 'Halden Payments';
-    input.dispatchEvent(new Event('input'));
+    typeName(input, 'Halden Payments');
     await render();
     (element.querySelector('form.add button') as HTMLButtonElement).click();
     flushProblem(
@@ -396,12 +393,46 @@ describe('CompaniesPage', () => {
       { type: NAME_TAKEN },
     );
     await render();
+    return input;
+  }
+
+  function typeName(input: HTMLInputElement, name: string): void {
+    input.value = name;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  it('shows a refusal of Add by its field, not in the pane of the selected company', async () => {
+    await open('/companies?id=c1');
+
+    const input = await refuseAdd();
 
     expect(element.querySelector('form.add .notice-error')?.textContent?.trim()).toBe(
       'A company named like Halden Payments is already stored',
     );
     expect(input.getAttribute('aria-describedby')).toBe('new-company-error');
     expect(element.querySelector('[pane] .notice-error')).toBeNull();
+  });
+
+  it('drops the refusal of Add once its name is edited', async () => {
+    await open('/companies?id=c1');
+    const input = await refuseAdd();
+
+    typeName(input, 'Halden Payments Ost');
+    await render();
+
+    expect(element.querySelector('form.add .notice-error')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('drops the refusal of Add once another company is picked', async () => {
+    await open('/companies?id=c1');
+    const input = await refuseAdd();
+
+    await harness.navigateByUrl('/companies?id=c2');
+    await render();
+
+    expect(element.querySelector('form.add .notice-error')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
   });
 
   describe('leaving the page', () => {

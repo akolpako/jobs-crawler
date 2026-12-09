@@ -151,7 +151,7 @@ export type PrepareTab = 'cv' | 'vacancy';
         [attr.aria-labelledby]="'prepare-tab-' + tab()"
       >
         @if (tab() === 'cv') {
-          <app-cv-fit [vacancyId]="vacancy().id" />
+          <app-cv-fit [vacancyId]="vacancy().id" (refused)="adviceRefused.emit()" />
         } @else {
           <ng-container [ngTemplateOutlet]="vacancyPart" />
         }
@@ -388,6 +388,8 @@ export class PreparePane {
   readonly cancelled = output();
   /** A place of the Location fact was clicked: the page opens it in Settings → Places. */
   readonly openPlace = output<string>();
+  /** The recommendations were refused for the status: the vacancy changed elsewhere. */
+  readonly adviceRefused = output();
 
   /** `Why Green`, the band in words of the catalog. */
   protected bandTitle(group: string): string {

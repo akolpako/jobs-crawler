@@ -465,12 +465,15 @@ export class PreparePage {
       },
       (error: unknown) => {
         this.error.set(`${vacancy.role}: ${problemMessage(error, this.t().problem)}`);
-        if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.detail.reload();
-          this.openRead()?.reload();
-        }
+        if (error instanceof HttpErrorResponse && error.status === 409) this.readAgain();
       },
     );
+  }
+
+  /** The vacancy changed elsewhere: reads it and the open list again. */
+  protected readAgain(): void {
+    this.detail.reload();
+    this.openRead()?.reload();
   }
 
   /** Moves to the next row in the direction that waits for a decision; stays at the ends. */

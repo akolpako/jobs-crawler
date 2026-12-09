@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CvFinding, CvFitCall, CvKeyword } from '../../api/cv';
 import { JobsApi } from '../../api/jobs-api';
@@ -277,6 +277,8 @@ export class CvFitPart {
   protected readonly t = this.i18n.t;
 
   readonly vacancyId = input.required<string>();
+  /** The start was refused because the vacancy left Prepare elsewhere: the page reads it and its list again. */
+  readonly refused = output();
 
   protected readonly notAsked = NOT_ASKED;
   protected readonly read = this.api.cvFit(() => this.vacancyId());
@@ -324,6 +326,7 @@ export class CvFitPart {
     } catch (error) {
       if (isAlreadyRunning(error)) this.busy.set(true);
       else this.startError.set(problemMessage(error, this.t().problem));
+      if (isStatusRefusal(error)) this.refused.emit();
     }
     this.read.reload();
   }
@@ -336,4 +339,9 @@ function isAlreadyRunning(error: unknown): boolean {
     error.status === 409 &&
     Array.isArray((error.error as { runIds?: unknown } | null)?.runIds)
   );
+}
+
+/** A conflict without runs: the vacancy is in a status that has no recommendations. */
+function isStatusRefusal(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 409 && !isAlreadyRunning(error);
 }

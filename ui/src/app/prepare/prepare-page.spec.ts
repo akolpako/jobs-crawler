@@ -431,6 +431,46 @@ describe('PreparePage', () => {
     });
   });
 
+  describe('Recommendations refused', () => {
+    async function startAdvice(body?: Record<string, unknown>): Promise<void> {
+      (element.querySelector('app-cv-advice button') as HTMLButtonElement).click();
+      flushProblem(
+        await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/vacancies/v3/cv-fit' })),
+        409,
+        body ? 'Claude is already reading your CV.' : REFUSAL,
+        body,
+      );
+      await settle();
+    }
+
+    const REFUSAL = 'Recommendations for a vacancy are written only in Prepare; status: Rejected';
+
+    it('reads the vacancy and its list again after a status refusal and keeps the refusal', async () => {
+      await open('/prepare?list=apply', { apply: [AAREBLICK] });
+      listReads = [];
+      vacancyReads = [];
+
+      await startAdvice();
+
+      expect(listReads).toEqual([
+        '/api/vacancies?page=0&status=shortlisted&status=preparing&status=prepared',
+      ]);
+      expect(vacancyReads).toEqual(['/api/vacancies/v3']);
+      expect(texts('app-cv-advice').join(' ')).toContain(REFUSAL);
+    });
+
+    it('reads nothing again when the call already runs in another tab', async () => {
+      await open('/prepare?list=apply', { apply: [AAREBLICK] });
+      listReads = [];
+      vacancyReads = [];
+
+      await startAdvice({ runIds: ['run-1'] });
+
+      expect(listReads).toEqual([]);
+      expect(vacancyReads).toEqual([]);
+    });
+  });
+
   describe('Reject', () => {
     it('picks a reason with x and a number, dims the row and skips it with j and k', async () => {
       await open('/prepare?list=apply', { apply: [HALDEN, SIHLTAL] });

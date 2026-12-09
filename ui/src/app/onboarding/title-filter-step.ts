@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { I18n } from '../i18n/i18n';
+import { union } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
 import { starInside, titleParts, verdict } from './title-match';
@@ -223,14 +224,14 @@ export class TitleFilterStep {
 
   protected readonly passGroups = computed<WordGroup[]>(() => {
     const from = this.answers.fromSearch();
-    const all = [...PASS_WORDS, ...this.answers.merged().passWords];
+    const all = union([PASS_WORDS, this.answers.merged().passWords]);
     const more = { label: this.w().more, words: all.filter((w) => !from.includes(norm(w))) };
     return from.length ? [{ label: this.w().fromSearch, words: from }, more] : [more];
   });
   protected readonly failGroups = computed<WordGroup[]>(() => [
     {
       label: this.w().level,
-      words: [...FAIL_LEVEL_WORDS, ...this.answers.merged().levelFailWords],
+      words: union([FAIL_LEVEL_WORDS, this.answers.merged().levelFailWords]),
     },
     { label: this.w().other, words: FAIL_OTHER_WORDS },
   ]);

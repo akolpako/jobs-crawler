@@ -20,7 +20,7 @@ export interface MergedPreset {
 }
 
 /** Joins lists, dropping a repeat in any case and keeping the first spelling. */
-function union(lists: readonly (readonly string[])[]): string[] {
+export function union(lists: readonly (readonly string[])[]): string[] {
   const out: string[] = [];
   for (const word of lists.flat()) if (!holds(out, word)) out.push(word);
   return out;
@@ -96,11 +96,6 @@ export function andList(items: readonly string[], language: string): string {
   return new Intl.ListFormat(language, { type: 'conjunction' }).format(items);
 }
 
-/** "a, b or c" in the language of the interface. */
-export function orList(items: readonly string[], language: string): string {
-  return new Intl.ListFormat(language, { type: 'disjunction' }).format(items);
-}
-
 /** A source Onboarding shows: one of the whole world or of a chosen country. */
 export function covers(source: Pick<SourceConfig, 'countries'>, codes: readonly string[]): boolean {
   return !source.countries.length || source.countries.some((c) => codes.includes(c));
@@ -112,10 +107,4 @@ export function searchesPerWord(
   codes: readonly string[],
 ): number {
   return sources.reduce((sum, s) => sum + (s.countries.length ? 1 : Math.max(codes.length, 1)), 0);
-}
-
-/** Whether a source asks for an application key; a server without the field asks for none. */
-export function needsKey(source: object): boolean {
-  const key = (source as { key?: { needed?: unknown } }).key;
-  return key?.needed === true;
 }

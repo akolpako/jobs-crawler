@@ -2412,7 +2412,7 @@ export const ru: Catalog = {
       role: 'Роль',
       tech: 'Технологии',
       local: (list) =>
-        `На языках страны: ${new Intl.ListFormat('ru', { type: 'conjunction' }).format(list)}`,
+        `На местных языках: ${new Intl.ListFormat('ru', { type: 'conjunction' }).format(list)}`,
       chosen: 'Выбрано',
       onSites: (sites) =>
         `Поисков за сбор на ${num(sites)} ${plural('ru', sites, { one: 'сайте', few: 'сайтах', many: 'сайтах', other: 'сайтах' })}`,
@@ -2530,6 +2530,7 @@ export const ru: Catalog = {
       ownShort: 'Свой пункт',
       target: 'цель в год',
       floor: 'минимум в год',
+      inEach: (label, currencies) => `${label} в каждой валюте: ${currencies.join(', ')}`,
       stack: (tech) =>
         tech.length ? `Стек: ${tech.join(', ')}` : 'Стек: технологии из слов поиска',
       texts: {
@@ -2588,7 +2589,6 @@ export const ru: Catalog = {
         list.length === 1
           ? `По всему миру: будет искать в стране ${list[0]}`
           : `По всему миру: будет искать в странах ${new Intl.ListFormat('ru', { type: 'conjunction' }).format(list)}`,
-      needsKey: 'Нужен ключ приложения: введите его потом в Настройках → Источники',
       limits: (requests: number, minutes: number) =>
         `запросов в день: до ${num(requests)} · интервал, мин: ${num(minutes)}`,
       limitsNote: 'Лимиты меняются в Настройках → Источники.',

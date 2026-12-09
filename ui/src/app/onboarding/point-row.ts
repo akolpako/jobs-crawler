@@ -1,6 +1,5 @@
 import { Component, computed, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { I18n } from '../i18n/i18n';
-import { orList } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
 
@@ -264,11 +263,12 @@ export class PointRow {
   protected readonly sumLabel = computed(() =>
     this.point().key === 'salaryFloor' ? this.w().floor : this.w().target,
   );
-  /** The sum and the currencies of the chosen countries: "target per year, CHF or EUR". */
+  /** The sum and the currencies of the chosen countries: "target per year, CHF"; with several, one sum each. */
   protected readonly sumHint = computed(() => {
     const currencies = this.answers.merged().currencies;
     if (!currencies.length) return this.sumLabel();
-    return `${this.sumLabel()}, ${orList(currencies, this.i18n.language())}`;
+    if (currencies.length === 1) return `${this.sumLabel()}, ${currencies[0]}`;
+    return this.w().inEach(this.sumLabel(), currencies);
   });
 
   protected value(event: Event): string {

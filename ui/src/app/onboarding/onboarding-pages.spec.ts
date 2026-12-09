@@ -8,8 +8,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { AnswersSnapshot } from './onboarding-answers';
-import { DRAFT_KEY, readDraft } from './onboarding-draft';
-import { PRESETS } from './country-presets-testing';
+import { OnboardingCountry } from '../api/onboarding';
+import { de } from '../i18n/de';
+import { ru } from '../i18n/ru';
+import { DRAFT_KEY, DRAFT_V1_KEY, readDraft } from './onboarding-draft';
+import { CH, PRESETS } from './country-presets-testing';
 import { OnboardingPage } from './onboarding-page';
 
 @Component({ template: '' })
@@ -36,6 +39,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
     page: number,
     answers: Partial<AnswersSnapshot> | null = null,
     sources: (request: TestRequest) => void = (r) => r.flush(SITES),
+    presets: readonly OnboardingCountry[] = PRESETS,
   ) {
     const stored = answers && {
       keywords: ['developer', 'java', 'spring boot'],
@@ -61,6 +65,14 @@ describe('OnboardingPage, pages 3 to 6', () => {
         answers: stored,
       }),
     );
+    await start(page, sources, presets);
+  }
+
+  async function start(
+    page: number,
+    sources: (request: TestRequest) => void = (r) => r.flush(SITES),
+    presets: readonly OnboardingCountry[] = PRESETS,
+  ) {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClientTesting(),
@@ -73,7 +85,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
     element = fixture.nativeElement;
     http.expectOne('/api/onboarding').flush({ needed: true, vacancies: 0 });
     TestBed.tick();
-    http.expectOne('/api/onboarding/countries').flush(PRESETS);
+    http.expectOne('/api/onboarding/countries').flush(presets);
     TestBed.tick();
     if (page === 3) sources(http.expectOne('/api/sources'));
     await turn();
@@ -185,6 +197,38 @@ describe('OnboardingPage, pages 3 to 6', () => {
       expect(example()).toContain('Passed: has “developer”');
       expect(example()).toContain('Dropped: stop word “junior”, although “developer” is there');
       expect(example()).toContain('Dropped: no required word');
+    });
+
+    it('shows a word of the English list and of the preset once', async () => {
+      const repeating = {
+        ...CH,
+        passWords: ['Engineer', ...CH.passWords],
+        levelFailWords: ['Junior', ...CH.levelFailWords],
+      };
+      await openOn(4, {}, undefined, [repeating]);
+
+      const chips = [...element.querySelectorAll('app-chip-picker button')].map((b) =>
+        text(b).toLowerCase(),
+      );
+      expect(chips.filter((w) => w === 'engineer')).toHaveLength(1);
+      expect(chips.filter((w) => w === 'junior')).toHaveLength(1);
+    });
+
+    it('chooses the first stop word of the country for a draft of one country without answers', async () => {
+      localStorage.setItem(
+        DRAFT_V1_KEY,
+        JSON.stringify({
+          version: 1,
+          page: 4,
+          reached: 4,
+          language: 'en',
+          country: 'CH',
+          answers: null,
+        }),
+      );
+      await start(4);
+
+      expect(chip('praktik*').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('blocks without a required word', async () => {
@@ -464,7 +508,24 @@ describe('OnboardingPage, pages 3 to 6', () => {
       await toPage(6);
 
       expect(element.querySelector<HTMLInputElement>('app-point-row .sum')?.placeholder).toBe(
-        'target per year, CHF or EUR',
+        'target per year in each currency: CHF, EUR',
+      );
+    });
+  });
+
+  describe('texts in Russian and German', () => {
+    it('asks for the sum in each currency', () => {
+      expect(ru.onboarding.points.inEach(ru.onboarding.points.target, ['CHF', 'EUR'])).toBe(
+        'цель в год в каждой валюте: CHF, EUR',
+      );
+      expect(de.onboarding.points.inEach(de.onboarding.points.target, ['CHF', 'EUR'])).toBe(
+        'Ziel pro Jahr in jeder Währung: CHF, EUR',
+      );
+    });
+
+    it('names the words of the countries by their local languages in Russian', () => {
+      expect(ru.onboarding.search.local(['немецком', 'испанском'])).toBe(
+        'На местных языках: немецком и испанском',
       );
     });
   });

@@ -11,7 +11,8 @@ import { flushProblem } from '../api/problem-testing';
 import { SourceConfig } from '../api/source';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { ACCEPTED_KEY, EXPECTED, NO_KEY, SETTINGS } from '../settings/ai/ai-testing';
-import { AnswersSnapshot } from './onboarding-answers';
+import { AnswersSnapshot, OnboardingAnswers } from './onboarding-answers';
+import { scheduleZone } from './sites-step';
 import { DRAFT_KEY, readDraft } from './onboarding-draft';
 import { OnboardingGate } from './onboarding-gate';
 import { OnboardingNotice } from './onboarding-notice';
@@ -206,15 +207,27 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       ]);
     });
 
-    it('says under a site that needs an application key where to enter it', async () => {
-      await openOn(7);
-      http.expectOne('/api/sources').flush([LOCAL, { ...WORLD, key: { needed: true } }]);
+    it('drops a site the new countries hide from the chosen sites and from the count of page 10', async () => {
+      await openOn(7, {}, 'en', ['CH', 'ES']);
+      await flushSources();
+      await click(
+        element.querySelector<HTMLInputElement>('input[aria-label="Collect from Example Jobs"]')!,
+      );
+      await click(
+        element.querySelector<HTMLInputElement>('input[aria-label="Collect from World Board"]')!,
+      );
+
+      fixture.componentRef.injector.get(OnboardingAnswers).setCountries(['ES']);
       await turn();
 
-      expect([...element.querySelectorAll('.src .reach')].map(text)).toEqual([
-        'Only Switzerland',
-        'Worldwide: will search in Switzerland Needs an application key: enter it later in Settings → Sources',
-      ]);
+      expect(answers().sites).toEqual(['world']);
+    });
+
+    it('names the zone of the first chosen country when the browser gives none', () => {
+      expect(scheduleZone('', PRESETS, ['ES'])).toBe('Europe/Madrid');
+      expect(scheduleZone('', PRESETS, ['ES', 'CH'])).toBe('Europe/Zurich');
+      expect(scheduleZone('', PRESETS, [])).toBe('UTC');
+      expect(scheduleZone('America/New_York', PRESETS, ['ES'])).toBe('America/New_York');
     });
 
     it('links the terms of a site that declares them, in a new tab', async () => {

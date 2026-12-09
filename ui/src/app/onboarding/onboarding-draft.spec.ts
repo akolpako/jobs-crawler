@@ -82,6 +82,22 @@ describe('The draft of Onboarding', () => {
     expect(localStorage.getItem(DRAFT_V1_KEY)).toBeNull();
   });
 
+  it('keeps a draft of one country through a reload without a change', () => {
+    localStorage.setItem(
+      DRAFT_V1_KEY,
+      JSON.stringify({ version: 1, page: 5, reached: 6, language: 'ru', country: 'CH' }),
+    );
+
+    const first = readDraft(localStorage);
+
+    expect(readDraft(localStorage)).toEqual(first);
+    expect(readDraft(localStorage)?.page).toBe(5);
+    expect(JSON.parse(localStorage.getItem(DRAFT_KEY)!)).toMatchObject({
+      version: 2,
+      countries: ['CH'],
+    });
+  });
+
   it('drops a broken draft of the first format', () => {
     localStorage.setItem(DRAFT_V1_KEY, JSON.stringify({ version: 1, page: 5, reached: 6 }));
 

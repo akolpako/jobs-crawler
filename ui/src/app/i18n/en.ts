@@ -2596,6 +2596,8 @@ export const en = {
       ownShort: 'Own point',
       target: 'target per year',
       floor: 'minimum per year',
+      inEach: (label: string, currencies: readonly string[]) =>
+        `${label} in each currency: ${currencies.join(', ')}`,
       stack: (tech: readonly string[]) =>
         tech.length ? `Stack: ${tech.join(', ')}` : 'Stack: the technologies of your search words',
       texts: {
@@ -2651,7 +2653,6 @@ export const en = {
       only: (countries: string) => `Only ${countries}`,
       world: (list: readonly string[]) =>
         `Worldwide: will search in ${new Intl.ListFormat('en', { type: 'conjunction' }).format(list)}`,
-      needsKey: 'Needs an application key: enter it later in Settings → Sources',
       limits: (requests: number, minutes: number) =>
         `up to ${num(requests)} requests a day · every ${num(minutes)} min`,
       limitsNote: 'Limits are changed in Settings → Sources.',

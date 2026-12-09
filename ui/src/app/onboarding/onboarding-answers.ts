@@ -1,9 +1,11 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
+import { SourceConfig } from '../api/source';
 import { I18n } from '../i18n/i18n';
 import {
   byCode,
   countryName,
+  covers,
   initialCountry,
   MergedPreset,
   mergePresets,
@@ -94,6 +96,10 @@ export class OnboardingAnswers {
   readonly countries = signal<readonly string[]>([]);
   /** The countries were restored and are not yet checked against the presets. */
   private readonly unchecked = signal(true);
+  /** The restored draft had no answers: its countries are applied as if just chosen. */
+  private unanswered = false;
+  /** The countries of the sources page 7 has shown, by id: a site of the whole world has none. */
+  private readonly siteCountries = signal<Readonly<Record<string, readonly string[]>>>({});
   /** The presets of the chosen countries as one. */
   readonly merged = computed(() => mergePresets(this.loaded(), this.countries()));
   /** The languages of work and the chosen countries as page 5 writes them. */
@@ -157,6 +163,11 @@ export class OnboardingAnswers {
     this.unchecked.set(false);
     const codes = this.loaded().map((p) => p.code);
     const known = this.countries().filter((code) => codes.includes(code));
+    if (known.length && this.unanswered) {
+      this.countries.set([]);
+      this.applyCountries(known);
+      return;
+    }
     if (known.length) {
       this.countries.set(byCode(known));
       return;
@@ -188,6 +199,7 @@ export class OnboardingAnswers {
     const fail = keep(this.fail(), gone('levelFailWords'), this.ownFail());
     const newFail = after.firstFail.filter((w) => !holds(before.firstFail, w) && !holds(fail, w));
     this.fail.set([...fail, ...newFail]);
+    this.sites.set(this.sites().filter((id) => this.shown(id, codes)));
     const rules = this.storedRules();
     if (!rules) return;
     const dropped = gone('languages').map(workLanguage);
@@ -199,6 +211,20 @@ export class OnboardingAnswers {
           : rule,
       ),
     );
+  }
+
+  /** Remembers the countries of the sources page 7 shows, so a change of countries drops a site it hides. */
+  knowSites(sources: readonly Pick<SourceConfig, 'id' | 'countries'>[]): void {
+    this.siteCountries.update((known) => ({
+      ...known,
+      ...Object.fromEntries(sources.map((s) => [s.id, s.countries])),
+    }));
+  }
+
+  /** A site page 7 has not shown yet stays: its countries are not known. */
+  private shown(id: string, codes: readonly string[]): boolean {
+    const countries = untracked(this.siteCountries)[id];
+    return !countries || covers({ countries: [...countries] }, codes);
   }
 
   private loaded() {
@@ -232,6 +258,7 @@ export class OnboardingAnswers {
    */
   restore(snapshot: AnswersSnapshot | null, countries: readonly string[] = []): void {
     const s = snapshot ?? FIRST;
+    this.unanswered = snapshot === null;
     this.countries.set(countries);
     this.unchecked.set(true);
     this.keywords.set(s.keywords);

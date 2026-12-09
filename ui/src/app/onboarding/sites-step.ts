@@ -1,9 +1,9 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { SourceConfig } from '../api/source';
 import { I18n } from '../i18n/i18n';
 import { SiteBadge } from '../shared/site-badge/site-badge';
-import { andList, countryName, covers, needsKey } from './country-presets';
+import { andList, byCode, countryName, CountryPreset, covers } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
 
@@ -12,13 +12,23 @@ export function browserZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
 }
 
+/** The browser's zone; without one, the zone of the first chosen country with a preset, as the server takes it. */
+export function scheduleZone(
+  browser: string,
+  presets: readonly Pick<CountryPreset, 'code' | 'zone'>[],
+  countries: readonly string[],
+): string {
+  if (browser) return browser;
+  const first = byCode(countries).find((code) => presets.some((p) => p.code === code));
+  return presets.find((p) => p.code === first)?.zone ?? 'UTC';
+}
+
 interface SiteView {
   readonly id: string;
   readonly name: string;
   readonly letter: string | null;
   readonly color: string | null;
   readonly reach: string;
-  readonly key: boolean;
   readonly terms: string | null;
   readonly limits: string;
   readonly on: boolean;
@@ -58,12 +68,7 @@ interface SiteView {
               [name]="site.name"
             />
             <b>{{ site.name }}</b>
-            <span class="reach"
-              >{{ site.reach }}
-              @if (site.key) {
-                <span class="key">{{ w().needsKey }}</span>
-              }
-            </span>
+            <span class="reach">{{ site.reach }}</span>
             @if (site.terms) {
               <a
                 class="terms"
@@ -100,7 +105,7 @@ interface SiteView {
             />
             {{ w().schedule }}
           </label>
-          <span class="zone">{{ w().zone(zone) }}</span>
+          <span class="zone">{{ w().zone(zone()) }}</span>
         </div>
         <p class="warn" [class.quiet]="answers.sites().length > 0">{{ w().none }}</p>
       }
@@ -139,11 +144,6 @@ interface SiteView {
       grid-area: reach;
       color: var(--muted);
       font-size: var(--t-body);
-    }
-    .key {
-      display: block;
-      color: var(--faint);
-      font-size: var(--t-meta);
     }
     .lim {
       grid-area: lim;
@@ -209,7 +209,16 @@ export class SitesStep {
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().onboarding.sites);
   protected readonly sources = inject(JobsApi).sources();
-  protected readonly zone = browserZone();
+  /** The zone the schedule runs in: the browser's, or the one the server takes when the browser gives none. */
+  protected readonly zone = computed(() =>
+    scheduleZone(browserZone(), this.answers.presets.value(), this.answers.countries()),
+  );
+
+  constructor() {
+    effect(() => {
+      if (this.sources.hasValue()) this.answers.knowSites(this.sources.value());
+    });
+  }
 
   protected readonly sites = computed<readonly SiteView[]>(() => {
     const on = this.answers.sites();
@@ -223,7 +232,6 @@ export class SitesStep {
         letter: source.badge?.letter ?? null,
         color: source.badge?.color ?? null,
         reach: this.reach(source),
-        key: needsKey(source),
         terms: source.termsUrl,
         limits: this.w().limits(source.limits.requestsPerDay, source.limits.minIntervalMinutes),
         on: on.includes(source.id),

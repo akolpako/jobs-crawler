@@ -2,7 +2,6 @@ import {
   covers,
   initialCountry,
   mergePresets,
-  needsKey,
   searchesPerWord,
   workLanguage,
 } from './country-presets';
@@ -58,10 +57,5 @@ describe('country presets', () => {
 
   it('counts a site of the whole world once per chosen country', () => {
     expect(searchesPerWord([{ countries: [] }, { countries: ['CH'] }], ['CH', 'ES'])).toBe(3);
-  });
-
-  it('asks for a key only when the source says so', () => {
-    expect(needsKey({})).toBe(false);
-    expect(needsKey({ key: { needed: true } })).toBe(true);
   });
 });

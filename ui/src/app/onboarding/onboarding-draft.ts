@@ -36,12 +36,14 @@ export function readDraft(storage: Storage | undefined): OnboardingDraft | null 
   return draft;
 }
 
-/** A draft of one country: its country becomes the list. It is removed; the next write keeps it in the current format. */
+/** A draft of one country: its country becomes the list, written at once in the current format before it is removed. */
 function readFirstFormat(storage: Storage | undefined): OnboardingDraft | null {
   const text = storage?.getItem(DRAFT_V1_KEY);
   if (!text) return null;
+  const draft = parse(text, 1);
+  if (draft) writeDraft(storage, draft);
   storage?.removeItem(DRAFT_V1_KEY);
-  return parse(text, 1);
+  return draft;
 }
 
 function strings(value: unknown): value is string[] {

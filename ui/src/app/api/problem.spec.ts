@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { en } from '../i18n/en';
 import { ru } from '../i18n/ru';
-import { problemMessage } from './problem';
+import { isProblemOfType, NAME_TAKEN, problemMessage } from './problem';
 
 describe('problemMessage', () => {
   function answer(status: number, error: unknown = null): HttpErrorResponse {
@@ -31,5 +31,20 @@ describe('problemMessage', () => {
 
   it('says something went wrong for an error that is not an answer', () => {
     expect(problemMessage(new Error('boom'), ru.problem)).toBe('Что-то пошло не так.');
+  });
+});
+
+describe('isProblemOfType', () => {
+  const conflict = (error: unknown) =>
+    new HttpErrorResponse({ status: 409, statusText: 'Conflict', error });
+
+  it('tells a taken name by its type', () => {
+    expect(isProblemOfType(conflict({ type: NAME_TAKEN, status: 409 }), NAME_TAKEN)).toBe(true);
+  });
+
+  it('does not take a problem of another type or without one for it', () => {
+    expect(isProblemOfType(conflict({ type: 'about:blank', status: 409 }), NAME_TAKEN)).toBe(false);
+    expect(isProblemOfType(conflict({ status: 409 }), NAME_TAKEN)).toBe(false);
+    expect(isProblemOfType(new Error('no answer'), NAME_TAKEN)).toBe(false);
   });
 });

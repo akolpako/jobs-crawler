@@ -116,14 +116,17 @@ class CompanyController {
         }
     }
 
-    /** Adds a company by hand; 409 when one with the same name is stored. */
+    /** Adds a company by hand; 409 of type {@link ConflictException#NAME_TAKEN} when another goes by its name. */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     CompanyResponse create(@RequestBody CompanyRequest request) {
         return respond(() -> manage.create(request.toEdit()), "");
     }
 
-    /** Replaces the user's fields of the company stored with the request's {@code version}; 409 when it changed. */
+    /**
+     * Replaces the user's fields of the company stored with the request's {@code version}; 409 when it changed, and
+     * 409 of type {@link ConflictException#NAME_TAKEN} when another company goes by one of its names.
+     */
     @PutMapping("/{id}")
     CompanyResponse put(@PathVariable String id, @RequestBody CompanyRequest request) {
         long version = Requests.required(request.version(), "version");
@@ -146,7 +149,7 @@ class CompanyController {
         } catch (UnknownCompanyException e) {
             throw new NotFoundException(e.message());
         } catch (DuplicateCompanyException e) {
-            throw new ConflictException(e.message());
+            throw new ConflictException(e.message(), ConflictException.NAME_TAKEN);
         }
     }
 }

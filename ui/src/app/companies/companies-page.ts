@@ -1,10 +1,21 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { Company, logoAddress } from '../api/company';
-import { problemMessage } from '../api/problem';
+import { isProblemOfType, NAME_TAKEN, problemMessage } from '../api/problem';
 import { shortDay } from '../review/review-view';
 import type { Catalog } from '../i18n/en';
 import { statusPill } from '../shared/status-words';
@@ -98,16 +109,22 @@ export class CompaniesPage implements HasUnsavedChanges {
   protected readonly t = this.i18n.t;
   private readonly router = inject(Router);
   private readonly confirmation = inject(Confirmation);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   /** The selected company from the query. */
   readonly id = input<string>();
 
   protected readonly companies = this.api.companies();
+  /** The companies read; none while the list cannot be read, whose error the page shows instead. */
+  private readonly listed = computed(() =>
+    this.companies.hasValue() ? this.companies.value() : [],
+  );
   protected readonly filter = signal<Filter>('all');
   protected readonly search = signal('');
 
   protected readonly nav = computed<ScreenNavItem[]>(() => {
-    const all = this.companies.value();
+    const all = this.listed();
     const count = (filter: Filter) => all.filter(FILTERS[filter]).length;
     const w = this.t().companies.nav;
     return [
@@ -120,8 +137,7 @@ export class CompaniesPage implements HasUnsavedChanges {
 
   protected readonly shown = computed(() => {
     const q = this.search().trim().toLowerCase();
-    return this.companies
-      .value()
+    return this.listed()
       .filter(FILTERS[this.filter()])
       .filter(
         (company) =>
@@ -150,9 +166,9 @@ export class CompaniesPage implements HasUnsavedChanges {
   );
 
   /** The company of the query, else the first of all companies, so a filter or a search does not swap it. */
-  protected readonly current = computed(() => this.id() ?? this.companies.value()[0]?.id ?? null);
+  protected readonly current = computed(() => this.id() ?? this.listed()[0]?.id ?? null);
   protected readonly selected = computed(
-    () => this.companies.value().find((company) => company.id === this.current()) ?? null,
+    () => this.listed().find((company) => company.id === this.current()) ?? null,
   );
 
   protected readonly vacancies = this.api.companyVacancies(() => this.selected()?.id ?? null);
@@ -194,6 +210,17 @@ export class CompaniesPage implements HasUnsavedChanges {
   });
   readonly unsavedChanges = unsavedChanges(() => formChanges(this.edit(), this.selected()));
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The panel may be scrolled down to Merge: a new message is brought into sight. */
+  private readonly revealMessage = effect(() => {
+    if (!this.message()) return;
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector('[aria-live] > .message')
+          ?.scrollIntoView?.({ block: 'nearest' }),
+      { injector: this.injector },
+    );
+  });
 
   protected readonly mergeWith = linkedSignal({ source: this.current, computation: () => '' });
   protected readonly mergeSearch = linkedSignal({ source: this.current, computation: () => '' });
@@ -201,8 +228,7 @@ export class CompaniesPage implements HasUnsavedChanges {
   private readonly mergeFound = computed(() => {
     const q = this.mergeSearch().trim().toLowerCase();
     const picked = this.mergeWith();
-    return this.companies
-      .value()
+    return this.listed()
       .filter((company) => company.id !== this.current())
       .filter(
         (company) =>
@@ -217,7 +243,7 @@ export class CompaniesPage implements HasUnsavedChanges {
     Math.max(0, this.mergeFound().length - MERGE_MATCHES),
   );
   protected readonly mergeName = computed(
-    () => this.companies.value().find((company) => company.id === this.mergeWith())?.name ?? '',
+    () => this.listed().find((company) => company.id === this.mergeWith())?.name ?? '',
   );
 
   protected readonly adding = signal({ name: '' });
@@ -249,8 +275,6 @@ export class CompaniesPage implements HasUnsavedChanges {
     if (!company) return;
     submit(this.editForm, async () => {
       this.message.set(null);
-      // A 409 on a rename is most likely the taken name: the server's detail names it, in the main language.
-      const renamed = this.edit().name.trim() !== company.name;
       try {
         this.replace(await this.api.saveCompany(company.id, toEdit(this.edit(), company.version)));
         this.editForm().reset();
@@ -261,7 +285,8 @@ export class CompaniesPage implements HasUnsavedChanges {
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           this.companies.reload();
-          if (renamed) {
+          // A taken name is named by the server's detail, in the main language; any other 409 is a stale version.
+          if (isProblemOfType(error, NAME_TAKEN)) {
             this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
             return;
           }
@@ -281,7 +306,7 @@ export class CompaniesPage implements HasUnsavedChanges {
     const company = this.selected();
     const other = this.mergeWith();
     if (!company || !other) return;
-    const name = this.companies.value().find((c) => c.id === other)?.name ?? other;
+    const name = this.listed().find((c) => c.id === other)?.name ?? other;
     const w = this.t().companies;
     const question = {
       title: w.mergeTitle(name, company.name),

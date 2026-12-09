@@ -4,6 +4,8 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.company.CompanyService;
+import io.github.akolpako.jobscrawler.application.company.CompanyStores;
+import io.github.akolpako.jobscrawler.application.company.TakenNames;
 import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
@@ -119,10 +121,12 @@ abstract class BuiltInHarness {
                         new EvaluationGuides(),
                         new StepSaving(
                                 new CompanyService(
-                                        companies,
-                                        vacanciesOf,
-                                        new FakeApplicationRepository(),
-                                        new FakeCompanyLogoStore(),
+                                        new CompanyStores(
+                                                companies,
+                                                vacanciesOf,
+                                                new FakeApplicationRepository(),
+                                                new FakeCompanyLogoStore()),
+                                        new TakenNames(companies, mainSettings),
                                         calendar),
                                 new TranslationService(vacanciesOf, clock)),
                         new StepStores(criteria, mainSettings, vacanciesOf, calendar)),

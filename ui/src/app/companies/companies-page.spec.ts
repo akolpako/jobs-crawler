@@ -1,11 +1,16 @@
 import { ru } from '../i18n/ru';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { company, summary } from '../review/test-data';
 import { CompaniesPage, companyMarks } from './companies-page';
 import { flushProblem } from '../api/problem-testing';
+import { NAME_TAKEN } from '../api/problem';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
@@ -46,7 +51,11 @@ describe('CompaniesPage', () => {
   let element: HTMLElement;
   let vacancies: object;
 
-  async function open(url: string, companyVacancies: object = VACANCIES): Promise<void> {
+  async function open(
+    url: string,
+    companyVacancies: object = VACANCIES,
+    answerCompanies: (request: TestRequest) => void = (request) => request.flush(COMPANIES),
+  ): Promise<void> {
     vacancies = companyVacancies;
     TestBed.configureTestingModule({
       providers: [
@@ -60,7 +69,7 @@ describe('CompaniesPage', () => {
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
     void harness.navigateByUrl(url);
-    await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
+    await vi.waitFor(() => answerCompanies(http.expectOne('/api/companies')));
     await render();
     element = harness.routeNativeElement as HTMLElement;
   }
@@ -74,7 +83,10 @@ describe('CompaniesPage', () => {
     harness.detectChanges();
   }
 
+  const scrollIntoView = Element.prototype.scrollIntoView;
+
   afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
     http.match((request) => request.url === '/api/vacancies');
     http.verify();
   });
@@ -91,6 +103,20 @@ describe('CompaniesPage', () => {
       [b.querySelector('.name')?.textContent, b.querySelector('.n')?.textContent].join(' '),
     );
     expect(nav).toEqual(['All companies 3', 'Targets 1', 'Watch list 0', 'Blocked 1']);
+  });
+
+  it('says there are no companies yet', async () => {
+    await open('/companies', VACANCIES, (request) => request.flush([]));
+
+    expect(element.querySelector('app-data-table')?.textContent).toContain('No companies.');
+  });
+
+  it('says why the companies could not be read', async () => {
+    await open('/companies', VACANCIES, (request) =>
+      request.flush(null, { status: 503, statusText: 'Down' }),
+    );
+
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('The server failed');
   });
 
   it('opens the first company listed when the address names none', async () => {
@@ -174,8 +200,14 @@ describe('CompaniesPage', () => {
     expect(element.querySelectorAll('app-data-table tbody tr')[0].textContent).toContain('Blocked');
   });
 
-  it('reads the companies again when one changed in between', async () => {
+  it('reads the companies again when one changed in between, even after a rename', async () => {
     await open('/companies?id=c1');
+    const name = element.querySelector(
+      'form[aria-label="Your marks of the company"] input.field',
+    ) as HTMLInputElement;
+    name.value = 'Halden Payments';
+    name.dispatchEvent(new Event('input'));
+    await render();
 
     (
       element.querySelector(
@@ -213,6 +245,7 @@ describe('CompaniesPage', () => {
       await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' })),
       409,
       'Компания с именем «Halden Payments» уже есть',
+      { type: NAME_TAKEN },
     );
     await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
     await render();
@@ -220,6 +253,27 @@ describe('CompaniesPage', () => {
     expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
       'Компания с именем «Halden Payments» уже есть',
     );
+  });
+
+  it('brings the message of a save into sight', async () => {
+    const scrolled: Element[] = [];
+    const scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    });
+    Element.prototype.scrollIntoView = scrollIntoView;
+    await open('/companies?id=c1');
+
+    (
+      element.querySelector(
+        'form[aria-label="Your marks of the company"] button[type=submit]',
+      ) as HTMLButtonElement
+    ).click();
+    (await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' }))).flush(
+      company({ version: 3 }),
+    );
+    await render();
+
+    expect(scrolled).toContain(element.querySelector('.notice-ok'));
   });
 
   async function findToMerge(text: string): Promise<void> {

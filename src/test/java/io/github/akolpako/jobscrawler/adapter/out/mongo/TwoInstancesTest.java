@@ -18,7 +18,9 @@ import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.company.CompanyRegistry;
 import io.github.akolpako.jobscrawler.application.company.CompanyService;
+import io.github.akolpako.jobscrawler.application.company.CompanyStores;
 import io.github.akolpako.jobscrawler.application.company.LogoStores;
+import io.github.akolpako.jobscrawler.application.company.TakenNames;
 import io.github.akolpako.jobscrawler.application.config.ConfigStores;
 import io.github.akolpako.jobscrawler.application.config.PresetService;
 import io.github.akolpako.jobscrawler.application.config.SchemaMigrationService;
@@ -412,8 +414,10 @@ class TwoInstancesTest {
                         new FakeTownRepository().downloads(places, Clock.systemUTC()),
                         Clock.systemUTC()),
                 Clock.systemUTC());
-        final CompanyService companyService =
-                new CompanyService(companies, vacancies, applications, logos, pipelineClock);
+        final CompanyService companyService = new CompanyService(
+                new CompanyStores(companies, vacancies, applications, logos),
+                new TakenNames(companies, settings),
+                pipelineClock);
 
         List<String> takeFilterBatchesOfFiveUntilNoneLeft() {
             List<String> taken = new ArrayList<>();

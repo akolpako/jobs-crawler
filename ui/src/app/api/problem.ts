@@ -29,3 +29,13 @@ export function problemMessage(error: unknown, words: Catalog['problem']): strin
   }
   return words.answered(error.status);
 }
+
+/** The problem `type` of a name another record already goes by; its `detail` names the name. */
+export const NAME_TAKEN = 'urn:jobs-crawler:problem:name-taken';
+
+/** Whether the failed request answered a problem of this `type`. */
+export function isProblemOfType(error: unknown, type: string): boolean {
+  if (!(error instanceof HttpErrorResponse)) return false;
+  const body: unknown = error.error;
+  return typeof body === 'object' && body !== null && 'type' in body && body.type === type;
+}

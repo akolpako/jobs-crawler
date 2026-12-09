@@ -5,7 +5,9 @@ import io.github.akolpako.jobscrawler.application.company.CompanyLinkService;
 import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.company.CompanyRegistry;
 import io.github.akolpako.jobscrawler.application.company.CompanyService;
+import io.github.akolpako.jobscrawler.application.company.CompanyStores;
 import io.github.akolpako.jobscrawler.application.company.LogoStores;
+import io.github.akolpako.jobscrawler.application.company.TakenNames;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.company.HomePageReader;
@@ -32,13 +34,22 @@ class CompanyUseCaseConfiguration {
     }
 
     @Bean
-    CompanyService companyService(
+    CompanyStores companyStores(
             CompanyRepository companies,
             VacancyRepository vacancies,
             ApplicationRepository applications,
-            CompanyLogoStore logos,
-            PipelineClock clock) {
-        return new CompanyService(companies, vacancies, applications, logos, clock);
+            CompanyLogoStore logos) {
+        return new CompanyStores(companies, vacancies, applications, logos);
+    }
+
+    @Bean
+    TakenNames takenNames(CompanyRepository companies, SettingsRepository settings) {
+        return new TakenNames(companies, settings);
+    }
+
+    @Bean
+    CompanyService companyService(CompanyStores stores, TakenNames taken, PipelineClock clock) {
+        return new CompanyService(stores, taken, clock);
     }
 
     @Bean

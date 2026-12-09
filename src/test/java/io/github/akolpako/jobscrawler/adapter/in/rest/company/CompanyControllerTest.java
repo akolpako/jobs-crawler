@@ -34,10 +34,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @RestSliceTest
 class CompanyControllerTest {
 
+    private static final String NAME_TAKEN = "urn:jobs-crawler:problem:name-taken";
     private static final Instant NOW = Instant.parse("2026-11-15T12:00:00Z");
     private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
     private static final byte[] OTHER_PNG = {(byte) 0x89, 'P', 'N', 'G', 2};
@@ -182,11 +184,15 @@ class CompanyControllerTest {
     void create_sameName_returnsConflict() {
         given(manage.create(any())).willThrow(new DuplicateCompanyException("Example Post", new RuntimeException()));
 
-        ProblemAssert.assertThat(mvc.post()
-                        .uri("/api/companies")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Example Post\"}"))
+        MvcTestResult result = mvc.post()
+                .uri("/api/companies")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Example Post\"}")
+                .exchange();
+
+        ProblemAssert.assertThat(result)
                 .isProblem(HttpStatus.CONFLICT, "A company named like 'Example Post' is already stored");
+        assertThat(result).bodyJson().extractingPath("$.type").isEqualTo(NAME_TAKEN);
     }
 
     @Test
@@ -232,11 +238,30 @@ class CompanyControllerTest {
         given(manage.edit(eq("c1"), any(), anyLong()))
                 .willThrow(new ConcurrentUpdateException(StoreRefusal.COMPANY_CHANGED.with("c1")));
 
-        ProblemAssert.assertThat(mvc.put()
-                        .uri("/api/companies/c1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"Example Post\", \"version\": 3}"))
+        MvcTestResult result = mvc.put()
+                .uri("/api/companies/c1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Example Post\", \"version\": 3}")
+                .exchange();
+
+        ProblemAssert.assertThat(result)
                 .isProblem(HttpStatus.CONFLICT, "Company c1 changed since it was read, or is gone");
+        assertThat(result).bodyJson().doesNotHavePath("$.type");
+    }
+
+    @Test
+    void put_takenName_returnsNameTakenConflict() {
+        given(manage.edit(eq("c1"), any(), anyLong())).willThrow(new DuplicateCompanyException("Bigtech"));
+
+        MvcTestResult result = mvc.put()
+                .uri("/api/companies/c1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\": \"Bigtech\", \"version\": 3}")
+                .exchange();
+
+        ProblemAssert.assertThat(result)
+                .isProblem(HttpStatus.CONFLICT, "A company named like 'Bigtech' is already stored");
+        assertThat(result).bodyJson().extractingPath("$.type").isEqualTo(NAME_TAKEN);
     }
 
     @Test

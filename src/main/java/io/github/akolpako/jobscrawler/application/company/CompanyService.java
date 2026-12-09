@@ -34,18 +34,15 @@ public class CompanyService implements ManageCompaniesUseCase, QueryCompaniesUse
     private final VacancyRepository vacancies;
     private final ApplicationRepository applications;
     private final CompanyLogoStore logos;
+    private final TakenNames taken;
     private final PipelineClock clock;
 
-    public CompanyService(
-            CompanyRepository companies,
-            VacancyRepository vacancies,
-            ApplicationRepository applications,
-            CompanyLogoStore logos,
-            PipelineClock clock) {
-        this.companies = companies;
-        this.vacancies = vacancies;
-        this.applications = applications;
-        this.logos = logos;
+    public CompanyService(CompanyStores stores, TakenNames taken, PipelineClock clock) {
+        this.companies = stores.companies();
+        this.vacancies = stores.vacancies();
+        this.applications = stores.applications();
+        this.logos = stores.logos();
+        this.taken = taken;
         this.clock = clock;
     }
 
@@ -63,12 +60,14 @@ public class CompanyService implements ManageCompaniesUseCase, QueryCompaniesUse
 
     @Override
     public Company create(CompanyEdit edit) {
+        taken.requireFree(null, edit);
         return companies.insert(Company.named(edit.name()).withUserFields(edit, null));
     }
 
     @Override
     public Company edit(String companyId, CompanyEdit edit, long version) {
         Company stored = companies.findById(companyId).orElseThrow(() -> new UnknownCompanyException(companyId));
+        taken.requireFree(companyId, edit);
         return update(stored.withUserFields(edit, version));
     }
 

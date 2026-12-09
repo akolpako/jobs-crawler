@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.company.CompanyService;
+import io.github.akolpako.jobscrawler.application.company.CompanyStores;
+import io.github.akolpako.jobscrawler.application.company.TakenNames;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInEvaluationService;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInSteps;
@@ -168,7 +170,9 @@ class PipelineServiceTest {
                     new EvaluationGuides(),
                     new StepSaving(
                             new CompanyService(
-                                    companies, vacancies, applications, new FakeCompanyLogoStore(), pipelineClock),
+                                    new CompanyStores(companies, vacancies, applications, new FakeCompanyLogoStore()),
+                                    new TakenNames(companies, new FakeSettingsRepository()),
+                                    pipelineClock),
                             new TranslationService(vacancies, clock)),
                     new StepStores(criteria, new FakeSettingsRepository(), vacancies, pipelineClock)),
             new FakeEvaluateLock(),

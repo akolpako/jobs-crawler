@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateAppl
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.Localized;
+import java.net.URI;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -88,7 +89,12 @@ class RestExceptionHandler {
 
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException e) {
-        return problem(HttpStatus.CONFLICT, e);
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, e);
+        URI type = e.type();
+        if (type != null) {
+            problem.setType(type);
+        }
+        return problem;
     }
 
     /** The answer lists the runs still in progress, so the client can follow them. */

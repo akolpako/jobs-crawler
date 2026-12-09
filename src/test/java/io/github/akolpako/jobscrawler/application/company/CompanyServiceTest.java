@@ -30,6 +30,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -39,6 +40,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -53,12 +55,15 @@ class CompanyServiceTest {
     private final FakeApplicationRepository applications = new FakeApplicationRepository();
     private final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
     private final FakeCompanyLogoStore logos = new FakeCompanyLogoStore();
-    private final CompanyService service = new CompanyService(
-            companies,
-            vacancies,
-            applications,
-            logos,
-            new PipelineClock(new FakeSettingsRepository(), new MutableClock(NOW)));
+    private final FakeSettingsRepository settings = new FakeSettingsRepository();
+    private final CompanyService service = serviceOver(companies);
+
+    private CompanyService serviceOver(CompanyRepository store) {
+        return new CompanyService(
+                new CompanyStores(store, vacancies, applications, logos),
+                new TakenNames(store, settings),
+                new PipelineClock(settings, new MutableClock(NOW)));
+    }
 
     private Company stored(CompanyFixture fixture) {
         return companies.insert(fixture.unsaved().withName("Example AG").build());
@@ -346,6 +351,100 @@ class CompanyServiceTest {
             assertThatThrownBy(() -> service.create(new CompanyEdit("example ag", List.of(), null, false, null)))
                     .isInstanceOf(DuplicateCompanyException.class);
         }
+
+        @Test
+        void create_nameOfStoredWithoutItsSuffix_throwsDuplicate() {
+            settings.save(SettingsFixture.create().withCompanySuffixes("Inc").build());
+            companies.insert(
+                    CompanyFixture.create().unsaved().withName("Bigtech Inc").build());
+
+            assertThatThrownBy(() -> service.create(new CompanyEdit("bigtech", List.of(), null, false, null)))
+                    .isInstanceOf(DuplicateCompanyException.class)
+                    .hasMessage("A company named like 'bigtech' is already stored");
+        }
+    }
+
+    @Nested
+    class TakenName {
+
+        private Company bigtech;
+        private Company aare;
+
+        @BeforeEach
+        void storeTwoCompanies() {
+            settings.save(
+                    SettingsFixture.create().withCompanySuffixes("AG", "Inc").build());
+            bigtech = companies.insert(CompanyFixture.create()
+                    .unsaved()
+                    .withName("Bigtech Inc")
+                    .withAliases("Bigtech Cloud")
+                    .build());
+            aare = companies.insert(
+                    CompanyFixture.create().unsaved().withName("Aare Data AG").build());
+        }
+
+        @Test
+        void edit_renamedToOtherNameWithoutSuffix_throwsDuplicate() {
+            assertThatThrownBy(() -> service.edit(
+                            aare.id(), new CompanyEdit("bigtech", List.of(), null, false, null), aare.version()))
+                    .isInstanceOf(DuplicateCompanyException.class)
+                    .hasMessage("A company named like 'bigtech' is already stored");
+        }
+
+        @Test
+        void edit_aliasIsOtherCompanysName_throwsDuplicate() {
+            assertThatThrownBy(() -> service.edit(
+                            aare.id(),
+                            new CompanyEdit("Aare Data AG", List.of("Bigtech Inc"), null, false, null),
+                            aare.version()))
+                    .isInstanceOf(DuplicateCompanyException.class)
+                    .hasMessage("A company named like 'Bigtech Inc' is already stored");
+        }
+
+        @Test
+        void edit_aliasIsOtherCompanysAlias_throwsDuplicate() {
+            assertThatThrownBy(() -> service.edit(
+                            aare.id(),
+                            new CompanyEdit("Aare Data AG", List.of("Bigtech Cloud AG"), null, false, null),
+                            aare.version()))
+                    .isInstanceOf(DuplicateCompanyException.class);
+        }
+
+        @Test
+        void edit_refusedName_leavesCompanyAsStored() {
+            catchThrowable(() ->
+                    service.edit(aare.id(), new CompanyEdit("bigtech", List.of(), null, false, null), aare.version()));
+
+            assertThat(companies.findById(aare.id()))
+                    .get()
+                    .extracting(Company::name)
+                    .isEqualTo("Aare Data AG");
+        }
+
+        @Test
+        void edit_ownNameAndAliasWithOtherSuffix_isStored() {
+            Company edited = service.edit(
+                    bigtech.id(),
+                    new CompanyEdit("Bigtech", List.of("Bigtech Cloud Inc"), null, false, null),
+                    bigtech.version());
+
+            assertThat(edited)
+                    .extracting(Company::name, Company::aliases)
+                    .containsExactly("Bigtech", List.of("Bigtech Cloud Inc"));
+        }
+
+        @Test
+        void edit_suffixNotInSettings_isStored() {
+            settings.save(SettingsFixture.create()
+                    .withCompanySuffixes("AG")
+                    .withVersion(0)
+                    .build());
+
+            Company edited =
+                    service.edit(aare.id(), new CompanyEdit("bigtech", List.of(), null, false, null), aare.version());
+
+            assertThat(edited.name()).isEqualTo("bigtech");
+        }
     }
 
     @Nested
@@ -501,12 +600,7 @@ class CompanyServiceTest {
             Company keep = stored(CompanyFixture.create());
             Company merged = other(CompanyFixture.create());
             Vacancy vacancy = vacancyOf(merged, VacancyFixture.create().fetched());
-            CompanyService racing = new CompanyService(
-                    new AnotherUserBlocksBeforeFirstDelete(companies),
-                    vacancies,
-                    applications,
-                    logos,
-                    new PipelineClock(new FakeSettingsRepository(), new MutableClock(NOW)));
+            CompanyService racing = serviceOver(new AnotherUserBlocksBeforeFirstDelete(companies));
 
             Company kept = racing.merge(keep.id(), merged.id());
 

@@ -121,7 +121,8 @@ public final class CvChecks {
 
     /**
      * The checks of the CV against a vacancy: its technical words, its language and its role. A role that is nothing
-     * but gender marks and the workload gives no headline check.
+     * but gender marks and the workload gives no headline check. A CV without text gives none: there is nothing to
+     * compare.
      */
     public List<CvFinding> forVacancy(CvExtract extract, CvVacancy vacancy) {
         String text = vacancy.text();
@@ -152,6 +153,9 @@ public final class CvChecks {
     }
 
     private List<CvFinding> forVacancy(CvExtract extract, CvVacancy vacancy, CvFinding.Keywords keywords) {
+        if (!hasText(extract)) {
+            return List.of();
+        }
         String text = vacancy.text();
         String language = vacancy.language();
         if (language == null && text != null) {

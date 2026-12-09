@@ -45,7 +45,7 @@ public class CvCheckService implements CheckCvUseCase {
         Vacancy vacancy = vacancies.findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
         Optional<Cv> found = records.find();
         if (found.isEmpty()) {
-            return new CvFit(false, List.of());
+            return new CvFit(false, false, List.of());
         }
         Cv cv = found.get();
         Translation translation = vacancy.translation();
@@ -56,6 +56,6 @@ public class CvCheckService implements CheckCvUseCase {
         List<CvFinding> findings = advice.isPresent()
                 ? checks.forVacancy(cv.extract(), read, advice.get().keywords())
                 : checks.forVacancy(cv.extract(), read);
-        return new CvFit(true, findings);
+        return new CvFit(true, cv.hasText(), findings);
     }
 }

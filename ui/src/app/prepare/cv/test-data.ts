@@ -109,6 +109,7 @@ export function cvResponse(cv: Cv | null = storedCv(), advice: CvAdvice = CAN_RU
 export function cvFit(values: Partial<CvFit> = {}): CvFit {
   return {
     cv: true,
+    text: true,
     findings: [
       finding({
         key: 'keywords',

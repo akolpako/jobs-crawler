@@ -150,7 +150,7 @@ describe('CvFitPart', () => {
 
   it('leads to Your CV without a CV', async () => {
     await render(
-      cvFit({ cv: false, findings: [], fit: null, advice: { ...CAN_RUN, canRun: false } }),
+      cvFit({ cv: false, text: false, findings: [], fit: null, advice: { ...CAN_RUN, canRun: false } }),
     );
 
     expect(texts('p.lead')).toEqual([
@@ -162,12 +162,32 @@ describe('CvFitPart', () => {
 
   it('says no text was read and offers no recommendations for a scan', async () => {
     await render(
-      cvFit({ findings: [], advice: { canRun: false, blockedBy: 'no_text', estimateUsd: null } }),
+      cvFit({
+        text: false,
+        findings: [],
+        advice: { canRun: false, blockedBy: 'no_text', estimateUsd: null },
+      }),
     );
 
     expect(texts('app-cv-line .words')).toEqual([
       'No text read from your CV, so it cannot be compared with the vacancy. Your CV says why.',
     ]);
+    expect(element.querySelector('app-cv-advice')).toBeNull();
+  });
+
+  it('says no text was read for a scan when recommendations lack a key', async () => {
+    await render(
+      cvFit({
+        text: false,
+        findings: [],
+        advice: { canRun: false, blockedBy: 'key_missing', estimateUsd: null },
+      }),
+    );
+
+    expect(texts('app-cv-line .words')).toEqual([
+      'No text read from your CV, so it cannot be compared with the vacancy. Your CV says why.',
+    ]);
+    expect(element.querySelector('.chips')).toBeNull();
     expect(element.querySelector('app-cv-advice')).toBeNull();
   });
 

@@ -70,6 +70,7 @@ class CvFitControllerTest {
         given(checks.fit("vacancy-1"))
                 .willReturn(new CvFit(
                         true,
+                        true,
                         List.of(
                                 new CvFinding.Keywords(
                                         KeywordSource.SHAPE,
@@ -81,7 +82,7 @@ class CvFitControllerTest {
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo(
-                        "{\"cv\": true, " + NO_FIT + ", \"findings\": ["
+                        "{\"cv\": true, \"text\": true, " + NO_FIT + ", \"findings\": ["
                                 + "{\"key\": \"keywords\", \"severity\": \"info\", " + NO_VALUES
                                 + ", \"language\": null, \"vacancyLanguage\": null, \"source\": \"shape\", \"keywords\": ["
                                 + "{\"term\": \"AWS\", \"importance\": null, \"found\": true},"
@@ -95,7 +96,7 @@ class CvFitControllerTest {
     @Test
     void get_readsAdviceBeforeChecks() {
         given(advice.fit("vacancy-1")).willReturn(Optional.of(NONE));
-        given(checks.fit("vacancy-1")).willReturn(new CvFit(true, List.of()));
+        given(checks.fit("vacancy-1")).willReturn(new CvFit(true, true, List.of()));
 
         assertThat(mvc.get().uri("/api/vacancies/vacancy-1/cv-fit")).hasStatusOk();
 
@@ -106,17 +107,17 @@ class CvFitControllerTest {
 
     @Test
     void get_withoutCv_returnsNoFindings() {
-        given(checks.fit("vacancy-1")).willReturn(new CvFit(false, List.of()));
+        given(checks.fit("vacancy-1")).willReturn(new CvFit(false, false, List.of()));
 
         assertThat(mvc.get().uri("/api/vacancies/vacancy-1/cv-fit"))
                 .hasStatusOk()
                 .bodyJson()
-                .isStrictlyEqualTo("{\"cv\": false, \"findings\": [], \"fit\": null, " + ADVICE + "}");
+                .isStrictlyEqualTo("{\"cv\": false, \"text\": false, \"findings\": [], \"fit\": null, " + ADVICE + "}");
     }
 
     @Test
     void get_callFailed_returnsReason() {
-        given(checks.fit("vacancy-1")).willReturn(new CvFit(true, List.of()));
+        given(checks.fit("vacancy-1")).willReturn(new CvFit(true, true, List.of()));
         given(advice.fit("vacancy-1"))
                 .willReturn(Optional.of(new CvFitView(
                         new AdviceProgress.Failed("run-7", StopReason.INTERRUPTED),

@@ -59,6 +59,7 @@ class CvCheckServiceTest {
         CvFit fit = service.fit(vacancy.id());
 
         assertThat(fit.cv()).isTrue();
+        assertThat(fit.text()).isTrue();
         assertThat(fit.findings())
                 .containsExactly(
                         new CvFinding.Keywords(KeywordSource.SHAPE, List.of(new CvKeyword("AWS", null, false))),
@@ -115,10 +116,24 @@ class CvCheckServiceTest {
     }
 
     @Test
+    void fit_cvWithoutText_saysSoAndHasNoFindings() {
+        records.save(CvFixture.create()
+                .withExtract(CvExtractFixture.create()
+                        .withText("Alex Example")
+                        .withPictures(1)
+                        .build())
+                .build());
+        Vacancy vacancy =
+                store(vacancies, VacancyFixture.create().withText("We use AWS.").fetched());
+
+        assertThat(service.fit(vacancy.id())).isEqualTo(new CvFit(true, false, List.of()));
+    }
+
+    @Test
     void fit_withoutCv_hasNoFindings() {
         Vacancy vacancy = store(vacancies, VacancyFixture.create().fetched());
 
-        assertThat(service.fit(vacancy.id())).isEqualTo(new CvFit(false, List.of()));
+        assertThat(service.fit(vacancy.id())).isEqualTo(new CvFit(false, false, List.of()));
     }
 
     @Test

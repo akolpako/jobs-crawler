@@ -1564,6 +1564,7 @@ export interface components {
             readonly cv: boolean;
             readonly findings: readonly components["schemas"]["CvFindingBody"][];
             readonly fit: components["schemas"]["CvFitAdviceBody"] | null;
+            readonly text: boolean;
         };
         /** @enum {string} */
         readonly CvFormat: "pdf" | "docx";

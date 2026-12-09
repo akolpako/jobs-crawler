@@ -59,7 +59,7 @@ function byImportance(a: CvKeyword, b: CvKeyword): number {
             t().cv.add
           }}</a>
         </section>
-      } @else if (found.advice.blockedBy === 'no_text') {
+      } @else if (!found.text) {
         <section>
           <h4>{{ w.title }}</h4>
           <app-cv-line kind="fail" [label]="t().cv.findings.notRead"

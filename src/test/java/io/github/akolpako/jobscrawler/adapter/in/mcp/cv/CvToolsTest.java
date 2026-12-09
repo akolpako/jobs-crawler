@@ -316,7 +316,7 @@ class CvToolsTest {
     void fitGet_storedAdvice_givesFindingsAndRecommendations() {
         when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
         when(checks.fit("vacancy-1"))
-                .thenReturn(new CvFit(true, List.of(new CvFinding.Headline(false, "Java Engineer"))));
+                .thenReturn(new CvFit(true, true, List.of(new CvFinding.Headline(false, "Java Engineer"))));
         when(advice.fit("vacancy-1"))
                 .thenReturn(Optional.of(new CvFitView(
                         new AdviceProgress.Running("run-3"),
@@ -336,7 +336,7 @@ class CvToolsTest {
     void fitGet_readsAdviceBeforeChecks() {
         when(writing.mainLanguage()).thenReturn(MainLanguage.DE);
         when(advice.fit("vacancy-1")).thenReturn(Optional.of(new CvFitView(new AdviceProgress.Idle(), null, null)));
-        when(checks.fit("vacancy-1")).thenReturn(new CvFit(true, List.of()));
+        when(checks.fit("vacancy-1")).thenReturn(new CvFit(true, true, List.of()));
 
         mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1"));
 
@@ -347,7 +347,7 @@ class CvToolsTest {
 
     @Test
     void fitGet_noCv_isRefusedPlainly() {
-        when(checks.fit("vacancy-1")).thenReturn(new CvFit(false, List.of()));
+        when(checks.fit("vacancy-1")).thenReturn(new CvFit(false, false, List.of()));
         when(advice.fit("vacancy-1")).thenReturn(Optional.empty());
 
         ToolCallAssert.assertThat(mcp.call("cv_fit_get", Map.of("vacancyId", "vacancy-1")))

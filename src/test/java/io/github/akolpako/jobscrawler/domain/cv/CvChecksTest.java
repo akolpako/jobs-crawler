@@ -23,6 +23,8 @@ class CvChecksTest {
             CvSection.LANGUAGES, List.of("Languages"),
             CvSection.CERTIFICATIONS, List.of("Certifications")));
 
+    private static final CvExtract SCAN =
+            CvExtractFixture.create().withText("Alex Example").withPictures(1).build();
     private static final String READABLE = "Alex Example, Java engineer. ".repeat(10);
     private static final String CV_TEXT = """
             Alex Example
@@ -144,6 +146,23 @@ class CvChecksTest {
                                 new CvKeyword("NodeJS", KeywordImportance.REQUIRED, true),
                                 new CvKeyword("K8s", KeywordImportance.PREFERRED, true),
                                 new CvKeyword("Kotlin", KeywordImportance.REQUIRED, false))));
+    }
+
+    @Test
+    void forVacancy_scan_givesNoChecks() {
+        List<CvFinding> findings = checks.forVacancy(SCAN, new CvVacancy("Java Engineer", "We use AWS.", null));
+
+        assertThat(findings).isEmpty();
+    }
+
+    @Test
+    void forVacancy_scanWithWordsOfModel_givesNoChecks() {
+        List<CvFinding> findings = checks.forVacancy(
+                SCAN,
+                new CvVacancy("Java Engineer", "We use AWS.", null),
+                List.of(FitKeywordFixture.create().withTerm("AWS").build()));
+
+        assertThat(findings).isEmpty();
     }
 
     @Test

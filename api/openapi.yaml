@@ -4046,11 +4046,14 @@ components:
           oneOf:
           - $ref: "#/components/schemas/CvFitAdviceBody"
           - type: "null"
+        text:
+          type: boolean
       required:
       - advice
       - cv
       - findings
       - fit
+      - text
     CvFormat:
       type: string
       enum:

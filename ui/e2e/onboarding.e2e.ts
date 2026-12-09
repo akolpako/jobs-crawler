@@ -188,6 +188,7 @@ test.describe('Onboarding', () => {
     await expect(sites.first()).toBeVisible();
     const names = await sites.locator('b').allTextContents();
     expect(names).toContain('LinkedIn');
+    expect(names).toContain('Tecnoempleo');
     expect(names).not.toContain('jobs.ch');
     expect(names).not.toContain('swissdevjobs');
     const linkedIn = sites.filter({ hasText: 'LinkedIn' });
@@ -233,6 +234,7 @@ test.describe('Onboarding', () => {
       'https://static.swissdevjobs.ch/documents/Terms-And-Conditions-2026-current.pdf',
     );
     await expect(page.locator('app-sites-step a.terms')).toHaveCount(4);
+    await expect(page.locator('app-sites-step .src', { hasText: 'Tecnoempleo' })).toHaveCount(0);
     expect((await terms.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 
     await page.getByRole('button', { name: 'Next' }).click();

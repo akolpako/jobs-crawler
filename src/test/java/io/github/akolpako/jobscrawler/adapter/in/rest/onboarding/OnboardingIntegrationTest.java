@@ -83,7 +83,10 @@ class OnboardingIntegrationTest {
                 [{"id": "jobsch", "enabled": true, "keywords": ["java"], "locations": [], "countries": ["CH"]},
                  {"id": "linkedin", "enabled": true, "keywords": ["java"],
                   "locations": [{"query": "Switzerland"}], "countries": []},
-                 {"id": "swissdevjobs", "enabled": false, "countries": ["CH"]}]""");
+                 {"id": "swissdevjobs", "enabled": false, "countries": ["CH"]},
+                 {"id": "tecnoempleo", "enabled": false, "keywords": [], "locations": [], "countries": ["ES"],
+                  "limits": {"pagesPerQuery": 3, "textsPerRun": 100, "pauseMs": 5000,
+                             "minIntervalMinutes": 60, "requestsPerDay": 300}}]""");
         assertThat(mvc.get().uri("/api/criteria")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"version": 1}""");
         assertThat(mvc.get().uri("/api/onboarding")).bodyJson().isLenientlyEqualTo("""
@@ -115,7 +118,8 @@ class OnboardingIntegrationTest {
         assertThat(mvc.get().uri("/api/sources")).bodyJson().isLenientlyEqualTo("""
                 [{"id": "jobsch", "enabled": false, "keywords": []},
                  {"id": "linkedin", "enabled": false, "keywords": [], "locations": []},
-                 {"id": "swissdevjobs", "enabled": false}]""");
+                 {"id": "swissdevjobs", "enabled": false},
+                 {"id": "tecnoempleo", "enabled": false}]""");
         assertThat(mvc.get().uri("/api/onboarding")).bodyJson().isLenientlyEqualTo("""
                 {"needed": true}""");
     }

@@ -247,12 +247,13 @@ describe('CompaniesPage', () => {
       'Компания с именем «Halden Payments» уже есть',
       { type: NAME_TAKEN },
     );
-    await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
     await render();
 
     expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
       'Компания с именем «Halden Payments» уже есть',
     );
+    http.expectNone('/api/companies');
+    expect(name.value).toBe('Halden Payments');
   });
 
   it('brings the message of a save into sight', async () => {
@@ -378,6 +379,29 @@ describe('CompaniesPage', () => {
     post.flush(company({ id: 'c4', name: 'Gurten Software', shortBrief: null }));
 
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/companies?id=c4'));
+  });
+
+  it('shows a refusal of Add by its field, not in the pane of the selected company', async () => {
+    await open('/companies?id=c1');
+
+    const input = element.querySelector('#new-company') as HTMLInputElement;
+    input.value = 'Halden Payments';
+    input.dispatchEvent(new Event('input'));
+    await render();
+    (element.querySelector('form.add button') as HTMLButtonElement).click();
+    flushProblem(
+      await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/companies' })),
+      409,
+      'A company named like Halden Payments is already stored',
+      { type: NAME_TAKEN },
+    );
+    await render();
+
+    expect(element.querySelector('form.add .notice-error')?.textContent?.trim()).toBe(
+      'A company named like Halden Payments is already stored',
+    );
+    expect(input.getAttribute('aria-describedby')).toBe('new-company-error');
+    expect(element.querySelector('[pane] .notice-error')).toBeNull();
   });
 
   describe('leaving the page', () => {

@@ -62,6 +62,7 @@
           class="field"
           [formField]="addForm.name"
           [placeholder]="t().companies.name"
+          [attr.aria-describedby]="addError() ? 'new-company-error' : null"
         />
         <button
           type="submit"
@@ -71,6 +72,11 @@
           {{ t().companies.add }}
         </button>
       </span>
+      <div aria-live="polite">
+        @if (addError(); as error) {
+          <p class="notice-error message" id="new-company-error">{{ error }}</p>
+        }
+      </div>
     </form>
   </div>
 

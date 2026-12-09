@@ -123,6 +123,22 @@ const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'companies-add-refused',
+    looks: ['dark', 'phone'],
+    host: 'app-companies-page',
+    async open(page, request) {
+      const id = await idOf(request, '/api/companies', 'Helvetic Payments AG');
+      await page.goto(`/companies?id=${id}`);
+      await expect(page.locator('app-companies-page [pane] h3')).toHaveText('Helvetic Payments AG');
+      await page.locator('#new-company').fill('Helvetic Payments');
+      await page.locator('form.add button[type=submit]').click();
+      await expect(page.locator('form.add .notice-error')).toContainText('Helvetic Payments');
+      await expect(page.locator('app-companies-page [pane] .notice-error')).toHaveCount(0);
+      await page.locator('#new-company').scrollIntoViewIfNeeded();
+    },
+    areas: {},
+  },
+  {
     name: 'sources',
     host: 'app-sources-page',
     looks: ['phone'],

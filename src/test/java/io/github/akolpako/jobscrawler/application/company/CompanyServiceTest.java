@@ -411,6 +411,30 @@ class CompanyServiceTest {
         }
 
         @Test
+        void edit_oldPairSharingNameWithoutSuffix_isStored() {
+            Company older = companies.insert(
+                    CompanyFixture.create().unsaved().withName("Bigtech").build());
+
+            Company edited =
+                    service.edit(older.id(), new CompanyEdit("Bigtech", List.of(), null, true, null), older.version());
+
+            assertThat(edited.watched()).isTrue();
+        }
+
+        @Test
+        void edit_oldPairWithNewAliasOfOther_throwsDuplicate() {
+            Company older = companies.insert(
+                    CompanyFixture.create().unsaved().withName("Bigtech").build());
+
+            assertThatThrownBy(() -> service.edit(
+                            older.id(),
+                            new CompanyEdit("Bigtech", List.of("Bigtech Cloud"), null, false, null),
+                            older.version()))
+                    .isInstanceOf(DuplicateCompanyException.class)
+                    .hasMessage("A company named like 'Bigtech Cloud' is already stored");
+        }
+
+        @Test
         void edit_refusedName_leavesCompanyAsStored() {
             catchThrowable(() ->
                     service.edit(aare.id(), new CompanyEdit("bigtech", List.of(), null, false, null), aare.version()));

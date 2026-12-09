@@ -247,6 +247,8 @@ export class CompaniesPage implements HasUnsavedChanges {
   );
 
   protected readonly adding = signal({ name: '' });
+  /** The refusal of Add, shown by its field and not in the pane of the selected company. */
+  protected readonly addError = signal<string | null>(null);
   protected readonly addForm = form(this.adding, (path) => {
     required(path.name);
   });
@@ -284,12 +286,13 @@ export class CompaniesPage implements HasUnsavedChanges {
         });
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.companies.reload();
-          // A taken name is named by the server's detail, in the main language; any other 409 is a stale version.
+          // A taken name is named by the server's detail, in the main language, and the input stays to be fixed;
+          // any other 409 is a stale version, read again.
           if (isProblemOfType(error, NAME_TAKEN)) {
             this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
             return;
           }
+          this.companies.reload();
           this.message.set({
             kind: 'error',
             text: this.t().companies.conflict,
@@ -333,6 +336,7 @@ export class CompaniesPage implements HasUnsavedChanges {
     event.preventDefault();
     submit(this.addForm, async () => {
       this.message.set(null);
+      this.addError.set(null);
       try {
         const company = await this.api.createCompany(
           toEdit({ ...toForm(null), name: this.adding().name }),
@@ -342,7 +346,7 @@ export class CompaniesPage implements HasUnsavedChanges {
         this.addForm().reset();
         this.choose(company.id);
       } catch (error) {
-        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+        this.addError.set(problemMessage(error, this.t().problem));
       }
     });
   }

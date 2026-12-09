@@ -67,7 +67,7 @@ public class CompanyService implements ManageCompaniesUseCase, QueryCompaniesUse
     @Override
     public Company edit(String companyId, CompanyEdit edit, long version) {
         Company stored = companies.findById(companyId).orElseThrow(() -> new UnknownCompanyException(companyId));
-        taken.requireFree(companyId, edit);
+        taken.requireFree(stored, edit);
         return update(stored.withUserFields(edit, version));
     }
 

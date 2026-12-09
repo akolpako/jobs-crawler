@@ -193,6 +193,45 @@ test.describe('Onboarding', () => {
     await expect(page.locator('.warn a').first()).toHaveCSS('text-decoration-line', 'underline');
   });
 
+  test('the agent console plays without moving anything around it', async ({ page, request }) => {
+    await emptyDatabase(request);
+    await open(page);
+    await walkTo(page, 8);
+    await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
+    const agentConsole = page.locator('app-agent-console');
+    await expect(agentConsole.locator('p.wait')).not.toHaveCount(0);
+    await page.evaluate(() => {
+      const boxes = new Map<Element, string>();
+      const inside = document.querySelector('app-agent-console')!;
+      for (const el of document.querySelectorAll('body *')) {
+        if (inside.contains(el) && el !== inside) continue;
+        boxes.set(el, JSON.stringify(el.getBoundingClientRect()));
+      }
+      (window as unknown as { boxes: typeof boxes }).boxes = boxes;
+    });
+    await expect(agentConsole.locator('p.wait')).toHaveCount(0, { timeout: 5000 });
+    const moved = await page.evaluate(() => {
+      const boxes = (window as unknown as { boxes: Map<Element, string> }).boxes;
+      const out: string[] = [];
+      boxes.forEach((before, el) => {
+        if (JSON.stringify(el.getBoundingClientRect()) !== before) {
+          out.push(`${el.tagName.toLowerCase()}.${el.className}`);
+        }
+      });
+      return out;
+    });
+    expect(moved).toEqual([]);
+    await expect(agentConsole.locator('p')).toHaveText([
+      '› /jobs evaluate',
+      'evaluation_next_batch · 12 vacancies',
+      'evaluation_submit_rating · green 3',
+      'Done: 3 in Review',
+      '› /jobs prepare',
+      'cv_fit_get · Senior Java Engineer',
+      'Done: the CV checked against the vacancy',
+    ]);
+  });
+
   test('page 1 has the structure agreed', async ({ page, request }) => {
     await emptyDatabase(request);
     await open(page);

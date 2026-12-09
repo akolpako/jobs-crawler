@@ -1,3 +1,4 @@
+import type { ConsoleLine } from '../onboarding/agent-console';
 import { Formats } from './formats';
 import { LOCALES } from './language';
 import { plural } from './plural';
@@ -2643,12 +2644,14 @@ export const de: Catalog = {
       inClaude: 'So sieht es in Claude Code aus',
       inApp: 'So sieht es in der App aus',
       console: [
-        '/jobs evaluate',
-        'evaluation_next_batch · 12 Stellen',
-        'evaluation_submit_filter · 9 durch',
-        'evaluation_submit_rating · 3 grün',
-        'Fertig: 3 in Review',
-      ] as readonly string[],
+        { kind: 'prompt', text: '/jobs evaluate' },
+        { kind: 'tool', text: 'evaluation_next_batch · 12 Stellen' },
+        { kind: 'tool', text: 'evaluation_submit_rating · 3 grün' },
+        { kind: 'fin', text: 'Fertig: 3 in Review' },
+        { kind: 'prompt', text: '/jobs prepare' },
+        { kind: 'tool', text: 'cv_fit_get · Senior Java Engineer' },
+        { kind: 'fin', text: 'Fertig: CV mit der Stelle abgeglichen' },
+      ] as readonly ConsoleLine[],
       agentNote:
         'Die Bewertung startet /jobs evaluate. Die Vorbereitung einer ausgewählten Stelle ist ein eigener Befehl, /jobs prepare: mehr dazu im nächsten Schritt.',
       install: 'Skill installieren',

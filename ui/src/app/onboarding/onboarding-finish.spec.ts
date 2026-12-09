@@ -232,13 +232,13 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(primary().disabled).toBe(true);
     });
 
-    it('shows the still console and the link to the skill for the agent', async () => {
+    it('shows the console with both commands and the link to the skill for the agent', async () => {
       await openOn(8);
 
       await click(element.querySelector<HTMLInputElement>('input[name=ob-mode][value=agent]')!);
 
       expect(text(element.querySelector('.con'))).toBe(
-        '› /jobs evaluate evaluation_next_batch · 12 vacancies evaluation_submit_filter · passed 9 evaluation_submit_rating · green 3 Done: 3 in Review',
+        '› /jobs evaluate evaluation_next_batch · 12 vacancies evaluation_submit_rating · green 3 Done: 3 in Review › /jobs prepare cv_fit_get · Senior Java Engineer Done: the CV checked against the vacancy',
       );
       expect(element.querySelector<HTMLAnchorElement>('a[target=_blank]')!.href).toBe(
         'https://github.com/akolpako/jobs-crawler#the-jobs-skill',

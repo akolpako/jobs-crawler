@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { httpResource } from '@angular/common/http';
 import { ModelChoices, ModelKey, ModelSettings } from '../api/model';
 import { usd } from '../api/money';
@@ -8,6 +8,7 @@ import { TIERS, tierView } from '../settings/ai/model-choice';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { EvaluationMode, OnboardingAnswers, Tier } from './onboarding-answers';
 import { StepIcon } from './step-icon';
+import { AgentConsole } from './agent-console';
 
 /** Where the `/jobs` skill and how to install it are described. */
 export const SKILL_URL = 'https://github.com/akolpako/jobs-crawler#the-jobs-skill';
@@ -16,12 +17,13 @@ const MODES: readonly EvaluationMode[] = ['agent', 'builtin'];
 const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
 
 /**
- * Page 8: who evaluates. The agent shows a still console and the MCP connection; the built-in evaluation the stages
- * of the app, the key form of Settings → AI and the tiers. The key is saved at once and never goes into the draft.
+ * Page 8: who evaluates. The agent shows a console that plays `/jobs evaluate` and `/jobs prepare` once, and the MCP
+ * connection; the built-in evaluation the stages of the app, the key form of Settings → AI and the tiers.
+ * The key is saved at once and never goes into the draft.
  */
 @Component({
   selector: 'app-evaluate-step',
-  imports: [AiKeyCard, StagePicture, StepIcon],
+  imports: [AgentConsole, AiKeyCard, StagePicture, StepIcon],
   template: `
     <header class="head">
       <app-step-icon [page]="8" />
@@ -49,13 +51,7 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
           <p class="what">{{ w().agentWhat }}</p>
           <section class="part aside" aria-labelledby="h-ex">
             <h2 id="h-ex">{{ w().inClaude }}</h2>
-            <div class="con" aria-hidden="true">
-              @for (line of w().console; track $index) {
-                <p [class.tool]="$index > 0 && !$last" [class.fin]="$last">
-                  {{ $first ? '› ' : '' }}{{ line }}
-                </p>
-              }
-            </div>
+            <app-agent-console class="con" [lines]="w().console" [still]="still()" />
             <p class="note">{{ w().agentNote }}</p>
             <p class="note">
               <a [href]="skillUrl" target="_blank" rel="noopener">{{ w().install }}</a>
@@ -191,29 +187,6 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
     .small {
       margin: 0;
       font-size: var(--t-body);
-    }
-    .con {
-      --con-bg: oklch(19% 0.008 250);
-      min-height: 152px;
-      padding: 12px 16px;
-      border-radius: var(--r-l);
-      background: var(--con-bg);
-      color: oklch(92% 0.005 250);
-      font: 400 var(--t-meta) / 1.7 var(--font-num);
-      font-family: 'Atkinson Hyperlegible Mono', Menlo, Consolas, ui-monospace, monospace;
-      box-shadow: inset 0 0 0 1px oklch(30% 0.01 250);
-    }
-    .con p {
-      margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .con .tool {
-      color: oklch(78% 0.1 288);
-    }
-    .con .fin {
-      color: oklch(80% 0.15 150);
     }
     pre {
       margin: 0;
@@ -366,6 +339,9 @@ export class EvaluateStep {
   protected readonly skillUrl = SKILL_URL;
   protected readonly mcpJson = `{"mcpServers": {"jobs": {"type": "http",\n  "url": "${globalThis.location?.origin ?? ''}/mcp"}}}`;
   protected readonly copied = signal(false);
+
+  /** No motion: the console stands on its last frame. */
+  readonly still = input(false);
 
   /** "Ввести ключ позже": the next page. */
   readonly later = output();

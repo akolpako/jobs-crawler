@@ -1,3 +1,4 @@
+import type { ConsoleLine } from '../onboarding/agent-console';
 import { Formats } from './formats';
 import { LOCALES } from './language';
 import { Catalog } from './en';
@@ -2601,12 +2602,14 @@ export const ru: Catalog = {
       inClaude: 'Так это выглядит в Claude Code',
       inApp: 'Так это выглядит в приложении',
       console: [
-        '/jobs evaluate',
-        'evaluation_next_batch · 12 вакансий',
-        'evaluation_submit_filter · прошли 9',
-        'evaluation_submit_rating · зелёных 3',
-        'Готово: 3 в Review',
-      ] as readonly string[],
+        { kind: 'prompt', text: '/jobs evaluate' },
+        { kind: 'tool', text: 'evaluation_next_batch · 12 вакансий' },
+        { kind: 'tool', text: 'evaluation_submit_rating · зелёных 3' },
+        { kind: 'fin', text: 'Готово: 3 в Review' },
+        { kind: 'prompt', text: '/jobs prepare' },
+        { kind: 'tool', text: 'cv_fit_get · Senior Java Engineer' },
+        { kind: 'fin', text: 'Готово: CV сверено с вакансией' },
+      ] as readonly ConsoleLine[],
       agentNote:
         'Оценку запускает /jobs evaluate. Подготовка отобранной вакансии это отдельная команда, /jobs prepare: о ней на следующем шаге.',
       install: 'Установить скил',

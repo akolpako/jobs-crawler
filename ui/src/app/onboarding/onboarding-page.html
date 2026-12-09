@@ -81,7 +81,7 @@
             <app-sites-step />
           }
           @case (8) {
-            <app-evaluate-step (later)="go(9, 'fwd')" />
+            <app-evaluate-step [still]="!motion" (later)="go(9, 'fwd')" />
           }
           @case (9) {
             <app-cv-step [resumed]="resumed()" />

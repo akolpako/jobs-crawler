@@ -1,3 +1,4 @@
+import type { ConsoleLine } from '../onboarding/agent-console';
 import { Formats } from './formats';
 import { LOCALES } from './language';
 import { plural } from './plural';
@@ -2667,12 +2668,14 @@ export const en = {
       inClaude: 'This is how it looks in Claude Code',
       inApp: 'This is how it looks in the app',
       console: [
-        '/jobs evaluate',
-        'evaluation_next_batch · 12 vacancies',
-        'evaluation_submit_filter · passed 9',
-        'evaluation_submit_rating · green 3',
-        'Done: 3 in Review',
-      ] as readonly string[],
+        { kind: 'prompt', text: '/jobs evaluate' },
+        { kind: 'tool', text: 'evaluation_next_batch · 12 vacancies' },
+        { kind: 'tool', text: 'evaluation_submit_rating · green 3' },
+        { kind: 'fin', text: 'Done: 3 in Review' },
+        { kind: 'prompt', text: '/jobs prepare' },
+        { kind: 'tool', text: 'cv_fit_get · Senior Java Engineer' },
+        { kind: 'fin', text: 'Done: the CV checked against the vacancy' },
+      ] as readonly ConsoleLine[],
       agentNote:
         'The evaluation is started by /jobs evaluate. Preparing a chosen vacancy is a command of its own, /jobs prepare: more on the next page.',
       install: 'Install the skill',

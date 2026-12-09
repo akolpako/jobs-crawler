@@ -28,6 +28,14 @@ async function choose(page: Page, file: { name: string; mimeType: string; buffer
   await page.locator('input[type=file]').setInputFiles(file);
 }
 
+/**
+ * How long the line after a whole database imported may take: the import answers once every collection is staged,
+ * indexed and renamed over the old one. The workers' databases share one embedded MongoDB, which runs these catalog
+ * changes one after another, so when every worker replaces its database at once the answer comes after about 1.4 s
+ * times the number of workers instead of 1.4 s, past the 5 s of an expectation.
+ */
+const WHOLE_IMPORT_MS = 20_000;
+
 async function criteriaVersion(request: APIRequestContext): Promise<number> {
   return (await (await request.get(`${SERVER}/api/criteria`)).json()).version;
 }
@@ -73,6 +81,7 @@ test.describe('Settings, export and import', () => {
 
     await expect(page.locator('app-export-page .notice-ok')).toContainText(
       'The app reloads to show it…',
+      { timeout: WHOLE_IMPORT_MS },
     );
     await reloaded;
     await expect(page.getByRole('heading', { name: 'Export / import' })).toBeVisible();

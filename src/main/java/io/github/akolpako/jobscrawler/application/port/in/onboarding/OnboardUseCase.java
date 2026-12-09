@@ -1,8 +1,10 @@
 package io.github.akolpako.jobscrawler.application.port.in.onboarding;
 
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.domain.onboarding.CountryPreset;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import java.util.List;
 
 /**
  * The first configuration of a database, written in one call at the end of the onboarding. A database is configured
@@ -12,6 +14,9 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 public interface OnboardUseCase {
 
     OnboardingStatus status();
+
+    /** The countries the onboarding offers, by code. */
+    List<CountryPreset> countries();
 
     /**
      * Checks every part, then writes the country, the sources, the criteria and the settings, in that order.

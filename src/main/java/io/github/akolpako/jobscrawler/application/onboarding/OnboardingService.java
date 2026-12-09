@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardingS
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.RuleDraft;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.SourceChoice;
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
+import io.github.akolpako.jobscrawler.application.port.out.onboarding.CountryPresets;
 import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
@@ -24,6 +25,8 @@ import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.onboarding.CountryPreset;
+import io.github.akolpako.jobscrawler.domain.onboarding.PresetMerge;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
@@ -60,23 +63,31 @@ public class OnboardingService implements OnboardUseCase {
     /** The reevaluation of the settings written, which the criteria get before those settings exist. */
     static final int REEVALUATE_DAYS = Settings.DEFAULT_REEVALUATE_DAYS;
 
-    private static final String FALLBACK_ZONE = "Europe/Zurich";
+    private static final ZoneId UTC = ZoneId.of("UTC");
     private static final Set<String> ISO_COUNTRIES = Set.of(Locale.getISOCountries());
 
     private final OnboardingStores stores;
     private final ConfigureUseCase configure;
     private final ManageCriteriaUseCase criteria;
     private final ManagePlacesUseCase places;
+    private final CountryPresets presets;
 
     public OnboardingService(
             OnboardingStores stores,
             ConfigureUseCase configure,
             ManageCriteriaUseCase criteria,
-            ManagePlacesUseCase places) {
+            ManagePlacesUseCase places,
+            CountryPresets presets) {
         this.stores = stores;
         this.configure = configure;
         this.criteria = criteria;
         this.places = places;
+        this.presets = presets;
+    }
+
+    @Override
+    public List<CountryPreset> countries() {
+        return presets.all();
     }
 
     @Override
@@ -90,10 +101,10 @@ public class OnboardingService implements OnboardUseCase {
     @Override
     public Onboarded onboard(Onboarding onboarding) {
         requireNotConfigured();
-        Settings settings = settings(onboarding);
         List<String> countries = part("countries", () -> countries(onboarding.countries()));
+        Settings settings = settings(onboarding, merge(countries));
         Criteria changed = part("criteria", () -> criteria(onboarding.criteria()));
-        List<SourceOverview> chosen = part("sources", () -> sources(onboarding.sources()));
+        List<SourceOverview> chosen = part("sources", () -> sources(onboarding.sources(), countries));
         part("keywords", () -> checkKeywords(chosen, onboarding.keywords()));
 
         List<SourceLocation> locations =
@@ -113,32 +124,44 @@ public class OnboardingService implements OnboardUseCase {
         }
     }
 
-    private static Settings settings(Onboarding onboarding) {
+    /** The presets of the chosen countries; a country without one adds nothing. */
+    private Optional<PresetMerge> merge(List<String> countries) {
+        return CountryPreset.merge(presets.all().stream()
+                .filter(preset -> countries.contains(preset.code()))
+                .toList());
+    }
+
+    private static Settings settings(Onboarding onboarding, Optional<PresetMerge> merge) {
         MainLanguage language = part("language", () -> MainLanguage.of(onboarding.language()));
         TitleRules titleRules =
                 part("titleRules", () -> new TitleRules(onboarding.titlePass(), onboarding.titleFail(), List.of()));
-        Schedule schedule = new Schedule(onboarding.schedule(), Schedule.DEFAULT.cron(), zone(onboarding.zone()));
+        ZoneId fallback = merge.map(PresetMerge::zone).orElse(UTC);
+        Schedule schedule =
+                new Schedule(onboarding.schedule(), Schedule.DEFAULT.cron(), zone(onboarding.zone(), fallback));
         return new Settings(
                 titleRules,
-                Settings.DEFAULT_COMPANY_SUFFIXES,
+                merge.map(PresetMerge::companySuffixes).orElse(Settings.DEFAULT_COMPANY_SUFFIXES),
                 REEVALUATE_DAYS,
                 Settings.DEFAULT_DEDUP_THRESHOLD,
-                DuplicateWords.defaults(),
+                merge.map(PresetMerge::duplicateWords).orElseGet(DuplicateWords::defaults),
                 schedule,
                 language,
                 null);
     }
 
-    private static String zone(String given) {
+    private static String zone(String given, ZoneId fallback) {
         try {
             return ZoneId.of(given).getId();
         } catch (DateTimeException e) {
-            return FALLBACK_ZONE;
+            return fallback.getId();
         }
     }
 
-    /** Upper case, each once, in the order given. */
+    /** Upper case, each once, in the order given; at least one. */
     private static List<String> countries(List<String> given) {
+        if (given.isEmpty()) {
+            throw new InvalidValueException(OnboardingRefusal.NO_COUNTRY.with());
+        }
         Set<String> codes = new LinkedHashSet<>();
         for (String code : given) {
             String upper = code.strip().toUpperCase(Locale.ROOT);
@@ -174,8 +197,11 @@ public class OnboardingService implements OnboardUseCase {
                 .toList();
     }
 
-    /** The stored sources the choices name, in their order; each must have an adapter. */
-    private List<SourceOverview> sources(List<SourceChoice> choices) {
+    /**
+     * The stored sources the choices name, in their order; each must have an adapter, and one that is switched on
+     * must cover a chosen country or the whole world.
+     */
+    private List<SourceOverview> sources(List<SourceChoice> choices, List<String> countries) {
         Map<String, SourceOverview> stored = configure.sources().stream()
                 .collect(Collectors.toMap(overview -> overview.config().id(), Function.identity()));
         List<SourceOverview> chosen = new ArrayList<>();
@@ -187,9 +213,22 @@ public class OnboardingService implements OnboardUseCase {
             if (overview.badge() == null) {
                 throw refusedSource(new SourceWithoutAdapterException(choice.id()));
             }
+            if (choice.enabled() && outside(overview, countries)) {
+                throw invalidPart(
+                        "sources",
+                        new InvalidValueException(OnboardingRefusal.SOURCE_OUTSIDE_COUNTRIES.with(
+                                choice.id(),
+                                String.join(
+                                        ", ",
+                                        overview.countries().stream().sorted().toList()))));
+            }
             chosen.add(overview);
         }
         return chosen;
+    }
+
+    private static boolean outside(SourceOverview overview, List<String> countries) {
+        return !overview.countries().isEmpty() && countries.stream().noneMatch(overview.countries()::contains);
     }
 
     private static InvalidPartException refusedSource(LocalizedException refusal) {

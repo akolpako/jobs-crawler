@@ -5,18 +5,22 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ProblemAssert;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownFileSource;
 import java.io.IOException;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -30,6 +34,15 @@ class OnboardingIntegrationTest {
                           "plus": [{"n": 1, "text": "Kotlin in the stack.", "weight": 3}], "minus": []},
              "sources": [{"id": "linkedin", "enabled": true}, {"id": "jobsch", "enabled": true}],
              "schedule": {"enabled": false}}""";
+
+    private static final String SPAIN_WITH_JOBSCH = """
+            {"language": "en", "zone": "Mars/Olympus", "countries": ["ES"], "keywords": ["java"],
+             "titleRules": {"pass": ["java"], "fail": []},
+             "criteria": {"hardRules": [], "plus": [{"n": 1, "text": "Kotlin in the stack.", "weight": 3}], "minus": []},
+             "sources": [{"id": "linkedin", "enabled": true}, {"id": "jobsch", "enabled": true}],
+             "schedule": {"enabled": false}}""";
+    private static final String SPAIN = SPAIN_WITH_JOBSCH.replace(
+            "{\"id\": \"jobsch\", \"enabled\": true}", "{\"id\": \"jobsch\", \"enabled\": false}");
 
     @Autowired
     private MockMvcTester mvc;
@@ -71,5 +84,48 @@ class OnboardingIntegrationTest {
                 {"version": 1}""");
         assertThat(mvc.get().uri("/api/onboarding")).bodyJson().isLenientlyEqualTo("""
                 {"needed": false}""");
+    }
+
+    @Test
+    void countries_withoutSettings_areThePresetsByCode() {
+        assertThat(mvc.get().uri("/api/onboarding/countries"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$[*].code")
+                .isEqualTo(List.of("CH", "ES"));
+    }
+
+    @Test
+    void onboard_spainWithASwissSite_isRefusedWithoutWriting() {
+        MvcTestResult result = mvc.post()
+                .uri("/api/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SPAIN_WITH_JOBSCH)
+                .exchange();
+
+        ProblemAssert.assertThat(result)
+                .isProblem(
+                        HttpStatus.BAD_REQUEST,
+                        "Onboarding, part sources: Source jobsch searches only outside the chosen countries;"
+                                + " its countries: CH");
+        assertThat(mvc.get().uri("/api/sources")).bodyJson().isLenientlyEqualTo("""
+                [{"id": "jobsch", "enabled": false, "keywords": []},
+                 {"id": "linkedin", "enabled": false, "keywords": [], "locations": []},
+                 {"id": "swissdevjobs", "enabled": false}]""");
+        assertThat(mvc.get().uri("/api/onboarding")).bodyJson().isLenientlyEqualTo("""
+                {"needed": true}""");
+    }
+
+    @Test
+    void onboard_spain_writesSpanishSuffixesAndMadrid() {
+        mvc.post()
+                .uri("/api/onboarding")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(SPAIN)
+                .exchange();
+
+        assertThat(mvc.get().uri("/api/settings")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"companySuffixes": ["S.L.", "S.L.U.", "S.A.", "SL", "SLU", "SA", "Ltd", "Inc"],
+                 "schedule": {"zone": "Europe/Madrid"}}""");
     }
 }

@@ -1185,6 +1185,32 @@ paths:
           description: A fault of the server
       tags:
       - onboarding-controller
+  /api/onboarding/countries:
+    get:
+      operationId: onboardingCountries
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OnboardingCountryResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - onboarding-controller
   /api/pipeline:
     get:
       operationId: pipelinePipeline
@@ -5242,6 +5268,44 @@ components:
       required:
       - criteriaVersion
       - settings
+    OnboardingCountryResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        currency:
+          type: string
+        firstFail:
+          type: array
+          items:
+            type: string
+        languages:
+          type: array
+          items:
+            type: string
+        levelFailWords:
+          type: array
+          items:
+            type: string
+        passWords:
+          type: array
+          items:
+            type: string
+        searchWords:
+          type: array
+          items:
+            type: string
+        zone:
+          type: string
+      required:
+      - code
+      - currency
+      - firstFail
+      - languages
+      - levelFailWords
+      - passWords
+      - searchWords
+      - zone
     OnboardingCriteria:
       type: object
       properties:

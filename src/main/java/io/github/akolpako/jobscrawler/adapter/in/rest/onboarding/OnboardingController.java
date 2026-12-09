@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.onboarding;
 
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardUseCase;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,6 +22,12 @@ class OnboardingController {
     @GetMapping
     OnboardingStatusResponse status() {
         return OnboardingStatusResponse.from(onboard.status());
+    }
+
+    /** The countries to choose from, by code; answered before the database has settings. */
+    @GetMapping("/countries")
+    List<OnboardingCountryResponse> countries() {
+        return onboard.countries().stream().map(OnboardingCountryResponse::from).toList();
     }
 
     /**

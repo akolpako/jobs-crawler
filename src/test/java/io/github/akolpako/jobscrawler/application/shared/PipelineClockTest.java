@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 
 class PipelineClockTest {
@@ -19,10 +20,10 @@ class PipelineClockTest {
             new PipelineClock(settings, new MutableClock(HALF_PAST_11_PM_13_NOV_LOS_ANGELES));
 
     @Test
-    void zone_noSettings_isZurich() {
+    void zone_noSettings_isUtc() {
         ZoneId zone = clock.zone();
 
-        assertThat(zone).isEqualTo(ZoneId.of("Europe/Zurich"));
+        assertThat(zone).isEqualTo(ZoneOffset.UTC);
     }
 
     @Test

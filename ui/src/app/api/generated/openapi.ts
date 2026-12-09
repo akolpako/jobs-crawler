@@ -500,6 +500,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/onboarding/countries": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["onboardingCountries"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/pipeline": {
         readonly parameters: {
             readonly query?: never;
@@ -1966,6 +1982,16 @@ export interface components {
             /** Format: int32 */
             readonly criteriaVersion: number;
             readonly settings: components["schemas"]["SettingsBody"];
+        };
+        readonly OnboardingCountryResponse: {
+            readonly code: string;
+            readonly currency: string;
+            readonly firstFail: readonly string[];
+            readonly languages: readonly string[];
+            readonly levelFailWords: readonly string[];
+            readonly passWords: readonly string[];
+            readonly searchWords: readonly string[];
+            readonly zone: string;
         };
         readonly OnboardingCriteria: {
             readonly hardRules?: readonly components["schemas"]["OnboardingHardRule"][] | null;
@@ -4435,6 +4461,44 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["OnboardedResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly onboardingCountries: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": readonly components["schemas"]["OnboardingCountryResponse"][];
                 };
             };
             /** @description Refused by the server */

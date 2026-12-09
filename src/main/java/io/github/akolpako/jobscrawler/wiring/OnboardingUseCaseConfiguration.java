@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCrite
 import io.github.akolpako.jobscrawler.application.port.in.place.ManagePlacesUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.port.out.onboarding.CountryPresets;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,7 +27,8 @@ class OnboardingUseCaseConfiguration {
             OnboardingStores stores,
             ConfigureUseCase configure,
             ManageCriteriaUseCase criteria,
-            ManagePlacesUseCase places) {
-        return new OnboardingService(stores, configure, criteria, places);
+            ManagePlacesUseCase places,
+            CountryPresets presets) {
+        return new OnboardingService(stores, configure, criteria, places, presets);
     }
 }

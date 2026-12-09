@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.port.in.onboarding.Onboarding;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.OnboardingStatus;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.RuleDraft;
 import io.github.akolpako.jobscrawler.application.port.in.onboarding.SourceChoice;
+import io.github.akolpako.jobscrawler.domain.fixture.CountryPresetFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
@@ -69,6 +70,22 @@ class OnboardingControllerTest {
 
         assertThat(mvc.get().uri("/api/onboarding")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {"needed": true, "vacancies": 240}""");
+    }
+
+    @Test
+    void getCountries_returnsWhatThePagesShowWithoutServerFields() {
+        given(onboard.countries()).willReturn(List.of(CountryPresetFixture.es().build()));
+
+        assertThat(mvc.get().uri("/api/onboarding/countries"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                [{"code": "ES", "zone": "Europe/Madrid", "currency": "EUR", "languages": ["es"],
+                  "searchWords": ["desarrollador", "programador", "ingeniero de software", "desarrollador backend"],
+                  "passWords": ["desarrollador", "desarrolladora", "programador", "programadora", "ingeniero",
+                                "ingeniera", "arquitecto", "arquitecta"],
+                  "levelFailWords": ["prácticas", "practicas", "becari*"],
+                  "firstFail": ["prácticas", "practicas"]}]""");
     }
 
     @Test

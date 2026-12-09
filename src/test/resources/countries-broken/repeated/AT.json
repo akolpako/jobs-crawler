@@ -1,0 +1,41 @@
+{
+  "code": "AT",
+  "zone": "Europe/Zurich",
+  "currency": "CHF",
+  "languages": [
+    "de",
+    "fr",
+    "it"
+  ],
+  "searchWords": [
+    "Entwickler",
+    "Softwareentwickler",
+    "Informatiker",
+    "développeur",
+    "ingénieur logiciel"
+  ],
+  "passWords": [
+    "entwickler",
+    "Entwickler"
+  ],
+  "levelFailWords": [
+    "praktik*",
+    "werkstudent*",
+    "lehrstelle",
+    "stagiaire",
+    "apprenti*"
+  ],
+  "firstFail": [
+    "praktik*"
+  ],
+  "companySuffixes": [
+    "AG",
+    "SA",
+    "GmbH",
+    "Ltd",
+    "Inc",
+    "(Schweiz)"
+  ],
+  "dedupLevelWords": [],
+  "dedupReferenceLabels": []
+}

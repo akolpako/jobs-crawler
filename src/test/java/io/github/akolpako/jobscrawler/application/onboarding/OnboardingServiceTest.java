@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.collect.SourceUsage;
 import io.github.akolpako.jobscrawler.application.config.ConfigurationService;
 import io.github.akolpako.jobscrawler.application.evaluation.CriteriaService;
+import io.github.akolpako.jobscrawler.application.fake.FakeCountryPresets;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
@@ -42,6 +43,7 @@ import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateWords;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.fixture.CountryPresetFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
@@ -122,11 +124,31 @@ class OnboardingServiceTest {
                 new OnboardingStores(stored, sources, vacancies),
                 configure,
                 new CriteriaService(criteria, stored, vacancies, pipelineClock),
-                placeService);
+                placeService,
+                new FakeCountryPresets(
+                        CountryPresetFixture.ch().build(),
+                        CountryPresetFixture.es().build()));
     }
 
     private OnboardingService service() {
         return serviceOver(settings);
+    }
+
+    private static Onboarding in(List<String> countries, String zone) {
+        return new Onboarding(
+                "en",
+                zone,
+                countries,
+                List.of("java"),
+                List.of(),
+                List.of(),
+                CRITERIA,
+                List.of(new SourceChoice("linkedin", true), new SourceChoice("jobsch", false)),
+                false);
+    }
+
+    private static List<String> concat(List<String> defaults, String... added) {
+        return Stream.concat(defaults.stream(), Stream.of(added)).toList();
     }
 
     private String switzerlandId() {
@@ -210,6 +232,64 @@ class OnboardingServiceTest {
             Onboarded onboarded = service().onboard(unknownZone);
 
             assertThat(onboarded.settings().schedule()).isEqualTo(new Schedule(false, "0 0 7 * * *", "Europe/Zurich"));
+        }
+
+        @Test
+        void onboard_unknownZoneInSpain_schedulesInMadrid() {
+            Onboarded onboarded = service().onboard(in(List.of("ES"), "Mars/Olympus"));
+
+            assertThat(onboarded.settings().schedule().zone()).isEqualTo("Europe/Madrid");
+        }
+
+        @Test
+        void onboard_emptyZoneInCountryWithoutPreset_schedulesInUtc() {
+            Onboarded onboarded = service().onboard(in(List.of("DE"), ""));
+
+            assertThat(onboarded.settings().schedule().zone()).isEqualTo("UTC");
+        }
+
+        @Test
+        void onboard_countryWithoutPreset_writesTheDefaultSuffixesAndWords() {
+            Onboarded onboarded = service().onboard(in(List.of("DE"), "Europe/Berlin"));
+
+            assertThat(onboarded.settings())
+                    .extracting(Settings::companySuffixes, Settings::dedupWords)
+                    .containsExactly(Settings.DEFAULT_COMPANY_SUFFIXES, DuplicateWords.defaults());
+        }
+
+        @Test
+        void onboard_spain_writesItsSuffixesWithoutSwissOnes() {
+            Onboarded onboarded = service().onboard(in(List.of("ES"), "Europe/Madrid"));
+
+            assertThat(onboarded.settings().companySuffixes())
+                    .containsExactly("S.L.", "S.L.U.", "S.A.", "SL", "SLU", "SA", "Ltd", "Inc");
+        }
+
+        @Test
+        void onboard_switzerlandAndSpain_writesTheUnionOfSuffixes() {
+            Onboarded onboarded = service().onboard(in(List.of("ES", "CH"), "Europe/Madrid"));
+
+            assertThat(onboarded.settings().companySuffixes())
+                    .containsExactly(
+                            "AG", "SA", "GmbH", "Ltd", "Inc", "(Schweiz)", "S.L.", "S.L.U.", "S.A.", "SL", "SLU");
+        }
+
+        @Test
+        void onboard_switzerlandAndSpain_addsTheSpanishWordsToTheDefaults() {
+            Onboarded onboarded = service().onboard(in(List.of("CH", "ES"), "Europe/Zurich"));
+
+            assertThat(onboarded.settings().dedupWords())
+                    .extracting(DuplicateWords::levelWords, DuplicateWords::referenceLabels)
+                    .containsExactly(
+                            concat(DuplicateWords.DEFAULT_LEVEL_WORDS, "becario", "becaria", "practicas"),
+                            concat(DuplicateWords.DEFAULT_REFERENCE_LABELS, "Referencia", "Código de oferta"));
+        }
+
+        @Test
+        void onboard_siteOfAnotherCountrySwitchedOff_isAccepted() {
+            service().onboard(in(List.of("ES"), "Europe/Madrid"));
+
+            assertThat(sources.findById("jobsch").orElseThrow().enabled()).isFalse();
         }
 
         @Test
@@ -350,6 +430,24 @@ class OnboardingServiceTest {
                                     List.of("java"),
                                     CRITERIA,
                                     List.of(new SourceChoice("jobsch", true)))),
+                    Arguments.of(
+                            "countries",
+                            with(
+                                    "en",
+                                    List.of(),
+                                    List.of("java"),
+                                    List.of("java"),
+                                    CRITERIA,
+                                    List.of(new SourceChoice("linkedin", true)))),
+                    Arguments.of(
+                            "sources",
+                            with(
+                                    "en",
+                                    List.of("ES"),
+                                    List.of("java"),
+                                    List.of("java"),
+                                    CRITERIA,
+                                    List.of(new SourceChoice("linkedin", true), new SourceChoice("jobsch", true)))),
                     Arguments.of(
                             "titleRules",
                             with(

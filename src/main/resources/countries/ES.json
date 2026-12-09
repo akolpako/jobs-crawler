@@ -1,0 +1,13 @@
+{
+  "code": "ES",
+  "zone": "Europe/Madrid",
+  "currency": "EUR",
+  "languages": ["es"],
+  "searchWords": ["desarrollador", "programador", "ingeniero de software", "desarrollador backend"],
+  "passWords": ["desarrollador", "desarrolladora", "programador", "programadora", "ingeniero", "ingeniera", "arquitecto", "arquitecta"],
+  "levelFailWords": ["prácticas", "practicas", "becari*"],
+  "firstFail": ["prácticas", "practicas"],
+  "companySuffixes": ["S.L.", "S.L.U.", "S.A.", "SL", "SLU", "SA", "Ltd", "Inc"],
+  "dedupLevelWords": ["becario", "becaria", "practicas"],
+  "dedupReferenceLabels": ["Referencia", "Código de oferta", "Ref."]
+}

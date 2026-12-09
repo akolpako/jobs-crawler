@@ -182,30 +182,30 @@ class VacancyTest {
         void attachText_factsWithText_fillEmptyFacts() {
             Vacancy vacancy = Vacancy.discover(
                     VacancyCardFixture.create()
-                            .withAttrs(new Attrs(100000, null, "German", null, null))
+                            .withAttrs(new Attrs(100000, null, "EUR", "German", null, null))
                             .build(),
                     RULES,
                     null,
                     DISCOVERED_AT);
 
-            vacancy.attachText("Java.", new Attrs(null, null, null, "hybrid", "Full-time"), LATER);
+            vacancy.attachText("Java.", new Attrs(null, null, null, null, "hybrid", "Full-time"), LATER);
 
-            assertThat(vacancy.attrs()).isEqualTo(new Attrs(100000, null, "German", "hybrid", "Full-time"));
+            assertThat(vacancy.attrs()).isEqualTo(new Attrs(100000, null, "EUR", "German", "hybrid", "Full-time"));
         }
 
         @Test
         void attachText_factsWithText_keepFactsOfCard() {
             Vacancy vacancy = Vacancy.discover(
                     VacancyCardFixture.create()
-                            .withAttrs(new Attrs(null, null, "German", null, "Full-Time"))
+                            .withAttrs(new Attrs(null, null, null, "German", null, "Full-Time"))
                             .build(),
                     RULES,
                     null,
                     DISCOVERED_AT);
 
-            vacancy.attachText("Java.", new Attrs(null, null, "English", null, "Part-time"), LATER);
+            vacancy.attachText("Java.", new Attrs(null, null, null, "English", null, "Part-time"), LATER);
 
-            assertThat(vacancy.attrs()).isEqualTo(new Attrs(null, null, "German", null, "Full-Time"));
+            assertThat(vacancy.attrs()).isEqualTo(new Attrs(null, null, null, "German", null, "Full-Time"));
         }
 
         @Test

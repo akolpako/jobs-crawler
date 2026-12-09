@@ -70,7 +70,7 @@ record JobPosting(
 
     /** The facts of the criteria that have a field. */
     Attrs attrs() {
-        return new Attrs(null, null, null, null, employmentType);
+        return new Attrs(null, null, null, null, null, employmentType);
     }
 
     /** The fragment is of this posting and of no other. */

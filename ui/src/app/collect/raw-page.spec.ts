@@ -27,6 +27,7 @@ function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
     attrs: {
       salaryFrom: null,
       salaryTo: null,
+      currency: null,
       language: null,
       workplace: null,
       employmentType: null,

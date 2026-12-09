@@ -68,6 +68,9 @@ public class SwissDevJobsSource implements VacancySource {
      * Where the site keeps the employers' logos, named by {@code logoImg} of the list: a square JPEG of 200 pixels.
      */
     static final String LOGO_STORE = "https://static.swissdevjobs.ch/logo-images/";
+
+    /** The site lists jobs in Switzerland, and its salaries are in francs. */
+    private static final String CURRENCY = "CHF";
     /** The site answers a client that names itself, like jobs.ch. */
     static final String USER_AGENT = JobsChSource.USER_AGENT;
 
@@ -244,6 +247,7 @@ public class SwissDevJobsSource implements VacancySource {
                     new Attrs(
                             job.annualSalaryFrom(),
                             job.annualSalaryTo(),
+                            job.annualSalaryFrom() == null && job.annualSalaryTo() == null ? null : CURRENCY,
                             blankToNull(job.language()),
                             blankToNull(job.workplace()),
                             blankToNull(job.jobType())),

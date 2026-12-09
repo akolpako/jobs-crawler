@@ -550,7 +550,7 @@ class LinkedInSourceTest extends VacancySourceContract {
 
             PostingText posting = source.fetchText(OPEN_ID);
 
-            assertThat(posting.attrs()).isEqualTo(new Attrs(null, null, null, null, "Full-time"));
+            assertThat(posting.attrs()).isEqualTo(new Attrs(null, null, null, null, null, "Full-time"));
         }
 
         @Test

@@ -179,7 +179,7 @@ class JobsChSourceTest extends VacancySourceContract {
                             .withRole("Senior Java Engineer (80-100%)")
                             .withCompany("Example Systems AG")
                             .withPostedAt(LocalDate.of(2026, 10, 30))
-                            .withAttrs(new Attrs(null, null, "de: Native language, en: Fluent", null, null))
+                            .withAttrs(new Attrs(null, null, null, "de: Native language, en: Fluent", null, null))
                             .build());
         }
 

@@ -40,6 +40,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
+import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
@@ -107,6 +108,7 @@ final class E2eData {
             - Engineering in Bern and Zürich, English as the working language
             - Interviews: a call, a take-home task and a day on site""";
 
+    private static final Attrs SETTLEMENT_PAY = new Attrs(96000, 120000, "EUR", null, null, null);
     private static final String PAYMENTS_TEXT = """
             Helvetic Payments runs the card and instant payment platform for Swiss banks.
 
@@ -311,6 +313,7 @@ final class E2eData {
                 .build());
 
         Vacancy settlement = storeCollectedThenRated(
+                SETTLEMENT_PAY,
                 "a1",
                 "Staff Software Engineer, Payments Settlement and Instant Pay",
                 payments,
@@ -646,6 +649,18 @@ final class E2eData {
             Rating rating,
             @Nullable String text,
             Mark... marks) {
+        return storeCollectedThenRated(Attrs.NONE, externalId, role, company, postedAt, rating, text, marks);
+    }
+
+    private Vacancy storeCollectedThenRated(
+            Attrs attrs,
+            String externalId,
+            String role,
+            Company company,
+            LocalDate postedAt,
+            Rating rating,
+            @Nullable String text,
+            Mark... marks) {
         String name = company.name();
         Vacancy discovered = vacancies.insert(Vacancy.discover(
                 VacancyCardFixture.create()
@@ -664,6 +679,7 @@ final class E2eData {
                 .withCompany(company.id(), name)
                 .withRole(role)
                 .withPostedAt(postedAt)
+                .withAttrs(attrs)
                 .withDiscoveredAt(DISCOVERED_AT);
         if (text != null) {
             fixture.withText(text);

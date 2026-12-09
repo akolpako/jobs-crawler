@@ -1208,6 +1208,7 @@ export interface components {
             readonly waiting: number | null;
         };
         readonly AttrsBody: {
+            readonly currency: string | null;
             readonly employmentType: string | null;
             readonly language: string | null;
             /** Format: int32 */

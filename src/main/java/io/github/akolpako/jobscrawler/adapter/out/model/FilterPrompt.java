@@ -82,13 +82,19 @@ final class FilterPrompt {
     private record AttrsJson(
             @Nullable Integer salaryFrom,
             @Nullable Integer salaryTo,
+            @Nullable String currency,
             @Nullable String language,
             @Nullable String workplace,
             @Nullable String employmentType) {
 
         static AttrsJson from(Attrs attrs) {
             return new AttrsJson(
-                    attrs.salaryFrom(), attrs.salaryTo(), attrs.language(), attrs.workplace(), attrs.employmentType());
+                    attrs.salaryFrom(),
+                    attrs.salaryTo(),
+                    attrs.currency(),
+                    attrs.language(),
+                    attrs.workplace(),
+                    attrs.employmentType());
         }
     }
 

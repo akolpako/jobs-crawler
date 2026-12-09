@@ -131,7 +131,7 @@ class ModelEvaluationTest {
                 assertThat(jsonAfterFirstLine(turn.text())).isEqualTo(JSON.readTree("""
                         {"vacancies": [{"id": "v1", "company": "Example AG", "role": "Senior Software Engineer",
                            "city": "Bern", "postedAt": "2026-11-13",
-                           "attrs": {"salaryFrom": null, "salaryTo": null, "language": null, "workplace": null,
+                           "attrs": {"salaryFrom": null, "salaryTo": null, "currency": null, "language": null, "workplace": null,
                              "employmentType": null},
                            "text": "We build payment systems in Java and Spring. German is a plus."}],
                          "places": [{"key": "bern be", "raw": "Bern BE", "vacancies": 3,

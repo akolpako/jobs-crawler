@@ -1233,8 +1233,8 @@ export const de: Catalog = {
     twoPostingsNote: 'die frühere zuerst; Trennen macht ein Zusammenführen rückgängig',
     allDecisions: 'Alle Entscheidungen zu diesem Paar',
     contained: (percent) => `${percent} enthalten`,
-    salaryFrom: (k) => `CHF ab ${k}`,
-    salaryTo: (k) => `CHF bis ${k}`,
+    salaryFrom: (k, currency) => `${currency ? `${currency} ` : ''}ab ${k}`,
+    salaryTo: (k, currency) => `${currency ? `${currency} ` : ''}bis ${k}`,
     facts: {
       posted: 'Ausgeschrieben',
       location: 'Ort',

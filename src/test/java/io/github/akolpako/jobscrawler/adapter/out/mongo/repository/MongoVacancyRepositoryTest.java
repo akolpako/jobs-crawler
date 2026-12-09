@@ -416,7 +416,7 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
         assertThat(repository.findById(id.toHexString()))
                 .get()
                 .extracting(Vacancy::attrs)
-                .isEqualTo(new Attrs(100000, null, "de: Fluent", null, null));
+                .isEqualTo(new Attrs(100000, null, "CHF", "de: Fluent", null, null));
     }
 
     @Test
@@ -481,7 +481,7 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
     void insert_employmentType_storesItInAttrs() {
         Vacancy stored = repository.insert(Vacancy.discover(
                 VacancyCardFixture.create()
-                        .withAttrs(new Attrs(null, null, null, null, "Full-time"))
+                        .withAttrs(new Attrs(null, null, null, null, null, "Full-time"))
                         .build(),
                 RULES,
                 null,

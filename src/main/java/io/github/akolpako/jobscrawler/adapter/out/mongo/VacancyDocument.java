@@ -507,17 +507,32 @@ public record VacancyDocument(
     public record AttrsDocument(
             @Nullable Integer salaryFrom,
             @Nullable Integer salaryTo,
+            @Nullable String currency,
             @Nullable String language,
             @Nullable String workplace,
             @Nullable String employmentType) {
 
+        private static final String LEGACY_CURRENCY = "CHF";
+
         static AttrsDocument from(Attrs attrs) {
             return new AttrsDocument(
-                    attrs.salaryFrom(), attrs.salaryTo(), attrs.language(), attrs.workplace(), attrs.employmentType());
+                    attrs.salaryFrom(),
+                    attrs.salaryTo(),
+                    attrs.currency(),
+                    attrs.language(),
+                    attrs.workplace(),
+                    attrs.employmentType());
         }
 
+        /** A salary stored without a currency is in francs: only swissdevjobs gave a salary before currencies. */
         public Attrs toDomain() {
-            return new Attrs(salaryFrom, salaryTo, language, workplace, employmentType);
+            boolean salary = salaryFrom != null || salaryTo != null;
+            if (!salary && currency != null) {
+                throw new IllegalStateException("Stored attrs have a currency " + currency + " without a salary");
+            }
+            String stored = currency;
+            String inCurrency = salary && stored == null ? LEGACY_CURRENCY : stored;
+            return new Attrs(salaryFrom, salaryTo, inCurrency, language, workplace, employmentType);
         }
     }
 

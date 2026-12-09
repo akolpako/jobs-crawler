@@ -203,7 +203,7 @@ class SwissDevJobsSourceTest extends VacancySourceContract {
                             .withCompany("Alpwerk Software AG")
                             .withCity("Cham")
                             .withPostedAt(LocalDate.of(2026, 11, 19))
-                            .withAttrs(new Attrs(100000, 120000, "German", "hybrid", "Full-Time"))
+                            .withAttrs(new Attrs(100000, 120000, "CHF", "German", "hybrid", "Full-Time"))
                             .withLogoUrl(
                                     "https://static.swissdevjobs.ch/logo-images/alpwerk-software-ag-logo-1000000000001.jpg")
                             .build());

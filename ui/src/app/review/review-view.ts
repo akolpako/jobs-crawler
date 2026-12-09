@@ -22,14 +22,16 @@ export function duplicatePill(
   return { text: w.contained(`${Math.round(similarity * 100)}%`), tone: 'neutral' };
 }
 
-/** `CHF 120–135k`; `null` when the posting gives no salary. */
+/** `EUR 24–30k`, or `24–30k` when the posting does not name its currency; `null` when it gives no salary. */
 export function salary(w: ReviewWords, attrs: VacancyAttrs): string | null {
   const k = (n: number) => `${Math.round(n / 1000)}k`;
+  const { currency } = attrs;
   if (attrs.salaryFrom !== null && attrs.salaryTo !== null) {
-    return `CHF ${Math.round(attrs.salaryFrom / 1000)}–${k(attrs.salaryTo)}`;
+    const range = `${Math.round(attrs.salaryFrom / 1000)}–${k(attrs.salaryTo)}`;
+    return currency ? `${currency} ${range}` : range;
   }
-  if (attrs.salaryFrom !== null) return w.salaryFrom(k(attrs.salaryFrom));
-  if (attrs.salaryTo !== null) return w.salaryTo(k(attrs.salaryTo));
+  if (attrs.salaryFrom !== null) return w.salaryFrom(k(attrs.salaryFrom), currency);
+  if (attrs.salaryTo !== null) return w.salaryTo(k(attrs.salaryTo), currency);
   return null;
 }
 

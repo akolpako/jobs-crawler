@@ -65,6 +65,7 @@ public final class VacancyFixture {
     private @Nullable String primaryId;
     private @Nullable Preparation preparation;
     private @Nullable Translation translation;
+    private Attrs attrs = Attrs.NONE;
     private @Nullable String launchId;
     private @Nullable Long version = 0L;
     private @Nullable Instant lastSeenAt;
@@ -178,6 +179,11 @@ public final class VacancyFixture {
 
     public VacancyFixture withDiscoveredAt(Instant discoveredAt) {
         this.discoveredAt = discoveredAt;
+        return this;
+    }
+
+    public VacancyFixture withAttrs(Attrs attrs) {
+        this.attrs = attrs;
         return this;
     }
 
@@ -409,7 +415,7 @@ public final class VacancyFixture {
                 city,
                 refs,
                 text,
-                Attrs.NONE,
+                attrs,
                 state(),
                 evaluation(),
                 history,

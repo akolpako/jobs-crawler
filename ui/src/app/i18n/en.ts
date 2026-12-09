@@ -1252,8 +1252,9 @@ export const en = {
     twoPostingsNote: 'the earlier one first; Split undoes a merge',
     allDecisions: 'All decisions on this pair',
     contained: (percent: string) => `${percent} contained`,
-    salaryFrom: (k: string) => `CHF from ${k}`,
-    salaryTo: (k: string) => `CHF up to ${k}`,
+    salaryFrom: (k: string, currency: string | null) =>
+      `${currency ? `${currency} ` : ''}from ${k}`,
+    salaryTo: (k: string, currency: string | null) => `${currency ? `${currency} ` : ''}up to ${k}`,
     facts: {
       posted: 'Posted',
       location: 'Location',

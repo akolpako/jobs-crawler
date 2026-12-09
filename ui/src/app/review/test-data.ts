@@ -25,6 +25,7 @@ export function row(overrides: Partial<ReviewRow> = {}): ReviewRow {
     attrs: {
       salaryFrom: null,
       salaryTo: null,
+      currency: null,
       language: 'English',
       workplace: null,
       employmentType: 'Full-time',

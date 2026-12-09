@@ -11,6 +11,8 @@
 - definition:
   - link "Bern":
     - /url: /settings/places?place=:id
+- term: Salary
+- definition: /EUR \d+–[\d,.]+[bkmBKM]+/
 - term: Source
 - definition:
   - link "jobs.ch":

@@ -119,7 +119,7 @@ class VacancyToolsTest {
                         "https://example.org/a1",
                         LocalDate.of(2026, 11, 13),
                         Instant.parse("2026-11-14T08:00:00Z"))),
-                new Attrs(null, null, null, null, "Full-time"),
+                new Attrs(null, null, null, null, null, "Full-time"),
                 LocalDate.of(2026, 11, 13),
                 null,
                 null,

@@ -253,7 +253,7 @@ public class JobsChSource implements VacancySource {
                     blankToNull(document.companyName()),
                     blankToNull(document.place()),
                     postedAt(document),
-                    new Attrs(null, null, languages(document.languageSkills()), null, null),
+                    new Attrs(null, null, null, languages(document.languageSkills()), null, null),
                     null);
         } catch (IllegalArgumentException e) {
             throw new SourceException(request + ": invalid vacancy " + jobId + ": " + e.getMessage(), e);

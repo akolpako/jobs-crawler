@@ -1221,8 +1221,8 @@ export const ru: Catalog = {
     twoPostingsNote: 'более ранняя первой; «Разделить» отменяет объединение',
     allDecisions: 'Все решения по этой паре',
     contained: (percent) => `совпадение ${percent}`,
-    salaryFrom: (k) => `CHF от ${k}`,
-    salaryTo: (k) => `CHF до ${k}`,
+    salaryFrom: (k, currency) => `${currency ? `${currency} ` : ''}от ${k}`,
+    salaryTo: (k, currency) => `${currency ? `${currency} ` : ''}до ${k}`,
     facts: {
       posted: 'Опубликована',
       location: 'Место',

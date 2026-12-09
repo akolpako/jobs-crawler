@@ -401,16 +401,16 @@ class CollectServiceCardsTest extends CollectHarness {
                             "java",
                             List.of(VacancyCardFixture.create()
                                     .withExternalId("a1")
-                                    .withAttrs(new Attrs(null, null, "German", null, null))
+                                    .withAttrs(new Attrs(null, null, null, "German", null, null))
                                     .build()))
-                    .withText("a1", "Java and Spring.", new Attrs(null, null, "English", null, "Full-time"));
+                    .withText("a1", "Java and Spring.", new Attrs(null, null, null, "English", null, "Full-time"));
 
             service().start(CollectCommand.ALL);
 
             assertThat(vacancies.findByStatus(VacancyStatus.FETCHED))
                     .singleElement()
                     .extracting(Vacancy::attrs)
-                    .isEqualTo(new Attrs(null, null, "German", null, "Full-time"));
+                    .isEqualTo(new Attrs(null, null, null, "German", null, "Full-time"));
         }
 
         @Test

@@ -41,11 +41,10 @@ test.describe('Review', () => {
   test('at 1440px five facts of the pane stand in one row', async () => {
     await review.open('green');
     const facts = review.pane.locator('app-fact-grid dl');
-    await expect(facts.locator(':scope > div')).toHaveCount(3);
+    await expect(facts.locator(':scope > div')).toHaveCount(4);
+    await expect(facts).toContainText('EUR 96–120k');
 
-    await facts.evaluate((grid) =>
-      grid.append(grid.children[0].cloneNode(true), grid.children[1].cloneNode(true)),
-    );
+    await facts.evaluate((grid) => grid.append(grid.children[0].cloneNode(true)));
 
     await expect(facts.locator(':scope > div')).toHaveCount(5);
     await expectOneRow(facts, ':scope > div');

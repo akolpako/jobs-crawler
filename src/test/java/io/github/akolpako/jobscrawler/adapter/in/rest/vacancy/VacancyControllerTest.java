@@ -71,12 +71,12 @@ class VacancyControllerTest {
     private static final Instant FETCHED_AT = Instant.parse("2026-11-14T08:05:00Z");
     private static final SourceRef SOURCE = new SourceRef(
             "jobsch", "a1", "https://www.jobs.ch/en/vacancies/detail/a1/", LocalDate.of(2026, 11, 13), FETCHED_AT);
-    private static final Attrs ATTRS = new Attrs(null, null, "de: Fluent", null, "Full-time");
+    private static final Attrs ATTRS = new Attrs(null, null, null, "de: Fluent", null, "Full-time");
     private static final String SOURCES_JSON = """
             [{"source": "jobsch", "externalId": "a1", "url": "https://www.jobs.ch/en/vacancies/detail/a1/",
               "postedAt": "2026-11-13", "lastSeenAt": "2026-11-14T08:05:00Z"}]""";
     private static final String ATTRS_JSON = """
-            {"salaryFrom": null, "salaryTo": null, "language": "de: Fluent", "workplace": null,
+            {"salaryFrom": null, "salaryTo": null, "currency": null, "language": "de: Fluent", "workplace": null,
              "employmentType": "Full-time"}""";
 
     @Autowired

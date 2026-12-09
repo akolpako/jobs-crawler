@@ -1,7 +1,8 @@
 import { row } from './test-data';
+import { en } from '../i18n/en';
 import { ru } from '../i18n/ru';
 import { Formats } from '../i18n/i18n';
-import { languageWords, listNamed, vacancyFacts } from './review-view';
+import { languageWords, listNamed, salary, vacancyFacts } from './review-view';
 
 describe('languageWords', () => {
   it.each([
@@ -33,5 +34,27 @@ describe('in Russian', () => {
       'Опубликована',
       new Formats('ru').dayMonth(row().postedAt!),
     ]);
+  });
+});
+
+describe('salary', () => {
+  const attrs = { ...row().attrs, salaryFrom: null, salaryTo: null, currency: null };
+
+  it.each([
+    [{ salaryFrom: 24000, salaryTo: 30000, currency: 'EUR' }, 'EUR 24–30k'],
+    [{ salaryFrom: 24000, salaryTo: null, currency: 'EUR' }, 'EUR from 24k'],
+    [{ salaryFrom: null, salaryTo: 135000, currency: 'CHF' }, 'CHF up to 135k'],
+    [{ salaryFrom: 120000, salaryTo: 135000, currency: null }, '120–135k'],
+    [{ salaryFrom: 120000, salaryTo: null, currency: null }, 'from 120k'],
+  ])('writes %j as %j', (pay, text) => {
+    expect(salary(en.review, { ...attrs, ...pay })).toBe(text);
+  });
+
+  it('is absent without a salary', () => {
+    expect(salary(en.review, attrs)).toBeNull();
+  });
+
+  it('puts the currency before the words of the catalog in Russian', () => {
+    expect(salary(ru.review, { ...attrs, salaryFrom: 24000, currency: 'EUR' })).toBe('EUR от 24k');
   });
 });

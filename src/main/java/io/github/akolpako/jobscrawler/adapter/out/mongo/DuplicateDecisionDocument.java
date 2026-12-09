@@ -45,7 +45,7 @@ public record DuplicateDecisionDocument(
 
     private static final String USER_RULE = "user";
 
-    static DuplicateDecisionDocument from(DuplicateDecision decision) {
+    public static DuplicateDecisionDocument from(DuplicateDecision decision) {
         return switch (decision.call()) {
             case DuplicateDecision.Checked checked ->
                 new DuplicateDecisionDocument(
@@ -76,7 +76,7 @@ public record DuplicateDecisionDocument(
         };
     }
 
-    DuplicateDecision toDomain() {
+    public DuplicateDecision toDomain() {
         Actor actor = Keys.parse(Actor.class, by);
         if (actor != Actor.SYSTEM) {
             return DuplicateDecision.byUser(at, vacancyId, otherId, actor, Keys.parse(UserVerdict.class, verdict));

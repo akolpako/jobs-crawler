@@ -25,7 +25,7 @@ public record TownDocument(
 
     public static final String COLLECTION = "towns";
 
-    static TownDocument from(Town town) {
+    public static TownDocument from(Town town) {
         return new TownDocument(
                 town.id(),
                 town.country(),
@@ -36,7 +36,7 @@ public record TownDocument(
                 town.population());
     }
 
-    Town toDomain() {
+    public Town toDomain() {
         return new Town(id, name, country, region, population, otherNames == null ? List.of() : otherNames);
     }
 }

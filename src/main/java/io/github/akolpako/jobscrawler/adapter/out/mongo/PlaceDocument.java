@@ -30,7 +30,7 @@ public record PlaceDocument(
 
     public static final String COLLECTION = "places";
 
-    static PlaceDocument from(Place place, String id) {
+    public static PlaceDocument from(Place place, String id) {
         return new PlaceDocument(
                 id,
                 Keys.of(place.kind()),
@@ -44,7 +44,7 @@ public record PlaceDocument(
                 place.version());
     }
 
-    Place toDomain() {
+    public Place toDomain() {
         return new Place(
                 id,
                 Keys.parse(PlaceKind.class, kind),

@@ -33,7 +33,7 @@ public record CriteriaDocument(
 
     public static final String COLLECTION = "criteria";
 
-    static CriteriaDocument from(CriteriaVersion version) {
+    public static CriteriaDocument from(CriteriaVersion version) {
         return from(version.version(), version.createdAt(), version.criteria());
     }
 
@@ -52,7 +52,7 @@ public record CriteriaDocument(
                 criteria.notes());
     }
 
-    CriteriaVersion toDomain() {
+    public CriteriaVersion toDomain() {
         return new CriteriaVersion(
                 Objects.requireNonNull(version, "version"),
                 Objects.requireNonNull(createdAt, "createdAt"),

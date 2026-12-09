@@ -19,7 +19,7 @@ import org.springframework.data.mongodb.core.query.Query;
  * and ratings in full would make that read several times slower. Fields of another status are not read, as in
  * {@link VacancyDocument#toDomain()}.
  */
-record TraceDocument(
+public record TraceDocument(
         @Id String id,
         @Nullable String companyId,
         @Nullable String company,
@@ -38,7 +38,7 @@ record TraceDocument(
         VacancyDocument.@Nullable DuplicateLinkDocument duplicateOf) {
 
     /** Every vacancy, with the fields of a trace only. */
-    static Query all() {
+    public static Query all() {
         Query all = new Query();
         all.fields()
                 .include(
@@ -64,7 +64,7 @@ record TraceDocument(
      * Reads a document projected by {@link #all()} by hand: the mapping converter took most of the time of reading
      * thousands of vacancies.
      */
-    static TraceDocument read(Document stored) {
+    public static TraceDocument read(Document stored) {
         Document filter = stored.get("filter", Document.class);
         Document rating = stored.get("rating", Document.class);
         Document lease = stored.get("lease", Document.class);
@@ -93,7 +93,7 @@ record TraceDocument(
     }
 
     /** The hexadecimal form of an {@code ObjectId}, as the mapping converter gives it, or a string id as it is. */
-    static String id(Object stored) {
+    public static String id(Object stored) {
         return stored instanceof ObjectId objectId ? objectId.toHexString() : stored.toString();
     }
 
@@ -132,7 +132,7 @@ record TraceDocument(
                 required(link, "kind"));
     }
 
-    VacancyTrace toTrace() {
+    public VacancyTrace toTrace() {
         VacancyStatus parsed = Keys.parse(VacancyStatus.class, status);
         VacancyDocument.FilterDocument storedFilter = filter;
         FilterResult result = storedFilter == null ? null : storedFilter.toDomain();

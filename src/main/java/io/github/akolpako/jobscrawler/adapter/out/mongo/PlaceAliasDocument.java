@@ -34,7 +34,7 @@ public record PlaceAliasDocument(
 
     public static final String COLLECTION = "place_aliases";
 
-    static PlaceAliasDocument from(PlaceAlias alias) {
+    public static PlaceAliasDocument from(PlaceAlias alias) {
         AliasState state = alias.state();
         SpellingLease lease = state instanceof AliasState.Pending pending ? pending.lease() : null;
         return new PlaceAliasDocument(
@@ -49,7 +49,7 @@ public record PlaceAliasDocument(
                 alias.version());
     }
 
-    PlaceAlias toDomain() {
+    public PlaceAlias toDomain() {
         return new PlaceAlias(key, raw, aliasState(), Keys.parse(Actor.class, by), at, version);
     }
 

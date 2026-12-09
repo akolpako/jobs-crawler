@@ -21,9 +21,13 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import io.github.akolpako.jobscrawler.domain.shared.Localized;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 
 @AnalyzeClasses(packages = "io.github.akolpako.jobscrawler", importOptions = ImportOption.DoNotIncludeTests.class)
@@ -34,6 +38,12 @@ class ArchitectureTest {
     private static final String INBOUND = "..jobscrawler.adapter.in..";
     private static final String OUTBOUND = "..jobscrawler.adapter.out..";
     private static final String ADAPTERS = "..jobscrawler.adapter..";
+    private static final String MONGO = "..jobscrawler.adapter.out.mongo..";
+    private static final String MONGO_DOCUMENTS = "..jobscrawler.adapter.out.mongo";
+    private static final String MONGO_REPOSITORIES = "..jobscrawler.adapter.out.mongo.repository";
+    private static final String MONGO_LOCKS = "..jobscrawler.adapter.out.mongo.lock";
+    private static final String MONGO_SCHEMA = "..jobscrawler.adapter.out.mongo.schema";
+    private static final String MONGO_ARCHIVE = "..jobscrawler.adapter.out.mongo.archive";
 
     private static final DescribedPredicate<JavaClass> OBJECTS_OF_ONE_CALL = DescribedPredicate.describe(
             "objects of one call, used by its thread only and dropped with it",
@@ -162,12 +172,108 @@ class ArchitectureTest {
             .should(catchLocalizedOrAnyRuntimeException())
             .because("a refusal reaches the agent in the main language; see CONTRIBUTING.md \"Design\"");
 
+    @ArchTest
+    static final ArchRule only_the_mongo_adapter_uses_its_classes = noClasses()
+            .that()
+            .resideOutsideOfPackage(MONGO)
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage(MONGO)
+            .because("the documents and beans of the Mongo adapter are public only for its own parts;"
+                    + " see README \"Structure\"");
+
+    @ArchTest
+    static final ArchRule mongo_parts_depend_one_way = layeredArchitecture()
+            .consideringOnlyDependenciesInLayers()
+            .layer("Documents")
+            .definedBy(MONGO_DOCUMENTS)
+            .layer("Repositories")
+            .definedBy(MONGO_REPOSITORIES)
+            .layer("Locks")
+            .definedBy(MONGO_LOCKS)
+            .layer("Schema")
+            .definedBy(MONGO_SCHEMA)
+            .layer("Archive")
+            .definedBy(MONGO_ARCHIVE)
+            .whereLayer("Archive")
+            .mayNotBeAccessedByAnyLayer()
+            .whereLayer("Schema")
+            .mayOnlyBeAccessedByLayers("Archive")
+            .whereLayer("Locks")
+            .mayOnlyBeAccessedByLayers("Schema", "Archive")
+            .whereLayer("Repositories")
+            .mayOnlyBeAccessedByLayers("Schema", "Archive")
+            .whereLayer("Documents")
+            .mayOnlyBeAccessedByLayers("Repositories", "Schema", "Archive")
+            .because("the parts of the Mongo adapter depend one way; see README \"Structure\"");
+
+    @ArchTest
+    static final ArchRule the_mongo_package_holds_only_documents = classes()
+            .that()
+            .resideInAPackage(MONGO_DOCUMENTS)
+            .and()
+            .areTopLevelClasses()
+            .and()
+            .doNotHaveSimpleName("package-info")
+            .should()
+            .haveSimpleNameEndingWith("Document")
+            .orShould()
+            .haveSimpleName("Keys")
+            .because("a class name of a document is stored in _class; readers and writers live in the parts;"
+                    + " see README \"Structure\"");
+
+    @ArchTest
+    static final ArchRule mongo_classes_live_in_the_part_of_their_kind = classes()
+            .that()
+            .resideInAPackage(MONGO)
+            .and()
+            .areTopLevelClasses()
+            .should(resideInThePartOfTheirKind())
+            .because("the Mongo adapter splits by kind; see README \"Structure\"");
+
     /** Each layer splits into packages by resource; within a layer they depend on each other one way only. */
     private static ArchRule resourcesOf(String pattern) {
         return slices().matching(pattern)
                 .should()
                 .beFreeOfCycles()
                 .because("a resource of a layer is a package; see CONTRIBUTING.md \"Design\"");
+    }
+
+    private static ArchCondition<JavaClass> resideInThePartOfTheirKind() {
+        return new ArchCondition<>("reside in the part of the Mongo adapter of their kind") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                String expected = partOf(javaClass);
+                if (expected != null && !javaClass.getPackageName().endsWith(expected.substring(1))) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + " belongs in " + expected.substring(2)));
+                }
+            }
+        };
+    }
+
+    /** The package a Mongo class belongs in by what it is; {@code null} for a helper, which no kind places. */
+    private static @Nullable String partOf(JavaClass javaClass) {
+        if (javaClass.getSimpleName().endsWith("Document")) {
+            return MONGO_DOCUMENTS;
+        }
+        List<String> ports = javaClass.getAllRawInterfaces().stream()
+                .filter(port -> port.getPackageName().contains(".application.port.out"))
+                .map(JavaClass::getSimpleName)
+                .toList();
+        if (ports.stream().anyMatch(port -> port.endsWith("Lock"))) {
+            return MONGO_LOCKS;
+        }
+        if (ports.stream().anyMatch(port -> port.contains("Archive"))) {
+            return MONGO_ARCHIVE;
+        }
+        if (ports.contains("SchemaStore")
+                || ports.contains("LegacyDocuments")
+                || javaClass.isAssignableTo(SmartInitializingSingleton.class)
+                || javaClass.isAssignableTo(ApplicationRunner.class)) {
+            return MONGO_SCHEMA;
+        }
+        return ports.isEmpty() ? null : MONGO_REPOSITORIES;
     }
 
     private static ArchCondition<JavaClass> haveASimpleNameNoOtherHas() {

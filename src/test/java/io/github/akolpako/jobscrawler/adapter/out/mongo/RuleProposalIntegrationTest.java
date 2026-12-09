@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCriteriaRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ManageRuleProposalsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.proposal.ProposalAnswer;

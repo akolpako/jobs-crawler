@@ -93,9 +93,9 @@ public record VacancyDocument(
     public static final String COLLECTION = "vacancies";
     public static final String PLACE_KEY = "placeKey";
     public static final String PLACE_IDS = "placeIds";
-    static final String WATCHED = "watched";
+    public static final String WATCHED = "watched";
     /** The key of a rule that filtered the vacancy out, matched against each of its rules. */
-    static final String FILTER_RULE = "filter.rules.criterion";
+    public static final String FILTER_RULE = "filter.rules.criterion";
 
     public static final String MERGED_INTO = "mergedInto";
 
@@ -261,7 +261,7 @@ public record VacancyDocument(
                     check == null ? null : CvCheckDocument.from(check));
         }
 
-        Preparation toDomain() {
+        public Preparation toDomain() {
             CvCheckDocument check = cvCheck;
             return new Preparation(
                     startedAt,
@@ -291,7 +291,7 @@ public record VacancyDocument(
         }
 
         // A document the domain refuses is a fault of the store, not of a client.
-        Translation toDomain() {
+        public Translation toDomain() {
             String storedTarget = targetLanguage;
             try {
                 return new Translation(
@@ -312,7 +312,7 @@ public record VacancyDocument(
             return new FileDocument(Keys.of(file.kind()), file.path());
         }
 
-        FileRef toDomain() {
+        public FileRef toDomain() {
             return new FileRef(Keys.parse(FileRef.Kind.class, kind), path);
         }
     }
@@ -325,7 +325,7 @@ public record VacancyDocument(
                     lease.batchId(), Keys.of(lease.queue()), lease.criteriaVersion(), lease.expiresAt());
         }
 
-        Lease toDomain() {
+        public Lease toDomain() {
             return new Lease(batchId, Keys.parse(VacancyStatus.class, queue), criteriaVersion, expiresAt);
         }
     }
@@ -336,7 +336,7 @@ public record VacancyDocument(
      * @param step {@code filter} or {@code rating}; {@code null} in older documents, which only the
      *             filter step judged
      */
-    record FilterDocument(
+    public record FilterDocument(
             String verdict,
             @Nullable List<RuleDocument> rules,
             @Nullable List<RuleDocument> unconfirmed,
@@ -351,7 +351,7 @@ public record VacancyDocument(
         }
 
         /** A filter read as a raw document, for queries that project only some fields. */
-        static FilterDocument read(org.bson.Document filter) {
+        public static FilterDocument read(org.bson.Document filter) {
             return new FilterDocument(
                     Objects.requireNonNull(filter.getString("verdict"), "filter.verdict"),
                     RuleDocument.read(filter.getList("rules", org.bson.Document.class)),
@@ -359,7 +359,7 @@ public record VacancyDocument(
                     filter.getString("step"));
         }
 
-        FilterResult toDomain() {
+        public FilterResult toDomain() {
             String stored = step;
             return new FilterResult(
                     Keys.parse(FilterResult.Verdict.class, verdict),
@@ -392,7 +392,7 @@ public record VacancyDocument(
                             .toList();
         }
 
-        static List<RuleBreach> toDomain(@Nullable List<RuleDocument> stored) {
+        public static List<RuleBreach> toDomain(@Nullable List<RuleDocument> stored) {
             return stored == null
                     ? List.of()
                     : stored.stream()
@@ -410,7 +410,7 @@ public record VacancyDocument(
      * @param minusQuotes  quotes of minuses found in the text; {@code null} in documents written before minus quotes
      * @param missedQuotes quotes of minuses not in the text; {@code null} in documents written before minus quotes
      */
-    record RatingDocument(
+    public record RatingDocument(
             String group,
             List<Integer> plus,
             List<Integer> minus,
@@ -433,7 +433,7 @@ public record VacancyDocument(
                     MinusQuoteDocument.from(rating.missedQuotes()));
         }
 
-        Rating toDomain() {
+        public Rating toDomain() {
             Integer storedRaw = raw;
             Integer storedScore = score;
             return new Rating(
@@ -455,7 +455,7 @@ public record VacancyDocument(
                     .toList();
         }
 
-        static List<MinusQuote> toDomain(@Nullable List<MinusQuoteDocument> stored) {
+        public static List<MinusQuote> toDomain(@Nullable List<MinusQuoteDocument> stored) {
             return stored == null
                     ? List.of()
                     : stored.stream()
@@ -470,7 +470,7 @@ public record VacancyDocument(
      * @param goneAt  absent while the site has the posting, and in documents stored before it was recorded
      * @param logoUrl absent when the site showed no logo, and in documents stored before it was read
      */
-    record SourceRefDocument(
+    public record SourceRefDocument(
             String source,
             String externalId,
             String url,
@@ -486,7 +486,7 @@ public record VacancyDocument(
                     ref.source(), ref.externalId(), ref.url(), postedAt, ref.lastSeenAt(), ref.goneAt(), ref.logoUrl());
         }
 
-        SourceRef toDomain() {
+        public SourceRef toDomain() {
             LocalDate date = postedAt == null ? null : LocalDate.parse(postedAt);
             return new SourceRef(source, externalId, url, date, lastSeenAt, goneAt, logoUrl);
         }
@@ -504,7 +504,7 @@ public record VacancyDocument(
         }
     }
 
-    record AttrsDocument(
+    public record AttrsDocument(
             @Nullable Integer salaryFrom,
             @Nullable Integer salaryTo,
             @Nullable String language,
@@ -516,7 +516,7 @@ public record VacancyDocument(
                     attrs.salaryFrom(), attrs.salaryTo(), attrs.language(), attrs.workplace(), attrs.employmentType());
         }
 
-        Attrs toDomain() {
+        public Attrs toDomain() {
             return new Attrs(salaryFrom, salaryTo, language, workplace, employmentType);
         }
     }

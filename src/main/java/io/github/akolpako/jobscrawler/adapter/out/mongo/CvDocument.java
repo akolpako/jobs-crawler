@@ -38,9 +38,9 @@ public record CvDocument(
     public static final String COLLECTION = "cv";
 
     /** The collection holds this one document, so two CVs cannot appear. */
-    static final String ID = "cv";
+    public static final String ID = "cv";
 
-    static CvDocument from(Cv cv) {
+    public static CvDocument from(Cv cv) {
         return new CvDocument(
                 ID,
                 cv.cvId(),
@@ -54,7 +54,7 @@ public record CvDocument(
                 cv.version());
     }
 
-    Cv toDomain() {
+    public Cv toDomain() {
         return new Cv(
                 cvId,
                 fileName,

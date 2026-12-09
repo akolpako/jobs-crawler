@@ -10,7 +10,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.Versioned;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
 import io.github.akolpako.jobscrawler.application.port.out.config.LegacyDocuments;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;

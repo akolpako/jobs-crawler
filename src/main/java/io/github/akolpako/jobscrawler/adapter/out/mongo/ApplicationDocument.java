@@ -45,7 +45,7 @@ public record ApplicationDocument(
     public static final String COLLECTION = "applications";
     public static final String REGISTRATION_KEYS = "registrationKeys";
 
-    static ApplicationDocument from(Application application, String id) {
+    public static ApplicationDocument from(Application application, String id) {
         List<String> keys = application.registrationKeys();
         return new ApplicationDocument(
                 id,
@@ -67,7 +67,7 @@ public record ApplicationDocument(
                 application.version());
     }
 
-    Application toDomain() {
+    public Application toDomain() {
         List<VacancyDocument.FileDocument> storedFiles = files;
         List<EventDocument> storedEvents = events;
         return new Application(

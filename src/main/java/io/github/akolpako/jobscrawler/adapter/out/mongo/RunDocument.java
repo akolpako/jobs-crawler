@@ -83,7 +83,7 @@ public record RunDocument(
 
     public static final String COLLECTION = "runs";
 
-    static RunDocument from(Run run, String id) {
+    public static RunDocument from(Run run, String id) {
         return new RunDocument(
                 id,
                 Keys.of(run.stage()),
@@ -120,7 +120,7 @@ public record RunDocument(
         return end == null ? RunState.RUNNING : new RunState.Finished(parsed, end);
     }
 
-    Run toDomain() {
+    public Run toDomain() {
         RunStage parsedStage = Keys.parse(RunStage.class, stage);
         RunTrigger parsedTrigger = Keys.parseNullable(RunTrigger.class, trigger);
         if (parsedTrigger == null && parsedStage == RunStage.COLLECT) {

@@ -30,7 +30,7 @@ public record TownFileDocument(
 
     public static final String COLLECTION = "town_files";
 
-    static TownFileDocument from(TownFile file) {
+    public static TownFileDocument from(TownFile file) {
         String id = file.country();
         return switch (file.state()) {
             case TownFile.State.Loading loading ->
@@ -42,7 +42,7 @@ public record TownFileDocument(
         };
     }
 
-    TownFile toDomain() {
+    public TownFile toDomain() {
         Objects.requireNonNull(at, "at of the town file " + id);
         TownFile.State parsed = switch (state) {
             case "loading" -> new TownFile.State.Loading(at, Objects.requireNonNull(until, "until of " + id));

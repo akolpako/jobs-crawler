@@ -5,13 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCompanyLogoStore;
-import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoRequestBudget;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.TownDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyLogoStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoRequestBudget;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.OpenRunIndex;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;

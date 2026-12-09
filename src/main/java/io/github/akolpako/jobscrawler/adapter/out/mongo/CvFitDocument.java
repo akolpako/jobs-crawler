@@ -36,7 +36,7 @@ public record CvFitDocument(
 
     public static final String COLLECTION = "cv_fits";
 
-    static CvFitDocument from(CvFitAdvice advice) {
+    public static CvFitDocument from(CvFitAdvice advice) {
         return new CvFitDocument(
                 advice.vacancyId(),
                 advice.cvId(),
@@ -52,7 +52,7 @@ public record CvFitDocument(
                 advice.version());
     }
 
-    CvFitAdvice toDomain() {
+    public CvFitAdvice toDomain() {
         return new CvFitAdvice(
                 id,
                 cvId,

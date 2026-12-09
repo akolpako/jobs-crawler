@@ -77,7 +77,7 @@ public record CompanyDocument(
     }
 
     /** Lists, the interview style and the briefs may be left out of an archive; they read as empty and unknown. */
-    Company toDomain() {
+    public Company toDomain() {
         BriefsDocument briefs = brief;
         LogoDocument stored = logo;
         return toDomain(

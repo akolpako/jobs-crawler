@@ -3,6 +3,9 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCriteriaRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.domain.company.Company;

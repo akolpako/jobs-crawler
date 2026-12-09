@@ -47,7 +47,7 @@ public record RuleProposalDocument(
     public static final String FINGERPRINT = "fingerprint";
     public static final String STATUS = "status";
 
-    static RuleProposalDocument from(RuleProposal proposal, String id) {
+    public static RuleProposalDocument from(RuleProposal proposal, String id) {
         ProposalState state = proposal.state();
         Decision decision = state.decision().orElse(null);
         Long appliedTo = state instanceof ProposalState.Accepted accepted ? accepted.appliedTo() : null;
@@ -70,7 +70,7 @@ public record RuleProposalDocument(
                 proposal.version());
     }
 
-    RuleProposal toDomain() {
+    public RuleProposal toDomain() {
         return new RuleProposal(
                 id,
                 createdAt,

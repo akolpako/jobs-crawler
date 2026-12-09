@@ -39,9 +39,9 @@ public record ModelSettingsDocument(
     public static final String COLLECTION = "model_settings";
 
     /** The collection holds this one document. */
-    static final String ID = "model";
+    public static final String ID = "model";
 
-    static ModelSettingsDocument from(ModelSettings settings) {
+    public static ModelSettingsDocument from(ModelSettings settings) {
         ModelChoice choice = settings.choice();
         return new ModelSettingsDocument(
                 ID,
@@ -58,7 +58,7 @@ public record ModelSettingsDocument(
     }
 
     // A document the domain refuses is a fault of the store, not of a client.
-    ModelSettings toDomain() {
+    public ModelSettings toDomain() {
         try {
             return new ModelSettings(
                     Keys.parse(ProviderKind.class, provider),

@@ -43,7 +43,7 @@ public record SettingsDocument(
     public static final String COLLECTION = "settings";
 
     /** The collection holds this one document. */
-    static final String ID = "settings";
+    public static final String ID = "settings";
 
     public static SettingsDocument from(Settings settings) {
         return new SettingsDocument(

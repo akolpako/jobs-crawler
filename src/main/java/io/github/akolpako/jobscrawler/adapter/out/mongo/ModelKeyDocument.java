@@ -38,11 +38,11 @@ public record ModelKeyDocument(
 
     public static final String COLLECTION = "model_keys";
 
-    static String idOf(ProviderKind provider) {
+    public static String idOf(ProviderKind provider) {
         return Keys.of(provider);
     }
 
-    static ModelKeyDocument from(ModelKey key, long version) {
+    public static ModelKeyDocument from(ModelKey key, long version) {
         KeyCheck check = key.check();
         OfferedModels offered = key.offered();
         return new ModelKeyDocument(
@@ -62,7 +62,7 @@ public record ModelKeyDocument(
     }
 
     // A document the domain refuses is a fault of the store, not of a client; its message names no part of the key.
-    ModelKey toDomain() {
+    public ModelKey toDomain() {
         try {
             return new ModelKey(
                     Keys.parse(ProviderKind.class, id), new ApiKey(key), savedAt, check(), offered(), version);

@@ -39,7 +39,7 @@ public final class StoredDocumentAssert extends AbstractAssert<StoredDocumentAss
         return this;
     }
 
-    StoredDocumentAssert hasFields(String... paths) {
+    public StoredDocumentAssert hasFields(String... paths) {
         isNotNull();
         Assertions.assertThat(Arrays.stream(paths)
                         .filter(path -> valueAt(path) == Absent.NO_FIELD)

@@ -16,7 +16,7 @@ public final class Keys {
         return value == null ? null : of(value);
     }
 
-    static <E extends Enum<E>> E parse(Class<E> type, String key) {
+    public static <E extends Enum<E>> E parse(Class<E> type, String key) {
         return Enum.valueOf(type, key.toUpperCase(Locale.ROOT));
     }
 

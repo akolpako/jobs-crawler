@@ -1,0 +1,48 @@
+package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
+
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
+import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class MongoSourceConfigRepository implements SourceConfigRepository {
+
+    private final MongoOperations mongo;
+
+    public MongoSourceConfigRepository(MongoOperations mongo) {
+        this.mongo = mongo;
+    }
+
+    @Override
+    public List<SourceConfig> findAll() {
+        return mongo.find(new Query().with(Sort.by("_id")), SourceConfigDocument.class).stream()
+                .map(SourceConfigDocument::toDomain)
+                .toList();
+    }
+
+    @Override
+    public Optional<SourceConfig> findById(String id) {
+        return Optional.ofNullable(mongo.findById(id, SourceConfigDocument.class))
+                .map(SourceConfigDocument::toDomain);
+    }
+
+    @Override
+    public SourceConfig save(SourceConfig config) {
+        try {
+            return Versioned.replace(
+                            mongo, SourceConfigDocument.from(config), StoreRefusal.SOURCE_CHANGED.with(config.id()))
+                    .toDomain();
+        } catch (DuplicateKeyException e) {
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_STORED.with(config.id()), e);
+        }
+    }
+}

@@ -561,7 +561,7 @@ class PipelineServiceTest {
         }
 
         @Test
-        void pipeline_budgetSpentLateYesterdayInZurich_isNoProblem() {
+        void pipeline_budgetSpentLateYesterday_isNoProblem() {
             runs.insert(RunFixture.collect()
                     .startedAt(Instant.parse("2026-11-14T22:58:00Z"))
                     .withMarks(RunMark.BUDGET)

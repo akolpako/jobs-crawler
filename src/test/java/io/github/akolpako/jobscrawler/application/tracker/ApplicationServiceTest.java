@@ -303,6 +303,7 @@ class ApplicationServiceTest {
 
         @Test
         void eventWithoutDate_isDatedToday() {
+            settings.save(SettingsFixture.create().withZone("Europe/Zurich").build());
             Application stored = storedOutsidePipeline();
             ApplicationUpdate update = new ApplicationUpdate(
                     new TimelineEntry(null, null, "Called the recruiter"), null, null, null, null, List.of());

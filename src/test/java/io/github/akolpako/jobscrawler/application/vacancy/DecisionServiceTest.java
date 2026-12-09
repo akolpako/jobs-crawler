@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
+import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
@@ -52,14 +53,16 @@ class DecisionServiceTest {
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
     private final FakeApplicationRepository applications = new FakeApplicationRepository();
     private final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
+    private final FakeSettingsRepository settings = new FakeSettingsRepository();
     private final MutableClock clock = new MutableClock(LATE_EVENING_UTC);
-    private final PipelineClock pipelineClock = new PipelineClock(new FakeSettingsRepository(), clock);
+    private final PipelineClock pipelineClock = new PipelineClock(settings, clock);
     private final DecisionService service =
             new DecisionService(vacancies, applications, criteria, vacancies, pipelineClock);
 
     @BeforeEach
     void configure() {
         criteria.insert(CriteriaFixture.create().firstVersion(LATE_EVENING_UTC));
+        settings.save(SettingsFixture.create().withZone("Europe/Zurich").build());
     }
 
     private void rejectedAgo(String key, Duration ago) {

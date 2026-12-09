@@ -22,24 +22,49 @@ class CountryPresetTest {
 
         static Stream<Arguments> broken() {
             return Stream.of(
-                    Arguments.of("code not ISO", CountryPresetFixture.ch().withCode("XX")),
-                    Arguments.of("unknown zone", CountryPresetFixture.ch().withZone("Mars/Olympus")),
-                    Arguments.of("unknown currency", CountryPresetFixture.ch().withCurrency("XYZ1")),
-                    Arguments.of("unknown language", CountryPresetFixture.ch().withLanguages("de", "xx")),
+                    Arguments.of(
+                            "code not ISO",
+                            CountryPresetFixture.ch().withCode("XX"),
+                            "Not an ISO 3166 country code: XX"),
+                    Arguments.of("unknown zone", CountryPresetFixture.ch().withZone("Mars/Olympus"), "Mars/Olympus"),
+                    Arguments.of(
+                            "unknown language",
+                            CountryPresetFixture.ch().withLanguages("de", "xx"),
+                            "Not an ISO 639-1 language: xx"),
                     Arguments.of(
                             "first fail not a level word",
-                            CountryPresetFixture.ch().withFirstFail("lehrling")),
-                    Arguments.of("repeated word", CountryPresetFixture.ch().withPassWords("entwickler", "Entwickler")),
-                    Arguments.of("blank word", CountryPresetFixture.ch().withPassWords("entwickler", " ")),
-                    Arguments.of("title rule refused", CountryPresetFixture.ch().withPassWords("*")),
-                    Arguments.of("no company suffix", CountryPresetFixture.ch().withCompanySuffixes()),
-                    Arguments.of("dedup word of two", CountryPresetFixture.es().withDedupLevelWords("en prácticas")));
+                            CountryPresetFixture.ch().withFirstFail("lehrling"),
+                            "firstFail must be levelFailWords"),
+                    Arguments.of(
+                            "repeated word",
+                            CountryPresetFixture.ch().withPassWords("entwickler", "Entwickler"),
+                            "passWords repeats"),
+                    Arguments.of(
+                            "blank word",
+                            CountryPresetFixture.ch().withPassWords("entwickler", " "),
+                            "passWords must not have blank entries"),
+                    Arguments.of("title rule refused", CountryPresetFixture.ch().withPassWords("*"), "*"),
+                    Arguments.of(
+                            "no company suffix",
+                            CountryPresetFixture.ch().withCompanySuffixes(),
+                            "companySuffixes must not be empty"),
+                    Arguments.of(
+                            "dedup word of two",
+                            CountryPresetFixture.es().withDedupLevelWords("en prácticas"),
+                            "dedupLevelWords must be single words"));
         }
 
         @ParameterizedTest(name = "{0}")
         @MethodSource("broken")
-        void create_broken_isRefused(String name, CountryPresetFixture preset) {
-            assertThatThrownBy(preset::build).isInstanceOf(RuntimeException.class);
+        void create_broken_isRefusedWithTheReason(String name, CountryPresetFixture preset, String reason) {
+            assertThatThrownBy(preset::build).hasMessageContaining(reason);
+        }
+
+        @Test
+        void create_unknownCurrency_isRefused() {
+            CountryPresetFixture preset = CountryPresetFixture.ch().withCurrency("XYZ1");
+
+            assertThatThrownBy(preset::build).isExactlyInstanceOf(IllegalArgumentException.class);
         }
 
         @Test

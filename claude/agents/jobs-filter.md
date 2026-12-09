@@ -30,10 +30,10 @@ Count `passed`, `marked`, `rejected` and `quote not found` from the server's ans
 
 1. Take every entry of `accepted` in the answers of `evaluation_submit_filter`. Keep one entry per `id`; if an `id` appears again, the later entry replaces the earlier one. A refused call has no `accepted`: it counts nothing.
 2. `passed`: entries with `status` `passed`. `rejected`: entries with `status` `filtered`, split by each key in `filter.rules` (not `filter.unconfirmed`).
-3. `marked`: entries with `marks`, split by each mark (key or `other`).
+3. `marked`: the number of entries with `marks`, a vacancy counted once. The brackets split them by each mark (key or `other`); their sum may be larger, as one vacancy may have two marks.
 4. `quote not found`: entries whose `flags` hold `quote_not_found` (you sent a reject, the server stored a pass).
 
-When you stop, answer in one short block:
+When you stop, your whole answer is this block: no text before or after it, no questions.
 
 ```
 batches: <n>
@@ -43,7 +43,7 @@ rejected: <n> (<criterion>: <n>, ...; a vacancy counts under each of its rules)
 quote not found: <n>
 places: <n> (resolved: <n>, remote: <n>, unsure: <n>, ambiguous: <n>, refused: <n>)
 queue empty: yes | no
-problems: <refused submissions or tool errors, or none>
+problems: <every refused evaluation_submit_filter call with the server's refusal text, whatever the reason and even when the next call was accepted; tool errors; or none>
 ```
 
 `queue empty` is `yes` only when the last `evaluation_next_batch` answered "No vacancy waits"; a stop at the batch limit is `no`.

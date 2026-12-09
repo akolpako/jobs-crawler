@@ -15,7 +15,7 @@ Judge a vacancy rule by rule: take the hard rules in the order of the criteria a
 - A `pass` has no `rules`.
 - Each quote in `rules` may come from `text`, `role`, `city` or `company`: the country ("Bangalore, India") or a fixed term ("12 months contract") is sometimes only in the role or the city.
 - Everything else is `pass`. Missing information is a pass, never a reject. When in doubt, pass.
-- On any verdict, add `marks` with the keys of the hard rules whose `unclear` fits the vacancy, for example the office mode or the language requirement is not stated. Only rules with `unclear` can be marked.
+- On any verdict, add `marks` with the keys of the hard rules whose `unclear` fits the vacancy, for example the office mode or the language requirement is not stated. Only rules with `unclear` can be marked. Mark a rule only when the text leaves its question open: a rule whose subject the text names ("hybrid with two office days a week", "English is our working language") gets no mark.
 - When the text leaves something important unclear that no rule's `unclear` covers, write it in `other`: your own words in `language`, at most 30 characters (the user sees them as a badge), such as "Start date not stated" (in `ru`: "Дата начала не указана"). One `other` per vacancy, only when it matters for the decision; the server refuses a longer text, so count the characters. Do not put `other` in `marks`.
 - Marks are for the user; they never reject and do not change the score.
 - Follow `criteria.notes`.
@@ -25,3 +25,4 @@ Judge a vacancy rule by rule: take the hard rules in the order of the criteria a
 - Judge by what the job is, not only by its title.
 - A rule fails only on what the text states. A requirement the text does not name passes; a minimum ("3 years of experience") is not a statement about anything above it.
 - A `fail` can be a lack: "not X", "without X", "does not allow X". The text states a lack when it says what the job has in the place of X and X is not there: a rule that fails on a main language other than Kotlin fails on "Backend: Go, PostgreSQL". An exception the rule allows ("unless a switch is welcome") holds only when the text offers it. Quote the line that says what the job has. A text that says nothing on that side of the job is missing information: it passes.
+- `city` is where the site published the vacancy. When the text names the office or the place of work elsewhere, the text decides: a rule on the country fails on it, and the quote is that sentence of the text. An office the text names is not a doubt and not missing information.

@@ -19,15 +19,11 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import org.springframework.boot.SpringApplication;
-import org.springframework.boot.context.TypeExcludeFilter;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
-import org.springframework.core.type.classreading.MetadataReader;
-import org.springframework.core.type.classreading.MetadataReaderFactory;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.function.RouterFunctions;
@@ -59,13 +55,7 @@ public final class E2eServer {
         EmbeddedMongo.connectionString();
         ProxySelector.setDefault(new LoopbackOnlyProxySelector(deadEnd));
         SpringApplication application = new SpringApplication(JobsCrawlerApplication.class, Config.class);
-        application.addInitializers(keepTestClassesOutOfComponentScan());
         return application.run(args);
-    }
-
-    private static ApplicationContextInitializer<ConfigurableApplicationContext> keepTestClassesOutOfComponentScan() {
-        return context -> context.getBeanFactory()
-                .registerSingleton("e2eTestTypeExclude", new TestConfigurationsAndTestClassesExcludeFilter());
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -169,26 +159,6 @@ public final class E2eServer {
                         return ServerResponse.noContent().build();
                     })
                     .build();
-        }
-    }
-
-    private static final class TestConfigurationsAndTestClassesExcludeFilter extends TypeExcludeFilter {
-
-        @Override
-        public boolean match(MetadataReader reader, MetadataReaderFactory factory) {
-            String name = reader.getClassMetadata().getClassName();
-            return reader.getAnnotationMetadata().hasAnnotation(TestConfiguration.class.getName())
-                    || name.matches(".*Tests?(\\$.*)?");
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof TestConfigurationsAndTestClassesExcludeFilter;
-        }
-
-        @Override
-        public int hashCode() {
-            return TestConfigurationsAndTestClassesExcludeFilter.class.hashCode();
         }
     }
 }

@@ -103,9 +103,12 @@ class MongoVacancyFinder implements VacancyFinder {
                                 VacancyDocument.WATCHED,
                                 "rating",
                                 "criteriaVersion",
+                                "flags",
                                 CLOSED_AT)
                         .and("filter.rules.criterion")
-                        .as("rules"),
+                        .as("rules")
+                        .and("marks.key")
+                        .as("markKeys"),
                 context ->
                         new Document("$addFields", new Document("postedAt", new Document("$min", "$sources.postedAt"))),
                 Aggregation.sort(order),
@@ -184,6 +187,8 @@ class MongoVacancyFinder implements VacancyFinder {
      * @param postedAt ISO date string, as the sources store it
      * @param watched  absent unless the user watches the vacancy
      * @param rules    absent unless the vacancy was filtered out
+     * @param markKeys absent unless the agent marked the vacancy
+     * @param flags    absent unless the vacancy has system flags
      * @param closedAt {@code null} for a vacancy that never closed
      */
     record SummaryDocument(
@@ -200,6 +205,8 @@ class MongoVacancyFinder implements VacancyFinder {
             VacancyDocument.@Nullable RatingDocument rating,
             @Nullable Integer criteriaVersion,
             @Nullable List<String> rules,
+            @Nullable List<String> markKeys,
+            @Nullable List<String> flags,
             @Nullable String titleMatch,
             @Nullable Boolean watched,
             @Nullable Instant closedAt) {
@@ -224,6 +231,8 @@ class MongoVacancyFinder implements VacancyFinder {
                     rated == null ? null : rated.toDomain(),
                     criteriaVersion,
                     rules == null ? List.of() : rules,
+                    markKeys == null ? List.of() : markKeys,
+                    flags == null ? List.of() : flags,
                     titleMatch,
                     Boolean.TRUE.equals(watched),
                     closedAt);

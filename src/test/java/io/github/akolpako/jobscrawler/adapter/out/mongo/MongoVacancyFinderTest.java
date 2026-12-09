@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
@@ -123,9 +124,26 @@ class MongoVacancyFinderTest {
                         null,
                         null,
                         List.of(),
+                        List.of(),
+                        List.of(),
                         null,
                         false,
                         null));
+    }
+
+    @Test
+    void search_filteredMarkedAndFlagged_returnsItsRulesMarksAndFlags() {
+        storedAsIs(VacancyFixture.create()
+                .filteredBy("language", "German C1", 1)
+                .withMarks(new Mark("salary", null), new Mark("other", "Team size"))
+                .withFlags("quote_not_found"));
+
+        ResultPage<VacancySummary> page = finder.search(VacancySearch.ALL, FIRST_PAGE);
+
+        assertThat(page.items())
+                .singleElement()
+                .extracting(VacancySummary::rules, VacancySummary::marks, VacancySummary::flags)
+                .containsExactly(List.of("language"), List.of("salary", "other"), List.of("quote_not_found"));
     }
 
     @Test

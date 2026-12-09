@@ -921,6 +921,31 @@ class EvaluationServiceTest {
         }
 
         @Test
+        void recordRefusal_batchOut_writesItIntoTheOpenFilterRecord() {
+            fetched(LocalDate.of(2026, 11, 13));
+            fetched(LocalDate.of(2026, 11, 12));
+            batch(EvaluationStage.FILTER, 1);
+
+            service.recordRefusal(EvaluationStage.FILTER, "Vacancies not in the batch: [c1]");
+
+            RunsAssert.assertThat(journal())
+                    .singleElement()
+                    .hasStage(RunStage.FILTER)
+                    .hasStatus(RunStatus.RUNNING)
+                    .hasErrors("Vacancies not in the batch: [c1]");
+        }
+
+        @Test
+        void recordRefusal_noRecordRuns_opensOneWithIt() {
+            service.recordRefusal(EvaluationStage.FILTER, "Batch 'gone' is unknown");
+
+            RunsAssert.assertThat(journal())
+                    .singleElement()
+                    .hasStage(RunStage.FILTER)
+                    .hasErrors("Batch 'gone' is unknown");
+        }
+
+        @Test
         void submitFilter_vacanciesStillWait_keepsRunRunning() {
             String first = fetched(LocalDate.of(2026, 11, 13));
             fetched(LocalDate.of(2026, 11, 12));
@@ -1259,6 +1284,64 @@ class EvaluationServiceTest {
             assertThat(submitted.places())
                     .containsExactly(new SpellingOutcome.Refused("bern", "Not an ISO 3166 country code: XX"));
             VacancyAssert.assertThat(vacancies.get(id)).hasStatus(VacancyStatus.PASSED);
+        }
+
+        @Test
+        void submitFilter_lastVerdictWithPlaceUnanswered_freesAndNamesIt() {
+            waiting("Bern");
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            Submitted submitted = service.submitFilter(batch.id(), List.of(pass(id)));
+
+            assertThat(submitted.unanswered()).containsExactly("bern");
+            assertThat(keys(batch(EvaluationStage.FILTER, 10))).containsExactly("bern");
+        }
+
+        @Test
+        void submitFilter_lastVerdictWithPlaceAnswerRefused_keepsItHeld() {
+            waiting("Bern");
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            Submitted submitted = service.submitFilter(
+                    batch.id(),
+                    List.of(pass(id)),
+                    List.of(new SpellingAnswer(
+                            "bern", new PlaceAnswer.Located(List.of(List.of(PlaceStep.country("XX")))))));
+
+            assertThat(submitted.unanswered()).isEmpty();
+            assertThat(places.getAlias("bern").leasedTo(batch.id(), clock.instant()))
+                    .isTrue();
+        }
+
+        @Test
+        void submitFilter_verdictsStillPending_keepsPlacesHeld() {
+            waiting("Bern");
+            String first = fetched(LocalDate.of(2026, 11, 13));
+            fetched(LocalDate.of(2026, 11, 12));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            Submitted submitted = service.submitFilter(batch.id(), List.of(pass(first)));
+
+            assertThat(submitted.unanswered()).isEmpty();
+            assertThat(places.getAlias("bern").leasedTo(batch.id(), clock.instant()))
+                    .isTrue();
+        }
+
+        @Test
+        void submitFilter_placesAloneLeavingOneUnanswered_freesAndNamesIt() {
+            waiting("Zug");
+            waiting("Bern");
+            store(vacancies, VacancyFixture.create().withCity("Zug").passed(1));
+            store(vacancies, VacancyFixture.create().withCity("Bern").passed(1));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            Submitted submitted = service.submitFilter(
+                    batch.id(), List.of(), List.of(new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
+
+            assertThat(submitted.unanswered()).containsExactly("bern");
+            assertThat(places.getAlias("bern").free(clock.instant())).isTrue();
         }
 
         @Test

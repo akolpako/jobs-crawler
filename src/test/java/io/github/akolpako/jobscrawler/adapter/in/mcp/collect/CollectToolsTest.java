@@ -94,6 +94,19 @@ class CollectToolsTest {
     }
 
     @Test
+    void runsLast_filterRunWithRefusedSubmission_showsItsText() {
+        Run filter = stored(RunFixture.evaluation(RunStage.FILTER)
+                .startedAt(STARTED_AT)
+                .withErrors("Vacancies not in the batch or already submitted: [c1]; nothing was stored."));
+        Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
+        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(filter), paging, 1));
+
+        ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
+                [{"stage": "filter",
+                  "errors": ["Vacancies not in the batch or already submitted: [c1]; nothing was stored."]}]""");
+    }
+
+    @Test
     void runsLast_blockedRun_showsRefusal() {
         Run blocked = stored(RunFixture.collect()
                 .withSource("linkedin")

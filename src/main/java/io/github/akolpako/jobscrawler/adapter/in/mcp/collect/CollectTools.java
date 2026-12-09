@@ -68,7 +68,8 @@ public class CollectTools {
             description = """
             The latest runs of the journal, newest first: collect runs (one per source, with counters found, new, \
             titleRejected, saved, fetched, requests and marks such as limit, blocked, throttled, budget, skipped) and \
-            evaluation runs of the stages filter and rating (counters taken and submitted).""",
+            evaluation runs of the stages filter and rating (counters taken and submitted). errors of a filter run \
+            hold the English text of every refused evaluation_submit_filter call.""",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = true,

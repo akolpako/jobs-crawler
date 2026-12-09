@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -285,7 +286,7 @@ class EvaluationToolsTest {
                                        "filter": {"verdict": "reject", "step": "filter", "unconfirmed": [],
                                                   "rules": [{"criterion": "language", "quote": "German C1"}]},
                                        "plus": [], "minus": [], "marks": [], "flags": [], "quotesNotFound": []}],
-                         "skipped": ["v2"], "pending": 1, "places": []}""");
+                         "skipped": ["v2"], "pending": 1, "places": [], "unanswered": []}""");
 
         verify(evaluate)
                 .submitFilter(
@@ -350,7 +351,8 @@ class EvaluationToolsTest {
                                         .resolved("p1")
                                         .build()),
                                 new SpellingOutcome.Refused(
-                                        "zug", "Not a spelling of this batch, or its lease ran out"))));
+                                        "zug", "Not a spelling of this batch, or its lease ran out")),
+                        List.of("zug")));
 
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_filter",
@@ -371,7 +373,8 @@ class EvaluationToolsTest {
                         {"accepted": [], "skipped": [], "pending": 0,
                          "places": [{"key": "cham", "state": "resolved", "placeIds": ["p1"]},
                                     {"key": "zug", "placeIds": [],
-                                     "refused": "Not a spelling of this batch, or its lease ran out"}]}""");
+                                     "refused": "Not a spelling of this batch, or its lease ran out"}],
+                         "unanswered": ["zug"]}""");
 
         verify(evaluate)
                 .submitFilter(
@@ -397,7 +400,8 @@ class EvaluationToolsTest {
                 .isJson("""
                         {"accepted": [], "skipped": [], "pending": 0,
                          "places": [{"key": "zug", "placeIds": [],
-                                     "refused": "Give exactly one of paths, remote, unsure or ambiguous"}]}""");
+                                     "refused": "Give exactly one of paths, remote, unsure or ambiguous"}],
+                         "unanswered": []}""");
         verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
     }
 
@@ -692,6 +696,46 @@ class EvaluationToolsTest {
                                 List.of(Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "pass")))))
                 .isError(
                         "Der Stapel „gone“ ist unbekannt, gehört zur anderen Stufe oder seine Reservierung ist abgelaufen: nehmen Sie einen neuen Stapel");
+        verify(evaluate)
+                .recordRefusal(
+                        EvaluationStage.FILTER,
+                        "Batch 'gone' is unknown, of the other stage or its lease ran out: take a new batch");
+    }
+
+    @Test
+    void submitFilter_verdictRefusedBeforeTheCall_recordsTheRefusal() {
+        mcp.call(
+                "evaluation_submit_filter",
+                Map.of(
+                        "batchId",
+                        "b1",
+                        "verdicts",
+                        List.of(Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "pass",
+                                "marks",
+                                List.of("other")))));
+
+        verify(evaluate).recordRefusal(eq(EvaluationStage.FILTER), startsWith("Vacancy v1: "));
+    }
+
+    @Test
+    void submitFilter_accepted_recordsNoRefusal() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList())).willReturn(new Submitted(List.of(), List.of(), 0));
+
+        mcp.call(
+                "evaluation_submit_filter",
+                Map.of(
+                        "batchId",
+                        "b1",
+                        "verdicts",
+                        List.of(Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "pass"))));
+
+        verify(evaluate, never()).recordRefusal(any(), any());
     }
 
     @Test
@@ -711,7 +755,7 @@ class EvaluationToolsTest {
                         {"accepted": [{"id": "v1", "status": "new", "group": "green", "score": 85,
                                        "filter": {"verdict": "pass", "rules": [], "unconfirmed": [], "step": "filter"},
                                        "plus": [1], "minus": [], "marks": [], "flags": [], "quotesNotFound": []}],
-                         "skipped": [], "pending": 0, "places": []}""");
+                         "skipped": [], "pending": 0, "places": [], "unanswered": []}""");
 
         verify(evaluate)
                 .submitRating(

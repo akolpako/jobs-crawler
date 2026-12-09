@@ -93,17 +93,30 @@ public final class SpellingQueue implements CountSpellingsUseCase {
 
     /** Frees the spellings batch {@code batchId} holds, so they do not wait for its lease to run out. */
     public void release(String batchId) {
+        releaseExcept(batchId, Set.of());
+    }
+
+    /**
+     * Frees the spellings batch {@code batchId} holds besides those in {@code answered}: a spelling whose answer was
+     * refused stays with the batch, so that it is not handed out again at once to the agent that answers it wrong.
+     *
+     * @return keys of the spellings freed
+     */
+    public List<String> releaseExcept(String batchId, Set<String> answered) {
         Instant now = clock.instant();
+        List<String> freed = new ArrayList<>();
         for (PlaceAlias alias : places.findAliasesByKind(Set.of(AliasKind.PENDING))) {
-            if (!alias.leasedTo(batchId, now)) {
+            if (!alias.leasedTo(batchId, now) || answered.contains(alias.key())) {
                 continue;
             }
             try {
                 places.updateAlias(alias.released(batchId, now));
+                freed.add(alias.key());
             } catch (ConcurrentUpdateException e) {
                 // Marked meanwhile: no longer the batch's.
             }
         }
+        return freed;
     }
 
     /** Marks the spellings the batch holds as answered; an answer that cannot be taken is refused with its reason. */
@@ -121,6 +134,7 @@ public final class SpellingQueue implements CountSpellingsUseCase {
         return outcomes;
     }
 
+    /** Spellings waiting for the agent, those leased to a batch included. */
     @Override
     public long waitingForAgent() {
         List<String> keys = places.findAliasesByKind(Set.of(AliasKind.PENDING)).stream()

@@ -3,18 +3,23 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpKeys;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.ToolResults;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.RefusedException;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
@@ -110,7 +115,9 @@ public class EvaluationTools {
             region or city takes the name the server knows. A place answer that is wrong or not of the batch is \
             dropped with the reason and the verdicts stand; a place left unanswered waits for the next batch. \
             Returns the stored vacancies, the ids no longer waiting (skipped), how many of the batch still have no \
-            verdict (pending) and what became of each place answer.""",
+            verdict (pending), what became of each place answer, and unanswered: the places the batch still held and this call \
+            did not answer when pending reached 0, free at once for the next batch. A refused call is \
+            also written, in English, to errors of the filter record that runs_last shows.""",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = false,
@@ -129,7 +136,18 @@ public class EvaluationTools {
                     List<PlaceInput> places) {
         return results.call(
                 "evaluation_submit_filter",
-                () -> submitted(batchId, verdicts == null ? List.of() : verdicts, places == null ? List.of() : places));
+                () -> recordingRefusal(() -> submitted(
+                        batchId, verdicts == null ? List.of() : verdicts, places == null ? List.of() : places)));
+    }
+
+    /** A refused call leaves its English text in the filter record, where the skill reads it after the step. */
+    private SubmittedView recordingRefusal(Supplier<SubmittedView> call) {
+        try {
+            return call.get();
+        } catch (RefusedException | UnknownBatchException | CriteriaChangedException | ConcurrentUpdateException e) {
+            evaluate.recordRefusal(EvaluationStage.FILTER, String.valueOf(e.getMessage()));
+            throw e;
+        }
     }
 
     /**
@@ -153,8 +171,8 @@ public class EvaluationTools {
                 batchId, verdicts.stream().map(FilterInput::toSubmission).toList(), answers);
         List<SpellingOutcome> outcomes = new ArrayList<>(submitted.places());
         outcomes.addAll(refused);
-        return SubmittedView.from(
-                new Submitted(submitted.accepted(), submitted.skipped(), submitted.pending(), outcomes));
+        return SubmittedView.from(new Submitted(
+                submitted.accepted(), submitted.skipped(), submitted.pending(), outcomes, submitted.unanswered()));
     }
 
     @McpTool(

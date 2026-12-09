@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -46,6 +47,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -188,11 +190,22 @@ public class EvaluationService implements EvaluateUseCase {
                                     vacancy.requireRole(submission.role());
                                     vacancy.acceptFilter(submission.verdict(), active, by, now);
                                 }));
-        if (places.isEmpty()) {
-            return submitted;
-        }
-        return new Submitted(
-                submitted.accepted(), submitted.skipped(), submitted.pending(), spellings.answer(batchId, places));
+        List<SpellingOutcome> answered = places.isEmpty() ? List.of() : spellings.answer(batchId, places);
+        List<String> unanswered = submitted.pending() == 0
+                ? spellings.releaseExcept(
+                        batchId, places.stream().map(SpellingAnswer::key).collect(Collectors.toSet()))
+                : List.of();
+        return new Submitted(submitted.accepted(), submitted.skipped(), submitted.pending(), answered, unanswered);
+    }
+
+    @Override
+    public void recordRefusal(EvaluationStage stage, String refusal) {
+        Instant now = clock.instant();
+        journal.change(stage, now, run -> {
+            run.addError(refusal);
+            return run;
+        });
+        criteria.findActive().ifPresent(active -> journal.settle(stage, active, now));
     }
 
     /** A call with answers on places alone; the batch is known while it holds a vacancy or a spelling. */

@@ -83,7 +83,10 @@ public interface EvaluateUseCase {
     /**
      * Records verdicts as {@link #submitFilter(String, List)} does, then the answers on spellings of the batch. An
      * answer on a spelling not held by the batch, or with a wrong path, is dropped with the reason in
-     * {@link Submitted#places()}; the verdicts stand. A call may carry answers alone.
+     * {@link Submitted#places()}; the verdicts stand. A call may carry answers alone. When no vacancy of the batch
+     * waits for a verdict after the call, the spellings it still holds and the call did not answer are freed at once
+     * and named in
+     * {@link Submitted#unanswered()}.
      *
      * @throws UnknownBatchException when the call carries answers alone and the batch holds neither vacancies nor
      *                               spellings
@@ -99,6 +102,14 @@ public interface EvaluateUseCase {
      * @param by {@link Actor#AGENT}, or {@link Actor#BUILT_IN} for a run of the built-in evaluation
      */
     Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Actor by);
+
+    /**
+     * Writes the text of a refused submission into the errors of the stage's record, opening one when none runs, so
+     * that a refusal the agent met stays visible after the agent answered.
+     *
+     * @param refusal the refusal in English, as the agent was told it
+     */
+    void recordRefusal(EvaluationStage stage, String refusal);
 
     /**
      * Records ratings for vacancies of a {@link EvaluationStage#RATING} batch, as {@link #submitFilter} does. A

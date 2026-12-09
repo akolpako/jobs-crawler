@@ -111,6 +111,8 @@ class VacancyControllerTest {
                 null,
                 null,
                 List.of("language"),
+                List.of(),
+                List.of(),
                 null,
                 false,
                 null);
@@ -150,6 +152,8 @@ class VacancyControllerTest {
                 LocalDate.of(2026, 11, 13),
                 Rating.scored(List.of(2), List.of(), "Java team.", new Score(3, 68)),
                 1,
+                List.of(),
+                List.of(),
                 List.of(),
                 null,
                 false,

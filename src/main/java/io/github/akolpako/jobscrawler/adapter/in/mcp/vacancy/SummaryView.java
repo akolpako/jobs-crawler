@@ -5,6 +5,11 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummar
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * @param rules the hard rules that filtered it out; empty otherwise
+ * @param marks keys of the agent's marks, other for its own words
+ * @param flags keys of the system flags, such as quote_not_found
+ */
 record SummaryView(
         String id,
         @Nullable String company,
@@ -12,7 +17,10 @@ record SummaryView(
         @Nullable String city,
         String status,
         List<SourceView> sources,
-        AttrsView attrs) {
+        AttrsView attrs,
+        List<String> rules,
+        List<String> marks,
+        List<String> flags) {
 
     static SummaryView from(VacancySummary vacancy) {
         return new SummaryView(
@@ -22,6 +30,9 @@ record SummaryView(
                 vacancy.city(),
                 McpKeys.of(vacancy.status()),
                 vacancy.sources().stream().map(SourceView::from).toList(),
-                AttrsView.from(vacancy.attrs()));
+                AttrsView.from(vacancy.attrs()),
+                vacancy.rules(),
+                vacancy.marks(),
+                vacancy.flags());
     }
 }

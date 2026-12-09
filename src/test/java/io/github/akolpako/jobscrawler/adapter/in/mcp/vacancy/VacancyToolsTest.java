@@ -124,6 +124,8 @@ class VacancyToolsTest {
                 null,
                 null,
                 List.of("language"),
+                List.of("salary"),
+                List.of("quote_not_found"),
                 null,
                 false,
                 null);
@@ -150,7 +152,8 @@ class VacancyToolsTest {
                             "status": "filtered",
                             "sources": [{"source": "jobsch", "url": "https://example.org/a1",
                                          "postedAt": "2026-11-13"}],
-                            "attrs": {"employmentType": "Full-time"}}],
+                            "attrs": {"employmentType": "Full-time"},
+                            "rules": ["language"], "marks": ["salary"], "flags": ["quote_not_found"]}],
                  "page": 1, "size": 50, "total": 51, "placesWaiting": 0,
                  "language": "de"}""");
     }

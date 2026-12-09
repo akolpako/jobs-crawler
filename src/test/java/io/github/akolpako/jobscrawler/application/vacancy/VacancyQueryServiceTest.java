@@ -59,6 +59,8 @@ class VacancyQueryServiceTest {
                 rating,
                 criteriaVersion,
                 List.of(),
+                List.of(),
+                List.of(),
                 null,
                 false,
                 null);

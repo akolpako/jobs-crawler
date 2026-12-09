@@ -56,11 +56,12 @@ public class VacancyReadTools {
             description =
                     "Lists vacancies in every status without their texts, newest "
                             + "stored first, " + PAGE_SIZE
-                            + " per page. Statuses: discovered, title_rejected, fetched, passed, "
+                            + " per page. Each item carries the keys of the hard rules that filtered it out (rules), of the agent's marks (marks, other for its own words) and of the system flags (flags, such as quote_not_found). Statuses: discovered, title_rejected, fetched, passed, "
                             + "filtered, new, shortlisted, preparing, rejected, prepared, applied, closed. To check what one evaluation filtered "
                             + "out, pass status filtered and evaluatedSince with the moment it started. To find rated vacancies that still "
                             + "need a translation, pass status new and untranslated true. placesWaiting counts the spellings of places "
-                            + "waiting for the filter agent, which marks them in step 2a besides fetched vacancies. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.",
+                            + "waiting for the filter agent, which marks them in step 2a besides fetched vacancies; those a batch holds "
+                            + "now count too. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = true,

@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param rating          the rating; {@code null} until the vacancy is rated
  * @param criteriaVersion the criteria version of its last evaluation; {@code null} until the agent judged it
  * @param rules      the hard rules that filtered it out, {@code company_blocked} included; empty otherwise
+ * @param marks      keys of the agent's marks, {@code other} for its own words; empty when there are none
+ * @param flags      keys of the system flags; empty when there are none
  * @param titleMatch the fail word that rejected the title; {@code null} otherwise
  * @param watched    the vacancy is on the watch list
  * @param closedAt   when the vacancy was closed; {@code null} unless it is {@code closed}
@@ -40,6 +42,8 @@ public record VacancySummary(
         @Nullable Rating rating,
         @Nullable Integer criteriaVersion,
         List<String> rules,
+        List<String> marks,
+        List<String> flags,
         @Nullable String titleMatch,
         boolean watched,
         @Nullable Instant closedAt) {
@@ -51,6 +55,8 @@ public record VacancySummary(
         placeIds = List.copyOf(placeIds);
         sources = List.copyOf(sources);
         rules = List.copyOf(rules);
+        marks = List.copyOf(marks);
+        flags = List.copyOf(flags);
         Objects.requireNonNull(attrs, "attrs");
     }
 

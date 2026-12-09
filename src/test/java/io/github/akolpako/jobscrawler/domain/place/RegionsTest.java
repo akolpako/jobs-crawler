@@ -37,6 +37,30 @@ class RegionsTest {
         assertThat(Regions.ofAdmin1(country, admin1)).contains(code);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "29, ES-MD", "56, ES-CT", "60, ES-VC", "59, ES-PV", "51, ES-AN", "52, ES-AR", "34, ES-AS", "07, ES-IB",
+        "53, ES-CN", "39, ES-CB", "55, ES-CL", "54, ES-CM", "57, ES-EX", "58, ES-GA", "27, ES-RI", "31, ES-MC",
+        "32, ES-NC", "CE, ES-CE", "ML, ES-ML"
+    })
+    void ofAdmin1_spain_isTheIsoRegion(String admin1, String code) {
+        assertThat(Regions.ofAdmin1("ES", admin1)).contains(code);
+    }
+
+    @Test
+    void startingWith_spanishName_findsTheRegionOfSpain() {
+        assertThat(Regions.startingWith("cataluna"))
+                .extracting(KnownRegion::code)
+                .containsExactly("ES-CT");
+    }
+
+    @Test
+    void byCode_regionOfAnotherCountry_hasNoSpanishName() {
+        assertThat(Regions.byCode("DE-BY"))
+                .get()
+                .isEqualTo(new KnownRegion("DE-BY", "Bavaria", List.of("Bavaria", "Bayern", "Bavière")));
+    }
+
     @Test
     void ofAdmin1_noNumber_isNoRegion() {
         assertThat(Regions.ofAdmin1("SG", "")).isEmpty();

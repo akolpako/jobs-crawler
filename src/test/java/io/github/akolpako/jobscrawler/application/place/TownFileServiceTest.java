@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.fake.QueuedExecutor;
 import io.github.akolpako.jobscrawler.application.port.in.place.UnknownPlaceException;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.place.Town;
 import io.github.akolpako.jobscrawler.domain.place.TownFile;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -42,6 +43,14 @@ class TownFileServiceTest {
                 .build());
     }
 
+    private Place spain() {
+        return places.insert(PlaceFixture.country()
+                .unsaved()
+                .withCode("ES")
+                .withName("Spain")
+                .build());
+    }
+
     private TownFile.State stateOf(String country) {
         return towns.findFile(country).orElseThrow().state();
     }
@@ -63,6 +72,19 @@ class TownFileServiceTest {
 
         assertThat(stateOf("CH")).isEqualTo(new TownFile.State.Ready(NOW, 13200));
         assertThat(towns.countTownsStartingWith(Set.of("CH"), "magenwil")).isEqualTo(1);
+    }
+
+    @Test
+    void download_spain_storesItsTownsInTheirRegions() {
+        service.download(spain().id());
+
+        executor.runAll();
+
+        assertThat(stateOf("ES")).isEqualTo(new TownFile.State.Ready(NOW, 1482));
+        assertThat(towns.findTownsNamed("ES", "getafe"))
+                .singleElement()
+                .extracting(Town::region)
+                .isEqualTo("ES-MD");
     }
 
     @Test

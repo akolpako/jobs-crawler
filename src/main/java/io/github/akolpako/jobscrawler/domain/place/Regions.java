@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import javax.xml.stream.XMLInputFactory;
@@ -26,7 +27,7 @@ import javax.xml.stream.XMLStreamReader;
 
 /**
  * The first-level regions of every country, from Unicode CLDR: their ISO 3166-2 codes and their names in English,
- * German and French. A code missing here is no region. GeoNames numbers the regions of most countries its own way
+ * German and French, and in the language of a few countries for that country's regions. A code missing here is no region. GeoNames numbers the regions of most countries its own way
  * ({@code DE.01}); {@link #ofAdmin1} finds the ISO region of such a number by its name.
  */
 public final class Regions {
@@ -34,6 +35,11 @@ public final class Regions {
     private static final String CLDR = "/places/cldr/";
     private static final String ADMIN1_FILE = "/places/geonames/admin1CodesASCII.txt";
     private static final List<String> LANGUAGES = List.of("en", "de", "fr");
+    /**
+     * Languages read only for the regions of their countries: names in them would make the regions of other countries
+     * alike and their GeoNames numbers ambiguous.
+     */
+    private static final Map<String, Set<String>> COUNTRY_LANGUAGES = Map.of("es", Set.of("ES"));
     /** Countries whose GeoNames region numbers are their ISO 3166-2 codes. */
     private static final Set<String> ISO_ADMIN1 = Set.of("CH", "US", "GB", "LI", "BE", "ME");
     /** French names start with the kind of region in lower case: {@code canton de Genève}, {@code province d’Anvers}. */
@@ -89,9 +95,15 @@ public final class Regions {
             Map<String, String> firstLevel = firstLevel();
             Map<String, Set<String>> names = new LinkedHashMap<>();
             Map<String, String> english = new HashMap<>();
-            for (String language : LANGUAGES) {
+            List<String> languages = new ArrayList<>(LANGUAGES);
+            languages.addAll(new TreeSet<>(COUNTRY_LANGUAGES.keySet()));
+            for (String language : languages) {
+                Set<String> countries = COUNTRY_LANGUAGES.get(language);
                 read(CLDR + language + ".xml", "subdivision", (type, text) -> {
-                    if (!firstLevel.containsKey(type) || text.isBlank()) {
+                    String code = firstLevel.get(type);
+                    if (code == null
+                            || text.isBlank()
+                            || (countries != null && !countries.contains(code.substring(0, 2)))) {
                         return;
                     }
                     String name =

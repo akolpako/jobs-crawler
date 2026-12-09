@@ -9,7 +9,7 @@
 - A spelling that names only a country (`Switzerland`, `Schweiz`, `Switzerland (General)`, `Deutschland`) is that country: its id from `knownPlaces`, or a path with the country alone, `[{kind: country, code: CH}]`.
 - Remote work only (`Remote`, `Work from home`): `remote: true`.
 - Not sure where it is: `unsure: true`. Name a place only when you are sure.
-- The name is in several regions or countries (`Buchs` in SG, AG and ZH; `Baden` in AG and Germany) and neither the spelling nor the example says which: `ambiguous: true`. A postal code, a canton letter pair (`Dättwil AG`) or the site's tail (`Rüti, Zurich, Switzerland`) does say which.
+- The name is in several regions or countries (`Buchs` in SG, AG and ZH; `Baden` in AG and Germany) and neither the spelling nor the example says which: `ambiguous: true`. A postal code, a canton letter pair (`Dättwil AG`), a province in brackets (`Getafe (Madrid)`) or the site's tail (`Rüti, Zurich, Switzerland`) does say which.
 - Words around the place (`Stadt`, `/ hybrid`, `(General)`, a street, a postal code) are not part of the name.
 
 The server checks codes and the order of kinds; a wrong path is dropped with the reason and the verdicts stand.

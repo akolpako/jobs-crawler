@@ -7,7 +7,7 @@ It includes third-party data and fonts. They are not covered by the Apache
 License 2.0 and are distributed under their own terms:
 
 - GeoNames cities5000 and admin1CodesASCII (src/main/resources/places/geonames/)
-  and the test extract src/test/resources/places/towns/CH.zip:
+  and the test extracts src/test/resources/places/towns/CH.zip and ES.zip:
   data by GeoNames, https://www.geonames.org, licensed under CC BY 4.0,
   https://creativecommons.org/licenses/by/4.0/ (LICENSE.md and NOTICE.txt
   next to the files).

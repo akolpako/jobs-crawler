@@ -3,3 +3,8 @@ downloaded on 24 Nov 2026), cut down to its populated places (feature class P) a
 the server reads: id, name, ASCII name, alternate names, feature class and code, country, first-level division
 and population; the other columns are empty. GeoNames data is licensed under the Creative Commons
 Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/.
+
+ES.zip is the Spanish part of the GeoNames file cities5000 kept in
+src/main/resources/places/geonames/cities5000.zip (https://download.geonames.org/export/dump/cities5000.zip,
+downloaded on 24 Nov 2026): its rows of country ES, cut down to the same columns as CH.zip; the other columns are
+empty. Same licence as above.

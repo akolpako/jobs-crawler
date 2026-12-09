@@ -6,7 +6,8 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /**
- * The saved files of {@code src/test/resources/places/towns} ({@code CH.zip}: the populated places of Switzerland);
+ * The saved files of {@code src/test/resources/places/towns} ({@code CH.zip}: the populated places of Switzerland, {@code ES.zip}: the
+ * towns of Spain);
  * a country without one fails as GeoNames does when it does not answer.
  */
 public final class FakeTownFileSource implements TownFileSource {

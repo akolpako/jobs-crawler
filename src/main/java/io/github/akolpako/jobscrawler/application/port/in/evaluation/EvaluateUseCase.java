@@ -101,7 +101,33 @@ public interface EvaluateUseCase {
      *
      * @param by {@link Actor#AGENT}, or {@link Actor#BUILT_IN} for a run of the built-in evaluation
      */
-    Submitted submitFilter(String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Actor by);
+    default Submitted submitFilter(
+            String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Actor by) {
+        return submitFilter(batchId, verdicts, places, Set.of(), by);
+    }
+
+    /**
+     * Records verdicts and answers of the agent as {@link #submitFilter(String, List, List)} does.
+     *
+     * @param refusedPlaces keys of spellings the agent answered in a form refused before the call; the batch keeps
+     *                      holding them as it keeps a spelling whose answer this call refuses
+     */
+    default Submitted submitFilter(
+            String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Set<String> refusedPlaces) {
+        return submitFilter(batchId, verdicts, places, refusedPlaces, Actor.AGENT);
+    }
+
+    /**
+     * Records verdicts and answers as {@link #submitFilter(String, List, List, Set)} does.
+     *
+     * @param by {@link Actor#AGENT}, or {@link Actor#BUILT_IN} for a run of the built-in evaluation
+     */
+    Submitted submitFilter(
+            String batchId,
+            List<FilterSubmission> verdicts,
+            List<SpellingAnswer> places,
+            Set<String> refusedPlaces,
+            Actor by);
 
     /**
      * Writes the text of a refused submission into the errors of the stage's record, opening one when none runs, so

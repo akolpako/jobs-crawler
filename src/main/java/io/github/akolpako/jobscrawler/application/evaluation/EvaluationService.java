@@ -174,8 +174,12 @@ public class EvaluationService implements EvaluateUseCase {
 
     @Override
     public Submitted submitFilter(
-            String batchId, List<FilterSubmission> verdicts, List<SpellingAnswer> places, Actor by) {
-        if (verdicts.isEmpty() && places.isEmpty()) {
+            String batchId,
+            List<FilterSubmission> verdicts,
+            List<SpellingAnswer> places,
+            Set<String> refusedPlaces,
+            Actor by) {
+        if (verdicts.isEmpty() && places.isEmpty() && refusedPlaces.isEmpty()) {
             throw new InvalidValueException(EvaluationServiceRefusal.NOTHING_SUBMITTED.with());
         }
         Submitted submitted = verdicts.isEmpty()
@@ -192,10 +196,15 @@ public class EvaluationService implements EvaluateUseCase {
                                 }));
         List<SpellingOutcome> answered = places.isEmpty() ? List.of() : spellings.answer(batchId, places);
         List<String> unanswered = submitted.pending() == 0
-                ? spellings.releaseExcept(
-                        batchId, places.stream().map(SpellingAnswer::key).collect(Collectors.toSet()))
+                ? spellings.releaseExcept(batchId, answeredKeys(places, refusedPlaces))
                 : List.of();
         return new Submitted(submitted.accepted(), submitted.skipped(), submitted.pending(), answered, unanswered);
+    }
+
+    private static Set<String> answeredKeys(List<SpellingAnswer> places, Set<String> refusedPlaces) {
+        Set<String> keys = places.stream().map(SpellingAnswer::key).collect(Collectors.toCollection(HashSet::new));
+        keys.addAll(refusedPlaces);
+        return keys;
     }
 
     @Override

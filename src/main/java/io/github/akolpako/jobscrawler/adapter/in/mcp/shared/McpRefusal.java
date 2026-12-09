@@ -13,6 +13,7 @@ public enum McpRefusal implements MessageKey {
     VACANCY_PREFIX,
     EMPTY_RULE,
     ONE_PLACE_ANSWER,
+    VERDICT_WITHOUT_VACANCY,
     SUMMARY_NEEDED,
     RULE_CRITERION,
     PROPOSAL_FIELD,

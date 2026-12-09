@@ -1316,6 +1316,19 @@ class EvaluationServiceTest {
         }
 
         @Test
+        void submitFilter_lastVerdictWithPlaceRefusedBeforeTheCall_keepsItHeld() {
+            waiting("Bern");
+            String first = fetched(LocalDate.of(2026, 11, 13));
+            fetched(LocalDate.of(2026, 11, 12));
+            Batch batch = batch(EvaluationStage.FILTER, 1);
+
+            Submitted submitted = service.submitFilter(batch.id(), List.of(pass(first)), List.of(), Set.of("bern"));
+
+            assertThat(submitted.unanswered()).isEmpty();
+            assertThat(keys(batch(EvaluationStage.FILTER, 10))).isEmpty();
+        }
+
+        @Test
         void submitFilter_verdictsStillPending_keepsPlacesHeld() {
             waiting("Bern");
             String first = fetched(LocalDate.of(2026, 11, 13));

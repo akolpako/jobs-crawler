@@ -67,10 +67,10 @@ Evaluation of what is in the database. Never call `collect_run` here.
    - `passed`: `total` of `vacancies_search` with `filter: {status: ["passed"], evaluatedSince: <start>}`.
    - `rejected`: `total` with `status: ["filtered"]` and the same `evaluatedSince`; the number of vacancies. Split it by rule from `rules` of the items, all pages (a vacancy counts under each of its rules, so the split may add up to more).
    - `marked`: items of both searches with `marks`, a vacancy counted once; split by each key of `marks`. `quote not found`: items whose `flags` hold `quote_not_found`.
-   - Refusals: `runs_last` (limit 10); every `errors` entry of the `filter` runs started at or after the start, word for word.
-   - `placesWaiting` of the last search: say it in the report when it is more than 0.
+   - Refusals: `runs_last` (limit 10); every `errors` entry of the `filter` runs that are `running` or finished at or after the start, word for word.
+   - `placesWaiting` of the last search: say it in the report when it is more than 0, with the keys of `places unanswered` of the subagents' blocks.
 5. Check: `total` of item 1 minus the last `total` must equal `passed` + `rejected` of item 4. A difference goes into the report with both numbers: as a note when `runs_last` shows a collect run that is `running` or finished after the start (the collection added vacancies to the queue), as a problem otherwise.
-6. From the subagents' blocks take only `queue empty`, `places refused` and `problems`; their numbers are not shown to the user.
+6. From the subagents' blocks take only `queue empty`, `places refused`, `places unanswered` and `problems`; their numbers are not shown to the user.
 
 ### 2. Rating
 
@@ -87,7 +87,7 @@ Vacancies rated without a translation:
 
 `review_get`, then "Feedback" (step 5), then one short answer (in `/jobs run` the collection lines come first):
 
-1. **Evaluation:** passed, rejected (vacancies; then by rule), marked (by mark) and `quote not found` by the hard rules, as step 1.4 counted them; the refusals of the server from step 1.4; places still waiting (`placesWaiting`, when more than 0) and the places the subagents name as refused; the difference of step 1.5; rejected by the rating (by criterion); rated by band; new briefs; translated (by language), already in the main language, kept; subagent problems.
+1. **Evaluation:** passed, rejected (vacancies; then by rule), marked (by mark) and `quote not found` by the hard rules, as step 1.4 counted them; the refusals of the server from step 1.4; places still waiting (`placesWaiting`, when more than 0, named by the keys of `places unanswered` from step 1.6) and the places the subagents name as refused; the difference of step 1.5; rejected by the rating (by criterion); rated by band; new briefs; translated (by language), already in the main language, kept; subagent problems.
 2. **Review:** by band in the review's order: company, role, city, score with its `breakdown`, marks, a red flag with its fact, source and date. Then the watch list. Then `duplicates.pairs`, if any: both vacancies and the similarity, for the user to say whether they are one. The UI link.
 3. **Suggestions:** companies the subagents suggest for the watch list, with the source.
 4. **Rule changes:** the block of step 5.

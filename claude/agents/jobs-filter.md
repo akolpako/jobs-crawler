@@ -34,6 +34,7 @@ When you stop, your whole answer is this block: no text before or after it, no q
 batches: <n>
 queue empty: yes | no
 places refused: <key: the server's reason, for every place answer the server refused and you did not send again; or none>
+places unanswered: <every key of `unanswered` in the answers of evaluation_submit_filter, each once; or none>
 problems: <what was fixed after a refusal (vacancy id and what changed); tool errors; a guide not received; or none>
 ```
 

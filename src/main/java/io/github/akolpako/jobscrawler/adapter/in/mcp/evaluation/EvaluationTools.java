@@ -19,8 +19,12 @@ import io.github.akolpako.jobscrawler.domain.shared.RefusedException;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -29,6 +33,8 @@ import org.springframework.stereotype.Component;
 /** The evaluation the agent runs in leased batches, and the criteria it reads. */
 @Component
 public class EvaluationTools {
+
+    private static final Logger log = LoggerFactory.getLogger(EvaluationTools.class);
 
     static final int DEFAULT_BATCH = 10;
 
@@ -145,8 +151,17 @@ public class EvaluationTools {
         try {
             return call.get();
         } catch (RefusedException | UnknownBatchException | CriteriaChangedException | ConcurrentUpdateException e) {
-            evaluate.recordRefusal(EvaluationStage.FILTER, String.valueOf(e.getMessage()));
+            record(e);
             throw e;
+        }
+    }
+
+    /** A refusal that cannot be recorded still reaches the agent as it was; the failure goes to the log. */
+    private void record(RuntimeException refusal) {
+        try {
+            evaluate.recordRefusal(EvaluationStage.FILTER, String.valueOf(refusal.getMessage()));
+        } catch (RuntimeException e) {
+            log.error("Could not record the refusal '{}' of a filter submission", refusal.getMessage(), e);
         }
     }
 
@@ -167,8 +182,9 @@ public class EvaluationTools {
         if (verdicts.isEmpty() && answers.isEmpty() && !refused.isEmpty()) {
             return SubmittedView.from(new Submitted(List.of(), List.of(), 0, refused));
         }
+        Set<String> refusedKeys = refused.stream().map(SpellingOutcome::key).collect(Collectors.toSet());
         Submitted submitted = evaluate.submitFilter(
-                batchId, verdicts.stream().map(FilterInput::toSubmission).toList(), answers);
+                batchId, verdicts.stream().map(FilterInput::toSubmission).toList(), answers, refusedKeys);
         List<SpellingOutcome> outcomes = new ArrayList<>(submitted.places());
         outcomes.addAll(refused);
         return SubmittedView.from(new Submitted(

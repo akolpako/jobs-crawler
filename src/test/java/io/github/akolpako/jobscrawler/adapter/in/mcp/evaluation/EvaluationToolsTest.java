@@ -3,10 +3,12 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -49,6 +51,8 @@ import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
+import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
+import io.modelcontextprotocol.spec.McpSchema.TextContent;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -84,6 +88,9 @@ class EvaluationToolsTest {
 
     @Autowired
     private ManageCriteriaUseCase criteria;
+
+    @Autowired
+    private EvaluationTools tools;
 
     private static final RuleBreach EMPLOYMENT = FilterResultFixture.rule("employment", "Contract for 6 months");
     private static final RuleBreach LANGUAGE = FilterResultFixture.rule("language", "German C1");
@@ -246,7 +253,7 @@ class EvaluationToolsTest {
 
     @Test
     void submitFilter_verdicts_areSubmittedAndAnswered() {
-        given(evaluate.submitFilter(eq("b1"), anyList(), anyList()))
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
                 .willReturn(new Submitted(
                         List.of(VacancyFixture.create()
                                 .filteredBy("language", "German C1", 3)
@@ -306,7 +313,8 @@ class EvaluationToolsTest {
                                                 Verdict.PASS,
                                                 List.of(),
                                                 List.of(Mark.of("office"), Mark.other("Start date unclear")))))),
-                        eq(List.of()));
+                        eq(List.of()),
+                        eq(Set.of()));
     }
 
     @Test
@@ -340,7 +348,7 @@ class EvaluationToolsTest {
 
     @Test
     void submitFilter_placesAlone_areSubmittedAndAnswered() {
-        given(evaluate.submitFilter(eq("b1"), anyList(), anyList()))
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
                 .willReturn(new Submitted(
                         List.of(),
                         List.of(),
@@ -385,7 +393,8 @@ class EvaluationToolsTest {
                                         "cham",
                                         new PlaceAnswer.Located(
                                                 List.of(List.of(PlaceStep.country("CH"), PlaceStep.city("Cham"))))),
-                                new SpellingAnswer("zug", new PlaceAnswer.Unsure())));
+                                new SpellingAnswer("zug", new PlaceAnswer.Unsure())),
+                        Set.of());
     }
 
     @Test
@@ -402,7 +411,7 @@ class EvaluationToolsTest {
                          "places": [{"key": "zug", "placeIds": [],
                                      "refused": "Give exactly one of paths, remote, unsure or ambiguous"}],
                          "unanswered": []}""");
-        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList(), anySet());
     }
 
     @Test
@@ -424,7 +433,7 @@ class EvaluationToolsTest {
                                         List.of("other"))))))
                 .isError(
                         "Stelle v1: Die Markierung „other“ gehört in other, in eigenen Worten mit höchstens 30 Zeichen");
-        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList(), anySet());
     }
 
     @Test
@@ -446,12 +455,12 @@ class EvaluationToolsTest {
                                         "x".repeat(31))))))
                 .isError("Stelle v1: Der Text der Markierung 'other' hat 31 Zeichen, erlaubt sind höchstens 30: „"
                         + "x".repeat(31) + "“");
-        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList(), anySet());
     }
 
     @Test
     void submitFilter_twoRules_areSubmittedAndAnsweredWithBoth() {
-        given(evaluate.submitFilter(eq("b1"), anyList(), anyList()))
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
                 .willReturn(new Submitted(
                         List.of(VacancyFixture.create()
                                 .filteredBy(List.of(EMPLOYMENT, LANGUAGE), 3)
@@ -490,7 +499,8 @@ class EvaluationToolsTest {
                                 "v1",
                                 "Java Engineer",
                                 new FilterVerdict(Verdict.REJECT, List.of(EMPLOYMENT, LANGUAGE), List.of()))),
-                        List.of());
+                        List.of(),
+                        Set.of());
     }
 
     static Stream<Arguments> malformedVerdicts() {
@@ -680,12 +690,13 @@ class EvaluationToolsTest {
                                         Map.of("vacancyId", "v0", "role", "Java Engineer", "verdict", "pass"),
                                         verdict))))
                 .isError(error);
-        verify(evaluate, never()).submitFilter(any(), anyList(), anyList());
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList(), anySet());
     }
 
     @Test
     void submitFilter_unknownBatch_answersError() {
-        given(evaluate.submitFilter(eq("gone"), anyList(), anyList())).willThrow(new UnknownBatchException("gone"));
+        given(evaluate.submitFilter(eq("gone"), anyList(), anyList(), anySet()))
+                .willThrow(new UnknownBatchException("gone"));
 
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_filter",
@@ -724,8 +735,67 @@ class EvaluationToolsTest {
     }
 
     @Test
+    void submitFilter_refusalNotRecorded_answersTheRefusal() {
+        given(evaluate.submitFilter(eq("gone"), anyList(), anyList(), anySet()))
+                .willThrow(new UnknownBatchException("gone"));
+        willThrow(new IllegalStateException("The record of the stage is gone"))
+                .given(evaluate)
+                .recordRefusal(any(), any());
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "gone",
+                                "verdicts",
+                                List.of(Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "pass")))))
+                .isError(
+                        "Der Stapel „gone“ ist unbekannt, gehört zur anderen Stufe oder seine Reservierung ist abgelaufen: nehmen Sie einen neuen Stapel");
+    }
+
+    @Test
+    void submitFilter_verdictWithoutVacancyId_answersRefusalAndRecordsIt() {
+        CallToolResult result = tools.submitFilter(
+                "b1", List.of(new FilterInput(null, "Java Engineer", "pass", null, null, null)), null);
+
+        assertThat(result.isError()).isTrue();
+        assertThat(result.content())
+                .singleElement()
+                .isEqualTo(new TextContent(
+                        "Ein Urteil hat keine vacancyId: geben Sie die id einer Stelle des Stapels an"));
+        verify(evaluate)
+                .recordRefusal(
+                        EvaluationStage.FILTER, "A verdict has no vacancyId: give the id of a vacancy of the batch");
+    }
+
+    @Test
+    void submitFilter_placeAnsweredTwoWaysWithVerdict_isHandedOnAsRefused() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
+                .willReturn(new Submitted(List.of(), List.of(), 0));
+
+        mcp.call(
+                "evaluation_submit_filter",
+                Map.of(
+                        "batchId",
+                        "b1",
+                        "verdicts",
+                        List.of(Map.of("vacancyId", "v1", "role", "Java Engineer", "verdict", "pass")),
+                        "places",
+                        List.of(Map.of("key", "zug", "unsure", true, "remote", true))));
+
+        verify(evaluate)
+                .submitFilter(
+                        "b1",
+                        List.of(new FilterSubmission(
+                                "v1", "Java Engineer", new FilterVerdict(Verdict.PASS, List.of(), List.of()))),
+                        List.of(),
+                        Set.of("zug"));
+    }
+
+    @Test
     void submitFilter_accepted_recordsNoRefusal() {
-        given(evaluate.submitFilter(eq("b1"), anyList(), anyList())).willReturn(new Submitted(List.of(), List.of(), 0));
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
+                .willReturn(new Submitted(List.of(), List.of(), 0));
 
         mcp.call(
                 "evaluation_submit_filter",

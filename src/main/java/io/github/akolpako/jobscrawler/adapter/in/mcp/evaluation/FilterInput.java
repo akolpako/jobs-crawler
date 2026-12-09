@@ -44,7 +44,7 @@ record FilterInput(
         String other) {
 
     FilterSubmission toSubmission() {
-        String id = Objects.requireNonNull(vacancyId, "vacancyId");
+        String id = givenVacancyId();
         try {
             return new FilterSubmission(
                     id,
@@ -56,6 +56,16 @@ record FilterInput(
         } catch (InvalidValueException e) {
             throw new InvalidValueException(McpRefusal.VACANCY_PREFIX.with(id, e.message()), e);
         }
+    }
+
+    /** A verdict without an id cannot be matched to a vacancy; the agent learns it as a refusal. */
+    @SuppressWarnings("ConstantConditions")
+    private String givenVacancyId() {
+        String given = vacancyId;
+        if (given == null) {
+            throw new InvalidValueException(McpRefusal.VERDICT_WITHOUT_VACANCY.with());
+        }
+        return given;
     }
 
     /** A role the schema check let through as {@code null} is handed on empty, which the server refuses. */

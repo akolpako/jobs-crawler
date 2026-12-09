@@ -11,10 +11,10 @@ import org.springframework.data.mongodb.core.MongoOperations;
  * the version is {@code null}; otherwise it replaces the stored document only while that one still has the same
  * version, and either way returns a copy with the new version.
  */
-final class Versioned {
+public final class Versioned {
 
     /** The field every versioned collection has. */
-    static final String FIELD = "version";
+    public static final String FIELD = "version";
 
     private Versioned() {}
 

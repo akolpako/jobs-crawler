@@ -1,10 +1,20 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoApplicationRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCompanyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoVacancyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SliceClock;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.Versioned;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;

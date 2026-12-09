@@ -4,11 +4,11 @@ import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
 /** Enums are stored as lower-case keys: {@code TITLE_REJECTED} becomes {@code title_rejected}. */
-final class Keys {
+public final class Keys {
 
     private Keys() {}
 
-    static String of(Enum<?> value) {
+    public static String of(Enum<?> value) {
         return value.name().toLowerCase(Locale.ROOT);
     }
 

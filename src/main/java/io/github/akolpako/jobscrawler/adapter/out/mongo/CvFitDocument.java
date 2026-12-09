@@ -22,7 +22,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param runId absent when the agent wrote them
  */
 @Document(CvFitDocument.COLLECTION)
-record CvFitDocument(
+public record CvFitDocument(
         @Id String id,
         String cvId,
         Instant at,
@@ -34,7 +34,7 @@ record CvFitDocument(
         List<RecommendationDocument> recommendations,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "cv_fits";
+    public static final String COLLECTION = "cv_fits";
 
     static CvFitDocument from(CvFitAdvice advice) {
         return new CvFitDocument(

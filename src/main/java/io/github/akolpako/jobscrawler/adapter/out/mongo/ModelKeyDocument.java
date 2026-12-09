@@ -25,7 +25,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param version      set by the repository, not by Spring: an insert of Spring would start it at 0 again
  */
 @Document(ModelKeyDocument.COLLECTION)
-record ModelKeyDocument(
+public record ModelKeyDocument(
         @Id String id,
         String key,
         String hint,
@@ -36,7 +36,7 @@ record ModelKeyDocument(
         @Nullable List<OfferedModelDocument> models,
         long version) {
 
-    static final String COLLECTION = "model_keys";
+    public static final String COLLECTION = "model_keys";
 
     static String idOf(ProviderKind provider) {
         return Keys.of(provider);

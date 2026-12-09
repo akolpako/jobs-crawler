@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepository;
 import io.github.akolpako.jobscrawler.application.port.out.duplicate.DuplicateDecisionRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.duplicate.UserVerdict;

@@ -23,7 +23,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param cvAdvice   absent in documents stored before it existed, read as {@code true}
  */
 @Document(ModelSettingsDocument.COLLECTION)
-record ModelSettingsDocument(
+public record ModelSettingsDocument(
         @Id String id,
         String provider,
         String mode,
@@ -36,7 +36,7 @@ record ModelSettingsDocument(
         LimitsDocument limits,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "model_settings";
+    public static final String COLLECTION = "model_settings";
 
     /** The collection holds this one document. */
     static final String ID = "model";

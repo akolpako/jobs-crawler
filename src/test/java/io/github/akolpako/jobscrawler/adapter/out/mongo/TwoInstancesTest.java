@@ -4,6 +4,10 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.MongoCollectLock;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.MongoEvaluateLock;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.CollectPreparation;
 import io.github.akolpako.jobscrawler.application.collect.CollectService;

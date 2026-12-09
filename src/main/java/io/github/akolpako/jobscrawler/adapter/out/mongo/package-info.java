@@ -1,7 +1,6 @@
 /**
- * MongoDB repositories. One package past 30 files on purpose: the documents, repositories and indexes share
- * package-private helpers ({@code Versioned}, {@code Keys}, the document classes the indexes and legacy steps name),
- * which a split by resource would have to make public.
+ * The stored documents. Their class names are stored in {@code _class} of every saved document, so they must not move
+ * to another package; the sub-packages read and write them.
  */
 @NullMarked
 package io.github.akolpako.jobscrawler.adapter.out.mongo;

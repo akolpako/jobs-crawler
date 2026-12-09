@@ -21,7 +21,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param leaseUntil   the end of that lease; absent with {@code leaseBatchId}
  */
 @Document(PlaceAliasDocument.COLLECTION)
-record PlaceAliasDocument(
+public record PlaceAliasDocument(
         @Id String key,
         String raw,
         String state,
@@ -32,7 +32,7 @@ record PlaceAliasDocument(
         Instant at,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "place_aliases";
+    public static final String COLLECTION = "place_aliases";
 
     static PlaceAliasDocument from(PlaceAlias alias) {
         AliasState state = alias.state();

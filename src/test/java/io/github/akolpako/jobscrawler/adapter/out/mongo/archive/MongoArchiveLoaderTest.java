@@ -1,9 +1,19 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCompanyLogoStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoRequestBudget;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.OpenRunIndex;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;

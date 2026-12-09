@@ -35,7 +35,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                until the startup sets it
  */
 @Document(CompanyDocument.COLLECTION)
-record CompanyDocument(
+public record CompanyDocument(
         @Id @Nullable String id,
         String name,
         @Nullable String nameKey,
@@ -51,10 +51,10 @@ record CompanyDocument(
         @Nullable LogoDocument logo,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "companies";
+    public static final String COLLECTION = "companies";
 
     /** @param id {@code null} for a company of a {@code config} archive */
-    static CompanyDocument from(Company company, @Nullable String id) {
+    public static CompanyDocument from(Company company, @Nullable String id) {
         Block blocked = company.blocked();
         Target target = company.target();
         EmployerRating rating = company.rating();
@@ -90,7 +90,7 @@ record CompanyDocument(
     /**
      * The company as a {@code config} archive carries it: without its id, which is assigned anew, briefs and logo.
      */
-    Company toConfig() {
+    public Company toConfig() {
         return toDomain(null, Briefs.NONE, CompanyLogo.NONE, null);
     }
 

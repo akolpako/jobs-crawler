@@ -1,8 +1,9 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.lock;
 
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLockContract;
 import java.time.Instant;

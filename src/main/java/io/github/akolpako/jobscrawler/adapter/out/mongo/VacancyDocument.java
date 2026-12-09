@@ -58,7 +58,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  *                  the startup sets it to 0
  */
 @Document(VacancyDocument.COLLECTION)
-record VacancyDocument(
+public record VacancyDocument(
         @Id String id,
         @Nullable String company,
         @Nullable String companyId,
@@ -90,16 +90,16 @@ record VacancyDocument(
         @Nullable String mergedInto,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "vacancies";
-    static final String PLACE_KEY = "placeKey";
-    static final String PLACE_IDS = "placeIds";
+    public static final String COLLECTION = "vacancies";
+    public static final String PLACE_KEY = "placeKey";
+    public static final String PLACE_IDS = "placeIds";
     static final String WATCHED = "watched";
     /** The key of a rule that filtered the vacancy out, matched against each of its rules. */
     static final String FILTER_RULE = "filter.rules.criterion";
 
-    static final String MERGED_INTO = "mergedInto";
+    public static final String MERGED_INTO = "mergedInto";
 
-    static VacancyDocument from(Vacancy vacancy, String id) {
+    public static VacancyDocument from(Vacancy vacancy, String id) {
         Evaluation evaluation = vacancy.evaluation();
         FilterResult filter = evaluation.findFilter().orElse(null);
         Rating rating = evaluation.findRating().orElse(null);
@@ -141,7 +141,7 @@ record VacancyDocument(
                 vacancy.version());
     }
 
-    Vacancy toDomain() {
+    public Vacancy toDomain() {
         LeaseDocument storedLease = lease;
         List<DecisionNoteDocument> storedDecisions = decisions;
         TranslationDocument storedTranslation = translation;

@@ -1,7 +1,31 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.archive;
 
 import com.mongodb.client.MongoCursor;
 import com.mongodb.client.model.Sorts;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CriteriaDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CvDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CvFitDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.DuplicateDecisionDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCompanyLogoStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCvFileStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoLimitResets;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoRefusalResets;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoRequestBudget;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RuleProposalDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveSink;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveWriter;
 import java.time.Instant;
@@ -26,7 +50,7 @@ import org.springframework.stereotype.Component;
  * Nor does it carry the CV: it holds the name and contacts of the user, and the archive is downloaded and passed on.
  */
 @Component
-class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
+public class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
 
     static final String FULL_SCOPE = "full";
 

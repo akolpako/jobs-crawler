@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.archive;
 
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;

@@ -19,7 +19,7 @@ import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class MongoApplicationRepository implements ApplicationRepository {
+public class MongoApplicationRepository implements ApplicationRepository {
 
     private static final Sort NEWEST_FIRST =
             Sort.by(Direction.DESC, "appliedAt").and(Sort.by(Direction.DESC, "_id"));

@@ -16,9 +16,9 @@ import org.springframework.stereotype.Repository;
  * whoever writes it, so it carries no version: two instances storing the logo of one company store the same picture.
  */
 @Repository
-class MongoCompanyLogoStore implements CompanyLogoStore {
+public class MongoCompanyLogoStore implements CompanyLogoStore {
 
-    static final String COLLECTION = "company_logos";
+    public static final String COLLECTION = "company_logos";
     private static final String PNG = "png";
 
     private final MongoOperations mongo;

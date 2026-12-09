@@ -10,7 +10,7 @@ import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class MongoSettingsRepository implements SettingsRepository {
+public class MongoSettingsRepository implements SettingsRepository {
 
     private final MongoOperations mongo;
 

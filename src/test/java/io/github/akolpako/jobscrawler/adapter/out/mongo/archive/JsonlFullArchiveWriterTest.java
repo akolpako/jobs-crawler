@@ -1,10 +1,18 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.archive;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCompanyLogoStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSettingsRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocumentAssert;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveSink;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import java.time.Instant;
@@ -167,10 +175,10 @@ class JsonlFullArchiveWriterTest {
     private static Set<String> declaredCollections() {
         return new ClassFileImporter()
                         .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
-                        .importPackagesOf(JsonlFullArchiveWriter.class)
+                        .importPackagesOf(VacancyDocument.class)
                         .stream()
                         .filter(javaClass ->
-                                javaClass.getPackageName().equals(JsonlFullArchiveWriter.class.getPackageName()))
+                                javaClass.getPackageName().startsWith(VacancyDocument.class.getPackageName()))
                         .filter(javaClass -> javaClass.tryGetField("COLLECTION").isPresent())
                         .map(JsonlFullArchiveWriterTest::collectionOf)
                         .collect(Collectors.toSet());

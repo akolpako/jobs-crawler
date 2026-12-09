@@ -49,7 +49,7 @@ import org.springframework.data.mongodb.core.schema.JsonSchemaObject;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class MongoVacancyRepository implements VacancyRepository, VacancyTraces {
+public class MongoVacancyRepository implements VacancyRepository, VacancyTraces {
 
     private static final String LOGO_URL = "logoUrl";
 

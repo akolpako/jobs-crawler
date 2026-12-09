@@ -58,7 +58,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                startup sets it to 0
  */
 @Document(RunDocument.COLLECTION)
-record RunDocument(
+public record RunDocument(
         @Id String id,
         String stage,
         @Nullable String source,
@@ -81,7 +81,7 @@ record RunDocument(
         @Nullable List<RequestDocument> requests,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "runs";
+    public static final String COLLECTION = "runs";
 
     static RunDocument from(Run run, String id) {
         return new RunDocument(

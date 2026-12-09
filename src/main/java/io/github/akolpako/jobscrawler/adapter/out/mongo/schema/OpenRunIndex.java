@@ -1,5 +1,6 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
 import org.bson.Document;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -17,10 +18,10 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Order(OpenRunIndex.ORDER)
-class OpenRunIndex implements ApplicationRunner {
+public class OpenRunIndex implements ApplicationRunner {
 
     static final int ORDER = 1;
-    static final String NAME = "open_stage_source";
+    public static final String NAME = "open_stage_source";
 
     private final MongoOperations mongo;
 
@@ -34,7 +35,7 @@ class OpenRunIndex implements ApplicationRunner {
     }
 
     /** Creates the index on {@code collection}, the runs or the runs an import stages. */
-    void create(String collection) {
+    public void create(String collection) {
         mongo.indexOps(collection)
                 .createIndex(new Index()
                         .on("stage", Direction.ASC)

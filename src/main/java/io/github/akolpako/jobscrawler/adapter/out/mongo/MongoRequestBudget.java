@@ -21,9 +21,9 @@ import org.springframework.stereotype.Repository;
  * ends in any zone.
  */
 @Repository
-class MongoRequestBudget implements RequestBudget {
+public class MongoRequestBudget implements RequestBudget {
 
-    static final String COLLECTION = "request_budget";
+    public static final String COLLECTION = "request_budget";
 
     private final MongoOperations mongo;
 

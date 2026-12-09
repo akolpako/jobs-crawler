@@ -28,7 +28,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param pairKey the smaller id of the pair, a colon and the larger, for the entries of one pair
  */
 @Document(DuplicateDecisionDocument.COLLECTION)
-record DuplicateDecisionDocument(
+public record DuplicateDecisionDocument(
         @Id @Nullable String id,
         Instant at,
         String by,
@@ -41,7 +41,7 @@ record DuplicateDecisionDocument(
         @Nullable SignalsDocument signals,
         @Nullable Double threshold) {
 
-    static final String COLLECTION = "duplicate_decisions";
+    public static final String COLLECTION = "duplicate_decisions";
 
     private static final String USER_RULE = "user";
 

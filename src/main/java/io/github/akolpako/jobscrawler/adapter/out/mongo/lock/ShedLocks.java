@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.lock;
 
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -24,9 +24,9 @@ import org.springframework.stereotype.Component;
  * after its last renewal.
  */
 @Component
-class ShedLocks implements DisposableBean {
+public class ShedLocks implements DisposableBean {
 
-    static final String COLLECTION = "shedLock";
+    public static final String COLLECTION = "shedLock";
     static final Duration LOCK_AT_MOST_FOR = Duration.ofMinutes(2);
 
     private final ScheduledExecutorService keepAlive = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -37,13 +37,13 @@ class ShedLocks implements DisposableBean {
     private final LockProvider locks;
     private final MongoDatabase database;
 
-    ShedLocks(MongoDatabaseFactory databases) {
+    public ShedLocks(MongoDatabaseFactory databases) {
         this.database = databases.getMongoDatabase();
         this.locks = new KeepAliveLockProvider(new MongoLockProvider(database), keepAlive);
     }
 
     /** Takes the lock {@code name}; empty when someone else holds it. */
-    Optional<Held> tryAcquire(String name) {
+    public Optional<Held> tryAcquire(String name) {
         return locks.lock(new LockConfiguration(ClockProvider.now(), name, LOCK_AT_MOST_FOR, Duration.ZERO))
                 .map(Held::new);
     }
@@ -62,7 +62,7 @@ class ShedLocks implements DisposableBean {
     }
 
     /** A lock taken by this caller; a second release does nothing. */
-    static final class Held {
+    public static final class Held {
 
         private final SimpleLock lock;
         private final AtomicBoolean released = new AtomicBoolean();
@@ -71,7 +71,7 @@ class ShedLocks implements DisposableBean {
             this.lock = lock;
         }
 
-        void release() {
+        public void release() {
             if (released.compareAndSet(false, true)) {
                 lock.unlock();
             }

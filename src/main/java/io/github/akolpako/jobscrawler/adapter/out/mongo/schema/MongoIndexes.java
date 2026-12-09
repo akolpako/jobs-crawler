@@ -1,5 +1,15 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.DuplicateDecisionDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoRequestBudget;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RuleProposalDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.TownDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import java.time.Duration;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -18,13 +28,13 @@ import org.springframework.stereotype.Component;
  * no-op, also on several instances at once. The index of open runs comes later, see {@link OpenRunIndex}.
  */
 @Component
-class MongoIndexes implements SmartInitializingSingleton {
+public class MongoIndexes implements SmartInitializingSingleton {
 
     static final String VACANCY_SOURCE_INDEX = "source_externalId";
     static final String VACANCY_LEASE_INDEX = "lease_batchId";
     static final String VACANCY_DUPLICATE_INDEX = "duplicateOf_vacancyId";
-    static final String RUN_SOURCE_INDEX = "source_startedAt";
-    static final String COMPANY_NAME_KEY_INDEX = "nameKey";
+    public static final String RUN_SOURCE_INDEX = "source_startedAt";
+    public static final String COMPANY_NAME_KEY_INDEX = "nameKey";
     static final String PLACE_NAME_INDEX = "parentId_nameKey";
     static final String PLACE_CODE_INDEX = "code";
     /** The towns of a country by the beginning of a key of their names. */
@@ -37,9 +47,9 @@ class MongoIndexes implements SmartInitializingSingleton {
      */
     static final String APPLICATION_REGISTRATION_INDEX = ApplicationDocument.REGISTRATION_KEYS;
 
-    static final String BUDGET_EXPIRY_INDEX = "expireAt";
+    public static final String BUDGET_EXPIRY_INDEX = "expireAt";
     /** The entries of the journal of duplicates on one pair, in time. */
-    static final String DECISION_PAIR_INDEX = "pairKey_at";
+    public static final String DECISION_PAIR_INDEX = "pairKey_at";
     /** One waiting proposal per change. */
     static final String PROPOSAL_PENDING_INDEX = "fingerprint_pending";
 
@@ -55,7 +65,7 @@ class MongoIndexes implements SmartInitializingSingleton {
     }
 
     /** Creates the indexes on the collections {@code collection} names instead, such as those an import stages. */
-    void create(UnaryOperator<String> collection) {
+    public void create(UnaryOperator<String> collection) {
         Function<String, IndexOperations> indexOps = name -> mongo.indexOps(collection.apply(name));
         indexOps.apply(VacancyDocument.COLLECTION)
                 .createIndex(new Index()

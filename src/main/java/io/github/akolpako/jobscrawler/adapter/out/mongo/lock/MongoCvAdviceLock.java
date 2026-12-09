@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.lock;
 
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvAdviceLock;
 import java.util.Optional;

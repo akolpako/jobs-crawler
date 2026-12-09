@@ -1,8 +1,16 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.Keys;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.Versioned;
 import io.github.akolpako.jobscrawler.application.port.out.config.LegacyDocuments;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
@@ -26,7 +34,7 @@ import org.springframework.stereotype.Component;
 
 /** Works on raw documents: the document classes cannot tell a missing version from a new document. */
 @Component
-class MongoLegacyDocuments implements LegacyDocuments {
+public class MongoLegacyDocuments implements LegacyDocuments {
 
     /** The collections whose documents carry an optimistic lock version. */
     static final List<String> VERSIONED = List.of(

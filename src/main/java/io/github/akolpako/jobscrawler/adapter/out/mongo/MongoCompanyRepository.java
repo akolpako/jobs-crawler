@@ -20,7 +20,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class MongoCompanyRepository implements CompanyRepository {
+public class MongoCompanyRepository implements CompanyRepository {
 
     private final MongoOperations mongo;
 

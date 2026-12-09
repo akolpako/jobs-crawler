@@ -1,6 +1,15 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.archive.JsonlFullArchiveWriter;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.archive.MongoArchiveLoader;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.MongoCollectLock;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.MongoEvaluateLock;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoLegacyDocuments;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.OpenRunIndex;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -52,4 +61,4 @@ import org.springframework.context.annotation.Import;
     MongoVacancyFinder.class,
     MongoVacancyRepository.class
 })
-@interface MongoSliceTest {}
+public @interface MongoSliceTest {}

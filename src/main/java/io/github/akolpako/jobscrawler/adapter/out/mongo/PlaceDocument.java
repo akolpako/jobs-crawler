@@ -16,7 +16,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param possibleDuplicateOf absent unless the place looked like another one when it was made
  */
 @Document(PlaceDocument.COLLECTION)
-record PlaceDocument(
+public record PlaceDocument(
         @Id String id,
         String kind,
         String name,
@@ -28,7 +28,7 @@ record PlaceDocument(
         Instant createdAt,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "places";
+    public static final String COLLECTION = "places";
 
     static PlaceDocument from(Place place, String id) {
         return new PlaceDocument(

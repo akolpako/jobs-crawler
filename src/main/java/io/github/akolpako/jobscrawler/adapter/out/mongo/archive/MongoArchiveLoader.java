@@ -1,10 +1,17 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.archive;
 
 import com.mongodb.MongoBulkWriteException;
 import com.mongodb.MongoException;
 import com.mongodb.MongoNamespace;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.RenameCollectionOptions;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CriteriaDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.OpenRunIndex;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
@@ -36,7 +43,7 @@ import org.springframework.stereotype.Component;
  * lines are documents in Extended JSON as the export writes them and go in as they are, in batches.
  */
 @Component
-class MongoArchiveLoader implements DatabaseArchiveLoader {
+public class MongoArchiveLoader implements DatabaseArchiveLoader {
 
     static final String STAGED_PREFIX = "import_";
     static final int BATCH = 1000;

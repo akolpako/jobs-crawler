@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -7,6 +7,17 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoApplicationRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCompanyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoCriteriaRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSettingsRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoVacancyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.Versioned;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;

@@ -16,9 +16,9 @@ import org.springframework.stereotype.Repository;
  * back and a whole write of the document is never needed.
  */
 @Repository
-class MongoRefusalResets implements RefusalResets {
+public class MongoRefusalResets implements RefusalResets {
 
-    static final String COLLECTION = "refusal_resets";
+    public static final String COLLECTION = "refusal_resets";
 
     static final String ID = "built_in";
 

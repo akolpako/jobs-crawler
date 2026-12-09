@@ -19,7 +19,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param reason only when failed
  */
 @Document(TownFileDocument.COLLECTION)
-record TownFileDocument(
+public record TownFileDocument(
         @Id String id,
         String state,
         Instant at,
@@ -28,7 +28,7 @@ record TownFileDocument(
         @Nullable String reason,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "town_files";
+    public static final String COLLECTION = "town_files";
 
     static TownFileDocument from(TownFile file) {
         String id = file.country();

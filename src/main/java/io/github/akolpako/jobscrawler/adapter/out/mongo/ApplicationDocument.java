@@ -25,7 +25,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param version          {@code null} before the first write
  */
 @Document(ApplicationDocument.COLLECTION)
-record ApplicationDocument(
+public record ApplicationDocument(
         @Id String id,
         String company,
         @Nullable String companyId,
@@ -42,8 +42,8 @@ record ApplicationDocument(
         @Nullable List<String> registrationKeys,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "applications";
-    static final String REGISTRATION_KEYS = "registrationKeys";
+    public static final String COLLECTION = "applications";
+    public static final String REGISTRATION_KEYS = "registrationKeys";
 
     static ApplicationDocument from(Application application, String id) {
         List<String> keys = application.registrationKeys();

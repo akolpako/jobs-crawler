@@ -1,5 +1,9 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.archive;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.CriteriaDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchive;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchiveWriter;
 import io.github.akolpako.jobscrawler.domain.company.Company;

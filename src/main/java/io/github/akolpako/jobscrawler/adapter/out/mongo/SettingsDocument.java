@@ -28,7 +28,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param version         the optimistic lock version; {@code null} before versioning until the startup sets it
  */
 @Document(SettingsDocument.COLLECTION)
-record SettingsDocument(
+public record SettingsDocument(
         @Id String id,
         TitleRulesDocument titleRules,
         @Nullable List<String> companySuffixes,
@@ -40,12 +40,12 @@ record SettingsDocument(
         @Nullable String language,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "settings";
+    public static final String COLLECTION = "settings";
 
     /** The collection holds this one document. */
     static final String ID = "settings";
 
-    static SettingsDocument from(Settings settings) {
+    public static SettingsDocument from(Settings settings) {
         return new SettingsDocument(
                 ID,
                 TitleRulesDocument.from(settings.titleRules()),
@@ -60,7 +60,7 @@ record SettingsDocument(
     }
 
     // A document the domain refuses is a fault of the store, not of a client.
-    Settings toDomain() {
+    public Settings toDomain() {
         try {
             return restore();
         } catch (InvalidValueException e) {

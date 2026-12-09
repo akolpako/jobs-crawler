@@ -12,7 +12,7 @@ import org.bson.Document;
  * A raw Mongo document. Fields are named by a path of keys joined by dots, with an index after a list:
  * {@code "preparation.files[0].kind"}.
  */
-final class StoredDocumentAssert extends AbstractAssert<StoredDocumentAssert, Document> {
+public final class StoredDocumentAssert extends AbstractAssert<StoredDocumentAssert, Document> {
 
     private static final Pattern STEP = Pattern.compile("(\\w+)(?:\\[(\\d+)])?");
 
@@ -29,11 +29,11 @@ final class StoredDocumentAssert extends AbstractAssert<StoredDocumentAssert, Do
         super(actual, StoredDocumentAssert.class);
     }
 
-    static StoredDocumentAssert assertThat(Document actual) {
+    public static StoredDocumentAssert assertThat(Document actual) {
         return new StoredDocumentAssert(actual);
     }
 
-    StoredDocumentAssert hasField(String path, Object expected) {
+    public StoredDocumentAssert hasField(String path, Object expected) {
         isNotNull();
         Assertions.assertThat(valueAt(path)).as("%s of %s", path, subject()).isEqualTo(expected);
         return this;
@@ -49,7 +49,7 @@ final class StoredDocumentAssert extends AbstractAssert<StoredDocumentAssert, Do
         return this;
     }
 
-    StoredDocumentAssert hasNoFields(String... paths) {
+    public StoredDocumentAssert hasNoFields(String... paths) {
         isNotNull();
         Assertions.assertThat(Arrays.stream(paths)
                         .filter(path -> valueAt(path) != Absent.NO_FIELD)

@@ -23,7 +23,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * it holds the name and the contacts of the user.
  */
 @Document(CvDocument.COLLECTION)
-record CvDocument(
+public record CvDocument(
         @Id String id,
         String cvId,
         String fileName,
@@ -35,7 +35,7 @@ record CvDocument(
         @Nullable ReviewDocument review,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "cv";
+    public static final String COLLECTION = "cv";
 
     /** The collection holds this one document, so two CVs cannot appear. */
     static final String ID = "cv";

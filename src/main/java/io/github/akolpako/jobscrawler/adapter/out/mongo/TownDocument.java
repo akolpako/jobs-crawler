@@ -14,7 +14,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param region absent when the region is not known
  */
 @Document(TownDocument.COLLECTION)
-record TownDocument(
+public record TownDocument(
         @Id String id,
         String country,
         String name,
@@ -23,7 +23,7 @@ record TownDocument(
         @Nullable String region,
         long population) {
 
-    static final String COLLECTION = "towns";
+    public static final String COLLECTION = "towns";
 
     static TownDocument from(Town town) {
         return new TownDocument(

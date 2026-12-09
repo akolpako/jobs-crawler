@@ -26,7 +26,7 @@ import org.springframework.data.annotation.Version;
  * @param fingerprint {@link RuleChange#fingerprint()}, unique among the waiting proposals
  */
 @org.springframework.data.mongodb.core.mapping.Document(RuleProposalDocument.COLLECTION)
-record RuleProposalDocument(
+public record RuleProposalDocument(
         @Id String id,
         Instant createdAt,
         String source,
@@ -43,9 +43,9 @@ record RuleProposalDocument(
         @Nullable Boolean alreadyInPlace,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "rule_proposals";
-    static final String FINGERPRINT = "fingerprint";
-    static final String STATUS = "status";
+    public static final String COLLECTION = "rule_proposals";
+    public static final String FINGERPRINT = "fingerprint";
+    public static final String STATUS = "status";
 
     static RuleProposalDocument from(RuleProposal proposal, String id) {
         ProposalState state = proposal.state();

@@ -22,7 +22,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  *                {@code config} archive
  */
 @Document(SourceConfigDocument.COLLECTION)
-record SourceConfigDocument(
+public record SourceConfigDocument(
         @Id String id,
         boolean enabled,
         @Nullable List<String> keywords,
@@ -30,11 +30,11 @@ record SourceConfigDocument(
         LimitsDocument limits,
         @Version @Nullable Long version) {
 
-    static final String COLLECTION = "sources";
+    public static final String COLLECTION = "sources";
     private static final String QUERY = "query";
     private static final String PLACE_ID = "placeId";
 
-    static SourceConfigDocument from(SourceConfig config) {
+    public static SourceConfigDocument from(SourceConfig config) {
         return new SourceConfigDocument(
                 config.id(),
                 config.enabled(),
@@ -44,7 +44,7 @@ record SourceConfigDocument(
                 config.version());
     }
 
-    SourceConfig toDomain() {
+    public SourceConfig toDomain() {
         List<String> words = keywords;
         List<Object> places = locations;
         if (words == null) {

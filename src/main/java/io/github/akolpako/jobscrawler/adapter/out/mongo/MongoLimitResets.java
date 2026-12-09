@@ -15,9 +15,9 @@ import org.springframework.stereotype.Repository;
  * {@code $max}, so it needs no version, and an instance whose clock is behind never moves the time back.
  */
 @Repository
-class MongoLimitResets implements LimitResets {
+public class MongoLimitResets implements LimitResets {
 
-    static final String COLLECTION = "limit_resets";
+    public static final String COLLECTION = "limit_resets";
 
     private final MongoOperations mongo;
 

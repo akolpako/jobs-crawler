@@ -23,7 +23,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param notes     {@code null} reads as no notes
  */
 @Document(CriteriaDocument.COLLECTION)
-record CriteriaDocument(
+public record CriteriaDocument(
         @Id @Nullable Integer version,
         @Nullable Instant createdAt,
         @Nullable List<HardRuleDocument> hardRules,
@@ -31,14 +31,14 @@ record CriteriaDocument(
         List<RuleDocument> minus,
         @Nullable String notes) {
 
-    static final String COLLECTION = "criteria";
+    public static final String COLLECTION = "criteria";
 
     static CriteriaDocument from(CriteriaVersion version) {
         return from(version.version(), version.createdAt(), version.criteria());
     }
 
     /** The rules without a version, as a {@code config} archive carries them. */
-    static CriteriaDocument from(Criteria criteria) {
+    public static CriteriaDocument from(Criteria criteria) {
         return from(null, null, criteria);
     }
 
@@ -64,7 +64,7 @@ record CriteriaDocument(
      *
      * @throws IllegalStateException when the version was saved before hard rules
      */
-    Criteria toCriteria() {
+    public Criteria toCriteria() {
         List<HardRuleDocument> rules = hardRules;
         if (rules == null) {
             throw new IllegalStateException("Criteria version " + version + " has no hardRules: it was saved before "

@@ -1,8 +1,9 @@
-package io.github.akolpako.jobscrawler.adapter.out.mongo;
+package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import io.github.akolpako.jobscrawler.adapter.out.mongo.lock.ShedLocks;
 import io.github.akolpako.jobscrawler.application.port.out.config.SchemaStore;
 import java.util.Optional;
 import org.bson.Document;
@@ -15,9 +16,9 @@ import org.springframework.stereotype.Component;
  * {@value #COLLECTION}, the lock as the document {@value #LOCK} of {@link ShedLocks}.
  */
 @Component
-class MongoSchemaStore implements SchemaStore {
+public class MongoSchemaStore implements SchemaStore {
 
-    static final String COLLECTION = "schema";
+    public static final String COLLECTION = "schema";
     static final String LOCK = "schema";
     static final String ID = "schema";
     static final String FIELD = "schemaVersion";
@@ -25,7 +26,7 @@ class MongoSchemaStore implements SchemaStore {
     private final MongoOperations mongo;
     private final ShedLocks locks;
 
-    MongoSchemaStore(MongoOperations mongo, ShedLocks locks) {
+    public MongoSchemaStore(MongoOperations mongo, ShedLocks locks) {
         this.mongo = mongo;
         this.locks = locks;
     }

@@ -13,7 +13,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 @Repository
-class MongoCriteriaRepository implements CriteriaRepository {
+public class MongoCriteriaRepository implements CriteriaRepository {
 
     private static final Sort NEWEST_FIRST = Sort.by(Direction.DESC, "_id");
 

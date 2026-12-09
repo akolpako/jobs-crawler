@@ -19,9 +19,9 @@ import org.springframework.stereotype.Repository;
  * {@code cvId} and deleted, never replaced, so it carries no version. Neither export carries it.
  */
 @Repository
-class MongoCvFileStore implements CvFileStore {
+public class MongoCvFileStore implements CvFileStore {
 
-    static final String COLLECTION = "cv_files";
+    public static final String COLLECTION = "cv_files";
     private static final String ID = "_id";
     private static final String BYTES = "bytes";
     private static final String AT = "at";

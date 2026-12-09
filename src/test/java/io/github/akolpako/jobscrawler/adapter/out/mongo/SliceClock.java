@@ -8,9 +8,9 @@ import org.springframework.context.annotation.Bean;
 
 /** The clock of {@link MongoSliceTest}: adapters that stamp a time stamp this one. */
 @TestConfiguration(proxyBeanMethods = false)
-class SliceClock {
+public class SliceClock {
 
-    static final Instant NOW = Instant.parse("2026-11-24T08:00:00Z");
+    public static final Instant NOW = Instant.parse("2026-11-24T08:00:00Z");
 
     @Bean
     Clock clock() {

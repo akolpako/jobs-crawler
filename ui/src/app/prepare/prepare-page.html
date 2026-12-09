@@ -93,7 +93,7 @@
           (reject)="startReject()"
           (reason)="reject($event)"
           (cancelled)="rejecting.set(false)"
-          (adviceRefused)="readAgain()"
+          (adviceRefused)="adviceRefused(selected, $event)"
         >
           <app-similar
             similar

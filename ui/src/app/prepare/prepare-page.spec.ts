@@ -449,6 +449,7 @@ describe('PreparePage', () => {
       await open('/prepare?list=apply', { apply: [AAREBLICK] });
       listReads = [];
       vacancyReads = [];
+      lists = { closed: [AAREBLICK] };
 
       await startAdvice();
 
@@ -456,7 +457,7 @@ describe('PreparePage', () => {
         '/api/vacancies?page=0&status=shortlisted&status=preparing&status=prepared',
       ]);
       expect(vacancyReads).toEqual(['/api/vacancies/v3']);
-      expect(texts('app-cv-advice').join(' ')).toContain(REFUSAL);
+      expect(texts('.notice-error')).toEqual([`Staff Software Engineer: ${REFUSAL}`]);
     });
 
     it('reads nothing again when the call already runs in another tab', async () => {

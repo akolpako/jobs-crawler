@@ -470,6 +470,12 @@ export class PreparePage {
     );
   }
 
+  /** The status of the vacancy changed elsewhere: the refusal stays on the page while the list drops the row. */
+  protected adviceRefused(vacancy: VacancyDetail, message: string): void {
+    this.error.set(`${vacancy.role}: ${message}`);
+    this.readAgain();
+  }
+
   /** The vacancy changed elsewhere: reads it and the open list again. */
   protected readAgain(): void {
     this.detail.reload();

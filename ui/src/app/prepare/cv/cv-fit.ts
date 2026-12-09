@@ -277,8 +277,8 @@ export class CvFitPart {
   protected readonly t = this.i18n.t;
 
   readonly vacancyId = input.required<string>();
-  /** The start was refused because the vacancy left Prepare elsewhere: the page reads it and its list again. */
-  readonly refused = output();
+  /** The start was refused for the status of the vacancy; carries the text of the refusal. */
+  readonly refused = output<string>();
 
   protected readonly notAsked = NOT_ASKED;
   protected readonly read = this.api.cvFit(() => this.vacancyId());
@@ -324,9 +324,10 @@ export class CvFitPart {
     try {
       await this.api.startCvFit(this.vacancyId());
     } catch (error) {
+      const message = problemMessage(error, this.t().problem);
       if (isAlreadyRunning(error)) this.busy.set(true);
-      else this.startError.set(problemMessage(error, this.t().problem));
-      if (isStatusRefusal(error)) this.refused.emit();
+      else this.startError.set(message);
+      if (isStatusRefusal(error)) this.refused.emit(message);
     }
     this.read.reload();
   }

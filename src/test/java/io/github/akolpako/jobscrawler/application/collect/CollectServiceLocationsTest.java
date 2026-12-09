@@ -37,6 +37,20 @@ class CollectServiceLocationsTest extends CollectHarness {
     }
 
     @Test
+    void start_twoKeywordsInARefusedLocation_writesTheRefusalOnce() {
+        sourceConfigs.replace(SourceConfigFixture.create()
+                .withId("jobsch")
+                .withKeywords("java", "kotlin")
+                .withLocations(REFUSED, SEARCHABLE)
+                .build());
+
+        List<String> runIds = service().start(CollectCommand.ALL);
+
+        RunsAssert.assertThat(runsOf(runIds)).singleElement().hasErrors(REFUSAL_TEXT);
+        SourceRequestsAssert.assertThat(jobsch).hasSearched("java@" + SEARCHABLE + " 0", "kotlin@" + SEARCHABLE + " 0");
+    }
+
+    @Test
     void start_oneOfTwoLocationsRefused_searchesOnlyTheOther() {
         searchIn(REFUSED, SEARCHABLE);
 

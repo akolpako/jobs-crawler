@@ -83,7 +83,7 @@ class TecnoempleoSourceTest extends VacancySourceContract {
 
     @Override
     protected Optional<URI> expectedTermsUrl() {
-        return Optional.empty();
+        return Optional.of(URI.create("https://www.tecnoempleo.com/politicaymarco.php"));
     }
 
     @Override
@@ -473,6 +473,13 @@ class TecnoempleoSourceTest extends VacancySourceContract {
                     .containsExactly(
                             new Attrs(34000, 41000, "EUR", null, "100% remoto", "FULL_TIME"),
                             "https://www.tecnoempleo.com/logotipos/100001.png?01");
+        }
+
+        @Test
+        void fetchText_logoOutsideTheSiteStore_hasNoLogo() {
+            givenAnswer(OPEN_URL, html("vacancy-foreign-logo.html"));
+
+            assertThat(source.fetchText(OPEN_ID).logoUrl()).isNull();
         }
 
         @Test

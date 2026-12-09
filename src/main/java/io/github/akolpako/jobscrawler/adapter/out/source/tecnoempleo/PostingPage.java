@@ -24,6 +24,7 @@ record PostingPage(String canonical, @Nullable JsonNode posting, Document page) 
 
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final String REMOTE = "100% remoto";
+    private static final String LOGO_STORE = "https://www.tecnoempleo.com/logotipos/";
 
     static PostingPage of(Document page) {
         Element canonical = page.selectFirst("link[rel=canonical]");
@@ -80,11 +81,11 @@ record PostingPage(String canonical, @Nullable JsonNode posting, Document page) 
                 string(posting, "employmentType"));
     }
 
-    /** The employer's logo when it is an {@code https} address. */
+    /** The employer's logo when it lies in the site's logo store; an address elsewhere is not taken. */
     @Nullable
     String logoUrl() {
         String logo = string(object(posting, "hiringOrganization"), "logo");
-        return logo != null && logo.startsWith("https://") ? logo : null;
+        return logo != null && logo.startsWith(LOGO_STORE) ? logo : null;
     }
 
     private static Optional<String> fact(Element row) {

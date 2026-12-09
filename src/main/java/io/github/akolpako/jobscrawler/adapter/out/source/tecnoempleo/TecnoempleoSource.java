@@ -64,6 +64,7 @@ public class TecnoempleoSource implements VacancySource {
             SourceConfig.unsaved(ID, false, List.of(), List.of(), new SourceLimits(3, 100, 5000, 60, 300));
 
     private static final String SPAIN = "ES";
+    private static final URI TERMS = URI.create("https://www.tecnoempleo.com/politicaymarco.php");
     private static final int MAX_BODY = 2 * 1024 * 1024;
     private static final List<String> CHECK_SIGNS =
             List.of("cf-chl", "cf-turnstile", "captcha", "_incapsula_resource", "g-recaptcha", "hcaptcha");
@@ -89,6 +90,11 @@ public class TecnoempleoSource implements VacancySource {
     @Override
     public Set<String> countries() {
         return Set.of(SPAIN);
+    }
+
+    @Override
+    public Optional<URI> termsUrl() {
+        return Optional.of(TERMS);
     }
 
     @Override

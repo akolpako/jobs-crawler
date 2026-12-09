@@ -31,7 +31,7 @@ import java.util.Set;
  * company is stored {@code filtered}. A stored card gets the places of its city from the {@link PlaceLocator}; when looking them up fails, the cards are stored without places and the error
  * goes to the run. A dry run stores nothing and creates no company or spelling. Searches that found no card where the source's recent ones found some mark the
  * run {@code empty}. A search in a location the source refuses is not sent: its refusal goes to the run's errors, and it
- * does not count for {@code empty}.
+ * does not count for {@code empty}. A refused location is reported once, whatever the number of keywords.
  */
 final class CardIntake {
 
@@ -42,6 +42,7 @@ final class CardIntake {
     private final CompanyRegistry companies;
     private final PlaceLocator places;
     private final Set<String> handledIds = new HashSet<>();
+    private final Set<String> refusedLocations = new HashSet<>();
     private int found;
 
     CardIntake(
@@ -63,7 +64,7 @@ final class CardIntake {
         for (SearchQuery query : run.config().searches()) {
             Optional<Message> refusal = refusal(query);
             if (refusal.isPresent()) {
-                run.progress().addError(refusal.get().in(MainLanguage.EN));
+                reportOnce(query, refusal.get());
                 continue;
             }
             search(query);
@@ -71,6 +72,13 @@ final class CardIntake {
         }
         if (searched > 0 && run.cardsExpected().isEmptyAnswer(found)) {
             run.progress().mark(RunMark.EMPTY);
+        }
+    }
+
+    /** One refused location is one error of the run, however many keywords search in it. */
+    private void reportOnce(SearchQuery query, Message refusal) {
+        if (refusedLocations.add(Objects.requireNonNull(query.location()))) {
+            run.progress().addError(refusal.in(MainLanguage.EN));
         }
     }
 

@@ -6,12 +6,12 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Word lists of the title filter. */
-record TitleRulesRequest(
+public record TitleRulesRequest(
         @Nullable List<String> pass,
         @Nullable List<String> fail,
         @Nullable List<String> overrides) {
 
-    TitleRules toDomain() {
+    public TitleRules toDomain() {
         return new TitleRules(
                 Requests.required(pass, "titleRules.pass"),
                 Requests.required(fail, "titleRules.fail"),

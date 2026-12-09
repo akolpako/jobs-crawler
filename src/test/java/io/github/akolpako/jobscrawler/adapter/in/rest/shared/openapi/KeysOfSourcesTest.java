@@ -33,7 +33,7 @@ class KeysOfSourcesTest {
         return Stream.of(
                 Arguments.of("duplicate.DecisionBody", "rule", union(keys(PairRule.values()), ApiKeys.of(Actor.USER))),
                 Arguments.of("pipeline.AttentionBody", "kind", subtypeKeys(Pipeline.Attention.class)),
-                Arguments.of("config.SourceBody", "nextRunReason", subtypeKeys(NextRun.class)),
+                Arguments.of("config.source.SourceBody", "nextRunReason", subtypeKeys(NextRun.class)),
                 Arguments.of("place.TownsBody", "state", subtypeKeys(TownFile.State.class)),
                 Arguments.of("tracker.EventRequest", "status", eventStatusKeys()),
                 Arguments.of("tracker.ApplicationResponse", "nextStatuses", eventStatusKeys()),

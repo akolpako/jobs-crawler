@@ -137,6 +137,9 @@ class ArchitectureTest {
     static final ArchRule mcp_resources_are_free_of_cycles = resourcesOf("..jobscrawler.adapter.in.mcp.(*)..");
 
     @ArchTest
+    static final ArchRule rest_packages_are_free_of_cycles = packagesOf("..jobscrawler.adapter.in.rest.(**)");
+
+    @ArchTest
     static final ArchRule inbound_adapters_have_no_public_nested_types = classes()
             .that()
             .resideInAPackage(INBOUND)
@@ -232,6 +235,13 @@ class ArchitectureTest {
             .because("the Mongo adapter splits by kind; see README \"Structure\"");
 
     /** Each layer splits into packages by resource; within a layer they depend on each other one way only. */
+    private static ArchRule packagesOf(String pattern) {
+        return slices().matching(pattern)
+                .should()
+                .beFreeOfCycles()
+                .because("a package depends on its sub-packages one way; see README \"Structure\"");
+    }
+
     private static ArchRule resourcesOf(String pattern) {
         return slices().matching(pattern)
                 .should()

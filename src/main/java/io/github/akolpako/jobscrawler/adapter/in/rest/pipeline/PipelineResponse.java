@@ -1,6 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.pipeline;
 
-import io.github.akolpako.jobscrawler.adapter.in.rest.config.SourceBadgeBody;
+import io.github.akolpako.jobscrawler.adapter.in.rest.config.source.SourceBadgeBody;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import java.util.List;

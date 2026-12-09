@@ -334,6 +334,7 @@ class ConfigurationServiceTest {
 
     @Test
     void sources_requestsReservedToday_countsTodayInZurich() {
+        settings.save(SettingsFixture.create().build());
         sources.save(SourceConfigFixture.create().withId("jobsch").build());
         budget.reserve("jobsch", TODAY_IN_ZURICH.minusDays(1), 30, 400);
         budget.reserve("jobsch", TODAY_IN_ZURICH, 20, 400);

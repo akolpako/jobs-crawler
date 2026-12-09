@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler;
+package io.github.akolpako.jobscrawler.wiring;
 
 import io.github.akolpako.jobscrawler.application.duplicate.DuplicateChecks;
 import io.github.akolpako.jobscrawler.application.duplicate.DuplicateQueryService;

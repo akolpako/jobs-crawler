@@ -44,6 +44,7 @@ class ArchitectureTest {
     private static final String MONGO_LOCKS = "..jobscrawler.adapter.out.mongo.lock";
     private static final String MONGO_SCHEMA = "..jobscrawler.adapter.out.mongo.schema";
     private static final String MONGO_ARCHIVE = "..jobscrawler.adapter.out.mongo.archive";
+    private static final String WIRING = "..jobscrawler.wiring";
 
     private static final DescribedPredicate<JavaClass> OBJECTS_OF_ONE_CALL = DescribedPredicate.describe(
             "objects of one call, used by its thread only and dropped with it",
@@ -94,9 +95,35 @@ class ArchitectureTest {
             .because("parameters and return values are non-null unless marked @Nullable; see CONTRIBUTING.md");
 
     @ArchTest
+    static final ArchRule use_case_beans_are_declared_in_wiring = classes()
+            .that()
+            .haveSimpleNameEndingWith("UseCaseConfiguration")
+            .should()
+            .resideInAPackage(WIRING)
+            .because("the beans of the use cases are declared in wiring; see README \"Structure\"");
+
+    @ArchTest
+    static final ArchRule wiring_assembles_only_the_core = noClasses()
+            .that()
+            .resideInAPackage(WIRING)
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage(ADAPTERS)
+            .because("wiring assembles the use cases from application and domain; see README \"Structure\"");
+
+    @ArchTest
+    static final ArchRule nothing_depends_on_wiring = noClasses()
+            .that()
+            .resideOutsideOfPackage(WIRING)
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage(WIRING)
+            .because("only the component scan finds the configurations; see README \"Structure\"");
+
+    @ArchTest
     static final ArchRule beans_have_only_final_fields = fields().that()
             .areDeclaredInClassesThat()
-            .resideInAnyPackage(APPLICATION, ADAPTERS)
+            .resideInAnyPackage(APPLICATION, ADAPTERS, WIRING)
             .and()
             .areDeclaredInClassesThat(DescribedPredicate.not(OBJECTS_OF_ONE_CALL))
             .and()
@@ -110,7 +137,7 @@ class ArchitectureTest {
     static final ArchRule nothing_is_synchronized = methods()
             .that()
             .areDeclaredInClassesThat()
-            .resideInAnyPackage(APPLICATION, ADAPTERS)
+            .resideInAnyPackage(APPLICATION, ADAPTERS, WIRING)
             .should()
             .notHaveModifier(JavaModifier.SYNCHRONIZED)
             .because("several instances share one database, so a bean keeps nothing between calls;"

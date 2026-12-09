@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler;
+package io.github.akolpako.jobscrawler.wiring;
 
 import io.github.akolpako.jobscrawler.application.company.CompanyFacts;
 import io.github.akolpako.jobscrawler.application.company.CompanyLinkService;

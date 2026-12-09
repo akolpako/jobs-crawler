@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler;
+package io.github.akolpako.jobscrawler.wiring;
 
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.pipeline.ApplySummary;

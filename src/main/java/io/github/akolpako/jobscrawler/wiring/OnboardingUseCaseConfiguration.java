@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler;
+package io.github.akolpako.jobscrawler.wiring;
 
 import io.github.akolpako.jobscrawler.application.onboarding.OnboardingService;
 import io.github.akolpako.jobscrawler.application.onboarding.OnboardingStores;

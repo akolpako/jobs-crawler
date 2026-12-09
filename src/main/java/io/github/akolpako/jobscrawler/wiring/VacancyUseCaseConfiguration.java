@@ -1,4 +1,4 @@
-package io.github.akolpako.jobscrawler;
+package io.github.akolpako.jobscrawler.wiring;
 
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;

@@ -316,8 +316,11 @@ Hexagonal, one Maven module:
 | `adapter.in.mcp` | MCP tools for the agent |
 | `adapter.in.scheduler` | scheduled runs |
 | `adapter.in.startup` | work done on every start: the schema steps, loading the preset, closing interrupted runs |
-| `adapter.out.mongo` | MongoDB repositories, archive and preset reader |
+| `adapter.out.mongo` | the stored documents (`*Document`); its parts `repository` (the repositories and stores of the outbound ports), `lock` (ShedLock locks), `schema` (schema version, steps on raw documents, indexes) and `archive` (export and import files) |
+| `adapter.out.model` | calls to the model provider; `anthropic/` |
+| `adapter.out.cv` | reading a CV file: PDF and .docx |
 | `adapter.out.source` | one adapter per job site |
+| `wiring` | the beans of the use cases, one configuration per resource (`CollectUseCaseConfiguration`…) |
 
 `domain`, `application`, `port.in`, `port.out`, `rest` and `mcp` split into one package per resource, with the same names in each layer:
 
@@ -336,13 +339,17 @@ Hexagonal, one Maven module:
 | `proposal` | the agent's proposals to change the criteria or the title rules, the user's answers and applying an accepted one |
 | `onboarding` | the first configuration of a database without settings: country, sources, criteria and settings in one call |
 | `place` | places (country, region, city, district), the spellings of the sites that name them, their marking (by the filter agent in its batches, or by the user), merge and delete; what the server knows of places (regions of Unicode CLDR, cities of GeoNames) and the files of the towns of the stored countries |
+| `model` | the provider, its key, the AI settings, the price table and the choice of model, the count of tokens |
+| `cv` | the one CV, its parsing, its checks without a model and the recommendations to it |
 | `shared` | what several resources of the layer use |
 
-The beans of the use cases are declared per resource as well (`CollectUseCaseConfiguration`…), next to `JobsCrawlerApplication`.
+A resource that outgrows one package splits into sub-packages named after its parts (`adapter.in.rest.config.source`, `domain.cv.advice`); the packages of a layer have no cycles.
+
+The beans of the use cases are declared per resource as well (`CollectUseCaseConfiguration`…), in `wiring`.
 
 ### Changing the stored documents
 
-A field that a stored document may lack and that reads with a default needs nothing more. When old documents cannot be read otherwise, the change is a schema step: a new `SchemaStep` at the end of `SchemaSteps` with the next number, `SchemaSteps.LATEST` moved to it, and the change itself behind a port (raw documents in `adapter.out.mongo`, domain rules through a use case). A step must be safe to run again: one interrupted halfway runs again on the next start. On every start, before the indexes and before the web server takes requests, the server runs the steps the database has not gone through (`schema` collection, `{_id: "schema", schemaVersion: 9}`; a database without it goes through all), one instance under the lock `schema` while the others wait. A database newer than the server stops the start. Exports carry the database's number in `schemaVersion`; an archive newer than the server is refused.
+A field that a stored document may lack and that reads with a default needs nothing more. When old documents cannot be read otherwise, the change is a schema step: a new `SchemaStep` at the end of `SchemaSteps` with the next number, `SchemaSteps.LATEST` moved to it, and the change itself behind a port (raw documents in `adapter.out.mongo.schema`, domain rules through a use case). A step must be safe to run again: one interrupted halfway runs again on the next start. On every start, before the indexes and before the web server takes requests, the server runs the steps the database has not gone through (`schema` collection, `{_id: "schema", schemaVersion: 9}`; a database without it goes through all), one instance under the lock `schema` while the others wait. A database newer than the server stops the start. Exports carry the database's number in `schemaVersion`; an archive newer than the server is refused.
 
 ### Adding a site
 
@@ -353,7 +360,7 @@ A job site is one adapter and nothing else:
 
 On the next start the server stores the default config and the source shows up in Settings → Sources switched off; the user adds keywords and locations and switches it on. No other code changes: the collector, the REST API and the UI find adapters through the beans.
 
-`ArchitectureTest` keeps `domain` and `application` free of Spring and MongoDB, checks the layer dependencies, that the resources of a layer have no cycles, that inbound adapters have no public nested types and that beans keep no state: instances can share one database (see `CONTRIBUTING.md`).
+`ArchitectureTest` keeps `domain` and `application` free of Spring and MongoDB, checks the layer dependencies, that the resources of a layer have no cycles, that the parts of the Mongo adapter depend one way and nothing else uses them, and that every class of that adapter lies in the part of its kind, that inbound adapters have no public nested types and that beans keep no state: instances can share one database (see `CONTRIBUTING.md`).
 
 The UI (`ui/`) is Angular with Tailwind; the built files are served by the same server. Every screen but Digest has the strip of the five stages on top (from `GET /api/pipeline`, with the play button of Collect); the rail links Digest, Companies and Settings. Its screens so far: **Collect** with **Runs** (every start of the collector with its runs by source, *Collect now* for one source or dry) and **Raw vacancies** (every card with its status and the matched title word, segments, source, search), and **Settings** with **Criteria**, **Sources** (a card per source: switch, keywords, locations, limits, saved on its own), **Title filter**, **Schedule**, **Places** (the places that look like another one, the spellings the agent could not mark, and all places by country with the file of each country's towns and the spellings of each place; a place is added from what the server knows, renamed, moved, merged and deleted there, and the count on the Settings icon of the rail says how many wait) and **Export / import** (downloads of the configuration and of the whole database; a file chosen there is checked and counted against the database, and imported after a question). **Prepare** keeps your CV (upload, its checks and recommendations) and lists what waits to be sent; a vacancy shows how the CV meets it, and Mark applied sends it to Applied. Applied shows a placeholder until its step. Shared widgets live in `ui/src/app/shared/`, one folder and test each (`design/README.md`); they take their data through inputs and import neither `@angular/common/http` nor `@angular/router` (ESLint). The rail and the stage strip, which link to routes, live in `ui/src/app/shell/`. The server answers the UI's `index.html` for UI addresses such as `/collect/runs`, so a reload stays on the page. Under `npm start` the dev server proxies `/api` keeping the `Host` header, so the origin check passes without `JOBS_WEB_ALLOWED_ORIGINS`.
 

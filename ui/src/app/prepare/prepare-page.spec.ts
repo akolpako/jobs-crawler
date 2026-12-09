@@ -280,9 +280,7 @@ describe('PreparePage', () => {
       'Shortlisted 20 Nov. Send the application yourself, then mark it as applied.',
     ]);
     expect(pane.querySelector('app-cv-fit h4')?.textContent).toContain('CV for this vacancy');
-    expect(pane.querySelector('app-company-card')?.textContent).toContain(
-      'Card acquirer for Swiss merchants.',
-    );
+    expect(pane.querySelector('app-company-card')).toBeNull();
 
     button('Open o').click();
     await harness.fixture.whenStable();
@@ -304,6 +302,26 @@ describe('PreparePage', () => {
     await press('r');
 
     expect(element.querySelector('[aria-label="Similar postings"]')).not.toBeNull();
+  });
+
+  it('opens the Vacancy tab from the address, keeps it in the address and on the next row', async () => {
+    await open('/prepare?list=apply&tab=vacancy', { apply: [HALDEN, SIHLTAL] });
+    const router = TestBed.inject(Router);
+
+    expect(element.querySelector('app-prepare-pane app-company-card')?.textContent).toContain(
+      'Card acquirer for Swiss merchants.',
+    );
+
+    await press('j');
+
+    expect(router.url).toBe('/prepare?list=apply&id=v2&tab=vacancy');
+    expect(element.querySelector('app-prepare-pane app-vacancy-text')).not.toBeNull();
+
+    button('CV & recommendations').click();
+    await settle();
+
+    expect(router.url).toBe('/prepare?list=apply&id=v2');
+    expect(element.querySelector('app-prepare-pane app-cv-fit')).not.toBeNull();
   });
 
   it('moves with j and k and opens the vacancy with o', async () => {

@@ -1,0 +1,3 @@
+- tablist "This vacancy":
+  - tab "CV & recommendations" [selected]
+  - tab "Vacancy"

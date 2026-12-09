@@ -74,6 +74,9 @@
   }
   .next { max-width: 68ch; color: var(--muted); font-size: var(--t-body); }
   .next b { color: var(--text); font-weight: 500; }
+  .pane-tabs { display: flex; gap: 4px; margin-top: 22px; border-bottom: 1px solid var(--line); }
+  .pane-tabs [role=tab] { margin-bottom: -1px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--t-body); cursor: pointer; }
+  .pane-tabs [role=tab][aria-selected=true] { border-bottom-color: var(--accent); color: var(--text); font-weight: 500; }
   .state-note { display: flex; gap: 10px; align-items: flex-start; flex-basis: 100%; padding: 10px 12px; border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); }
   .state-note .st { margin-top: 1px; }
   .state-note b { color: var(--text); font-weight: 500; }
@@ -444,9 +447,25 @@
       : done ? '' : `<section><p class="next">Shortlisted ${r.shortlisted}${r.was ? `; the agent had it ${r.was.toLowerCase()}` : ''}. <b>Send the application yourself</b>, then mark it as applied.</p></section>`;
     return `<div class="pane-head">${App.avatar(r.company)}<div><h3>${r.role}</h3><p>${r.company}, ${App.placeRow(r.place)}</p></div>${similar}</div>
       <div class="actions">${actions}</div>${done ? '' : reasons}
-      ${status}${l.id === 'closed' ? '' : cvForVacancyHtml(r)}
-      ${readingHtml(r)}`;
+      ${status}${l.id === 'closed' ? readingHtml(r) : tabsHtml(r)}`;
   }
+
+  // The CV part and the vacancy are two tabs under the head; Closed has no CV part and no tabs.
+  let paneTab = has('vacancy-tab') ? 'vacancy' : 'cv';
+  function tabsHtml(r) {
+    const tab = (id, label) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="tabpanel" aria-selected="${paneTab === id}" tabindex="${paneTab === id ? 0 : -1}">${label}</button>`;
+    return `<div class="pane-tabs" role="tablist" aria-label="This vacancy">${tab('cv', 'CV &amp; recommendations')}${tab('vacancy', 'Vacancy')}</div>
+      <div role="tabpanel" id="tabpanel" aria-labelledby="tab-${paneTab}">${paneTab === 'cv' ? cvForVacancyHtml(r) : readingHtml(r)}</div>`;
+  }
+  function pickTab(id) {
+    paneTab = id; renderPane();
+    pane.querySelector(`[data-tab="${id}"]`).focus();
+  }
+  pane.addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) pickTab(t.dataset.tab); });
+  pane.addEventListener('keydown', (e) => {
+    if (!e.target.closest('[data-tab]') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation(); pickTab(paneTab === 'cv' ? 'vacancy' : 'cv');
+  });
 
   function renderPane() {
     const r = rows()[current];

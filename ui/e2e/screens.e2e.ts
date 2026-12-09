@@ -96,7 +96,9 @@ const SCREENS: Screen[] = [
         .locator('.pick')
         .click();
       await expect(page.locator('app-prepare-pane app-cv-fit h4').first()).toBeVisible();
-      await expect(page.locator('app-prepare-pane app-company-card')).toBeVisible();
+      await expect(
+        page.getByRole('tab', { name: 'CV & recommendations', selected: true }),
+      ).toBeVisible();
     },
     areas: {
       list: 'app-prepare-page app-pick-list',

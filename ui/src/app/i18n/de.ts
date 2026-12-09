@@ -1361,6 +1361,9 @@ export const de: Catalog = {
       open: 'offen',
     },
     pane: {
+      tabs: 'Diese Stelle',
+      tabCv: 'CV & Empfehlungen',
+      tabVacancy: 'Stelle',
       applied: 'Beworben',
       appliedShows: 'zeigt die Bewerbung',
       rejected: 'Abgelehnt',

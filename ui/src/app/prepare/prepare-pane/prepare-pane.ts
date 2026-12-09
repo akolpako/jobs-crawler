@@ -1,4 +1,14 @@
-import { Component, computed, inject, input, output, TemplateRef, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { RejectReason } from '../../api/review';
 import { Company, logoAddress } from '../../api/company';
@@ -24,14 +34,18 @@ import { I18n } from '../../i18n/i18n';
 
 /**
  * The selected vacancy of a Prepare list: the head with the menu of similar postings (`[similar]`), the actions, what
- * comes next, the CV for this vacancy with its recommendations (not in Closed, where nothing is sent), then what the Review pane shows: facts, why it is in its band, company and
- * text. The rows of Prepare come from `GET /api/vacancies`, not from the review, so the pane reads the vacancy, its
+ * comes next, then two tabs: the CV for this vacancy with its recommendations, and what the Review pane shows (facts,
+ * why it is in its band, company and text). Closed, where nothing is sent, shows the vacancy without tabs. The rows of Prepare come from `GET /api/vacancies`, not from the review, so the pane reads the vacancy, its
  * company and the criteria version it was rated by, as the Vacancy screen does. A vacancy decided in this visit shows
  * what was done instead of the actions.
  */
+/** The tabs of the pane: the CV for this vacancy with its recommendations, or the vacancy itself. */
+export type PrepareTab = 'cv' | 'vacancy';
+
 @Component({
   selector: 'app-prepare-pane',
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     CompanyAvatar,
     CompanyCard,
@@ -112,8 +126,36 @@ import { I18n } from '../../i18n/i18n';
         <b>{{ t().prepare.pane.sendYourself }}</b>{{ t().prepare.pane.thenMark }}
       </p>
     }
-    @if (list() !== 'closed') {
-      <app-cv-fit [vacancyId]="vacancy().id" />
+    @if (list() === 'closed') {
+      <ng-container [ngTemplateOutlet]="vacancyPart" />
+    } @else {
+      <div class="tabs" role="tablist" [attr.aria-label]="t().prepare.pane.tabs">
+        @for (item of tabs(); track item.id) {
+          <button
+            type="button"
+            role="tab"
+            [id]="'prepare-tab-' + item.id"
+            [attr.aria-selected]="item.id === tab()"
+            [attr.aria-controls]="'prepare-panel-' + item.id"
+            [tabIndex]="item.id === tab() ? 0 : -1"
+            (click)="tab.set(item.id)"
+            (keydown)="onTabKey($event)"
+          >
+            {{ item.name }}
+          </button>
+        }
+      </div>
+      <div
+        role="tabpanel"
+        [id]="'prepare-panel-' + tab()"
+        [attr.aria-labelledby]="'prepare-tab-' + tab()"
+      >
+        @if (tab() === 'cv') {
+          <app-cv-fit [vacancyId]="vacancy().id" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="vacancyPart" />
+        }
+      </div>
     }
 
     <ng-template #placeFact>
@@ -124,47 +166,49 @@ import { I18n } from '../../i18n/i18n';
         (opened)="openPlace.emit($event)"
       />
     </ng-template>
-    <section>
-      <app-fact-grid [facts]="facts()" />
-    </section>
-
-    @if (vacancy().rating; as rating) {
+    <ng-template #vacancyPart>
       <section>
-        <app-rating-why
-          [title]="bandTitle(rating.group)"
-          [note]="bandNote()"
-          [score]="rating.score"
-          [band]="rating.group"
-          [breakdown]="breakdown()"
-          [chips]="chips()"
-          [quoted]="quoted()"
-          [summary]="rating.summary || null"
-          (reveal)="text()?.reveal($event)"
-        />
-        @for (flag of redFlags(); track $index) {
-          <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
-        }
+        <app-fact-grid [facts]="facts()" />
       </section>
-    }
 
-    <section>
-      <h4>
-        {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
-      </h4>
-      <app-company-card
-        [brief]="company()?.shortBrief?.text ?? null"
-        [reviews]="reviews()"
-        [interviewStyle]="interview()"
-      />
-    </section>
-    <section>
-      <h4>{{ t().review.vacancyText }}</h4>
-      <app-vacancy-text
-        [text]="vacancy().text"
-        [minuses]="minuses()"
-        [translation]="vacancy().translation"
-      />
-    </section>
+      @if (vacancy().rating; as rating) {
+        <section>
+          <app-rating-why
+            [title]="bandTitle(rating.group)"
+            [note]="bandNote()"
+            [score]="rating.score"
+            [band]="rating.group"
+            [breakdown]="breakdown()"
+            [chips]="chips()"
+            [quoted]="quoted()"
+            [summary]="rating.summary || null"
+            (reveal)="text()?.reveal($event)"
+          />
+          @for (flag of redFlags(); track $index) {
+            <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
+          }
+        </section>
+      }
+
+      <section>
+        <h4>
+          {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
+        </h4>
+        <app-company-card
+          [brief]="company()?.shortBrief?.text ?? null"
+          [reviews]="reviews()"
+          [interviewStyle]="interview()"
+        />
+      </section>
+      <section>
+        <h4>{{ t().review.vacancyText }}</h4>
+        <app-vacancy-text
+          [text]="vacancy().text"
+          [minuses]="minuses()"
+          [translation]="vacancy().translation"
+        />
+      </section>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -197,6 +241,28 @@ import { I18n } from '../../i18n/i18n';
     .pane-head p {
       margin: 0;
       color: var(--muted);
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-top: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    [role='tab'] {
+      margin-bottom: -1px;
+      padding: 8px 12px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: none;
+      color: var(--muted);
+      font: inherit;
+      font-size: var(--t-body);
+      cursor: pointer;
+    }
+    [role='tab'][aria-selected='true'] {
+      border-bottom-color: var(--accent);
+      color: var(--text);
+      font-weight: 500;
     }
     .actions {
       display: flex;
@@ -290,6 +356,26 @@ export class PreparePane {
   /** The reason picker stands instead of the actions. */
   readonly rejecting = input(false);
   readonly reasons = input<readonly RejectReason[]>([]);
+
+  /** The open tab of a list with a CV part, picked by a click or an arrow key; Closed shows the vacancy without tabs. */
+  readonly tab = model<PrepareTab>('cv');
+  protected readonly tabs = computed(() => {
+    const words = this.t().prepare.pane;
+    return [
+      { id: 'cv' as const, name: words.tabCv },
+      { id: 'vacancy' as const, name: words.tabVacancy },
+    ];
+  });
+
+  /** Left and right move between the two tabs and take the focus along. */
+  protected onTabKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next: PrepareTab = this.tab() === 'cv' ? 'vacancy' : 'cv';
+    this.tab.set(next);
+    const tablist = (event.currentTarget as HTMLElement).parentElement;
+    tablist?.querySelector<HTMLElement>('#prepare-tab-' + next)?.focus();
+  }
 
   /** Asks to open the Vacancy screen. */
   readonly open = output();

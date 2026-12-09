@@ -150,7 +150,13 @@ describe('CvFitPart', () => {
 
   it('leads to Your CV without a CV', async () => {
     await render(
-      cvFit({ cv: false, text: false, findings: [], fit: null, advice: { ...CAN_RUN, canRun: false } }),
+      cvFit({
+        cv: false,
+        text: false,
+        findings: [],
+        fit: null,
+        advice: { ...CAN_RUN, canRun: false },
+      }),
     );
 
     expect(texts('p.lead')).toEqual([

@@ -1383,6 +1383,9 @@ export const en = {
       open: 'open',
     },
     pane: {
+      tabs: 'This vacancy',
+      tabCv: 'CV & recommendations',
+      tabVacancy: 'Vacancy',
       applied: 'Applied',
       appliedShows: 'shows the application',
       rejected: 'Rejected',

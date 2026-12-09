@@ -1348,6 +1348,9 @@ export const ru: Catalog = {
       open: 'открыта',
     },
     pane: {
+      tabs: 'Эта вакансия',
+      tabCv: 'CV и рекомендации',
+      tabVacancy: 'Вакансия',
       applied: 'Отклики',
       appliedShows: 'показывают отклик',
       rejected: 'Отклонена',

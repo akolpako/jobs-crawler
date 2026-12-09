@@ -74,6 +74,7 @@ test.describe('Prepare', () => {
       'the agent had it prepared. Send the application yourself, then mark it as applied.',
     );
     await expect(pane.locator('app-files')).toHaveCount(0);
+    await pane.getByRole('tab', { name: 'Vacancy' }).click();
     await expect(pane.locator('app-rating-why h4')).toContainText('Why Green');
     await expect(page.locator('app-stage-hint')).toContainText(
       'Add your CV here and get its checks. /jobs prepare in Claude Code does the same.',
@@ -99,6 +100,38 @@ test.describe('Prepare', () => {
       'Applied today. Applied shows the application.',
     );
     await expect.poll(async () => (await stored(page.request, id)).status).toBe('applied');
+  });
+
+  test('splits the pane into the CV tab and the Vacancy tab, kept in the address', async ({
+    page,
+  }) => {
+    const { pane } = screen(page);
+    await openPrepared(page);
+    const tabs = pane.getByRole('tablist', { name: 'This vacancy' });
+
+    await expect(tabs.getByRole('tab', { selected: true })).toHaveText('CV & recommendations');
+    await expect(pane.getByRole('tabpanel').locator('app-cv-fit')).toBeVisible();
+    await expect(pane.locator('app-fact-grid, app-company-card, app-vacancy-text')).toHaveCount(0);
+    await expectStructure(tabs, 'prepare-tabs.aria.yml');
+    await expectAccessible(page, 'app-prepare-page');
+
+    await tabs.getByRole('tab', { selected: true }).focus();
+    await page.keyboard.press('ArrowRight');
+
+    await expect(page).toHaveURL(/[?&]tab=vacancy/);
+    await expect(tabs.getByRole('tab', { name: 'Vacancy' })).toBeFocused();
+    await expect(fit(page)).toHaveCount(0);
+    await expect(pane.getByRole('tabpanel').locator('app-company-card')).toBeVisible();
+    await expect(pane.getByRole('tabpanel').locator('app-vacancy-text')).toBeVisible();
+    await expect(pane.locator('.actions button')).toHaveText([
+      'Mark applied',
+      'Reject x',
+      'Open o',
+    ]);
+    await expectAccessible(page, 'app-prepare-page');
+
+    await page.reload();
+    await expect(tabs.getByRole('tab', { selected: true })).toHaveText('Vacancy');
   });
 
   test('offers Add CV on a vacancy while there is no CV', async ({ page }) => {
@@ -228,6 +261,8 @@ test.describe('Prepare', () => {
       'It was in work; there is nothing to send.',
     );
     await expect(pane.locator('app-cv-fit')).toHaveCount(0);
+    await expect(pane.getByRole('tablist')).toHaveCount(0);
+    await expect(pane.locator('app-vacancy-text')).toBeVisible();
     await expectAccessible(page, 'app-prepare-page');
   });
 });
@@ -304,6 +339,17 @@ for (const look of [
 ] as const) {
   test.describe(`Prepare CV for a vacancy, ${look.name}`, () => {
     test.use({ colorScheme: look.colorScheme, viewport: look.viewport });
+
+    test('shows the tabs under the head and the vacancy on its tab', async ({ page }) => {
+      await openPrepared(page);
+      await screen(page).pane.getByRole('tab', { name: 'Vacancy' }).click();
+      await expect(screen(page).pane.locator('app-vacancy-text')).toBeVisible();
+
+      await expect(screen(page).pane.getByRole('tablist')).toHaveScreenshot(
+        `prepare-tabs-${look.name}.png`,
+      );
+      await expectAccessible(page, 'app-prepare-page');
+    });
 
     test('looks as agreed without a CV and with its recommendations', async ({ page, request }) => {
       await openPrepared(page);

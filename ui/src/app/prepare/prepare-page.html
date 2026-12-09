@@ -79,6 +79,8 @@
           [vacancy]="selected"
           [list]="open()?.id ?? 'apply'"
           [outcome]="outcome()"
+          [tab]="paneTab()"
+          (tabChange)="pickTab($event)"
           [rejecting]="rejecting()"
           [reasons]="reasons()"
           [company]="company()"

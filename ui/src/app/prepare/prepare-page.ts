@@ -34,7 +34,7 @@ import { ScreenNav, ScreenNavItem, ScreenNavLabel } from '../shared/screen-nav/s
 import { Sheet } from '../shared/sheet/sheet';
 import { SidePanel } from '../shared/side-panel/side-panel';
 import { StageHint } from '../shared/stage-hint/stage-hint';
-import { PreparePane } from './prepare-pane/prepare-pane';
+import { PreparePane, PrepareTab } from './prepare-pane/prepare-pane';
 import { CvPanel } from './cv/cv-panel';
 import { CvResponse } from '../api/cv';
 import {
@@ -114,6 +114,11 @@ export class PreparePage {
   readonly id = input<string>();
   /** The other vacancy of Compare, from the query. */
   readonly compare = input<string>();
+  /** The tab of the pane, from the query: `vacancy`, or the CV part when absent or unknown. */
+  readonly tab = input<string>();
+  protected readonly paneTab = computed((): PrepareTab =>
+    this.tab() === 'vacancy' ? 'vacancy' : 'cv',
+  );
 
   protected readonly placeLink = placeLink;
 
@@ -331,9 +336,22 @@ export class PreparePage {
   protected select(id: string): void {
     this.rejecting.set(false);
     void this.router.navigate(['/prepare'], {
-      queryParams: { list: this.open()?.id ?? null, id },
+      queryParams: { list: this.open()?.id ?? null, id, tab: this.tabParam() },
       replaceUrl: true,
     });
+  }
+
+  /** Keeps the tab in the address; the CV tab is the address without one. */
+  protected pickTab(tab: PrepareTab): void {
+    void this.router.navigate(['/prepare'], {
+      queryParams: { tab: tab === 'cv' ? null : tab },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  private tabParam(): string | null {
+    return this.paneTab() === 'cv' ? null : this.paneTab();
   }
 
   protected openVacancy(id: string): void {

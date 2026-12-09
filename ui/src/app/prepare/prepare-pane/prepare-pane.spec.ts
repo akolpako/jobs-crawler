@@ -68,6 +68,7 @@ describe('PreparePane', () => {
     fixture.componentInstance.markApplied.subscribe(() => events.push('applied'));
     fixture.componentInstance.reject.subscribe(() => events.push('reject'));
     fixture.componentInstance.reason.subscribe((key) => events.push('reason ' + key));
+    fixture.componentInstance.tab.subscribe((tab) => events.push('tab ' + tab));
     fixture.detectChanges();
     return fixture.nativeElement;
   }
@@ -79,7 +80,7 @@ describe('PreparePane', () => {
   }
 
   it('shows the head, the facts, why its band, the company and the text', () => {
-    const element = render({ company: company(), version: VERSION });
+    const element = render({ company: company(), version: VERSION, tab: 'vacancy' });
 
     expect(element.querySelector('h3')?.textContent).toBe('Tech Lead Payments');
     expect(element.querySelector('.pane-head p')?.textContent).toBe('Halden Pay AG, Zurich');
@@ -220,6 +221,50 @@ describe('PreparePane', () => {
     });
 
     expect(element.querySelector('app-cv-fit')).toBeNull();
+    expect(element.querySelector('[role="tablist"]')).toBeNull();
+    expect(element.querySelector('app-fact-grid')).not.toBeNull();
+    expect(element.querySelector('app-vacancy-text')).not.toBeNull();
+  });
+
+  it('shows the CV and its recommendations alone on the CV tab, under the head and the actions', () => {
+    const element = render({ company: company(), version: VERSION });
+
+    expect(texts(element, '[role="tab"]')).toEqual(['CV & recommendations', 'Vacancy']);
+    expect(element.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('prepare-tab-cv');
+    expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(
+      'prepare-tab-cv',
+    );
+    expect(element.querySelector('[role="tabpanel"] app-cv-fit')).not.toBeNull();
+    expect(element.querySelector('app-fact-grid')).toBeNull();
+    expect(element.querySelector('app-rating-why')).toBeNull();
+    expect(element.querySelector('app-company-card')).toBeNull();
+    expect(element.querySelector('app-vacancy-text')).toBeNull();
+    expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
+  });
+
+  it('shows the vacancy alone on the Vacancy tab', () => {
+    const element = render({ company: company(), version: VERSION, tab: 'vacancy' });
+
+    expect(element.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe(
+      'prepare-tab-vacancy',
+    );
+    expect(element.querySelector('app-cv-fit')).toBeNull();
+    expect(element.querySelector('[role="tabpanel"] app-fact-grid')).not.toBeNull();
+    expect(element.querySelector('[role="tabpanel"] app-company-card')).not.toBeNull();
+    expect(element.querySelector('[role="tabpanel"] app-vacancy-text')).not.toBeNull();
+  });
+
+  it('asks for the other tab on a click and on the arrow keys', () => {
+    const element = render();
+    const [cv, vacancy] = element.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+
+    vacancy.click();
+    fixture.detectChanges();
+    vacancy.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    vacancy.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+
+    expect(events).toEqual(['tab vacancy', 'tab cv']);
+    expect(document.activeElement).toBe(cv);
   });
 
   it('names a rule its version lost by its number and warns of the company red flags', () => {
@@ -227,6 +272,7 @@ describe('PreparePane', () => {
       company: company({
         redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-10' }],
       }),
+      tab: 'vacancy',
     });
 
     expect(texts(element, 'app-chip')).toEqual([
@@ -237,7 +283,10 @@ describe('PreparePane', () => {
   });
 
   it('draws no why without a rating', () => {
-    const element = render({ vacancy: detail({ status: 'shortlisted', rating: null }) });
+    const element = render({
+      vacancy: detail({ status: 'shortlisted', rating: null }),
+      tab: 'vacancy',
+    });
 
     expect(element.querySelector('app-rating-why')).toBeNull();
     expect(element.querySelector('app-vacancy-text')).not.toBeNull();

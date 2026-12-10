@@ -37,6 +37,7 @@ public class EvaluationTools {
     private static final Logger log = LoggerFactory.getLogger(EvaluationTools.class);
 
     static final int DEFAULT_BATCH = 10;
+    static final String SUBMIT_FILTER = "evaluation_submit_filter";
 
     private final EvaluateUseCase evaluate;
     private final ManageCriteriaUseCase criteria;
@@ -101,7 +102,7 @@ public class EvaluationTools {
     }
 
     @McpTool(
-            name = "evaluation_submit_filter",
+            name = SUBMIT_FILTER,
             description = """
             Submits the hard-rule verdicts of a filter batch. Each verdict gives the vacancy's role as the batch \
             shows it; a role that is not the role of the vacancy with that id refuses the call. Reject only when the vacancy plainly fails a hard \
@@ -141,7 +142,7 @@ public class EvaluationTools {
             @McpToolParam(description = "One answer per place of the batch", required = false) @Nullable
                     List<PlaceInput> places) {
         return results.call(
-                "evaluation_submit_filter",
+                SUBMIT_FILTER,
                 () -> recordingRefusal(() -> submitted(
                         batchId, verdicts == null ? List.of() : verdicts, places == null ? List.of() : places)));
     }
@@ -151,17 +152,21 @@ public class EvaluationTools {
         try {
             return call.get();
         } catch (RefusedException | UnknownBatchException | CriteriaChangedException | ConcurrentUpdateException e) {
-            record(e);
+            recordRefusal(String.valueOf(e.getMessage()));
             throw e;
         }
     }
 
-    /** A refusal that cannot be recorded still reaches the agent as it was; the failure goes to the log. */
-    private void record(RuntimeException refusal) {
+    /**
+     * Leaves the English text of a refused filter submission in the filter record, also when the schema check of the
+     * MCP server refused it before this tool ran. A refusal that cannot be recorded still reaches the agent as it
+     * was; the failure goes to the log.
+     */
+    void recordRefusal(String refusal) {
         try {
-            evaluate.recordRefusal(EvaluationStage.FILTER, String.valueOf(refusal.getMessage()));
+            evaluate.recordRefusal(EvaluationStage.FILTER, refusal);
         } catch (RuntimeException e) {
-            log.error("Could not record the refusal '{}' of a filter submission", refusal.getMessage(), e);
+            log.error("Could not record the refusal '{}' of a filter submission", refusal, e);
         }
     }
 

@@ -79,6 +79,12 @@ class EvaluationToolsTest {
     private static final CriteriaVersion CRITERIA = new CriteriaVersion(
             3, Instant.parse("2026-11-10T08:00:00Z"), CriteriaFixture.create().build());
     private static final Instant LEASED_UNTIL = McpSliceTest.NOW.plusSeconds(1800);
+    private static final String SCHEMA_REFUSAL_WITHOUT_VACANCY_ID =
+            "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema validation "
+                    + "errors: [/verdicts/0: required property 'vacancyId' not found]";
+    private static final String SCHEMA_REFUSAL_WITHOUT_RATINGS =
+            "Tool (evaluation_submit_rating) input validation failed: Validation failed: JSON schema validation "
+                    + "errors: [: required property 'ratings' not found]";
 
     @Autowired
     private MockMvcTester mvc;
@@ -766,6 +772,45 @@ class EvaluationToolsTest {
         verify(evaluate)
                 .recordRefusal(
                         EvaluationStage.FILTER, "A verdict has no vacancyId: give the id of a vacancy of the batch");
+    }
+
+    @Test
+    void submitFilter_verdictWithoutVacancyIdRefusedBySchema_recordsTheRefusal() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of("role", "Java Engineer", "verdict", "pass")))))
+                .isError(SCHEMA_REFUSAL_WITHOUT_VACANCY_ID);
+
+        verify(evaluate).recordRefusal(EvaluationStage.FILTER, SCHEMA_REFUSAL_WITHOUT_VACANCY_ID);
+        verify(evaluate, never()).submitFilter(any(), anyList(), anyList(), anySet());
+    }
+
+    @Test
+    void submitFilter_schemaRefusalNotRecorded_answersTheRefusal() {
+        willThrow(new IllegalStateException("The record of the stage is gone"))
+                .given(evaluate)
+                .recordRefusal(any(), any());
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of("role", "Java Engineer", "verdict", "pass")))))
+                .isError(SCHEMA_REFUSAL_WITHOUT_VACANCY_ID);
+    }
+
+    @Test
+    void submitRating_refusedBySchema_recordsNoRefusal() {
+        ToolCallAssert.assertThat(mcp.call("evaluation_submit_rating", Map.of("batchId", "b2")))
+                .isError(SCHEMA_REFUSAL_WITHOUT_RATINGS);
+
+        verify(evaluate, never()).recordRefusal(any(), any());
     }
 
     @Test

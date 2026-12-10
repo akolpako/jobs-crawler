@@ -170,6 +170,12 @@ jobs:
         if: failure()
         run: docker compose logs
 
+      # A self-hosted runner outlives the job: without this the containers keep running and the next run starts on
+      # the old database.
+      - name: Remove the containers and the database
+        if: always()
+        run: docker compose down -v --remove-orphans
+
   secrets:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10

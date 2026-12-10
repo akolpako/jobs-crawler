@@ -30,10 +30,12 @@ import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerResponse;
 
 /**
- * The server of the end-to-end tests of the UI ({@code ui/e2e}, {@code npm run e2e}): the application on the
- * embedded MongoDB with the example preset and {@link E2eData}. {@code POST /e2e/reset} restores the data before
- * each test, {@code POST /e2e/reset-empty} empties the database as on a new installation without a preset; {@code POST /e2e/proposals}, {@code POST /e2e/runs}, {@code POST /e2e/filter-batch} and
- * {@code POST /e2e/skipped} add what only some tests need. Started by Playwright with {@code mvn spring-boot:test-run}; never part of the built jar.
+ * The server of the end-to-end tests of the UI ({@code ui/e2e}, {@code npm run e2e:docker}): the application with
+ * the example preset and {@link E2eData}, on the MongoDB server of the e2e containers or on the embedded one.
+ * {@code POST /e2e/reset} restores the data before each test, {@code POST /e2e/reset-empty} empties the database as
+ * on a new installation without a preset; {@code POST /e2e/proposals}, {@code POST /e2e/runs},
+ * {@code POST /e2e/filter-batch} and {@code POST /e2e/skipped} add what only some tests need. Started in a container
+ * by {@link E2eWorkers}; never part of the built jar.
  *
  * <p>The server reaches nothing outside the machine, whatever flags it is started with: the sources can be
  * switched on from the UI, and a collection would otherwise go to a job site. Every connection to a host other
@@ -50,16 +52,30 @@ public final class E2eServer {
         start(DEAD_END, args);
     }
 
+    /** On the embedded MongoDB. */
     static ConfigurableApplicationContext start(InetSocketAddress deadEnd, String... args) {
         // Started before the block: on a fresh machine it downloads the MongoDB binaries.
         EmbeddedMongo.connectionString();
+        return run(deadEnd, EmbeddedConfig.class, args);
+    }
+
+    /** On the MongoDB server of {@code spring.mongodb.uri} among the arguments: the server of the e2e containers. */
+    static ConfigurableApplicationContext startOnMongo(InetSocketAddress deadEnd, String... args) {
+        return run(deadEnd, Config.class, args);
+    }
+
+    private static ConfigurableApplicationContext run(
+            InetSocketAddress deadEnd, Class<?> configuration, String... args) {
         ProxySelector.setDefault(new LoopbackOnlyProxySelector(deadEnd));
-        SpringApplication application = new SpringApplication(JobsCrawlerApplication.class, Config.class);
+        SpringApplication application = new SpringApplication(JobsCrawlerApplication.class, configuration);
         return application.run(args);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    @Import(EmbeddedMongoConfiguration.class)
+    @Import({Config.class, EmbeddedMongoConfiguration.class})
+    static class EmbeddedConfig {}
+
+    @TestConfiguration(proxyBeanMethods = false)
     static class Config {
 
         @Bean

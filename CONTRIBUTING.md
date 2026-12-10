@@ -153,7 +153,8 @@ Right:
 - **Subject up to 72 characters:** `<what was done> (<step>)`, in English, imperative or a noun phrase, no period at the end: `Undo for a removed hard rule (4.12)`. A commit outside a plan step has no brackets.
 - **Details go in the body**, after a blank line, wrapped at 72: what changed for the user, the decisions taken, what old documents do without a migration.
 - **One step, one commit** where possible; a review fix of the same step is its own commit with the same step number.
-- **Done means pushed and green.** A step is finished when its commit is on `origin/main` and CI passed on it; a red run is fixed before the next step.
+- **A branch and a pull request.** Work goes into a branch and a pull request to `main`. The owner merges it.
+- **Done means merged and green.** A piece of work is finished when its pull request is merged and CI on `main` is green; a red run is fixed before the next step.
 
 Wrong:
 
@@ -180,9 +181,10 @@ good once the page is saved. ...
 
 ## Checks before a push
 
-- **Everything passes locally first:** `mvn verify`, and in `ui/` `npm run lint` (`api:check`, `i18n:check`, then `ng lint`), `ng test`, `ng build` and the whole `npm run e2e:docker`. While working run only the e2e files you touched (`npm run e2e:docker -- review.e2e.ts`); the whole set runs once, before the push.
+- **Everything passes locally first:** `mvn verify`, and in `ui/` `npm run lint` (`api:check`, `i18n:check`, then `ng lint`), `ng test`, `ng build` and the whole `npm run e2e:docker`. While working run only the e2e files you touched (`npm run e2e:docker -- review.e2e.ts`); the whole set runs once, before the first push.
 - **A changed REST DTO is regenerated:** `scripts/openapi.sh` rewrites `api/openapi.yaml` and `ui/src/app/api/generated/openapi.ts`; both go into the same commit. `mvn verify` and `npm run lint` fail on a stale one.
-- **One piece of work, one push,** after the checks and the review, review fixes included. Every push starts a whole CI run of about 11 minutes, so the commits of one piece of work go out together. A commit that changes only `design/` and `*.md` starts no CI (`paths-ignore` in `ci.yml`).
+- **One piece of work, one pull request.** Its first push comes after the local checks; review and CI fixes are later pushes to the same branch. Keep pushes few: each one starts a full CI run of about 11 minutes, so the fixes of one round go out together.
+- **CI runs the whole set on the pull request,** e2e included. On `main` after the merge it runs without e2e. A change of only `design/` and `*.md` starts no CI (`paths-ignore` in `ci.yml`).
 - **Surefire shows 0 tests for a class with `@Nested`** in its `.txt` report: read the lines of the nested classes. The contract tests of the repositories are flat, because `@Nested` in an abstract contract breaks the Spring context.
 - **In Angular tests `whenStable` waits for open HTTP requests:** call `TestBed.tick()` and answer the request first, then `whenStable`.
 - **The e2e screenshots are Linux baselines.** They are compared only by `npm run e2e:docker` (Chromium in the Playwright image, about 4 minutes on an Apple chip) and retaken by the same command (`-- --update-snapshots=changed`; then look at every picture that changed); `npm run e2e` skips them. The threshold is 100 pixels, not a share of the page. The ARIA snapshots of the structure are in `ui/e2e/aria` (`expectStructure`); a new one is written with `--update-snapshots=missing`, because `=changed` does not write a missing file and the test passes anyway. When the disk of the Docker VM is full the script fails with the container's log (`ENOSPC`): see `docker system df`.

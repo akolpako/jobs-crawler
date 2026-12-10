@@ -1,4 +1,8 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Places, PlaceSearch } from '../api/place';
 import { MAGENWIL, place, TREE } from '../api/place-testing';
@@ -152,6 +156,23 @@ describe('SourcesPage', () => {
     TestBed.tick();
     http.expectOne((r) => r.url === '/api/places/search').flush(found);
     await fixture.whenStable();
+  }
+
+  async function pickFromCatalog(): Promise<TestRequest> {
+    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
+    await search('Mägen', { known: [], found: [MAGENWIL], more: 0 });
+    await click(option('Mägenwil'));
+    return http.expectOne({ method: 'POST', url: '/api/places' });
+  }
+
+  async function answerStored(post: TestRequest): Promise<void> {
+    post.flush(place('magenwil', 'Mägenwil', { parentId: 'ag' }));
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http.expectOne('/api/places').flush({
+      places: [...TREE, { ...TREE[TREE.length - 1], place: place('magenwil', 'Mägenwil') }],
+    });
+    await settle();
   }
 
   async function type(text: string): Promise<void> {
@@ -360,31 +381,38 @@ describe('SourcesPage', () => {
 
   it('stores a place the server knows and chooses it', async () => {
     await open();
-    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
-    await search('Mägen', { known: [], found: [MAGENWIL], more: 0 });
 
-    await click(option('Mägenwil'));
-    const post = http.expectOne({ method: 'POST', url: '/api/places' });
+    const post = await pickFromCatalog();
     expect(post.request.body).toEqual({ path: MAGENWIL.path });
-    post.flush(place('magenwil', 'Mägenwil', { parentId: 'ag' }));
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
-    http.expectOne('/api/places').flush({
-      places: [...TREE, { ...TREE[TREE.length - 1], place: place('magenwil', 'Mägenwil') }],
-    });
-    await settle();
+    await answerStored(post);
 
     expect(element.querySelector('dialog')).toBeNull();
     expect(lines('jobs.ch', 'Locations')).toEqual(['Mägenwil']);
   });
 
+  it('keeps a stored place when its refused location is discarded', async () => {
+    await open();
+    await answerStored(await pickFromCatalog());
+    await click(button('Save', card('jobs.ch')));
+    flushProblem(
+      http.expectOne('/api/sources/jobsch'),
+      400,
+      "jobs.ch does not search in 'Mägenwil'",
+    );
+    await settle();
+    expect(card('jobs.ch').querySelector('.msg')?.textContent).toContain('does not search');
+
+    await click(button('Discard', card('jobs.ch')));
+    await settle();
+
+    expect(lines('jobs.ch', 'Locations')).toEqual([]);
+    http.expectNone({ method: 'DELETE' });
+  });
+
   it('shows in the dialog why a place was not stored', async () => {
     await open();
-    await click(card('jobs.ch').querySelector<HTMLButtonElement>('[data-add="jobsch:locations"]')!);
-    await search('Mägen', { known: [], found: [MAGENWIL], more: 0 });
 
-    await click(option('Mägenwil'));
-    flushProblem(http.expectOne({ method: 'POST', url: '/api/places' }), 400, 'No region CH-AG');
+    flushProblem(await pickFromCatalog(), 400, 'No region CH-AG');
     await settle();
 
     expect(dialog().textContent).toContain('No region CH-AG');

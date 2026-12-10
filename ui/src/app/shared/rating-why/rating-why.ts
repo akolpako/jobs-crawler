@@ -95,9 +95,9 @@ export class RatingWhy {
   protected readonly t = inject(I18n).t;
   /** Such as `Green band`. */
   readonly title = input.required<string>();
-  /** Small text after the title; `null` for none. */
   /** The level of its title: 2 where it is a section of a page, 4 inside a pane. */
   readonly level = input<2 | 4>(4);
+  /** Small text after the title; `null` for none. */
   readonly note = input<string | null>(null);
   /** From 0 to 100; `null` without a score (the watch list). */
   readonly score = input<number | null>(null);

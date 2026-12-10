@@ -122,8 +122,14 @@ export class RunsPage {
     launchDays(this.words(), this.items(), this.names(), new Date()),
   );
 
-  /** The first start until the user picks one; kept while it is on the page. */
-  protected readonly current = linkedSignal<
+  /** The start shown: the one picked while it is on the page, else the first. */
+  protected readonly current = computed(() => this.picked() ?? this.items()[0]?.launchId ?? null);
+
+  /**
+   * The start the user or the address picked, kept while it is on the page; `null` follows the first, so a list that
+   * arrives after Collect now shows its new start rather than the first of the old list.
+   */
+  private readonly picked = linkedSignal<
     { items: readonly { launchId: string }[]; asked: string | undefined },
     string | null
   >({
@@ -133,7 +139,7 @@ export class RunsPage {
       if (on(asked) && asked !== previous?.source.asked) return asked ?? null;
       if (on(previous?.value)) return previous?.value ?? null;
       if (on(asked)) return asked ?? null;
-      return items[0]?.launchId ?? null;
+      return null;
     },
   });
 
@@ -220,7 +226,7 @@ export class RunsPage {
   }
 
   protected pick(launchId: string): void {
-    this.current.set(launchId);
+    this.picked.set(launchId);
     this.keep({ launch: launchId });
   }
 
@@ -252,7 +258,7 @@ export class RunsPage {
         this.collectMessage.set({ kind: 'error', text, skipped: [] });
       }
       this.pageIndex.set(0);
-      this.current.set(null);
+      this.picked.set(null);
       this.keep({ launch: null }); // the new start is shown, not the one picked before
       this.pipeline.refresh();
     });

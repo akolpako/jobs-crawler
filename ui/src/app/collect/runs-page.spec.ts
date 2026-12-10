@@ -243,13 +243,14 @@ describe('RunsPage', () => {
     (await clickCollect()).flush({ runIds: [] });
     await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/'));
     fixture.componentRef.setInput('launch', undefined);
+    fixture.detectChanges();
     await answerReload([
-      launch({ launchId: 'l3' }),
+      launch({ launchId: 'l3', dryRun: true }),
       launch(),
       launch({ launchId: 'l2', trigger: 'manual' }),
     ]);
 
-    expect(element.querySelector('.pane p')?.textContent).not.toBe('Started by Collect now');
+    expect(element.querySelector('.pane p')?.textContent).toContain('dry run');
   });
 
   it('asks before it collects and sends nothing on Cancel', async () => {

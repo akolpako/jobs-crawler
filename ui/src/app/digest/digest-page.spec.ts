@@ -49,7 +49,18 @@ describe('isoDay', () => {
 });
 
 describe('DigestPage without settings', () => {
-  it('reads the stats by the days of Zurich, as the server', async () => {
+  const HALF_PAST_MIDNIGHT_16_NOV_ZURICH = new Date('2026-11-15T23:30:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(HALF_PAST_MIDNIGHT_16_NOV_ZURICH);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads the stats by the days of UTC, as the server', async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
     const http = TestBed.inject(HttpTestingController);
     TestBed.createComponent(DigestPage);
@@ -58,12 +69,7 @@ describe('DigestPage without settings', () => {
     flushProblem(http.expectOne('/api/settings'), 409, 'Settings are not configured yet');
     await settled();
 
-    const now = new Date();
-    expect(
-      http.match(
-        `/api/stats?from=${isoDay(now, 'Europe/Zurich', 6)}&to=${isoDay(now, 'Europe/Zurich')}`,
-      ),
-    ).toHaveLength(1);
+    expect(http.match('/api/stats?from=2026-11-09&to=2026-11-15')).toHaveLength(1);
   });
 });
 

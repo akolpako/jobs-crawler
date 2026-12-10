@@ -1,5 +1,8 @@
 import { type Page } from '@playwright/test';
-import { expect, expectAccessible, SERVER, test } from './fixtures';
+import { dayMasks, expect, expectAccessible, SERVER, test } from './fixtures';
+
+/** "Limits reset 9 Dec 2026, 00:50" carries the day the test runs: one box for every day and hour. */
+const RESET_AT = { 'section[aria-label="jobs.ch"] .reset-at': 230 };
 
 /** Settings → Sources on the example preset: jobs.ch has an adapter, LinkedIn and swissdevjobs have none. */
 function card(page: Page, name: string) {
@@ -146,12 +149,12 @@ for (const theme of ['light', 'dark'] as const) {
       await jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Reset limits' }).click();
       await expect(jobsch.getByText(/^Limits reset \d/)).toBeVisible();
-      const resetAt = jobsch.locator('.reset-at');
+      const mask = await dayMasks(page, RESET_AT);
 
-      await expect(jobsch).toHaveScreenshot(`sources-reset-${theme}.png`, { mask: [resetAt] });
+      await expect(jobsch).toHaveScreenshot(`sources-reset-${theme}.png`, { mask });
       await jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' }).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
-      await expect(page).toHaveScreenshot(`sources-reset-question-${theme}.png`);
+      await expect(page).toHaveScreenshot(`sources-reset-question-${theme}.png`, { mask });
     });
 
     test('keeps the reset icon button at the right of the line of the foot', async ({ page }) => {
@@ -284,7 +287,7 @@ for (const theme of ['light', 'dark'] as const) {
         const jobsch = card(page, 'jobs.ch');
         await resetLimitsOfJobsch(page);
         await expect(jobsch.locator('p.notice-ok')).toBeVisible();
-        const masks = { mask: [jobsch.locator('.reset-at')] };
+        const masks = { mask: await dayMasks(page, RESET_AT) };
         await expect(jobsch).toHaveScreenshot(`sources-notice-ok-${theme}-${width}.png`, masks);
         await expectAccessible(page, 'app-sources-page');
 

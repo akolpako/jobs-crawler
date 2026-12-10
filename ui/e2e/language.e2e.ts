@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type Page } from '@playwright/test';
 import {
+  dayMasks,
   expect,
   expectAccessible,
   FRIDAY_13_NOV_ZURICH,
@@ -375,7 +376,7 @@ for (const language of ['ru', 'de'] as const) {
       await expect(page.locator('app-criteria-page h2')).toBeVisible();
 
       await expect(page).toHaveScreenshot(`criteria-${language}-light.png`, {
-        mask: [page.locator('app-criteria-page .screen-head p')],
+        mask: await dayMasks(page, { 'app-criteria-page .screen-head p': 600 }),
       });
     });
   });

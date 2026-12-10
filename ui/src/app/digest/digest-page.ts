@@ -86,6 +86,11 @@ export class DigestPage {
     return parts.join(' ');
   });
 
+  /** The blocks wait for the pipeline and the week's stats; a failed read does not keep them waiting. */
+  protected readonly waiting = computed(
+    () => (this.week.status() !== 'error' && !this.week.hasValue()) || this.pipeline.loading(),
+  );
+
   protected readonly funnel = computed<Bar[]>(() => {
     if (!this.week.hasValue()) return [];
     const funnel = this.week.value().funnel;

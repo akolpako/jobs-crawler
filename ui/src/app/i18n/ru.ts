@@ -49,6 +49,7 @@ export const ru: Catalog = {
   },
   shell: {
     main: 'Главное меню',
+    skip: 'К содержимому',
     home: 'Jobs crawler, на главную',
     pipeline: 'Конвейер',
     collectNow: 'Собрать сейчас',

@@ -5,7 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -149,6 +149,31 @@ describe('RunsPage', () => {
 
     expect(element.querySelector('.pane p')?.textContent).toBe('Started by Collect now');
     expect(element.querySelector('.pane app-kv')?.textContent).toContain('4');
+  });
+
+  it('shows the start the address names', async () => {
+    fixture.componentRef.setInput('launch', 'l2');
+
+    await answerLaunches([launch(), launch({ launchId: 'l2', trigger: 'manual' })]);
+
+    expect(element.querySelector('.pane p')?.textContent).toBe('Started by Collect now');
+  });
+
+  it('keeps the picked start and the page in the address', async () => {
+    await answerLaunches([launch(), launch({ launchId: 'l2' })]);
+
+    (element.querySelectorAll('app-run-list button')[1] as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe('/?launch=l2');
+  });
+
+  it('reads the page the address names', async () => {
+    fixture.componentRef.setInput('page', '3');
+    TestBed.tick();
+    http.match(LAUNCHES_URL);
+
+    http.expectOne('/api/runs?stage=collect&page=2').flush(page([launch()]));
   });
 
   it('says in the language of the interface that the server failed', async () => {

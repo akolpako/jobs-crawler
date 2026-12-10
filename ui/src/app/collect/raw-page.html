@@ -17,12 +17,14 @@
       #sourceField
       id="raw-source"
       class="field"
-      [value]="source()"
-      (change)="source.set(sourceField.value)"
+      [value]="chosenSource()"
+      (change)="chooseSource(sourceField.value)"
     >
       <option value="">{{ t().collect.raw.allSources }}</option>
       @for (option of sources.value(); track option.id) {
-        <option [value]="option.id">{{ option.badge?.name ?? option.id }}</option>
+        <option [value]="option.id" [selected]="option.id === chosenSource()">
+          {{ option.badge?.name ?? option.id }}
+        </option>
       }
     </select>
     @if (run()) {
@@ -77,7 +79,7 @@
       </ng-template>
     </app-data-table>
     <app-pager
-      [(page)]="page"
+      [(page)]="pageIndex"
       [size]="result.size"
       [total]="result.total"
       [label]="t().collect.raw.pages"

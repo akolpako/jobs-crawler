@@ -149,7 +149,11 @@ h4 {
 .lim .chev {
   align-self: center;
   color: var(--muted);
-  transition: transform 0.15s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lim .chev {
+    transition: transform 0.15s;
+  }
 }
 .lim summary:hover .chev {
   color: var(--accent);

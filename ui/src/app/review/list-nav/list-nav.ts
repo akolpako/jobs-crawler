@@ -340,7 +340,10 @@ const STEPS: Readonly<Record<string, number>> = {
     .other-menu button:hover,
     .other-menu button:focus-visible {
       background: var(--panel-2);
-      outline: none;
+    }
+    .other-menu button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
     }
     .other-menu button[aria-checked='true'] {
       background: var(--accent-soft);

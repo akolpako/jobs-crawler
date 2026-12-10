@@ -47,6 +47,7 @@ export const de: Catalog = {
   },
   shell: {
     main: 'Hauptmenü',
+    skip: 'Zum Inhalt springen',
     home: 'Jobs crawler, Startseite',
     pipeline: 'Pipeline',
     collectNow: 'Jetzt sammeln',

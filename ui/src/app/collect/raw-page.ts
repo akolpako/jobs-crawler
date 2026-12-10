@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, linkedSignal, untracked } from '@angular/core';
 import { CompanyLogos } from '../api/company-logos';
 import { Router } from '@angular/router';
 import { JobsApi, VacancyQuery } from '../api/jobs-api';
@@ -31,6 +31,16 @@ const SEGMENT_QUERY: Record<SegmentId, Pick<VacancyQuery, 'status' | 'criterion'
   blocked: { status: ['filtered'], criterion: COMPANY_BLOCKED },
   merged: { status: ['merged'] },
 };
+
+function segmentOf(id: string | undefined): SegmentId {
+  return id !== undefined && id in SEGMENT_QUERY ? (id as SegmentId) : 'all';
+}
+
+/** A page of the address, counted from 1, as an index; the first for anything else. */
+export function pageOf(text: string | undefined): number {
+  const n = Number(text);
+  return Number.isInteger(n) && n > 1 ? n - 1 : 0;
+}
 
 /** A site of a posting: its name, and the letter and colour of its adapter (`null` without one). */
 export interface Site {
@@ -142,31 +152,34 @@ export class RawPage {
 
   /** A start of the collector from the query (`?run=`); only what it found. */
   readonly run = input<string>();
+  /** The segment from the query (`?view=`); all cards when absent or unknown. */
+  readonly view = input<string>();
+  /** The source from the query (`?source=`); every source when absent. */
+  readonly source = input<string>();
+  /** The search from the query (`?q=`). */
+  readonly q = input<string>();
+  /** The page from the query (`?page=`), counted from 1; the first when absent. */
+  readonly page = input<string>();
 
-  protected readonly segment = signal<SegmentId>('all');
-  protected readonly source = signal('');
-  protected readonly search = signal('');
-  private readonly q = signal('');
-
-  /** Back to the first page whenever a filter changes. */
-  protected readonly page = linkedSignal({
-    source: () => [this.segment(), this.source(), this.q(), this.run()],
-    computation: () => 0,
-  });
+  protected readonly segment = linkedSignal<SegmentId>(() => segmentOf(this.view()));
+  protected readonly chosenSource = linkedSignal(() => this.source() ?? '');
+  protected readonly search = linkedSignal(() => this.q() ?? '');
+  private readonly searched = linkedSignal(() => this.q() ?? '');
+  protected readonly pageIndex = linkedSignal(() => pageOf(this.page()));
 
   protected readonly sources = this.api.sources();
   protected readonly vacancies = this.api.vacancies(() => ({
     ...SEGMENT_QUERY[this.segment()],
     launchId: this.run() ?? '',
-    source: this.source(),
-    q: this.q(),
-    page: this.page(),
+    source: this.chosenSource(),
+    q: this.searched(),
+    page: this.pageIndex(),
   }));
 
   /** Counts of the whole database from the pipeline; none while a run, source or search narrows the list. */
   protected readonly segments = computed<Segment[]>(() => {
     const collect = this.pipeline.value()?.collect;
-    const narrowed = !!(this.run() || this.source() || this.q());
+    const narrowed = !!(this.run() || this.chosenSource() || this.searched());
     const count = (n: number | undefined) => (narrowed || n === undefined ? null : n);
     const total =
       this.segment() === 'all' && this.vacancies.hasValue()
@@ -235,16 +248,45 @@ export class RawPage {
   constructor() {
     effect((onCleanup) => {
       const text = this.search();
-      const timer = setTimeout(() => this.q.set(text), SEARCH_DEBOUNCE_MS);
+      const timer = setTimeout(() => {
+        if (text === this.searched()) return;
+        this.searched.set(text);
+        this.pageIndex.set(0);
+      }, SEARCH_DEBOUNCE_MS);
       onCleanup(() => clearTimeout(timer));
+    });
+    // The address keeps the filters and the page, so a reload and Back show the same list.
+    effect(() => {
+      const query = {
+        view: this.segment() === 'all' ? null : this.segment(),
+        source: this.chosenSource() || null,
+        q: this.searched() || null,
+        page: this.pageIndex() > 0 ? String(this.pageIndex() + 1) : null,
+      };
+      untracked(() => this.keep(query));
     });
   }
 
   protected chooseSegment(id: string): void {
-    this.segment.set(id as SegmentId);
+    this.segment.set(segmentOf(id));
+    this.pageIndex.set(0);
+  }
+
+  protected chooseSource(id: string): void {
+    this.chosenSource.set(id);
+    this.pageIndex.set(0);
   }
 
   protected clearRun(): void {
-    void this.router.navigate([], { queryParams: { run: null }, queryParamsHandling: 'merge' });
+    this.pageIndex.set(0);
+    this.keep({ run: null, page: null });
+  }
+
+  private keep(query: Record<string, string | null>): void {
+    void this.router.navigate([], {
+      queryParams: query,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 }

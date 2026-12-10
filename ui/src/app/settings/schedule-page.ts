@@ -169,14 +169,13 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
     }
     .seg {
       display: inline-flex;
+      flex-wrap: wrap;
       max-width: 100%;
       gap: 2px;
       padding: 4px;
-      overflow-x: auto;
       border: 1px solid var(--line);
       border-radius: var(--r-l);
       background: var(--panel-2);
-      scrollbar-width: none;
     }
     .seg button {
       padding: 4px 10px;

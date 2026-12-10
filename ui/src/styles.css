@@ -145,6 +145,14 @@
     text-wrap: balance;
   }
 
+  /* A tap acts at once: no wait for a double tap to zoom. */
+  button,
+  a,
+  summary,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -181,6 +189,29 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--top) minmax(0, 1fr);
     min-width: 0;
+  }
+  /* The screen's landmark: one column, as the screen itself was the cell before. */
+  .app-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    outline: none;
+  }
+  /* The first stop of Tab: out of sight until it takes the focus. */
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 20;
+    padding: 8px 12px;
+    border-radius: var(--r-m);
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: var(--float);
+    transform: translateY(-200%);
+  }
+  .skip-link:focus-visible {
+    transform: none;
   }
   .work.no-top {
     --top: 8px;
@@ -251,11 +282,13 @@
     margin-top: 24px;
     max-width: 720px;
   }
+  .section > h3,
   .section > h4 {
     margin: 0 0 10px;
     font-size: var(--t-body);
     font-weight: 500;
   }
+  .section > h3 small,
   .section > h4 small {
     margin-left: 6px;
     color: var(--faint);
@@ -402,6 +435,7 @@
 @layer components {
   /* The routed screen follows its outlet; the outlet itself takes no grid cell. */
   .work > router-outlet,
+  .app-main > router-outlet,
   .screen > router-outlet {
     display: none;
   }

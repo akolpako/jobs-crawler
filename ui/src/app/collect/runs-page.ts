@@ -4,12 +4,14 @@ import {
   computed,
   effect,
   inject,
+  input,
   linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
 import { form, FormField, submit } from '@angular/forms/signals';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { pageOf } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { isSkipped, Run } from '../api/run';
 import { I18n } from '../i18n/i18n';
@@ -78,9 +80,15 @@ export class RunsPage {
   protected readonly t = this.i18n.t;
   private readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
+  private readonly router = inject(Router);
 
-  protected readonly page = signal(0);
-  protected readonly launches = this.api.launches(this.page);
+  /** The page from the query (`?page=`), counted from 1; the first when absent. */
+  readonly page = input<string>();
+  /** The start from the query (`?launch=`); the first on the page when absent or not on it. */
+  readonly launch = input<string>();
+
+  protected readonly pageIndex = linkedSignal(() => pageOf(this.page()));
+  protected readonly launches = this.api.launches(this.pageIndex);
   protected readonly sources = this.api.sources();
 
   protected readonly collect = signal({ source: '', dryRun: false });
@@ -108,12 +116,18 @@ export class RunsPage {
   );
 
   /** The first start until the user picks one; kept while it is on the page. */
-  protected readonly current = linkedSignal<readonly { launchId: string }[], string | null>({
-    source: this.items,
-    computation: (items, previous) =>
-      previous?.value && items.some((item) => item.launchId === previous.value)
-        ? previous.value
-        : (items[0]?.launchId ?? null),
+  protected readonly current = linkedSignal<
+    { items: readonly { launchId: string }[]; asked: string | undefined },
+    string | null
+  >({
+    source: () => ({ items: this.items(), asked: this.launch() }),
+    computation: ({ items, asked }, previous) => {
+      const on = (id: string | null | undefined) => !!id && items.some((i) => i.launchId === id);
+      if (on(asked) && asked !== previous?.source.asked) return asked ?? null;
+      if (on(previous?.value)) return previous?.value ?? null;
+      if (on(asked)) return asked ?? null;
+      return items[0]?.launchId ?? null;
+    },
   });
 
   protected readonly detail = computed(() => {
@@ -175,6 +189,11 @@ export class RunsPage {
   );
 
   constructor() {
+    // The address keeps the page and a start the user picked, so a reload and Back show the same one.
+    effect(() => {
+      const query = { page: this.pageIndex() > 0 ? String(this.pageIndex() + 1) : null };
+      untracked(() => this.keep(query));
+    });
     effect((onCleanup) => {
       if (!this.running() || this.launches.isLoading()) return; // poll again after every answer
       const timer = setTimeout(() => this.launches.reload(), RUNNING_POLL_MS);
@@ -184,6 +203,19 @@ export class RunsPage {
     const seen = untracked(this.pipeline.started);
     effect(() => {
       if (this.pipeline.started() !== seen) this.launches.reload();
+    });
+  }
+
+  protected pick(launchId: string): void {
+    this.current.set(launchId);
+    this.keep({ launch: launchId });
+  }
+
+  private keep(query: Record<string, string | null>): void {
+    void this.router.navigate([], {
+      queryParams: query,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
     });
   }
 
@@ -206,7 +238,7 @@ export class RunsPage {
             : problemMessage(error, this.t().problem);
         this.collectMessage.set({ kind: 'error', text, skipped: [] });
       }
-      this.page.set(0);
+      this.pageIndex.set(0);
       this.current.set(null);
       this.pipeline.refresh();
     });

@@ -51,7 +51,7 @@
       @let result = launches.value();
       <div class="list">
         @if (result.items.length > 0) {
-          <app-run-list [days]="days()" [current]="current()" (picked)="current.set($event)" />
+          <app-run-list [days]="days()" [current]="current()" (picked)="pick($event)" />
         } @else {
           <app-empty-state
             [title]="t().collect.runs.emptyTitle"
@@ -60,7 +60,7 @@
         }
       </div>
       <app-pager
-        [(page)]="page"
+        [(page)]="pageIndex"
         [size]="result.size"
         [total]="result.total"
         [label]="t().collect.runs.pages"
@@ -83,7 +83,7 @@
         <app-kv [pairs]="run.facts" />
       </section>
       <section class="section">
-        <h4>{{ t().collect.runs.bySource }}</h4>
+        <h3>{{ t().collect.runs.bySource }}</h3>
         <app-data-table
           [caption]="t().collect.runs.tableCaption"
           [columns]="sourceColumns()"
@@ -100,13 +100,13 @@
       </section>
       @if (run.marks.length > 0) {
         <section class="section">
-          <h4>{{ t().collect.runs.marks }}</h4>
+          <h3>{{ t().collect.runs.marks }}</h3>
           <app-kv [pairs]="run.marks" />
         </section>
       }
       @if (run.errors.length > 0) {
         <section class="section">
-          <h4>{{ t().collect.runs.errors }}</h4>
+          <h3>{{ t().collect.runs.errors }}</h3>
           @for (error of run.errors; track $index) {
             <p class="notice-error message">{{ error }}</p>
           }

@@ -52,6 +52,7 @@ export const en = {
   },
   shell: {
     main: 'Main',
+    skip: 'Skip to content',
     home: 'Jobs crawler, home',
     pipeline: 'Pipeline',
     collectNow: 'Collect now',

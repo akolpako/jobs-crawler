@@ -1,3 +1,6 @@
+@if (!onboarding()) {
+  <a class="skip-link" href="#main" (click)="skipToMain($event)">{{ t().shell.skip }}</a>
+}
 <div class="app" [class.bare]="onboarding()">
   @if (!onboarding()) {
     <app-rail [items]="menu()" [current]="railItem()" home="/digest" />
@@ -18,7 +21,14 @@
         </span>
       </header>
     }
-    <router-outlet />
+    <!-- Onboarding is a page of its own with its own main landmark. -->
+    @if (onboarding()) {
+      <router-outlet />
+    } @else {
+      <main id="main" class="app-main" tabindex="-1">
+        <router-outlet />
+      </main>
+    }
   </div>
 </div>
 @if (confirmation.question(); as question) {

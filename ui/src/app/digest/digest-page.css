@@ -27,8 +27,18 @@ h3 small {
   padding-top: 16px;
   border-top: 1px solid var(--line-strong);
 }
+/* Relative: the strip's absolutely placed screen-reader texts stay inside its scroller instead of widening the page. */
 .flow {
+  position: relative;
   overflow-x: auto;
+}
+/* The tiles and the blocks fill with the answers of the server: until then each keeps the height it has with a
+   week of data, so what lies below does not jump. */
+.flow.waiting {
+  min-height: 243px;
+}
+.cols.waiting > .box {
+  min-height: 216px;
 }
 .message {
   margin-top: 10px;

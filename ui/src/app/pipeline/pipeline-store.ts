@@ -27,6 +27,10 @@ export class PipelineStore {
 
   /** The pipeline as read; `null` until the first answer. */
   readonly value = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
+  /** Before the first answer, a failure aside. */
+  readonly loading = computed(
+    () => !this.resource.hasValue() && this.resource.status() !== 'error',
+  );
 
   readonly stages = computed(() => {
     const words = this.i18n.t().pipeline;

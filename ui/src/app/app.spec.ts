@@ -45,6 +45,19 @@ describe('App', () => {
 
   afterEach(() => http.verify());
 
+  it('puts the screen in the main landmark and moves the focus there from the first link', async () => {
+    const element = await open('/settings/title-rules');
+    document.body.append(element);
+
+    const skip = element.querySelector('a') as HTMLAnchorElement;
+    skip.click();
+
+    expect(skip.textContent?.trim()).toBe('Skip to content');
+    expect(document.activeElement).toBe(element.querySelector('main'));
+    expect(element.querySelector('main ng-component')).not.toBeNull();
+    element.remove();
+  });
+
   it('links Digest, Companies and Settings from the rail', async () => {
     const element = await open('/settings/title-rules');
 

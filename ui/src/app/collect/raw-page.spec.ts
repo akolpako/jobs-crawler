@@ -1,9 +1,9 @@
 import { vacancyPlace } from '../api/place-testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { VacancyPage, VacancySummary } from '../api/vacancy';
-import { RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
+import { pageOf, RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
 import { source } from './test-data';
 
 function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
@@ -193,6 +193,46 @@ describe('RawPage', () => {
     await answer(page([vacancy()]), '/api/vacancies?page=0&launchId=l7');
     expect(element.querySelector('.run-filter')?.textContent).toContain('One run only');
     expect(element.querySelector('app-toolbar .seg button')?.textContent?.trim()).toBe('All');
+  });
+
+  it('reads the segment, the source, the search and the page from the address', async () => {
+    fixture.componentRef.setInput('view', 'title');
+    fixture.componentRef.setInput('source', 'jobsch');
+    fixture.componentRef.setInput('q', 'java');
+    fixture.componentRef.setInput('page', '3');
+    await start();
+
+    await answer(
+      page([vacancy()], 251),
+      '/api/vacancies?page=2&status=title_rejected&source=jobsch&q=java',
+    );
+    expect(element.querySelector('app-toolbar [aria-pressed=true]')?.textContent).toContain(
+      'Dropped by title',
+    );
+    expect((element.querySelector('#raw-source') as HTMLSelectElement).value).toBe('jobsch');
+  });
+
+  it('keeps the segment and the page in the address', async () => {
+    await start();
+    await answer(page([vacancy()], 120));
+
+    (element.querySelectorAll('app-toolbar .seg button')[2] as HTMLButtonElement).click();
+    await answer(page([vacancy()], 120), '/api/vacancies?page=0&status=title_rejected');
+    (element.querySelector('app-pager button:last-of-type') as HTMLButtonElement).click();
+    await answer(page([vacancy()], 120), '/api/vacancies?page=1&status=title_rejected');
+
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/?view=title&page=2'));
+  });
+
+  it.each([
+    [undefined, 0],
+    ['1', 0],
+    ['2', 1],
+    ['0', 0],
+    ['x', 0],
+    ['2.5', 0],
+  ])('reads the page %s of the address as index %i', (text, index) => {
+    expect(pageOf(text)).toBe(index);
   });
 
   it('opens the next page', async () => {

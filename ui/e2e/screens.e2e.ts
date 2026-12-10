@@ -139,6 +139,16 @@ const SCREENS: Screen[] = [
     areas: {},
   },
   {
+    name: 'schedule',
+    looks: ['light', 'dark', 'phone'],
+    host: 'app-schedule-page',
+    async open(page) {
+      await page.goto('/settings/schedule');
+      await expect(page.locator('.repeat .seg button').first()).toBeVisible();
+    },
+    areas: {},
+  },
+  {
     name: 'sources',
     host: 'app-sources-page',
     looks: ['phone'],

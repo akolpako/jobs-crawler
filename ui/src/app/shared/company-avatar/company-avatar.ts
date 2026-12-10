@@ -33,7 +33,7 @@ export function initials(name: string | null, suffixes: readonly string[]): stri
         [style.width.px]="size()"
         [style.height.px]="size()"
         aria-hidden="true"
-        ><img [src]="logo()" alt="" (error)="failed.set(true)"
+        ><img [src]="logo()" alt="" loading="lazy" (error)="failed.set(true)"
       /></span>
     } @else {
       <span

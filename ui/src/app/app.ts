@@ -24,10 +24,16 @@ export class App {
   protected readonly confirmation = inject(Confirmation);
   private readonly router = inject(Router);
   private readonly path = injectPath();
-  private readonly t = inject(I18n).t;
+  protected readonly t = inject(I18n).t;
 
   constructor() {
     inject(CompanyLogos).load();
+  }
+
+  /** Moves the focus to the screen; the link's own `#main` would make the router leave it. */
+  protected skipToMain(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main')?.focus();
   }
 
   /** Opens the screen a link of the question names, once the question is answered. */

@@ -16,7 +16,7 @@
   }
 
   <section class="block">
-    <div class="box flow">
+    <div class="box flow" [class.waiting]="pipeline.loading()">
       <app-pipeline
         [stages]="pipeline.stages()"
         size="large"
@@ -35,7 +35,7 @@
     <p class="notice-error message" role="alert">{{ message }}</p>
   }
 
-  <section class="block cols">
+  <section class="block cols" [class.waiting]="waiting()">
     <div class="box">
       <h3>{{ t().digest.attention }}</h3>
       <app-attention [items]="attention()" />

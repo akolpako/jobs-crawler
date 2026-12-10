@@ -240,6 +240,7 @@ export class RunsPage {
       }
       this.pageIndex.set(0);
       this.current.set(null);
+      this.keep({ launch: null }); // the new start is shown, not the one picked before
       this.pipeline.refresh();
     });
   }

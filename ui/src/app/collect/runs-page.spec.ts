@@ -234,6 +234,24 @@ describe('RunsPage', () => {
     expect(element.querySelector('app-run-list .took')?.textContent).toBe('running');
   });
 
+  it('shows the new start instead of the one picked before Collect now', async () => {
+    await answerLaunches([launch(), launch({ launchId: 'l2', trigger: 'manual' })]);
+    (element.querySelectorAll('app-run-list button')[1] as HTMLButtonElement).click();
+    fixture.componentRef.setInput('launch', 'l2');
+    await fixture.whenStable();
+
+    (await clickCollect()).flush({ runIds: [] });
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/'));
+    fixture.componentRef.setInput('launch', undefined);
+    await answerReload([
+      launch({ launchId: 'l3' }),
+      launch(),
+      launch({ launchId: 'l2', trigger: 'manual' }),
+    ]);
+
+    expect(element.querySelector('.pane p')?.textContent).not.toBe('Started by Collect now');
+  });
+
   it('asks before it collects and sends nothing on Cancel', async () => {
     await answerLaunches([]);
 

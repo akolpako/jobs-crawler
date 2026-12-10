@@ -53,6 +53,28 @@ describe('Chip', () => {
     expect(pressed).toBe(1);
   });
 
+  it.each([
+    ['reaching past the right edge moves back inside', { left: 206, right: 440 }, '-58px'],
+    ['wider than the room to the left stops at the left edge', { left: 40, right: 440 }, '-32px'],
+    ['reaching past the left edge moves right', { left: -12, right: 180 }, '20px'],
+    ['inside the window stays where it is', { left: 100, right: 300 }, '0px'],
+  ] as const)('keeps its bubble in a 390px window: one %s', (_, box, left) => {
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(390);
+    const fixture = TestBed.createComponent(Chip);
+    fixture.componentRef.setInput('text', 'Office');
+    fixture.componentRef.setInput('kind', 'mark');
+    fixture.componentRef.setInput('hint', 'The office mode is not stated');
+    fixture.detectChanges();
+    const chip: HTMLElement = fixture.nativeElement.querySelector('.chip');
+    const bubble: HTMLElement = fixture.nativeElement.querySelector('.tip');
+    vi.spyOn(bubble, 'getBoundingClientRect').mockReturnValue(box as DOMRect);
+
+    chip.dispatchEvent(new Event('focus'));
+    fixture.detectChanges();
+
+    expect(bubble.style.left).toBe(left);
+  });
+
   it('is plain text without an action or a hint', () => {
     const chip = render('Consulting', 'minus');
 

@@ -40,6 +40,7 @@
   --panel-2: light-dark(oklch(97.3% 0.003 250), oklch(24.5% 0.01 250));
   --line: light-dark(oklch(90.5% 0.004 250), oklch(30% 0.01 250));
   --line-strong: light-dark(oklch(82% 0.006 250), oklch(40% 0.012 250));
+  --field-line: light-dark(oklch(62% 0.008 250), oklch(55% 0.012 250));
   --text: light-dark(oklch(19% 0.008 250), oklch(95% 0.005 250));
   --muted: light-dark(oklch(42% 0.008 250), oklch(77% 0.01 250));
   --faint: light-dark(oklch(48% 0.008 250), oklch(70% 0.012 250));
@@ -628,9 +629,9 @@ a.run.off:hover { background: var(--muted); filter: none; }
 .filter::after { content: ""; width: 6px; height: 6px; margin: -3px 2px 0 2px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); }
 .filter span { color: var(--muted); }
 .toolbar .grow { flex: 1; }
-.search { display: inline-flex; align-items: center; gap: 8px; min-width: 200px; padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--panel); color: var(--faint); }
+.search { display: inline-flex; align-items: center; gap: 8px; min-width: 200px; padding: 4px 10px; border: 1px solid var(--field-line); border-radius: var(--r-m); background: var(--panel); color: var(--faint); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--t-body); }
-.search:focus-within { border-color: var(--accent); }
+.search:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
 .search svg.i { width: 16px; height: 16px; }
 
 /* Widget: data table */
@@ -653,9 +654,9 @@ a.run.off:hover { background: var(--muted); filter: none; }
 .dt .cell-st { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .dt code, .mono { padding: 1px 6px; border-radius: var(--r-s); background: var(--panel-2); border: 1px solid var(--line); font: var(--t-meta)/1.5 var(--font-num); }
 /* Form fields: a select or an input with its small label above. */
-.field { padding: 4px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--panel); color: var(--text); font-size: var(--t-body); }
+.field { padding: 4px 10px; border: 1px solid var(--field-line); border-radius: var(--r-m); background: var(--panel); color: var(--text); font-size: var(--t-body); }
 select.field { appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: right 16px center, right 12px center; background-size: 4px 4px; background-repeat: no-repeat; }
-.field:focus { border-color: var(--accent); outline: none; }
+.field:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
 .field-label { color: var(--muted); font-size: var(--t-meta); font-weight: 500; }
 .field-group { display: flex; flex-direction: column; gap: 4px; }
 .check { display: flex; align-items: center; gap: 6px; padding: 6px 0; }

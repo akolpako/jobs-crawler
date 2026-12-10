@@ -109,7 +109,7 @@ export interface Segment {
       gap: 8px;
       min-width: 200px;
       padding: 4px 10px;
-      border: 1px solid var(--line-strong);
+      border: 1px solid var(--field-line);
       border-radius: var(--r-m);
       background: var(--panel);
       color: var(--faint);
@@ -125,7 +125,9 @@ export interface Segment {
       font-size: var(--t-body);
     }
     .search:focus-within {
-      border-color: var(--accent);
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-color: transparent;
     }
     .search svg {
       width: 16px;

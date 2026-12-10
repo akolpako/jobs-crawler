@@ -53,6 +53,8 @@
   --panel-2: light-dark(oklch(97.3% 0.003 250), oklch(24.5% 0.01 250));
   --line: light-dark(oklch(90.5% 0.004 250), oklch(30% 0.01 250));
   --line-strong: light-dark(oklch(82% 0.006 250), oklch(40% 0.012 250));
+  /* The edge of a field one types into: 3:1 against every surface a field stands on, in both themes. */
+  --field-line: light-dark(oklch(62% 0.008 250), oklch(55% 0.012 250));
   --text: light-dark(oklch(19% 0.008 250), oklch(95% 0.005 250));
   --muted: light-dark(oklch(42% 0.008 250), oklch(77% 0.01 250));
   --faint: light-dark(oklch(48% 0.008 250), oklch(70% 0.012 250));
@@ -333,7 +335,7 @@
   }
   .field {
     padding: 4px 10px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-line);
     border-radius: var(--r-m);
     background: var(--panel);
     color: var(--text);
@@ -353,8 +355,9 @@
     background-repeat: no-repeat;
   }
   .field:focus {
-    border-color: var(--accent);
-    outline: none;
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    border-color: transparent;
   }
   .field-label {
     color: var(--muted);

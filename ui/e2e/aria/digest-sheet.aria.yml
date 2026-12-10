@@ -1,5 +1,5 @@
 - heading "Digest" [level=2]
-- paragraph: /Friday \d+ November · \d+ open vacancies\. Last collection \d+ Nov \d+, \d+:\d+\. Next one tomorrow \d+:\d+\./
+- paragraph: /Friday \d+ November · \d+ open vacancies\. Next one tomorrow \d+:\d+\./
 - list "Pipeline":
   - listitem:
     - 'link /Collect: 9 waiting for text; last run \d+ Nov \d+, \d+:\d+/':
@@ -42,7 +42,6 @@
 - text: /Found \d+ Passed the title rules \d+ With text 0 Passed the filters 0 Shortlisted 2 Applied 0/
 - heading /Why you rejectlast \d+ days/ [level=3]
 - paragraph: /No rejections in the last \d+ days\./
-- paragraph: "Three rejections for one reason: the agent proposes a change to the criteria."
 - heading "Sources today" [level=3]
 - region "Sources today":
   - table "Sources today":

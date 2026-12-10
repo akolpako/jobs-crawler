@@ -192,7 +192,7 @@ export type PrepareTab = 'cv' | 'vacancy';
 
       <section>
         <h4>
-          {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
+          {{ t().review.company }}
         </h4>
         <app-company-card
           [brief]="company()?.shortBrief?.text ?? null"

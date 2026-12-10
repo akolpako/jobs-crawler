@@ -3,7 +3,6 @@
     <div class="screen-head">
       <div>
         <h2>{{ t().titles.runs }}</h2>
-        <p>{{ t().collect.runs.subtitle }}</p>
       </div>
     </div>
 
@@ -19,16 +18,15 @@
           }
         </select>
       </label>
-      <label class="check">
-        <input type="checkbox" [formField]="collectForm.dryRun" />{{
+      <label class="check" [title]="t().collect.runs.dryRunHint">
+        <input type="checkbox" [formField]="collectForm.dryRun" aria-describedby="dry-run-hint" />{{
           t().collect.runs.dryRun
-        }}</label
+        }}<span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span></label
       >
       <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
         {{ t().collect.runs.collectNow }}
       </button>
     </form>
-    <p class="hint">{{ t().collect.runs.hint }}</p>
     <div aria-live="polite">
       @if (collectMessage(); as message) {
         <div class="message" [class]="'notice-' + message.kind">

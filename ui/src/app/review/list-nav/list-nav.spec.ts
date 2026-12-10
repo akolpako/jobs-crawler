@@ -25,7 +25,7 @@ describe('ListNav', () => {
     return [...fixture.nativeElement.querySelectorAll('[role=tab]')];
   }
 
-  it('shows the groups with their rule, then the other lists under a label', () => {
+  it('shows the groups in one line with their rule as the tooltip, then the other lists under a label', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     expect(tabs().map((tab) => tab.querySelector('.name')?.textContent)).toEqual([
@@ -34,8 +34,9 @@ describe('ListNav', () => {
       'Watch list',
       'Possible duplicates',
     ]);
-    expect(tabs()[0].querySelector('.sub')?.textContent).toBe('Plus 1 and no minuses');
-    expect(tabs()[2].querySelector('.sub')).toBeNull();
+    expect(tabs()[0].querySelector('.text')?.textContent?.trim()).toBe('Group A');
+    expect(tabs()[0].getAttribute('title')).toBe('Plus 1 and no minuses');
+    expect(tabs()[2].getAttribute('title')).toBeNull();
     expect(tabs()[2].querySelector('svg')).not.toBeNull();
     expect(element.querySelector('.label')?.textContent).toBe('Other lists');
   });

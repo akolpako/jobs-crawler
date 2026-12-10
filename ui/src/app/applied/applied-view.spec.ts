@@ -73,7 +73,7 @@ describe('Applied view', () => {
     ]);
   });
 
-  it('says none where the metrics have nothing', () => {
+  it('leaves out the context line where the metrics have no offer and nothing closed', () => {
     const found = applicationPage([], {
       counts: { open: 1, follow_up: 0, closed: 0, all: 1 },
       metrics: {
@@ -85,8 +85,8 @@ describe('Applied view', () => {
     expect(appliedMetrics(en.applied, F, found).map((metric) => metric.context)).toEqual([
       '0 this month',
       undefined,
-      'no offer yet',
-      'none',
+      undefined,
+      undefined,
     ]);
   });
 

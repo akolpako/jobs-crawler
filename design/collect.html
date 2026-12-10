@@ -142,7 +142,7 @@
 
   function runsView() {
     sheet.className = 'sheet';
-    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>Runs</h2><p class="rule">Every start of the collector, newest first</p></div></div><form class="launch" aria-label="Collect now" onsubmit="return false"><label class="field-group"><span class="field-label">Source</span><select class="field"><option>All enabled</option><option>jobs.ch</option><option>LinkedIn</option><option>swissdevjobs (disabled)</option></select></label><label class="check"><input type="checkbox"> Dry run</label><button type="submit" class="btn primary">Collect now</button></form><p class="launch-hint">A dry run only searches and counts: it saves nothing. A source run too soon after its previous run, or out of its daily request budget, is skipped.</p>
+    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>Runs</h2></div></div><form class="launch" aria-label="Collect now" onsubmit="return false"><label class="field-group"><span class="field-label">Source</span><select class="field"><option>All enabled</option><option>jobs.ch</option><option>LinkedIn</option><option>swissdevjobs (disabled)</option></select></label><label class="check" title="A dry run only searches and counts: it saves nothing."><input type="checkbox" aria-describedby="dry-run-hint"> Dry run<span id="dry-run-hint" class="sr-only">A dry run only searches and counts: it saves nothing.</span></label><button type="submit" class="btn primary">Collect now</button></form>
         <div class="panel">${RUNS.map((r, i) => r.group ? `${i ? '</ol></div>' : ''}<p class="daylabel">${r.group}</p><div class="table"><ol>`
           : `<li class="row" tabindex="-1" data-run="${i}"><div class="runrow">${App.st(r.st)}<span><b>${r.at}, ${r.by}</b><span class="sub">${r.sub}</span></span><span class="date">${r.took}</span></div></li>`).join('')}</ol></div></div>
         <div class="pager"><span>1–6 of 18</span><span class="grow"></span><button class="btn" type="button" disabled>Previous</button><button class="btn" type="button">Next</button></div>
@@ -183,7 +183,7 @@
   }
   function rawView() {
     sheet.className = 'sheet one';
-    sheet.innerHTML = `<div class="screen-head"><div><h2>Raw vacancies</h2><p>Every card the sources returned, newest posting first. The title rules are in Settings</p></div></div>
+    sheet.innerHTML = `<div class="screen-head"><div><h2>Raw vacancies</h2></div></div>
       <div class="toolbar">${App.seg([['All', 252], ['Waiting for text', 14], ['Dropped by title', 187], ['Blocked company', 7], ['Merged', 1]], 0)}
         <label class="sr-only" for="raw-source">Source</label><select class="field" id="raw-source"><option>All sources</option><option>jobs.ch</option><option>LinkedIn</option><option>swissdevjobs</option></select>
         <span class="grow"></span>${App.search('Search role or company')}</div>
@@ -260,13 +260,13 @@
     return `<div class="screen-head"><div><h2>${VERDICT[d.verdict][0]}</h2><p>${d.old ? 'Decided before the log of decisions existed.' : `Last decided by ${d.by === 'you' ? 'you' : 'the system'}, ${d.at}.`}</p></div></div>
       <div class="actions">${dupActions(d)}</div>
       <section><h4>Two postings</h4><div class="postings">${posting(d.a, 'earlier')}${posting(d.b, d.verdict === 'merged' ? 'merged into the earlier' : 'later')}</div></section>
-      <section><h4>Decisions<small>newest first</small></h4><ol class="timeline">${d.log.map(([when, who, what, expl]) => `<li><time>${when}</time><span class="who">${who === 'you' ? 'You' : 'System'}: ${what}.</span><span class="expl">${expl}</span></li>`).join('')}</ol></section>`;
+      <section><h4>Decisions</h4><ol class="timeline">${d.log.map(([when, who, what, expl]) => `<li><time>${when}</time><span class="who">${who === 'you' ? 'You' : 'System'}: ${what}.</span><span class="expl">${expl}</span></li>`).join('')}</ol></section>`;
   }
   function dupsView() {
     const showNone = new URLSearchParams(location.search).get('state') === 'none';
     const list = showNone ? [...DUPS.slice(0, 3), ...NONE, ...DUPS.slice(3)] : DUPS;
     sheet.className = 'sheet dups';
-    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>Duplicates</h2><p class="rule">Pairs of postings that looked alike, by their last decision</p></div></div>
+    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>Duplicates</h2></div></div>
         <div class="toolbar">${App.seg([['All', DUPS.length + (showNone ? NONE.length : 0)], ['Merged', 1], ['Possible', 1], ['Parallel', 1], ['Reposted', 2], ['Not a duplicate', 1], ['Split', 1]], 0).replace('class="seg"', 'class="seg wrap"')}</div>
         <div class="toolbar"><label class="showall"><input type="checkbox" data-none ${showNone ? 'checked' : ''}> No duplicate (${NONE.length})</label></div>
         <div class="panel"><div class="table"><ol>${list.map(dupRow).join('')}</ol></div></div>

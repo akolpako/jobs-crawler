@@ -162,7 +162,7 @@ describe('RawPage', () => {
     (element.querySelectorAll('app-toolbar .seg button')[3] as HTMLButtonElement).click();
 
     await answer(page([]), '/api/vacancies?page=0&status=filtered&criterion=company_blocked');
-    expect(cells()).toEqual(['No vacancies.']);
+    expect(cells()).toEqual(['No vacancies. Every card the sources return comes here.']);
   });
 
   it('lists the postings merged with an earlier one', async () => {

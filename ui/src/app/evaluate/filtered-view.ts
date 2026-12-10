@@ -50,7 +50,6 @@ import { Formats, I18n } from '../i18n/i18n';
         <div class="screen-head">
           <div>
             <h2>{{ criterion() ? label(criterion()!) : t().evaluate.nav.filtered }}</h2>
-            <p>{{ t().evaluate.filtered.lead }}</p>
           </div>
         </div>
         <div aria-live="polite">
@@ -108,7 +107,7 @@ import { Formats, I18n } from '../i18n/i18n';
             @if (vacancy.status === 'filtered') {
               <button
                 type="button"
-                class="btn primary"
+                class="btn"
                 [disabled]="returning()"
                 (click)="returnToQueue(vacancy.id)"
               >
@@ -123,10 +122,7 @@ import { Formats, I18n } from '../i18n/i18n';
             <section>
               <h4>{{ t().evaluate.filtered.why }}</h4>
               @for (rule of quotes(); track rule.criterion) {
-                <app-quote
-                  [text]="rule.quote"
-                  [cite]="quoteCite(rule.criterion, vacancy.filter?.step)"
-                />
+                <app-quote [text]="rule.quote" [cite]="quoteCite(rule.criterion, null)" />
               }
             </section>
           }
@@ -199,7 +195,7 @@ export class FilteredView {
   protected readonly returning = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   protected readonly label = keyLabel;
-  protected quoteCite(criterion: string, step: 'filter' | 'rating' | undefined): string {
+  protected quoteCite(criterion: string, step: 'filter' | 'rating' | null): string {
     return quoteCite(this.i18n.t().shared, criterion, step);
   }
   protected readonly keys = computed(() => vacancyKeys(this.t().evaluate.keys));

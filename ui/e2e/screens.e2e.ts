@@ -45,7 +45,7 @@ const SCREENS: Screen[] = [
     async open(page, request) {
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
-      await expect(page.getByText(/Last collection/)).toBeVisible();
+      await expect(page.locator('.stage-facts').getByText(/last run/)).toBeVisible();
     },
     areas: { sheet: 'app-digest-page app-sheet' },
   },

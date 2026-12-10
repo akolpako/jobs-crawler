@@ -17,7 +17,7 @@
   - link "Bern":
     - /url: /settings/places?place=:id
 - term: Salary
-- definition: EUR 96–120k
+- definition: /EUR \d+–[\d,.]+[bkmBKM]+/
 - term: Source
 - definition:
   - link "jobs.ch":
@@ -28,7 +28,7 @@
   - text: /\+2 Role scope, \+3 Stack, \+1 Domain, \+1 Product company = 7, \d+\/\d+/
 - text: "+ Plus: Role scope: ownership of services, design or mentoring in the description + Plus: Stack: Java or Kotlin, Spring + Plus: Domain: software products used by many customers + Plus: Product company"
 - paragraph: Staff scope on the settlement platform; Java, Spring and Kafka.
-- heading "Companybrief from the rating step" [level=4]
+- heading "Company" [level=4]
 - paragraph: /Card and instant payment processor owned by Swiss banks, about \d+ people\./
 - list:
   - listitem: /Runs the clearing of instant payments for \d+ banks/

@@ -156,7 +156,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
 
     <section>
       <h4>
-        {{ t().review.why(list().name) }}<small>{{ list().rule }}</small>
+        {{ t().review.why(list().name) }}
       </h4>
       @if (row().score !== null && row().group) {
         <p class="breakdown">
@@ -197,7 +197,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     @if (!compact()) {
       <section>
         <h4>
-          {{ t().review.company }}<small>{{ t().review.companyBrief }}</small>
+          {{ t().review.company }}
         </h4>
         <app-company-card
           [brief]="company()?.shortBrief?.text ?? null"

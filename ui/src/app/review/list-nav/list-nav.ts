@@ -16,7 +16,7 @@ export type ListIcon = 'eye' | 'copy' | 'mail' | 'undo';
 export interface ListNavItem {
   readonly id: string;
   readonly name: string;
-  /** The rule of a group, shown under its name; the other lists show it as the title of the list. */
+  /** The rule of the list: a group shows it as the tooltip of its tab; every list shows it under its title. */
   readonly rule: string;
   /** The letter on the badge of a band; lists that are not bands show `icon`. */
   readonly mark?: string;
@@ -74,6 +74,7 @@ const STEPS: Readonly<Record<string, number>> = {
               [attr.aria-selected]="item.id === selected()"
               [attr.aria-controls]="panel()"
               [tabIndex]="item.id === selected() ? 0 : -1"
+              [attr.title]="item.mark ? item.rule : null"
               (click)="picked.emit(item.id)"
               (keydown)="onKey($event)"
             >
@@ -86,9 +87,6 @@ const STEPS: Readonly<Record<string, number>> = {
               </span>
               <span class="text">
                 <span class="name">{{ item.name }}</span>
-                @if (item.mark) {
-                  <span class="sub">{{ item.rule }}</span>
-                }
               </span>
               <span class="n" [class.zero]="item.count === 0" [class.quiet]="item.passive">{{
                 item.count
@@ -220,15 +218,6 @@ const STEPS: Readonly<Record<string, number>> = {
       display: block;
       color: var(--text);
       font-weight: 500;
-    }
-    .sub {
-      display: block;
-      overflow: hidden;
-      color: var(--faint);
-      font-size: var(--t-meta);
-      line-height: 1.3;
-      white-space: nowrap;
-      text-overflow: ellipsis;
     }
     .n {
       min-width: 22px;
@@ -374,7 +363,6 @@ const STEPS: Readonly<Record<string, number>> = {
         padding: 2px;
       }
       .label,
-      .sub,
       .label + .nav {
         display: none;
       }

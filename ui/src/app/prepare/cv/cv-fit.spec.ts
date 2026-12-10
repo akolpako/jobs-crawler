@@ -98,8 +98,26 @@ describe('CvFitPart', () => {
     await render(cvFit({ findings: [MODEL_WORDS], fit: DONE }));
 
     expect(texts('h4')[0]).toBe('CV for this vacancywords picked by Claude');
-    expect(texts('.chip.found')).toEqual(['Kafka · required']);
-    expect(texts('.chip.gap')).toEqual(['Kotlin · required', 'Terraform · preferred']);
+    expect(texts('.chip.found')).toEqual(['Kafka']);
+    expect(texts('.chip.gap')).toEqual(['Kotlin', 'Terraform']);
+  });
+
+  it('groups the words of the model by importance under a head, each group named for a screen reader', async () => {
+    await render(cvFit({ findings: [MODEL_WORDS], fit: DONE }));
+
+    expect(texts('.group-head')).toEqual(['Required', 'Required', 'Preferred']);
+    expect(
+      [...element.querySelectorAll('ul.chips')].map((list) => list.getAttribute('aria-label')),
+    ).toEqual(['In your CV, required', 'Not in your CV, required', 'Not in your CV, preferred']);
+  });
+
+  it('shows words without importance as one list without heads', async () => {
+    await render(cvFit());
+
+    expect(texts('.group-head')).toEqual([]);
+    expect(
+      [...element.querySelectorAll('ul.chips')].map((list) => list.getAttribute('aria-label')),
+    ).toEqual(['In your CV', 'Not in your CV']);
   });
 
   it('says the languages differ and the top of the CV does not name the role', async () => {

@@ -26,6 +26,10 @@ describe('the words of a filtered vacancy', () => {
       rulesBadge(WORDS, []),
     ]).toEqual(['agent, rating step', 'Language · filter step', 'Unknown']);
   });
+
+  it('leave the step out of a quote caption when told to', () => {
+    expect(quoteCite(WORDS, 'language', null)).toBe('Language');
+  });
 });
 
 describe('the words of a vacancy a built-in run decided', () => {

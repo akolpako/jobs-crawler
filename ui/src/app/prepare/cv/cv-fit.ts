@@ -28,6 +28,44 @@ function byImportance(a: CvKeyword, b: CvKeyword): number {
   return (ORDER[a.importance ?? ''] ?? 2) - (ORDER[b.importance ?? ''] ?? 2);
 }
 
+interface FitWords {
+  readonly importanceHead: Readonly<Record<string, string>>;
+  readonly importance: Readonly<Record<string, string>>;
+  readonly group: (list: string, importance: string) => string;
+}
+
+/** Words of one importance, with the head shown above them; words without importance have none. */
+interface WordGroup {
+  readonly key: string;
+  readonly head: string | null;
+  /** The name of the list for a screen reader: `In your CV, required`. */
+  readonly label: string;
+  readonly words: readonly CvKeyword[];
+}
+
+/**
+ * Sorted words split by importance, keeping their order. When no word has an importance there is one group without a
+ * head, named as the whole list.
+ */
+function importanceGroups(words: readonly CvKeyword[], list: string, w: FitWords): WordGroup[] {
+  const groups: WordGroup[] = [];
+  for (const word of words) {
+    const key = word.importance ?? '';
+    const last = groups.at(-1);
+    if (last?.key === key) {
+      (last.words as CvKeyword[]).push(word);
+      continue;
+    }
+    groups.push({
+      key,
+      head: key ? (w.importanceHead[key] ?? key) : null,
+      label: key ? w.group(list, w.importance[key] ?? key) : list,
+      words: [word],
+    });
+  }
+  return groups;
+}
+
 /**
  * The CV for one vacancy, without a model: the words of the vacancy found in the CV and those not found (no score and
  * no share), the language of the vacancy against the CV and whether the top of the CV names the role. Then the
@@ -77,31 +115,31 @@ function byImportance(a: CvKeyword, b: CvKeyword): number {
             <p class="words-head">
               <b>{{ w.inCv }}</b>
             </p>
-            <ul class="chips" [attr.aria-label]="w.inCv">
-              @for (word of inCv(); track word.term) {
-                <li class="chip found">
-                  {{ word.term }}
-                  @if (word.importance; as importance) {
-                    <span class="imp">· {{ w.importance[importance] }}</span>
-                  }
-                </li>
+            @for (group of inCvGroups(); track group.key) {
+              @if (group.head) {
+                <p class="group-head" aria-hidden="true">{{ group.head }}</p>
               }
-            </ul>
+              <ul class="chips" [attr.aria-label]="group.label">
+                @for (word of group.words; track word.term) {
+                  <li class="chip found">{{ word.term }}</li>
+                }
+              </ul>
+            }
           }
           @if (missing().length > 0) {
             <p class="words-head">
               <b>{{ w.notInCv }}</b> {{ w.notInCvRest }}
             </p>
-            <ul class="chips" [attr.aria-label]="w.notInCvLabel">
-              @for (word of missing(); track word.term) {
-                <li class="chip gap">
-                  {{ word.term }}
-                  @if (word.importance; as importance) {
-                    <span class="imp">· {{ w.importance[importance] }}</span>
-                  }
-                </li>
+            @for (group of missingGroups(); track group.key) {
+              @if (group.head) {
+                <p class="group-head" aria-hidden="true">{{ group.head }}</p>
               }
-            </ul>
+              <ul class="chips" [attr.aria-label]="group.label">
+                @for (word of group.words; track word.term) {
+                  <li class="chip gap">{{ word.term }}</li>
+                }
+              </ul>
+            }
           }
           @if (inCv().length === 0 && missing().length === 0) {
             <p class="lead">{{ w.noWords }}</p>
@@ -216,9 +254,10 @@ function byImportance(a: CvKeyword, b: CvKeyword): number {
       color: var(--text);
       box-shadow: inset 0 0 0 1px var(--line);
     }
-    .chip .imp {
-      color: var(--muted);
-      font-weight: 400;
+    .group-head {
+      margin: 8px 0 0;
+      color: var(--faint);
+      font-size: var(--t-meta);
     }
     .lines {
       display: grid;
@@ -300,6 +339,12 @@ export class CvFitPart {
   );
   protected readonly inCv = computed(() => this.words().filter((word) => word.found));
   protected readonly missing = computed(() => this.words().filter((word) => !word.found));
+  protected readonly inCvGroups = computed(() =>
+    importanceGroups(this.inCv(), this.t().prepare.fit.inCv, this.t().prepare.fit),
+  );
+  protected readonly missingGroups = computed(() =>
+    importanceGroups(this.missing(), this.t().prepare.fit.notInCvLabel, this.t().prepare.fit),
+  );
   protected readonly lines = computed(() =>
     fitLines(this.t(), this.i18n.formats(), this.fit()?.findings ?? []),
   );

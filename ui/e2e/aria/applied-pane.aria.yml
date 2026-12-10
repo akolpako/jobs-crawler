@@ -18,7 +18,7 @@
 - definition: no link
 - term: Recorded
 - definition: registered by you
-- heading "Events newest first" [level=4]
+- heading "Events" [level=4]
 - list:
   - listitem:
     - time: 2 Nov

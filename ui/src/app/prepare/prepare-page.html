@@ -28,7 +28,9 @@
         <div class="screen-head">
           <div>
             <h2>{{ words.name }}</h2>
-            <p>{{ words.rule }}</p>
+            @if (list.id === 'closed') {
+              <p>{{ t().prepare.lists.closed.rule }}</p>
+            }
           </div>
         </div>
         <div aria-live="polite">

@@ -3,7 +3,6 @@
     <div class="screen-head">
       <div>
         <h2>{{ t().titles.duplicates }}</h2>
-        <p>{{ t().collect.pairs.subtitle }}</p>
       </div>
     </div>
     <app-toolbar
@@ -106,7 +105,7 @@
       </section>
       <section>
         <h4>
-          {{ t().collect.pairs.decisions }}<small>{{ t().collect.raw.newestFirst }}</small>
+          {{ t().collect.pairs.decisions }}
         </h4>
         <app-timeline [events]="events()" />
       </section>

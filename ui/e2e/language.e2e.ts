@@ -143,8 +143,8 @@ async function openVacancy(page: Page): Promise<void> {
   await expect(page.locator('app-company-card li').first()).toBeVisible();
 }
 
-/** The start of the line under the title of Digest once the runs are read. */
-const LAST_COLLECTION = { ru: 'Последний сбор', de: 'Letzte Sammlung' } as const;
+/** The last run under the Collect tile of Digest once the runs are read. */
+const LAST_RUN = { ru: 'последний запуск', de: 'letzter Lauf' } as const;
 
 for (const language of ['ru', 'de'] as const) {
   test.describe(`screens, ${language}`, () => {
@@ -155,7 +155,7 @@ for (const language of ['ru', 'de'] as const) {
       await speak(page, language);
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
-      await expect(page.getByText(LAST_COLLECTION[language])).toBeVisible();
+      await expect(page.locator('.stage-facts').getByText(LAST_RUN[language])).toBeVisible();
 
       await expect(page).toHaveScreenshot(`digest-${language}-light.png`);
       await expectAccessible(page, 'app-digest-page');

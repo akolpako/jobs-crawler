@@ -48,12 +48,16 @@ export function decidedBy(
   return filter?.step === 'rating' ? w.byAgentAtRating : w.byAgentAtFilter;
 }
 
-/** The caption of a filter quote: the rule it shows and the step that found it, `Language · filter step`. */
+/**
+ * The caption of a filter quote: the rule it shows and the step that found it, `Language · filter step`. A `step` of
+ * `null` leaves the step out, `Language`, where the facts next to the quote already name it.
+ */
 export function quoteCite(
   words: SharedWords,
   criterion: string,
-  step: 'filter' | 'rating' | undefined,
+  step: 'filter' | 'rating' | undefined | null,
 ): string {
+  if (step === null) return keyLabel(criterion);
   return `${keyLabel(criterion)} · ${step === 'rating' ? words.filter.ratingStep : words.filter.filterStep}`;
 }
 

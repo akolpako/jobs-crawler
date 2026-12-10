@@ -73,7 +73,7 @@ describe('VacancyRow', () => {
 
     expect(
       [...li.querySelectorAll('app-row-counts .cell')].map((cell) => cell.textContent?.trim()),
-    ).toEqual(['+2', '−0', '?1', '']);
+    ).toEqual(['+2', '', '?1', '']);
     expect(li.querySelector('app-row-counts .mark')?.getAttribute('title')).toBe(
       'Unclear: Language',
     );

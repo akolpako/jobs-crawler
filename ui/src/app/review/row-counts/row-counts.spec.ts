@@ -44,17 +44,29 @@ describe('RowCounts', () => {
     );
   });
 
-  it('greys out zeros and a company without a red flag', () => {
+  it('leaves the cells of zeros and of a company without a red flag in place but empty', () => {
     const element = render([], [], [], false);
 
     expect(cells(element)).toEqual([
-      { text: '+0', title: 'No pluses', none: true },
-      { text: '−0', title: 'No minuses', none: true },
-      { text: '?0', title: 'Nothing unclear', none: true },
-      { text: '', title: 'No red flag', none: true },
+      { text: '', title: null, none: true },
+      { text: '', title: null, none: true },
+      { text: '', title: null, none: true },
+      { text: '', title: null, none: true },
     ]);
+    expect(element.querySelector('.flag svg')).toBeNull();
     expect(element.querySelector('.sr-only')?.textContent).toBe(
       '0 pluses, 0 minuses, 0 marks, no red flag',
     );
+  });
+
+  it('fills only the cells that count something', () => {
+    const element = render([], [COMMUTE], [], false);
+
+    expect(cells(element)).toEqual([
+      { text: '', title: null, none: true },
+      { text: '−1', title: 'Commute', none: false },
+      { text: '', title: null, none: true },
+      { text: '', title: null, none: true },
+    ]);
   });
 });

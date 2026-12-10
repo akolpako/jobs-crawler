@@ -37,8 +37,6 @@ import { I18n } from '../i18n/i18n';
               </p>
             }
             <p>{{ t().collect.schedule.catchUp }}</p>
-          } @else {
-            <p>{{ t().collect.schedule.isOff }}</p>
           }
           <p>
             <a routerLink="/settings/schedule">{{ t().collect.schedule.change }}</a>

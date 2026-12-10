@@ -127,7 +127,7 @@ const FOLLOW_UP = 'Follow-up sent';
     }
     <section>
       <h4>
-        {{ t().applied.pane.events }} {{ ' ' }}<small>{{ t().applied.pane.newestFirst }}</small>
+        {{ t().applied.pane.events }}
       </h4>
       <app-timeline layout="events" [events]="events()" />
     </section>

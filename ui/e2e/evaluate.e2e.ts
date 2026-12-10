@@ -73,10 +73,7 @@ test.describe('Evaluate', () => {
     const { current, pane } = screen(page);
 
     await expect(current.locator('app-pill')).toHaveText('Level, Language');
-    await expect(pane.locator('app-quote cite')).toHaveText([
-      'Level · filter step',
-      'Language · filter step',
-    ]);
+    await expect(pane.locator('app-quote cite')).toHaveText(['Level', 'Language']);
     await expect(pane.locator('app-kv')).toContainText('Rules');
     await expect(pane.locator('app-vacancy-text mark')).toHaveText([
       'Junior Java Developer',

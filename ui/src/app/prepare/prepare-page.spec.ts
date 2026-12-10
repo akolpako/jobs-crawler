@@ -237,9 +237,7 @@ describe('PreparePage', () => {
     expect(texts('app-screen-nav .rows .label')).toEqual(['Other']);
     expect(texts('app-screen-nav .segments button')).toEqual(['CV', 'To apply 2', 'Closed 1']);
     expect(element.querySelector('.screen-head h2')?.textContent).toBe('To apply');
-    expect(texts('.screen-head p')).toEqual([
-      'Send the application yourself, then mark it as applied.',
-    ]);
+    expect(texts('.screen-head p')).toEqual([]);
     expect(texts('app-stage-hint p')).toEqual([
       'Add your CV here and get its checks. /jobs prepare in Claude Code does the same.',
     ]);

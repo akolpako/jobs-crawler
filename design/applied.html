@@ -174,7 +174,7 @@
       <div class="sheet wide">
         <div class="listcol">
           <div class="screen-head">
-            <div><h2>Applied</h2><p>What you sent and what happened since. Events are yours to add; nothing is read from mail.</p></div>
+            <div><h2>Applied</h2></div>
             <button class="btn" type="button" data-act="register">Register an application</button>
           </div>
           <div id="body"></div>
@@ -316,8 +316,8 @@
     return `<dl class="metrics">
       <div><dt>Sent</dt><dd>${APPS.length}<small>${month} this month</small></dd></div>
       <div><dt>Waiting for an answer</dt><dd>${n('applied')}</dd></div>
-      <div><dt>Interviews</dt><dd>${n('interview')}<small>${n('offer') ? `and ${n('offer')} offer${n('offer') > 1 ? 's' : ''}` : 'no offer yet'}</small></dd></div>
-      <div><dt>Closed</dt><dd>${n('rejected') + n('withdrawn') + n('no_response')}<small>${closed || 'none'}</small></dd></div></dl>`;
+      <div><dt>Interviews</dt><dd>${n('interview')}${n('offer') ? `<small>and ${n('offer')} offer${n('offer') > 1 ? 's' : ''}</small>` : ''}</dd></div>
+      <div><dt>Closed</dt><dd>${n('rejected') + n('withdrawn') + n('no_response')}${closed ? `<small>${closed}</small>` : ''}</dd></div></dl>`;
   }
 
   function rowHtml(a) {
@@ -400,7 +400,7 @@
       ? `<li class="status"><span class="ev-head"><time>${day(e.at)}</time>${pill(e.status)}</span>${e.note ? `<p>${esc(e.note)}</p>` : ''}</li>`
       : `<li class="note"><span class="ev-head"><time>${day(e.at)}</time><span class="kind">note</span></span><p>${esc(e.note)}</p></li>`);
     items.push(`<li class="sent"><span class="ev-head"><time>${day(a.appliedAt)}</time><span class="kind">sent</span></span><p>${a.channel ? `Sent through ${esc(a.channel)}.` : 'Sent.'}</p></li>`);
-    return `<section><h4>Events<small>newest first</small></h4><ol class="timeline">${items.join('')}</ol></section>`;
+    return `<section><h4>Events</h4><ol class="timeline">${items.join('')}</ol></section>`;
   }
 
   function filesHtml(a) {

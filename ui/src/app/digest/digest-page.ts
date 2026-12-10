@@ -79,8 +79,6 @@ export class DigestPage {
     const parts = [
       open === undefined ? `${day}.` : `${day} · ${t.digest.open(f.number(open), open)}.`,
     ];
-    const last = pipeline?.collect.lastRunAt;
-    if (last) parts.push(t.digest.lastCollection(f.dateTime(last)));
     if (this.settings.hasValue()) {
       const words = scheduleWords(t.collect.schedule, this.settings.value().schedule, this.now);
       parts.push(words.next ? t.digest.nextOne(words.next) : t.digest.noneScheduled);

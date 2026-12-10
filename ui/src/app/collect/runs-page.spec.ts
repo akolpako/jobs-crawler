@@ -168,6 +168,18 @@ describe('RunsPage', () => {
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('No runs yet');
   });
 
+  it('explains a dry run in the tooltip and the description of its box, not under the form', async () => {
+    await answerLaunches([]);
+
+    const box = element.querySelector<HTMLInputElement>('form input[type="checkbox"]')!;
+    const hint = 'A dry run only searches and counts: it saves nothing.';
+    expect(box.closest('label')?.getAttribute('title')).toBe(hint);
+    expect(element.querySelector(`#${box.getAttribute('aria-describedby')}`)?.textContent).toBe(
+      hint,
+    );
+    expect(element.querySelector('p.hint')).toBeNull();
+  });
+
   it('marks a disabled source in the source choice', async () => {
     await answerLaunches([]);
 

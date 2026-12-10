@@ -345,17 +345,18 @@
   }
 
   // The counts of a rated row: a column at the right edge of the row, as tall as the row, from top to bottom
-  // +N, −N, ?N (marks of the criteria) and the company red flag. A zero and a missing red flag are grey.
+  // +N, −N, ?N (marks of the criteria) and the company red flag. A zero and a missing red flag leave their cell
+  // in place but empty: no text, no fill, no tooltip.
   function counts(r) {
     const marks = (r.flags ?? []).filter((f) => !f.system);
-    const seg = (cls, sign, n, title) => `<span class="${cls} ${n ? '' : 'none'}" title="${title}">${sign}${n}</span>`;
+    const seg = (cls, sign, n, title) => n ? `<span class="${cls}" title="${title}">${sign}${n}</span>` : `<span class="${cls} none"></span>`;
     return '<span class="counts">' +
-      seg('p', '+', r.plus.length, r.plus.join(', ') || 'No pluses') +
-      seg('m', '−', r.minus.length, r.minus.join(', ') || 'No minuses') +
-      seg('q', '?', marks.length, marks.map((f) => f.label).join(', ') || 'No marks') +
+      seg('p', '+', r.plus.length, r.plus.join(', ')) +
+      seg('m', '−', r.minus.length, r.minus.join(', ')) +
+      seg('q', '?', marks.length, 'Unclear: ' + marks.map((f) => f.label).join(', ')) +
       (r.redflag
         ? `<span class="f" title="Company red flag">${RED_FLAG}</span>`
-        : `<span class="f none" title="No red flag">${RED_FLAG}</span>`) +
+        : '<span class="f none"></span>') +
       '</span>';
   }
 
@@ -419,7 +420,7 @@
   const tablist = document.getElementById('tablist');
   const tabHtml = (l) => `<button class="tab" role="tab" id="t-${l.id}" aria-controls="p-${l.id}" data-tab="${l.id}" title="${l.name}">
       <span class="mark ${l.band ?? ''}">${l.mark ?? svg(l.icon)}</span>
-      <span><span class="name">${l.name}</span>${l.group ? `<span class="sub">${l.rule}</span>` : ''}</span>
+      <span><span class="name">${l.name}</span></span>
       <span class="n" data-count></span></button>`;
   tablist.innerHTML = `<div class="nav">${LISTS.filter((l) => l.group).map(tabHtml).join('')}</div><p class="label">Other lists</p><div class="nav">${LISTS.filter((l) => !l.group).map(tabHtml).join('')}</div>`;
   document.getElementById('panels').innerHTML = LISTS.map((l, li) => `<section class="panel" role="tabpanel" id="p-${l.id}" aria-labelledby="t-${l.id}" hidden>
@@ -469,7 +470,7 @@
     if (r.sources) facts.push(['Source', r.sources.map((s) => `<a href="#">${s}</a>`).join(', ')]);
     h += '<section><dl class="grid-facts">' + facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl></section>';
     if (r.plus) {
-      h += `<section><h4>Why ${l.name}<small>${l.rule}</small></h4><p class="breakdown"><span class="rank sm ${band(r.score)}">${r.score}</span>${breakdown(r)}</p><div class="chips">` + r.plus.map((t) => `<span class="chip p">${t}</span>`).join('') + r.minus.map((t) => `<span class="chip m">${t}</span>`).join('') + '</div>';
+      h += `<section><h4>Why ${l.name}</h4><p class="breakdown"><span class="rank sm ${band(r.score)}">${r.score}</span>${breakdown(r)}</p><div class="chips">` + r.plus.map((t) => `<span class="chip p">${t}</span>`).join('') + r.minus.map((t) => `<span class="chip m">${t}</span>`).join('') + '</div>';
       if (r.flags) h += '<div class="chips">' + r.flags.map(markChip).join('') + '</div>';
       if (r.redflag) h += `<div class="redflag" role="note"><span class="ico">${RED_FLAG}</span><div><b>Red flag.</b> ${r.redflag.fact}<br><span class="src"><a href="#">${r.redflag.src}</a>, ${r.redflag.date}</span></div></div>`;
       h += '</section>';

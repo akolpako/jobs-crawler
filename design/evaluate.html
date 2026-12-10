@@ -91,7 +91,7 @@
 
   function sheetView({ title, rule, toolbar = '', list, pane, label }) {
     sheet.className = 'sheet';
-    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>${title}</h2><p class="rule">${rule}</p></div></div>
+    sheet.innerHTML = `<div class="listcol"><div class="page-head"><div><h2>${title}</h2>${rule ? `<p class="rule">${rule}</p>` : ''}</div></div>
         ${toolbar}<div class="panel">${list}</div></div><aside class="pane" id="pane" aria-label="${label}"></aside>${KEYS}`;
     const rows = [...sheet.querySelectorAll('.row')];
     const pick = (i) => {
@@ -139,13 +139,13 @@
     const rows = key ? FILTERED.filter((r) => r.key === key) : FILTERED;
     sheetView({
       title: key ? CRITERIA.find(([id]) => id === key)[1] : 'Filtered out',
-      rule: 'Taken out by a hard rule.',
+      rule: '',
       label: 'Selected vacancy',
       list: list(rows, (r) => `${App.pill(r.criterion, 'warn')}<span class="date">${r.date}</span>`, `${rows.length} of ${key ? rows.length : 31}, newest first`),
       pane: (i) => {
         const r = rows[i];
         return `${head(r)}
-          <div class="actions"><button class="btn primary" type="button">Return to the queue</button><button class="btn" type="button">Open <kbd>o</kbd></button></div>
+          <div class="actions"><button class="btn" type="button">Return to the queue</button><button class="btn" type="button">Open <kbd>o</kbd></button></div>
           <section><h4>Why it was filtered out</h4><blockquote class="quote">${r.quote}<cite>Quote found in the vacancy text</cite></blockquote></section>
           <section>${App.kv([['Criterion', r.criterion], ...(r.marks ? [['Marks', '<div class="chips inkv">' + markChips(r.marks) + '</div>']] : []), ['Evaluated', r.date + ', 06:12'], ['Criteria', 'version ' + r.version + (r.version < 3 ? ', older than the current one' : '')], ['Source', `<a href="#">${r.source}</a>`]])}</section>
           <section><h4>Vacancy text</h4>${TEXT(r, `<li><mark>${r.quote}</mark></li>`)}</section>`;

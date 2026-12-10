@@ -1,7 +1,7 @@
 - tablist "Lists":
-  - tab /Green Score \d+ to \d+ 3/ [selected]
-  - tab /Yellow Score \d+ to \d+ 2/
-  - tab /Red Score 0 to \d+ 1/
+  - tab "Green 3" [selected]
+  - tab "Yellow 2"
+  - tab "Red 1"
   - paragraph: Other lists
   - tab "Watch list 1"
   - tab "Possible duplicates 0"

@@ -56,12 +56,14 @@ describe('CollectPage', () => {
     expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/schedule');
   });
 
-  it('says when the schedule is off', async () => {
+  it('marks an off schedule only in the title of its card, with the link to Settings', async () => {
     await load({ ...SETTINGS, schedule: { ...SETTINGS.schedule, enabled: false } });
 
-    expect(element.querySelector('app-stage-hint')?.textContent).toContain(
-      'Off: collections start only',
-    );
+    expect(
+      [...(element.querySelector('app-stage-hint')?.querySelectorAll('p') ?? [])].map((p) =>
+        p.textContent?.trim(),
+      ),
+    ).toEqual(['Change in Settings']);
   });
 
   it('shows the requests of each enabled source today', async () => {

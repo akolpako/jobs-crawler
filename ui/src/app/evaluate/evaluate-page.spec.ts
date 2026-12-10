@@ -149,8 +149,8 @@ describe('EvaluatePage', () => {
         quote.querySelector('cite')?.textContent,
       ]),
     ).toEqual([
-      ['Junior', 'Level · filter step'],
-      ['Deutsch zwingend', 'Language · filter step'],
+      ['Junior', 'Level'],
+      ['Deutsch zwingend', 'Language'],
     ]);
     expect(element.querySelector('app-kv')?.textContent).toContain(' Rules Level, Language ');
     expect(
@@ -304,7 +304,7 @@ describe('EvaluatePage', () => {
     );
     await render();
 
-    expect(element.querySelector('app-quote cite')?.textContent).toBe('Country · rating step');
+    expect(element.querySelector('app-quote cite')?.textContent).toBe('Country');
     expect(element.querySelector('app-kv')?.textContent).toContain('agent, rating step');
   });
 

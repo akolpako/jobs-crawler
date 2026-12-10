@@ -3,7 +3,7 @@ import { RuleText } from '../../api/criteria';
 import { ruleName } from '../../shared/score/score';
 import { I18n } from '../../i18n/i18n';
 
-/** One cell of the column: its sign and count, what it lists in the tooltip, and whether it is empty. */
+/** One cell of the column: its sign and count and what it lists in the tooltip; an empty cell has neither. */
 interface Cell {
   readonly kind: 'plus' | 'minus' | 'mark';
   readonly text: string;
@@ -13,8 +13,9 @@ interface Cell {
 
 /**
  * What a rated Review row carries, as a column of four cells of the same height from top to bottom: pluses, minuses,
- * marks of the criteria and the company red flag. A zero and a company without a red flag are grey, so colour alone
- * says that a cell has something. The tooltips list the rules and marks; a screen reader hears one sentence.
+ * marks of the criteria and the company red flag. A zero and a company without a red flag leave their cell empty: no
+ * text, no fill, no tooltip. The cell keeps its place, so position and colour together say what a filled one counts.
+ * The tooltips list the rules and marks; a screen reader hears one sentence.
  */
 @Component({
   selector: 'app-row-counts',
@@ -24,18 +25,20 @@ interface Cell {
         class="cell"
         [class]="cell.kind"
         [class.none]="cell.none"
-        [title]="cell.title"
+        [attr.title]="cell.none ? null : cell.title"
         aria-hidden="true"
-        >{{ cell.text }}</span
+        >{{ cell.none ? '' : cell.text }}</span
       >
     }
     <span
       class="cell flag"
       [class.none]="!redFlag()"
-      [title]="redFlag() ? t().review.counts.redFlag : t().review.counts.noRedFlag"
+      [attr.title]="redFlag() ? t().review.counts.redFlag : null"
       aria-hidden="true"
     >
-      <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+      @if (redFlag()) {
+        <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
+      }
     </span>
     <span class="sr-only">{{ spoken() }}</span>
   `,
@@ -82,8 +85,7 @@ interface Cell {
       height: 12px;
     }
     .cell.none {
-      background: var(--panel-2);
-      color: var(--muted);
+      background: none;
     }
   `,
 })
@@ -104,19 +106,19 @@ export class RowCounts {
       {
         kind: 'plus',
         text: `+${plus.length}`,
-        title: plus.join(', ') || w.noPluses,
+        title: plus.join(', '),
         none: plus.length === 0,
       },
       {
         kind: 'minus',
         text: `−${minus.length}`,
-        title: minus.join(', ') || w.noMinuses,
+        title: minus.join(', '),
         none: minus.length === 0,
       },
       {
         kind: 'mark',
         text: `?${marks.length}`,
-        title: marks.length > 0 ? w.unclear(marks.join(', ')) : w.nothingUnclear,
+        title: w.unclear(marks.join(', ')),
         none: marks.length === 0,
       },
     ];

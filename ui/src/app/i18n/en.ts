@@ -761,7 +761,7 @@ export const en = {
     },
     proposals: {
       page: {
-        lead: 'Changes to the criteria and the title filter that the agent proposes from your reject reasons, its Other marks and the title audit. An accepted one is saved as your own edit would be.',
+        lead: 'Changes to the criteria and the title filter that the agent proposes from your reject reasons, its Other marks and the title audit. An accepted one is saved as your own edit would be. Three rejections for one reason: the agent proposes a change to the criteria.',
         status: 'Status',
         segments: {
           pending: 'Waiting',
@@ -1208,11 +1208,7 @@ export const en = {
     nav: { lists: 'Lists', otherLists: 'Other lists', other: 'Other' },
     counts: {
       redFlag: 'Company red flag',
-      noRedFlag: 'No red flag',
-      noPluses: 'No pluses',
-      noMinuses: 'No minuses',
       unclear: (marks: string) => `Unclear: ${marks}`,
-      nothingUnclear: 'Nothing unclear',
       pluses: (n: number) => `${num(n)} ${n === 1 ? 'plus' : 'pluses'}`,
       minuses: (n: number) => `${num(n)} ${n === 1 ? 'minus' : 'minuses'}`,
       marks: (n: number) => `${num(n)} ${n === 1 ? 'mark' : 'marks'}`,
@@ -1237,7 +1233,6 @@ export const en = {
     why: (list: string) => `Why ${list}`,
     whyWord: 'Why',
     company: 'Company',
-    companyBrief: 'brief from the rating step',
     vacancyText: 'Vacancy text',
     rejectedOn: (reason: string, day: string) => `Rejected: ${reason}, ${day}.`,
     rejectedPrepared: 'The application was prepared before, so it does not go back to Review.',
@@ -1358,7 +1353,6 @@ export const en = {
       apply: {
         name: 'To apply',
         short: 'To apply',
-        rule: 'Send the application yourself, then mark it as applied.',
         emptyTitle: 'Nothing to apply to',
         emptyText: 'A vacancy you shortlist in Review comes here.',
       },
@@ -1415,6 +1409,10 @@ export const en = {
       importance: { required: 'required', preferred: 'preferred' } as Readonly<
         Record<string, string>
       >,
+      importanceHead: { required: 'Required', preferred: 'Preferred' } as Readonly<
+        Record<string, string>
+      >,
+      group: (list: string, importance: string) => `${list}, ${importance}`,
       languageSame: (language: string) => `Both in ${language}.`,
       languageOther: (vacancy: string, cv: string) =>
         `The vacancy is in ${vacancy}, your CV in ${cv}.`,
@@ -1642,9 +1640,8 @@ export const en = {
   companies: {
     title: 'Companies',
     paneLabel: 'Selected company',
-    lead: 'Every employer the sources named, by name. Block, watch and target marks are yours.',
     searchLabel: 'Search name or alias',
-    empty: 'No companies.',
+    empty: 'No companies. An employer comes here once a source names it.',
     addLabel: 'Add a company',
     addByHand: 'Add a company by hand',
     name: 'Name',
@@ -1789,7 +1786,6 @@ export const en = {
       runs: 'Runs',
       next: 'Next run',
       catchUp: 'Starts on its own after a day without a run.',
-      isOff: 'Off: collections start only with the play button in the strip.',
       change: 'Change in Settings',
       unknown: 'Start a collection with the play button in the strip.',
       daily: (at: string) => `every day at ${at}`,
@@ -1865,14 +1861,13 @@ export const en = {
     minutes: (n: number) => `${num(n)} min`,
     runs: {
       pane: 'Selected run',
-      subtitle: 'Every start of the collector, newest first',
       form: 'Collect now',
       source: 'Source',
       allEnabled: 'All enabled',
       disabled: ' (disabled)',
       dryRun: 'Dry run',
+      dryRunHint: 'A dry run only searches and counts: it saves nothing.',
       collectNow: 'Collect now',
-      hint: 'A dry run only searches and counts: it saves nothing. A source run too soon after its previous run, or out of its daily request budget, is skipped.',
       emptyTitle: 'No runs yet',
       emptyText: 'Start a collection to see its runs here.',
       pages: 'Run pages',
@@ -1904,15 +1899,13 @@ export const en = {
       nothingToRequest: 'There was nothing to request.',
     },
     raw: {
-      subtitle:
-        'Every card the sources returned, newest posting first. The title rules are in Settings',
       search: 'Search role or company',
       source: 'Source',
       allSources: 'All sources',
       oneRun: 'One run only',
       allRuns: 'Show all runs',
       caption: 'Raw vacancies, newest first',
-      empty: 'No vacancies.',
+      empty: 'No vacancies. Every card the sources return comes here.',
       pages: 'Vacancy pages',
       newestFirst: 'newest first',
       matchedWord: 'The word of the title rules that matched',
@@ -1937,7 +1930,6 @@ export const en = {
     },
     pairs: {
       pane: 'Selected pair',
-      subtitle: 'Pairs of postings that looked alike, by their last decision',
       verdict: 'Verdict',
       noDuplicate: 'No duplicate',
       list: 'Pairs of postings',
@@ -2001,7 +1993,6 @@ export const en = {
     olderVersion: (n: number) => `version ${num(n)}, older than the current one`,
     steps: { filter: 'Filter', rating: 'Rating' },
     filtered: {
-      lead: 'Taken out by a hard rule, each with a quote from the vacancy.',
       list: 'Vacancies filtered out',
       emptyTitle: 'Nothing filtered out',
       emptyText: 'The filters took out no vacancy here.',
@@ -2151,7 +2142,6 @@ export const en = {
   },
   digest: {
     open: (n: string, count: number) => `${n} open ${count === 1 ? 'vacancy' : 'vacancies'}`,
-    lastCollection: (at: string) => `Last collection ${at}.`,
     nextOne: (at: string) => `Next one ${at}.`,
     noneScheduled: 'No collection is scheduled.',
     attention: 'Needs attention',
@@ -2160,8 +2150,6 @@ export const en = {
     whyReject: 'Why you reject',
     whyRejectNote: 'last 30 days',
     noRejections: 'No rejections in the last 30 days.',
-    threeRejections:
-      'Three rejections for one reason: the agent proposes a change to the criteria.',
     sourcesToday: 'Sources today',
     noSource: 'No source is enabled.',
     bars: {
@@ -2263,12 +2251,10 @@ export const en = {
       waiting: 'Waiting for an answer',
       interviews: 'Interviews',
       andOffers: (n: number) => `and ${num(n)} ${n === 1 ? 'offer' : 'offers'}`,
-      noOffer: 'no offer yet',
       closed: 'Closed',
       rejected: (n: string) => `${n} rejected`,
       withdrawn: (n: string) => `${n} withdrawn`,
       noResponse: (n: string) => `${n} no response`,
-      none: 'none',
     },
     empty: {
       noMatchTitle: (q: string) => `Nothing matches “${q}”`,
@@ -2282,7 +2268,6 @@ export const en = {
     },
     page: {
       pane: 'Selected application',
-      lead: 'What you sent and what happened since. Events are yours to add; nothing is read from mail.',
       register: 'Register an application',
       readFailed: 'Could not read the applications',
       tryAgain: 'Try again',
@@ -2328,7 +2313,6 @@ export const en = {
       saved: 'Saved.',
       information: 'Information',
       events: 'Events',
-      newestFirst: 'newest first',
       files: 'Files',
       clickToCopy: 'click a path to copy it',
       noFiles: 'No note or files recorded.',

@@ -742,7 +742,7 @@ export const de: Catalog = {
     },
     proposals: {
       page: {
-        lead: 'Änderungen an den Kriterien und am Titelfilter, die der Agent aus Ihren Ablehnungsgründen, seinen Sonstiges-Markierungen und der Titelprüfung vorschlägt. Ein angenommener wird gespeichert wie Ihre eigene Änderung.',
+        lead: 'Änderungen an den Kriterien und am Titelfilter, die der Agent aus Ihren Ablehnungsgründen, seinen Sonstiges-Markierungen und der Titelprüfung vorschlägt. Ein angenommener wird gespeichert wie Ihre eigene Änderung. Drei Ablehnungen aus einem Grund: Der Agent schlägt eine Änderung der Kriterien vor.',
         status: 'Status',
         segments: {
           pending: 'Wartend',
@@ -1189,11 +1189,7 @@ export const de: Catalog = {
     nav: { lists: 'Listen', otherLists: 'Weitere Listen', other: 'Weitere' },
     counts: {
       redFlag: 'Warnsignal der Firma',
-      noRedFlag: 'Kein Warnsignal',
-      noPluses: 'Keine Pluspunkte',
-      noMinuses: 'Keine Minuspunkte',
       unclear: (marks) => `Unklar: ${marks}`,
-      nothingUnclear: 'Nichts unklar',
       pluses: (n) => `${num(n)} ${n === 1 ? 'Pluspunkt' : 'Pluspunkte'}`,
       minuses: (n) => `${num(n)} ${n === 1 ? 'Minuspunkt' : 'Minuspunkte'}`,
       marks: (n) => `${num(n)} ${n === 1 ? 'Markierung' : 'Markierungen'}`,
@@ -1218,7 +1214,6 @@ export const de: Catalog = {
     why: (list) => `Warum ${list}`,
     whyWord: 'Warum',
     company: 'Firma',
-    companyBrief: 'Kurzprofil aus dem Bewertungsschritt',
     vacancyText: 'Stellentext',
     rejectedOn: (reason, day) => `Abgelehnt: ${reason}, ${end(day)}`,
     rejectedPrepared:
@@ -1335,7 +1330,6 @@ export const de: Catalog = {
       apply: {
         name: 'Zu bewerben',
         short: 'Zu bewerben',
-        rule: 'Senden Sie die Bewerbung selbst und markieren Sie sie dann als beworben.',
         emptyTitle: 'Nichts zu bewerben',
         emptyText: 'Eine Stelle, die Sie in Sichten auswählen, kommt hierher.',
       },
@@ -1391,6 +1385,8 @@ export const de: Catalog = {
       notInCvLabel: 'Nicht in Ihrem Lebenslauf',
       noWords: 'Die Stelle nennt kein technisches Wort.',
       importance: { required: 'verlangt', preferred: 'erwünscht' },
+      importanceHead: { required: 'Verlangt', preferred: 'Erwünscht' },
+      group: (list, importance) => `${list}, ${importance}`,
       languageSame: (language) => `Beide auf ${language}.`,
       languageOther: (vacancy, cv) => `Die Stelle ist auf ${vacancy}, Ihr Lebenslauf auf ${cv}.`,
       languageUnknown: 'Die Sprache der Stelle oder des Lebenslaufs ist nicht erkannt.',
@@ -1619,9 +1615,8 @@ export const de: Catalog = {
   companies: {
     title: 'Firmen',
     paneLabel: 'Ausgewählte Firma',
-    lead: 'Jeder Arbeitgeber, den die Quellen nannten, nach Name. Sperre, Beobachtung und Ziel setzen Sie.',
     searchLabel: 'Name oder Alias',
-    empty: 'Keine Firmen.',
+    empty: 'Keine Firmen. Ein Arbeitgeber erscheint hier, sobald eine Quelle ihn nennt.',
     addLabel: 'Firma hinzufügen',
     addByHand: 'Firma von Hand hinzufügen',
     name: 'Name',
@@ -1764,7 +1759,6 @@ export const de: Catalog = {
       runs: 'Läuft',
       next: 'Nächster Lauf',
       catchUp: 'Startet von selbst nach einem Tag ohne Lauf.',
-      isOff: 'Aus: Sammlungen starten nur mit der Wiedergabetaste in der Leiste.',
       change: 'In den Einstellungen ändern',
       unknown: 'Starten Sie eine Sammlung mit der Wiedergabetaste in der Leiste.',
       daily: (at) => `jeden Tag um ${at}`,
@@ -1839,14 +1833,13 @@ export const de: Catalog = {
     minutes: (n) => `${num(n)} min`,
     runs: {
       pane: 'Gewählter Lauf',
-      subtitle: 'Jeder Start des Sammlers, neueste zuerst',
       form: 'Jetzt sammeln',
       source: 'Quelle',
       allEnabled: 'Alle aktiven',
       disabled: ' (inaktiv)',
       dryRun: 'Probelauf',
+      dryRunHint: 'Ein Probelauf sucht und zählt nur: Er speichert nichts.',
       collectNow: 'Jetzt sammeln',
-      hint: 'Ein Probelauf sucht und zählt nur: Er speichert nichts. Eine Quelle, die zu kurz nach ihrem letzten Lauf startet oder ihr Tagesbudget an Anfragen aufgebraucht hat, wird übersprungen.',
       emptyTitle: 'Noch keine Läufe',
       emptyText: 'Starten Sie eine Sammlung, um ihre Läufe hier zu sehen.',
       pages: 'Seiten der Läufe',
@@ -1878,15 +1871,13 @@ export const de: Catalog = {
       nothingToRequest: 'Es gab nichts abzufragen.',
     },
     raw: {
-      subtitle:
-        'Jede Karte, die die Quellen lieferten, neueste zuerst. Die Titelregeln sind in den Einstellungen',
       search: 'Rolle oder Firma',
       source: 'Quelle',
       allSources: 'Alle Quellen',
       oneRun: 'Nur ein Lauf',
       allRuns: 'Alle Läufe zeigen',
       caption: 'Rohe Stellen, neueste zuerst',
-      empty: 'Keine Stellen.',
+      empty: 'Keine Stellen. Jede Karte, die die Quellen liefern, kommt hierher.',
       pages: 'Seiten der Stellen',
       newestFirst: 'neueste zuerst',
       matchedWord: 'Das Wort der Titelregeln, das gepasst hat',
@@ -1912,7 +1903,6 @@ export const de: Catalog = {
     },
     pairs: {
       pane: 'Gewähltes Paar',
-      subtitle: 'Paare ähnlicher Ausschreibungen, nach ihrer letzten Entscheidung',
       verdict: 'Urteil',
       noDuplicate: 'Kein Duplikat',
       list: 'Paare von Ausschreibungen',
@@ -1974,7 +1964,6 @@ export const de: Catalog = {
     olderVersion: (n) => `Version ${num(n)}, älter als die aktuelle`,
     steps: { filter: 'Filter', rating: 'Bewertung' },
     filtered: {
-      lead: 'Von einer harten Regel aussortiert, jede mit einem Zitat aus der Stelle.',
       list: 'Aussortierte Stellen',
       emptyTitle: 'Nichts aussortiert',
       emptyText: 'Die Filter haben hier keine Stelle aussortiert.',
@@ -2126,7 +2115,6 @@ export const de: Catalog = {
   },
   digest: {
     open: (n, count) => `${n} ${count === 1 ? 'offene Stelle' : 'offene Stellen'}`,
-    lastCollection: (at) => `Letzte Sammlung ${end(at)}`,
     nextOne: (at) => `Nächste ${end(at)}`,
     noneScheduled: 'Keine Sammlung ist geplant.',
     attention: 'Braucht Aufmerksamkeit',
@@ -2135,8 +2123,6 @@ export const de: Catalog = {
     whyReject: 'Warum Sie ablehnen',
     whyRejectNote: 'letzte 30 Tage',
     noRejections: 'Keine Ablehnungen in den letzten 30 Tagen.',
-    threeRejections:
-      'Drei Ablehnungen aus einem Grund: Der Agent schlägt eine Änderung der Kriterien vor.',
     sourcesToday: 'Quellen heute',
     noSource: 'Keine Quelle ist aktiv.',
     bars: {
@@ -2235,12 +2221,10 @@ export const de: Catalog = {
       waiting: 'Warten auf Antwort',
       interviews: 'Gespräche',
       andOffers: (n) => `und ${num(n)} ${n === 1 ? 'Angebot' : 'Angebote'}`,
-      noOffer: 'noch kein Angebot',
       closed: 'Abgeschlossen',
       rejected: (n) => `${n} Absagen`,
       withdrawn: (n) => `${n} zurückgezogen`,
       noResponse: (n) => `${n} ohne Antwort`,
-      none: 'keine',
     },
     empty: {
       noMatchTitle: (q) => `Nichts passt zu „${q}“`,
@@ -2254,7 +2238,6 @@ export const de: Catalog = {
     },
     page: {
       pane: 'Gewählte Bewerbung',
-      lead: 'Was Sie gesendet haben und was seither geschah. Ereignisse tragen Sie ein; aus der Post wird nichts gelesen.',
       register: 'Bewerbung erfassen',
       readFailed: 'Die Bewerbungen ließen sich nicht lesen',
       tryAgain: 'Erneut versuchen',
@@ -2299,7 +2282,6 @@ export const de: Catalog = {
       saved: 'Gespeichert.',
       information: 'Angaben',
       events: 'Ereignisse',
-      newestFirst: 'neueste zuerst',
       files: 'Dateien',
       clickToCopy: 'Klick auf einen Pfad kopiert ihn',
       noFiles: 'Keine Notiz und keine Dateien erfasst.',

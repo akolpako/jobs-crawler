@@ -79,12 +79,12 @@ export function appliedMetrics(w: Words, f: Formats, found: ApplicationPage): Me
     {
       label: m.interviews,
       value: n.interview,
-      context: offers > 0 ? m.andOffers(offers) : m.noOffer,
+      ...(offers > 0 ? { context: m.andOffers(offers) } : {}),
     },
     {
       label: m.closed,
       value: n.rejected + n.withdrawn + n.no_response,
-      context: closed || m.none,
+      ...(closed ? { context: closed } : {}),
     },
   ];
 }

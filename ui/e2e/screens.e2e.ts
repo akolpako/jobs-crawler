@@ -80,7 +80,7 @@ const SCREENS: Screen[] = [
     async open(page, request) {
       const id = await idOf(request, '/api/vacancies?q=Settlement', LONG_ROLE);
       await page.goto(`/vacancy/${id}`);
-      await expect(page.locator('app-vacancy-page h2')).toHaveText(LONG_ROLE);
+      await expect(page.locator('app-vacancy-page h1')).toHaveText(LONG_ROLE);
       await expect(page.locator('app-company-card li').first()).toBeVisible();
     },
     areas: { main: 'app-vacancy-page [list]' },

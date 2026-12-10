@@ -1,6 +1,6 @@
 - link "Review":
   - /url: /review
-- heading "Staff Software Engineer, Payments Settlement and Instant Pay" [level=2]
+- heading "Staff Software Engineer, Payments Settlement and Instant Pay" [level=1]
 - paragraph:
   - link "Helvetic Payments AG":
     - /url: /companies?id=:id
@@ -22,13 +22,13 @@
 - definition:
   - link "jobs.ch":
     - /url: https://www.jobs.ch/en/vacancies/detail/a1/
-- heading /Green band Evaluated \d+ Nov \d+, \d+:\d+, criteria version 1\./ [level=4]
+- heading /Green band Evaluated \d+ Nov \d+, \d+:\d+, criteria version 1\./ [level=2]
 - paragraph:
   - img /Score \d+ of \d+, green/: /\d+/
   - text: /\+2 Role scope, \+3 Stack, \+1 Domain, \+1 Product company = 7, \d+\/\d+/
 - text: "+ Plus: Role scope: ownership of services, design or mentoring in the description + Plus: Stack: Java or Kotlin, Spring + Plus: Domain: software products used by many customers + Plus: Product company"
 - paragraph: Staff scope on the settlement platform; Java, Spring and Kafka.
-- heading "Company" [level=4]
+- heading "Company" [level=2]
 - paragraph: /Card and instant payment processor owned by Swiss banks, about \d+ people\./
 - list:
   - listitem: /Runs the clearing of instant payments for \d+ banks/
@@ -38,7 +38,7 @@
 - definition: /4\.1 of 5, \d+ reviews on kununu/
 - term: Interviews
 - definition: practical
-- heading "Vacancy text" [level=4]
+- heading "Vacancy text" [level=2]
 - paragraph: Helvetic Payments runs the card and instant payment platform for Swiss banks.
 - paragraph: "What you will do:"
 - list:

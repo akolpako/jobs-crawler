@@ -1,8 +1,10 @@
 <app-sheet>
   <div class="screen-head">
     <div>
-      <h2>{{ t().screens.digest }}</h2>
-      <p>{{ subtitle() }}</p>
+      <h1>{{ t().screens.digest }}</h1>
+      @if (ready()) {
+        <p>{{ subtitle() }}</p>
+      }
     </div>
   </div>
 
@@ -15,65 +17,71 @@
     </div>
   }
 
-  <section class="block">
-    <div class="box flow" [class.waiting]="pipeline.loading()">
-      <app-pipeline
-        [stages]="pipeline.stages()"
-        size="large"
-        [starting]="pipeline.starting()"
-        (act)="pipeline.act($event)"
-      />
-    </div>
-    <div aria-live="polite">
-      @if (pipeline.startError(); as message) {
-        <p class="notice-warn message">{{ message }}</p>
-      }
-    </div>
-  </section>
+  <!-- The line under the title and the blocks come together once the reads that set their heights answer: a
+       page that fills in place would push what lies below. -->
+  @if (ready()) {
+    <section class="block">
+      <div class="box flow">
+        <app-pipeline
+          [stages]="pipeline.stages()"
+          size="large"
+          [starting]="pipeline.starting()"
+          (act)="pipeline.act($event)"
+        />
+      </div>
+      <div aria-live="polite">
+        @if (pipeline.startError(); as message) {
+          <p class="notice-warn message">{{ message }}</p>
+        }
+      </div>
+    </section>
 
-  @if (error(); as message) {
-    <p class="notice-error message" role="alert">{{ message }}</p>
+    @if (error(); as message) {
+      <p class="notice-error message" role="alert">{{ message }}</p>
+    }
+
+    <section class="block cols">
+      <div class="box">
+        <h2>{{ t().digest.attention }}</h2>
+        <app-attention [items]="attention()" />
+      </div>
+      <div class="box">
+        <h2>
+          {{ t().digest.funnel }}<small>{{ t().digest.funnelNote }}</small>
+        </h2>
+        <app-bar-list [bars]="funnel()" />
+      </div>
+      <div class="box">
+        <h2>
+          {{ t().digest.whyReject }}<small>{{ t().digest.whyRejectNote }}</small>
+        </h2>
+        @if (reasons().length > 0) {
+          <app-bar-list [bars]="reasons()" />
+        } @else {
+          <p class="note">{{ t().digest.noRejections }}</p>
+        }
+      </div>
+    </section>
+
+    <section class="block">
+      <h2>{{ t().digest.sourcesToday }}</h2>
+      <app-data-table
+        [caption]="t().digest.sourcesToday"
+        [columns]="sourceColumns()"
+        [rows]="sourceRows()"
+        [emptyText]="t().digest.noSource"
+      >
+        <ng-template appCell="name" let-row>
+          <span class="cell-st"
+            ><app-status-icon [kind]="row.status" /><b>{{ row.name }}</b></span
+          >
+        </ng-template>
+        <ng-template appCell="usage" let-row>
+          <app-usage [used]="row.used" [limit]="row.limit" />
+        </ng-template>
+      </app-data-table>
+    </section>
+  } @else {
+    <p class="note" role="status">{{ t().common.loading }}</p>
   }
-
-  <section class="block cols" [class.waiting]="waiting()">
-    <div class="box">
-      <h3>{{ t().digest.attention }}</h3>
-      <app-attention [items]="attention()" />
-    </div>
-    <div class="box">
-      <h3>
-        {{ t().digest.funnel }}<small>{{ t().digest.funnelNote }}</small>
-      </h3>
-      <app-bar-list [bars]="funnel()" />
-    </div>
-    <div class="box">
-      <h3>
-        {{ t().digest.whyReject }}<small>{{ t().digest.whyRejectNote }}</small>
-      </h3>
-      @if (reasons().length > 0) {
-        <app-bar-list [bars]="reasons()" />
-      } @else {
-        <p class="note">{{ t().digest.noRejections }}</p>
-      }
-    </div>
-  </section>
-
-  <section class="block">
-    <h3>{{ t().digest.sourcesToday }}</h3>
-    <app-data-table
-      [caption]="t().digest.sourcesToday"
-      [columns]="sourceColumns()"
-      [rows]="sourceRows()"
-      [emptyText]="t().digest.noSource"
-    >
-      <ng-template appCell="name" let-row>
-        <span class="cell-st"
-          ><app-status-icon [kind]="row.status" /><b>{{ row.name }}</b></span
-        >
-      </ng-template>
-      <ng-template appCell="usage" let-row>
-        <app-usage [used]="row.used" [limit]="row.limit" />
-      </ng-template>
-    </app-data-table>
-  </section>
 </app-sheet>

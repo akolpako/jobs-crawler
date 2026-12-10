@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { form, FormField, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
-import { pageOf } from './raw-page';
+import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { isSkipped, Run } from '../api/run';
 import { I18n } from '../i18n/i18n';
@@ -94,6 +94,13 @@ export class RunsPage {
   protected readonly collect = signal({ source: '', dryRun: false });
   protected readonly collectForm = form(this.collect);
   protected readonly collectMessage = signal<CollectMessage | null>(null);
+
+  /** The page of the address lies past the last one: the answer is empty and its range would be wrong. */
+  protected readonly pastTheEnd = computed(() => {
+    if (!this.launches.hasValue()) return false;
+    const result = this.launches.value();
+    return pageWithin(this.pageIndex(), result.size, result.total) !== this.pageIndex();
+  });
 
   protected readonly loadError = computed(() => {
     const error = this.launches.error();
@@ -189,6 +196,12 @@ export class RunsPage {
   );
 
   constructor() {
+    // A page past the end, from an old link or a list that has shrunk, turns into the last page that has rows.
+    effect(() => {
+      if (!this.pastTheEnd() || !this.launches.hasValue()) return;
+      const result = this.launches.value();
+      this.pageIndex.set(pageWithin(untracked(this.pageIndex), result.size, result.total));
+    });
     // The address keeps the page and a start the user picked, so a reload and Back show the same one.
     effect(() => {
       const query = { page: this.pageIndex() > 0 ? String(this.pageIndex() + 1) : null };

@@ -42,6 +42,11 @@ export function pageOf(text: string | undefined): number {
   return Number.isInteger(n) && n > 1 ? n - 1 : 0;
 }
 
+/** The index of `page`, or of the last page that has rows when `page` lies past it; the first for an empty list. */
+export function pageWithin(page: number, size: number, total: number): number {
+  return Math.min(page, Math.max(0, Math.ceil(total / size) - 1));
+}
+
 /** A site of a posting: its name, and the letter and colour of its adapter (`null` without one). */
 export interface Site {
   readonly name: string;
@@ -240,12 +245,25 @@ export class RawPage {
     });
   });
 
+  /** The page of the address lies past the last one: the answer is empty and its range would be wrong. */
+  protected readonly pastTheEnd = computed(() => {
+    if (!this.vacancies.hasValue()) return false;
+    const { size, total } = this.vacancies.value();
+    return pageWithin(this.pageIndex(), size, total) !== this.pageIndex();
+  });
+
   protected readonly error = computed(() => {
     const error = this.vacancies.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
 
   constructor() {
+    // A page past the end, from an old link or a list that has shrunk, turns into the last page that has rows.
+    effect(() => {
+      if (!this.pastTheEnd() || !this.vacancies.hasValue()) return;
+      const { size, total } = this.vacancies.value();
+      this.pageIndex.set(pageWithin(untracked(this.pageIndex), size, total));
+    });
     effect((onCleanup) => {
       const text = this.search();
       const timer = setTimeout(() => {

@@ -47,7 +47,7 @@
       <p class="notice-error message" role="alert">{{ message }}</p>
     }
 
-    @if (launches.hasValue()) {
+    @if (launches.hasValue() && !pastTheEnd()) {
       @let result = launches.value();
       <div class="list">
         @if (result.items.length > 0) {
@@ -65,7 +65,7 @@
         [total]="result.total"
         [label]="t().collect.runs.pages"
       />
-    } @else if (launches.isLoading()) {
+    } @else if (launches.isLoading() || pastTheEnd()) {
       <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>

@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { VacancyPage, VacancySummary } from '../api/vacancy';
-import { pageOf, RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
+import { pageOf, pageWithin, RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
 import { source } from './test-data';
 
 function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
@@ -88,6 +88,14 @@ describe('RawPage', () => {
     });
     answerPipeline();
     await fixture.whenStable();
+  }
+
+  /** Answers a page past the end; the page asks for another at once, so this does not wait for it to settle. */
+  async function answerPastTheEnd(result: VacancyPage, url: string): Promise<void> {
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne(url).flush(result);
+    });
   }
 
   function cells(): (string | undefined)[] {
@@ -233,6 +241,36 @@ describe('RawPage', () => {
     ['2.5', 0],
   ])('reads the page %s of the address as index %i', (text, index) => {
     expect(pageOf(text)).toBe(index);
+  });
+
+  it.each([
+    [98, 50, 81, 1],
+    [1, 50, 81, 1],
+    [0, 50, 81, 0],
+    [4, 50, 0, 0],
+    [1, 50, 100, 1],
+    [2, 50, 100, 1],
+  ])('turns page %i of size %i with %i rows into index %i', (index, size, total, within) => {
+    expect(pageWithin(index, size, total)).toBe(within);
+  });
+
+  it('turns a page past the end of the address into the last page with rows', async () => {
+    fixture.componentRef.setInput('page', '99');
+    await start();
+    await answerPastTheEnd(page([], 81), '/api/vacancies?page=98');
+
+    await answer(page([vacancy()], 81), '/api/vacancies?page=1');
+    expect(element.querySelector('app-pager nav')?.textContent).toContain('51–81 of 81');
+    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/?page=2'));
+  });
+
+  it('turns a page past the end of an empty list into the first', async () => {
+    fixture.componentRef.setInput('page', '5');
+    await start();
+    await answerPastTheEnd(page([], 0), '/api/vacancies?page=4');
+
+    await answer(page([], 0));
+    expect(element.querySelector('app-data-table')?.textContent).toContain('No vacancies.');
   });
 
   it('opens the next page', async () => {

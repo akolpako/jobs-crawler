@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ResolveEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, ResolveEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { CompanyLogos } from './api/company-logos';
@@ -79,8 +79,21 @@ export class App {
     ),
     { initialValue: false },
   );
-  /** Digest shows the same flow large and has no strip. */
-  protected readonly strip = computed(() => this.screen() !== 'digest' && !this.onboarding());
+  /** The first navigation has ended: before it the address is `/` whatever the screen will be. */
+  private readonly navigated = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => true),
+    ),
+    { initialValue: false },
+  );
+  /**
+   * Digest shows the same flow large and has no strip. None before the first screen is known either: a strip drawn
+   * for `/` and taken away for Digest would move the whole shell as the page loads.
+   */
+  protected readonly strip = computed(
+    () => this.navigated() && this.screen() !== 'digest' && !this.onboarding(),
+  );
 }
 
 /** "6 wait for you: 4 places, 2 proposals": only the parts that wait. */

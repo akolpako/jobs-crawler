@@ -249,6 +249,11 @@
     .screen {
       grid-template-columns: minmax(0, 1fr);
     }
+    /* The rail is a row of its own height: an auto row would share the free height of the window with the screen
+       and stand tall until the screen fills it. */
+    .app:not(.bare) {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
     .work {
       grid-template-rows: auto;
     }
@@ -268,6 +273,7 @@
     gap: 12px 24px;
     flex-wrap: wrap;
   }
+  .screen-head h1,
   .screen-head h2 {
     font-size: var(--t-title);
     font-weight: 500;

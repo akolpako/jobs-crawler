@@ -41,7 +41,7 @@
     <p class="notice-error message" role="alert">{{ message }}</p>
   }
 
-  @if (vacancies.hasValue()) {
+  @if (vacancies.hasValue() && !pastTheEnd()) {
     @let result = vacancies.value();
     <app-data-table
       [caption]="t().collect.raw.caption"
@@ -85,7 +85,7 @@
       [label]="t().collect.raw.pages"
       [order]="t().collect.raw.newestFirst"
     />
-  } @else if (vacancies.isLoading()) {
+  } @else if (vacancies.isLoading() || pastTheEnd()) {
     <p class="note" role="status">{{ t().common.loading }}</p>
   }
 </app-sheet>

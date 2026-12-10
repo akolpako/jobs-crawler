@@ -155,9 +155,14 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     </section>
 
     <section>
-      <h4>
-        {{ t().review.why(list().name) }}
-      </h4>
+      <!-- Compact, it sits under a row of the list, whose group is an h2, and has no title of its own. -->
+      @if (compact()) {
+        <h3 class="why">{{ t().review.why(list().name) }}</h3>
+      } @else {
+        <h4>
+          {{ t().review.why(list().name) }}
+        </h4>
+      }
       @if (row().score !== null && row().group) {
         <p class="breakdown">
           <app-score [score]="row().score!" [band]="row().group!" />
@@ -281,6 +286,10 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     :host(.compact) section {
       margin-top: 14px;
     }
+    h3.why {
+      line-height: inherit;
+    }
+    h3.why,
     h4 {
       margin: 0 0 8px;
       font-size: var(--t-head);

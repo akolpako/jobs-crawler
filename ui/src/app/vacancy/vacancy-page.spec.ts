@@ -98,10 +98,10 @@ describe('VacancyPage', () => {
   });
 
   it('shows the vacancy with its score in rule texts, the company, notes, history and text', () => {
-    expect(element.querySelector('h2')?.textContent).toBe('Tech Lead Payments');
+    expect(element.querySelector('h1')?.textContent).toBe('Tech Lead Payments');
     expect(element.querySelector('.pane-head a')?.getAttribute('href')).toBe('/companies?id=c1');
     expect(element.querySelector('app-pill')?.textContent).toContain('New');
-    expect(element.querySelector('h4')?.textContent).toContain('Yellow band');
+    expect(element.querySelector('h2')?.textContent).toContain('Yellow band');
     expect(element.querySelector('.breakdown')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '50 +2 Lead scope, −1 Consulting = 1, 50/100',
     );
@@ -434,7 +434,7 @@ describe('VacancyPage', () => {
     it('lists the decisions on its duplicates with the other vacancy named', async () => {
       await inGroup();
 
-      const decisions = [...element.querySelectorAll('section h4')].find(
+      const decisions = [...element.querySelectorAll('section h2')].find(
         (h) => h.textContent === 'Duplicate decisions',
       )?.parentElement;
       expect(decisions?.textContent).toContain('System: merged with Tech Lead, Payments (jobsch)');
@@ -549,7 +549,7 @@ describe('VacancyPage', () => {
     await settle();
 
     const history = [...element.querySelectorAll('[pane] section')].find(
-      (section) => section.querySelector('h4')?.textContent === 'History',
+      (section) => section.querySelector('h2')?.textContent === 'History',
     );
     const lines = [...(history?.querySelectorAll('li') ?? [])].map((li) =>
       li.textContent?.replace(/\s+/g, ' ').trim(),
@@ -591,9 +591,9 @@ describe('VacancyPage', () => {
     await settle();
 
     const why = [...element.querySelectorAll('section')].find((section) =>
-      section.querySelector('h4')?.textContent?.trim().startsWith('Why it was filtered out'),
+      section.querySelector('h2')?.textContent?.trim().startsWith('Why it was filtered out'),
     );
-    expect(why?.querySelector('h4 small')?.textContent).toBe('Level, Language');
+    expect(why?.querySelector('h2 small')?.textContent).toBe('Level, Language');
     expect(
       [...(why?.querySelectorAll('app-quote cite') ?? [])].map((cite) => cite.textContent),
     ).toEqual(['Level · filter step', 'Language · filter step']);
@@ -601,7 +601,7 @@ describe('VacancyPage', () => {
       [...element.querySelectorAll('app-vacancy-text mark')].map((mark) => mark.textContent),
     ).toEqual(['Junior', 'Deutsch zwingend']);
     const history = [...element.querySelectorAll('[pane] section')].find(
-      (section) => section.querySelector('h4')?.textContent === 'History',
+      (section) => section.querySelector('h2')?.textContent === 'History',
     );
     expect(history?.querySelector('li')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Filtered out: Level, Language, 20 Nov 13:24, agent',

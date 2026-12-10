@@ -12,7 +12,7 @@
       <div class="pane-head">
         <app-company-avatar [name]="v.company" [size]="48" [logo]="logos.logo(v.companyId)" />
         <div>
-          <h2>{{ v.role }}</h2>
+          <h1>{{ v.role }}</h1>
           <p>
             @if (v.companyId) {
               <a class="link" routerLink="/companies" [queryParams]="{ id: v.companyId }">{{
@@ -123,7 +123,7 @@
 
       @if (v.duplicateOf; as link) {
         <section class="duplicate">
-          <h4>{{ t().vacancy.possibleDuplicate }}</h4>
+          <h2>{{ t().vacancy.possibleDuplicate }}</h2>
           <p class="note">
             {{ duplicateNote(link) }}
             <a class="link" [routerLink]="['/vacancy', link.vacancyId]">{{
@@ -152,9 +152,9 @@
 
       @if (filterQuotes().length > 0) {
         <section>
-          <h4>
+          <h2>
             {{ t().vacancy.whyFiltered }}<small>{{ rulesBadge(filterRules()) }}</small>
-          </h4>
+          </h2>
           @for (rule of filterQuotes(); track rule.criterion) {
             <app-quote [text]="rule.quote" [cite]="quoteCite(rule.criterion, v.filter?.step)" />
           }
@@ -164,6 +164,7 @@
       @if (v.rating || chips().length > 0) {
         <section>
           <app-rating-why
+            [level]="2"
             [title]="v.rating ? ratingTitle(v.rating.group) : t().vacancy.evaluation"
             [note]="evaluation()"
             [score]="v.rating?.score ?? null"
@@ -182,9 +183,9 @@
           <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
         }
         <section>
-          <h4>
+          <h2>
             {{ t().review.company }}
-          </h4>
+          </h2>
           <app-company-card
             [brief]="company.shortBrief?.text ?? null"
             [reviews]="reviews()"
@@ -195,13 +196,13 @@
 
       @if (files().length > 0) {
         <section>
-          <h4>{{ t().vacancy.files }}</h4>
+          <h2>{{ t().vacancy.files }}</h2>
           <app-files [files]="files()" />
         </section>
       }
 
       <section>
-        <h4>{{ t().review.vacancyText }}</h4>
+        <h2>{{ t().review.vacancyText }}</h2>
         <app-vacancy-text
           [text]="v.text"
           [quotes]="filterQuoteTexts()"
@@ -217,7 +218,7 @@
   <div pane>
     @if (vacancy.hasValue()) {
       <section class="first">
-        <h4>{{ t().vacancy.notes }}</h4>
+        <h2>{{ t().vacancy.notes }}</h2>
         @if (notes().length > 0) {
           <app-timeline [events]="notes()" />
         } @else {
@@ -232,12 +233,12 @@
         </form>
       </section>
       <section>
-        <h4>{{ t().vacancy.history }}</h4>
+        <h2>{{ t().vacancy.history }}</h2>
         <app-timeline [events]="history()" layout="line" />
       </section>
       @if (duplicateEvents().length > 0) {
         <section>
-          <h4>{{ t().vacancy.duplicateDecisions }}</h4>
+          <h2>{{ t().vacancy.duplicateDecisions }}</h2>
           <app-timeline [events]="duplicateEvents()" />
           <p class="note">
             <a class="link" routerLink="/collect/duplicates">{{ t().vacancy.allDuplicates }}</a>

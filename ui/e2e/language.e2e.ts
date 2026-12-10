@@ -139,7 +139,7 @@ async function openVacancy(page: Page): Promise<void> {
   const id = items.find((item) => item.role === LONG_ROLE)?.id;
   expect(id).toBeDefined();
   await page.goto(`/vacancy/${id}`);
-  await expect(page.locator('app-vacancy-page h2')).toHaveText(LONG_ROLE);
+  await expect(page.locator('app-vacancy-page h1')).toHaveText(LONG_ROLE);
   await expect(page.locator('app-company-card li').first()).toBeVisible();
 }
 
@@ -231,7 +231,7 @@ async function violations(page: Page): Promise<string[]> {
 /** Opens `address` and waits for the heading of its page `host`. */
 async function openScreen(page: Page, address: string, host: string): Promise<void> {
   await page.goto(address);
-  await expect(page.locator(`${host} h2`).first()).toBeVisible();
+  await expect(page.locator(`${host} :is(h1, h2)`).first()).toBeVisible();
 }
 
 async function expectScreenAccessible(page: Page, address: string, language: string) {

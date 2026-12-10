@@ -1,4 +1,4 @@
-- heading "Digest" [level=2]
+- heading "Digest" [level=1]
 - paragraph: /Friday \d+ November · \d+ open vacancies\. Next one tomorrow \d+:\d+\./
 - list "Pipeline":
   - listitem:
@@ -24,7 +24,7 @@
     - 'link "Applied: 0 sent; 0 this month"':
       - /url: /applied
     - text: 0 sent 0 this month
-- heading "Needs attention" [level=3]
+- heading "Needs attention" [level=2]
 - list:
   - listitem:
     - text: Failed Mittelland Mobility AG took down Senior Backend Engineer, Ticketing you are preparing.
@@ -38,11 +38,11 @@
     - text: Waiting 2 unrecognised places, 1 possible duplicate place.
     - link "Places":
       - /url: /settings/places
-- heading "Funnelvacancies found this week" [level=3]
+- heading "Funnelvacancies found this week" [level=2]
 - text: /Found \d+ Passed the title rules \d+ With text 0 Passed the filters 0 Shortlisted 2 Applied 0/
-- heading /Why you rejectlast \d+ days/ [level=3]
+- heading /Why you rejectlast \d+ days/ [level=2]
 - paragraph: /No rejections in the last \d+ days\./
-- heading "Sources today" [level=3]
+- heading "Sources today" [level=2]
 - region "Sources today":
   - table "Sources today":
     - caption: Sources today

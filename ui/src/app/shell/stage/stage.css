@@ -125,10 +125,12 @@ a.run.off:hover {
   width: 8px;
   height: 8px;
 }
-/* On a phone the small button takes a press 40px wide: an invisible square around it. */
+/* On a phone the small button takes a press 40px wide: an invisible square around it, above the separator that
+   follows the stage. */
 @media (max-width: 899px) {
   :host(.strip) .run {
     position: relative;
+    z-index: 1;
   }
   :host(.strip) .run::after {
     content: '';

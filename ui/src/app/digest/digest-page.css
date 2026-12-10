@@ -1,16 +1,16 @@
 .block {
   margin-top: 24px;
 }
-.block > h3,
-.box > h3 {
+.block > h2,
+.box > h2 {
   margin: 0 0 10px;
   font-size: var(--t-body);
   font-weight: 500;
 }
-.box > h3 {
+.box > h2 {
   margin-bottom: 12px;
 }
-h3 small {
+h2 small {
   margin-left: 8px;
   color: var(--faint);
   font-size: var(--t-meta);
@@ -31,14 +31,6 @@ h3 small {
 .flow {
   position: relative;
   overflow-x: auto;
-}
-/* The tiles and the blocks fill with the answers of the server: until then each keeps the height it has with a
-   week of data, so what lies below does not jump. */
-.flow.waiting {
-  min-height: 243px;
-}
-.cols.waiting > .box {
-  min-height: 216px;
 }
 .message {
   margin-top: 10px;

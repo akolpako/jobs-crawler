@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, output } from '@angular/core';
 import { Chip, ChipText } from '../chip/chip';
 import { Score } from '../score/score';
@@ -15,14 +16,19 @@ export interface RuleChip extends ChipText {
  */
 @Component({
   selector: 'app-rating-why',
-  imports: [Chip, Score],
+  imports: [Chip, Score, NgTemplateOutlet],
   template: `
-    <h4>
+    <ng-template #heading>
       {{ title() }}
       @if (note(); as text) {
         <small>{{ text }}</small>
       }
-    </h4>
+    </ng-template>
+    @if (level() === 2) {
+      <h2><ng-container [ngTemplateOutlet]="heading" /></h2>
+    } @else {
+      <h4><ng-container [ngTemplateOutlet]="heading" /></h4>
+    }
     @if (score() !== null && band() && breakdown(); as text) {
       <p class="breakdown">
         <app-score [score]="score()!" [band]="band()!" />
@@ -52,11 +58,13 @@ export interface RuleChip extends ChipText {
     :host {
       display: block;
     }
+    h2,
     h4 {
       margin: 0 0 10px;
       font-size: var(--t-body);
       font-weight: 500;
     }
+    h2 small,
     h4 small {
       margin-left: 6px;
       color: var(--faint);
@@ -88,6 +96,8 @@ export class RatingWhy {
   /** Such as `Green band`. */
   readonly title = input.required<string>();
   /** Small text after the title; `null` for none. */
+  /** The level of its title: 2 where it is a section of a page, 4 inside a pane. */
+  readonly level = input<2 | 4>(4);
   readonly note = input<string | null>(null);
   /** From 0 to 100; `null` without a score (the watch list). */
   readonly score = input<number | null>(null);

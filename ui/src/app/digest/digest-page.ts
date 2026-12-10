@@ -86,9 +86,16 @@ export class DigestPage {
     return parts.join(' ');
   });
 
-  /** The blocks wait for the pipeline and the week's stats; a failed read does not keep them waiting. */
-  protected readonly waiting = computed(
-    () => (this.week.status() !== 'error' && !this.week.hasValue()) || this.pipeline.loading(),
+  /**
+   * The reads that set the heights of the line under the title and of the blocks have answered, or failed: until
+   * then the page shows only its title, so nothing on it moves when they come.
+   */
+  protected readonly ready = computed(
+    () =>
+      !this.pipeline.loading() &&
+      answered(this.settings) &&
+      answered(this.week) &&
+      answered(this.month),
   );
 
   protected readonly funnel = computed<Bar[]>(() => {
@@ -156,6 +163,11 @@ export class DigestPage {
     const error = this.week.error() ?? this.month.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+}
+
+/** A read that has its value or has failed. */
+function answered(read: { hasValue(): boolean; status(): string }): boolean {
+  return read.hasValue() || read.status() === 'error';
 }
 
 /** A source with its last run; without one, dashes. */

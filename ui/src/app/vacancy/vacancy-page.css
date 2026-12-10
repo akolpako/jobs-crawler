@@ -27,7 +27,7 @@
   column-gap: 14px;
   align-items: center;
 }
-h2 {
+h1 {
   margin: 0;
   font-size: var(--t-title);
   font-weight: 500;
@@ -104,12 +104,12 @@ section {
 section.first {
   margin-top: 0;
 }
-h4 {
+h2 {
   margin: 0 0 10px;
   font-size: var(--t-body);
   font-weight: 500;
 }
-h4 small {
+h2 small {
   margin-left: 6px;
   color: var(--faint);
   font-size: var(--t-meta);

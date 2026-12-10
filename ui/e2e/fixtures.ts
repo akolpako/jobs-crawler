@@ -169,6 +169,8 @@ export async function expectKeysClearOfPane(page: Page): Promise<void> {
   const show = page.getByRole('button', { name: 'Keys', exact: true });
   await expect(show).toBeVisible();
   const pane = page.locator('app-sheet section.pane');
+  const overflow = await pane.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(overflow).toBeGreaterThan(0);
   const contentBottom = await pane.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
     return Math.max(

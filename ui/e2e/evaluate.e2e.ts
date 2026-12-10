@@ -166,7 +166,7 @@ test.describe('Evaluate, dark theme', () => {
 
 for (const width of [1180, 1440]) {
   test.describe(`Evaluate at ${width}px, keys hidden`, () => {
-    test.use({ viewport: { width, height: 700 } });
+    test.use({ viewport: { width, height: 500 } });
 
     test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
       await openTwoRules(page);

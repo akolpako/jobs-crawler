@@ -918,4 +918,4 @@ dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-to
 .sheet.keys-off .keys-show { display: inline-flex; align-items: center; gap: 6px; position: absolute; right: 16px; bottom: 12px; z-index: 2; padding: 2px 4px 2px 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel); color: var(--muted); font: 500 var(--t-meta)/18px var(--font-ui); cursor: pointer; }
 .sheet.keys-off .keys-show:hover { border-color: var(--line-strong); color: var(--text); }
 .sheet.keys-off .pane { padding-bottom: 56px; }
-@media (min-width: 900px) and (max-width: 1179px) { @media (max-width: 899px), (hover: none) { .keys-show, .sheet.keys-off .keys-show { display: none; } }
+@media (max-width: 899px), (hover: none) { .keys-show, .sheet.keys-off .keys-show { display: none; } }

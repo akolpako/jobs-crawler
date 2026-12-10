@@ -1,5 +1,12 @@
 import { type Page } from '@playwright/test';
-import { expect, expectAccessible, expectStructure, LONG_ROLE, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  expectKeysClearOfPane,
+  expectStructure,
+  LONG_ROLE,
+  test,
+} from './fixtures';
 
 /** Evaluate on the fixed vacancies of `E2eData`: every view is a list and a pane (step 2.21). */
 function screen(page: Page) {
@@ -156,3 +163,16 @@ test.describe('Evaluate, dark theme', () => {
     await expect(page).toHaveScreenshot('evaluate-filtered-two-rules-dark.png');
   });
 });
+
+for (const width of [1180, 1440]) {
+  test.describe(`Evaluate at ${width}px, keys hidden`, () => {
+    test.use({ viewport: { width, height: 700 } });
+
+    test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
+      await openTwoRules(page);
+      await page.keyboard.press('?');
+
+      await expectKeysClearOfPane(page);
+    });
+  });
+}

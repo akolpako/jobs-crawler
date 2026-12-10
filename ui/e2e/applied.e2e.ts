@@ -1,5 +1,13 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
-import { dayMasks, expect, expectAccessible, expectStructure, SERVER, test } from './fixtures';
+import {
+  dayMasks,
+  expect,
+  expectAccessible,
+  expectKeysClearOfPane,
+  expectStructure,
+  SERVER,
+  test,
+} from './fixtures';
 
 /** A moment after every application of the tests was sent, so the year and the days read the same on any day. */
 const FIRST_DEC_ZURICH = new Date('2026-12-01T10:00:00+01:00');
@@ -382,3 +390,18 @@ test.describe('Applied between 1180 and 1300px', () => {
     expect(await frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   });
 });
+
+for (const width of [1180, 1440]) {
+  test.describe(`Applied at ${width}px, keys hidden`, () => {
+    test.use({ viewport: { width, height: 700 } });
+
+    test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
+      await sixtyApplications(page.request);
+      await page.goto('/applied');
+      await expect(screen(page).rows).toHaveCount(50);
+      await page.keyboard.press('?');
+
+      await expectKeysClearOfPane(page);
+    });
+  });
+}

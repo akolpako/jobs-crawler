@@ -161,6 +161,27 @@ export async function expectCutInOneLine(element: Locator, title: string): Promi
   expect(cut).toBe(true);
 }
 
+/**
+ * With the key strip hidden, the "Keys" button in the corner of the sheet covers nothing of the reading pane once
+ * it is scrolled to its end: the lowest box of the pane's content ends above the button.
+ */
+export async function expectKeysClearOfPane(page: Page): Promise<void> {
+  const show = page.getByRole('button', { name: 'Keys', exact: true });
+  await expect(show).toBeVisible();
+  const pane = page.locator('app-sheet section.pane');
+  const contentBottom = await pane.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return Math.max(
+      ...Array.from(el.querySelectorAll('*'))
+        .map((child) => child.getBoundingClientRect())
+        .filter((box) => box.height > 0)
+        .map((box) => box.bottom),
+    );
+  });
+  const button = await show.boundingBox();
+  expect(contentBottom).toBeLessThanOrEqual(button?.y ?? 0);
+}
+
 /** The axe checks of WCAG 2.1 A and AA, colour contrast included, pass inside the element `selector`. */
 export async function expectAccessible(page: Page, selector: string): Promise<void> {
   const results = await new AxeBuilder({ page })

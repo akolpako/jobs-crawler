@@ -174,6 +174,7 @@ describe('RunsPage', () => {
     const box = element.querySelector<HTMLInputElement>('form input[type="checkbox"]')!;
     const hint = 'A dry run only searches and counts: it saves nothing.';
     expect(box.closest('label')?.getAttribute('title')).toBe(hint);
+    expect(box.closest('label')?.textContent?.trim()).toBe('Dry run');
     expect(element.querySelector(`#${box.getAttribute('aria-describedby')}`)?.textContent).toBe(
       hint,
     );

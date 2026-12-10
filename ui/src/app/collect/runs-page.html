@@ -21,8 +21,9 @@
       <label class="check" [title]="t().collect.runs.dryRunHint">
         <input type="checkbox" [formField]="collectForm.dryRun" aria-describedby="dry-run-hint" />{{
           t().collect.runs.dryRun
-        }}<span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span></label
+        }}</label
       >
+      <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
       <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
         {{ t().collect.runs.collectNow }}
       </button>

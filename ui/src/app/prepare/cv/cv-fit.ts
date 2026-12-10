@@ -48,12 +48,12 @@ interface WordGroup {
  * head, named as the whole list.
  */
 function importanceGroups(words: readonly CvKeyword[], list: string, w: FitWords): WordGroup[] {
-  const groups: WordGroup[] = [];
+  const groups: (WordGroup & { readonly words: CvKeyword[] })[] = [];
   for (const word of words) {
     const key = word.importance ?? '';
     const last = groups.at(-1);
     if (last?.key === key) {
-      (last.words as CvKeyword[]).push(word);
+      last.words.push(word);
       continue;
     }
     groups.push({

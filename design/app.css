@@ -901,3 +901,25 @@ dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-to
 @keyframes sp-leave { 0% { transform: translateY(0); } 15% { transform: translateY(6px); } 100% { transform: translateY(-260px); } }
 @keyframes sp-peek { 0% { transform: translateY(110px); } 25%, 75% { transform: translateY(0); } 100% { transform: translateY(110px); } }
 @keyframes sp-wave { from { transform: rotate(0); } to { transform: rotate(-38deg); } }
+
+/* Collapsible help (review mockup): the stage hint folds to its title, the key strip to a "Keys" button */
+.stage-hint h2 { margin: 0; }
+.hint-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.hint-toggle svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s var(--ease); }
+.hint-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.hint-toggle:hover svg { stroke: var(--text); }
+.keys { position: relative; padding-right: 72px; padding-left: 72px; }
+.keys-hide { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); padding: 2px 8px; border: 0; border-radius: var(--r-s); background: none; color: var(--muted); font: 500 var(--t-meta)/16px var(--font-ui); cursor: pointer; }
+.keys-hide:hover { background: var(--panel-2); color: var(--text); }
+.keys-show { display: none; }
+.sheet { position: relative; }
+.sheet.keys-off { grid-template-rows: minmax(0, 1fr); }
+.sheet.keys-off .keys { display: none; }
+.sheet.keys-off .keys-show { display: inline-flex; align-items: center; gap: 6px; position: absolute; right: 16px; bottom: 12px; z-index: 2; padding: 2px 4px 2px 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel); color: var(--muted); font: 500 var(--t-meta)/18px var(--font-ui); cursor: pointer; }
+.sheet.keys-off .keys-show:hover { border-color: var(--line-strong); color: var(--text); }
+.sheet.keys-off .pane { padding-bottom: 56px; }
+.sheet.keys-off.keys-at-list .keys-show { right: auto; left: calc(430px - 16px); transform: translateX(-100%); }
+.sheet.keys-off.keys-at-list .pane { padding-bottom: 28px; }
+.sheet.keys-off.keys-at-list .listcol { padding-bottom: 52px; }
+@media (min-width: 900px) and (max-width: 1179px) { .sheet.keys-off.keys-at-list .keys-show { left: calc(40% - 16px); } }
+@media (max-width: 899px), (hover: none) { .keys-show, .sheet.keys-off .keys-show { display: none; } }

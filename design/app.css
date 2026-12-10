@@ -243,8 +243,8 @@ a.role:hover { color: var(--accent-strong); }
 .counts .q { background: var(--mark-soft); color: var(--mark); }
 .counts .f { background: var(--red-soft); color: var(--red); }
 .counts .f svg { width: 12px; height: 12px; }
-.counts .none { background: var(--panel-2); color: var(--muted); }
-.row.is-current .counts .none { background: var(--panel); }
+.counts > .none { background: none; }
+.counts > span + .none, .counts > .none + span { border-top-color: transparent; }
 .sig { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-s); }
 .sig svg { width: 13px; height: 13px; }
 .sig.red { background: var(--red-soft); color: var(--red); }

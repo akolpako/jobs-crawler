@@ -44,6 +44,19 @@ describe('RowCounts', () => {
     );
   });
 
+  it('draws a divider only between two filled cells', () => {
+    const element = render([LEAD], [], ['Language'], true);
+    document.body.appendChild(element);
+
+    const borders = [...element.querySelectorAll('.cell')].map(
+      (cell) => getComputedStyle(cell).borderTopColor,
+    );
+
+    expect(borders.slice(1)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', borders[3]]);
+    expect(borders[3]).not.toBe('rgba(0, 0, 0, 0)');
+    element.remove();
+  });
+
   it('leaves the cells of zeros and of a company without a red flag in place but empty', () => {
     const element = render([], [], [], false);
 

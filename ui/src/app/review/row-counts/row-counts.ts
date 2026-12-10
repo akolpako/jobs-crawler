@@ -87,6 +87,10 @@ interface Cell {
     .cell.none {
       background: none;
     }
+    .cell + .cell.none,
+    .cell.none + .cell {
+      border-top-color: transparent;
+    }
   `,
 })
 export class RowCounts {

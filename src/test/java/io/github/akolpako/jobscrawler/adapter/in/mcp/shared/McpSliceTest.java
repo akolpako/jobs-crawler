@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.cv.CvTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.duplicate.DuplicateTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationGuideTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.EvaluationTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation.FilterSchemaRefusals;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.place.PlaceTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.proposal.RuleProposalTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.review.ReviewTools;
@@ -73,6 +74,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             ToolResults.class,
             CollectTools.class,
             EvaluationTools.class,
+            FilterSchemaRefusals.class,
             EvaluationGuideTools.class,
             VacancyTools.class,
             VacancyReadTools.class,

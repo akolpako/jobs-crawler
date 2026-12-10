@@ -476,6 +476,50 @@ describe('OnboardingPage, pages 3 to 6', () => {
       expect(chosen(group('Level'))).toEqual(['junior', 'praktik*', 'prácticas', 'practicas']);
     });
 
+    describe('the sum of a salary point', () => {
+      const sum = () => element.querySelector<HTMLInputElement>('app-point-row .sum')!;
+
+      async function openSalaryTarget(...codes: string[]): Promise<void> {
+        await choose(...codes);
+        await toPage(6);
+        const row = sum().closest('app-point-row')!;
+        await click(row.querySelector<HTMLInputElement>('[role=switch]')!);
+      }
+
+      it('lets Next go with one sum in the one currency', async () => {
+        await openSalaryTarget();
+        expect(next().disabled).toBe(true);
+
+        await type(sum(), '120000');
+
+        expect(next().disabled).toBe(false);
+        expect(sum().getAttribute('inputmode')).toBe('numeric');
+      });
+
+      it('lets Next go with a sum in each of two currencies, typed with letters', async () => {
+        await openSalaryTarget('ES');
+
+        await type(sum(), '120000 CHF, 90000 EUR');
+
+        expect(next().disabled).toBe(false);
+        expect(sum().getAttribute('aria-invalid')).toBeNull();
+        expect(sum().getAttribute('inputmode')).toBe('text');
+      });
+
+      it.each(['120000 CHF', '120000, 90000', '120000 CHF, 90000 EUR,'])(
+        'keeps Next inactive with the sums "%s" in two currencies',
+        async (typed) => {
+          await openSalaryTarget('ES');
+
+          await type(sum(), typed);
+
+          expect(next().disabled).toBe(true);
+          expect(why()).toBe('Write the sum or switch the point off.');
+          expect(sum().getAttribute('aria-invalid')).toBe('true');
+        },
+      );
+    });
+
     it('offers English and the languages of both, the first of each chosen, and names both countries', async () => {
       await choose('ES');
       await toPage(5);

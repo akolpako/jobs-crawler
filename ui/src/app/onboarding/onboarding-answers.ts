@@ -354,7 +354,7 @@ export class OnboardingAnswers {
     const points = this.points();
     const all = [...points.plus, ...points.minus];
     if (!liveScore(points, w)) return w.noPoint;
-    if (all.some(sumBad)) return w.sumOrOff;
+    if (all.some((p) => sumBad(p, this.merged().currencies))) return w.sumOrOff;
     return all.some((p) => p.on && !pointText(p, w, this.tech()).trim()) ? w.emptyText : '';
   }
 }

@@ -4,7 +4,7 @@
     [selected]="selected()?.key ?? ''"
     (picked)="selectList($event)"
   />
-  <app-stage-hint cards [title]="t().review.yourTurn">
+  <app-stage-hint cards collapsible="review" [title]="t().review.yourTurn">
     <p>
       {{ t().review.hintLead }} <kbd>s</kbd> {{ t().review.hintShortlist }} <kbd>x</kbd>
       {{ t().review.hintReject }} <kbd>u</kbd> {{ t().review.hintUndo }}

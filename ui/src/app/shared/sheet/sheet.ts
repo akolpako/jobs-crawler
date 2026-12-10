@@ -1,5 +1,7 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, contentChild, inject, input } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { HelpState } from '../help/help-state';
+import { KeyHints } from '../key-hints/key-hints';
 
 /**
  * The surface of a screen: from 1180px a region of the page parted by hairlines on top and left, under it a card
@@ -11,7 +13,7 @@ import { I18n } from '../../i18n/i18n';
 @Component({
   selector: 'app-sheet',
   template: `
-    <div class="sheet" [class]="variant()" [class.early]="early()">
+    <div class="sheet" [class]="variant()" [class.early]="early()" [class.keys-off]="keysOff()">
       @if (variant() === 'one') {
         <ng-content />
       } @else {
@@ -60,6 +62,15 @@ import { I18n } from '../../i18n/i18n';
     .keys:empty {
       display: none;
     }
+    /* The "Keys" button of a hidden strip sits in the bottom right corner: the end of the scroll stays clear of it. */
+    .keys-off .pane {
+      padding-bottom: 56px;
+    }
+    @media (max-width: 1179px) {
+      .keys-off:not(.early) .listcol {
+        padding-bottom: 56px;
+      }
+    }
     .one {
       overflow-y: auto;
       padding: 24px 28px 32px;
@@ -81,6 +92,9 @@ import { I18n } from '../../i18n/i18n';
         overflow-y: auto;
         padding: 24px 20px 28px;
         border-top: 0;
+      }
+      .keys-off.early .pane {
+        padding-bottom: 56px;
       }
       .early .keys {
         grid-column: 1 / -1;
@@ -111,6 +125,10 @@ import { I18n } from '../../i18n/i18n';
       }
       .wide .pane {
         padding: 24px 24px 28px;
+      }
+      .keys-off .pane,
+      .keys-off .pane.stack {
+        padding-bottom: 56px;
       }
       .keys {
         grid-column: 1 / -1;
@@ -151,4 +169,7 @@ export class Sheet {
   readonly early = input(false);
   /** Name of the reading pane for screen readers. */
   readonly paneLabel = input<string>();
+  private readonly help = inject(HelpState);
+  private readonly keys = contentChild(KeyHints);
+  protected readonly keysOff = computed(() => this.keys() !== undefined && this.help.keysHidden());
 }

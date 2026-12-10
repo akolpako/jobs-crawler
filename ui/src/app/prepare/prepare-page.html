@@ -6,7 +6,7 @@
     [selected]="cvShown() ? 'cv' : (open()?.id ?? '')"
     (picked)="pickList($event)"
   />
-  <app-stage-hint cards [title]="t().prepare.hintTitle">
+  <app-stage-hint cards collapsible="prepare" [title]="t().prepare.hintTitle">
     <p>{{ t().prepare.hintCv }} <code>/jobs prepare</code> {{ t().prepare.hintSame }}</p>
   </app-stage-hint>
 </app-side-panel>

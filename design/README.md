@@ -37,7 +37,7 @@ A strip of the five stages on top and four columns under it on a wide screen:
 - The rail has its own background, a step darker than the app, and a hairline on the right. The side panel sits on the app background.
 - No frame in a frame: a list is ruled rows from edge to edge of its column (Vacancy row, data table, Needs attention), facts are a strip between two hairlines, a block of a stage screen is a section under a hairline, the company brief is plain text. Only cards that stand for one thing (a source in Settings, a rule group, the collection card) keep a frame.
 - List and reading pane scroll separately; the sheet is as tall as the window. Rail and side panel are sticky.
-- Key hints are a strip at the bottom of the sheet, hidden on touch devices.
+- Key hints are a strip at the bottom of the sheet, hidden on touch devices. It ends in "? hide" and a Hide button; hidden (by the button or `?`, one choice for the app, remembered in the browser) it gives its height to the list and the pane, and a small "Keys ?" in the bottom right corner of the sheet opens it again; the pane keeps 56px at its bottom so the button covers nothing. Open by default.
 - A row of a vacancy list (Vacancy row, Pick list) shows the role in up to two lines and then an ellipsis, the whole role in its tooltip and in the pane; company and city (and in Review the date) follow right under it in one line with an ellipsis. A Review row has one fixed height, as if every role took two lines, so the rows line up.
 
 Breakpoints:
@@ -141,7 +141,7 @@ Motion only while a stage runs: the spider of Collect reels threads from a badge
 | Rail | `app-rail` | menu items, counts | icon links with `title` and hidden text; current item is a hairline tile on `--panel` with its icon in violet, no bar; a count waiting for the user is a violet badge on the icon, its text in the `title` ("6 wait for you: 4 places, 2 proposals") |
 | Side panel | `app-side-panel` | title, content projection | holds the screen's navigation and cards |
 | Sheet | `app-sheet` | content projection | white rounded container; optional split into list and pane |
-| Key hints | `app-key-hints` | list of key and label | bottom strip |
+| Key hints | `app-key-hints` | list of key and label | bottom strip with "? hide" and Hide; hidden, a "Keys ?" button in the bottom right corner of the sheet. `?` toggles it and leaves the focus where it was; ignored in a field |
 
 ### Shared
 
@@ -202,7 +202,7 @@ A working screen (Digest, Collect, Evaluate, Review, Prepare, Applied, Companies
 | Vacancy text | `app-vacancy-text` | text, quote, minuses, translation | the stored plain text as paragraphs and lists (lines that start with `- `); the quote of the filter is marked amber the way the server compares it: case, kinds of quotes and dashes, spaces. The quotes of the minuses (`rating.minusQuotes`) are marked with `--red-soft` and a 2px `--red-line` underline, focusable, and name their minus in a tooltip on hover and focus; `reveal(n)` scrolls to a quote and focuses it. Only the original text is marked. With the agent's translation a segmented switch `Original DE` / the name of the language of the translation in the language of the interface (`translation.targetLanguage`: English, Russian; in a Russian interface «Оригинал DE» / «Английский») stands above the text, the translation first; the choice is one for the app, remembered in the browser (`TextLanguage`, the key `jobs.vacancyText.english` kept: it now means "show the translation"); `reveal(n)` over the translation switches to the original |
 | File list | `app-files` | kind and path | full paths on the user's computer in monospace. The app stores them as plain strings, never opens them and knows nothing about where they point. A click copies the path and shows "Copied" |
 | Attention list | `app-attention` | status, text, link | on Digest; the icon of a queue that waits (`idle`) reads "Waiting" in its tooltip and for a screen reader |
-| Stage hint | `app-stage-hint` | title, text | a card at the bottom of the side panel that says who acts at this stage and how it starts. Collect: the schedule in words, the next run, a link to Settings. Evaluate: `/jobs evaluate` in the chat. Review: your turn, one sentence (the keys are in the line under the sheet). Prepare: "Add your CV here and get its checks. `/jobs prepare` in Claude Code does the same.", nothing to copy. Hidden under 900px |
+| Stage hint | `app-stage-hint` | title, text | a card at the bottom of the side panel that says who acts at this stage and how it starts. Collect: the schedule in words, the next run, a link to Settings. Evaluate: `/jobs evaluate` in the chat. Review: your turn, one sentence (the keys are in the line under the sheet). Prepare: "Add your CV here and get its checks. `/jobs prepare` in Claude Code does the same.", nothing to copy. On Evaluate, Review and Prepare the title is a disclosure button with a chevron: folded, the card is one line; each stage remembers its own choice in the browser, open by default. The Collect schedule does not fold. Hidden under 900px |
 
 What each screen shows:
 

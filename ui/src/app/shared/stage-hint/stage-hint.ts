@@ -1,15 +1,17 @@
-import { Component, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
+import { HelpState } from '../help/help-state';
 import { SideCard } from '../side-card/side-card';
 
 /**
  * The card at the bottom of a stage's side panel: who acts at this stage and how it starts. The text and links are
- * projected by the page.
+ * projected by the page. With `collapsible`, the id of the stage, the user can fold it to its title; the choice is
+ * remembered for that stage.
  */
 @Component({
   selector: 'app-stage-hint',
   imports: [SideCard],
   template: `
-    <app-side-card [title]="title()" [note]="note()">
+    <app-side-card [title]="title()" [note]="note()" [fold]="fold()" (toggled)="setOpen($event)">
       <div class="hint"><ng-content /></div>
     </app-side-card>
   `,
@@ -36,6 +38,20 @@ import { SideCard } from '../side-card/side-card';
   `,
 })
 export class StageHint {
+  private readonly help = inject(HelpState);
   readonly title = input.required<string>();
   readonly note = input<string>();
+  /** The id of the stage, such as `review`; none for a card that always shows its text. */
+  readonly collapsible = input<string>();
+  protected readonly fold = computed(() => {
+    const id = this.collapsible();
+    return id === undefined
+      ? undefined
+      : { id: `hint-${id}`, open: !this.help.collapsedHints().includes(id) };
+  });
+
+  protected setOpen(open: boolean): void {
+    const id = this.collapsible();
+    if (id !== undefined) this.help.setHintCollapsed(id, !open);
+  }
 }

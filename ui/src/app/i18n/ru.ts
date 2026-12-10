@@ -1085,7 +1085,13 @@ export const ru: Catalog = {
     table: { empty: 'Здесь пусто.' },
     toolbar: { segments: 'Показать' },
     files: { copy: 'Скопировать путь', copied: 'Скопировано' },
-    keyHints: 'Клавиши',
+    keyHints: {
+      label: 'Клавиши',
+      hide: 'Скрыть',
+      hideLabel: 'Скрыть подсказки клавиш',
+      hideKey: 'скрыть',
+      show: 'Клавиши',
+    },
     similarity: {
       label: 'Совпадение текста',
       before: 'Совпадение текста',

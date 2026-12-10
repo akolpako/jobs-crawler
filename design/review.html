@@ -61,12 +61,12 @@
   - the Vacancy screen (no mockup) offers the same Unwatch on a vacancy of a watched company.
   Try: #watch; Unwatch on Quellwerk, then h to Yellow; x then 1 on Glarus, then #rejected and u.
 
-  Collapsible help (proposal, not in the app yet):
+  Collapsible help:
   - the title of the stage hint is a disclosure button with a chevron; folded, the card is one line;
   - the key strip ends in Hide and lists "? hide"; hidden, it gives its height to the list and the pane, and a small
     "Keys ?" in the bottom right corner of the sheet (over the pane's bottom padding) opens it again; ? toggles it;
   - the app remembers both in the browser; everything open by default; nothing of it under 900px or without hover.
-  Try: ?state=help-collapsed (both folded); ?state=help-collapsed-list ("Keys" in the corner of the list instead).
+  Try: ?state=help-collapsed (both folded); ? keeps the focus where it was, so j and k go on working.
 -->
 <style>
   .outcome { display: none; align-items: center; gap: 10px; padding: 0 20px 12px 68px; font-size: var(--t-body); }
@@ -155,7 +155,7 @@
         <span><kbd>?</kbd> hide</span>
         <button type="button" class="keys-hide" data-keys="hide" aria-label="Hide key hints">Hide</button>
       </div>
-      <button type="button" class="keys-show" data-keys="show" aria-label="Show key hints">Keys <kbd>?</kbd></button>
+      <button type="button" class="keys-show" data-keys="show" aria-expanded="false">Keys <kbd aria-hidden="true">?</kbd></button>
     </div>
   </div>
   </div>
@@ -860,20 +860,19 @@
   addEventListener('hashchange', () => { const i = LISTS.findIndex((l) => '#' + l.id === location.hash); if (i >= 0 && i !== tab) selectTab(i); });
   if (STATE?.startsWith('merged')) showMerged();
   if (STATE === 'related' || STATE === 'merged-related') setTimeout(openRelated, 50);
-  // Collapsible help (mockup): ?state=help-collapsed folds both, ?state=help-collapsed-list puts "Keys" in the list corner.
+  // Collapsible help (mockup): ?state=help-collapsed folds both.
   // The app remembers the choice in the browser; here a reload starts from the address.
   const sheet = document.querySelector('.sheet');
   const hintBtn = document.querySelector('.hint-toggle');
   const setHint = (open) => { hintBtn.setAttribute('aria-expanded', String(open)); document.getElementById('stage-hint-text').hidden = !open; };
-  const setKeys = (open) => { sheet.classList.toggle('keys-off', !open); if (!open) document.querySelector('.keys-show').focus({ preventScroll: true }); };
+  const setKeys = (open) => sheet.classList.toggle('keys-off', !open);
   hintBtn.addEventListener('click', () => setHint(hintBtn.getAttribute('aria-expanded') !== 'true'));
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-keys]'); if (b) { setKeys(b.dataset.keys === 'show'); if (b.dataset.keys === 'show') document.querySelector('.keys-hide').focus(); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-keys]'); if (b) { setKeys(b.dataset.keys === 'show'); document.querySelector(b.dataset.keys === 'show' ? '.keys-hide' : '.keys-show').focus({ preventScroll: true }); } });
   addEventListener('keydown', (e) => {
     if (e.key !== '?' || e.target.closest('input, textarea, select, [contenteditable]')) return;
     setKeys(sheet.classList.contains('keys-off'));
   });
-  if (STATE?.startsWith('help-collapsed')) { setHint(false); sheet.classList.add('keys-off'); }
-  if (STATE === 'help-collapsed-list') sheet.classList.add('keys-at-list');
+  if (STATE === 'help-collapsed') { setHint(false); sheet.classList.add('keys-off'); }
   if (STATE === 'compare') App.compare.open(HALDEN_PAIR);
   if (STATE === 'compare-dup') App.compare.open(BRUNNMATT_PAIR);
 </script>

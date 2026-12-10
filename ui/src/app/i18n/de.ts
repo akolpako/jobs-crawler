@@ -1095,7 +1095,13 @@ export const de: Catalog = {
     table: { empty: 'Hier ist nichts.' },
     toolbar: { segments: 'Anzeigen' },
     files: { copy: 'Pfad kopieren', copied: 'Kopiert' },
-    keyHints: 'Tasten',
+    keyHints: {
+      label: 'Tasten',
+      hide: 'Ausblenden',
+      hideLabel: 'Tastenhinweise ausblenden',
+      hideKey: 'ausblenden',
+      show: 'Tasten',
+    },
     similarity: {
       label: 'Enthaltener Text',
       before: 'Text zu',

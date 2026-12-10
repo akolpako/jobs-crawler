@@ -433,6 +433,60 @@ test.describe('Review, narrow', () => {
   });
 });
 
+test.describe('Review, folded help', () => {
+  let review: ReviewScreen;
+
+  test.beforeEach(async ({ page }) => {
+    review = new ReviewScreen(page);
+  });
+
+  test('keeps the hint and the strip folded after a reload and opens them again', async ({
+    page,
+  }) => {
+    await review.open('green');
+    const hint = page.getByRole('button', { name: 'Your turn' });
+    const strip = page.getByLabel('Keys', { exact: true });
+    await hint.click();
+    await review.press('?');
+    await expect(hint).toHaveAttribute('aria-expanded', 'false');
+    await expect(strip).toHaveCount(0);
+
+    await page.reload();
+
+    await expect(hint).toHaveAttribute('aria-expanded', 'false');
+    await expect(strip).toHaveCount(0);
+    await expect(review.current).toContainText(LONG_ROLE);
+    await review.press('j');
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await hint.click();
+    await page.getByRole('button', { name: 'Keys', exact: true }).click();
+    await expect(hint).toHaveAttribute('aria-expanded', 'true');
+    await expect(strip).toBeVisible();
+    await expect(strip).toContainText('? hide');
+  });
+
+  test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
+    await review.open('green');
+    await review.press('?');
+    const show = page.getByRole('button', { name: 'Keys', exact: true });
+    const pane = page.locator('app-sheet section.pane');
+
+    await expect(pane).toHaveCSS('padding-bottom', '56px');
+    const button = await show.boundingBox();
+    const box = await pane.boundingBox();
+    expect(button?.y).toBeGreaterThan((box?.y ?? 0) + (box?.height ?? 0) - 56);
+  });
+
+  test('shows no hint, strip or Keys button at 390px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await review.open('green');
+    await review.press('?');
+
+    await expect(page.locator('app-stage-hint')).toBeHidden();
+    await expect(page.locator('app-key-hints button')).toBeHidden();
+  });
+});
+
 test.describe('Review, structure', () => {
   test('keeps the parts of the lists, the rows and the pane', async ({ page }) => {
     const review = new ReviewScreen(page);
@@ -448,6 +502,18 @@ test.describe('Review, structure', () => {
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`Review, ${theme} theme`, () => {
     test.use({ colorScheme: theme });
+
+    test('folds the stage hint and the key strip as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('green');
+      await expect(review.pane).toContainText('Own the architecture of the settlement services');
+      await page.getByRole('button', { name: 'Your turn' }).click();
+      await page.getByRole('button', { name: 'Hide key hints' }).click();
+
+      await expect(page.getByRole('button', { name: 'Keys', exact: true })).toBeFocused();
+      await expect(page).toHaveScreenshot(`review-help-folded-${theme}.png`);
+      await expectAccessible(page, 'app-review-page');
+    });
 
     test('looks as agreed', async ({ page }) => {
       const review = new ReviewScreen(page);

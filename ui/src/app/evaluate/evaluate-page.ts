@@ -54,7 +54,7 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
         [selected]="selected()"
         (picked)="open($event)"
       />
-      <app-stage-hint cards [title]="t().evaluate.hintTitle">
+      <app-stage-hint cards collapsible="evaluate" [title]="t().evaluate.hintTitle">
         <p>
           {{ t().evaluate.hintBefore }} <code>/jobs evaluate</code> {{ t().evaluate.hintAfter }}
         </p>

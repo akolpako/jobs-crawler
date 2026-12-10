@@ -1116,7 +1116,13 @@ export const en = {
     table: { empty: 'Nothing here.' },
     toolbar: { segments: 'Show' },
     files: { copy: 'Copy the path', copied: 'Copied' },
-    keyHints: 'Keys',
+    keyHints: {
+      label: 'Keys',
+      hide: 'Hide',
+      hideLabel: 'Hide key hints',
+      hideKey: 'hide',
+      show: 'Keys',
+    },
     similarity: {
       label: 'Text contained',
       before: 'Text',

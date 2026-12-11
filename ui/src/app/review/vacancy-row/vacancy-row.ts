@@ -17,6 +17,8 @@ export interface Outcome {
   readonly undo?: boolean;
   /** A merge is taken back by Split, which leaves no link: the button says Split. */
   readonly split?: boolean;
+  /** `u` takes this decision back: the Undo button names the key. */
+  readonly key?: boolean;
 }
 
 /**
@@ -83,7 +85,10 @@ export interface Outcome {
             @if (done.split) {
               {{ t().review.actions.split }}
             } @else {
-              {{ t().review.actions.undo }} <kbd>u</kbd>
+              {{ t().review.actions.undo }}
+              @if (done.key) {
+                <kbd>u</kbd>
+              }
             }
           </button>
         }

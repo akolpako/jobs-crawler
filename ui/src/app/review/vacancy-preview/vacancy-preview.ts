@@ -26,12 +26,18 @@ export interface PreviewList {
 
 /**
  * What the pane offers for its row: `open` to decide it, `decided` for a row decided in this visit (`undo` when the
- * decision can be taken back), `rejected` for a row of the list of rejected vacancies.
+ * decision can be taken back), `rejected` for a row of the list of rejected vacancies. `key` is set when `u` does what
+ * the button of the pane does, so the button names the key.
  */
 export type PreviewState =
   | { readonly kind: 'open' }
-  | { readonly kind: 'decided'; readonly text: string; readonly undo: boolean }
-  | { readonly kind: 'rejected'; readonly rejection: Rejection };
+  | {
+      readonly kind: 'decided';
+      readonly text: string;
+      readonly undo: boolean;
+      readonly key?: boolean;
+    }
+  | { readonly kind: 'rejected'; readonly rejection: Rejection; readonly key?: boolean };
 
 /** What the watch button of an open row does; `null` when the row has none. */
 export type WatchAction = 'watch' | 'unwatch' | null;
@@ -93,7 +99,10 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           <div class="actions">
             @if (undoable()) {
               <button type="button" class="btn primary" (click)="back.emit()">
-                {{ t().review.actions.undo }} <kbd>u</kbd>
+                {{ t().review.actions.undo }}
+                @if (keyed()) {
+                  <kbd>u</kbd>
+                }
               </button>
             }
             <button type="button" class="btn" (click)="open.emit()">
@@ -106,7 +115,10 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           <div class="actions">
             @if (!prepared()) {
               <button type="button" class="btn primary" (click)="back.emit()">
-                {{ t().review.actions.backToReview }} <kbd>u</kbd>
+                {{ t().review.actions.backToReview }}
+                @if (keyed()) {
+                  <kbd>u</kbd>
+                }
               </button>
             }
             <button type="button" class="btn" (click)="open.emit()">
@@ -384,6 +396,10 @@ export class VacancyPreview {
   protected readonly undoable = computed(() => {
     const state = this.state();
     return state.kind === 'decided' && state.undo;
+  });
+  protected readonly keyed = computed(() => {
+    const state = this.state();
+    return state.kind !== 'open' && state.key === true;
   });
   protected readonly prepared = computed(() => {
     const state = this.state();

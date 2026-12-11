@@ -262,6 +262,37 @@ test.describe('Review', () => {
     await expect.poll(async () => (await stored(request, id)).status).toBe('new');
   });
 
+  test('u right after a pick or a reject takes it back and returns to its row', async ({
+    request,
+  }) => {
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+    const status = async () => (await stored(request, id)).status;
+    const row = review.row(LONG_ROLE);
+
+    await review.press('s');
+    await expect.poll(status).toBe('shortlisted');
+    await expect(review.current).not.toContainText(LONG_ROLE);
+    await review.press('u');
+
+    await expect(row).not.toHaveClass(/is-decided/);
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(row).toBeFocused();
+    await expect.poll(status).toBe('new');
+
+    await review.press('x');
+    await expect(review.reasons).toBeVisible();
+    await review.press('9');
+    await expect.poll(status).toBe('rejected');
+    await expect(review.current).not.toContainText(LONG_ROLE);
+    await review.press('u');
+
+    await expect(row).not.toHaveClass(/is-decided/);
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect(review.count('Green')).toHaveText('3');
+    await expect.poll(status).toBe('new');
+  });
+
   test('Rejected lists the vacancies turned down lately and sends one back to Review', async ({
     page,
     request,

@@ -80,7 +80,7 @@ interface Cleared {
  * the possible duplicates, merged or kept apart with buttons only, and the vacancies rejected in the last 30 days.
  * The page owns the state: the list (query parameter), the current row, the open reason picker, the decisions of the
  * open list and where this visit moved each vacancy. A decided row stays, dimmed, until the list is left, and `u` takes
- * its decision back; decisions show at once and roll back when the server refuses them.
+ * the last decision back; decisions show at once and roll back when the server refuses them.
  */
 @Component({
   selector: 'app-review-page',
@@ -168,14 +168,15 @@ export class ReviewPage {
     () => this.lists().find((list) => list.key === this.selectedKey()) ?? null,
   );
 
-  protected readonly outcomes = computed(() =>
-    Object.fromEntries(
+  protected readonly outcomes = computed(() => {
+    const keyed = this.lastDecided()?.id;
+    return Object.fromEntries(
       Object.entries(this.decisions()).map(([id, d]) => [
         id,
-        { ...d.outcome, undo: d.undo !== null, split: d.split === true },
+        { ...d.outcome, undo: d.undo !== null, split: d.split === true, key: id === keyed },
       ]),
-    ),
-  );
+    );
+  });
 
   private readonly open = (row: ReviewRow) => !(row.id in this.decisions());
   private readonly left = (list: ReviewList) => list.rows.filter(this.open).length;
@@ -320,9 +321,13 @@ export class ReviewPage {
   protected readonly previewState = computed<PreviewState>(() => {
     const row = this.currentRow();
     const decided = row ? this.decisions()[row.id] : undefined;
-    if (decided)
-      return { kind: 'decided', text: decided.outcome.text, undo: decided.undo !== null };
-    if (row?.rejection && this.onRejected()) return { kind: 'rejected', rejection: row.rejection };
+    const last = this.lastDecided();
+    if (decided) {
+      const undo = decided.undo !== null;
+      return { kind: 'decided', text: decided.outcome.text, undo, key: last?.id === row?.id };
+    }
+    if (row?.rejection && this.onRejected())
+      return { kind: 'rejected', rejection: row.rejection, key: !last };
     return { kind: 'open' };
   });
 
@@ -517,11 +522,18 @@ export class ReviewPage {
   }
 
   /**
-   * `u` and the Undo buttons: takes back the decision on the current row, or on the last row decided once the list is
-   * clear; on a rejected vacancy of Rejected, sends it back to Review.
+   * `u` and the Undo of a cleared list: takes back the last decision of the open list that can be, wherever the
+   * selection is. With none, it does what the pane offers for the current row.
    */
+  protected undoLast(): void {
+    const last = this.lastDecided();
+    if (last) this.takeBack(last);
+    else this.back();
+  }
+
+  /** Undo on the decided row of the pane, or Back to Review on a rejected vacancy of Rejected. */
   protected back(): void {
-    const row = this.currentRow() ?? this.lastDecided();
+    const row = this.currentRow();
     if (!row) return;
     if (!this.open(row)) {
       this.takeBack(row);
@@ -592,13 +604,13 @@ export class ReviewPage {
     const undo = decided?.undo;
     if (!decided || !undo) return;
     this.error.set(null);
+    this.current.set(row.id);
+    this.focusRow(row.id);
     if (decided.split) {
       this.splitBack(row, decided, undo);
       return;
     }
     this.revert(row.id, decided);
-    this.current.set(row.id);
-    this.focusRow(row.id);
     undo(row.id).then(
       () => this.pipeline.reload(),
       (error: unknown) => {
@@ -703,7 +715,7 @@ export class ReviewPage {
     ['s', () => this.shortlist()],
     ['x', () => this.startReject()],
     ['w', () => this.toggleWatch()],
-    ['u', () => this.back()],
+    ['u', () => this.undoLast()],
     ['o', () => this.openVacancy()],
     ['h', () => this.stepList(-1)],
     ['l', () => this.nextList()],

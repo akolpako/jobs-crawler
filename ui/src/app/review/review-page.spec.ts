@@ -36,6 +36,8 @@ const REVIEW = review([
   ]),
 ]);
 
+const THREE_IN_A = review([list('A', [row(), row({ id: 'v2' }), row({ id: 'v9' })])]);
+
 describe('ReviewPage', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
@@ -336,6 +338,69 @@ describe('ReviewPage', () => {
     expect(counts()).toEqual(['2', '1', '1']);
   });
 
+  it('takes a rejection back with u right after it and returns to its row', async () => {
+    await open();
+    await press('x');
+    decide('1');
+    (await patch('v1')).flush(detail({ status: 'rejected' }));
+    await settle();
+    expect(currentId()).toBe('v2');
+
+    decide('u');
+    const request = await patch('v1');
+    expect(request.request.body).toEqual({ status: 'new' });
+    request.flush(detail());
+    await settle();
+
+    expect(element.querySelector('li[data-id=v1]')?.classList).not.toContain('is-decided');
+    expect(currentId()).toBe('v1');
+    expect(counts()).toEqual(['2', '1', '1']);
+  });
+
+  it('takes the last decision back with u while an older decided row is selected', async () => {
+    await open('/review', THREE_IN_A);
+    decide('s');
+    (await patch('v1')).flush(detail({ status: 'shortlisted' }));
+    await settle();
+    decide('s');
+    (await patch('v2')).flush(detail({ id: 'v2', status: 'shortlisted' }));
+    await settle();
+    (element.querySelector('li[data-id=v1] .head') as HTMLElement).click();
+    await settle();
+
+    decide('u');
+    (await patch('v2')).flush(detail({ id: 'v2' }));
+    await settle();
+
+    expect(element.querySelector('li[data-id=v1]')?.classList).toContain('is-decided');
+    expect(element.querySelector('li[data-id=v2]')?.classList).not.toContain('is-decided');
+    expect(currentId()).toBe('v2');
+  });
+
+  it('marks with u only the Undo button of the decision u takes back', async () => {
+    await open('/review', THREE_IN_A);
+    decide('s');
+    (await patch('v1')).flush(detail({ status: 'shortlisted' }));
+    await settle();
+    decide('s');
+    (await patch('v2')).flush(detail({ id: 'v2', status: 'shortlisted' }));
+    await settle();
+    const undoText = (selector: string) =>
+      element.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+    (element.querySelector('li[data-id=v1] .head') as HTMLElement).click();
+    await settle();
+
+    expect(undoText('li[data-id=v1] .outcome button')).toBe('Undo');
+    expect(undoText('li[data-id=v2] .outcome button')).toBe('Undo u');
+
+    element.querySelector<HTMLButtonElement>('li[data-id=v2] .outcome button')!.click();
+    TestBed.tick();
+    (await patch('v2')).flush(detail({ id: 'v2' }));
+    await settle();
+
+    expect(undoText('li[data-id=v1] .outcome button')).toBe('Undo u');
+  });
+
   it('takes a rejection back with Undo in its row', async () => {
     await open();
     await press('x');
@@ -586,6 +651,37 @@ describe('ReviewPage', () => {
       ).toBe('2 of 2 left');
     });
 
+    it('rejects one again with u right after sending it back', async () => {
+      await open(
+        '/review?list=rejected',
+        review([
+          list('A', []),
+          list(
+            'rejected',
+            [
+              row({ id: 'v7', group: 'A', rejection: REJECTION }),
+              row({ id: 'v8', group: 'A', rejection: REJECTION }),
+            ],
+            { name: 'Rejected' },
+          ),
+        ]),
+      );
+      decide('u');
+      (await patch('v7')).flush(detail({ id: 'v7' }));
+      await settle();
+      expect(currentId()).toBe('v8');
+      expect(element.querySelector('app-vacancy-preview .actions button.primary kbd')).toBeNull();
+
+      decide('u');
+      const request = await patch('v7');
+      expect(request.request.body).toEqual({ status: 'rejected', reason: 'minus_2' });
+      request.flush(detail({ id: 'v7', status: 'rejected' }));
+      await settle();
+
+      expect(element.querySelector('li[data-id=v7]')?.classList).not.toContain('is-decided');
+      expect(currentId()).toBe('v7');
+    });
+
     it('shows a vacancy rejected in this visit on top of Rejected, once its list is left', async () => {
       await open('/review', WITH_REJECTED);
       await press('x');
@@ -751,6 +847,27 @@ describe('ReviewPage', () => {
       const split = element.querySelector('li[data-id="v5"]');
       expect(split?.textContent).toContain('Split: two vacancies again, no link left.');
       expect(split?.querySelector('.outcome button')).toBeNull();
+    });
+
+    it('splits the merge just made with u and returns to its row', async () => {
+      await open('/review?list=duplicates', WITH_PAIR);
+      primary().click();
+      TestBed.tick();
+      http.expectOne({ method: 'POST', url: '/api/vacancies/v5/merge' }).flush(detail());
+      await settle();
+
+      expect(currentId()).toBe('v6');
+
+      decide('u');
+      http
+        .expectOne({ method: 'POST', url: '/api/vacancies/v5/split' })
+        .flush(detail({ id: 'v5', status: 'fetched' }));
+      await settle();
+
+      expect(element.querySelector('li[data-id="v5"]')?.textContent).toContain(
+        'Split: two vacancies again, no link left.',
+      );
+      expect(currentId()).toBe('v5');
     });
 
     it('says why the server found the pair alike and links to its decisions', async () => {

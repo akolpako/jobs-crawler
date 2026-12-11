@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, expectWithin, LONG_REASON, test } from './fixtures';
+import { expect, expectBubble, expectWithin, LONG_REASON, test } from './fixtures';
 
 const SCREENS = [
   '/digest',
@@ -122,7 +122,7 @@ async function digestAt(page: Page, width: number): Promise<number> {
     .locator('.box')
     .filter({ has: page.getByRole('heading', { name: /Why you reject/ }) });
   const label = reasons.locator('.lab', { hasText: LONG_REASON });
-  await expect.soft(label, `Digest at ${width}px: tooltip`).toHaveAttribute('title', LONG_REASON);
+  await test.step(`Digest at ${width}px: bubble`, () => expectBubble(label, LONG_REASON));
   await test.step(`Digest at ${width}px: reason inside its block`, () =>
     expectWithin(reasons, '.lab, .track, .val'));
   return page

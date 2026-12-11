@@ -2,6 +2,7 @@ import { type APIRequestContext, type Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
+  expectRunsRead,
   expectStructure,
   FRIDAY_13_NOV_ZURICH,
   LONG_ROLE,
@@ -11,7 +12,7 @@ import {
 
 /**
  * The screens without a test of their look of their own: each in the light and the dark theme at 1440px and on a
- * phone, with the axe checks in each. The browser's clock stands on a day of the test data, so "today", "this week"
+ * phone, with the axe checks in each. The browser's clock stands on a day of the test data, so "today", "yesterday"
  * and the day of a run read the same on every day the tests run.
  */
 
@@ -45,7 +46,7 @@ const SCREENS: Screen[] = [
     async open(page, request) {
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
-      await expect(page.locator('.stage-facts').getByText(/last run/)).toBeVisible();
+      await expectRunsRead(page);
     },
     areas: { sheet: 'app-digest-page app-sheet' },
   },

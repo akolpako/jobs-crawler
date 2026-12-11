@@ -1,5 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
-import { expect, expectAccessible, ReviewScreen, SERVER, test } from './fixtures';
+import { expect, expectAccessible, expectRunsRead, ReviewScreen, SERVER, test } from './fixtures';
 
 const WIDE = { width: 1440, height: 900 } as const;
 
@@ -95,7 +95,7 @@ test.describe('Shell', () => {
     test('Digest does not scroll sideways with the stages of a run', async ({ page, request }) => {
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
-      await expect(page.locator('.stage-facts').getByText(/last run/)).toBeVisible();
+      await expectRunsRead(page);
 
       expect(await sidewaysOverflow(page)).toBe(0);
     });
@@ -161,9 +161,6 @@ function layoutShifts(page: Page): Promise<string[]> {
   );
 }
 
-/** The last run under the Collect tile of Digest once the runs are read. */
-const LAST_RUN = { en: 'last run', de: 'letzter Lauf' } as const;
-
 test.describe('Digest while it loads', () => {
   test('shows only its title until the pipeline answers', async ({ page }) => {
     let release: () => void = () => undefined;
@@ -200,7 +197,7 @@ test.describe('Digest while it loads', () => {
         await request.post(`${SERVER}/e2e/runs`);
 
         await page.goto('/digest');
-        await expect(page.locator('.stage-facts').getByText(LAST_RUN[language])).toBeVisible();
+        await expectRunsRead(page, language);
         await expect(page.locator('app-digest-page app-data-table tbody tr').first()).toBeVisible();
 
         expect(await layoutShifts(page)).toEqual([]);

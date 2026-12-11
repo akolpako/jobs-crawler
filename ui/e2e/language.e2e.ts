@@ -3,6 +3,7 @@ import { type APIRequestContext, type Page } from '@playwright/test';
 import {
   dayMasks,
   expect,
+  expectRunsRead,
   expectAccessible,
   FRIDAY_13_NOV_ZURICH,
   LONG_ROLE,
@@ -143,9 +144,6 @@ async function openVacancy(page: Page): Promise<void> {
   await expect(page.locator('app-company-card li').first()).toBeVisible();
 }
 
-/** The last run under the Collect tile of Digest once the runs are read. */
-const LAST_RUN = { ru: 'последний запуск', de: 'letzter Lauf' } as const;
-
 for (const language of ['ru', 'de'] as const) {
   test.describe(`screens, ${language}`, () => {
     test.use(LOOKS.light);
@@ -155,7 +153,7 @@ for (const language of ['ru', 'de'] as const) {
       await speak(page, language);
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
-      await expect(page.locator('.stage-facts').getByText(LAST_RUN[language])).toBeVisible();
+      await expectRunsRead(page, language);
 
       await expect(page).toHaveScreenshot(`digest-${language}-light.png`);
       await expectAccessible(page, 'app-digest-page');
@@ -276,18 +274,6 @@ function cutPlaceholders(page: Page): Promise<string[]> {
   });
 }
 
-/** The labels of the first bar list on the page that end with an ellipsis. */
-function cutBarLabels(page: Page): Promise<string[]> {
-  return page
-    .locator('app-bar-list')
-    .first()
-    .evaluate((list) =>
-      [...list.querySelectorAll<HTMLElement>('.lab')]
-        .filter((label) => label.scrollWidth > label.clientWidth)
-        .map((label) => label.textContent ?? ''),
-    );
-}
-
 /** Whether the text of the empty line of the Digest sources table sticks out of the visible part of its table. */
 function emptyLineOverflow(page: Page): Promise<{ left: boolean; right: boolean }> {
   return page.locator('app-digest-page app-data-table').evaluate((table) => {
@@ -311,12 +297,48 @@ async function digestEmptyLineWhole(page: Page): Promise<void> {
     .toEqual({ left: false, right: false });
 }
 
-/** Digest after the runs: no step of the funnel ends with an ellipsis. */
+/** The labels of the funnel, a step's or a branch's, that run into another label or out of the chart. */
+async function clashingFunnelLabels(page: Page): Promise<string[]> {
+  return page.locator('app-funnel svg.chart').evaluate((chart) => {
+    const frame = chart.getBoundingClientRect();
+    const span = (boxes: DOMRect[]) => {
+      const left = Math.min(...boxes.map((box) => box.left));
+      const top = Math.min(...boxes.map((box) => box.top));
+      const right = Math.max(...boxes.map((box) => box.right));
+      const bottom = Math.max(...boxes.map((box) => box.bottom));
+      return new DOMRect(left, top, right - left, bottom - top);
+    };
+    const labels = [...chart.querySelectorAll('g')]
+      .map((group) => ({
+        text: group.getAttribute('aria-label') ?? group.textContent?.trim() ?? '',
+        boxes: [...group.querySelectorAll('text')].map((text) => text.getBoundingClientRect()),
+      }))
+      .filter(({ boxes }) => boxes.length > 0)
+      .map(({ text, boxes }) => ({ text, box: span(boxes) }));
+    const apart = (a: DOMRect, b: DOMRect) =>
+      a.right <= b.left + 0.5 ||
+      b.right <= a.left + 0.5 ||
+      a.bottom <= b.top + 0.5 ||
+      b.bottom <= a.top + 0.5;
+    const outside = labels
+      .filter(({ box }) => box.left < frame.left - 0.5 || box.right > frame.right + 0.5)
+      .map(({ text }) => `${text} outside`);
+    const clashes = labels.flatMap((a, i) =>
+      labels
+        .slice(i + 1)
+        .filter((b) => !apart(a.box, b.box))
+        .map((b) => `${a.text} / ${b.text}`),
+    );
+    return [...outside, ...clashes];
+  });
+}
+
+/** Digest after the runs: every label of the funnel stands whole and apart. */
 async function digestFunnelWhole(page: Page, request: APIRequestContext): Promise<void> {
   await request.post(`${SERVER}/e2e/runs`);
   await page.goto('/digest');
-  await expect(page.locator('app-bar-list .lab').first()).toBeVisible();
-  expect.soft(await cutBarLabels(page), '/digest: cut funnel steps').toEqual([]);
+  await expect(page.locator('app-funnel text.name').first()).toBeVisible();
+  expect.soft(await clashingFunnelLabels(page), '/digest: funnel labels').toEqual([]);
 }
 
 const NOTHING_TO_ADD = async () => {};

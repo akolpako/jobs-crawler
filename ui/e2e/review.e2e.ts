@@ -33,7 +33,11 @@ test.describe('Review', () => {
     ]);
     await expect(review.current).toContainText(LONG_ROLE);
     await expect(review.pane.locator('h3')).toHaveText(LONG_ROLE);
-    await expect(review.pane).toContainText('Role scope: ownership of services');
+    await expect(review.pane.locator('app-chip .chip').first()).toHaveText('Plus: Role scope');
+    await expect(review.pane.locator('app-chip .chip').first()).toHaveAttribute(
+      'aria-description',
+      /^Role scope: ownership of services/,
+    );
     await expect(review.pane).toContainText('Card and instant payment processor');
     await expect(review.pane).toContainText('Own the architecture of the settlement services');
   });
@@ -219,7 +223,9 @@ test.describe('Review', () => {
     await expect(quote).toHaveAttribute('data-label', /Full-stack/);
     await expect(review.pane.locator('mark.minus')).toHaveCount(2);
 
-    await review.pane.getByRole('button', { name: /Minus: Full-stack.*Show in the text/ }).click();
+    await review.pane
+      .getByRole('button', { name: /Minus: Frontend share.*Show in the text/ })
+      .click();
     await expect(quote).toBeFocused();
 
     await review.press('o');
@@ -430,7 +436,10 @@ test.describe('Review, narrow', () => {
 
     await expect(review.pane).toHaveCount(0);
     await expect(review.current.locator('app-vacancy-preview.compact')).toBeVisible();
-    await expect(review.current).toContainText('Role scope: ownership of services');
+    await expect(review.current.locator('app-chip .chip').first()).toHaveAttribute(
+      'aria-description',
+      /^Role scope: ownership of services/,
+    );
 
     await review.current.getByRole('button', { name: /Reject/ }).click();
     await review.reasons.getByRole('button', { name: 'Frontend share' }).click();
@@ -457,6 +466,8 @@ test.describe('Review, narrow', () => {
     await expectOneRow(review.lists, '[role=tab], .other-btn');
     await review.tab('Yellow').click();
     await expect(review.current).toContainText('Senior Java Developer');
+    await review.tab('Yellow').blur();
+    await expect(page.locator('.tip-bubble')).toBeHidden();
     // The red flag's date follows today's date.
     await expect(page).toHaveScreenshot('review-phone.png', {
       mask: [page.locator('app-red-flag')],
@@ -471,34 +482,33 @@ test.describe('Review, folded help', () => {
     review = new ReviewScreen(page);
   });
 
-  test('keeps the hint and the strip folded after a reload and opens them again', async ({
+  test('starts with the hint and the strip folded, keeps them open after a reload and folds them again', async ({
     page,
   }) => {
     await review.open('green');
     const hint = page.getByRole('button', { name: 'Your turn' });
     const strip = page.getByLabel('Keys', { exact: true });
-    await hint.click();
-    await review.press('?');
     await expect(hint).toHaveAttribute('aria-expanded', 'false');
     await expect(strip).toHaveCount(0);
+    await hint.click();
+    await review.press('?');
 
     await page.reload();
 
-    await expect(hint).toHaveAttribute('aria-expanded', 'false');
-    await expect(strip).toHaveCount(0);
+    await expect(hint).toHaveAttribute('aria-expanded', 'true');
+    await expect(strip).toBeVisible();
+    await expect(strip).toContainText('? hide');
     await expect(review.current).toContainText(LONG_ROLE);
     await review.press('j');
     await expect(review.current).toContainText('Lead Java Engineer');
     await hint.click();
-    await page.getByRole('button', { name: 'Keys', exact: true }).click();
-    await expect(hint).toHaveAttribute('aria-expanded', 'true');
-    await expect(strip).toBeVisible();
-    await expect(strip).toContainText('? hide');
+    await page.getByRole('button', { name: 'Hide key hints' }).click();
+    await expect(hint).toHaveAttribute('aria-expanded', 'false');
+    await expect(strip).toHaveCount(0);
   });
 
   test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
     await review.open('green');
-    await review.press('?');
     const show = page.getByRole('button', { name: 'Keys', exact: true });
     const pane = page.locator('app-sheet section.pane');
 
@@ -534,16 +544,29 @@ for (const theme of ['light', 'dark'] as const) {
   test.describe(`Review, ${theme} theme`, () => {
     test.use({ colorScheme: theme });
 
-    test('folds the stage hint and the key strip as agreed', async ({ page }) => {
+    test('opens the stage hint and the key strip as agreed', async ({ page }) => {
       const review = new ReviewScreen(page);
       await review.open('green');
       await expect(review.pane).toContainText('Own the architecture of the settlement services');
       await page.getByRole('button', { name: 'Your turn' }).click();
-      await page.getByRole('button', { name: 'Hide key hints' }).click();
+      await page.getByRole('button', { name: 'Keys', exact: true }).click();
 
-      await expect(page.getByRole('button', { name: 'Keys', exact: true })).toBeFocused();
-      await expect(page).toHaveScreenshot(`review-help-folded-${theme}.png`);
+      await expect(page.getByRole('button', { name: 'Hide key hints' })).toBeFocused();
+      await expect(page).toHaveScreenshot(`review-help-open-${theme}.png`);
       await expectAccessible(page, 'app-review-page');
+    });
+
+    test('opens the bubble of the score from the keyboard as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('green');
+      await expect(review.pane).toContainText('Own the architecture of the settlement services');
+      await review.pane.locator('app-score .score').focus();
+
+      await expect(page.locator('.tip-bubble')).toBeVisible();
+      await expect(page.locator('.tip-bubble')).toContainText('=');
+      await expect(page).toHaveScreenshot(`review-bubble-${theme}.png`);
+      await expectAccessible(page, 'app-review-page, .tip-bubble');
+      await expect(page.locator('app-review-page [title]')).toHaveCount(0);
     });
 
     test('looks as agreed', async ({ page }) => {
@@ -579,8 +602,8 @@ for (const theme of ['light', 'dark'] as const) {
       const marks = review.pane.locator('app-chip .mark');
       await expect(marks).toHaveCount(2);
       await marks.first().hover();
-      await expect(marks.first().locator('.tip')).toBeVisible();
-      await expect(marks.first().locator('.tip')).toHaveText('The office mode is not stated');
+      await expect(page.locator('.tip-bubble')).toBeVisible();
+      await expect(page.locator('.tip-bubble')).toHaveText('The office mode is not stated');
 
       await expect(page).toHaveScreenshot(`review-mark-${theme}.png`, {
         mask: [page.locator('app-red-flag')],

@@ -53,7 +53,7 @@
           [actionLabel]="clear.next ? t().review.goTo(clear.next.name, clear.nextLeft) : undefined"
           [secondaryLabel]="undoLabel()"
           (action)="goNext()"
-          (secondary)="back()"
+          (secondary)="undoLast()"
         />
       } @else if (selected(); as list) {
         <app-vacancy-list

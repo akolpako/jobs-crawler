@@ -26,3 +26,5 @@ local/
 
 # Local instructions for the agent, with the rules of live checks; never committed.
 CLAUDE.local.md
+
+# Throwaway change to check the CI queue.

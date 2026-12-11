@@ -214,6 +214,15 @@ export interface Outcome {
     .outcome.no {
       color: var(--muted);
     }
+    @media (max-width: 899px) {
+      .head {
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+      }
+      .details,
+      .outcome {
+        padding-left: 72px;
+      }
+    }
     @media (max-width: 599px) {
       .details,
       .outcome {

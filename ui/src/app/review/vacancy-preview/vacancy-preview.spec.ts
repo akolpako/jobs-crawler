@@ -96,6 +96,29 @@ describe('VacancyPreview', () => {
     expect(opened).toEqual(['zurich']);
   });
 
+  it('says the red flag of the company in the bubble of the minus Onboarding labels so', () => {
+    const element = render(
+      {},
+      row({
+        minus: [
+          {
+            n: 6,
+            text: 'Red flags of the company: layoffs or losses',
+            weight: -2,
+            label: 'Company red flag',
+          },
+          { n: 7, text: 'Commute: 3 office days far from home', weight: -1, label: null },
+        ],
+        redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
+      }),
+    );
+
+    const [flag, commute] = Array.from(element.querySelectorAll('app-chip .minus'));
+    expect(flag.textContent).toContain('Minus: Company red flag');
+    expect(flag.getAttribute('aria-description')).toBe('Company red flag: Cut 60 jobs.');
+    expect(commute.getAttribute('aria-description')).toBe('Commute: 3 office days far from home');
+  });
+
   it('shows flags, red flags and the minuses', () => {
     const element = render(
       {},
@@ -282,6 +305,16 @@ describe('VacancyPreview', () => {
     expect(element.querySelector('app-company-card')).toBeNull();
     expect(element.querySelector('app-vacancy-text')).toBeNull();
     expect(element.querySelector('.actions')).not.toBeNull();
+  });
+
+  it('has no company section for a company without a brief', () => {
+    const element = render({ detail: detail(), company: company({ shortBrief: null }) });
+
+    expect(element.querySelector('app-company-card')).toBeNull();
+    expect([...element.querySelectorAll('h4')].map((h) => h.textContent?.trim())).not.toContain(
+      'Company',
+    );
+    expect(element.querySelector('app-vacancy-text')).not.toBeNull();
   });
 
   it('shows the badge of a watched company on a vacancy of the watch list', () => {

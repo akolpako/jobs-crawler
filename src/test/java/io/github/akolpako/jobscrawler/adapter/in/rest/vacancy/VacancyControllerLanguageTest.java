@@ -109,7 +109,7 @@ class VacancyControllerLanguageTest {
                         .uri("/api/vacancies/v1/status")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\": \"rejected\"}"))
-                .isProblem(HttpStatus.BAD_REQUEST, "Для отказа нужна причина");
+                .isProblem(HttpStatus.BAD_REQUEST, "Для отклонения нужна причина");
     }
 
     @Test

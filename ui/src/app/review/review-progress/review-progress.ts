@@ -25,9 +25,11 @@ const CIRCLE = 2 * Math.PI * 9;
           [attr.stroke-dashoffset]="offset()"
         />
       </svg>
-      <span
-        ><b>{{ left() }}</b> {{ t().review.progress.left }}</span
-      >
+      @if (left() > 0) {
+        <span
+          ><b>{{ left() }}</b> {{ t().review.progress.left }}</span
+        >
+      }
     </div>
   `,
   styles: `

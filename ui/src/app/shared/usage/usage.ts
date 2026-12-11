@@ -1,9 +1,13 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 
-/** Requests of a source today out of its daily limit; amber once the limit is reached. */
+/**
+ * Requests of a source today out of its daily limit; amber once the limit is reached. Without `phoneBar` a phone shows
+ * only the numbers, for a table that has no room for the bar there.
+ */
 @Component({
   selector: 'app-usage',
+  host: { '[class.numbers-on-phone]': '!phoneBar()' },
   template: `
     <span class="use" [class.full]="full()">
       <span class="track" aria-hidden="true"
@@ -42,12 +46,21 @@ import { I18n } from '../../i18n/i18n';
     .full {
       color: var(--minus);
     }
+    @media (max-width: 899px) {
+      :host(.numbers-on-phone) .use {
+        grid-template-columns: auto;
+      }
+      :host(.numbers-on-phone) .track {
+        display: none;
+      }
+    }
   `,
 })
 export class Usage {
   protected readonly t = inject(I18n).t;
   readonly used = input.required<number>();
   readonly limit = input.required<number>();
+  readonly phoneBar = input(true);
 
   protected readonly full = computed(() => this.used() >= this.limit());
   protected readonly percent = computed(() =>

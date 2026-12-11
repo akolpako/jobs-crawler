@@ -82,9 +82,19 @@ test.describe('Pipeline strip on a phone', () => {
           `${path}: others hidden`,
         )
         .toHaveCSS('width', '1px');
+      expect
+        .soft(await lowestStageLink(page), `${path}: stage links a finger high`)
+        .toBeGreaterThanOrEqual(40);
     }
   });
 });
+
+/** The height of the lowest link of the strip, in pixels. */
+function lowestStageLink(page: Page): Promise<number> {
+  return page
+    .locator('app-pipeline li.stage > a:not(.run)')
+    .evaluateAll((links) => Math.min(...links.map((link) => link.getBoundingClientRect().height)));
+}
 
 test.describe('Layout on a desktop', () => {
   test.use({ viewport: { width: 1600, height: 900 } });

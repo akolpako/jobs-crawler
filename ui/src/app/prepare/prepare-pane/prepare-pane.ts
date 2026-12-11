@@ -394,7 +394,7 @@ export class PreparePane {
   /** `Why Green`, the band in words of the catalog. */
   protected bandTitle(group: string): string {
     const w = this.t().review;
-    return w.why(w.lists[group] ?? w.group(group));
+    return w.why(w.lists[group] ?? w.group(group), group);
   }
   protected readonly text = viewChild(VacancyText);
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');

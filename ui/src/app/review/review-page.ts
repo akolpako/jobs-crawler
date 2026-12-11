@@ -24,6 +24,7 @@ import { beforeTheLog, decisionSentence } from '../duplicates/duplicate-words';
 import { Similar, siteMarks } from '../duplicates/similar';
 import { injectCompareRoute } from '../routing/compare-route';
 import { EmptyState } from '../shared/empty-state/empty-state';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { KeyHint, KeyHints } from '../shared/key-hints/key-hints';
 import { Sheet } from '../shared/sheet/sheet';
 import { SidePanel } from '../shared/side-panel/side-panel';
@@ -90,6 +91,7 @@ interface Cleared {
     Sheet,
     KeyHints,
     EmptyState,
+    LoadProblem,
     ListNav,
     ReviewProgress,
     VacancyList,
@@ -267,6 +269,10 @@ export class ReviewPage {
   /** The possible duplicates have buttons only: `s` and `x` do nothing there. */
   protected readonly onDuplicates = computed(() => this.selected()?.key === DUPLICATES_LIST);
   protected readonly onRejected = computed(() => this.selected()?.key === REJECTED_LIST);
+  /** The list shows rows to pick from: only then does an empty pane say that nothing is picked. */
+  protected readonly selectable = computed(
+    () => !this.cleared() && (this.selected()?.rows.length ?? 0) > 0,
+  );
   protected readonly dedupThreshold = computed(() =>
     this.review.hasValue() ? this.review.value().dedupThreshold : 1,
   );

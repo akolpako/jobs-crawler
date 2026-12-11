@@ -17,7 +17,7 @@
     @if (selected(); as list) {
       <div class="page-head">
         <h2>{{ list.name }}</h2>
-        @if (!onRejected()) {
+        @if (!onRejected() && progress().total > 0) {
           <app-review-progress [left]="progress().left" [total]="progress().total" />
         }
       </div>
@@ -33,7 +33,7 @@
       }
     </div>
     @if (loadError(); as message) {
-      <p class="notice-error message" role="alert">{{ message }}</p>
+      <app-load-problem class="message" [text]="message" (retried)="review.reload()" />
     }
 
     <section
@@ -122,7 +122,7 @@
           />
         </app-vacancy-preview>
       }
-    } @else {
+    } @else if (selectable()) {
       <p class="pane-empty">{{ t().review.nothingSelected }}</p>
     }
   </div>

@@ -41,7 +41,7 @@ describe('ListNav', () => {
     expect(element.querySelector('.label')?.textContent).toBe('Other lists');
   });
 
-  it('marks the selected tab and the lists with nothing left', () => {
+  it('marks the selected tab and prints no count for a list with nothing left', () => {
     expect(tabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual([
       'true',
       'false',
@@ -49,7 +49,8 @@ describe('ListNav', () => {
       'false',
     ]);
     expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1, -1, -1]);
-    expect(tabs()[1].querySelector('.n')?.classList).toContain('zero');
+    expect(tabs()[1].querySelector('.n')).toBeNull();
+    expect(tabs()[0].querySelector('.n')?.textContent).not.toBe('0');
   });
 
   it('selects a list by a click', () => {

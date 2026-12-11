@@ -79,7 +79,9 @@ updated with the product change.
 - Layout: never more than three boxes in a row, however wide the window: "Needs attention", "Funnel",
   "Why you reject"; "Sources today" opens the second row on the left, one column wide. A row is as tall as
   its tallest box, so a rule of the second row never cuts through a box of the first.
-- Funnel branch words: pending / filtered / merged / to evaluate / new / rejected / to apply.
+- Funnel branch words: pending / filtered / merged / to evaluate / new / watched / rejected / to apply / closed.
+  One vacancy, one branch: a watched one is its own branch of Rated, one the employer closed its own branch of
+  the step it reached.
 
 ## Review pane
 

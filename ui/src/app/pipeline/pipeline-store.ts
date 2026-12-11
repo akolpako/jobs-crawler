@@ -27,6 +27,8 @@ export class PipelineStore {
 
   /** The pipeline as read; `null` until the first answer. */
   readonly value = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
+  /** Why the last read failed; `undefined` while it has not. */
+  readonly failure = computed(() => this.resource.error());
   /** Before the first answer, a failure aside. */
   readonly loading = computed(
     () => !this.resource.hasValue() && this.resource.status() !== 'error',

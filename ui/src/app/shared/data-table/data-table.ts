@@ -47,6 +47,7 @@ export class CellTemplate {
 @Component({
   selector: 'app-data-table',
   imports: [NgTemplateOutlet],
+  host: { '[class.tight]': 'tight()' },
   template: `
     <div class="dt-wrap" tabindex="0" role="region" [attr.aria-label]="caption()">
       <table class="dt" [attr.aria-busy]="busy() || null">
@@ -184,6 +185,15 @@ export class CellTemplate {
         display: none;
       }
     }
+    /* Narrow cells for a table in one column of a page; the first column starts at the edge of the column. */
+    :host(.tight) th,
+    :host(.tight) td:not(.empty) {
+      padding: 8px 6px;
+    }
+    :host(.tight) th:first-child,
+    :host(.tight) td:first-child:not(.empty) {
+      padding-left: 0;
+    }
     .empty {
       padding: 0;
       color: var(--muted);
@@ -210,6 +220,8 @@ export class DataTable {
   /** Key of the current row; `null` for none. */
   readonly current = input<string | null>(null);
   readonly busy = input(false);
+  /** Narrow cells, for a table that has to fit one column of a page, even on a phone. */
+  readonly tight = input(false);
   readonly emptyText = input<string>();
   protected readonly empty = computed(() => this.emptyText() ?? this.t().shared.table.empty);
   /** Key of the row chosen by a click or Enter. */

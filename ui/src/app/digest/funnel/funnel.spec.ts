@@ -46,6 +46,13 @@ describe('Funnel', () => {
     );
   });
 
+  it('says so in one sentence instead of a funnel of zeros when nothing was found', () => {
+    const element = render(PIPELINE.funnel.map((step) => ({ ...step, count: 0, branches: [] })));
+
+    expect(element.querySelector('svg')).toBeNull();
+    expect(element.textContent?.trim()).toBe('Nothing found yet.');
+  });
+
   it('draws nothing without steps', () => {
     expect(render([]).querySelector('svg')).toBeNull();
   });

@@ -1,0 +1,164 @@
+/* Settings: the proposal (?v=new). Every rule is under .lean; ?v=now reads none of them. */
+
+/* The one collapsed hint of the screen: the card of Review, in the side panel. */
+.lean .side .stage-hint .hint { margin: 8px 0 0; }
+.lean #part-hint p + p { margin-top: 6px; }
+.lean #part-hint b { color: var(--muted); font-weight: 500; }
+.lean #part-hint code { font: var(--t-meta) var(--font-num); }
+
+/* The parts as one select: only under 900px, where the side panel is a row above the sheet. */
+.nav-pick { display: none; }
+
+/* A note of the mockup: closed, dashed, named as such. */
+.lean details.mock-note summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; font-weight: 500; cursor: pointer; }
+.lean details.mock-note summary::-webkit-details-marker { display: none; }
+.lean details.mock-note summary svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); transition: transform 0.2s var(--ease); }
+.lean details.mock-note[open] summary svg { transform: none; }
+.lean details.mock-note > div { margin-top: 8px; }
+.lean details.mock-note > div p { margin-top: 6px; }
+.lean .sheet > details.mock-note, .lean form > details.mock-note { margin-top: 32px; }
+
+/* "More" of a card: what the sentence and the facts do not say. */
+.lean .more-body { display: grid; gap: 10px; }
+.lean .brief-more { margin-top: 0; }
+
+/* A problem: one sentence and the button named after the fix. */
+.lean .note.problem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lean .msg .btn.small { margin-left: 8px; color: var(--text); }
+.lean .savebar .what b { font-weight: 500; }
+
+/* Criteria: a rule is its name and what it does. */
+.lean .checks .name { grid-row: auto; }
+.lean .item.builtin .line[data-tip] { cursor: default; }
+
+/* Sources: the foot says what differs. */
+.lean .src-foot [data-tip], .lean .sched [data-tip], .lean .xfoot [data-tip], .lean .facts [data-tip], .lean .uline [data-tip] { cursor: default; }
+.lean .src-foot .cell-st { gap: 6px; color: var(--text); white-space: normal; }
+.lean .lim summary { align-items: center; }
+
+/* Places: the pencil stands right after the spelling while no place is set. */
+.lean .uline { grid-template-columns: minmax(0, 300px) auto 28px; }
+.lean .uline .raw { cursor: default; }
+
+/* Proposals: the change of a rule as the words that change, one sentence, the facts. */
+.lean .pbody { gap: 10px; }
+.lean .prop .src-of { margin-left: auto; }
+.lean .pchg { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 2px 10px; font-size: var(--t-body); line-height: 1.45; }
+.lean .pchg .fld { padding-top: 2px; color: var(--muted); font-size: var(--t-meta); font-weight: 500; }
+.lean .pchg del { background: var(--red-soft); color: var(--red); text-decoration: none; }
+.lean .pchg ins { background: var(--plus-soft); color: var(--plus); text-decoration: none; }
+.lean .prop .why { max-width: 68ch; font-size: var(--t-body); line-height: 1.5; text-wrap: pretty; }
+.lean .prop .facts dd [data-tip] { border-bottom: 1px dotted var(--line-strong); }
+.lean .prop .more-body p { max-width: 68ch; font-size: var(--t-body); line-height: 1.5; }
+.lean .prop .more-body .prev { font-size: var(--t-meta); }
+.lean .empty-props p:empty { display: none; }
+.lean .empty-props h3 + .btn, .lean .empty-props p:empty + .btn { margin-top: 12px; }
+.lean .props .toolbar .seg { flex-wrap: wrap; overflow: visible; }
+
+/* Schedule: the segments wrap instead of scrolling sideways. */
+.lean .sched .seg { flex-wrap: wrap; overflow: visible; }
+.lean .sched .msg { margin-top: 14px; }
+
+/* AI: a tier is one line: its name, the models it gives now, the estimate. */
+.lean .ai .tier { flex-wrap: nowrap; align-items: center; }
+.lean .ai .tier input { margin-top: 0; }
+.lean .ai .tier .tbody { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.lean .ai .instead { flex-basis: 100%; }
+.lean .ai .est { margin-left: auto; text-align: right; }
+.lean .ai .sws { gap: 8px; justify-items: start; }
+.lean .ai .lrow .pill[data-tip] { cursor: default; }
+.lean .ai .note.quiet { margin-top: 0; }
+.lean .ai .sec-body > .note.quiet { margin-top: 8px; }
+.lean .ai .xfoot { justify-content: flex-start; }
+
+/* No keyboard: the forms do not speak of keys. */
+@media (max-width: 899px), (hover: none) {
+  .lean .edit .bar .hint { display: none; }
+}
+
+/* Phone: every part in one select with what waits beside it; controls 40px tall; nothing scrolls sideways. */
+@media (max-width: 899px) {
+  .lean #nav { display: none; }
+  .lean .nav-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px; }
+  .lean .nav-pick select { flex: 1 1 140px; width: auto; min-height: 44px; }
+  .lean .nav-wait { display: flex; gap: 6px; }
+  .lean .nav-wait .tab { min-height: 44px; padding: 4px 10px; }
+  .lean .side .stage-hint { display: block; margin-top: 4px; padding: 0 4px; border: 0; background: none; }
+  .lean .side .stage-hint .hint { margin: 0 0 8px; }
+  .lean .hint-toggle { min-height: 40px; }
+
+  .lean .add, .lean .seg button, .lean .f, .lean .line, .lean .plain-line, .lean .prow, .lean .dlist button, .lean label.switch, .lean .switchrow { min-height: 40px; }
+  .lean .add { padding-inline: 10px; }
+  .lean .search { padding-block: 0; }
+  .lean .search input { height: 38px; }
+  .lean .ibtn { width: 40px; height: 40px; }
+  .lean .lim summary { min-height: 40px; }
+  .lean details.versions summary { padding-block: 10px; }
+  .lean details.mock-note summary { min-height: 40px; }
+  /* A word that is a button inside a line keeps its size; its touch area is 40px. */
+  .lean .tag .undo, .lean .cstate .add, .lean .xbody .msg .add { position: relative; min-height: 0; }
+  .lean .tag .undo::after, .lean .cstate .add::after, .lean .xbody .msg .add::after { content: ""; position: absolute; inset: -11px -4px; }
+  .lean .uline { grid-template-columns: minmax(0, 1fr) 40px; }
+  .lean .uline > .ibtn { grid-row: 1 / 3; }
+  .lean .wline { padding-right: 4px; }
+  .lean .aliases li { min-height: 40px; }
+  .lean .pchg { grid-template-columns: minmax(0, 1fr); }
+  .lean .pfoot .acts { width: 100%; justify-content: flex-end; }
+  .lean .prop .src-of { margin-left: 0; flex-basis: 100%; }
+  .lean .sched .fg.at, .lean .sched .fg.zone, .lean .sched .fg.cron { width: 100%; }
+}
+
+/* A loading error: its heading in the size of the text. */
+.lean .xload h3 { font-size: var(--t-body); font-weight: 500; }
+
+/* The status of a source in its foot: the icon and its sentence. */
+.lean .src-foot .cell-st { display: inline-flex; align-items: center; }
+
+/* Proposals: a card is flat as a stage pane; the answers stand in its head row. */
+.lean .prop.flat .sec-head { align-items: flex-start; gap: 8px 12px; padding: 14px 14px 2px; border-bottom: 0; background: none; }
+.lean .prop.flat .ph { display: grid; flex: 1 1 260px; gap: 2px; min-width: 0; }
+.lean .prop.flat .src-of { margin-left: 0; }
+.lean .prop.flat .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.lean .prop.flat .pbody { padding-top: 8px; }
+.lean .prop .answered { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font-size: var(--t-body); }
+.lean .prop .answered .what { color: var(--text); }
+.lean .prop .rejform { padding-top: 4px; }
+
+/* A problem: the row of Needs attention on Digest. */
+.lean .attn.problem-row { max-width: 76ch; }
+.lean .attn.problem-row { margin-top: 16px; }
+.lean .attn.src-attn { margin: 0 10px 10px; }
+.lean .attn li .btn { justify-self: end; }
+
+/* Sources: the limits behind More, the changed ones beside it. */
+.lean .lim.brief-more { margin: 0; padding: 0 14px 10px; border-top: 0; background: none; }
+.lean .lim.brief-more summary { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 0; border-radius: 0; color: var(--muted); font-size: var(--t-meta); }
+.lean .lim.brief-more summary:hover { background: none; color: var(--text); }
+.lean .lim.brief-more summary .ch { font-size: var(--t-meta); }
+
+/* The switch: the knob moves by transform; no motion when the system asks for none. */
+.lean .switch input::after { transition: transform 0.15s; }
+.lean .switch input:checked::after { left: 2px; transform: translateX(14px); }
+@media (prefers-reduced-motion: reduce) { .lean .switch input, .lean .switch input::after { transition: none; } }
+.lean .sched .sched-on { margin-top: 20px; }
+
+/* Mono only for file names and the API key. */
+.lean .ai .est, .lean .raw, .lean .wchip, .lean .plist code { font-family: inherit; }
+
+@media (max-width: 899px) {
+  .lean label.switch { min-height: 40px; }
+  .lean .prop.flat .acts { width: 100%; justify-content: flex-end; }
+  .lean .attn li .btn { min-height: 40px; }
+  .lean .lim.brief-more summary { min-height: 40px; }
+}
+@media (max-width: 899px) {
+  /* A link inside the line of credits keeps its size; its touch area is 40px. */
+  .lean .credits a { position: relative; }
+  .lean .credits a::after { content: ""; position: absolute; inset: -12px -2px; }
+}
+@media (max-width: 899px) {
+  /* The page scrolls on a phone, not the sheet: the save bar stands at the foot of the window, in one row. */
+  .lean .savebar { position: fixed; right: 0; bottom: 0; left: 0; z-index: 20; margin: 0; padding: 10px 16px; }
+  .lean .savebar .what { min-width: 0; }
+  .lean .sheet:has(.savebar) { padding-bottom: 96px; }
+}

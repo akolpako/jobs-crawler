@@ -1,21 +1,9 @@
-name: CI
+name: CI jobs
 
-# Mockups and Markdown are read by nobody in the build or the image: a change of only those runs nothing,
-# a pull request run costs about 22 billed minutes (each job is rounded up to a whole minute).
-# A push to main runs every job but e2e: the pull request runs it before the merge.
+# The jobs of CI. ci-queue.yml starts them: it holds the triggers and lets one run at a time on the self-hosted
+# runners.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['design/**', '**/*.md']
-  # Dependabot's PRs are checked before they are merged.
-  pull_request:
-    paths-ignore: ['design/**', '**/*.md']
-  workflow_dispatch:
-
-# A newer push makes the older run pointless; cancelling it saves billed minutes.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 permissions:
   contents: read
@@ -34,8 +22,8 @@ env:
 # On a self-hosted runner the GitHub caches are off: moving cache archives is slow there, and the runner keeps
 # ~/.m2, ~/.npm, ~/.embedmongo and ~/.cache/jobs-crawler on its disk. What a runner lacks, the job downloads again.
 jobs:
-  # The e2e tests compile and start the server and build the UI themselves (Playwright webServer),
-  # so they run in parallel with mvn verify and the UI checks instead of after them.
+  # The e2e tests compile the server and build the UI themselves (ui/e2e/run-in-docker.sh) and run the server in
+  # a container, so they run in parallel with mvn verify and the UI checks instead of after them.
   server:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
@@ -101,7 +89,18 @@ jobs:
     if: github.event_name != 'push'
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
+    # Names the containers of this job's run (ui/e2e/run-in-docker.sh), so the last step removes only those.
+    env:
+      E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
+      # A runner takes one job at a time on its own Docker, so e2e containers found there now are left over from an
+      # earlier job that was cancelled or killed before it could remove them; they hold memory the job needs.
+      # jobs-crawler-e2e-browser-* are those of the script before ui/e2e/run-in-docker.sh, which had no label.
+      - name: Remove e2e containers of earlier jobs
+        run: |
+          { docker ps -aq --filter label=jobs-crawler-e2e; docker ps -aq --filter name=jobs-crawler-e2e-browser-; } \
+            | sort -u | xargs -r docker rm -f -v
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -109,23 +108,6 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: ${{ runner.environment == 'github-hosted' && 'maven' || '' }}
-
-      - name: Cache embedded MongoDB
-        if: runner.environment == 'github-hosted'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.embedmongo
-          key: embedmongo-${{ runner.os }}-${{ hashFiles('pom.xml') }}
-          restore-keys: embedmongo-${{ runner.os }}-
-
-      # The tests of the LinkedIn transport download the pinned curl-impersonate archive here.
-      - name: Cache test binaries
-        if: runner.environment == 'github-hosted'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/jobs-crawler
-          key: test-binaries-${{ runner.os }}-${{ hashFiles('src/test/**/CurlImpersonateBinary.java') }}
-          restore-keys: test-binaries-${{ runner.os }}-
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -137,8 +119,9 @@ jobs:
         working-directory: ui
         run: npm ci
 
-      # Chromium runs in the official Playwright image, where the screenshots in ui/e2e/screenshots are taken
-      # locally too (npm run e2e:docker), so they are compared here.
+      # MongoDB, the servers and Chromium run in containers, as locally (npm run e2e:docker); the tests connect to
+      # them on 127.0.0.1. The screenshots in ui/e2e/screenshots are taken in the same Playwright image, so they
+      # are compared here.
       - name: "UI: e2e tests"
         working-directory: ui
         run: npm run e2e:docker
@@ -152,6 +135,12 @@ jobs:
             ui/e2e-report
             ui/e2e-results
           retention-days: 7
+
+      # The script removes its containers itself; a cancelled job can kill it first, and a self-hosted runner
+      # outlives the job.
+      - name: Remove the e2e containers of this job
+        if: always()
+        run: docker ps -aq --filter "label=jobs-crawler-e2e=jobs-crawler-e2e-$E2E_RUN_ID" | xargs -r docker rm -f -v
 
   image:
     # The image of docker-compose.yml builds, starts next to MongoDB and answers.

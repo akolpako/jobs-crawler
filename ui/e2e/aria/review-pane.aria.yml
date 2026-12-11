@@ -6,8 +6,8 @@
 - button "Watch w"
 - button "Open o"
 - heading /Why Green Score \d+ of \d+, green/ [level=4]:
-  - text: ""
-  - img /Score \d+ of \d+, green/
+  - text: Why Green
+  - img /Score \d+ of \d+, green/: /\d+/
 - text: "+ Plus: Role scope + Plus: Stack + Plus: Domain + Plus: Product company"
 - term: Posted
 - definition: /\d+ Nov/

@@ -206,6 +206,8 @@ test.describe('Settings, sources, 390px', () => {
 async function resetLimitsOfJobsch(page: Page): Promise<void> {
   await card(page, 'jobs.ch').getByRole('button', { name: 'Reset limits of jobs.ch' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset limits' }).click();
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.tip-bubble')).toBeHidden();
 }
 
 /** jobs.ch has sent requests today, so a reset has something to clear; the seed has none. */

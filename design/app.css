@@ -1013,7 +1013,7 @@ dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-to
   .flow .arrow::before { left: 2px; right: 3px; }
   .flow .arrow::after { right: 2px; width: 5px; height: 5px; margin-top: -2.5px; }
   .flow .name { margin-top: 10px; font-size: var(--t-meta); }
-  .flow .run { right: -10px; bottom: -10px; width: 26px; height: 26px; border-width: 2px; }
+  .flow .run { right: -15px; bottom: -10px; width: 24px; height: 24px; border-width: 2px; }
   .flow .run svg { width: 9px; height: 9px; }
   .flow .bdg { min-width: 22px; height: 22px; padding: 0 4px; }
   .flow .bdg.ai b { margin-left: 2px; }

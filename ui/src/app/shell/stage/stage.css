@@ -307,12 +307,14 @@ a.run.off:hover {
     margin-top: 10px;
     font-size: var(--t-meta);
   }
+  /* Its left edge stays 9px inside the tile, clear of the badge of the running source; it reaches over the
+     arrow to the next stage, so it sits above it. */
   :host(.large) .run {
-    left: auto;
-    right: -10px;
-    top: calc(var(--tile) - 16px);
-    width: 26px;
-    height: 26px;
+    z-index: 1;
+    left: calc(50% + var(--tile) / 2 - 9px);
+    top: calc(var(--tile) - 14px);
+    width: 24px;
+    height: 24px;
     border-width: 2px;
   }
   :host(.large) .run svg {

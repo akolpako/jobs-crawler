@@ -27,8 +27,14 @@ describe('layoutFunnel', () => {
   it('spreads the steps over the width and leaves room for the labels of the last', () => {
     const drawing = layoutFunnel(STEPS, 444, short);
 
-    expect(drawing.steps.map((s) => s.x)).toEqual([0, 100, 200, 300, 400]);
+    expect(drawing.steps.map((s) => s.x)).toEqual([0, 98, 196, 294, 392]);
     expect(drawing.width).toBe(444);
+  });
+
+  it('leaves more room after the last step when its name is longer', () => {
+    const drawing = layoutFunnel([...STEPS.slice(0, 4), step('Bewerbungen', 21)], 444, short);
+
+    expect(drawing.steps.at(-1)?.x).toBe(365);
   });
 
   it('writes a count from a thousand on short with the exact one for its bubble', () => {
@@ -59,9 +65,23 @@ describe('layoutFunnel', () => {
     ]);
   });
 
+  it('gives every step the room of its name on a narrow chart', () => {
+    const drawing = layoutFunnel(STEPS, 340, short);
+    const xs = drawing.steps.map((s) => s.x);
+
+    expect(
+      xs.slice(1).map((x, i) => x - xs[i] >= Math.floor(STEPS[i].name.length * 6.8 + 10)),
+    ).toEqual([true, true, true, true]);
+  });
+
   it('never lets two labels overlap', () => {
     const { branches } = layoutFunnel(STEPS, 300, short);
-    const boxes = branches.map((b) => ({ x: b.labelX, y: b.numberY - 10, w: 60, h: 30 }));
+    const boxes = branches.map((b) => ({
+      x: b.labelX,
+      y: b.numberY - 10,
+      w: Math.max(b.short.length * 7.2, b.word.length * 6.8),
+      h: 30,
+    }));
 
     expect(
       boxes.filter((a, i) =>

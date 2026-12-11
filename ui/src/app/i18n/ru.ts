@@ -2105,7 +2105,7 @@ export const ru: Catalog = {
         found: 'Найдено',
         loaded: 'Загружено',
         rated: 'Оценено',
-        shortlisted: 'В шорт-листе',
+        shortlisted: 'Отобрано',
         applied: 'Отклики',
       },
       words: {

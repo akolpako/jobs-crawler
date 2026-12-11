@@ -63,13 +63,15 @@ const MAIN = 34;
 const NODE = 6;
 /** The thinnest band, so that one vacancy of thousands still shows. */
 const MIN = 3;
-/** The width left after the last step for its labels. */
+/** The least width left after the last step for its name and count; a longer name takes more. */
 const LAST = 44;
 /** The height of a branch label: its number and its word under it. */
 const ROW = 30;
 /** Estimated widths of a character of a label at 12px: the mono face of numbers and the face of words. */
 const DIGIT = 7.2;
 const LETTER = 6.8;
+/** The least space between the name of a step and the next one. */
+const GAP = 10;
 
 interface Taken {
   readonly x1: number;
@@ -87,7 +89,7 @@ export function layoutFunnel(
   width: number,
   short: (n: number) => string,
 ): FunnelDrawing {
-  const column = (width - LAST) / Math.max(steps.length - 1, 1);
+  const xs = stepPositions(steps, width, short);
   const first = steps[0]?.count ?? 0;
   const thickness = (n: number) => Math.max(first > 0 ? MAIN * (n / first) ** 0.38 : 0, MIN);
   const taken: Taken[] = [];
@@ -97,7 +99,7 @@ export function layoutFunnel(
   const branches: BranchMark[] = [];
   let bottom = TOP + MAIN;
   steps.forEach((step, i) => {
-    const x = Math.round(i * column);
+    const x = xs[i];
     const next = steps[i + 1];
     const along = next ? thickness(next.count) : 0;
     let sy = TOP + along;
@@ -134,10 +136,36 @@ export function layoutFunnel(
       said: step.said,
       tip: text === String(step.count) ? null : step.exact,
       node: { x, y: TOP, width: NODE, height: Math.max(thickness(step.count), sy - TOP) },
-      flow: next ? band(x + NODE, TOP, Math.round((i + 1) * column), TOP, along) : null,
+      flow: next ? band(x + NODE, TOP, xs[i + 1], TOP, along) : null,
     });
   });
   return { width, height: Math.ceil(bottom) + 2, steps: marks, branches };
+}
+
+/**
+ * Where each step stands. Equal columns while every name and count fits its own; otherwise each step gets the room of
+ * its name and the rest is shared out, so no name runs into the next. The last step keeps room for its own name.
+ */
+function stepPositions(
+  steps: readonly FunnelStepText[],
+  width: number,
+  short: (n: number) => string,
+): number[] {
+  const room = (step: FunnelStepText) =>
+    Math.max(step.name.length * LETTER, short(step.count).length * DIGIT) + GAP;
+  const end = steps.at(-1);
+  const last = end ? Math.max(LAST, room(end) - GAP + 4) : LAST;
+  const needs = steps.slice(0, -1).map(room);
+  const column = (width - last) / Math.max(needs.length, 1);
+  if (needs.every((need) => need <= column)) return steps.map((_, i) => Math.round(i * column));
+  const share =
+    Math.max(width - last - needs.reduce((sum, need) => sum + need, 0), 0) / needs.length;
+  let x = 0;
+  return steps.map((_, i) => {
+    const at = Math.round(x);
+    x += (needs[i] ?? 0) + share;
+    return at;
+  });
 }
 
 /** A band of thickness `t` from one point to another, curved in the middle. */

@@ -2134,7 +2134,7 @@ export const de: Catalog = {
     chart: {
       steps: {
         found: 'Gefunden',
-        loaded: 'Ganz geladen',
+        loaded: 'Geladen',
         rated: 'Bewertet',
         shortlisted: 'Vorgemerkt',
         applied: 'Beworben',

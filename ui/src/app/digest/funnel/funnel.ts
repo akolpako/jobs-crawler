@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, ElementRef, inject, input, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Schemas } from '../../api/schemas';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../../shared/tip/tip';
@@ -182,10 +191,11 @@ export class Funnel {
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const measure = () => this.width.set(Math.max(Math.floor(host.clientWidth), MIN_WIDTH));
+    // Measured right after the first render, in the same pass, so the chart never moves once the page shows it.
+    afterNextRender({ read: measure });
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() =>
-      this.width.set(Math.max(Math.floor(host.clientWidth), MIN_WIDTH)),
-    );
+    const observer = new ResizeObserver(measure);
     observer.observe(host);
     inject(DestroyRef).onDestroy(() => observer.disconnect());
   }

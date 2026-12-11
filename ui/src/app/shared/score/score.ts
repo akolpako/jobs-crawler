@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
 import { RuleText } from '../../api/criteria';
 import type { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
@@ -103,7 +103,7 @@ export class Score {
   readonly breakdown = input<string | null>(null);
   readonly tile = input(false);
   /** The keyboard reaches the score and opens its bubble. */
-  readonly reach = input(false);
+  readonly reach = input(false, { transform: booleanAttribute });
 
   private readonly t = inject(I18n).t;
 

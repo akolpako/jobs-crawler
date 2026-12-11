@@ -3,7 +3,7 @@ import { ReviewRow } from '../../api/review';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { Pill, PillTone } from '../../shared/pill/pill';
 import { Score, scoreBreakdown } from '../../shared/score/score';
-import { duplicatePill, shortDay } from '../review-view';
+import { duplicatePill, placeText, shortDay } from '../review-view';
 import { PlaceName } from '../../shared/place/place';
 import { RowCounts } from '../row-counts/row-counts';
 import { I18n } from '../../i18n/i18n';
@@ -34,7 +34,7 @@ export interface Outcome {
   imports: [CompanyAvatar, Score, Pill, RowCounts, PlaceName, Tip],
   host: {
     class: 'row',
-    tabindex: '-1',
+    '[attr.tabindex]': 'current() ? 0 : -1',
     '[class.is-current]': 'current()',
     '[class.is-decided]': 'outcome() !== null',
     '[class.rated]': 'pill() === null',
@@ -57,7 +57,9 @@ export interface Outcome {
       <span class="title">
         <span class="role" [appTip]="row().role" tipCut="">{{ row().role }}</span>
         <span class="where"
-          >{{ company() }}<app-place [location]="row()" lead=", " />{{ dated() }}</span
+          ><span class="co" [appTip]="whereTip()" tipCut=""
+            >{{ company() }}<app-place [location]="row()" lead=", " /></span
+          ><span class="when">{{ dated() }}</span></span
         >
       </span>
       @if (pill(); as pill) {
@@ -72,6 +74,7 @@ export interface Outcome {
           [minus]="row().minus"
           [marks]="marks()"
           [redFlag]="row().redFlags.length > 0"
+          [redFlagFact]="row().redFlags[0]?.fact ?? null"
         />
       }
     </div>
@@ -147,14 +150,22 @@ export interface Outcome {
       -webkit-line-clamp: 2;
       line-clamp: 2;
     }
+    /* The date is never cut: the company and the place give way. */
     .where {
-      display: block;
-      overflow: hidden;
+      display: flex;
+      min-width: 0;
       color: var(--muted);
       font-size: var(--t-meta);
       line-height: 18px;
       white-space: nowrap;
+    }
+    .co {
+      min-width: 0;
+      overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .when {
+      flex: none;
     }
     .right {
       display: flex;
@@ -243,8 +254,13 @@ export class VacancyRow {
 
   protected readonly company = computed(() => this.row().company ?? this.t().shared.hiddenEmployer);
   /** The date after company and place in a rated row, whose right edge holds the counts. */
+  /** The company and the place in full, for the bubble while they are cut. */
+  protected readonly whereTip = computed(() => {
+    const place = this.row().city ? placeText(this.t().shared.place.remote, this.row()) : '';
+    return place ? `${this.company()}, ${place}` : this.company();
+  });
   protected readonly dated = computed(() =>
-    this.pill() === null && this.row().postedAt ? ` · ${this.date()}` : '',
+    this.pill() === null && this.row().postedAt ? `\u00a0· ${this.date()}` : '',
   );
   protected readonly marks = computed(() =>
     this.row()

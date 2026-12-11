@@ -22,7 +22,7 @@ describe('Funnel', () => {
       g.querySelector('.word'),
     );
 
-    expect(branches.map((g) => g.querySelector('.word')?.textContent)).toEqual([
+    expect(branches.map((g) => g.querySelector('.word')?.textContent?.trim())).toEqual([
       'pending',
       'filtered',
       'merged',

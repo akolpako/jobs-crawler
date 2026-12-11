@@ -134,7 +134,7 @@ describe('stageViews', () => {
     ) => stageViews(withBuiltIn(builtIn, extra), () => '', undefined)[1];
 
     it.each([
-      ['ready', READY, 'evaluate', 'Evaluate with Claude now'],
+      ['ready', READY, 'evaluate', 'Start the built-in evaluation'],
       [
         'nokey',
         { blockedBy: 'key_missing' },

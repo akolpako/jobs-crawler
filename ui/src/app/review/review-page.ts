@@ -239,7 +239,7 @@ export class ReviewPage {
     if (emptyAtStart) {
       return {
         title: w.nothingYet,
-        text: w.nothingYetText(list.name),
+        text: w.nothingYetText,
         kind: 'empty',
         next,
         nextLeft,
@@ -738,6 +738,10 @@ export class ReviewPage {
 
   private keyAction(event: KeyboardEvent): (() => void) | null {
     if (event.key === 'Enter') return this.onRow(event) ? () => this.openVacancy() : null;
+    // The list is one stop of Tab: on a row, the arrows move as j and k do.
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      return this.onRow(event) ? () => void this.move(event.key === 'ArrowDown' ? 1 : -1) : null;
+    }
     const list = this.numberedList(event.key);
     if (list) return () => this.selectList(list.key);
     return this.keyActions.get(event.key) ?? null;

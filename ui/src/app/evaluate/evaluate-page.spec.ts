@@ -177,7 +177,7 @@ describe('EvaluatePage', () => {
       'Yellow 18',
       'Red 15',
       'Watch list 3',
-      'Waiting for the agent 9',
+      'Wait for evaluation 9',
       'Runs',
     ]);
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing filtered out');
@@ -193,11 +193,7 @@ describe('EvaluatePage', () => {
     const items = [...element.querySelectorAll('app-screen-nav .rows button')].map(
       (b) => b.querySelector('.name')?.textContent,
     );
-    expect(items.slice(-3)).toEqual([
-      'Waiting for the agent',
-      'Skipped by the built-in run',
-      'Runs',
-    ]);
+    expect(items.slice(-3)).toEqual(['Wait for evaluation', 'Skipped by the built-in run', 'Runs']);
     expect(element.querySelector('app-skipped-view h2')?.textContent).toBe(
       'Skipped by the built-in run',
     );

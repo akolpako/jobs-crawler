@@ -46,7 +46,7 @@ describe('Chip', () => {
     const button: HTMLButtonElement = fixture.nativeElement.querySelector('button.chip.minus');
     expect(button.title).toBe('');
     expect(button.getAttribute('aria-description')).toBe(
-      'Company type: a consultancy or a body lease',
+      'Company type: a consultancy or a body lease · Show in the text',
     );
     expect(button.textContent?.trim()).toBe('Minus: Consulting. Show in the text');
     button.click();

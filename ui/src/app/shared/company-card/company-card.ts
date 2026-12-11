@@ -1,5 +1,7 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { lineBlocks } from '../text-lines';
+import { NgTemplateOutlet } from '@angular/common';
+import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
+import { LineBlock, lineBlocks } from '../text-lines';
+import { More } from '../more/more';
 import { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
 
@@ -8,24 +10,31 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
 
 /**
  * The brief of the company the agent wrote, as paragraphs and lists the way a vacancy text is split; empty until one
- * exists.
+ * exists. `short` shows its first sentence and the known facts, the rest behind one disclosure.
  */
 @Component({
   selector: 'app-company-card',
+  imports: [More, NgTemplateOutlet],
   template: `
+    <ng-template #text let-blocks>
+      @for (block of blocks; track $index) {
+        @if (block.kind === 'p') {
+          <p>{{ block.line }}</p>
+        } @else {
+          <ul>
+            @for (item of block.items; track $index) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        }
+      }
+    </ng-template>
     <div class="company-card">
       @if (blocks().length > 0) {
-        @for (block of blocks(); track $index) {
-          @if (block.kind === 'p') {
-            <p>{{ block.line }}</p>
-          } @else {
-            <ul>
-              @for (item of block.items; track $index) {
-                <li>{{ item }}</li>
-              }
-            </ul>
-          }
-        }
+        <ng-container
+          [ngTemplateOutlet]="text"
+          [ngTemplateOutletContext]="{ $implicit: shown().lead }"
+        />
         @if (details().length > 0) {
           <dl>
             @for (detail of details(); track detail.label) {
@@ -35,6 +44,14 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
               </div>
             }
           </dl>
+        }
+        @if (shown().rest.length > 0) {
+          <app-more [label]="t().shared.companyCard.more">
+            <ng-container
+              [ngTemplateOutlet]="text"
+              [ngTemplateOutletContext]="{ $implicit: shown().rest }"
+            />
+          </app-more>
         }
       } @else {
         <p class="none">{{ t().shared.companyCard.none }}</p>
@@ -92,8 +109,13 @@ export class CompanyCard {
   readonly reviews = input<string | null>(null);
   /** `null` when unknown; shown in the language of the interface. */
   readonly interviewStyle = input<InterviewStyle | null>(null);
+  readonly short = input(false, { transform: booleanAttribute });
 
   protected readonly blocks = computed(() => lineBlocks(this.brief() ?? '', (line) => line));
+  /** What shows at once and what waits behind the disclosure. */
+  protected readonly shown = computed(() =>
+    this.short() ? splitLead(this.blocks()) : { lead: this.blocks(), rest: [] },
+  );
   protected readonly details = computed(() =>
     [
       { label: this.t().shared.companyCard.size, value: this.size() },
@@ -106,4 +128,16 @@ export class CompanyCard {
     const style = this.interviewStyle();
     return style === null ? null : this.t().shared.interviewStyles[style];
   }
+}
+
+/** The first sentence of a brief, and the rest of it: the rest of that paragraph, then the other blocks. */
+function splitLead(blocks: readonly LineBlock<string>[]): {
+  lead: LineBlock<string>[];
+  rest: LineBlock<string>[];
+} {
+  const [first, ...others] = blocks;
+  if (first?.kind !== 'p') return { lead: first ? [first] : [], rest: others };
+  const [sentence, ...more] = first.line.split(/(?<=[.!?])\s+/);
+  const tail: LineBlock<string>[] = more.length > 0 ? [{ kind: 'p', line: more.join(' ') }] : [];
+  return { lead: [{ kind: 'p', line: sentence }], rest: [...tail, ...others] };
 }

@@ -24,7 +24,8 @@ describe('RedFlag', () => {
   it('shows the fact with its source and date', () => {
     const note = render('https://news.example/cut');
 
-    expect(text(note)).toBe('Red flag. Cut 200 jobs in March. news.example, 12 Mar 2026');
+    expect(text(note)).toBe('Cut 200 jobs in March. news.example, 12 Mar 2026');
+    expect(note.getAttribute('aria-label')).toBe('Company red flag');
     expect(note.querySelector('a')?.getAttribute('href')).toBe('https://news.example/cut');
   });
 
@@ -46,7 +47,7 @@ describe('RedFlag', () => {
 
     it('says the date and the words in the language of the interface', () => {
       expect(text(render('https://news.example/cut'))).toBe(
-        'Тревожный знак. Cut 200 jobs in March. news.example, 12 мар. 2026 г.',
+        'Cut 200 jobs in March. news.example, 12 мар. 2026 г.',
       );
     });
   });

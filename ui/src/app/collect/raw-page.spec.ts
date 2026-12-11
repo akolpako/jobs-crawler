@@ -113,10 +113,10 @@ describe('RawPage', () => {
       'Bern',
       'jobs.ch',
       '13 Nov',
-      'Dropped by titlepraktik*',
+      'Filtered by titlepraktik*',
     ]);
     expect(element.querySelector('tbody .status app-pill')?.textContent?.trim()).toBe(
-      'Dropped by title',
+      'Filtered by title',
     );
     expect(element.querySelector('tbody .status code')?.textContent).toBe('praktik*');
     expect(element.querySelector('tbody app-site-badge .badge')?.getAttribute('data-letter')).toBe(
@@ -215,7 +215,7 @@ describe('RawPage', () => {
       '/api/vacancies?page=2&status=title_rejected&source=jobsch&q=java',
     );
     expect(element.querySelector('app-toolbar [aria-pressed=true]')?.textContent).toContain(
-      'Dropped by title',
+      'Filtered by title',
     );
     expect((element.querySelector('#raw-source') as HTMLSelectElement).value).toBe('jobsch');
   });

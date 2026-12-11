@@ -110,7 +110,7 @@ export const en = {
     collectNow: 'Collect now',
     evaluationRunning: 'Evaluation is already running: it was started from another tab.',
     builtIn: {
-      start: 'Evaluate with Claude now',
+      start: 'Start the built-in evaluation',
       noKey: 'Set an API key in Settings → AI to evaluate here',
       empty: 'Nothing to evaluate: the queues are empty',
       price: (model: string | null) =>
@@ -142,7 +142,7 @@ export const en = {
         fault: 'Server error, see the log',
       } as Readonly<Record<string, string>>,
       question: {
-        title: 'Evaluate with Claude?',
+        title: 'Start the built-in evaluation?',
         text: (vacancies: number, cost: string | null) =>
           `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
         queues: (filter: number, rating: number) =>
@@ -885,7 +885,7 @@ export const en = {
       group: 'Language of the text',
       original: 'Original',
       hint: 'Translated by the agent. Quotes are marked in the original.',
-      empty: 'No text yet. The next collection downloads it.',
+      empty: 'Not loaded yet. The next collection loads the text.',
       minus: (label: string) => `(minus: ${label})`,
     },
     hiddenEmployer: 'Hidden employer',
@@ -1006,7 +1006,7 @@ export const en = {
       range: (first: number, last: number, total: number) =>
         `${num(first)}–${num(last)} of ${num(total)}`,
     },
-    redFlag: 'Red flag.',
+    redFlag: 'Company red flag',
     timeline: { note: 'note', sent: 'sent', status: 'status' },
     compare: {
       title: 'Compare',
@@ -1132,6 +1132,7 @@ export const en = {
       merges: 'merges from',
     },
     companyCard: {
+      more: 'More on the company',
       none: 'No brief yet. The agent writes one when it rates a vacancy that can reach a better group.',
       size: 'Size',
       reviews: 'Reviews',
@@ -1180,8 +1181,7 @@ export const en = {
     nothingRejectedText:
       'Vacancies you turn down show here for 30 days, so you can send one back to Review.',
     nothingYet: 'Nothing here yet',
-    nothingYetText: (list: string) =>
-      `No vacancy is in ${list} yet. Vacancies come here when the agent rates the next collection.`,
+    nothingYetText: 'Vacancies come here once the next collection is evaluated.',
     clear: (list: string) => `${list} is clear`,
     nothingLeftHere: 'Nothing left to decide here.',
     nothingLeft: 'Nothing left to decide. New vacancies appear after the next collection.',
@@ -1319,7 +1319,7 @@ export const en = {
     /** What a move to a status says, whatever it came from. */
     to: {
       discovered: 'Found',
-      title_rejected: 'Dropped by the title filter',
+      title_rejected: 'Filtered by the title filter',
       fetched: 'Text downloaded',
       passed: 'Passed the filter',
       filtered: 'Filtered out',
@@ -1921,8 +1921,8 @@ export const en = {
       noPassWord: 'no pass word',
       segments: {
         all: 'All',
-        waiting: 'Waiting for text',
-        title: 'Dropped by title',
+        waiting: 'Not loaded yet',
+        title: 'Filtered by title',
         blocked: 'Blocked company',
         merged: 'Merged',
       },
@@ -1933,7 +1933,7 @@ export const en = {
         posted: 'Posted',
         status: 'Status',
       },
-      withText: 'With text',
+      withText: 'Fully loaded',
       mergedHint: 'Merged with an earlier posting: part of that vacancy, not evaluated on its own',
     },
     pairs: {
@@ -1983,7 +1983,7 @@ export const en = {
       filtered: 'Filtered out',
       filteredShort: 'Filtered',
       rated: 'Rated',
-      waiting: 'Waiting for the agent',
+      waiting: 'Wait for evaluation',
       waitingShort: 'Waiting',
       skipped: SKIPPED_VIEW,
       skippedShort: 'Skipped',
@@ -2035,8 +2035,8 @@ export const en = {
       rated: 'Rated',
     },
     waiting: {
-      lead: 'Vacancies with text that are not evaluated yet. The filter comes first, the rating second.',
-      list: 'Vacancies waiting for the agent',
+      lead: 'Fully loaded vacancies not evaluated yet. The filter comes first, the rating second.',
+      list: 'Vacancies that wait for evaluation',
       emptyTitle: 'Nothing waits',
       emptyText: 'The agent has evaluated everything.',
       textStart: 'Beginning of the text',
@@ -2210,7 +2210,7 @@ export const en = {
     },
     /** Under the name of a source that stopped: how its last run ended and when it may run again. */
     sourceNote: (result: string, next: string | null) =>
-      next ? `${result} · next ${next}` : result,
+      next ? `${result} · retry ${next}` : result,
     blocked: 'blocked',
     after: (at: string) => `after ${at}`,
     nothingNeedsYou: 'Nothing needs you now.',
@@ -2218,7 +2218,7 @@ export const en = {
     marks: { waiting: 'Waiting', blocked: 'Blocked', skipped: 'Skipped' },
     /** One sentence per kind of attention; the error the server sends goes in brackets at the end. */
     kinds: {
-      source_blocked: (name: string) => `${name} stopped: the site blocked the requests.`,
+      source_blocked: (name: string) => `${name} stopped: the site blocked the search.`,
       source_empty: (name: string) => `${name} found nothing: the site may have changed.`,
       budget_spent: (name: string) => `${name} used all its requests for today.`,
       collectFailed: (name: string, error: string | null) =>

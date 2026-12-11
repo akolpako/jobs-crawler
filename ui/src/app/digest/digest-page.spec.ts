@@ -193,7 +193,7 @@ describe('DigestPage', () => {
     expect(rows).toEqual([
       ['Succeededjobs.ch', '251', '9', '212 / 400 requests today'],
       [
-        expect.stringMatching(/^Blockedswissdevjobsblocked · next 1 Jan 2099/),
+        expect.stringMatching(/^Blockedswissdevjobsblocked · retry 1 Jan 2099/),
         '20',
         '',
         expect.stringContaining('requests today'),

@@ -103,7 +103,7 @@ export const ru: Catalog = {
     collectNow: 'Собрать сейчас',
     evaluationRunning: 'Оценка уже идёт: её запустили из другой вкладки.',
     builtIn: {
-      start: 'Оценить моделью Claude сейчас',
+      start: 'Запустить встроенную оценку',
       noKey: 'Задайте ключ в Настройках → ИИ, чтобы оценивать здесь',
       empty: 'Оценивать нечего: очереди пусты',
       price: (model: string | null) =>
@@ -135,7 +135,7 @@ export const ru: Catalog = {
         fault: 'Ошибка сервера, см. журнал',
       } as Readonly<Record<string, string>>,
       question: {
-        title: 'Оценить моделью Claude?',
+        title: 'Запустить встроенную оценку?',
         text: (vacancies: number, cost: string | null) =>
           `Оценить моделью Claude (Anthropic), вакансий на шаг: до ${num(vacancies)}${cost ? `, не дороже ${cost}` : ''}? Тексты вакансий и ваши критерии уйдут в Anthropic.`,
         queues: (filter: number, rating: number) =>
@@ -863,7 +863,7 @@ export const ru: Catalog = {
       group: 'Язык текста',
       original: 'Оригинал',
       hint: 'Перевёл агент. Цитаты отмечены в оригинале.',
-      empty: 'Текста пока нет. Его скачает следующий сбор.',
+      empty: 'Ещё не загружено. Текст загрузит следующий сбор.',
       minus: (label) => `(минус: ${label})`,
     },
     hiddenEmployer: 'Работодатель скрыт',
@@ -978,7 +978,7 @@ export const ru: Catalog = {
       label: 'Страницы',
       range: (first, last, total) => `${num(first)}–${num(last)} из ${num(total)}`,
     },
-    redFlag: 'Тревожный знак.',
+    redFlag: 'Красный флаг компании',
     timeline: { note: 'заметка', sent: 'отправлено', status: 'статус' },
     compare: {
       title: 'Сравнение',
@@ -1102,6 +1102,7 @@ export const ru: Catalog = {
       merges: 'объединяется от',
     },
     companyCard: {
+      more: 'Подробнее о компании',
       none: 'Справки пока нет. Агент пишет её, когда оценивает вакансию, которая может попасть в группу выше.',
       size: 'Размер',
       reviews: 'Отзывы',
@@ -1151,8 +1152,7 @@ export const ru: Catalog = {
     nothingRejectedText:
       'Отклонённые вакансии видны здесь 30 дней, чтобы любую можно было вернуть в Просмотр.',
     nothingYet: 'Здесь пока пусто',
-    nothingYetText: (list) =>
-      `В списке «${list}» пока нет вакансий. Они появятся, когда агент оценит следующий сбор.`,
+    nothingYetText: 'Вакансии появятся здесь, когда следующий сбор будет оценён.',
     clear: (list) => `«${list}» разобран`,
     nothingLeftHere: 'Здесь решать больше нечего.',
     nothingLeft: 'Решать больше нечего. Новые вакансии появятся после следующего сбора.',
@@ -1865,7 +1865,7 @@ export const ru: Catalog = {
       noPassWord: 'нет проходного слова',
       segments: {
         all: 'Все',
-        waiting: 'Ждут текста',
+        waiting: 'Ещё не загружены',
         title: 'Отсеяны по названию',
         blocked: 'Заблокированная компания',
         merged: 'Объединены',
@@ -1877,7 +1877,7 @@ export const ru: Catalog = {
         posted: 'Опубликована',
         status: 'Статус',
       },
-      withText: 'С текстом',
+      withText: 'Загружены полностью',
       mergedHint:
         'Объединена с более ранней публикацией: часть той вакансии, отдельно не оценивается',
     },
@@ -1926,7 +1926,7 @@ export const ru: Catalog = {
       filtered: 'Отсеяны',
       filteredShort: 'Отсеяны',
       rated: 'Оценены',
-      waiting: 'Ждут агента',
+      waiting: 'Ждут оценки',
       waitingShort: 'Ждут',
       skipped: SKIPPED_VIEW,
       skippedShort: 'Пропущенные',
@@ -1977,8 +1977,8 @@ export const ru: Catalog = {
       rated: 'Оценена',
     },
     waiting: {
-      lead: 'Вакансии с текстом, ещё не оценённые. Сначала фильтр, потом оценка.',
-      list: 'Вакансии, которые ждут агента',
+      lead: 'Полностью загруженные вакансии, ещё не оценённые. Сначала фильтр, потом оценка.',
+      list: 'Вакансии, которые ждут оценки',
       emptyTitle: 'Ничего не ждёт',
       emptyText: 'Агент оценил всё.',
       textStart: 'Начало текста',
@@ -2148,13 +2148,13 @@ export const ru: Catalog = {
       fresh: 'Новые',
       usage: 'Запросы',
     },
-    sourceNote: (result, next) => (next ? `${result} · дальше ${next}` : result),
+    sourceNote: (result, next) => (next ? `${result} · повтор ${next}` : result),
     blocked: 'заблокирован',
     after: (at) => `после ${at}`,
     nothingNeedsYou: 'Сейчас ничего не требует вашего внимания.',
     marks: { waiting: 'Ждёт', blocked: 'Заблокирован', skipped: 'Пропущены' },
     kinds: {
-      source_blocked: (name) => `${name} остановлен: сайт заблокировал запросы.`,
+      source_blocked: (name) => `${name} остановлен: сайт заблокировал поиск.`,
       source_empty: (name) => `${name} ничего не нашёл: возможно, сайт изменился.`,
       budget_spent: (name) => `${name} израсходовал запросы на сегодня.`,
       collectFailed: (name, error) => `${name}: сбой${error ? ` (${error})` : ''}.`,

@@ -33,7 +33,7 @@ function stripButton(page: Page) {
  */
 async function evaluateFromDigest(page: Page): Promise<void> {
   await page.goto('/digest');
-  await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
+  await tile(page).getByRole('button', { name: 'Start the built-in evaluation' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(
     'Evaluate with Claude (Anthropic), vacancies a step: up to 100',
@@ -41,7 +41,7 @@ async function evaluateFromDigest(page: Page): Promise<void> {
   await question.getByRole('button', { name: 'Evaluate' }).click();
   await expect(
     tile(page).getByRole('button', {
-      name: /^(Evaluate with Claude now|Nothing to evaluate: the queues are empty)$/,
+      name: /^(Start the built-in evaluation|Nothing to evaluate: the queues are empty)$/,
     }),
   ).toBeVisible({ timeout: 20_000 });
 }
@@ -113,7 +113,7 @@ test.describe('Built-in evaluation', () => {
   test('the question before a run links to Settings → AI', async ({ page, request }) => {
     await readyToEvaluate(request);
     await page.goto('/digest');
-    await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
+    await tile(page).getByRole('button', { name: 'Start the built-in evaluation' }).click();
 
     await page.getByRole('alertdialog').getByRole('link', { name: 'Settings → AI' }).click();
 

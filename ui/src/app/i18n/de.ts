@@ -102,7 +102,7 @@ export const de: Catalog = {
     collectNow: 'Jetzt sammeln',
     evaluationRunning: 'Die Bewertung läuft bereits: Sie wurde in einem anderen Tab gestartet.',
     builtIn: {
-      start: 'Jetzt mit Claude bewerten',
+      start: 'Eingebaute Bewertung starten',
       noKey: 'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest, um hier zu bewerten',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
       price: (model: string | null) =>
@@ -134,7 +134,7 @@ export const de: Catalog = {
         fault: 'Serverfehler, siehe Protokoll',
       } as Readonly<Record<string, string>>,
       question: {
-        title: 'Mit Claude bewerten?',
+        title: 'Eingebaute Bewertung starten?',
         text: (vacancies: number, cost: string | null) =>
           `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
         queues: (filter: number, rating: number) =>
@@ -871,7 +871,7 @@ export const de: Catalog = {
       group: 'Sprache des Textes',
       original: 'Original',
       hint: 'Vom Agenten übersetzt. Zitate sind im Original markiert.',
-      empty: 'Noch kein Text. Die nächste Sammlung lädt ihn herunter.',
+      empty: 'Noch nicht geladen. Die nächste Sammlung lädt den Text.',
       minus: (label) => `(Minus: ${label})`,
     },
     hiddenEmployer: 'Arbeitgeber verborgen',
@@ -986,7 +986,7 @@ export const de: Catalog = {
       label: 'Seiten',
       range: (first, last, total) => `${num(first)}–${num(last)} von ${num(total)}`,
     },
-    redFlag: 'Warnsignal.',
+    redFlag: 'Warnsignal der Firma',
     timeline: { note: 'Notiz', sent: 'gesendet', status: 'Status' },
     compare: {
       title: 'Vergleichen',
@@ -1111,6 +1111,7 @@ export const de: Catalog = {
       merges: 'zusammengeführt ab',
     },
     companyCard: {
+      more: 'Mehr zur Firma',
       none: 'Noch kein Steckbrief. Der Agent schreibt einen, wenn er eine Stelle bewertet, die eine bessere Gruppe erreichen kann.',
       size: 'Größe',
       reviews: 'Bewertungen',
@@ -1161,8 +1162,7 @@ export const de: Catalog = {
     nothingRejectedText:
       'Abgelehnte Stellen stehen hier 30 Tage lang, damit Sie eine zurück zu Sichten schicken können.',
     nothingYet: 'Hier ist noch nichts',
-    nothingYetText: (list) =>
-      `In ${list} ist noch keine Stelle. Stellen kommen hierher, wenn der Agent die nächste Sammlung bewertet.`,
+    nothingYetText: 'Stellen kommen hierher, sobald die nächste Sammlung bewertet ist.',
     clear: (list) => `${list} ist erledigt`,
     nothingLeftHere: 'Hier ist nichts mehr zu entscheiden.',
     nothingLeft: 'Nichts mehr zu entscheiden. Neue Stellen erscheinen nach der nächsten Sammlung.',
@@ -1893,7 +1893,7 @@ export const de: Catalog = {
       noPassWord: 'kein Pass-Wort',
       segments: {
         all: 'Alle',
-        waiting: 'Warten auf Text',
+        waiting: 'Noch nicht geladen',
         title: 'Nach Titel aussortiert',
         blocked: 'Gesperrte Firma',
         merged: 'Zusammengeführt',
@@ -1905,7 +1905,7 @@ export const de: Catalog = {
         posted: 'Veröffentlicht',
         status: 'Status',
       },
-      withText: 'Mit Text',
+      withText: 'Ganz geladen',
       mergedHint:
         'Mit einer früheren Ausschreibung zusammengeführt: Teil jener Stelle, nicht einzeln bewertet',
     },
@@ -1954,7 +1954,7 @@ export const de: Catalog = {
       filtered: 'Aussortiert',
       filteredShort: 'Aussortiert',
       rated: 'Bewertet',
-      waiting: 'Warten auf den Agenten',
+      waiting: 'Warten auf die Bewertung',
       waitingShort: 'Wartend',
       skipped: SKIPPED_VIEW,
       skippedShort: 'Übersprungen',
@@ -2006,8 +2006,8 @@ export const de: Catalog = {
       rated: 'Bewertet',
     },
     waiting: {
-      lead: 'Stellen mit Text, die noch nicht bewertet sind. Zuerst der Filter, dann die Bewertung.',
-      list: 'Stellen, die auf den Agenten warten',
+      lead: 'Ganz geladene Stellen, die noch nicht bewertet sind. Zuerst der Filter, dann die Bewertung.',
+      list: 'Stellen, die auf die Bewertung warten',
       emptyTitle: 'Nichts wartet',
       emptyText: 'Der Agent hat alles bewertet.',
       textStart: 'Anfang des Texts',
@@ -2180,13 +2180,13 @@ export const de: Catalog = {
       fresh: 'Neu',
       usage: 'Anfragen',
     },
-    sourceNote: (result, next) => (next ? `${result} · nächster ${next}` : result),
+    sourceNote: (result, next) => (next ? `${result} · erneut ${next}` : result),
     blocked: 'gesperrt',
     after: (at) => `nach ${at}`,
     nothingNeedsYou: 'Nichts braucht Sie gerade.',
     marks: { waiting: 'Wartet', blocked: 'Gesperrt', skipped: 'Übersprungen' },
     kinds: {
-      source_blocked: (name) => `${name} angehalten: Die Website hat die Anfragen gesperrt.`,
+      source_blocked: (name) => `${name} angehalten: Die Website hat die Suche gesperrt.`,
       source_empty: (name) =>
         `${name} hat nichts gefunden: Die Website hat sich vielleicht geändert.`,
       budget_spent: (name) => `${name} hat alle Anfragen für heute verbraucht.`,

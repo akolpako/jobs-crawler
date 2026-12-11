@@ -1,4 +1,4 @@
-import { Component, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
 
@@ -29,7 +29,7 @@ export interface ChipText {
         type="button"
         class="chip"
         [class]="kind()"
-        [appTip]="hint() ?? label"
+        [appTip]="actionTip()"
         (click)="pressed.emit()"
       >
         <span class="sr-only">{{ t().shared.chip[kind()] }}</span>{{ text()
@@ -124,4 +124,11 @@ export class Chip {
   /** What pressing the chip does, such as `Show in the text`; a plain chip without it. */
   readonly action = input<string | null>(null);
   readonly pressed = output();
+
+  /** The bubble of a chip that acts: the rule, then what pressing it does. */
+  protected readonly actionTip = computed(() => {
+    const hint = this.hint();
+    const action = this.action() ?? '';
+    return hint ? `${hint} · ${action}` : action;
+  });
 }

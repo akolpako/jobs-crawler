@@ -128,7 +128,10 @@ describe('ReviewPage', () => {
     await open();
 
     expect(title()).toBe('Group A');
-    expect(element.querySelector('.page-head .rule')?.textContent).toBe('Scores of A.');
+    expect(element.querySelector('.page-head .rule')).toBeNull();
+    expect(element.querySelector('app-list-nav [role=tab]')?.getAttribute('aria-description')).toBe(
+      'Scores of A',
+    );
     expect(counts()).toEqual(['2', '1', '1']);
     expect(currentId()).toBe('v1');
     expect(element.querySelector('app-vacancy-preview h3')?.textContent).toBe('Tech Lead Payments');
@@ -153,6 +156,26 @@ describe('ReviewPage', () => {
     await press('j');
     expect(currentId()).toBe('v2');
     await press('k');
+    expect(currentId()).toBe('v1');
+  });
+
+  it('is one stop of Tab, the current row, and moves with the arrows from a focused row', async () => {
+    await open();
+    const row = (id: string) => element.querySelector<HTMLElement>(`li[data-id="${id}"]`)!;
+
+    expect([row('v1').tabIndex, row('v2').tabIndex]).toEqual([0, -1]);
+    await press('ArrowDown', row('v1'));
+    expect(currentId()).toBe('v2');
+    expect([row('v1').tabIndex, row('v2').tabIndex]).toEqual([-1, 0]);
+    await press('ArrowUp', row('v2'));
+    expect(currentId()).toBe('v1');
+  });
+
+  it('leaves the arrows to the page outside a row', async () => {
+    await open();
+
+    await press('ArrowDown');
+
     expect(currentId()).toBe('v1');
   });
 
@@ -312,7 +335,7 @@ describe('ReviewPage', () => {
     await press('h');
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing here yet');
     expect(element.querySelector('app-empty-state p')?.textContent).toContain(
-      'No vacancy is in Group A yet',
+      'Vacancies come here once the next collection is evaluated.',
     );
   });
 

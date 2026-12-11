@@ -56,7 +56,7 @@ describe('VacancyRow', () => {
       '+2 Lead scope, +3 Java, Spring, Kafka = 5, 79/100',
     );
     expect(li.querySelector('.role')?.textContent).toBe('Tech Lead Payments');
-    expect(li.querySelector('.where')?.textContent).toBe('Halden Pay AG, Zurich · 13 Nov');
+    expect(li.querySelector('.where')?.textContent).toBe('Halden Pay AG, Zurich\u00a0· 13 Nov');
   });
 
   it('counts pluses, minuses and the marks of the criteria at the right edge, with the red flag', () => {
@@ -90,7 +90,7 @@ describe('VacancyRow', () => {
   it('says a hidden employer when the posting names none', () => {
     const { li } = render((host) => host.row.set(row({ company: null, city: null, places: [] })));
 
-    expect(li.querySelector('.where')?.textContent).toBe('Hidden employer · 13 Nov');
+    expect(li.querySelector('.where')?.textContent).toBe('Hidden employer\u00a0· 13 Nov');
   });
 
   it('cuts a long role after two lines and keeps all of it for the bubble', () => {

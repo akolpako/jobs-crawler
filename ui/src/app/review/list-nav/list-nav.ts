@@ -358,11 +358,13 @@ const STEPS: Readonly<Record<string, number>> = {
       border: 0;
       background: none;
     }
+    /* The row of tabs keeps its height while the lists load, so the sheet under it does not move. */
     @media (max-width: 1179px) {
       :host {
         display: flex;
         align-items: center;
         gap: 6px;
+        min-height: 40px;
       }
       [role='tablist'] {
         display: flex;
@@ -396,6 +398,9 @@ const STEPS: Readonly<Record<string, number>> = {
       :host,
       .nav {
         gap: 4px;
+      }
+      :host {
+        min-height: 44px;
       }
       .tab {
         min-height: 40px;

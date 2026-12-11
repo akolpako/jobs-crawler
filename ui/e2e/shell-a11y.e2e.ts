@@ -212,14 +212,14 @@ test.describe('Digest while it loads', () => {
 test.describe('Collect keeps its lists in the address', () => {
   test('Raw: the segment and the search survive a reload and Back', async ({ page }) => {
     await page.goto('/collect/raw');
-    await page.getByRole('button', { name: /Dropped by title/ }).click();
+    await page.getByRole('button', { name: /Filtered by title/ }).click();
     await page.getByRole('searchbox').fill('java');
     await expect(page).toHaveURL(/view=title/);
     await expect(page).toHaveURL(/q=java/);
 
     await page.reload();
 
-    await expect(page.getByRole('button', { name: /Dropped by title/ })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: /Filtered by title/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

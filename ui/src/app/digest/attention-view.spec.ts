@@ -60,7 +60,7 @@ describe('attentionItems', () => {
     expect(item).toEqual({
       status: 'warn',
       label: 'Blocked',
-      text: 'LinkedIn stopped: the site blocked the requests.',
+      text: 'LinkedIn stopped: the site blocked the search.',
       fix: 'Source settings',
       link: '/settings/sources',
     });

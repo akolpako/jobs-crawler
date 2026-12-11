@@ -5,9 +5,10 @@ import { CompanyCard } from './company-card';
 describe('CompanyCard', () => {
   afterEach(() => localStorage.clear());
 
-  function render(brief: string | null): HTMLElement {
+  function render(brief: string | null, short = false): HTMLElement {
     const fixture = TestBed.createComponent(CompanyCard);
     fixture.componentRef.setInput('brief', brief);
+    fixture.componentRef.setInput('short', short);
     fixture.componentRef.setInput('size', '300');
     fixture.componentRef.setInput('interviewStyle', 'practical');
     fixture.detectChanges();
@@ -45,6 +46,30 @@ describe('CompanyCard', () => {
     expect(texts(element, 'p')).toEqual(['Swiss media group.', 'Reviews not checked.']);
     expect(element.querySelectorAll('ul')).toHaveLength(1);
     expect(texts(element, 'li')).toEqual(['2026-01: 25 FTE cut.', '2026-10: 34 FTE cut.']);
+  });
+
+  it('shows its first sentence and the facts at once, the rest behind More on the company', () => {
+    const element = render(
+      'Payments for Swiss banks. About 900 people.\n- 2026-01: second office.\nProfitable.',
+      true,
+    );
+
+    expect(element.querySelector('.company-card > p')?.textContent).toBe(
+      'Payments for Swiss banks.',
+    );
+    expect(texts(element, 'dt')).toEqual(['Size', 'Interviews']);
+    expect(element.querySelector('app-more summary')?.textContent?.trim()).toBe(
+      'More on the company',
+    );
+    expect(texts(element, 'app-more p, app-more li')).toEqual([
+      'About 900 people.',
+      '2026-01: second office.',
+      'Profitable.',
+    ]);
+  });
+
+  it('needs no More for a brief of one sentence', () => {
+    expect(render('Payments for Swiss banks.', true).querySelector('app-more')).toBeNull();
   });
 
   it.each([null, '', ' \n '])('says there is no brief yet for %j', (brief) => {

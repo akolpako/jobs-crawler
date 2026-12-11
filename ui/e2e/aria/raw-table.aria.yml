@@ -9,7 +9,7 @@
         - columnheader "Posted"
         - columnheader "Status"
     - rowgroup:
-      - row /Cloud Engineer Rheintal Mechatronik AG Wabern bei Bern jobs\.ch \d+ Nov Waiting for text/:
+      - row /Cloud Engineer Rheintal Mechatronik AG Wabern bei Bern jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Cloud Engineer Rheintal Mechatronik AG":
           - link "Cloud Engineer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p9/
@@ -17,8 +17,8 @@
         - cell "Wabern bei Bern"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Java Engineer Rheintal Mechatronik AG Remote jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Java Engineer Rheintal Mechatronik AG Remote jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Java Engineer Rheintal Mechatronik AG":
           - link "Java Engineer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p8/
@@ -26,8 +26,8 @@
         - cell "Remote"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /DevOps Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Oerlikon jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /DevOps Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Oerlikon jobs\.ch \d+ Nov Not loaded yet/:
         - cell "DevOps Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
           - link "DevOps Engineer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p7/
@@ -35,8 +35,8 @@
         - cell "Oerlikon"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Software Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Software Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Software Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
           - link "Software Engineer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p6/
@@ -44,8 +44,8 @@
         - cell "Zürich"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Platform Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Cham jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Platform Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Cham jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Platform Engineer Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
           - link "Platform Engineer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p5/
@@ -53,8 +53,8 @@
         - cell "Cham"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Backend Developer Rheintal Mechatronik AG Cham jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Backend Developer Rheintal Mechatronik AG Cham jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Backend Developer Rheintal Mechatronik AG":
           - link "Backend Developer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p4/
@@ -62,8 +62,8 @@
         - cell "Cham"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Java Developer Rheintal Mechatronik AG Buchs jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Java Developer Rheintal Mechatronik AG Buchs jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Java Developer Rheintal Mechatronik AG":
           - link "Java Developer":
             - /url: https://www.jobs.ch/en/vacancies/detail/p3/
@@ -71,8 +71,8 @@
         - cell "Buchs"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich und\/oder Mägenwil jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich und\/oder Mägenwil jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
           - link "Java Consultant":
             - /url: https://www.jobs.ch/en/vacancies/detail/p2/
@@ -80,8 +80,8 @@
         - cell "Zürich und/oder Mägenwil"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
-      - row /Senior Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich und\/oder Mägenwil jobs\.ch \d+ Nov Waiting for text/:
+        - cell "Not loaded yet"
+      - row /Senior Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG Zürich und\/oder Mägenwil jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Senior Java Consultant Tannwald IT Services und Digitale Infrastruktur Ostschweiz AG":
           - link "Senior Java Consultant":
             - /url: https://www.jobs.ch/en/vacancies/detail/p1/
@@ -89,7 +89,7 @@
         - cell "Zürich und/oder Mägenwil"
         - cell "jobs.ch"
         - cell /\d+ Nov/
-        - cell "Waiting for text"
+        - cell "Not loaded yet"
       - row /Staff Software Engineer, Payments Settlement Helvetic Payments AG Bern LinkedIn \d+ Nov Merged/:
         - cell "Staff Software Engineer, Payments Settlement Helvetic Payments AG":
           - link "Staff Software Engineer, Payments Settlement":

@@ -1,32 +1,42 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { StatusIcon, StatusKind } from '../../shared/status-icon/status-icon';
+import { IconKind, StatusIcon } from '../../shared/status-icon/status-icon';
 import { I18n } from '../../i18n/i18n';
+import { StageAct } from '../../shell/stage/stage-view';
 
-/** Something to look at and the screen where it is handled. */
+/** Something that needs the user, and the one fix for it: a screen to go to or a run to start again. */
 export interface AttentionItem {
-  readonly status: StatusKind;
+  readonly status: IconKind;
+  /** The word of the icon where the status's own would mislead, such as `Waiting` for a queue. */
+  readonly label?: string;
+  /** One sentence; an error the server sends stands in brackets at its end. */
   readonly text: string;
-  /** Name of the screen, such as `Collect`. */
-  readonly linkLabel: string;
-  readonly link: string;
+  /** The button, named after the fix. */
+  readonly fix: string;
+  readonly link?: string;
   readonly queryParams?: Readonly<Record<string, string>>;
+  /** Pressing the button starts this instead of opening a screen. */
+  readonly act?: StageAct;
 }
 
-/** The list "Needs attention" of the Digest: a status, what happened and a link to where it is handled. */
+/** The rows of Needs attention on the Digest: an icon, one sentence and a button named after the fix. */
 @Component({
   selector: 'app-attention',
   imports: [StatusIcon, RouterLink],
   template: `
     @if (items().length > 0) {
       <ul class="attn">
-        @for (item of rows(); track $index) {
+        @for (item of items(); track $index) {
           <li>
-            <app-status-icon [kind]="item.status" [label]="item.label" />
-            <span>{{ item.text }}</span>
-            <a [routerLink]="item.link" [queryParams]="item.queryParams ?? null">{{
-              item.linkLabel
-            }}</a>
+            <app-status-icon [kind]="item.status" [label]="item.label" reach />
+            <span class="text">{{ item.text }}</span>
+            @if (item.act; as act) {
+              <button type="button" class="btn" (click)="acted.emit(act)">{{ item.fix }}</button>
+            } @else {
+              <a class="btn" [routerLink]="item.link" [queryParams]="item.queryParams ?? null">{{
+                item.fix
+              }}</a>
+            }
           </li>
         }
       </ul>
@@ -37,7 +47,6 @@ export interface AttentionItem {
   styles: `
     .attn {
       display: grid;
-      gap: 2px;
       margin: 0;
       padding: 0;
       list-style: none;
@@ -47,40 +56,32 @@ export interface AttentionItem {
       grid-template-columns: 18px minmax(0, 1fr) auto;
       column-gap: 10px;
       align-items: center;
-      padding: 8px 4px;
+      padding: 6px 4px;
       border-top: 1px solid var(--line);
       font-size: var(--t-body);
     }
     li:first-child {
       border-top: 0;
     }
-    a {
-      color: inherit;
-      border-bottom: 1px solid var(--line-strong);
-      font-weight: 500;
-      text-decoration: none;
+    .btn {
+      justify-self: end;
       white-space: nowrap;
-    }
-    a:hover {
-      border-bottom-color: var(--accent);
-      color: var(--accent-strong);
     }
     .none {
       margin: 0;
       color: var(--muted);
       font-size: var(--t-body);
     }
+    @media (max-width: 899px) {
+      li {
+        padding: 8px 0;
+      }
+    }
   `,
 })
 export class AttentionList {
   protected readonly t = inject(I18n).t;
   readonly items = input.required<readonly AttentionItem[]>();
-
-  /** A queue that waits says so: its icon would otherwise read "Did not run". */
-  protected readonly rows = computed(() =>
-    this.items().map((item) => ({
-      ...item,
-      label: item.status === 'idle' ? this.t().digest.waiting : undefined,
-    })),
-  );
+  /** The button of a row that starts a run again was pressed. */
+  readonly acted = output<StageAct>();
 }

@@ -2,8 +2,8 @@
   <div class="screen-head">
     <div>
       <h1>{{ t().screens.digest }}</h1>
-      @if (ready()) {
-        <p>{{ subtitle() }}</p>
+      @if (ready() && subtitle(); as line) {
+        <p>{{ line }}</p>
       }
     </div>
   </div>
@@ -17,8 +17,8 @@
     </div>
   }
 
-  <!-- The line under the title and the blocks come together once the reads that set their heights answer: a
-       page that fills in place would push what lies below. -->
+  <!-- The blocks come together once the reads that set their heights answer: a page that fills in place would push
+       what lies below. -->
   @if (ready()) {
     <section class="block">
       <div class="box flow">
@@ -43,13 +43,13 @@
     <section class="block cols">
       <div class="box">
         <h2>{{ t().digest.attention }}</h2>
-        <app-attention [items]="attention()" />
+        <app-attention [items]="attention()" (acted)="pipeline.act($event)" />
       </div>
       <div class="box">
         <h2>
           {{ t().digest.funnel }}<small>{{ t().digest.funnelNote }}</small>
         </h2>
-        <app-bar-list [bars]="funnel()" />
+        <app-funnel [steps]="funnel()" />
       </div>
       <div class="box">
         <h2>
@@ -61,25 +61,29 @@
           <p class="note">{{ t().digest.noRejections }}</p>
         }
       </div>
-    </section>
-
-    <section class="block">
-      <h2>{{ t().digest.sourcesToday }}</h2>
-      <app-data-table
-        [caption]="t().digest.sourcesToday"
-        [columns]="sourceColumns()"
-        [rows]="sourceRows()"
-        [emptyText]="t().digest.noSource"
-      >
-        <ng-template appCell="name" let-row>
-          <span class="cell-st"
-            ><app-status-icon [kind]="row.status" /><b>{{ row.name }}</b></span
-          >
-        </ng-template>
-        <ng-template appCell="usage" let-row>
-          <app-usage [used]="row.used" [limit]="row.limit" />
-        </ng-template>
-      </app-data-table>
+      <div class="box">
+        <h2>{{ t().digest.sourcesToday }}</h2>
+        <app-data-table
+          [caption]="t().digest.sourcesToday"
+          [columns]="sourceColumns()"
+          [rows]="sourceRows()"
+          [emptyText]="t().digest.noSource"
+        >
+          <ng-template appCell="name" let-row>
+            <span class="cell-st"
+              ><app-status-icon [kind]="row.status" [label]="row.label" /><b>{{
+                row.name
+              }}</b></span
+            >
+            @if (row.note) {
+              <span class="src-note">{{ row.note }}</span>
+            }
+          </ng-template>
+          <ng-template appCell="usage" let-row>
+            <app-usage [used]="row.used" [limit]="row.limit" />
+          </ng-template>
+        </app-data-table>
+      </div>
     </section>
   } @else {
     <p class="note" role="status">{{ t().common.loading }}</p>

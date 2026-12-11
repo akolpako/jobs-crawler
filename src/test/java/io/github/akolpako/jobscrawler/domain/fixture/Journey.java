@@ -34,6 +34,10 @@ public final class Journey {
     /** The id a vacancy gets when an older version's step rebuilds it; {@code StoredVacancies} stores it anew. */
     static final String LEGACY_ID = "journey-legacy";
 
+    /** The statuses the user rejects a vacancy from without rating it first. */
+    private static final Set<VacancyStatus> DECIDABLE =
+            Set.of(VacancyStatus.NEW, VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING, VacancyStatus.PREPARED);
+
     private Vacancy vacancy;
     private Instant at;
 
@@ -155,16 +159,19 @@ public final class Journey {
     }
 
     /**
-     * Rejected by the user for the reason with this key, labelled as the key reads; from {@code new}, rated yellow
-     * first when it is not rated yet.
+     * Rejected by the user for the reason with this key, labelled as the key reads; from {@code new} or from
+     * shortlisted up to prepared, rated yellow first when it is not rated yet.
      */
     public Journey rejected(String reason) {
         return rejected(new RejectReason(reason, RejectReason.labelOf(reason)));
     }
 
-    /** Rejected by the user; from {@code new}, rated yellow first when it is not rated yet. */
+    /**
+     * Rejected by the user; from {@code new} or from shortlisted up to prepared, rated yellow first when it is not rated
+     * yet.
+     */
     public Journey rejected(RejectReason reason) {
-        if (vacancy.status() != VacancyStatus.NEW) {
+        if (!DECIDABLE.contains(vacancy.status())) {
             rated(Band.YELLOW);
         }
         vacancy.reject(reason, Actor.USER, step());

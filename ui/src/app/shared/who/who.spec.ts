@@ -18,7 +18,7 @@ describe('Who', () => {
     });
 
     expect(element.querySelector('a.role')?.getAttribute('href')).toBe('https://example.org/1');
-    expect(element.querySelector('a.role')?.getAttribute('title')).toBe('Java Engineer');
+    expect(element.querySelector('a.role')?.hasAttribute('title')).toBe(false);
     expect(element.querySelector('.where')?.textContent).toBe('Sihltal Logistics AG, Zurich');
     expect(element.querySelector('.avatar')?.textContent).toBe('SL');
   });

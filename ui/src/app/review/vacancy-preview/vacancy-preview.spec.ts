@@ -40,11 +40,11 @@ describe('VacancyPreview', () => {
     return fixture.nativeElement;
   }
 
-  it('shows the head, facts, why the group, the company and the text', () => {
+  it('shows the head with the company alone, why the group, the facts, the company and the text', () => {
     const element = render({ detail: detail(), company: company() });
 
     expect(element.querySelector('h3')?.textContent).toBe('Tech Lead Payments');
-    expect(element.querySelector('.pane-head p')?.textContent).toBe('Halden Pay AG, Zurich');
+    expect(element.querySelector('.pane-head p')?.textContent).toBe('Halden Pay AG');
     const facts = [...element.querySelectorAll('app-fact-grid dt')].map((dt) => dt.textContent);
     expect(facts).toEqual(['Posted', 'Location', 'Language', 'Employment', 'Source']);
     expect(element.querySelector('app-fact-grid a')?.textContent?.trim()).toBe('jobs.ch');
@@ -53,11 +53,35 @@ describe('VacancyPreview', () => {
       'Plus: Lead scope',
       'Plus: Java, Spring, Kafka',
     ]);
-    expect(element.querySelector('.summary')?.textContent).toBe('Leads six engineers.');
+    expect(element.querySelector('.summary')).toBeNull();
+    expect(
+      [...element.querySelectorAll('section')].map(
+        (section) => section.firstElementChild?.localName,
+      ),
+    ).toEqual(['h4', 'app-fact-grid', 'h4', 'h4']);
     expect(element.querySelector('app-company-card')?.textContent).toContain(
       'Card acquirer for Swiss merchants.',
     );
     expect(element.querySelector('app-vacancy-text li')?.textContent?.trim()).toBe('Java 21');
+  });
+
+  it('names a rule by its short name in the chip and quotes it whole in the bubble', () => {
+    const element = render(
+      {},
+      row({ plus: [{ n: 1, text: 'Role scope: Lead or Staff', weight: 2, label: null }] }),
+    );
+
+    const chip = element.querySelector('app-chip .plus');
+    expect(chip?.textContent).toBe('Plus: Role scope');
+    expect(chip?.getAttribute('aria-description')).toBe('Role scope: Lead or Staff');
+  });
+
+  it('puts the score in the heading of Why, its breakdown in a bubble the keyboard reaches', () => {
+    const score = render({}).querySelector('.why h4 app-score .score');
+
+    expect(score?.textContent?.trim()).toBe('79');
+    expect(score?.getAttribute('tabindex')).toBe('0');
+    expect(score?.getAttribute('aria-description')).toContain('= 5, 79/100');
   });
 
   it('links the places of the Location fact and asks the page to open one', () => {
@@ -109,13 +133,13 @@ describe('VacancyPreview', () => {
     expect(
       [...element.querySelectorAll('app-chip .mark')].map((chip) => [
         chip.querySelector('.sr-only')?.nextSibling?.textContent,
-        chip.querySelector('.tip')?.textContent,
+        chip.getAttribute('aria-description'),
       ]),
     ).toEqual([
       ['Office', 'The office mode is not stated'],
       ['Start date unclear', en.shared.marks.otherHint],
     ]);
-    expect(element.querySelector('app-chip .system .tip')?.textContent).toBe(
+    expect(element.querySelector('app-chip .system')?.getAttribute('aria-description')).toBe(
       en.shared.marks.systemHint,
     );
   });

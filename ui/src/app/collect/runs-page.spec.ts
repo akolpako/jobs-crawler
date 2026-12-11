@@ -12,6 +12,7 @@ import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
 import { launch, run, source } from './test-data';
 import { flushProblem } from '../api/problem-testing';
+import { tipOf } from '../shared/tip/tip-testing';
 
 const SOURCES = [
   source('jobsch', {
@@ -120,14 +121,12 @@ describe('RunsPage', () => {
     );
     expect(cells[0]).toEqual(['jobs.ch', '251', '9', '6', '3', '0', '17']);
     expect(
-      [...pane.querySelectorAll('app-data-table tbody .st')].map((icon) =>
-        icon.getAttribute('title'),
-      ),
+      [...pane.querySelectorAll('app-data-table tbody .st')].map((icon) => tipOf(icon)),
     ).toEqual(['ok', 'stopped']);
     expect(
       [...pane.querySelectorAll('app-data-table th')].map((th) => th.textContent?.trim()),
     ).not.toContain('Result');
-    expect(pane.querySelector('app-kv dt [title="blocked"]')?.textContent).toBe(
+    expect(pane.querySelector('app-kv dt [aria-description="blocked"]')?.textContent).toBe(
       'Blocked by the site',
     );
     expect(pane.querySelector('.notice-error')?.textContent).toBe('linkedin: answered 999');

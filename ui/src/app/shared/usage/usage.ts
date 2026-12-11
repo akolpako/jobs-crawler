@@ -5,7 +5,7 @@ import { I18n } from '../../i18n/i18n';
 @Component({
   selector: 'app-usage',
   template: `
-    <span class="use" [class.full]="full()" [title]="text()">
+    <span class="use" [class.full]="full()">
       <span class="track" aria-hidden="true"
         ><span class="fill" [style.width.%]="percent()"></span
       ></span>
@@ -53,5 +53,4 @@ export class Usage {
   protected readonly percent = computed(() =>
     this.limit() <= 0 ? 100 : Math.min(100, (100 * this.used()) / this.limit()),
   );
-  protected readonly text = computed(() => this.t().shared.usage.title(this.used(), this.limit()));
 }

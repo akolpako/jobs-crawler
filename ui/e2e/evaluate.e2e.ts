@@ -39,7 +39,6 @@ test.describe('Evaluate', () => {
       'Staff Software Engineer, Customer Data',
     ]);
     await expect(rows.first().locator('app-score')).toBeVisible();
-    await expect(rows.first().locator('.role')).toHaveAttribute('title', LONG_ROLE);
     await expect(current).toContainText(LONG_ROLE);
     await expect(pane.locator('h3')).toHaveText(LONG_ROLE);
     await expect(pane.locator('app-rating-why h4')).toContainText('Why Green');
@@ -91,7 +90,7 @@ test.describe('Evaluate', () => {
 
   test('waiting and runs are lists with a pane too', async ({ page }) => {
     await page.goto('/evaluate?view=waiting');
-    await expect(page.locator('app-sheet .listcol h2')).toHaveText('Waiting for the agent');
+    await expect(page.locator('app-sheet .listcol h2')).toHaveText('Wait for evaluation');
     await expect(page.locator('app-sheet [pane]')).toBeAttached();
 
     await page.goto('/evaluate?view=runs');
@@ -170,7 +169,6 @@ for (const width of [1180, 1440]) {
 
     test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
       await openTwoRules(page);
-      await page.keyboard.press('?');
 
       await expectKeysClearOfPane(page);
     });

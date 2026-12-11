@@ -1,20 +1,27 @@
 import { Component, inject, input } from '@angular/core';
 import { CompanyAvatar } from '../company-avatar/company-avatar';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
-/** A vacancy in a table cell: avatar, the role in up to two lines (whole in its tooltip), company and city. */
+/** A vacancy in a table cell: avatar, the role in up to two lines (whole in its bubble while it is cut), company and city. */
 @Component({
   selector: 'app-who',
-  imports: [CompanyAvatar],
+  imports: [Tip, CompanyAvatar],
   template: `
     <app-company-avatar [name]="company()" [size]="28" [logo]="logo()" />
     <span class="text">
       @if (href(); as link) {
-        <a class="role" [href]="link" [title]="role()" target="_blank" rel="noopener noreferrer">{{
-          role()
-        }}</a>
+        <a
+          class="role"
+          [href]="link"
+          [appTip]="role()"
+          tipCut=""
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ role() }}</a
+        >
       } @else {
-        <b class="role" [title]="role()">{{ role() }}</b>
+        <b class="role" [appTip]="role()" tipCut="">{{ role() }}</b>
       }
       <span class="where"
         >{{ company() ?? t().shared.hiddenEmployer }}{{ city() ? ', ' + city() : '' }}</span

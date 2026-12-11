@@ -47,7 +47,7 @@ describe('Compare', () => {
       'Tech Lead Payments',
     ]);
     expect(element.querySelector('[data-col=a] .own')?.textContent).toBe('Kafka too.');
-    expect(element.querySelector('[data-col=b] .skipped')?.getAttribute('title')).toBe(
+    expect(element.querySelector('[data-col=b] .skipped')?.getAttribute('aria-description')).toBe(
       'Added by our adapter; not compared',
     );
     expect(element.querySelectorAll('.cmp-text .common')).toHaveLength(2);

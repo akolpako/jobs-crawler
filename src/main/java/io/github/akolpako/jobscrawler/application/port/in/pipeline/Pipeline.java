@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
  * @param openVacancies vacancies still on their way: waiting for the text, the agent, the user or the application
  *                      ({@code discovered} to {@code prepared}); none that dropped out, was applied for, closed or
  *                      merged
+ * @param funnel        every vacancy ever stored and where it is now
  */
 public record Pipeline(
         Collect collect,
@@ -29,7 +30,8 @@ public record Pipeline(
         Prepare prepare,
         Applied applied,
         List<Attention> attention,
-        int openVacancies) {
+        int openVacancies,
+        Funnel funnel) {
 
     public Pipeline {
         Objects.requireNonNull(collect, "collect");
@@ -38,6 +40,7 @@ public record Pipeline(
         Objects.requireNonNull(prepare, "prepare");
         Objects.requireNonNull(applied, "applied");
         attention = List.copyOf(attention);
+        Objects.requireNonNull(funnel, "funnel");
     }
 
     /** The stages in pipeline order. */

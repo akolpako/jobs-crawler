@@ -16,10 +16,7 @@
   <div list>
     @if (selected(); as list) {
       <div class="page-head">
-        <div>
-          <h2>{{ list.name }}</h2>
-          <p class="rule">{{ list.rule }}.</p>
-        </div>
+        <h2>{{ list.name }}</h2>
         @if (!onRejected()) {
           <app-review-progress [left]="progress().left" [total]="progress().total" />
         }

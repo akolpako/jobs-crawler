@@ -128,14 +128,17 @@ describe('ReviewPage', () => {
     await open();
 
     expect(title()).toBe('Group A');
-    expect(element.querySelector('.page-head .rule')?.textContent).toBe('Scores of A.');
+    expect(element.querySelector('.page-head .rule')).toBeNull();
+    expect(element.querySelector('app-list-nav [role=tab]')?.getAttribute('aria-description')).toBe(
+      'Scores of A',
+    );
     expect(counts()).toEqual(['2', '1', '1']);
     expect(currentId()).toBe('v1');
     expect(element.querySelector('app-vacancy-preview h3')?.textContent).toBe('Tech Lead Payments');
     expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
     expect(
       element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('3 of 3 left');
+    ).toBe('3 left');
   });
 
   it('opens the list named in the query', async () => {
@@ -153,6 +156,26 @@ describe('ReviewPage', () => {
     await press('j');
     expect(currentId()).toBe('v2');
     await press('k');
+    expect(currentId()).toBe('v1');
+  });
+
+  it('is one stop of Tab, the current row, and moves with the arrows from a focused row', async () => {
+    await open();
+    const row = (id: string) => element.querySelector<HTMLElement>(`li[data-id="${id}"]`)!;
+
+    expect([row('v1').tabIndex, row('v2').tabIndex]).toEqual([0, -1]);
+    await press('ArrowDown', row('v1'));
+    expect(currentId()).toBe('v2');
+    expect([row('v1').tabIndex, row('v2').tabIndex]).toEqual([-1, 0]);
+    await press('ArrowUp', row('v2'));
+    expect(currentId()).toBe('v1');
+  });
+
+  it('leaves the arrows to the page outside a row', async () => {
+    await open();
+
+    await press('ArrowDown');
+
     expect(currentId()).toBe('v1');
   });
 
@@ -312,7 +335,7 @@ describe('ReviewPage', () => {
     await press('h');
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing here yet');
     expect(element.querySelector('app-empty-state p')?.textContent).toContain(
-      'No vacancy is in Group A yet',
+      'Vacancies come here once the next collection is evaluated.',
     );
   });
 
@@ -624,7 +647,7 @@ describe('ReviewPage', () => {
       expect(title()).toBe('Group A');
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('1 of 1 left');
+      ).toBe('1 left');
       await press('3');
       expect(title()).toBe('Rejected');
       expect(element.querySelector('app-review-progress')).toBeNull();
@@ -648,7 +671,7 @@ describe('ReviewPage', () => {
       expect(currentId()).toBe('v7');
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('2 of 2 left');
+      ).toBe('2 left');
     });
 
     it('rejects one again with u right after sending it back', async () => {
@@ -934,7 +957,7 @@ describe('ReviewPage', () => {
 
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('1 of 1 left');
+      ).toBe('1 left');
     });
   });
 });

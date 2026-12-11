@@ -142,7 +142,7 @@ describe('historyEvents', () => {
   });
 
   it.each<[VacancyStatus | null, VacancyStatus, string]>([
-    [null, 'title_rejected', 'Dropped by the title filter'],
+    [null, 'title_rejected', 'Filtered by the title filter'],
     ['discovered', 'fetched', 'Text downloaded'],
     ['title_rejected', 'discovered', 'Let through by the title filter'],
     ['fetched', 'passed', 'Passed the filter'],

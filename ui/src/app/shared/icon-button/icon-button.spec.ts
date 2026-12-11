@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { IconButton, IconButtonIcon } from './icon-button';
+import { tipOf } from '../tip/tip-testing';
 
 @Component({
   imports: [IconButton],
@@ -29,20 +30,23 @@ describe('IconButton', () => {
     return { fixture, button };
   }
 
-  it('is a plain button named by its label, with the label as the tooltip', async () => {
+  it('is a plain button named by its label, with the label in its bubble', async () => {
     const { button } = await render('edit');
 
     expect(button.type).toBe('button');
     expect(button.getAttribute('aria-label')).toBe('Remove spelling 8005 Zürich');
-    expect(button.title).toBe('Remove spelling 8005 Zürich');
+    expect(button.hasAttribute('aria-description')).toBe(false);
+    expect(tipOf(button)).toBe('Remove spelling 8005 Zürich');
     expect(button.querySelector('svg[aria-hidden=true]')).not.toBeNull();
     expect(button.classList.contains('remove')).toBe(false);
   });
 
-  it('shows the hint as the tooltip and keeps the label as the name', async () => {
+  it('shows the hint in its bubble and keeps the label as the name', async () => {
     const { button } = await render('remove', 'Remove: its vacancies become unrecognised again');
 
-    expect(button.title).toBe('Remove: its vacancies become unrecognised again');
+    expect(button.getAttribute('aria-description')).toBe(
+      'Remove: its vacancies become unrecognised again',
+    );
     expect(button.getAttribute('aria-label')).toBe('Remove spelling 8005 Zürich');
     expect(button.classList.contains('remove')).toBe(true);
   });

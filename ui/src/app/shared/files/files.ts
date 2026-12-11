@@ -1,5 +1,6 @@
 import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 export interface FileRef {
   /** What the file is, such as `CV` or `Letter`. */
@@ -17,6 +18,7 @@ export const COPIED_MS = 1200;
  */
 @Component({
   selector: 'app-files',
+  imports: [Tip],
   template: `
     <ul class="files">
       @for (file of files(); track file.path) {
@@ -27,7 +29,7 @@ export const COPIED_MS = 1200;
             class="mono path"
             [class.copied]="copied() === file.path"
             [attr.data-copied]="t().shared.files.copied"
-            [title]="t().shared.files.copy"
+            [appTip]="t().shared.files.copy"
             (click)="copy(file.path)"
           >
             {{ file.path }}

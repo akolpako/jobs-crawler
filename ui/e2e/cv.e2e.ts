@@ -152,8 +152,8 @@ test.describe('Your CV', () => {
     await page.goto('/digest');
 
     const card = page.locator('app-attention li', { hasText: 'no CV' });
-    await expect(card).toContainText('Vacancies wait in Prepare');
-    await card.getByRole('link', { name: 'Your CV' }).click();
+    await expect(card).toContainText('There is no CV to check the vacancies of Prepare against.');
+    await card.getByRole('link', { name: 'Add CV' }).click();
 
     await expect(page).toHaveURL(/\/prepare\?list=cv$/);
   });

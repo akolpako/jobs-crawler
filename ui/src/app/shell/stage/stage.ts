@@ -2,24 +2,26 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { I18n } from '../../i18n/i18n';
 import { StagePicture } from '../../shared/stage-picture/stage-picture';
+import { Tip } from '../../shared/tip/tip';
 import { StageAct, stageTip, StageView } from './stage-view';
 
 /**
  * One stage: picture, name and marks, a link to its screen. Marks: `AI` with the number waiting for the agent (pale
  * when nothing waits), amber `!` on a problem, violet number waiting for the user, the round button of Collect and
  * Evaluate (play, Stop while the built-in evaluation runs, grey when it cannot start).
- * `strip` is a tab; `large` (Digest) a tile with the marks on its corners and the numbers under it. In the strip a
- * count over 99 reads `99+`, the exact one is in the tooltip; under 900px only the open stage shows its name, so all
- * five fit on a phone.
+ * `strip` is a tab; `large` (Digest) a tile with the marks on its corners and its name under it, nothing more. A stage
+ * has one bubble, on its link: the problem or the state of its run and its numbers; the marks carry none of their own.
+ * In the strip a count over 99 reads `99+`, the exact one is in the bubble; under 900px only the open stage shows its
+ * name, so all five fit on a phone.
  */
 @Component({
   selector: 'li[app-stage]',
-  imports: [RouterLink, StagePicture],
+  imports: [RouterLink, StagePicture, Tip],
   template: `
     @if (size() === 'strip') {
       <a
         [routerLink]="stage().link"
-        [title]="tip()"
+        [appTip]="tip()"
         [attr.aria-current]="current() ? 'page' : null"
       >
         <app-stage-picture
@@ -30,17 +32,17 @@ import { StageAct, stageTip, StageView } from './stage-view';
         />
         <span class="word">{{ stage().name }}</span>
         @if (stage().waitingForAgent !== null) {
-          <span class="cnt ai" [class.none]="!stage().waitingForAgent" [title]="aiText()"
+          <span class="cnt ai" [class.none]="!stage().waitingForAgent"
             >AI{{ aiCount() }}<span class="sr-only">: {{ aiText() }}</span></span
           >
         }
         @if (stage().problem; as problem) {
-          <span class="cnt warn" [title]="problem"
+          <span class="cnt warn"
             >!<span class="sr-only">: {{ problem }}</span></span
           >
         }
         @if (stage().waitingForUser > 0) {
-          <span class="cnt you" [title]="youText()"
+          <span class="cnt you"
             >{{ youCount() }}<span class="sr-only"> {{ youText() }}</span></span
           >
         }
@@ -50,28 +52,22 @@ import { StageAct, stageTip, StageView } from './stage-view';
         <a
           class="tile"
           [routerLink]="stage().link"
-          [title]="tip()"
+          [appTip]="tip()"
           [attr.aria-current]="current() ? 'page' : null"
           ><app-stage-picture
             class="pic"
             [key]="stage().key"
             [running]="stage().running"
             [source]="stage().source"
-          /><span class="sr-only">{{ stage().name }}: {{ tip() }}</span></a
+          /><span class="sr-only">{{ stage().name }}</span></a
         >
         @if (stage().problem; as problem) {
-          <span class="bdg warn" [title]="problem" aria-hidden="true">!</span>
+          <span class="bdg warn" aria-hidden="true">!</span>
         } @else if (stage().waitingForUser > 0) {
-          <span class="bdg you" [title]="youText()" aria-hidden="true">{{
-            stage().waitingForUser
-          }}</span>
+          <span class="bdg you" aria-hidden="true">{{ stage().waitingForUser }}</span>
         }
         @if (stage().waitingForAgent !== null) {
-          <span
-            class="bdg ai"
-            [class.has]="stage().waitingForAgent"
-            [title]="aiText()"
-            aria-hidden="true"
+          <span class="bdg ai" [class.has]="stage().waitingForAgent" aria-hidden="true"
             >AI
             @if (stage().waitingForAgent) {
               <b>{{ stage().waitingForAgent }}</b>
@@ -80,34 +76,16 @@ import { StageAct, stageTip, StageView } from './stage-view';
         }
       </span>
       <span class="name" aria-hidden="true">{{ stage().name }}</span>
-      <span class="stage-facts">
-        @if (stage().problem ?? stage().state; as state) {
-          @if (!stage().problem && stage().stateQuery; as query) {
-            <a
-              class="state link"
-              [routerLink]="stage().link"
-              [queryParams]="query"
-              [title]="stage().stateTip ?? ''"
-              >{{ state }}</a><br />
-          } @else {
-            <span class="state">{{ state }}</span><br />
-          }
-        }
-        @for (fact of stage().facts; track $index) {
-          @if (fact.count !== undefined) {
-            <b>{{ fact.count }}</b>&ngsp;
-          }
-          {{ fact.text }}<br />
-        }
-      </span>
-      @if (stage().drop; as drop) {
-        <span class="drop">{{ drop }}</span>
-      }
     }
     @if (stage().run; as run) {
       @switch (run.act) {
         @case ('settings') {
-          <a class="run off" routerLink="/settings/ai" [title]="run.tip" [attr.aria-label]="run.tip"
+          <a
+            class="run off"
+            routerLink="/settings/ai"
+            [appTip]="run.tip"
+            tipSilent
+            [attr.aria-label]="run.tip"
             ><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg
           ></a>
         }
@@ -115,7 +93,8 @@ import { StageAct, stageTip, StageView } from './stage-view';
           <button
             class="run stop"
             type="button"
-            [title]="run.tip"
+            [appTip]="run.tip"
+            tipSilent
             [attr.aria-label]="run.tip"
             [disabled]="startDisabled()"
             (click)="act.emit('stop')"
@@ -129,7 +108,8 @@ import { StageAct, stageTip, StageView } from './stage-view';
           <button
             class="run stop"
             type="button"
-            [title]="run.tip"
+            [appTip]="run.tip"
+            tipSilent
             [attr.aria-label]="run.tip"
             disabled
           >
@@ -142,7 +122,8 @@ import { StageAct, stageTip, StageView } from './stage-view';
           <button
             class="run"
             type="button"
-            [title]="run.tip"
+            [appTip]="run.tip"
+            tipSilent
             [attr.aria-label]="run.tip"
             [disabled]="
               run.act === 'off' || startDisabled() || (run.act === 'collect' && stage().running)
@@ -176,7 +157,11 @@ export class Stage {
   readonly act = output<StageAct>();
 
   protected readonly t = inject(I18n).t;
-  protected readonly tip = computed(() => stageTip(this.stage()));
+  /** The bubble of the stage; none when it has nothing to say beyond its name. */
+  protected readonly tip = computed(() => {
+    const parts = stageTip(this.stage());
+    return parts ? this.t().pipeline.tip(this.stage().name, parts) : null;
+  });
   protected readonly aiText = computed(() => {
     const waiting = this.stage().waitingForAgent;
     const words = this.t().shell;

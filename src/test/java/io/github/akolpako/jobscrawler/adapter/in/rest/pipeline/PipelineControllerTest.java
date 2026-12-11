@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FixedCalendar;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStatus;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.PipelineUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Stats;
@@ -34,6 +35,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 class PipelineControllerTest {
 
     private static final Instant HALF_PAST_MIDNIGHT_16_NOV_ZURICH = Instant.parse("2026-11-15T23:30:00Z");
+    private static final Funnel NO_FUNNEL = new Funnel(List.of());
     private static final BuiltInStatus NOTHING_WAITS = new BuiltInStatus(
             BuiltInStatus.State.IDLE, null, null, 0, null, null, 0, BuiltInStatus.Blocker.NOTHING_WAITS, null, null);
 
@@ -84,7 +86,8 @@ class PipelineControllerTest {
                                         "r1", RunStage.COLLECT, "jobsch", "boom", HALF_PAST_MIDNIGHT_16_NOV_ZURICH),
                                 new Pipeline.AgentQueue(5),
                                 new Pipeline.DuplicatesWaiting(2)),
-                        12));
+                        12,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"collect": {"key": "collect", "running": true, "problem": false, "waitingForUser": 0,
@@ -114,6 +117,33 @@ class PipelineControllerTest {
     }
 
     @Test
+    void pipeline_funnel_givesStepsWithBranchesAndWhetherTheyWait() {
+        given(pipeline.pipeline())
+                .willReturn(new Pipeline(
+                        new Pipeline.Collect(false, List.of(), false, 0, null, 0, 0, 0),
+                        new Pipeline.Evaluate(false, false, 0, 0, 0, null, 0, Map.of(), Map.of(), NOTHING_WAITS),
+                        new Pipeline.ReviewStage(Map.of(), 0, 0, 0, 0),
+                        new Pipeline.Prepare(0, 0),
+                        new Pipeline.Applied(0, 0),
+                        List.of(),
+                        0,
+                        new Funnel(List.of(
+                                new Funnel.Step(
+                                        Funnel.StepKey.FOUND,
+                                        9,
+                                        List.of(
+                                                new Funnel.Branch(Funnel.BranchKey.PENDING, 3),
+                                                new Funnel.Branch(Funnel.BranchKey.TITLE_REJECTED, 4))),
+                                new Funnel.Step(Funnel.StepKey.LOADED, 2, List.of())))));
+
+        assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"funnel": [{"key": "found", "count": 9,
+                             "branches": [{"key": "pending", "count": 3, "waiting": true},
+                                          {"key": "title_rejected", "count": 4, "waiting": false}]},
+                            {"key": "loaded", "count": 2, "branches": []}]}""");
+    }
+
+    @Test
     void pipeline_blockedSource_givesBlocksInARowAndEndOfCooldown() {
         given(pipeline.pipeline())
                 .willReturn(new Pipeline(
@@ -129,7 +159,8 @@ class PipelineControllerTest {
                                 HALF_PAST_MIDNIGHT_16_NOV_ZURICH,
                                 2,
                                 Instant.parse("2026-11-16T12:31:00Z"))),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "source_blocked", "source": "linkedin", "name": "LinkedIn", "runId": "r2",
@@ -147,7 +178,8 @@ class PipelineControllerTest {
                         new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.PlacesWaiting(3, 1)),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "places_waiting", "unrecognisedPlaces": 3, "duplicatePlaces": 1,
@@ -164,7 +196,8 @@ class PipelineControllerTest {
                         new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.ProposalsWaiting(2)),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "proposals_waiting", "waiting": 2}]}""");
@@ -181,7 +214,8 @@ class PipelineControllerTest {
                         new Pipeline.Applied(0, 0),
                         List.of(new Pipeline.SourceEmpty(
                                 "linkedin", "LinkedIn", "r3", HALF_PAST_MIDNIGHT_16_NOV_ZURICH)),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "source_empty", "source": "linkedin", "name": "LinkedIn", "runId": "r3",
@@ -218,7 +252,8 @@ class PipelineControllerTest {
                         new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"evaluate": {"running": true,
@@ -257,7 +292,8 @@ class PipelineControllerTest {
                         new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"evaluate": {"builtIn": {"state": "idle", "runId": null, "canStart": false,
@@ -299,7 +335,8 @@ class PipelineControllerTest {
                         new Pipeline.Prepare(0, 0),
                         new Pipeline.Applied(0, 0),
                         List.of(),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"evaluate": {"builtIn": {"state": "idle", "blockedBy": "price_unknown",
@@ -323,7 +360,8 @@ class PipelineControllerTest {
                                 StopReason.MODEL_UNAVAILABLE,
                                 "No model of the tier balanced is available to the key of Anthropic",
                                 HALF_PAST_MIDNIGHT_16_NOV_ZURICH)),
-                        0));
+                        0,
+                        NO_FUNNEL));
 
         assertThat(mvc.get().uri("/api/pipeline")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"attention": [{"kind": "evaluation_failed", "runId": "r8", "reason": "model_unavailable",

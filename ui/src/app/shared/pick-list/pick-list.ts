@@ -5,6 +5,7 @@ import { Pill, PillTone } from '../pill/pill';
 import { PlaceName } from '../place/place';
 import { Score } from '../score/score';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 /** One vacancy in a pick list. */
 export interface PickItem {
@@ -41,7 +42,7 @@ export interface PickItem {
  */
 @Component({
   selector: 'app-pick-list',
-  imports: [CompanyAvatar, Pill, Score, PlaceName],
+  imports: [Tip, CompanyAvatar, Pill, Score, PlaceName],
   template: `
     <ol class="rows" [attr.aria-label]="label()">
       @for (item of items(); track item.key) {
@@ -58,7 +59,7 @@ export interface PickItem {
           >
             <app-company-avatar [name]="item.company" [size]="36" [logo]="item.logo ?? null" />
             <span class="title">
-              <b class="role" [title]="item.role">{{ item.role }}</b>
+              <b class="role" [appTip]="item.role" tipCut="">{{ item.role }}</b>
               <span class="where"
                 >{{ item.company ?? t().shared.hiddenEmployer
                 }}<app-place [location]="item.location" lead=", "
@@ -78,7 +79,7 @@ export interface PickItem {
                 }
               </span>
               @if (item.date) {
-                <span class="date" [attr.title]="item.dateHint ?? null">{{ item.date }}</span>
+                <span class="date" [appTip]="item.dateHint ?? null">{{ item.date }}</span>
               }
             </span>
           </button>

@@ -1,11 +1,13 @@
 import { Component, input } from '@angular/core';
+import { Tip } from '../tip/tip';
 
 export type PillTone = 'neutral' | 'violet' | 'warn' | 'ok' | 'red';
 
 /** A status as a quiet tag, so a list of them stays calm: its word in a hairline, a tone only colours the border and the text, never fills the box; a box narrower than the word cuts it with an ellipsis. */
 @Component({
   selector: 'app-pill',
-  template: `<span class="pill" [class]="tone()" [attr.title]="hint() ?? null"
+  imports: [Tip],
+  template: `<span class="pill" [class]="tone()" [appTip]="hint()"
     ><span class="text">{{ text() }}</span></span
   >`,
   styles: `
@@ -55,6 +57,6 @@ export type PillTone = 'neutral' | 'violet' | 'warn' | 'ok' | 'red';
 export class Pill {
   readonly text = input.required<string>();
   readonly tone = input<PillTone>('neutral');
-  /** Tooltip; none when absent. */
+  /** The text of its bubble; none when absent. */
   readonly hint = input<string>();
 }

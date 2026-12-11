@@ -68,26 +68,28 @@ export const de: Catalog = {
       prepare: 'Vorbereiten',
       applied: 'Beworben',
     },
-    waitingForText: (n) => `${plural('de', n, { one: 'wartet', other: 'warten' })} auf den Text`,
-    lastRun: (at) => `letzter Lauf ${at}`,
-    droppedByTitle: (n) => `${num(n)} nach Titel aussortiert`,
+    notLoaded: (n) => `${num(n)} noch nicht geladen`,
+    lastCollected: (at) => `zuletzt gesammelt ${at}`,
+    filteredByTitle: (n) => `${num(n)} nach Titel aussortiert`,
     byBlockedCompany: (n) => `${num(n)} wegen einer gesperrten Firma`,
     merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
-    waitingForAgent: (n) =>
-      `${plural('de', n, { one: 'wartet', other: 'warten' })} auf den Agenten`,
-    withAgent: () => 'gerade beim Agenten',
-    filteredOut: (n) => `${num(n)} herausgefiltert`,
+    waitForEvaluation: (n) =>
+      `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf die Bewertung`,
+    withAgent: (n) => `${num(n)} gerade beim Agenten`,
+    filteredByRules: (n) => `${num(n)} nach harten Regeln aussortiert`,
     /** The groups of rated vacancies in the facts of Review. */
     groups: { green: 'grün', yellow: 'gelb', red: 'rot', watch: 'Beobachtung' },
     group: (name, n) => `${name} ${num(n)}`,
-    fresh: (_n, groups) => (groups ? `neu: ${groups}` : 'neu'),
-    duplicates: () => 'mögliche Duplikate',
-    watched: () => 'auf der Beobachtungsliste',
+    fresh: (n, groups) => `${num(n)} neu${groups ? `: ${groups}` : ''}`,
+    duplicates: (n) =>
+      `${num(n)} ${plural('de', n, { one: 'mögliches Duplikat', other: 'mögliche Duplikate' })}`,
+    watched: (n) => `${num(n)} auf der Beobachtungsliste`,
     rejectedByYou: (n) => `${num(n)} von Ihnen abgelehnt`,
-    toApply: () => 'zu bewerben',
+    toApply: (n) => `${num(n)} zu bewerben`,
     closed: (n) => `${num(n)} vom Arbeitgeber geschlossen`,
-    sent: () => 'gesendet',
-    thisMonth: () => 'diesen Monat',
+    applied: (n) => `${num(n)} beworben`,
+    thisMonth: (n) => `${num(n)} diesen Monat`,
+    tip: (name, parts) => `${name}: ${parts}`,
     sourceBlocked: (name) => `${name} gesperrt`,
     sourceEmpty: (name) => `${name} fand nichts`,
     budgetSpent: (name) => `${name}: Budget aufgebraucht`,
@@ -100,7 +102,7 @@ export const de: Catalog = {
     collectNow: 'Jetzt sammeln',
     evaluationRunning: 'Die Bewertung läuft bereits: Sie wurde in einem anderen Tab gestartet.',
     builtIn: {
-      start: 'Jetzt mit Claude bewerten',
+      start: 'Eingebaute Bewertung starten',
       noKey: 'Legen Sie unter Einstellungen → KI einen API-Schlüssel fest, um hier zu bewerten',
       empty: 'Nichts zu bewerten: Die Warteschlangen sind leer',
       price: (model: string | null) =>
@@ -132,7 +134,7 @@ export const de: Catalog = {
         fault: 'Serverfehler, siehe Protokoll',
       } as Readonly<Record<string, string>>,
       question: {
-        title: 'Mit Claude bewerten?',
+        title: 'Eingebaute Bewertung starten?',
         text: (vacancies: number, cost: string | null) =>
           `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
         queues: (filter: number, rating: number) =>
@@ -869,7 +871,7 @@ export const de: Catalog = {
       group: 'Sprache des Textes',
       original: 'Original',
       hint: 'Vom Agenten übersetzt. Zitate sind im Original markiert.',
-      empty: 'Noch kein Text. Die nächste Sammlung lädt ihn herunter.',
+      empty: 'Noch nicht geladen. Die nächste Sammlung lädt den Text.',
       minus: (label) => `(Minus: ${label})`,
     },
     hiddenEmployer: 'Arbeitgeber verborgen',
@@ -979,13 +981,12 @@ export const de: Catalog = {
     },
     usage: {
       today: ' Anfragen heute',
-      title: (used, limit) => `${num(used)} von ${num(limit)} Anfragen heute`,
     },
     pager: {
       label: 'Seiten',
       range: (first, last, total) => `${num(first)}–${num(last)} von ${num(total)}`,
     },
-    redFlag: 'Warnsignal.',
+    redFlag: 'Warnsignal der Firma',
     timeline: { note: 'Notiz', sent: 'gesendet', status: 'Status' },
     compare: {
       title: 'Vergleichen',
@@ -1110,6 +1111,7 @@ export const de: Catalog = {
       merges: 'zusammengeführt ab',
     },
     companyCard: {
+      more: 'Mehr zur Firma',
       none: 'Noch kein Steckbrief. Der Agent schreibt einen, wenn er eine Stelle bewertet, die eine bessere Gruppe erreichen kann.',
       size: 'Größe',
       reviews: 'Bewertungen',
@@ -1160,8 +1162,7 @@ export const de: Catalog = {
     nothingRejectedText:
       'Abgelehnte Stellen stehen hier 30 Tage lang, damit Sie eine zurück zu Sichten schicken können.',
     nothingYet: 'Hier ist noch nichts',
-    nothingYetText: (list) =>
-      `In ${list} ist noch keine Stelle. Stellen kommen hierher, wenn der Agent die nächste Sammlung bewertet.`,
+    nothingYetText: 'Stellen kommen hierher, sobald die nächste Sammlung bewertet ist.',
     clear: (list) => `${list} ist erledigt`,
     nothingLeftHere: 'Hier ist nichts mehr zu entscheiden.',
     nothingLeft: 'Nichts mehr zu entscheiden. Neue Stellen erscheinen nach der nächsten Sammlung.',
@@ -1189,8 +1190,8 @@ export const de: Catalog = {
       similar: 'ähnliche',
     },
     progress: {
-      title: 'Stellen der Gruppen, in diesem Durchgang entschieden',
-      of: 'von',
+      title: (decided, total) =>
+        `In diesem Durchgang entschieden: ${num(decided)} von ${num(total)} Stellen der Gruppen`,
       left: 'offen',
     },
     nav: { lists: 'Listen', otherLists: 'Weitere Listen', other: 'Weitere' },
@@ -1892,7 +1893,7 @@ export const de: Catalog = {
       noPassWord: 'kein Pass-Wort',
       segments: {
         all: 'Alle',
-        waiting: 'Warten auf Text',
+        waiting: 'Noch nicht geladen',
         title: 'Nach Titel aussortiert',
         blocked: 'Gesperrte Firma',
         merged: 'Zusammengeführt',
@@ -1904,7 +1905,7 @@ export const de: Catalog = {
         posted: 'Veröffentlicht',
         status: 'Status',
       },
-      withText: 'Mit Text',
+      withText: 'Ganz geladen',
       mergedHint:
         'Mit einer früheren Ausschreibung zusammengeführt: Teil jener Stelle, nicht einzeln bewertet',
     },
@@ -1953,7 +1954,7 @@ export const de: Catalog = {
       filtered: 'Aussortiert',
       filteredShort: 'Aussortiert',
       rated: 'Bewertet',
-      waiting: 'Warten auf den Agenten',
+      waiting: 'Warten auf die Bewertung',
       waitingShort: 'Wartend',
       skipped: SKIPPED_VIEW,
       skippedShort: 'Übersprungen',
@@ -2005,8 +2006,8 @@ export const de: Catalog = {
       rated: 'Bewertet',
     },
     waiting: {
-      lead: 'Stellen mit Text, die noch nicht bewertet sind. Zuerst der Filter, dann die Bewertung.',
-      list: 'Stellen, die auf den Agenten warten',
+      lead: 'Ganz geladene Stellen, die noch nicht bewertet sind. Zuerst der Filter, dann die Bewertung.',
+      list: 'Stellen, die auf die Bewertung warten',
       emptyTitle: 'Nichts wartet',
       emptyText: 'Der Agent hat alles bewertet.',
       textStart: 'Anfang des Texts',
@@ -2121,91 +2122,125 @@ export const de: Catalog = {
     },
   },
   digest: {
-    open: (n, count) => `${n} ${count === 1 ? 'offene Stelle' : 'offene Stellen'}`,
-    nextOne: (at) => `Nächste ${end(at)}`,
-    noneScheduled: 'Keine Sammlung ist geplant.',
+    lastCollected: (at) => `Zuletzt gesammelt ${at}`,
     attention: 'Braucht Aufmerksamkeit',
     funnel: 'Trichter',
-    funnelNote: 'diese Woche gefundene Stellen',
+    funnelNote: 'seit Beginn',
     whyReject: 'Warum Sie ablehnen',
     whyRejectNote: 'letzte 30 Tage',
     noRejections: 'Keine Ablehnungen in den letzten 30 Tagen.',
     sourcesToday: 'Quellen heute',
     noSource: 'Keine Quelle ist aktiv.',
-    bars: {
-      found: 'Gefunden',
-      passedTitle: 'Titelregeln passiert',
-      fetched: 'Mit Text',
-      passedFilters: 'Filter passiert',
-      shortlisted: 'Vorgemerkt',
-      applied: 'Beworben',
+    chart: {
+      steps: {
+        found: 'Gefunden',
+        loaded: 'Geladen',
+        rated: 'Bewertet',
+        shortlisted: 'Vorgemerkt',
+        applied: 'Beworben',
+      },
+      words: {
+        pending: 'offen',
+        title_rejected: 'aussortiert',
+        company_blocked: 'gesperrt',
+        merged: 'zusammengeführt',
+        filtered: 'aussortiert',
+        to_evaluate: 'zu bewerten',
+        new: 'neu',
+        watched: 'beobachtet',
+        to_apply: 'zu bewerben',
+        rejected: 'abgelehnt',
+        closed: 'geschlossen',
+      },
+      phrases: {
+        pending: (n) => `${num(n)} noch nicht geladen`,
+        title_rejected: (n) => `${num(n)} nach Titel aussortiert`,
+        company_blocked: (n) => `${num(n)} wegen einer gesperrten Firma aussortiert`,
+        merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
+        filtered: (n) => `${num(n)} nach harten Regeln aussortiert`,
+        to_evaluate: (n) =>
+          `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf die Bewertung`,
+        new: (n) => `${num(n)} neu in Sichten`,
+        watched: (n) => `${num(n)} auf der Beobachtungsliste`,
+        to_apply: (n) => `${num(n)} zu bewerben`,
+        rejected: (n) => `${num(n)} von Ihnen abgelehnt`,
+        closed: (n) => `${num(n)} vom Arbeitgeber geschlossen`,
+      },
+      exact: (step, n) => `${step}: ${num(n)}`,
+      label: (steps) => `Trichter seit Beginn: ${steps}`,
+      step: (step, n) => `${step} ${num(n)}`,
+      thousands: (n) => `${n} Tsd.`,
+      waiting: 'wartet',
+      out: 'raus',
+      notToScale: 'Breiten nicht maßstäblich',
     },
     columns: {
       name: 'Quelle',
-      result: 'Letzter Lauf',
       found: 'Gefunden',
       fresh: 'Neu',
-      usage: 'Anfragen heute',
-      next: 'Nächster Lauf erlaubt',
+      usage: 'Anfragen',
     },
-    noRunYet: 'noch kein Lauf',
-    anyTime: 'jederzeit',
+    sourceNote: (result, next) => (next ? `${result} · erneut ${next}` : result),
+    blocked: 'gesperrt',
     after: (at) => `nach ${at}`,
     nothingNeedsYou: 'Nichts braucht Sie gerade.',
-    waiting: 'Wartet',
+    marks: { waiting: 'Wartet', blocked: 'Gesperrt', skipped: 'Übersprungen' },
     kinds: {
+      source_blocked: (name) => `${name} angehalten: Die Website hat die Suche gesperrt.`,
       source_empty: (name) =>
-        `${name} hat nichts gefunden, wo sonst Stellen waren; die Website hat sich vielleicht geändert.`,
-      budget_spent: (name) => `${name} hat sein Anfragebudget für heute aufgebraucht.`,
-      closed_in_preparation: (company, role) =>
-        `${company ?? 'Der Arbeitgeber'} hat ${role ?? 'eine Stelle'} entfernt, die Sie vorbereiten.`,
+        `${name} hat nichts gefunden: Die Website hat sich vielleicht geändert.`,
+      budget_spent: (name) => `${name} hat alle Anfragen für heute verbraucht.`,
+      collectFailed: (name, error) => `${name} ist fehlgeschlagen${error ? ` (${error})` : ''}.`,
+      evaluationFailed: (step, error) =>
+        `Der Schritt ${step} ist fehlgeschlagen${error ? ` (${error})` : ''}.`,
+      steps: { filter: 'Filter', rating: 'Bewertung', collect: 'Sammeln' },
+      builtInFailed: {
+        key_rejected: 'Bewertung angehalten: Anthropic hat den API-Schlüssel abgelehnt.',
+        billing: 'Bewertung angehalten: Anthropic hat wegen der Abrechnung abgelehnt.',
+        model_unavailable:
+          'Bewertung angehalten: Kein bekanntes Modell ist für den API-Schlüssel verfügbar.',
+        rate_limited: 'Bewertung angehalten: Anthropic hat die Anfragen begrenzt.',
+        unavailable: 'Bewertung angehalten: Anthropic war nicht erreichbar.',
+        interrupted: 'Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
+        fault: 'Bewertung durch einen Serverfehler angehalten.',
+      } as Readonly<Record<string, string>>,
+      builtInRejected: (error: string | null) =>
+        `Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? ` (${error})` : ''}.`,
+      builtInFailedOther: 'Die Bewertung ist fehlgeschlagen.',
+      skipped: (n) =>
+        `${num(n)} ${plural('de', n, { one: 'Stelle wurde', other: 'Stellen wurden' })} von der eingebauten Bewertung übersprungen.`,
       agent_queue: (n) =>
-        `${num(n)} ${n === 1 ? 'Stelle wartet' : 'Stellen warten'} auf den Agenten. Führen Sie /jobs evaluate in Claude Code aus.`,
+        `${num(n)} ${plural('de', n, { one: 'Stelle wartet', other: 'Stellen warten' })} auf die Bewertung.`,
+      closed_in_preparation: (company, role) =>
+        `${company ?? 'Der Arbeitgeber'} hat ${role ?? 'eine Stelle'} geschlossen, die Sie vorbereiten.`,
       duplicates_waiting: (n) =>
-        `${num(n)} ${n === 1 ? 'mögliches Duplikat wartet' : 'mögliche Duplikate warten'} darauf, dass Sie zusammenführen oder trennen.`,
-      cv_missing: `In „${PREPARE}“ warten Stellen, aber es gibt keinen Lebenslauf, mit dem sie verglichen werden.`,
+        `${num(n)} ${plural('de', n, { one: 'mögliches Duplikat wartet', other: 'mögliche Duplikate warten' })} auf Sie.`,
+      cv_missing: `Es gibt keinen Lebenslauf, mit dem die Stellen in „${PREPARE}“ verglichen werden.`,
       proposals_waiting: (n) =>
-        `${num(n)} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zur Änderung der Kriterien und Titelregeln.`,
+        `${num(n)} ${plural('de', n, { one: 'Vorschlag', other: 'Vorschläge' })} zur Änderung der Kriterien.`,
       unrecognisedPlaces: (n) => `${num(n)} ${n === 1 ? 'unerkannter Ort' : 'unerkannte Orte'}`,
       duplicatePlaces: (n) =>
         `${num(n)} ${n === 1 ? 'möglicher doppelter Ort' : 'mögliche doppelte Orte'}`,
-      source_blocked: (name, at, inARow) =>
-        `${name} hat die Anfragen${at ? ` um ${at}` : ''} abgelehnt${inARow ? `, ${num(inARow)}-mal in Folge` : ''}.`,
-      coolingUntil: (until) => `Pause bis ${until}.`,
-      collectFailed: (name, error) =>
-        `Der Lauf von ${name} ist fehlgeschlagen${error ? `: ${error}` : '.'}`,
-      evaluationFailed: (step, error) =>
-        `Der Schritt ${step} ist fehlgeschlagen${error ? `: ${error}` : '.'}`,
-      steps: { filter: 'Filter', rating: 'Bewertung', collect: 'Sammeln' },
-      builtInFailed: {
-        key_rejected:
-          'Eingebaute Bewertung angehalten: Anthropic hat den Schlüssel nicht angenommen. Ersetzen Sie ihn unter Einstellungen → KI.',
-        billing:
-          'Eingebaute Bewertung angehalten: Anthropic hat wegen der Abrechnung abgelehnt. Prüfen Sie das Guthaben in der Anthropic-Konsole.',
-        model_unavailable:
-          'Eingebaute Bewertung angehalten: Keines der Modelle, die der Server kennt, ist für diesen Anthropic-Schlüssel verfügbar. Wählen Sie die Modelle manuell oder aktualisieren Sie den Server.',
-        rate_limited:
-          'Eingebaute Bewertung angehalten: Anthropic hat die Anfragerate begrenzt. Starten Sie später.',
-        unavailable:
-          'Eingebaute Bewertung angehalten: Anthropic ist gerade nicht erreichbar. Starten Sie später.',
-        interrupted:
-          'Eingebaute Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
-        fault: 'Eingebaute Bewertung durch einen Serverfehler angehalten; siehe Protokoll.',
-      } as Readonly<Record<string, string>>,
-      builtInRejected: (error: string | null) =>
-        `Eingebaute Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? `: ${error}` : '.'}`,
-      builtInFailedOther: 'Die eingebaute Bewertung ist fehlgeschlagen.',
       evaluation: 'Bewertung',
       aSource: 'Eine Quelle',
     },
-    links: {
-      vacancy: 'Stelle',
-      places: 'Orte',
-      proposals: 'Vorschläge',
-      ai: 'Einstellungen → KI',
-      cv: 'Ihr Lebenslauf',
+    fixes: {
+      replaceKey: 'Schlüssel ersetzen',
+      checkBilling: 'Abrechnung prüfen',
+      chooseModel: 'Modell wählen',
+      tryAgain: 'Erneut versuchen',
+      runs: 'Läufe ansehen',
+      sourceSettings: 'Quelleneinstellungen',
+      evaluateAgain: 'Neu bewerten',
+      evaluate: 'Bewerten',
+      open: 'Öffnen',
+      compare: 'Vergleichen',
+      addCv: 'Lebenslauf hinzufügen',
+      places: 'Orte prüfen',
+      proposals: 'Vorschläge ansehen',
     },
   },
+
   applied: {
     statuses: {
       applied: 'Beworben',

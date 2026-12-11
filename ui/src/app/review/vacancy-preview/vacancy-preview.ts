@@ -12,7 +12,8 @@ import { FactGrid } from '../../shared/fact-grid/fact-grid';
 import { PlaceName } from '../../shared/place/place';
 import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
 import { RedFlag } from '../../shared/red-flag/red-flag';
-import { Score, scoreBreakdown } from '../../shared/score/score';
+import { ruleName, Score, scoreBreakdown } from '../../shared/score/score';
+import { RuleText } from '../../api/criteria';
 import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
 import { shortDay, vacancyFacts } from '../review-view';
 import { Formats, I18n } from '../../i18n/i18n';
@@ -77,7 +78,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           <app-company-avatar [name]="row().company" [size]="48" [logo]="logo()" />
           <div>
             <h3>{{ row().role }}</h3>
-            <p>{{ companyName() }}<app-place [location]="row()" lead=", " /></p>
+            <p>{{ companyName() }}</p>
             @if (companyWatched()) {
               <app-pill class="watch-badge" [text]="t().review.companyWatched" tone="neutral" />
             }
@@ -162,34 +163,31 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
         (opened)="openPlace.emit($event)"
       />
     </ng-template>
-    <section>
-      <app-fact-grid [facts]="facts()" />
-    </section>
-
-    <section>
-      <!-- Compact, it sits under a row of the list, whose group is an h2, and has no title of its own. -->
-      @if (compact()) {
-        <h3 class="why">{{ t().review.why(list().name) }}</h3>
-      } @else {
+    <section class="why">
+      <!-- Compact, it sits under a row of the list that shows the score already, and has no title of its own. -->
+      @if (!compact()) {
         <h4>
           {{ t().review.why(list().name) }}
+          @if (row().score !== null && row().group) {
+            <app-score
+              [score]="row().score!"
+              [band]="row().group!"
+              [breakdown]="breakdown() || null"
+              reach
+            />
+          }
         </h4>
-      }
-      @if (row().score !== null && row().group) {
-        <p class="breakdown">
-          <app-score [score]="row().score!" [band]="row().group!" />
-          <span>{{ breakdown() }}</span>
-        </p>
       }
       @if (row().plus.length + row().minus.length > 0) {
         <div class="chips">
-          @for (rule of row().plus; track rule.n) {
-            <app-chip kind="plus" [text]="rule.text" />
+          @for (rule of plusChips(); track rule.n) {
+            <app-chip kind="plus" [text]="rule.name" [hint]="rule.text" />
           }
-          @for (rule of row().minus; track rule.n) {
+          @for (rule of minusChips(); track rule.n) {
             <app-chip
               kind="minus"
-              [text]="rule.text"
+              [text]="rule.name"
+              [hint]="rule.text"
               [action]="quoted().has(rule.n) ? t().shared.chip.showInText : null"
               (pressed)="text()?.reveal(rule.n)"
             />
@@ -203,13 +201,16 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           }
         </div>
       }
-      @if (row().summary; as summary) {
-        <p class="summary">{{ summary }}</p>
-      }
       @for (flag of row().redFlags; track $index) {
         <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
       }
     </section>
+    <section>
+      <app-fact-grid [facts]="facts()" />
+    </section>
+    @if (compact() && row().summary; as summary) {
+      <p class="summary">{{ summary }}</p>
+    }
 
     @if (!compact()) {
       <section>
@@ -220,6 +221,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           [brief]="company()?.shortBrief?.text ?? null"
           [reviews]="reviews()"
           [interviewStyle]="interview()"
+          short
         />
       </section>
       <section>
@@ -298,10 +300,6 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     :host(.compact) section {
       margin-top: 14px;
     }
-    h3.why {
-      line-height: inherit;
-    }
-    h3.why,
     h4 {
       margin: 0 0 8px;
       font-size: var(--t-head);
@@ -321,14 +319,13 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     .chips + .chips {
       margin-top: 8px;
     }
-    .breakdown {
+    .why h4 {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin: 0 0 10px;
-      color: var(--muted);
-      font-size: var(--t-body);
-      font-variant-numeric: tabular-nums;
+    }
+    :host(.compact) .why {
+      margin-top: 4px;
     }
     .summary {
       margin: 10px 0 0;
@@ -439,6 +436,9 @@ export class VacancyPreview {
   protected readonly reviews = computed(() =>
     reviewsText(this.t(), this.i18n.formats(), this.company()),
   );
+  /** The chips of a rule show its short name; the bubble quotes the rule as the user wrote it. */
+  protected readonly plusChips = computed(() => this.row().plus.map(ruleChip));
+  protected readonly minusChips = computed(() => this.row().minus.map(ruleChip));
   protected readonly breakdown = computed(() => {
     const row = this.row();
     return row.raw === null || row.score === null
@@ -449,6 +449,10 @@ export class VacancyPreview {
     const style = this.company()?.interviewStyle;
     return style && style !== 'unknown' ? style : null;
   });
+}
+
+function ruleChip(rule: RuleText): { n: number; name: string; text: string } {
+  return { n: rule.n, name: ruleName(rule), text: rule.text };
 }
 
 /** A mark as `? <rule>` explained by the rule's `unclear` text, a server flag as a grey note. */

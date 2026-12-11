@@ -23,11 +23,11 @@ describe('stageViews', () => {
     expect(collect.problem).toBe('LinkedIn blocked, swissdevjobs failed, jobs.ch found nothing');
     expect(collect.source).toEqual({ letter: 'J', color: '#e30613' });
     expect(collect.run).toEqual({ act: 'collect', tip: 'Collect now' });
-    expect(collect.facts).toEqual([
-      { count: 14, text: 'waiting for text' },
-      { text: 'last run 16 Nov 2026, 06:00' },
+    expect(collect.details).toEqual([
+      '14 not loaded yet',
+      'last collected 16 Nov 2026, 06:00',
+      '187 filtered by title, 2 by a blocked company',
     ]);
-    expect(collect.drop).toBe('187 dropped by title, 2 by a blocked company');
   });
 
   it('counts what waits for the agent and for the user', () => {
@@ -42,40 +42,37 @@ describe('stageViews', () => {
 
   it('agrees the waiting words with a count of one and of many', () => {
     const words = (catalog: typeof en) => [
-      catalog.pipeline.waitingForAgent(1),
-      catalog.pipeline.waitingForAgent(2),
-      catalog.pipeline.waitingForText(1),
-      catalog.pipeline.waitingForText(2),
+      catalog.pipeline.waitForEvaluation(1),
+      catalog.pipeline.waitForEvaluation(2),
       catalog.shell.waitForAgent(1),
       catalog.shell.waitForAgent(2),
     ];
 
     expect(words(de)).toEqual([
-      'wartet auf den Agenten',
-      'warten auf den Agenten',
-      'wartet auf den Text',
-      'warten auf den Text',
+      '1 wartet auf die Bewertung',
+      '2 warten auf die Bewertung',
       '1 wartet auf den Agenten',
       '2 warten auf den Agenten',
     ]);
     expect(words(en)).toEqual([
-      'waiting for the agent',
-      'waiting for the agent',
-      'waiting for text',
-      'waiting for text',
+      '1 wait for evaluation',
+      '2 wait for evaluation',
       '1 waits for the agent',
       '2 wait for the agent',
     ]);
-    expect(words(ru).slice(0, 2)).toEqual(['ждёт агента', 'ждут агента']);
+    expect(words(ru).slice(0, 2)).toEqual(['1 ждёт оценки', '2 ждут оценки']);
   });
 
   it('gives Prepare one number of vacancies to apply to', () => {
-    expect(views[3].facts).toEqual([{ count: 4, text: 'to apply' }]);
-    expect(views[3].drop).toBe('1 closed by the employer');
+    expect(views[3].details).toEqual(['4 to apply', '1 closed by the employer']);
   });
 
   it('spells out the groups of Review from the data', () => {
-    expect(views[2].facts[0]).toEqual({ count: 6, text: 'new: A 2, B 3, C 1' });
+    expect(views[2].details[0]).toBe('6 new: A 2, B 3, C 1');
+  });
+
+  it('says no zero', () => {
+    expect(views[1].details).toEqual(['9 wait for evaluation', '31 filtered by hard rules']);
   });
 
   it('names the groups of Review in the language of the interface', () => {
@@ -84,20 +81,20 @@ describe('stageViews', () => {
       review: { ...PIPELINE.review, byGroup: { green: 12000, yellow: 2 } },
     };
     const fresh = (words: typeof ru.pipeline) =>
-      stageViews(pipeline, () => '', words)[2].facts[0].text;
+      stageViews(pipeline, () => '', words)[2].details[0];
 
-    expect(fresh(ru.pipeline)).toBe('новые: зелёные 12\u00a0000, жёлтые 2');
-    expect(fresh(de.pipeline)).toBe('neu: grün 12.000, gelb 2');
+    expect(fresh(ru.pipeline)).toMatch(/: зелёные 12\u00a0000, жёлтые 2$/);
+    expect(fresh(de.pipeline)).toBe('6 neu: grün 12.000, gelb 2');
   });
 
-  it('counts postings merged with an earlier one among those dropped at Collect', () => {
+  it('counts postings merged with an earlier one among those filtered at Collect', () => {
     const merged = stageViews(
       { ...PIPELINE, collect: { ...PIPELINE.collect, merged: 3 } },
       () => '',
     );
 
-    expect(merged[0].drop).toBe(
-      '187 dropped by title, 2 by a blocked company, 3 merged with an earlier posting',
+    expect(merged[0].details[2]).toBe(
+      '187 filtered by title, 2 by a blocked company, 3 merged with an earlier posting',
     );
   });
 
@@ -108,10 +105,7 @@ describe('stageViews', () => {
     )[2];
 
     expect(review.waitingForUser).toBe(8);
-    expect(review.facts.slice(0, 2)).toEqual([
-      { count: 6, text: 'new: A 2, B 3, C 1' },
-      { count: 2, text: 'possible duplicates' },
-    ]);
+    expect(review.details.slice(0, 2)).toEqual(['6 new: A 2, B 3, C 1', '2 possible duplicates']);
   });
 
   it('has no problem and no source at rest', () => {
@@ -140,7 +134,7 @@ describe('stageViews', () => {
     ) => stageViews(withBuiltIn(builtIn, extra), () => '', undefined)[1];
 
     it.each([
-      ['ready', READY, 'evaluate', 'Evaluate with Claude now'],
+      ['ready', READY, 'evaluate', 'Start the built-in evaluation'],
       [
         'nokey',
         { blockedBy: 'key_missing' },
@@ -186,7 +180,6 @@ describe('stageViews', () => {
       expect(stage.stateTip).toBe(
         'The built-in evaluation skips 2 vacancies until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → Skipped by the built-in run',
       );
-      expect(stage.stateQuery).toEqual({ view: 'skipped' });
     });
 
     it('names the stage, the view and the reset as the interface does in its language', () => {
@@ -278,8 +271,8 @@ describe('stageViews', () => {
       ]);
     });
 
-    it('leads nowhere while nothing is skipped', () => {
-      expect(evaluate(READY).stateQuery).toBeUndefined();
+    it('says nothing of skipped vacancies while none is skipped', () => {
+      expect(evaluate(READY).stateTip).toBeUndefined();
     });
 
     it.each([

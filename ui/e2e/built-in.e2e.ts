@@ -33,7 +33,7 @@ function stripButton(page: Page) {
  */
 async function evaluateFromDigest(page: Page): Promise<void> {
   await page.goto('/digest');
-  await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
+  await tile(page).getByRole('button', { name: 'Start the built-in evaluation' }).click();
   const question = page.getByRole('alertdialog');
   await expect(question).toContainText(
     'Evaluate with Claude (Anthropic), vacancies a step: up to 100',
@@ -41,7 +41,7 @@ async function evaluateFromDigest(page: Page): Promise<void> {
   await question.getByRole('button', { name: 'Evaluate' }).click();
   await expect(
     tile(page).getByRole('button', {
-      name: /^(Evaluate with Claude now|Nothing to evaluate: the queues are empty)$/,
+      name: /^(Start the built-in evaluation|Nothing to evaluate: the queues are empty)$/,
     }),
   ).toBeVisible({ timeout: 20_000 });
 }
@@ -65,7 +65,7 @@ test.describe('Built-in evaluation', () => {
     await page.goto('/evaluate');
 
     const play = stripButton(page);
-    await expect(play).toHaveAttribute('title', 'Set an API key in Settings → AI to evaluate here');
+    await expect(play).toHaveAccessibleName('Set an API key in Settings → AI to evaluate here');
     await play.click();
 
     await expect(page).toHaveURL(/\/settings\/ai$/);
@@ -80,8 +80,10 @@ test.describe('Built-in evaluation', () => {
     await evaluateFromDigest(page);
 
     await expect(tile(page).locator('.bdg.warn')).toHaveCount(0);
-    await expect(tile(page).locator('.state')).toHaveText(
-      /^built-in run done \d{2}:\d{2}: \d+ vacanc(y|ies) evaluated · \$\d+\.\d{2}$/,
+    await expect(tile(page).locator('a.tile')).toHaveAttribute(
+      'aria-description',
+      /^Evaluate: built-in run done \d{2}:\d{2}: \d+ vacanc(y|ies) evaluated · \$\d+\.\d{2}/,
+      { timeout: 20_000 },
     );
     await page.goto('/evaluate?view=runs');
     await page.getByRole('button', { name: /^Built-in/ }).click();
@@ -113,7 +115,7 @@ test.describe('Built-in evaluation', () => {
   test('the question before a run links to Settings → AI', async ({ page, request }) => {
     await readyToEvaluate(request);
     await page.goto('/digest');
-    await tile(page).getByRole('button', { name: 'Evaluate with Claude now' }).click();
+    await tile(page).getByRole('button', { name: 'Start the built-in evaluation' }).click();
 
     await page.getByRole('alertdialog').getByRole('link', { name: 'Settings → AI' }).click();
 
@@ -126,8 +128,7 @@ test.describe('Built-in evaluation', () => {
     await page.getByRole('textbox', { name: 'API key', exact: true }).fill(KEY);
     await page.getByRole('button', { name: 'Save key' }).click();
 
-    await expect(stripButton(page)).not.toHaveAttribute(
-      'title',
+    await expect(stripButton(page)).not.toHaveAccessibleName(
       'Set an API key in Settings → AI to evaluate here',
       { timeout: 5_000 },
     );
@@ -139,13 +140,11 @@ test.describe('Built-in evaluation', () => {
     await evaluateFromDigest(page);
 
     await expect(tile(page).locator('.bdg.warn')).toBeVisible();
-    const line = page
-      .locator('app-attention li')
-      .filter({ hasText: 'Built-in evaluation stopped' });
+    const line = page.locator('app-attention li').filter({ hasText: 'Evaluation stopped' });
     await expect(line).toContainText(
-      'none of the models the server knows is available to this Anthropic key',
+      'Evaluation stopped: no known model is available to the API key.',
     );
-    await line.getByRole('link', { name: 'Settings → AI' }).click();
+    await line.getByRole('link', { name: 'Choose model' }).click();
     await expect(page).toHaveURL(/\/settings\/ai$/);
   });
 });
@@ -168,7 +167,7 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await evaluateFromDigest(page);
       await expect(tile(page).locator('.bdg.warn')).toBeVisible();
 
-      await expect(page.locator('app-digest-page .flow')).toHaveScreenshot(
+      await expect(page.locator('app-digest-page .box.flow')).toHaveScreenshot(
         `built-in-failed-flow-${look}.png`,
       );
       await expectAccessible(page, 'app-digest-page');
@@ -206,7 +205,11 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await readyToEvaluate(request);
       await evaluateFromDigest(page);
 
-      await expect(tile(page).locator('.state')).toContainText('built-in run done');
+      await expect(tile(page).locator('a.tile')).toHaveAttribute(
+        'aria-description',
+        /built-in run done/,
+        { timeout: 20_000 },
+      );
       await expectAccessible(page, 'app-digest-page');
     });
   });

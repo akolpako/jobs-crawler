@@ -62,12 +62,12 @@ describe('PlaceName', () => {
     expect(element.textContent?.trim()).toBe('Cham');
   });
 
-  it('shows two places and how many more, all names in the tooltip', async () => {
+  it('shows two places and how many more, all names in the bubble', async () => {
     const { element } = await render(located('Bern, Luzern und Zürich', BERN, LUZERN, ZURICH));
 
     const text = element.querySelector('span')!;
     expect(text.textContent).toBe('Bern, Luzern +1');
-    expect(text.title).toBe('Bern, Luzern, Zürich');
+    expect(text.getAttribute('aria-description')).toBe('Bern, Luzern, Zürich');
   });
 
   it('says Remote for a spelling meaning remote work', async () => {
@@ -82,7 +82,9 @@ describe('PlaceName', () => {
 
     const text = element.querySelector('.unrec') as HTMLElement;
     expect(text.textContent).toBe('Région lémanique');
-    expect(text.title).toBe('Place not recognised yet: shown as the site wrote it');
+    expect(text.getAttribute('aria-description')).toBe(
+      'Place not recognised yet: shown as the site wrote it',
+    );
     expect(element.querySelector('.tag')).toBeNull();
   });
 

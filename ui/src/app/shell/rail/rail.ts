@@ -1,6 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { Tip } from '../../shared/tip/tip';
 import { I18n } from '../../i18n/i18n';
 
 export type RailIcon = 'digest' | 'companies' | 'settings';
@@ -24,7 +25,7 @@ export interface RailItem {
  */
 @Component({
   selector: 'app-rail',
-  imports: [RouterLink, NgTemplateOutlet],
+  imports: [Tip, RouterLink, NgTemplateOutlet],
   template: `
     <a class="logo" [routerLink]="home()" [attr.aria-label]="t().shell.home">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -48,7 +49,8 @@ export interface RailItem {
       <a
         [routerLink]="item.link"
         [attr.aria-current]="item.id === current() ? 'page' : null"
-        [title]="item.count ? item.label + ': ' + item.countWords : item.label"
+        [appTip]="item.count ? item.label + ': ' + item.countWords : item.label"
+        tipSilent
       >
         <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
           @switch (item.icon) {

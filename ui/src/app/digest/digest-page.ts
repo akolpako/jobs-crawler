@@ -4,9 +4,8 @@ import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { Run } from '../api/run';
 import { SourceConfig } from '../api/source';
-import { blockedWords, timeWords } from '../collect/cooldown-words';
+import { timeWords } from '../collect/cooldown-words';
 import { runResult, runStatus } from '../collect/launches';
-import { scheduleWords } from '../collect/schedule-words';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Bar, BarList } from '../shared/bar-list/bar-list';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
@@ -15,6 +14,7 @@ import { Sheet } from '../shared/sheet/sheet';
 import { StatusIcon, StatusKind } from '../shared/status-icon/status-icon';
 import { Usage } from '../shared/usage/usage';
 import { AttentionList } from './attention/attention';
+import { Funnel } from './funnel/funnel';
 import { attentionItems } from './attention-view';
 import type { Catalog } from '../i18n/en';
 import { Formats, I18n } from '../i18n/i18n';
@@ -32,21 +32,34 @@ export function isoDay(now: Date, zone: string, days = 0): string {
 interface SourceToday {
   readonly name: string;
   readonly status: StatusKind;
-  readonly result: string;
+  /** The word of the icon where the status's own would not say it, such as `Blocked`. */
+  readonly label: string | undefined;
+  /** How the last run stopped and when the source may run again; `null` for a healthy source. */
+  readonly note: string | null;
   readonly found: number | string;
   readonly fresh: number | string;
   readonly used: number;
   readonly limit: number;
-  readonly next: string;
 }
 
 /**
- * The start page: the pipeline large, what needs attention, the funnel of the week, why the user rejects and the
- * sources today; the open vacancies in total are in the line under the title. Nothing here changes data but the play button of Collect.
+ * The start page: the pipeline large, what needs the user, the funnel of all time, why the user rejects and the
+ * sources today; the line under the title says when the last collection started. Nothing here changes data but the
+ * play buttons and a button that starts the evaluation again.
  */
 @Component({
   selector: 'app-digest-page',
-  imports: [Sheet, Pipeline, AttentionList, BarList, DataTable, CellTemplate, StatusIcon, Usage],
+  imports: [
+    Sheet,
+    Pipeline,
+    AttentionList,
+    BarList,
+    DataTable,
+    CellTemplate,
+    Funnel,
+    StatusIcon,
+    Usage,
+  ],
   templateUrl: './digest-page.html',
   styleUrl: './digest-page.css',
   host: { class: 'screen no-side' },
@@ -65,52 +78,25 @@ export class DigestPage {
     if (this.settings.hasValue()) return this.settings.value().schedule.zone;
     return this.settings.error() ? DEFAULT_ZONE : undefined;
   });
-  protected readonly week = this.api.stats(() => this.statsPeriod(6));
   protected readonly month = this.api.stats(() => this.statsPeriod(29));
   private readonly sources = this.api.sources();
   private readonly launches = this.api.launches(() => 0);
 
+  /** When the last collection started; nothing before the first one. */
   protected readonly subtitle = computed(() => {
-    const pipeline = this.pipeline.value();
-    const t = this.t();
-    const f = this.i18n.formats();
-    const day = f.longDay(this.now);
-    const open = pipeline?.openVacancies;
-    const parts = [
-      open === undefined ? `${day}.` : `${day} · ${t.digest.open(f.number(open), open)}.`,
-    ];
-    if (this.settings.hasValue()) {
-      const words = scheduleWords(t.collect.schedule, this.settings.value().schedule, this.now);
-      parts.push(words.next ? t.digest.nextOne(words.next) : t.digest.noneScheduled);
-    }
-    return parts.join(' ');
+    const at = this.pipeline.value()?.collect.lastRunAt;
+    return at ? this.t().digest.lastCollected(this.i18n.formats().moment(at, this.now)) : null;
   });
 
   /**
-   * The reads that set the heights of the line under the title and of the blocks have answered, or failed: until
-   * then the page shows only its title, so nothing on it moves when they come.
+   * The reads that set the heights of the blocks have answered, or failed: until then the page shows only its title,
+   * so nothing on it moves when they come.
    */
   protected readonly ready = computed(
-    () =>
-      !this.pipeline.loading() &&
-      answered(this.settings) &&
-      answered(this.week) &&
-      answered(this.month),
+    () => !this.pipeline.loading() && answered(this.settings) && answered(this.month),
   );
 
-  protected readonly funnel = computed<Bar[]>(() => {
-    if (!this.week.hasValue()) return [];
-    const funnel = this.week.value().funnel;
-    const w = this.t().digest.bars;
-    return [
-      { label: w.found, value: funnel.found },
-      { label: w.passedTitle, value: funnel.passedTitle },
-      { label: w.fetched, value: funnel.fetched },
-      { label: w.passedFilters, value: funnel.passedFilters },
-      { label: w.shortlisted, value: funnel.shortlisted },
-      { label: w.applied, value: funnel.applied },
-    ];
-  });
+  protected readonly funnel = computed(() => this.pipeline.value()?.funnel ?? []);
 
   protected readonly reasons = computed<Bar[]>(() => {
     if (!this.month.hasValue()) return [];
@@ -121,18 +107,16 @@ export class DigestPage {
   });
 
   protected readonly attention = computed(() =>
-    attentionItems(this.t(), this.i18n.formats(), this.pipeline.value()?.attention ?? []),
+    attentionItems(this.t(), this.pipeline.value() ?? undefined),
   );
 
   protected readonly sourceColumns = computed<readonly Column[]>(() => {
     const c = this.t().digest.columns;
     return [
       { key: 'name', header: c.name },
-      { key: 'result', header: c.result, muted: true },
       { key: 'found', header: c.found, num: true },
       { key: 'fresh', header: c.fresh, num: true },
       { key: 'usage', header: c.usage },
-      { key: 'next', header: c.next, muted: true },
     ];
   });
 
@@ -160,7 +144,7 @@ export class DigestPage {
   }
 
   protected readonly error = computed(() => {
-    const error = this.week.error() ?? this.month.error();
+    const error = this.month.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
 }
@@ -170,7 +154,7 @@ function answered(read: { hasValue(): boolean; status(): string }): boolean {
   return read.hasValue() || read.status() === 'error';
 }
 
-/** A source with its last run; without one, dashes. */
+/** A source with its last run: a healthy one says nothing but its numbers, a zero is an empty cell. */
 function sourceToday(
   { t, f }: { t: Catalog; f: Formats },
   source: SourceConfig,
@@ -181,24 +165,28 @@ function sourceToday(
     name: source.badge?.name ?? source.id,
     used: source.requestsToday,
     limit: source.limits.requestsPerDay,
-    next: [nextRun(t, f, source.nextRunAt, now), blockedWords(t.collect, source)]
-      .filter(Boolean)
-      .join(', '),
   };
   if (!last) {
-    return { ...usage, status: 'idle', result: t.digest.noRunYet, found: '—', fresh: '—' };
+    return { ...usage, status: 'idle', label: undefined, note: null, found: '', fresh: '' };
   }
+  const status = runStatus(last);
+  const quiet = status === 'ok' || status === 'run';
+  const blocked = last.marks.includes('blocked');
+  const result = blocked ? t.digest.blocked : runResult(t.collect, last);
   return {
     ...usage,
-    status: runStatus(last),
-    result: runResult(t.collect, last),
-    found: last.counters.found,
-    fresh: last.counters.new,
+    status,
+    label: blocked ? t.digest.marks.blocked : undefined,
+    note: quiet ? null : t.digest.sourceNote(result, nextRun(t, f, source, now)),
+    found: last.counters.found || '',
+    fresh: last.counters.new || '',
   };
 }
 
-function nextRun(t: Catalog, f: Formats, at: string | null, now: Date): string {
-  if (at === null || Date.parse(at) <= now.getTime()) return t.digest.anyTime;
+/** When a held source may run again; `null` when it may run now. */
+function nextRun(t: Catalog, f: Formats, source: SourceConfig, now: Date): string | null {
+  const at = source.nextRunAt;
+  if (at === null || Date.parse(at) <= now.getTime()) return null;
   const date = new Date(at);
   const words = timeWords(f, date, now);
   return date.toDateString() === now.toDateString() ? t.digest.after(words) : words;

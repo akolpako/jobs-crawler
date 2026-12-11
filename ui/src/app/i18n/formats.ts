@@ -4,6 +4,10 @@ function toDate(at: string | Date): Date {
   return new Date(at);
 }
 
+function startOfDay(at: Date): number {
+  return new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+}
+
 /** The formats of dates, numbers and names of languages in one language of the interface. */
 export class Formats {
   private readonly dateTimeFormat: Intl.DateTimeFormat;
@@ -16,6 +20,8 @@ export class Formats {
   private readonly numberFormat: Intl.NumberFormat;
   private readonly listFormat: Intl.ListFormat;
   private readonly languageNames: Intl.DisplayNames;
+  private readonly relativeDay: Intl.RelativeTimeFormat;
+  private readonly tenthsFormat: Intl.NumberFormat;
 
   constructor(readonly locale: string) {
     this.dateTimeFormat = new Intl.DateTimeFormat(locale, {
@@ -49,6 +55,27 @@ export class Formats {
     this.numberFormat = new Intl.NumberFormat(locale);
     this.listFormat = new Intl.ListFormat(locale, { type: 'conjunction' });
     this.languageNames = new Intl.DisplayNames(locale, { type: 'language' });
+    this.relativeDay = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+    this.tenthsFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  }
+
+  /**
+   * The one way the app names a past moment: `today 06:00` and `yesterday 15:58` near `now`, `11 Nov` earlier in the
+   * year, `11 Nov 2025` before it.
+   */
+  moment(at: string | Date, now: Date): string {
+    const date = toDate(at);
+    const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
+    if (days === 0 || days === 1)
+      return `${this.relativeDay.format(-days, 'day')} ${this.time(date)}`;
+    return date.getFullYear() === now.getFullYear() ? this.dayMonth(date) : this.date(date);
+  }
+
+  /** A count short from a thousand on: `452`, then `15.6` passed to `thousands`, which adds its word (`15.6k`). */
+  short(n: number, thousands: (n: string) => string): string {
+    return n < 1000
+      ? this.number(n)
+      : thousands(this.tenthsFormat.format(Math.round(n / 100) / 10));
   }
 
   /** `16 Nov 2026, 06:00`. */

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Rail } from './rail';
+import { tipOf } from '../../shared/tip/tip-testing';
 
 describe('Rail', () => {
   function render(current: string | null): HTMLElement {
@@ -48,7 +49,7 @@ describe('Rail', () => {
     expect(element.querySelector('[aria-current=page]')?.textContent?.trim()).toBe('Settings');
   });
 
-  it('shows how much waits on an icon as a badge and says it in the tooltip', () => {
+  it('shows how much waits on an icon as a badge and says it in the bubble', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(Rail);
     fixture.componentRef.setInput('items', [
@@ -68,9 +69,9 @@ describe('Rail', () => {
     ];
 
     expect(digest.querySelector('.rail-n')).toBeNull();
-    expect(digest.getAttribute('title')).toBe('Digest');
+    expect(tipOf(digest)).toBe('Digest');
     expect(settings.querySelector('.rail-n[aria-hidden=true]')?.textContent).toBe('4');
-    expect(settings.getAttribute('title')).toBe('Settings: 4 wait for you: 4 places');
+    expect(tipOf(settings)).toBe('Settings: 4 wait for you: 4 places');
     expect(settings.querySelector('.sr-only')?.textContent).toBe(
       'Settings, 4 wait for you: 4 places',
     );

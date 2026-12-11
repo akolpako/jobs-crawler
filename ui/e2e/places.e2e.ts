@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { dayMasks, expect, expectAccessible, SERVER, test } from './fixtures';
+import { dayMasks, expect, expectAccessible, expectBubble, SERVER, test } from './fixtures';
 
 interface StoredPlace {
   place: { id: string; kind: string; name: string; parentId: string | null; version: number };
@@ -134,8 +134,8 @@ test.describe('Settings, places', () => {
 
     const nav = page.getByRole('navigation', { name: 'Settings' });
     await expect(nav.getByRole('button', { name: /Places/ })).toContainText('3');
-    await expect(page.locator('app-rail a[href="/settings"]')).toHaveAttribute(
-      'title',
+    await expectBubble(
+      page.locator('app-rail a[href="/settings"]'),
       'Settings: 3 wait for you: 3 places',
     );
   });

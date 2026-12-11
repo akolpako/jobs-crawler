@@ -177,7 +177,7 @@ describe('EvaluatePage', () => {
       'Yellow 18',
       'Red 15',
       'Watch list 3',
-      'Waiting for the agent 9',
+      'Wait for evaluation 9',
       'Runs',
     ]);
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing filtered out');
@@ -193,11 +193,7 @@ describe('EvaluatePage', () => {
     const items = [...element.querySelectorAll('app-screen-nav .rows button')].map(
       (b) => b.querySelector('.name')?.textContent,
     );
-    expect(items.slice(-3)).toEqual([
-      'Waiting for the agent',
-      'Skipped by the built-in run',
-      'Runs',
-    ]);
+    expect(items.slice(-3)).toEqual(['Wait for evaluation', 'Skipped by the built-in run', 'Runs']);
     expect(element.querySelector('app-skipped-view h2')?.textContent).toBe(
       'Skipped by the built-in run',
     );
@@ -256,7 +252,7 @@ describe('EvaluatePage', () => {
     expect(
       [...element.querySelectorAll('app-kv app-chip .mark')].map((chip) => [
         chip.querySelector('.sr-only')?.nextSibling?.textContent,
-        chip.querySelector('.tip')?.textContent,
+        chip.getAttribute('aria-description'),
       ]),
     ).toEqual([
       ['Office', 'The office mode is not stated'],
@@ -544,7 +540,9 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('Lease expired');
     const mark = element.querySelectorAll('[pane] app-kv')[1];
     expect(mark.querySelector('dt')?.textContent?.trim()).toBe('Text budget ran out');
-    expect(mark.querySelector('dt [title]')?.getAttribute('title')).toBe('limit');
+    expect(mark.querySelector('dt [aria-description]')?.getAttribute('aria-description')).toBe(
+      'limit',
+    );
   });
   async function openRuns(agent: object[], builtIns: object[]): Promise<void> {
     await open('/evaluate?view=runs');

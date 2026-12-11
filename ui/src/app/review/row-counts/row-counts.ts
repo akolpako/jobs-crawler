@@ -2,8 +2,9 @@ import { Component, computed, input, inject } from '@angular/core';
 import { RuleText } from '../../api/criteria';
 import { ruleName } from '../../shared/score/score';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../../shared/tip/tip';
 
-/** One cell of the column: its sign and count and what it lists in the tooltip; an empty cell has neither. */
+/** One cell of the column: its sign and count and what it lists in its bubble; an empty cell has neither. */
 interface Cell {
   readonly kind: 'plus' | 'minus' | 'mark';
   readonly text: string;
@@ -14,18 +15,21 @@ interface Cell {
 /**
  * What a rated Review row carries, as a column of four cells of the same height from top to bottom: pluses, minuses,
  * marks of the criteria and the company red flag. A zero and a company without a red flag leave their cell empty: no
- * text, no fill, no tooltip. The cell keeps its place, so position and colour together say what a filled one counts.
- * The tooltips list the rules and marks; a screen reader hears one sentence.
+ * text, no fill, no bubble. The cell keeps its place, so position and colour together say what a filled one counts.
+ * The bubbles list the rules and marks and say the fact of the red flag, on hover: a row leaves the Tab order to its
+ * list. A screen reader hears one sentence.
  */
 @Component({
   selector: 'app-row-counts',
+  imports: [Tip],
   template: `
     @for (cell of cells(); track cell.kind) {
       <span
         class="cell"
         [class]="cell.kind"
         [class.none]="cell.none"
-        [attr.title]="cell.none ? null : cell.title"
+        [appTip]="cell.none ? null : cell.title"
+        tipSilent
         aria-hidden="true"
         >{{ cell.none ? '' : cell.text }}</span
       >
@@ -33,7 +37,8 @@ interface Cell {
     <span
       class="cell flag"
       [class.none]="!redFlag()"
-      [attr.title]="redFlag() ? t().review.counts.redFlag : null"
+      [appTip]="flagTip()"
+      tipSilent
       aria-hidden="true"
     >
       @if (redFlag()) {
@@ -100,6 +105,15 @@ export class RowCounts {
   /** Labels of the marks of the criteria; the server's own flags are not counted. */
   readonly marks = input.required<readonly string[]>();
   readonly redFlag = input.required<boolean>();
+  /** The fact of the company red flag, said in its bubble; the name of the flag alone without it. */
+  readonly redFlagFact = input<string | null>(null);
+
+  protected readonly flagTip = computed(() => {
+    if (!this.redFlag()) return null;
+    const fact = this.redFlagFact();
+    const name = this.t().review.counts.redFlag;
+    return fact ? `${name}: ${fact}` : name;
+  });
 
   protected readonly cells = computed<Cell[]>(() => {
     const w = this.t().review.counts;

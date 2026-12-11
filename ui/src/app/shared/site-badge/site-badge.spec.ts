@@ -17,7 +17,7 @@ describe('SiteBadge', () => {
 
     expect(badge.dataset['letter']).toBe('J');
     expect(badge.style.getPropertyValue('--site')).toBe('#e30613');
-    expect(badge.title).toBe('jobs.ch');
+    expect(badge.hasAttribute('title')).toBe(false);
     expect(element.querySelector('.sr-only')?.textContent).toBe('jobs.ch');
   });
 

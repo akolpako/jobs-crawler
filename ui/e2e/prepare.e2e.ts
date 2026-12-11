@@ -61,7 +61,7 @@ test.describe('Prepare', () => {
     const ready = rows.filter({ hasText: READY_ROLE });
     await expect(ready.locator('app-pill')).toHaveText('Prepared');
     await expect(ready.locator('app-score .score')).toHaveAttribute(
-      'title',
+      'aria-description',
       /^\+\d .* = \d+, \d+\/100$/,
     );
     await openPrepared(page);
@@ -255,7 +255,7 @@ test.describe('Prepare', () => {
     await expect(title).toHaveText('Closed by the employer');
     await expect(rows.locator('.role')).toHaveText([CLOSED_ROLE]);
     await expect(rows.locator('.date')).toHaveText(/^closed \d+ \w{3}$/);
-    await expect(rows.locator('.date')).toHaveAttribute('title', 'Posted 10 Nov');
+    await expect(rows.locator('.date')).toHaveAttribute('aria-description', 'Posted 10 Nov');
     await expect(pane.locator('.actions button')).toHaveText(['Open o']);
     await expect(pane.locator('.state-note')).toContainText(
       'It was in work; there is nothing to send.',
@@ -300,12 +300,16 @@ test.describe('Prepare key hints', () => {
     { width: 1179, shown: false },
     { width: 1180, shown: true },
   ]) {
-    test(`${shown ? 'are shown' : 'are hidden'} at ${width}px with a pointer`, async ({ page }) => {
+    test(`${shown ? 'are offered' : 'are hidden'} at ${width}px with a pointer`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width, height: 800 });
       await page.goto('/prepare?list=apply');
 
       await expect(screen(page).title).toHaveText('To apply');
-      await expect(page.locator('app-key-hints .keys')).toBeVisible({ visible: shown });
+      await expect(page.getByRole('button', { name: 'Keys', exact: true })).toBeVisible({
+        visible: shown,
+      });
     });
   }
 });

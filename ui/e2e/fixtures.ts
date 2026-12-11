@@ -98,6 +98,23 @@ function fixWidth(elements: Element[], width: number): void {
   }
 }
 
+/** The line under the heading of Digest once the runs are read, in each language. */
+export const LAST_COLLECTED = {
+  en: 'Last collected',
+  ru: 'Последний сбор',
+  de: 'Zuletzt gesammelt',
+} as const;
+
+/** Waits until Digest says when the last collection ended, so the blocks that follow the runs are drawn. */
+export async function expectRunsRead(
+  page: Page,
+  language: keyof typeof LAST_COLLECTED = 'en',
+): Promise<void> {
+  await expect(page.locator('app-digest-page .screen-head p')).toContainText(
+    LAST_COLLECTED[language],
+  );
+}
+
 /** The text of `element` is neither cut nor hidden behind an ellipsis: it fits its box. */
 export async function expectReadsInFull(element: Locator): Promise<void> {
   await expect(element).toBeVisible();
@@ -108,9 +125,21 @@ export async function expectReadsInFull(element: Locator): Promise<void> {
   expect(box).toEqual({ overflowX: 0, overflowY: 0 });
 }
 
-/** A role that does not fit two lines ends with an ellipsis on the second; the whole of it is in the tooltip. */
+/**
+ * Hovering `element` opens the one bubble of the screen with `text`; the mouse then leaves to the top left corner of
+ * the window.
+ */
+export async function expectBubble(element: Locator, text: string): Promise<void> {
+  const page = element.page();
+  await element.hover();
+  await expect(page.locator('.tip-bubble')).toHaveText(text);
+  await expect(page.locator('.tip-bubble')).toBeVisible();
+  await page.mouse.move(0, 0);
+}
+
+/** A role that does not fit two lines ends with an ellipsis on the second; the whole of it is in its bubble. */
 export async function expectCutAfterTwoLines(element: Locator, role: string): Promise<void> {
-  await expect(element).toHaveAttribute('title', role);
+  await expectBubble(element, role);
   const box = await element.evaluate((el) => ({
     lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
     cut: el.scrollHeight > el.clientHeight,
@@ -152,9 +181,9 @@ export async function expectWithin(row: Locator, selector: string): Promise<void
   expect(layout).toEqual({ scrolls: false, inside: true });
 }
 
-/** The text of `element` ends with an ellipsis on one line; the whole of it is in the tooltip `title`. */
-export async function expectCutInOneLine(element: Locator, title: string): Promise<void> {
-  await expect(element.locator('xpath=..')).toHaveAttribute('title', title);
+/** The text of `element` ends with an ellipsis on one line; the whole of it is in its bubble. */
+export async function expectCutInOneLine(element: Locator, text: string): Promise<void> {
+  await expectBubble(element, text);
   const cut = await element.evaluate(
     (el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis',
   );

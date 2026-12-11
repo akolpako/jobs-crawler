@@ -4761,6 +4761,58 @@ components:
       - newCountry
       - path
       - region
+    FunnelBranchBody:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        key:
+          $ref: "#/components/schemas/FunnelBranchKey"
+        waiting:
+          type: boolean
+      required:
+      - count
+      - key
+      - waiting
+    FunnelBranchKey:
+      type: string
+      enum:
+      - pending
+      - title_rejected
+      - company_blocked
+      - merged
+      - filtered
+      - to_evaluate
+      - new
+      - watched
+      - to_apply
+      - rejected
+      - closed
+    FunnelStepBody:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/FunnelBranchBody"
+        count:
+          type: integer
+          format: int32
+        key:
+          $ref: "#/components/schemas/FunnelStepKey"
+      required:
+      - branches
+      - count
+      - key
+    FunnelStepKey:
+      type: string
+      enum:
+      - found
+      - loaded
+      - rated
+      - shortlisted
+      - applied
     HardRuleBody:
       type: object
       properties:
@@ -5561,6 +5613,10 @@ components:
           $ref: "#/components/schemas/CollectStageBody"
         evaluate:
           $ref: "#/components/schemas/EvaluateStageBody"
+        funnel:
+          type: array
+          items:
+            $ref: "#/components/schemas/FunnelStepBody"
         openVacancies:
           type: integer
           format: int32
@@ -5573,6 +5629,7 @@ components:
       - attention
       - collect
       - evaluate
+      - funnel
       - openVacancies
       - prepare
       - review

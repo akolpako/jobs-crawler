@@ -54,6 +54,9 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.BuiltInStat
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EndedBuiltInRun;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel.BranchKey;
+import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel.StepKey;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.AgentQueue;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Pipeline.BudgetSpent;
@@ -798,6 +801,88 @@ class PipelineServiceTest {
                     .build());
 
             assertThat(service.pipeline().evaluate().problem()).isFalse();
+        }
+    }
+
+    @Nested
+    class AllTimeFunnel {
+
+        @Test
+        void pipeline_everyStatus_placesEachVacancyInOneBranchOrTheLastStep() {
+            oneInEveryStatusAndEveryDroppedKind();
+
+            Funnel funnel = service.pipeline().funnel();
+
+            assertThat(funnel.steps())
+                    .extracting(Funnel.Step::key, Funnel.Step::count, step -> nonZero(step.branches()))
+                    .containsExactly(
+                            tuple(
+                                    StepKey.FOUND,
+                                    19,
+                                    Map.of(
+                                            BranchKey.PENDING,
+                                            1,
+                                            BranchKey.TITLE_REJECTED,
+                                            1,
+                                            BranchKey.COMPANY_BLOCKED,
+                                            1,
+                                            BranchKey.MERGED,
+                                            1)),
+                            tuple(StepKey.LOADED, 15, Map.of(BranchKey.FILTERED, 3, BranchKey.TO_EVALUATE, 2)),
+                            tuple(
+                                    StepKey.RATED,
+                                    10,
+                                    Map.of(
+                                            BranchKey.NEW,
+                                            2,
+                                            BranchKey.WATCHED,
+                                            1,
+                                            BranchKey.REJECTED,
+                                            1,
+                                            BranchKey.CLOSED,
+                                            1)),
+                            tuple(StepKey.SHORTLISTED, 5, Map.of(BranchKey.TO_APPLY, 3, BranchKey.CLOSED, 1)),
+                            tuple(StepKey.APPLIED, 1, Map.of()));
+        }
+
+        @Test
+        void pipeline_rejectedAfterShortlisting_stopsAtShortlisted() {
+            store(vacancies, journeys.discovered(WEEK_AGO).shortlisted().rejected("consulting"));
+
+            assertThat(service.pipeline().funnel().steps())
+                    .filteredOn(step -> step.key() == StepKey.SHORTLISTED)
+                    .singleElement()
+                    .extracting(step -> nonZero(step.branches()))
+                    .isEqualTo(Map.of(BranchKey.REJECTED, 1));
+        }
+
+        @Test
+        void pipeline_closedBeforeItsTextCame_stopsAtFound() {
+            store(vacancies, journeys.discovered(WEEK_AGO).closed());
+
+            assertThat(service.pipeline().funnel().steps())
+                    .extracting(Funnel.Step::key, Funnel.Step::count)
+                    .containsExactly(
+                            tuple(StepKey.FOUND, 1),
+                            tuple(StepKey.LOADED, 0),
+                            tuple(StepKey.RATED, 0),
+                            tuple(StepKey.SHORTLISTED, 0),
+                            tuple(StepKey.APPLIED, 0));
+        }
+
+        @Test
+        void pipeline_noVacancy_givesEveryStepAndBranchWithZero() {
+            assertThat(service.pipeline().funnel().steps())
+                    .allSatisfy(step -> assertThat(step.count()).isZero())
+                    .flatExtracting(Funnel.Step::branches)
+                    .extracting(Funnel.Branch::count)
+                    .containsOnly(0);
+        }
+
+        private static Map<BranchKey, Integer> nonZero(List<Funnel.Branch> branches) {
+            return branches.stream()
+                    .filter(branch -> branch.count() > 0)
+                    .collect(Collectors.toMap(Funnel.Branch::key, Funnel.Branch::count));
         }
     }
 

@@ -1,16 +1,16 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 
-/** A red flag of the company under a vacancy: the fact, where it comes from and when. */
+/** A red flag of the company under a vacancy: the fact, where it comes from and when; the red says what it is. */
 @Component({
   selector: 'app-red-flag',
   template: `
-    <div class="redflag" role="note">
+    <div class="redflag" role="note" [attr.aria-label]="t().shared.redFlag">
       <span class="ico" aria-hidden="true">
         <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
       </span>
       <span>
-        <b>{{ t().shared.redFlag }}</b> {{ fact() }}
+        {{ fact() }}
         <span class="src">
           @if (source(); as url) {
             <a [href]="url" target="_blank" rel="noopener noreferrer">{{ host() }}</a>
@@ -45,10 +45,6 @@ import { I18n } from '../../i18n/i18n';
     .ico svg {
       width: 15px;
       height: 15px;
-    }
-    b {
-      color: var(--red);
-      font-weight: 500;
     }
     .src {
       display: block;

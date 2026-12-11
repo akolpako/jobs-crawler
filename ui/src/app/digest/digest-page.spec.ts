@@ -1,4 +1,8 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { flushProblem } from '../api/problem-testing';
@@ -6,6 +10,7 @@ import { Stats } from '../api/stats';
 import { launch, run, source } from '../collect/test-data';
 import { attention, PIPELINE } from '../pipeline/test-data';
 import { DigestPage, isoDay } from './digest-page';
+import { formatsIn } from '../i18n/i18n-testing';
 
 function stats(overrides: Partial<Stats> = {}): Stats {
   return {
@@ -69,7 +74,71 @@ describe('DigestPage without settings', () => {
     flushProblem(http.expectOne('/api/settings'), 409, 'Settings are not configured yet');
     await settled();
 
-    expect(http.match('/api/stats?from=2026-11-09&to=2026-11-15')).toHaveLength(1);
+    expect(http.match('/api/stats?from=2026-10-17&to=2026-11-15')).toHaveLength(1);
+  });
+});
+
+describe('DigestPage before the first collection', () => {
+  const NOTHING_FOUND = PIPELINE.funnel.map((step) => ({
+    ...step,
+    count: 0,
+    branches: step.branches.map((branch) => ({ ...branch, count: 0 })),
+  }));
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function open(answerStats: (request: TestRequest) => void): Promise<void> {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(DigestPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    flushProblem(http.expectOne('/api/settings'), 409, 'Settings are not configured yet');
+    await settled();
+    answerStats(http.expectOne((request) => request.url === '/api/stats'));
+    http.expectOne('/api/sources').flush([]);
+    http
+      .expectOne('/api/runs?stage=collect&page=0')
+      .flush({ items: [], page: 0, size: 50, total: 0 });
+    http.expectOne('/api/pipeline').flush({
+      ...PIPELINE,
+      collect: { ...PIPELINE.collect, lastRunAt: null },
+      attention: [],
+      funnel: NOTHING_FOUND,
+    });
+    await fixture.whenStable();
+  }
+
+  afterEach(() => {
+    http.match('/api/pipeline');
+    http.verify();
+  });
+
+  it('says nothing needs you, no rejections and no source, and has no line under the title', async () => {
+    await open((request) => request.flush(stats({ rejectReasons: [] })));
+
+    expect(element.querySelector('.screen-head p')).toBeNull();
+    expect(element.querySelector('app-attention')?.textContent?.trim()).toBe(
+      'Nothing needs you now.',
+    );
+    expect(element.querySelector('.box .note')?.textContent?.trim()).toBe(
+      'No rejections in the last 30 days.',
+    );
+    expect(element.querySelector('app-data-table')?.textContent).toContain('No source is enabled.');
+    expect(element.querySelector('app-funnel svg')?.getAttribute('aria-label')).toBe(
+      'Funnel, all time: Found 0, Fully loaded 0, Rated 0, Shortlisted 0, Applied 0',
+    );
+    expect(element.querySelectorAll('app-funnel path.exit')).toHaveLength(0);
+  });
+
+  it('says when the reasons of the month cannot be read and still shows the rest', async () => {
+    await open((request) => request.flush(null, { status: 503, statusText: 'Down' }));
+
+    expect(element.querySelector('[role=alert]')?.textContent?.trim()).toBe(
+      'The server failed; its log says why.',
+    );
+    expect(element.querySelector('app-pipeline')).not.toBeNull();
+    expect(element.querySelector('app-funnel svg')).not.toBeNull();
   });
 });
 
@@ -95,11 +164,6 @@ describe('DigestPage', () => {
     const now = new Date();
     http
       .expectOne(
-        `/api/stats?from=${isoDay(now, 'Pacific/Auckland', 6)}&to=${isoDay(now, 'Pacific/Auckland')}`,
-      )
-      .flush(stats());
-    http
-      .expectOne(
         `/api/stats?from=${isoDay(now, 'Pacific/Auckland', 29)}&to=${isoDay(now, 'Pacific/Auckland')}`,
       )
       .flush(
@@ -123,7 +187,19 @@ describe('DigestPage', () => {
       }),
     ]);
     http.expectOne('/api/runs?stage=collect&page=0').flush({
-      items: [launch({ runs: [run({ counters: { ...run().counters, found: 251, new: 9 } })] })],
+      items: [
+        launch({
+          runs: [
+            run({ counters: { ...run().counters, found: 251, new: 9 } }),
+            run({
+              id: 'r2',
+              source: 'swissdevjobs',
+              marks: ['blocked'],
+              counters: { ...run().counters, found: 20, new: 0 },
+            }),
+          ],
+        }),
+      ],
       page: 0,
       size: 50,
       total: 1,
@@ -148,45 +224,48 @@ describe('DigestPage', () => {
   it('gives the Prepare tile one number to apply and no mark of the agent', () => {
     const prepare = element.querySelector('app-pipeline li[data-stage="prepare"]');
 
-    expect(prepare?.querySelector('.stage-facts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '4 to apply',
+    expect(prepare?.querySelector('.tile')?.getAttribute('aria-description')).toBe(
+      'Prepare: 4 to apply; 1 closed by the employer',
     );
     expect(prepare?.querySelector('.ai')).toBeNull();
   });
 
-  it('says how many vacancies are open in the line under the title, with no block of the week', () => {
-    expect(element.querySelector('.screen-head p')?.textContent).toMatch(
-      /^\w+ \d+ \w+ · 251 open vacancies\. /,
+  it('says only when the last collection started in the line under the title', () => {
+    expect(element.querySelector('.screen-head p')?.textContent).toBe(
+      `Last collected ${formatsIn('en').moment(PIPELINE.collect.lastRunAt!, new Date())}`,
     );
-    expect(element.querySelector('app-metrics')).toBeNull();
   });
 
-  it('shows what needs attention, the funnel and the reasons with their labels', () => {
-    expect(element.querySelector('app-attention li')?.textContent).toContain(
-      '9 vacancies wait for the agent.',
+  it('shows what needs attention with a button named after the fix', () => {
+    const row = element.querySelector('app-attention li');
+
+    expect(row?.textContent).toContain('9 vacancies wait for evaluation.');
+    expect(row?.querySelector('a.btn')?.textContent?.trim()).toBe('Evaluate');
+  });
+
+  it('draws the funnel of all time from the pipeline and lists the reasons of the month', () => {
+    expect(element.querySelector('app-funnel svg')?.getAttribute('aria-label')).toBe(
+      'Funnel, all time: Found 452, Fully loaded 166, Rated 15, Shortlisted 1, Applied 0',
     );
-    const funnel = element.querySelectorAll('app-bar-list')[0];
-    expect(funnel.querySelector('.lab')?.textContent).toBe('Found');
-    const reasons = [...element.querySelectorAll('app-bar-list')[1].querySelectorAll('.lab')].map(
+    const reasons = [...element.querySelectorAll('app-bar-list .lab')].map(
       (label) => label.textContent,
     );
     expect(reasons).toEqual(['Consulting', 'Salary below the minimum']);
   });
 
-  it('shows the enabled sources with their last run and requests today', () => {
-    const cells = [...element.querySelectorAll('app-data-table tbody td')].map((td) =>
-      (td.querySelector('b') ?? td).textContent?.replace(/\s+/g, ' ').trim(),
+  it('shows a healthy source as its numbers alone and says only where one differs', () => {
+    const rows = [...element.querySelectorAll('app-data-table tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent?.replace(/\s+/g, ' ').trim()),
     );
-    expect(cells.slice(0, 4)).toEqual(['jobs.ch', 'ok', '251', '9']);
-    expect(cells[4]).toContain('212');
-    expect(cells[5]).toBe('any time');
-    expect(cells[11]).toContain(', blocked 3× in a row');
-    expect(element.querySelectorAll('app-data-table tbody tr')).toHaveLength(2);
-  });
 
-  it('says that no collection is scheduled', () => {
-    expect(element.querySelector('.screen-head p')?.textContent).toContain(
-      'No collection is scheduled.',
-    );
+    expect(rows).toEqual([
+      ['Succeededjobs.ch', '251', '9', '212 / 400 requests today'],
+      [
+        expect.stringMatching(/^Blockedswissdevjobsblocked · retry 1 Jan 2099/),
+        '20',
+        '',
+        expect.stringContaining('requests today'),
+      ],
+    ]);
   });
 });

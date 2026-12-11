@@ -9,6 +9,10 @@ async function skipTwo(request: APIRequestContext): Promise<void> {
   expect((await request.post(`${SERVER}/e2e/skipped`)).ok()).toBe(true);
 }
 
+function attentionRow(page: Page) {
+  return page.locator('app-attention li', { hasText: 'skipped by the built-in evaluation' });
+}
+
 function list(page: Page) {
   return page.getByRole('list', { name: 'Vacancies the built-in evaluation skips' });
 }
@@ -21,10 +25,9 @@ test.describe('Skipped by the built-in evaluation', () => {
     await skipTwo(request);
     await page.goto('/digest');
 
-    const line = page.locator('app-digest-page li.stage[data-stage="evaluate"] a.state');
-    await expect(line).toHaveText('2 skipped');
-    await expect(line).toHaveAttribute('title', /^The built-in evaluation skips 2 vacancies/);
-    await line.click();
+    const row = attentionRow(page);
+    await expect(row).toContainText('2 vacancies were skipped by the built-in evaluation.');
+    await row.getByRole('link', { name: 'Evaluate again' }).click();
 
     await expect(page).toHaveURL(/\/evaluate\?view=skipped$/);
     await expect(list(page).getByRole('listitem')).toHaveCount(2);
@@ -44,9 +47,8 @@ test.describe('Skipped by the built-in evaluation', () => {
     );
     await expect(page.locator('app-empty-state')).toContainText('Nothing is skipped');
     await page.goto('/digest');
-    const tile = page.locator('app-digest-page li.stage[data-stage="evaluate"]');
-    await expect(tile.locator('.drop')).toContainText('filtered out');
-    await expect(tile.locator('.state')).toHaveCount(0);
+    await expect(page.locator('app-attention')).toBeVisible();
+    await expect(attentionRow(page)).toHaveCount(0);
   });
 
   test('says nothing is skipped', async ({ page }) => {
@@ -123,12 +125,15 @@ for (const [look, use] of Object.entries(LOOKS)) {
 test.describe('Skipped line of the Digest, dark theme at 390px', () => {
   test.use({ colorScheme: 'dark', viewport: { width: 390, height: 844 } });
 
-  test('shows a short link under the Evaluate tile', async ({ page, request }) => {
+  test('shows the skipped vacancies as one short row of Needs attention', async ({
+    page,
+    request,
+  }) => {
     await skipTwo(request);
     await page.goto('/digest');
 
-    const tile = page.locator('app-digest-page li.stage[data-stage="evaluate"]');
-    await expect(tile.locator('a.state')).toHaveText('2 skipped');
-    await expect(tile).toHaveScreenshot('digest-skipped-dark-phone.png');
+    const row = attentionRow(page);
+    await expect(row.getByRole('link', { name: 'Evaluate again' })).toBeVisible();
+    await expect(row).toHaveScreenshot('digest-skipped-row-dark-phone.png');
   });
 });

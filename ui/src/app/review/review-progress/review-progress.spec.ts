@@ -10,8 +10,13 @@ describe('ReviewProgress', () => {
     return fixture.nativeElement;
   }
 
-  it('says how many are left of how many', () => {
-    expect(render(3, 8).textContent?.replace(/\s+/g, ' ').trim()).toBe('3 of 8 left');
+  it('says how many are left, and in its bubble how many are decided of how many', () => {
+    const element = render(3, 8);
+
+    expect(element.textContent?.replace(/\s+/g, ' ').trim()).toBe('3 left');
+    expect(element.querySelector('[aria-description]')?.getAttribute('aria-description')).toBe(
+      'Decided in this visit: 5 of 8 vacancies of the groups',
+    );
   });
 
   it('fills the ring as vacancies are decided', () => {

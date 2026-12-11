@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
-import { expect, expectAccessible, SERVER, test } from './fixtures';
+import { expect, expectAccessible, expectBubble, SERVER, test } from './fixtures';
 
 /** Settings → Proposals with the three waiting proposals of `E2eProposals`, on the example preset. */
 function card(page: Page, title: string) {
@@ -36,8 +36,8 @@ test.describe('Settings, proposals', () => {
     );
     const nav = page.getByRole('navigation', { name: 'Settings' });
     await expect(nav.getByRole('button', { name: /Proposals/ })).toContainText('3');
-    await expect(page.locator('app-rail a[href="/settings"]')).toHaveAttribute(
-      'title',
+    await expectBubble(
+      page.locator('app-rail a[href="/settings"]'),
       'Settings: 6 wait for you: 3 places, 3 proposals',
     );
     await expectAccessible(page, 'app-proposals-page');

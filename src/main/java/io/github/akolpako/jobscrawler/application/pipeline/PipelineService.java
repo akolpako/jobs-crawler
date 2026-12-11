@@ -69,7 +69,14 @@ public class PipelineService implements PipelineUseCase {
         }
         int open = OPEN.stream().mapToInt(status -> count(byStatus, status)).sum();
         return new Pipeline(
-                collected, evaluated, review, prepare, stages.apply().applied(), attention, open);
+                collected,
+                evaluated,
+                review,
+                prepare,
+                stages.apply().applied(),
+                attention,
+                open,
+                FunnelSummary.of(all, byStatus, collected.companyBlocked()));
     }
 
     /** The status a closed vacancy was in before; {@code null} for a history that does not show it. */

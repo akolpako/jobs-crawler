@@ -75,27 +75,29 @@ export const en = {
       prepare: 'Prepare',
       applied: 'Applied',
     },
-    waitingForText: (_n: number) => 'waiting for text',
-    lastRun: (at: string) => `last run ${at}`,
-    droppedByTitle: (n: number) => `${num(n)} dropped by title`,
+    notLoaded: (n: number) => `${num(n)} not loaded yet`,
+    lastCollected: (at: string) => `last collected ${at}`,
+    filteredByTitle: (n: number) => `${num(n)} filtered by title`,
     byBlockedCompany: (n: number) => `${num(n)} by a blocked company`,
     merged: (n: number) => `${num(n)} merged with an earlier posting`,
-    waitingForAgent: (_n: number) => 'waiting for the agent',
-    withAgent: (_n: number) => 'with the agent now',
-    filteredOut: (n: number) => `${num(n)} filtered out`,
+    waitForEvaluation: (n: number) => `${num(n)} wait for evaluation`,
+    withAgent: (n: number) => `${num(n)} with the agent now`,
+    filteredByRules: (n: number) => `${num(n)} filtered by hard rules`,
     /** The groups of rated vacancies in the facts of Review. */
     groups: { green: 'green', yellow: 'yellow', red: 'red', watch: 'watch' } as Readonly<
       Record<string, string>
     >,
     group: (name: string, n: number) => `${name} ${num(n)}`,
-    fresh: (_n: number, groups: string) => (groups ? `new: ${groups}` : 'new'),
-    duplicates: (_n: number) => 'possible duplicates',
-    watched: (_n: number) => 'on the watch list',
+    fresh: (n: number, groups: string) => `${num(n)} new${groups ? `: ${groups}` : ''}`,
+    duplicates: (n: number) => `${num(n)} possible ${n === 1 ? 'duplicate' : 'duplicates'}`,
+    watched: (n: number) => `${num(n)} on the watch list`,
     rejectedByYou: (n: number) => `${num(n)} rejected by you`,
-    toApply: (_n: number) => 'to apply',
+    toApply: (n: number) => `${num(n)} to apply`,
     closed: (n: number) => `${num(n)} closed by the employer`,
-    sent: (_n: number) => 'sent',
-    thisMonth: (_n: number) => 'this month',
+    applied: (n: number) => `${num(n)} applied`,
+    thisMonth: (n: number) => `${num(n)} this month`,
+    /** The bubble of a stage: its name and what it has to say. */
+    tip: (name: string, parts: string) => `${name}: ${parts}`,
     sourceBlocked: (name: string) => `${name} blocked`,
     sourceEmpty: (name: string) => `${name} found nothing`,
     budgetSpent: (name: string) => `${name} out of budget`,
@@ -108,7 +110,7 @@ export const en = {
     collectNow: 'Collect now',
     evaluationRunning: 'Evaluation is already running: it was started from another tab.',
     builtIn: {
-      start: 'Evaluate with Claude now',
+      start: 'Start the built-in evaluation',
       noKey: 'Set an API key in Settings → AI to evaluate here',
       empty: 'Nothing to evaluate: the queues are empty',
       price: (model: string | null) =>
@@ -140,7 +142,7 @@ export const en = {
         fault: 'Server error, see the log',
       } as Readonly<Record<string, string>>,
       question: {
-        title: 'Evaluate with Claude?',
+        title: 'Start the built-in evaluation?',
         text: (vacancies: number, cost: string | null) =>
           `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
         queues: (filter: number, rating: number) =>
@@ -883,7 +885,7 @@ export const en = {
       group: 'Language of the text',
       original: 'Original',
       hint: 'Translated by the agent. Quotes are marked in the original.',
-      empty: 'No text yet. The next collection downloads it.',
+      empty: 'Not loaded yet. The next collection loads the text.',
       minus: (label: string) => `(minus: ${label})`,
     },
     hiddenEmployer: 'Hidden employer',
@@ -998,14 +1000,13 @@ export const en = {
     },
     usage: {
       today: ' requests today',
-      title: (used: number, limit: number) => `${num(used)} of ${num(limit)} requests today`,
     },
     pager: {
       label: 'Pages',
       range: (first: number, last: number, total: number) =>
         `${num(first)}–${num(last)} of ${num(total)}`,
     },
-    redFlag: 'Red flag.',
+    redFlag: 'Company red flag',
     timeline: { note: 'note', sent: 'sent', status: 'status' },
     compare: {
       title: 'Compare',
@@ -1131,6 +1132,7 @@ export const en = {
       merges: 'merges from',
     },
     companyCard: {
+      more: 'More on the company',
       none: 'No brief yet. The agent writes one when it rates a vacancy that can reach a better group.',
       size: 'Size',
       reviews: 'Reviews',
@@ -1179,8 +1181,7 @@ export const en = {
     nothingRejectedText:
       'Vacancies you turn down show here for 30 days, so you can send one back to Review.',
     nothingYet: 'Nothing here yet',
-    nothingYetText: (list: string) =>
-      `No vacancy is in ${list} yet. Vacancies come here when the agent rates the next collection.`,
+    nothingYetText: 'Vacancies come here once the next collection is evaluated.',
     clear: (list: string) => `${list} is clear`,
     nothingLeftHere: 'Nothing left to decide here.',
     nothingLeft: 'Nothing left to decide. New vacancies appear after the next collection.',
@@ -1208,8 +1209,8 @@ export const en = {
       similar: 'similar',
     },
     progress: {
-      title: 'Vacancies in the groups decided in this visit',
-      of: 'of',
+      title: (decided: number, total: number) =>
+        `Decided in this visit: ${num(decided)} of ${num(total)} vacancies of the groups`,
       left: 'left',
     },
     nav: { lists: 'Lists', otherLists: 'Other lists', other: 'Other' },
@@ -1318,7 +1319,7 @@ export const en = {
     /** What a move to a status says, whatever it came from. */
     to: {
       discovered: 'Found',
-      title_rejected: 'Dropped by the title filter',
+      title_rejected: 'Filtered by the title filter',
       fetched: 'Text downloaded',
       passed: 'Passed the filter',
       filtered: 'Filtered out',
@@ -1920,8 +1921,8 @@ export const en = {
       noPassWord: 'no pass word',
       segments: {
         all: 'All',
-        waiting: 'Waiting for text',
-        title: 'Dropped by title',
+        waiting: 'Not loaded yet',
+        title: 'Filtered by title',
         blocked: 'Blocked company',
         merged: 'Merged',
       },
@@ -1932,7 +1933,7 @@ export const en = {
         posted: 'Posted',
         status: 'Status',
       },
-      withText: 'With text',
+      withText: 'Fully loaded',
       mergedHint: 'Merged with an earlier posting: part of that vacancy, not evaluated on its own',
     },
     pairs: {
@@ -1982,7 +1983,7 @@ export const en = {
       filtered: 'Filtered out',
       filteredShort: 'Filtered',
       rated: 'Rated',
-      waiting: 'Waiting for the agent',
+      waiting: 'Wait for evaluation',
       waitingShort: 'Waiting',
       skipped: SKIPPED_VIEW,
       skippedShort: 'Skipped',
@@ -2034,8 +2035,8 @@ export const en = {
       rated: 'Rated',
     },
     waiting: {
-      lead: 'Vacancies with text that are not evaluated yet. The filter comes first, the rating second.',
-      list: 'Vacancies waiting for the agent',
+      lead: 'Fully loaded vacancies not evaluated yet. The filter comes first, the rating second.',
+      list: 'Vacancies that wait for evaluation',
       emptyTitle: 'Nothing waits',
       emptyText: 'The agent has evaluated everything.',
       textStart: 'Beginning of the text',
@@ -2148,94 +2149,133 @@ export const en = {
     },
   },
   digest: {
-    open: (n: string, count: number) => `${n} open ${count === 1 ? 'vacancy' : 'vacancies'}`,
-    nextOne: (at: string) => `Next one ${at}.`,
-    noneScheduled: 'No collection is scheduled.',
+    /** The line under the title: when the last collection started. */
+    lastCollected: (at: string) => `Last collected ${at}`,
     attention: 'Needs attention',
     funnel: 'Funnel',
-    funnelNote: 'vacancies found this week',
+    funnelNote: 'all time',
     whyReject: 'Why you reject',
     whyRejectNote: 'last 30 days',
     noRejections: 'No rejections in the last 30 days.',
     sourcesToday: 'Sources today',
     noSource: 'No source is enabled.',
-    bars: {
-      found: 'Found',
-      passedTitle: 'Passed the title rules',
-      fetched: 'With text',
-      passedFilters: 'Passed the filters',
-      shortlisted: 'Shortlisted',
-      applied: 'Applied',
+    /** The all-time funnel: its steps, the one or two words of each branch and the whole phrase in its bubble. */
+    chart: {
+      steps: {
+        found: 'Found',
+        loaded: 'Fully loaded',
+        rated: 'Rated',
+        shortlisted: 'Shortlisted',
+        applied: 'Applied',
+      } as Readonly<Record<string, string>>,
+      words: {
+        pending: 'pending',
+        title_rejected: 'filtered',
+        company_blocked: 'blocked',
+        merged: 'merged',
+        filtered: 'filtered',
+        to_evaluate: 'to evaluate',
+        new: 'new',
+        watched: 'watched',
+        to_apply: 'to apply',
+        rejected: 'rejected',
+        closed: 'closed',
+      } as Readonly<Record<string, string>>,
+      phrases: {
+        pending: (n: number) => `${num(n)} not loaded yet`,
+        title_rejected: (n: number) => `${num(n)} filtered by title`,
+        company_blocked: (n: number) => `${num(n)} filtered by a blocked company`,
+        merged: (n: number) => `${num(n)} merged with an earlier posting`,
+        filtered: (n: number) => `${num(n)} filtered by hard rules`,
+        to_evaluate: (n: number) => `${num(n)} wait for evaluation`,
+        new: (n: number) => `${num(n)} new in Review`,
+        watched: (n: number) => `${num(n)} on the watch list`,
+        to_apply: (n: number) => `${num(n)} to apply`,
+        rejected: (n: number) => `${num(n)} rejected by you`,
+        closed: (n: number) => `${num(n)} closed by the employer`,
+      } as Readonly<Record<string, (n: number) => string>>,
+      exact: (step: string, n: number) => `${step}: ${num(n)}`,
+      label: (steps: string) => `Funnel, all time: ${steps}`,
+      step: (step: string, n: number) => `${step} ${num(n)}`,
+      thousands: (n: string) => `${n}k`,
+      waiting: 'waiting',
+      out: 'out',
+      notToScale: 'widths not to scale',
     },
     columns: {
       name: 'Source',
-      result: 'Last run',
       found: 'Found',
       fresh: 'New',
-      usage: 'Requests today',
-      next: 'Next run allowed',
+      usage: 'Requests',
     },
-    noRunYet: 'no run yet',
-    anyTime: 'any time',
+    /** Under the name of a source that stopped: how its last run ended and when it may run again. */
+    sourceNote: (result: string, next: string | null) =>
+      next ? `${result} · retry ${next}` : result,
+    blocked: 'blocked',
     after: (at: string) => `after ${at}`,
     nothingNeedsYou: 'Nothing needs you now.',
-    waiting: 'Waiting',
-    /** The kinds of attention by key; an unknown kind reads as the server names it. */
+    /** The words of the status icons of Needs attention. */
+    marks: { waiting: 'Waiting', blocked: 'Blocked', skipped: 'Skipped' },
+    /** One sentence per kind of attention; the error the server sends goes in brackets at the end. */
     kinds: {
-      source_empty: (name: string) =>
-        `${name} found nothing where it used to find vacancies; the site may have changed.`,
-      budget_spent: (name: string) => `${name} spent its request budget for today.`,
-      closed_in_preparation: (company: string | null, role: string | null) =>
-        `${company ?? 'The employer'} took down ${role ?? 'a vacancy'} you are preparing.`,
-      agent_queue: (n: number) =>
-        `${num(n)} ${n === 1 ? 'vacancy waits' : 'vacancies wait'} for the agent. Run /jobs evaluate in Claude Code.`,
-      duplicates_waiting: (n: number) =>
-        `${num(n)} ${n === 1 ? 'possible duplicate waits' : 'possible duplicates wait'} for you to merge or keep apart.`,
-      cv_missing: 'Vacancies wait in Prepare, and there is no CV to check against them.',
-      proposals_waiting: (n: number) =>
-        `${num(n)} ${n === 1 ? 'proposal' : 'proposals'} to change the criteria and the title rules.`,
-      unrecognisedPlaces: (n: number) =>
-        `${num(n)} ${n === 1 ? 'unrecognised place' : 'unrecognised places'}`,
-      duplicatePlaces: (n: number) =>
-        `${num(n)} ${n === 1 ? 'possible duplicate place' : 'possible duplicate places'}`,
-      /** "LinkedIn refused the requests at 21:05, 2 times in a row." */
-      source_blocked: (name: string, at: string | null, inARow: number | null) =>
-        `${name} refused the requests${at ? ` at ${at}` : ''}${inARow ? `, ${num(inARow)} times in a row` : ''}.`,
-      coolingUntil: (until: string) => `Cooling down until ${until}.`,
+      source_blocked: (name: string) => `${name} stopped: the site blocked the search.`,
+      source_empty: (name: string) => `${name} found nothing: the site may have changed.`,
+      budget_spent: (name: string) => `${name} used all its requests for today.`,
       collectFailed: (name: string, error: string | null) =>
-        `The run of ${name} failed${error ? `: ${error}` : '.'}`,
+        `${name} failed${error ? ` (${error})` : ''}.`,
       evaluationFailed: (step: string, error: string | null) =>
-        `The ${step} step failed${error ? `: ${error}` : '.'}`,
+        `The ${step} step failed${error ? ` (${error})` : ''}.`,
       steps: { filter: 'filter', rating: 'rating', collect: 'collect' } as Readonly<
         Record<string, string>
       >,
       evaluation: 'evaluation',
       builtInFailed: {
-        key_rejected:
-          'Built-in evaluation stopped: Anthropic did not accept the key. Replace it in Settings → AI.',
-        billing:
-          'Built-in evaluation stopped: Anthropic refused because of billing. Check the balance in the Anthropic console.',
-        model_unavailable:
-          'Built-in evaluation stopped: none of the models the server knows is available to this Anthropic key. Choose the models under Manual or update the server.',
-        rate_limited:
-          'Built-in evaluation stopped: Anthropic limited the rate of requests. Start it later.',
-        unavailable: 'Built-in evaluation stopped: Anthropic is not available now. Start it later.',
-        interrupted: 'Built-in evaluation stopped: the server stopped during the run.',
-        fault: 'Built-in evaluation stopped by a server error; see the log.',
+        key_rejected: 'Evaluation stopped: Anthropic rejected the API key.',
+        billing: 'Evaluation stopped: Anthropic refused because of billing.',
+        model_unavailable: 'Evaluation stopped: no known model is available to the API key.',
+        rate_limited: 'Evaluation stopped: Anthropic limited the requests.',
+        unavailable: 'Evaluation stopped: Anthropic was not available.',
+        interrupted: 'Evaluation stopped: the server stopped during the run.',
+        fault: 'Evaluation stopped by a server error.',
       } as Readonly<Record<string, string>>,
       builtInRejected: (error: string | null) =>
-        `Built-in evaluation stopped: Anthropic rejected the request${error ? `: ${error}` : '.'}`,
-      builtInFailedOther: 'The built-in evaluation failed.',
+        `Evaluation stopped: Anthropic rejected the request${error ? ` (${error})` : ''}.`,
+      builtInFailedOther: 'Evaluation failed.',
+      skipped: (n: number) =>
+        `${num(n)} ${n === 1 ? 'vacancy was' : 'vacancies were'} skipped by the built-in evaluation.`,
+      agent_queue: (n: number) =>
+        `${num(n)} ${n === 1 ? 'vacancy waits' : 'vacancies wait'} for evaluation.`,
+      closed_in_preparation: (company: string | null, role: string | null) =>
+        `${company ?? 'The employer'} closed ${role ?? 'a vacancy'} you are preparing.`,
+      duplicates_waiting: (n: number) =>
+        `${num(n)} ${n === 1 ? 'possible duplicate waits' : 'possible duplicates wait'} for you.`,
+      cv_missing: 'There is no CV to check the vacancies of Prepare against.',
+      proposals_waiting: (n: number) =>
+        `${num(n)} ${n === 1 ? 'proposal' : 'proposals'} to change the criteria.`,
+      unrecognisedPlaces: (n: number) =>
+        `${num(n)} ${n === 1 ? 'unrecognised place' : 'unrecognised places'}`,
+      duplicatePlaces: (n: number) =>
+        `${num(n)} ${n === 1 ? 'possible duplicate place' : 'possible duplicate places'}`,
       aSource: 'A source',
     },
-    links: {
-      vacancy: 'Vacancy',
-      places: 'Places',
-      proposals: 'Proposals',
-      ai: 'Settings → AI',
-      cv: 'Your CV',
+    /** The button of a row, named after the fix. */
+    fixes: {
+      replaceKey: 'Replace key',
+      checkBilling: 'Check billing',
+      chooseModel: 'Choose model',
+      tryAgain: 'Try again',
+      runs: 'See runs',
+      sourceSettings: 'Source settings',
+      evaluateAgain: 'Evaluate again',
+      evaluate: 'Evaluate',
+      open: 'Open',
+      compare: 'Compare',
+      addCv: 'Add CV',
+      places: 'Check places',
+      proposals: 'See proposals',
     },
   },
+
   applied: {
     statuses: {
       applied: 'Applied',

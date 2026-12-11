@@ -62,12 +62,11 @@ import { KeyHints } from '../key-hints/key-hints';
     .keys:empty {
       display: none;
     }
-    /* The "Keys" button of a hidden strip sits in the bottom right corner: the end of the scroll stays clear of it. */
-    .keys-off .pane {
-      padding-bottom: 56px;
-    }
-    @media (max-width: 1179px) {
-      .keys-off:not(.early) .listcol {
+    /* The "Keys" button of a hidden strip sits in the bottom right corner: the end of the scroll stays clear of it.
+       The strip and its button are there only from 1180px and with a mouse. */
+    @media (min-width: 1180px) and (hover: hover) {
+      .keys-off .pane,
+      .keys-off .pane.stack {
         padding-bottom: 56px;
       }
     }
@@ -92,9 +91,6 @@ import { KeyHints } from '../key-hints/key-hints';
         overflow-y: auto;
         padding: 24px 20px 28px;
         border-top: 0;
-      }
-      .keys-off.early .pane {
-        padding-bottom: 56px;
       }
       .early .keys {
         grid-column: 1 / -1;
@@ -125,10 +121,6 @@ import { KeyHints } from '../key-hints/key-hints';
       }
       .wide .pane {
         padding: 24px 24px 28px;
-      }
-      .keys-off .pane,
-      .keys-off .pane.stack {
-        padding-bottom: 56px;
       }
       .keys {
         grid-column: 1 / -1;
@@ -171,5 +163,5 @@ export class Sheet {
   readonly paneLabel = input<string>();
   private readonly help = inject(HelpState);
   private readonly keys = contentChild(KeyHints);
-  protected readonly keysOff = computed(() => this.keys() !== undefined && this.help.keysHidden());
+  protected readonly keysOff = computed(() => this.keys() !== undefined && !this.help.keysShown());
 }

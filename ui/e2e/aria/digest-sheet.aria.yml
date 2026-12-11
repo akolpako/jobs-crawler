@@ -1,45 +1,54 @@
 - heading "Digest" [level=1]
-- paragraph: /Friday \d+ November · \d+ open vacancies\. Next one tomorrow \d+:\d+\./
+- paragraph: /Last collected today \d+:\d+/
 - list "Pipeline":
   - listitem:
-    - 'link /Collect: 9 waiting for text; last run \d+ Nov \d+, \d+:\d+/':
+    - link "Collect":
       - /url: /collect
-    - text: /9 waiting for text last run \d+ Nov \d+, \d+:\d+ 0 dropped by title, 1 merged with an earlier posting/
     - button "Collect now"
   - listitem:
-    - 'link "Evaluate: 0 waiting for the agent"':
+    - link "Evaluate":
       - /url: /evaluate
-    - text: 0 waiting for the agent 1 filtered out
     - link "Set an API key in Settings → AI to evaluate here":
       - /url: /settings/ai
   - listitem:
-    - 'link "Review: 6 new: green 3, yellow 2, red 1; 1 on the watch list"':
+    - link "Review":
       - /url: /review
-    - text: "6 new: green 3, yellow 2, red 1 1 on the watch list 1 rejected by you"
   - listitem:
-    - 'link "Prepare: 1 to apply"':
+    - link "Prepare":
       - /url: /prepare
-    - text: 1 to apply 1 closed by the employer
   - listitem:
-    - 'link "Applied: 0 sent; 0 this month"':
+    - link "Applied":
       - /url: /applied
-    - text: 0 sent 0 this month
 - heading "Needs attention" [level=2]
 - list:
   - listitem:
-    - text: Failed Mittelland Mobility AG took down Senior Backend Engineer, Ticketing you are preparing.
-    - link "Vacancy":
+    - text: Failed Mittelland Mobility AG closed Senior Backend Engineer, Ticketing you are preparing.
+    - link "Open":
       - /url: /vacancy/:id
   - listitem:
-    - text: Waiting Vacancies wait in Prepare, and there is no CV to check against them.
-    - link "Your CV":
+    - text: Waiting There is no CV to check the vacancies of Prepare against.
+    - link "Add CV":
       - /url: /prepare?list=cv
   - listitem:
     - text: Waiting 2 unrecognised places, 1 possible duplicate place.
-    - link "Places":
+    - link "Check places":
       - /url: /settings/places
-- heading "Funnelvacancies found this week" [level=2]
-- text: /Found \d+ Passed the title rules \d+ With text 0 Passed the filters 0 Shortlisted 2 Applied 0/
+- heading "Funnelall time" [level=2]
+- 'group /Funnel, all time: Found \d+, Fully loaded \d+, Rated \d+, Shortlisted 2, Applied 0/':
+  - img "9 not loaded yet": 9 pending
+  - img "1 merged with an earlier posting": 1 merged
+  - img "1 filtered by hard rules": 1 filtered
+  - img "6 new in Review": 6 new
+  - img "1 on the watch list": 1 watched
+  - img "1 rejected by you": 1 rejected
+  - img "1 to apply"
+  - img "1 closed by the employer": 1 closed
+  - img /Found \d+/
+  - img /Fully loaded \d+/
+  - img /Rated \d+/
+  - img "Shortlisted 2"
+  - img "Applied 0"
+- paragraph: waiting out widths not to scale
 - heading /Why you rejectlast \d+ days/ [level=2]
 - paragraph: /No rejections in the last \d+ days\./
 - heading "Sources today" [level=2]
@@ -47,13 +56,11 @@
   - table "Sources today":
     - caption: Sources today
     - rowgroup:
-      - row "Source Last run Found New Requests today Next run allowed":
+      - row "Source Found New Requests":
         - columnheader "Source"
-        - columnheader "Last run"
         - columnheader "Found"
         - columnheader "New"
-        - columnheader "Requests today"
-        - columnheader "Next run allowed"
+        - columnheader "Requests"
     - rowgroup:
       - row "No source is enabled.":
         - cell "No source is enabled."

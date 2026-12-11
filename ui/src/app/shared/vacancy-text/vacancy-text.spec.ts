@@ -259,6 +259,6 @@ describe('VacancyText', () => {
   });
 
   it('says when there is no text yet', () => {
-    expect(render(null).querySelector('.text-empty')?.textContent).toContain('No text yet');
+    expect(render(null).querySelector('.text-empty')?.textContent).toContain('Not loaded yet');
   });
 });

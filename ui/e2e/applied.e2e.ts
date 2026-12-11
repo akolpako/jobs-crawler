@@ -399,7 +399,6 @@ for (const width of [1180, 1440]) {
       await sixtyApplications(page.request);
       await page.goto('/applied');
       await expect(screen(page).rows).toHaveCount(50);
-      await page.keyboard.press('?');
 
       await expectKeysClearOfPane(page);
     });

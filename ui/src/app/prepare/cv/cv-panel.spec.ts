@@ -6,6 +6,7 @@ import { flushProblem } from '../../api/problem-testing';
 import { Confirmation } from '../../shared/confirm/confirmation';
 import { ADVICE_POLL_MS, CvPanel } from './cv-panel';
 import { cvResponse, NOT_ASKED, storedCv } from './test-data';
+import { tipOf } from '../../shared/tip/tip-testing';
 
 const NEW_FILE = new File(['%PDF-1.4 invented'], 'CV_Mira_Beispiel_2026.pdf', {
   type: 'application/pdf',
@@ -160,9 +161,10 @@ describe('CvPanel', () => {
         'Read in full: 4 812 characters.',
         'Phone only in the header or footer, which many ATS skip. In the text: E-mail and LinkedIn.',
       ]);
-      expect(
-        [...element.querySelectorAll('.findings .st')].map((icon) => icon.getAttribute('title')),
-      ).toEqual(['Text · fine', 'Contacts · warning']);
+      expect([...element.querySelectorAll('.findings .st')].map((icon) => tipOf(icon))).toEqual([
+        'Text · fine',
+        'Contacts · warning',
+      ]);
     });
 
     it('shows the general recommendations with priority, area, quote, problem and advice', () => {

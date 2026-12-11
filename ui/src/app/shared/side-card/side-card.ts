@@ -2,12 +2,13 @@ import { Component, input, output } from '@angular/core';
 
 /**
  * A small card at the bottom of the side panel: a title, a quiet note at the right and its content. Given `fold`,
- * the title is a disclosure button that folds the card to its title line and asks for the change through `toggled`.
+ * the title is a disclosure button that folds the card to its title line and asks for the change through `toggled`;
+ * from 900px such a card opens upwards, so its title line does not move.
  */
 @Component({
   selector: 'app-side-card',
   template: `
-    <section class="card" [attr.aria-label]="title()">
+    <section class="card" [class.folds]="fold() !== undefined" [attr.aria-label]="title()">
       <div class="top">
         @if (fold(); as state) {
           <h2>
@@ -103,6 +104,16 @@ import { Component, input, output } from '@angular/core';
     }
     .body[hidden] {
       display: none;
+    }
+    /* A card that folds opens upwards: its title line stays where it was pressed. */
+    @media (min-width: 900px) {
+      .folds {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+      .folds .body {
+        margin: 0 0 8px;
+      }
     }
   `,
 })

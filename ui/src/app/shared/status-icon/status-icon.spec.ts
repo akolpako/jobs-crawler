@@ -21,7 +21,8 @@ describe('StatusIcon', () => {
     const icon = render(kind);
 
     expect(icon.classList).toContain(kind);
-    expect(icon.title).toBe(word);
+    expect(icon.hasAttribute('title')).toBe(false);
+    expect(icon.hasAttribute('aria-description')).toBe(false);
     expect(icon.textContent?.trim()).toBe(word);
     expect(icon.querySelector('path')?.getAttribute('d')).toBeTruthy();
   });
@@ -35,6 +36,6 @@ describe('StatusIcon', () => {
   });
 
   it('takes a word of its own', () => {
-    expect(render('idle', 'Skipped').title).toBe('Skipped');
+    expect(render('idle', 'Skipped').textContent?.trim()).toBe('Skipped');
   });
 });

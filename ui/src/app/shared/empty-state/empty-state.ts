@@ -20,7 +20,7 @@ import { Component, input, output } from '@angular/core';
         <button type="button" class="btn primary" (click)="action.emit()">{{ label }}</button>
       }
       @if (secondaryLabel(); as label) {
-        <button type="button" class="btn secondary" [title]="label" (click)="secondary.emit()">
+        <button type="button" class="btn secondary" (click)="secondary.emit()">
           {{ label }}
         </button>
       }

@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { ReviewRow } from '../../api/review';
 import { row } from '../test-data';
 import { Outcome, VacancyRow } from './vacancy-row';
+import { tipOf } from '../../shared/tip/tip-testing';
 
 @Component({
   imports: [VacancyRow],
@@ -51,11 +52,11 @@ describe('VacancyRow', () => {
     expect(li.querySelector('app-company-avatar')).toBeNull();
     expect(li.querySelector('app-score .score')?.classList).toContain('tile');
     expect(li.querySelector('app-score')?.textContent?.trim()).toBe('79');
-    expect(li.querySelector('app-score .score')?.getAttribute('title')).toBe(
+    expect(li.querySelector('app-score .score')?.getAttribute('aria-description')).toBe(
       '+2 Lead scope, +3 Java, Spring, Kafka = 5, 79/100',
     );
     expect(li.querySelector('.role')?.textContent).toBe('Tech Lead Payments');
-    expect(li.querySelector('.where')?.textContent).toBe('Halden Pay AG, Zurich · 13 Nov');
+    expect(li.querySelector('.where')?.textContent).toBe('Halden Pay AG, Zurich\u00a0· 13 Nov');
   });
 
   it('counts pluses, minuses and the marks of the criteria at the right edge, with the red flag', () => {
@@ -74,9 +75,7 @@ describe('VacancyRow', () => {
     expect(
       [...li.querySelectorAll('app-row-counts .cell')].map((cell) => cell.textContent?.trim()),
     ).toEqual(['+2', '', '?1', '']);
-    expect(li.querySelector('app-row-counts .mark')?.getAttribute('title')).toBe(
-      'Unclear: Language',
-    );
+    expect(tipOf(li.querySelector('app-row-counts .mark')!)).toBe('Unclear: Language');
     expect(li.querySelector('app-row-counts .flag')?.classList).not.toContain('none');
   });
 
@@ -91,15 +90,15 @@ describe('VacancyRow', () => {
   it('says a hidden employer when the posting names none', () => {
     const { li } = render((host) => host.row.set(row({ company: null, city: null, places: [] })));
 
-    expect(li.querySelector('.where')?.textContent).toBe('Hidden employer · 13 Nov');
+    expect(li.querySelector('.where')?.textContent).toBe('Hidden employer\u00a0· 13 Nov');
   });
 
-  it('cuts a long role after two lines and keeps all of it in the tooltip', () => {
+  it('cuts a long role after two lines and keeps all of it for the bubble', () => {
     const { li } = render((host) => host.row.set(row({ role: LONG_ROLE })));
     const role = li.querySelector('.role') as HTMLElement;
 
     expect(role.textContent).toBe(LONG_ROLE);
-    expect(role.title).toBe(LONG_ROLE);
+    expect(role.hasAttribute('title')).toBe(false);
     expect(getComputedStyle(role).maxHeight).toBe('40px');
     expect(getComputedStyle(role).lineHeight).toBe('20px');
     expect(getComputedStyle(li.querySelector('.where') as HTMLElement).whiteSpace).toBe('nowrap');
@@ -182,7 +181,7 @@ describe('VacancyRow', () => {
     expect(li.querySelector('.where')?.textContent).toBe('Halden Pay AG, Zurich');
   });
 
-  it('keeps the role of a rejected row and puts a long reason whole into the tooltip of its pill', () => {
+  it('keeps the role of a rejected row and puts a long reason whole into the bubble of its pill', () => {
     const { li } = render((host) =>
       host.row.set(
         row({
@@ -199,7 +198,7 @@ describe('VacancyRow', () => {
     expect(li.classList).toContain('rejected');
     expect(li.querySelector('.role')?.textContent).toBe('Tech Lead Payments');
     expect(li.querySelector('app-pill .text')?.textContent).toBe(LONG_REASON);
-    expect(li.querySelector('app-pill .pill')?.getAttribute('title')).toBe(
+    expect(li.querySelector('app-pill .pill')?.getAttribute('aria-description')).toBe(
       `Rejected: ${LONG_REASON}`,
     );
   });

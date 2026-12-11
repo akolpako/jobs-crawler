@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prepare mockup</title>
+<!--
+  The whole Prepare screen. Static, invented data (the CV of an invented person, contacts on example.com).
+  Prepare is optional: a vacancy goes from Review (shortlisted) straight to Applied by Mark applied. The server prepares
+  no files and no letters. The user uploads one CV (PDF or .docx) for every application; the server reads it, checks
+  without a model what an ATS sees, and, with a key, gives recommendations from the model: general ones after the
+  upload, ones for a vacancy by a button on its pane.
+
+  Views, in the hash (the app keeps them in `?list=`): #apply To apply (shortlisted, and the old preparing and prepared
+  with a quiet pill of that status), #closed Closed by the employer (under Other), #cv Your CV. Without a hash the first
+  list with rows opens.
+
+  States, all by the address alone (several with a comma, `?state=no-cv,upload-type#cv`):
+  CV
+  - ?state=no-cv          no CV: "Add CV" violet in the side panel, the empty Your CV, "Add CV" on a vacancy;
+  - ?state=uploading      the file is being read (with no-cv: the first upload);
+  - ?state=upload-type    400 cv.format_unsupported, ?state=upload-size 400 cv.too_large, ?state=upload-pages
+                          400 cv.too_many_pages, ?state=upload-locked 400 cv.encrypted; the old CV stays (with no-cv: none);
+  - ?state=scan           stored, but no text read: extraction fail, no recommendations;
+  - ?state=docx           the CV is a .docx: no pages, Open downloads it;
+  - ?state=text           the text as the parser reads it, a modal window (#cv);
+  - ?state=replace        the question once a new file is chosen, before it replaces the CV; ?state=delete the question before Delete;
+  - ?state=changed        409 cv.changed: the CV was replaced in another tab;
+  - ?state=load-error     GET /api/cv failed.
+  Recommendations (the general ones on #cv and the ones for the selected vacancy alike)
+  - default               done: by Sonnet 5.5 with its price; ?state=by-agent written by /jobs prepare;
+  - ?state=no-key         no API key: the checks are there, a line leads to Settings → AI;
+  - ?state=advice-off     CV advice switched off in Settings → AI;
+  - ?state=none           nothing asked yet: the button with its price (the second vacancy of To apply always is so);
+  - ?state=running        Claude reads the CV, the button inactive;
+  - ?state=interrupted    the server stopped during the call;
+  - ?state=key-error, billing, unavailable   the provider refused, in words, with Try again;
+  - ?state=rate-limited   the provider limits the requests of the key now;
+  - ?state=busy           409 cv.advice_running: a call from another tab, shown as running.
+  The list
+  - ?state=confirm        the question before Mark applied (#apply); ?state=applied the row after it;
+  - ?state=reject         the reasons open; ?state=rejected after a reason was picked;
+  - ?state=related        "2 similar ▾" open; ?state=compare the two postings side by side;
+  - ?state=empty          nothing to apply to; ?state=many long lists.
+  Under 900px the views are one row of segments with short names, as the first row of Evaluate.
+  Keys: j / k move, x reject (then 1-9, Esc cancels), r similar, o open. Mark applied has no key.
+-->
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="lean.css">
+<link rel="stylesheet" href="lean-prepare.css">
+<style>
+  /* The score in the colour of its band, as in Evaluate. */
+  .band { display: inline-block; min-width: 34px; padding: 0 8px; border-radius: var(--r-m); font-size: var(--t-meta); font-weight: 500; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+  .band.green { background: var(--plus-soft); color: var(--plus); }
+  .band.yellow { background: var(--yellow-soft); color: var(--yellow); }
+  .band.red { background: var(--red-soft); color: var(--red); }
+  .right .line { display: inline-flex; gap: 6px; align-items: center; }
+  .breakdown { margin: 0 0 10px; color: var(--muted); font-size: var(--t-body); }
+  .breakdown .band { margin-right: 8px; }
+  .sheet .keys { display: none; }
+  @media (min-width: 1180px) and (hover: hover) { .sheet .keys { display: flex; } }
+  .sheet.one .keys, .sheet.one .listcol, .sheet.one .pane { display: none !important; }
+  .sheet:not(.one) #cvview { display: none; }
+
+  @media (max-width: 1179px) {
+    .sheet .pane { display: block; margin: 4px 16px 0; padding: 22px 4px 28px; border-top: 1px solid var(--line); }
+    .sheet .pane:has(.pane-empty) { display: none; }
+  }
+
+  /* Pane */
+  .pane-head .rel { margin-left: auto; }
+  .pane-head:has(.rel) { grid-template-columns: 48px minmax(0, 1fr) auto; }
+  @media (max-width: 599px) {
+    .pane-head:has(.rel) { grid-template-columns: 48px minmax(0, 1fr); row-gap: 12px; }
+    .pane-head .rel { grid-column: 1 / -1; margin-left: 0; }
+  }
+  .next { max-width: 68ch; color: var(--muted); font-size: var(--t-body); }
+  .next b { color: var(--text); font-weight: 500; }
+  .pane-tabs { display: flex; gap: 4px; margin-top: 22px; border-bottom: 1px solid var(--line); }
+  .pane-tabs [role=tab] { margin-bottom: -1px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--t-body); cursor: pointer; }
+  .pane-tabs [role=tab][aria-selected=true] { border-bottom-color: var(--accent); color: var(--text); font-weight: 500; }
+  .state-note { display: flex; gap: 10px; align-items: flex-start; flex-basis: 100%; padding: 10px 12px; border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-body); }
+  .state-note .st { margin-top: 1px; }
+  .state-note b { color: var(--text); font-weight: 500; }
+  .state-note a { color: var(--text); font-weight: 500; }
+  .row .was { margin-left: 6px; }
+
+  /* Lines with a status icon: findings, states of a call. */
+  .cv-line { display: flex; gap: 10px; align-items: flex-start; max-width: 72ch; color: var(--muted); font-size: var(--t-body); }
+  .cv-line .st { margin-top: 1px; flex: none; }
+  .cv-line b { color: var(--text); font-weight: 500; }
+  .cv-line a { color: var(--text); font-weight: 500; }
+  .cv-line > span { min-width: 0; overflow-wrap: anywhere; }
+  .cv-line + .cv-line { margin-top: 10px; }
+  .findings { margin: 0; padding: 0; list-style: none; }
+  .findings li + li { margin-top: 10px; }
+  .chip.found { background: var(--plus-soft); color: var(--plus); }
+  .chip.gap { max-width: 100%; overflow-wrap: anywhere; background: var(--panel-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .words .group-head { margin: 8px 0 0; color: var(--faint); font-size: 12px; }
+  .words p { color: var(--muted); font-size: var(--t-body); }
+  .words p b { color: var(--text); font-weight: 500; }
+  .words .chips { margin: 6px 0 12px; }
+
+  /* Recommendations: one block each, the quote above the advice. */
+  .recs { margin: 0; padding: 0; list-style: none; max-width: 76ch; }
+  .recs > li { padding: 12px 0; border-top: 1px solid var(--line); }
+  .recs > li:first-child { border-top: 0; padding-top: 4px; }
+  .recs .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .recs .pill.high { border-color: color-mix(in oklch, var(--accent-strong) 45%, transparent); color: var(--accent-strong); }
+  .recs q { display: block; margin: 4px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--line-strong); color: var(--muted); font-size: var(--t-body); quotes: none; overflow-wrap: anywhere; }
+  .recs q .from { display: block; color: var(--faint); font-size: var(--t-meta); }
+  .recs .problem { color: var(--muted); font-size: var(--t-body); }
+  .recs .advice { margin-top: 4px; }
+  .rec-foot { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; color: var(--faint); font-size: var(--t-meta); }
+  .rec-foot .btn:focus:not(:focus-visible) { outline: none; }
+  .btn[disabled] { opacity: .55; cursor: default; }
+  .err { margin-top: 10px; color: var(--red); font-size: var(--t-body); }
+
+  /* Your CV */
+  #cvview { max-width: 860px; }
+  #cvview > section { margin-top: 28px; }
+  #cvview h3 { font-size: var(--t-head); font-weight: 500; }
+  #cvview > section > h3 { margin: 0 0 8px; }
+  #cvview h3 small, #cvview h4 small { margin-left: 8px; color: var(--faint); font-weight: 400; }
+  .cv-file { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; margin-top: 16px; }
+  .cv-file .doc { display: grid; place-items: center; width: 44px; height: 52px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--panel-2); color: var(--muted); font-size: var(--t-meta); font-weight: 500; }
+  .cv-file b { display: block; overflow-wrap: anywhere; font-weight: 500; }
+  .cv-file span { color: var(--muted); font-size: var(--t-body); }
+  .cv-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .cv-drop { margin-top: 16px; padding: 40px 24px; border: 1px dashed var(--line-strong); border-radius: var(--r-l); text-align: center; }
+  .cv-drop h3 { margin-bottom: 4px; }
+  .cv-drop p { margin-bottom: 16px; color: var(--muted); }
+  .cv-drop p.err { margin: 14px 0 0; color: var(--red); }
+  .add-cv { margin-top: 4px; }
+  .side .add-cv { width: 100%; justify-content: center; margin: 0 0 8px; }
+  .add-cv[hidden], #nav .tab[hidden] { display: none !important; }
+  .cv-tab-file { display: block; color: var(--faint); font-size: var(--t-meta); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The text as the parser reads it. */
+  dialog.textwin { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); margin: auto; padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); color: var(--text); box-shadow: var(--float); }
+  dialog.textwin::backdrop { background: rgba(27, 26, 34, 0.35); }
+  dialog.textwin header { display: flex; gap: 12px; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  dialog.textwin header h2 { font-size: var(--t-head); font-weight: 500; }
+  dialog.textwin header p { color: var(--muted); font-size: var(--t-meta); }
+  dialog.textwin header .btn { margin-left: auto; }
+  dialog.textwin pre { margin: 0; padding: 16px 20px 24px; max-height: calc(100vh - 170px); overflow: auto; font-family: var(--mono, ui-monospace, monospace); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  dialog.textwin .pg { display: block; margin: 12px 0 4px; color: var(--faint); }
+  dialog.textwin mark { background: var(--minus-soft); color: var(--minus); border-radius: 2px; }
+
+  dialog.ask { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 20px 24px; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); color: var(--text); box-shadow: var(--float); }
+  dialog.ask::backdrop { background: rgba(27, 26, 34, 0.35); }
+  dialog.ask h2 { font-size: var(--t-head); font-weight: 500; }
+  dialog.ask p { margin-top: 8px; color: var(--muted); line-height: 1.45; }
+  dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .clear.is-empty .tick { background: var(--panel-2); color: var(--muted); }
+  .clear a.btn { text-decoration: none; }
+
+  /* Phone and narrow window: the views in one row of segments with short names. */
+  .pnav { display: none; }
+  @media (max-width: 899px) {
+    .side #nav, .side .add-cv { display: none; }
+    .pnav { display: flex; width: min(100%, 460px); gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel-2); }
+    .pnav button { display: inline-flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; gap: 4px; padding: 6px 4px; border: 0; border-radius: var(--r-m); background: none; color: var(--muted); font: inherit; font-size: var(--t-body); white-space: nowrap; cursor: pointer; }
+    .pnav button[aria-current] { background: var(--panel); color: var(--text); font-weight: 500; box-shadow: inset 0 0 0 1px var(--line-strong); }
+    .pnav button.want { color: var(--accent-strong); font-weight: 500; }
+    .pnav .n { color: var(--faint); font-size: var(--t-meta); font-variant-numeric: tabular-nums; }
+    .pnav .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .sheet.one { padding: 18px 16px 28px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main" id="rail"></nav>
+  <div class="work">
+    <header class="topbar"><ol class="strip" id="strip"></ol></header>
+    <aside class="side">
+      <h1>Prepare</h1>
+      <button type="button" class="btn primary add-cv" id="sideAdd" data-list="cv" hidden>Add CV</button>
+      <div id="nav"></div>
+      <nav class="pnav" id="pnav" aria-label="Views"></nav>
+      <div class="grow"></div>
+      <section class="card collect" aria-label="How it works">
+        <div class="top"><h2>Your CV, checked</h2></div>
+        <p class="hint" style="margin:8px 0 0">Add your CV here and get its checks. <code class="mono">/jobs prepare</code> in Claude Code does the same.</p>
+      </section>
+    </aside>
+    <div class="main">
+      <div class="sheet" id="sheet">
+        <div class="listcol">
+          <div class="page-head"><div><h2 id="title"></h2><p class="rule" id="rule"></p></div></div>
+          <section class="panel" id="list"></section>
+        </div>
+        <aside class="pane" id="pane" aria-label="Selected vacancy"></aside>
+        <div class="keys" aria-hidden="true" id="keys"></div>
+        <div id="cvview"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<input type="file" id="file" accept=".pdf,.docx" hidden>
+<p class="sr-only" role="status" aria-live="polite" id="live"></p>
+
+<script src="lean.js"></script>
+<script src="app.js"></script>
+<script src="lean-prepare.js"></script>
+<script>
+  App.shell('prepare');
+
+  const QUERY = new URLSearchParams(location.search);
+  const STATES = new Set((QUERY.get('state') ?? '').split(',').filter(Boolean));
+  const has = (s) => STATES.has(s);
+
+  // ---------- Invented data ----------
+  const ICON = { inbox: '<path d="M3 13 6 5h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 13h5l1 3h6l1-3h5"/>' };
+  const svg = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+  const PL = { zurich: { name: 'Zürich' }, winterthur: { name: 'Winterthur' }, bern: { name: 'Bern' }, luzern: { name: 'Luzern' }, basel: { name: 'Basel' }, lausanne: { name: 'Lausanne' } };
+  const at = (raw, ...keys) => ({ raw, at: keys.map((k) => PL[k]) });
+  const unrec = (raw) => ({ raw });
+
+  const HALDEN = {
+    current: { self: true, site: 'jobs.ch', place: at('Zurich', 'zurich'), date: '13 Nov', role: 'Tech Lead Payments Platform (80–100%)', status: 'Shortlisted' },
+    items: [
+      { site: 'LinkedIn', kind: 'merged', place: at('Zurich, Zurich, Switzerland', 'zurich'), date: '13 Nov', role: 'Tech Lead, Payments Platform', status: 'Merged', why: 'Text 95% contained, same title' },
+      { site: 'jobs.ch', kind: 'parallel', place: at('Winterthur', 'winterthur'), date: '12 Nov', role: 'Tech Lead Payments Platform (80–100%)', status: 'New', why: 'Same text, another city' },
+    ],
+  };
+  const HALDEN_PAIR = {
+    verdict: 'merged',
+    signals: 'Merged by the system, 13 Nov · 95% contained · same title · other site',
+    a: { site: 'jobs.ch', role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', place: at('Zurich', 'zurich'), date: '13 Nov', status: ['Shortlisted', 'violet'] },
+    b: { site: 'LinkedIn', role: 'Tech Lead, Payments Platform', company: 'Halden Pay AG', place: at('Zurich, Zurich, Switzerland', 'zurich'), date: '13 Nov', status: ['Merged into the jobs.ch posting', ''] },
+    chunks: [
+      { side: 'a', t: 'Halden Pay AG · Hardturmstrasse 161, 8005 Zürich · Festanstellung · 80–100%' },
+      { side: 'both', br: true, t: 'Halden Pay is the card acquirer behind more than 40,000 Swiss merchants. We are looking for a Tech Lead to guide the team that builds our payments platform.' },
+      { side: 'both', br: true, t: 'What you bring: seven or more years of backend development on the JVM; Java 21, Spring Boot and Kafka in production;' },
+      { side: 'b', t: 'experience with Flink or another stream processor;' },
+      { side: 'both', t: 'fluent English, German is a plus.' },
+      { side: 'skip', of: 'b', br: true, t: 'Seniority level: Mid-Senior level. Employment type: Full-time.' },
+    ],
+  };
+  const WINTERTHUR_PAIR = {
+    ...HALDEN_PAIR, verdict: 'parallel',
+    signals: 'Parallel by the system, 13 Nov · 96% contained · same region, other city · same site',
+    b: { site: 'jobs.ch', role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', place: at('Winterthur', 'winterthur'), date: '12 Nov', status: ['New', 'violet'] },
+    chunks: HALDEN_PAIR.chunks.filter((c) => c.side !== 'skip').map((c) => (c.side === 'b' ? { ...c, side: 'both' } : c)),
+  };
+
+  // GET /api/cv: the file, its checks (findings computed on read from the stored parse) and the general advice.
+  const DOCX = has('docx');
+  const CV = has('no-cv') ? null : {
+    name: DOCX ? 'CV_Mira_Beispiel.docx' : 'CV_Mira_Beispiel.pdf', format: DOCX ? 'Word' : 'PDF', pages: DOCX ? null : 2, words: 780,
+    size: '184 KB', uploaded: '4 Dec', vacancies: 3,
+  };
+  // The findings of section 3: key, severity, the sentence the catalog builds from the values.
+  const FINDINGS = has('scan')
+    ? [
+        ['fail', 'Not read', '<b>No text read.</b> The pages are pictures: an ATS sees an empty file. Export the CV from your editor as a PDF with text, not as a scan.'],
+        ['info', 'Length', '<b>2 pages.</b>'],
+        ['ok', 'Size', '<b>184 KB.</b>'],
+      ]
+    : [
+        ['ok', 'Text', '<b>Read in full:</b> 4 812 characters on both pages.'],
+        ['warn', 'Contacts', '<b>Phone only in the header,</b> which many ATS skip. E-mail and LinkedIn are in the text.'],
+        ['ok', 'Sections', '<b>Standard headings:</b> Profile, Experience, Education, Skills, Languages.'],
+        ['info', 'Dates', '<b>Two date formats:</b> 03/2021 and March 2018. Newest first.'],
+        ['ok', 'Length', DOCX ? '<b>780 words.</b>' : '<b>2 pages,</b> 780 words.'],
+        ...(DOCX ? [] : [['ok', 'Fonts', '<b>All fonts embedded.</b>']]),
+        ['info', 'Pictures', '<b>One picture.</b> ATS skip pictures; text in a picture is lost.'],
+        ['warn', 'Layout', DOCX ? '<b>Two text boxes:</b> some parsers skip text boxes.' : '<b>Two columns on page 1:</b> some parsers mix the lines of the columns.'],
+        ['warn', 'Characters', '<b>Ligatures split words for a search:</b> “eﬃcient”, “ﬁnance” are not found as “efficient”, “finance”.'],
+        ['info', 'Language', '<b>English.</b>'],
+      ];
+  const GENERAL = [
+    { area: 'Headline', prio: 'high', quote: 'Software Engineer with a passion for clean code', problem: 'The headline names no level and no field; the recruiter reads it first.',
+      advice: 'Name the role you apply for and your strongest area, e.g. “Senior Backend Engineer, payments and event-driven systems on the JVM”.' },
+    { area: 'Experience', prio: 'high', quote: 'Responsible for the migration of the billing services', problem: 'Says what you were responsible for, not what changed.',
+      advice: 'Start with the result in your own words: what got faster, simpler or safer, and keep only numbers you can stand by.' },
+    { area: 'Skills', prio: 'medium', quote: 'Java, Spring, Kafka, Docker, Kubernetes, Git, Jira, Confluence, Scrum', problem: 'Tools and methods are one long list.',
+      advice: 'Split into languages and frameworks, platforms, and ways of working; drop tools every team uses.' },
+    { area: 'Layout', prio: 'low', quote: '', problem: 'The left column holds the contacts and languages.', advice: 'One column keeps the order a parser reads the same as yours.' },
+  ];
+  const FIT = {
+    keywords: [['Java 21', 'required', true], ['Kafka', 'required', true], ['Spring Boot', 'required', true], ['Kafka Streams', 'required', false], ['Terraform', 'preferred', false], ['On-call', 'preferred', false], ['German', 'preferred', true]],
+    recs: [
+      { kind: 'Emphasize', prio: 'high', vq: 'Leads six engineers on the card acquiring backend', cq: 'Mentored two junior engineers in the team', advice: 'Say how many people you led and for how long, if you did; lead the Experience entry with it.' },
+      { kind: 'Add if true', prio: 'medium', vq: 'Java 21, Spring Boot, Kafka Streams in production', cq: '', advice: 'Have you built stream processing on Kafka? If so, name it in the Halvorsen Logistics entry.' },
+      { kind: 'Reorder', prio: 'low', vq: 'Owns architecture of the settlement services', cq: 'Designed the event model of the billing platform', advice: 'Move this line to the top of its entry: it answers the main ask of the vacancy.' },
+    ],
+  };
+  // Words by their shape only, before the model was asked: no importance.
+  const SHAPE_WORDS = [['Java', null, true], ['PostgreSQL', null, true], ['Spring Boot', null, true], ['K8s', null, false], ['REST', null, true]];
+
+  // The state of a call of the model, the same for the general advice and the advice for a vacancy.
+  const ADVICE = ['no-key', 'advice-off', 'none', 'running', 'busy', 'interrupted', 'key-error', 'billing', 'unavailable', 'rate-limited', 'by-agent'].find(has) ?? 'done';
+
+  const ROWS = {
+    apply: [
+      { role: 'Tech Lead Payments Platform (80–100%)', company: 'Halden Pay AG', place: at('Zurich', 'zurich'), posted: '13 Nov', score: 88, raw: 10, lang: 'English',
+        plus: [['Lead scope', 4], ['Java, Spring, Kafka', 3], ['Payments', 2], ['Product company', 1]], minus: [], sources: ['jobs.ch'], group: HALDEN,
+        facts: [['Office', 'Hybrid, 2 days'], ['Language', 'English']], shortlisted: '20 Nov', fit: true,
+        summary: 'Leads six engineers on the card acquiring backend. Owns architecture of the settlement services, Java 21 and Kafka.' },
+      { role: 'Senior Java Engineer', company: 'Sihltal Logistics AG', place: at('Bern, Luzern und Zürich', 'bern', 'luzern', 'zurich'), posted: '11 Nov', score: 64, raw: 3, lang: 'German',
+        plus: [['Java, Spring', 3], ['Product company', 1]], minus: [['Office 4 days', -1]], sources: ['LinkedIn'],
+        facts: [['Office', '4 days'], ['Language', 'German']], shortlisted: '21 Nov', fit: false,
+        summary: 'Route planning for parcel logistics. Three sites, one team; four office days a week.' },
+      // Old preparations of the agent stay readable: a quiet pill of their status.
+      { role: 'Staff Software Engineer', company: 'Aareblick Health AG', place: at('3011 Bern', 'bern'), posted: '12 Nov', score: 86, raw: 9, lang: 'English', was: 'Prepared',
+        plus: [['Staff scope', 4], ['Java, Spring, Kafka', 3], ['Regulated systems', 2]], minus: [], sources: ['jobs.ch'],
+        facts: [['Office', 'Hybrid, 2 days'], ['Language', 'English']], shortlisted: '18 Nov', fit: true,
+        summary: 'Technical owner of the patient record platform of a hospital group. Java 21, Kafka, team of eight.' },
+      { role: 'Staff Engineer, Ticketing Backend for Regional Transport Operators', company: 'Rotsee Mobility AG', place: at('Bern', 'bern'), posted: '13 Nov', score: 84, raw: 8, lang: 'English', was: 'In work',
+        plus: [['Lead scope', 4], ['Java, Spring', 3], ['Transport', 1]], minus: [], sources: ['jobs.ch'],
+        flags: [{ label: 'Office', title: 'The office mode is not stated' }],
+        facts: [['Office', 'not stated'], ['Language', 'English, German a plus']], shortlisted: '19 Nov', fit: false,
+        summary: 'Technical owner of fare calculation and ticket validation for regional transport. Spring Boot services, PostgreSQL.' },
+    ],
+    closed: [
+      { role: 'Senior Backend Engineer', company: 'Lindwurm Privatbank AG', place: unrec('Zürich-Flughafen'), posted: '5 Nov', score: 71, raw: 5,
+        plus: [['Java, Spring, Kafka', 3], ['Regulated systems', 2]], minus: [], sources: ['jobs.ch'],
+        facts: [['Office', '3 days'], ['Language', 'German, English']], shortlisted: '10 Nov', closed: '14 Nov',
+        summary: 'Core banking interfaces of a private bank. Java 17, Oracle, a team of four.' },
+    ],
+  };
+  if (has('many')) {
+    const NAMES = ['Brunnmatt Systems AG', 'Ferrovia Assurances SA', 'Nordhang Software GmbH', 'Quellwerk Labs', 'Glarus Data AG', 'Quellbach Fintech AG', 'Emmental Energie AG', 'Kessler Consulting Partners', 'Limmat Securities AG', 'Morgenhorn Trading AG', 'Thunersee Versicherung AG'];
+    const ROLES = ['Senior Software Engineer (Java)', 'Staff Engineer, Payments Ledger', 'Backend Engineer Java / Kotlin', 'Principal Engineer, Data Platform', 'Senior Java Engineer, Client Data Platform for Life Insurers'];
+    const CITIES = ['zurich', 'bern', 'basel', 'lausanne', 'luzern'];
+    for (const [id, n] of [['apply', 22], ['closed', 9]]) {
+      for (let i = 0; i < n; i++) ROWS[id].push({ ...ROWS[id][1] ?? ROWS[id][0], group: undefined, was: undefined, role: ROLES[i % ROLES.length], company: NAMES[i % NAMES.length], place: at('', CITIES[i % CITIES.length]), score: 83 - 2 * i, posted: `${10 - (i % 9)} Nov` });
+    }
+  }
+  // The proposal: the chips and weights of Review, and the 2 to apply that the strip counts (lean-prepare.js).
+  if (window.LEAN) PrepLean.data();
+  if (has('empty')) for (const id of Object.keys(ROWS)) ROWS[id] = [];
+  for (const id of Object.keys(ROWS)) ROWS[id].forEach((r, i) => { r.id = `${id}-${i}`; });
+
+  const BRIEFS = {
+    'Aareblick Health AG': ['Hospital group of the canton with its own software unit. Stable, public owner.', [['Size', '2 400 people'], ['Reviews', '3.9 of 5, 140 on kununu']]],
+    'Rotsee Mobility AG': ['Ticketing and fare software for regional transport operators.', [['Size', '120 people']]],
+    'Halden Pay AG': ['Card acquirer for Swiss merchants, owned by two cantonal banks. Profitable, hiring in engineering.', [['Size', '350 people'], ['Reviews', '4.1 of 5, 86 on kununu']]],
+    'Lindwurm Privatbank AG': ['Private bank with 600 people, most of them in Zürich.', [['Size', '600 people']]],
+  };
+  const REASONS = [['consulting', 'Consulting'], ['commute', 'Commute'], ['stack', 'Stack does not fit'], ['level', 'Level too low'], ['salary', 'Salary'], ['other', 'Other']];
+
+  const LISTS = [
+    { id: 'apply', name: 'To apply', short: 'To apply', rule: '',
+      empty: ['Nothing to apply to', 'A vacancy you shortlist in Review comes here.'] },
+    { id: 'closed', name: 'Closed by the employer', short: 'Closed', other: true, rule: 'Taken down in the last 30 days while it waited here.',
+      empty: ['Nothing closed lately', 'A vacancy the employer takes down while it waits here shows for 30 days.'] },
+  ];
+  const listOf = (id) => LISTS.find((l) => l.id === id);
+
+  // ---------- Rendering ----------
+  const band = (score) => (score >= 80 ? 'green' : score >= 50 ? 'yellow' : 'red');
+  const BAND = { green: ['Green', 'Score 80 to 100'], yellow: ['Yellow', 'Score 50 to 79'], red: ['Red', 'Score 0 to 49'] };
+  const signed = (w) => (w > 0 ? '+' + w : '−' + -w);
+  const breakdown = (r) => `${r.plus.concat(r.minus).map(([n, w]) => signed(w) + ' ' + n).join(', ')} = ${r.raw}, ${r.score}/100`;
+  const btn = (label, act, k, cls = '', extra = '') => `<button type="button" class="btn ${cls}" data-act="${act}" ${extra}>${label}${k ? ` <kbd>${k}</kbd>` : ''}</button>`;
+  const line = (kind, title, html) => `<p class="cv-line">${App.st(kind, title)}<span>${html}</span></p>`;
+  const SETTINGS = '<a href="settings.html?state=set#ai">Settings → AI</a>';
+
+  const decided = new Map();
+  const open = (r) => !decided.has(r.id);
+  const count = (id) => ROWS[id].filter(open).length;
+  let list = null, current = -1, rejecting = false;
+  const rows = () => ROWS[list.id];
+  const live = document.getElementById('live');
+  const pane = document.getElementById('pane');
+  const sheet = document.getElementById('sheet');
+  const cvview = document.getElementById('cvview');
+
+  function rowHtml(r, l) {
+    if (window.LEAN) return PrepLean.rowHtml(r, l);
+    const day = l.id === 'closed' ? `<span class="date" title="Posted ${r.posted}">closed ${r.closed}</span>` : `<span class="date" title="Posted ${r.posted}">${r.posted}</span>`;
+    const was = r.was ? `<span class="pill was" title="Status from the agent's preparation before Prepare was simplified">${r.was}</span>` : '';
+    return `<li class="row" tabindex="-1" data-id="${r.id}"><div class="head">${App.avatar(r.company)}
+        <span class="title"><span class="role" title="${r.role}">${r.role}</span><span class="where">${r.company}, ${App.placeRow(r.place)}</span></span>
+        <span class="right"><span class="line">${was}<span class="band ${band(r.score)}" title="${breakdown(r)}">${r.score}</span></span>${day}</span></div>
+      <p class="outcome"><span class="text"></span></p></li>`;
+  }
+
+  // ---------- A call of the model, in one of its states ----------
+  // `what` is 'general' or 'vacancy'; `done` draws the result, `price` names the price of a new call.
+  function adviceHtml(what, state, done, price) {
+    const label = 'Check again';
+    const start = 'Get recommendations';
+    const tip = `title="About ${price} with Sonnet 5.5 (Settings → AI)"`;
+    switch (state) {
+      case 'no-key': return line('idle', 'No API key', `Recommendations need an API key in ${SETTINGS}. The checks above work without one.`);
+      case 'advice-off': return line('idle', 'Off', `CV advice is off in ${SETTINGS}: the text of your CV is not sent anywhere.`);
+      case 'none': return `${line('idle', 'Not asked', what === 'general' ? 'No recommendations yet.' : 'Claude reads the vacancy next to your CV and says what to stress, reorder or ask yourself.')}
+        <div class="rec-foot">${btn(start, 'advise', '', 'primary', tip)}</div>`;
+      case 'running': case 'busy': return `${line('run', 'Running', `<b>Claude is reading your CV…</b>${state === 'busy' ? ' Started in another tab.' : ''} It takes about half a minute; you can leave the page.`)}
+        <div class="rec-foot">${btn(start, 'advise', '', '', 'disabled')}</div>`;
+      case 'interrupted': return `${line('warn', 'Interrupted', '<b>The server stopped during the check.</b>')}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
+      case 'key-error': return `${line('fail', 'Failed', `<b>Anthropic did not accept the key.</b> Check it in ${SETTINGS}.`)}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
+      case 'billing': return `${line('fail', 'Failed', `<b>Anthropic refused because of billing.</b> Check the credit of the key's account, then ${SETTINGS}.`)}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
+      case 'unavailable': return `${line('warn', 'Failed', '<b>Anthropic is not available now.</b> Try again later.')}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
+      case 'rate-limited': return `${line('warn', 'Limited', '<b>Anthropic limits the requests of this key now.</b> Try again in a minute.')}<div class="rec-foot">${btn('Try again', 'advise', '', '', tip)}</div>`;
+      default: return `${done}<div class="rec-foot"><span>${state === 'by-agent' ? 'by the agent · 6 Dec' : `Sonnet 5.5 · ${price} · 6 Dec`}</span>${btn(label, 'advise', '', '', tip)}</div>`;
+    }
+  }
+
+  const quote = (text, from) => text ? `<q><span class="from">${from}</span>${text}</q>` : '';
+  const generalRecs = () => `<ol class="recs">${GENERAL.map((g) => `<li><div class="meta"><span class="pill ${g.prio}">${g.prio}</span><span class="pill">${g.area}</span></div>
+      ${quote(g.quote, 'Your CV')}<p class="problem">${g.problem}</p><p class="advice">${g.advice}</p></li>`).join('')}</ol>`;
+  const fitRecs = () => `<ol class="recs">${FIT.recs.map((g) => `<li><div class="meta"><span class="pill ${g.prio}">${g.prio}</span><span class="pill">${g.kind}</span></div>
+      ${quote(g.vq, 'The vacancy')}${quote(g.cq, 'Your CV')}<p class="advice">${g.advice}</p></li>`).join('')}</ol>`;
+
+  // ---------- The CV for one vacancy ----------
+  function cvForVacancyHtml(r) {
+    if (!CV) return `<section><h4>CV for this vacancy</h4><p class="next">Add your CV to see which words of this vacancy it has and what to stress.</p>
+      <button type="button" class="btn primary add-cv" data-list="cv">Add CV</button></section>`;
+    if (has('scan')) return `<section><h4>CV for this vacancy</h4>${line('fail', 'Not read', '<b>No text read from your CV,</b> so it cannot be compared with the vacancy. <a href="#cv" data-list="cv">Your CV</a> says why.')}</section>`;
+    const state = r.fit ? ADVICE : (ADVICE === 'done' || ADVICE === 'by-agent' ? 'none' : ADVICE);
+    const byModel = state === 'done' || state === 'by-agent';
+    const words = byModel ? FIT.keywords : SHAPE_WORDS;
+    const found = words.filter((w) => w[2]), missing = words.filter((w) => !w[2]);
+    const chip = ([t], cls) => `<span class="chip ${cls}">${t}</span>`;
+    // Words of one importance stand together under a small head: Required, then Preferred, then the rest without one.
+    const groups = (ws, cls) => ['required', 'preferred', undefined].map((imp) => ws.filter((w) => w[1] === imp))
+      .filter((g) => g.length).map((g) => `${g[0][1] ? `<p class="group-head">${g[0][1][0].toUpperCase()}${g[0][1].slice(1)}</p>` : ''}<div class="chips">${g.map((w) => chip(w, cls)).join('')}</div>`).join('');
+    const wordsHtml = `<div class="words"><p><b>In your CV</b></p>${groups(found, 'found')}
+        ${missing.length ? `<p><b>Not in your CV:</b> add a word only if you have the experience behind it.</p>${groups(missing, 'gap')}` : ''}</div>`;
+    const lang = r.lang === 'German' ? line('info', 'Language', '<b>The vacancy is in German, your CV in English.</b>') : line('ok', 'Language', '<b>Both in English.</b>');
+    const head = r.fit ? line('ok', 'Headline', '<b>Your headline names the role.</b>') : line('info', 'Headline', '<b>The top of your CV does not name the role</b> “Senior Java Engineer”.');
+    return `<section><h4>CV for this vacancy<small>${byModel ? 'words picked by Claude' : 'technical words of the vacancy'}</small></h4>
+        ${wordsHtml}${lang}${head}</section>
+      <section><h4>Recommendations for this vacancy</h4>${adviceHtml('vacancy', state, fitRecs(), '$0.05')}</section>`;
+  }
+
+  function readingHtml(r) {
+    const b = band(r.score);
+    const facts = [['Posted', r.posted], ['Location', App.placeFact(r.place)], ...r.facts, ['Source', r.sources.map((s) => `<a href="#">${s}</a>`).join(', ')]];
+    const brief = BRIEFS[r.company] ?? ['Software company.', [['Size', 'unknown']]];
+    return `<section><dl class="grid-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></section>
+      <section><h4>Why ${BAND[b][0]}<small>${BAND[b][1]}</small></h4><p class="breakdown"><span class="band ${b}">${r.score}</span>${breakdown(r)}</p>
+        <div class="chips">${r.plus.map(([t]) => `<span class="chip p">${t}</span>`).join('')}${r.minus.map(([t]) => `<span class="chip m">${t}</span>`).join('')}</div>
+        ${r.flags ? `<div class="chips">${r.flags.map((f) => `<span class="chip mk" tabindex="0" data-tip="${f.title}"><span class="sr-only">Unclear: </span>${f.label}</span>`).join('')}</div>` : ''}</section>
+      <section><h4>Company</h4><div class="company-card"><p>${brief[0]}</p><dl>${brief[1].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div></section>
+      <section><h4>Vacancy text</h4><div class="text"><p>${r.summary}</p>
+        <p><b>What you bring</b></p><ul><li>Seven or more years of backend development on the JVM</li><li>Java 21, Spring Boot, Kafka Streams in production</li><li>Terraform; on-call about one week in six</li><li>Fluent English; German is an advantage</li></ul></div></section>`;
+  }
+
+  function paneHtml(r, l) {
+    if (window.LEAN) return PrepLean.paneHtml(r, l);
+    const similar = r.group ? `<span class="rel">${App.relatedButton(r.group.items.length)}</span>` : '';
+    const reasons = '<div class="reasons"><p>Why reject it? <span>Press a number, Esc cancels.</span></p><ul>' +
+      REASONS.map(([k, label], i) => `<li><button type="button" class="btn" data-reason="${k}">${label} <kbd>${i + 1}</kbd></button></li>`).join('') + '</ul></div>';
+    const done = decided.get(r.id);
+    const actions = done
+      ? `<p class="state-note" role="note">${App.st(done.ok ? 'ok' : 'idle', done.ok ? 'Applied' : 'Rejected')}<span>${done.html}</span></p>${btn('Open', 'o', 'o')}`
+      : l.id === 'closed' ? btn('Open', 'o', 'o')
+      : btn('Mark applied', 'applied', '', 'primary') + btn('Reject', 'x', 'x') + btn('Open', 'o', 'o');
+    const status = l.id === 'closed'
+      ? `<section><p class="state-note" role="note">${App.st('warn', 'Closed')}<span><b>Closed by the employer</b> · ${r.closed}. There is nothing to send.</span></p></section>`
+      : done ? '' : `<section><p class="next">Shortlisted ${r.shortlisted}${r.was ? `; the agent had it ${r.was.toLowerCase()}` : ''}. <b>Send the application yourself</b>, then mark it as applied.</p></section>`;
+    return `<div class="pane-head">${App.avatar(r.company)}<div><h3>${r.role}</h3><p>${r.company}, ${App.placeRow(r.place)}</p></div>${similar}</div>
+      <div class="actions">${actions}</div>${done ? '' : reasons}
+      ${status}${l.id === 'closed' ? readingHtml(r) : tabsHtml(r)}`;
+  }
+
+  // The CV part and the vacancy are two tabs under the head; Closed has no CV part and no tabs.
+  let paneTab = has('vacancy-tab') ? 'vacancy' : 'cv';
+  function tabsHtml(r) {
+    const tab = (id, label) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="tabpanel" aria-selected="${paneTab === id}" tabindex="${paneTab === id ? 0 : -1}">${label}</button>`;
+    return `<div class="pane-tabs" role="tablist" aria-label="This vacancy">${tab('cv', 'CV &amp; recommendations')}${tab('vacancy', 'Vacancy')}</div>
+      <div role="tabpanel" id="tabpanel" aria-labelledby="tab-${paneTab}">${paneTab === 'cv' ? cvForVacancyHtml(r) : readingHtml(r)}</div>`;
+  }
+  function pickTab(id) {
+    paneTab = id; renderPane();
+    pane.querySelector(`[data-tab="${id}"]`).focus();
+  }
+  pane.addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) pickTab(t.dataset.tab); });
+  pane.addEventListener('keydown', (e) => {
+    if (!e.target.closest('[data-tab]') || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+    e.preventDefault(); e.stopPropagation(); pickTab(paneTab === 'cv' ? 'vacancy' : 'cv');
+  });
+
+  function renderPane() {
+    const r = rows()[current];
+    pane.classList.toggle('is-rejecting', rejecting);
+    if (!r) { pane.innerHTML = window.LEAN ? '' : '<div class="pane-empty">Nothing selected</div>'; if (window.LEAN) PrepLean.placed(null); return; }
+    pane.innerHTML = paneHtml(r, list);
+    pane.scrollTop = 0;
+    if (window.LEAN) PrepLean.placed(r);
+  }
+
+  function select(i, focus = false) {
+    if (i < 0 || i >= rows().length) return;
+    current = i; rejecting = false;
+    const els = [...document.querySelectorAll('#list .row')];
+    els.forEach((li, n) => li.classList.toggle('is-current', n === i));
+    renderPane();
+    if (focus) els[i].focus({ preventScroll: true });
+  }
+
+  // ---------- Your CV ----------
+  const UPLOAD_ERRORS = {
+    'upload-type': 'This file is not a PDF or a Word document (.docx). Save it as PDF or .docx and add it again.',
+    'upload-size': 'The file is larger than 5 MB. Export it again with smaller pictures.',
+    'upload-pages': 'The file has more than 10 pages: that is not a CV.',
+    'upload-locked': 'The PDF is locked with a password. Save it without one.',
+  };
+  const uploadError = Object.keys(UPLOAD_ERRORS).find(has);
+  let loadError = has('load-error');
+
+  function cvHtml() {
+    if (window.LEAN) return PrepLean.cvHtml();
+    if (loadError) return `<h2>Your CV</h2><div class="clear is-empty" style="display:block;margin-top:16px"><span class="tick">${svg('inbox')}</span><h3>Could not read your CV</h3><p>The server did not answer.</p><button type="button" class="btn primary" data-act="retry">Try again</button></div>`;
+    const err = uploadError ? `<p class="err" role="alert">${UPLOAD_ERRORS[uploadError]}${CV ? ' Your CV stays as it was.' : ''}</p>` : '';
+    const reading = has('uploading') ? line('run', 'Reading', '<b>Reading CV_Mira_Beispiel.pdf…</b>') : '';
+    if (!CV) {
+      return `<h2>Your CV</h2><p class="rule">One CV for every application. The server checks what an ATS reads of it and, with a key, Claude recommends what to change.</p>
+        <div class="cv-drop"><h3>Add your CV</h3><p>PDF or Word (.docx), up to 5 MB. Drop it here or choose a file.</p>
+          ${has('uploading') ? reading : '<button type="button" class="btn primary" data-act="upload">Add CV</button>'}${err}</div>`;
+    }
+    const changed = has('changed') ? `<p class="state-note" role="note" style="margin-top:14px">${App.st('warn', 'Changed')}<span><b>Your CV changed in another tab;</b> it shows as stored now.</span></p>` : '';
+    const openLabel = DOCX ? 'Download' : 'Open ↗';
+    const recs = has('scan')
+      ? line('idle', 'No text', 'Recommendations need the text of the CV.')
+      : adviceHtml('general', ADVICE === 'none' ? 'none' : ADVICE, generalRecs(), '$0.04');
+    return `<h2>Your CV</h2><p class="rule">One CV for every application. Replace it when you change it.</p>
+      <div class="cv-file"><span class="doc" aria-hidden="true">${DOCX ? 'DOCX' : 'PDF'}</span><div><b>${CV.name}</b>
+        <span>${CV.format} · ${CV.pages ? CV.pages + ' pages · ' : ''}${CV.size} · added ${CV.uploaded}</span></div></div>
+      <div class="cv-acts">${btn(openLabel, 'open-cv', '', '', `title="${DOCX ? 'A browser cannot show a Word file: it is downloaded' : 'Opens the PDF in a new tab'}"`)}${btn('Text', 'text', '', '', 'title="The text as an ATS parser reads it"')}
+        ${has('uploading') ? '' : btn('Replace…', 'replace')}${btn('Delete', 'delete')}</div>${reading}${err}${changed}
+      <section><h3>What an ATS sees<small>checked without a model</small></h3><ul class="findings">${FINDINGS.map(([k, t, h]) => `<li>${line(k, t, h)}</li>`).join('')}</ul></section>
+      <section><h3>Recommendations</h3>${recs}</section>`;
+  }
+
+  // ---------- Views ----------
+  function renderCounts() {
+    for (const l of LISTS) {
+      const el = document.querySelector(`#nav [data-view="${l.id}"] .n`);
+      if (el) { const n = count(l.id); el.textContent = n; el.classList.toggle('zero', n === 0); }
+    }
+    // The proposal: Your CV is a plain item with or without a file; a missing CV is a row above the list.
+    if (window.LEAN) return PrepLean.segments();
+    const cvTab = document.querySelector('#nav [data-view="cv"]');
+    if (cvTab) { cvTab.hidden = !CV; cvTab.querySelector('.name').innerHTML = `Your CV${CV ? `<span class="cv-tab-file">${CV.name}</span>` : ''}`; }
+    document.getElementById('sideAdd').hidden = !!CV;
+    const views = [{ id: 'cv', short: CV ? 'CV' : 'Add CV', name: CV ? 'Your CV' : 'Add CV', want: !CV }, ...LISTS];
+    document.getElementById('pnav').innerHTML = views.map((l) => `<button type="button" data-view="${l.id}" class="${l.want ? 'want' : ''}" title="${l.name}" ${(l === list || (l.id === 'cv' && !list)) ? 'aria-current="page"' : ''}>
+        <span class="short" aria-hidden="true">${l.short}</span><span class="long">${l.name}</span>${l.id === 'cv' ? '' : `<span class="n">${count(l.id)}</span>`}</button>`).join('');
+  }
+
+  function emptyHtml(l) {
+    const action = l.other ? '' : '<a class="btn primary" href="review.html">Go to Review</a>';
+    return `<div class="clear is-empty"><span class="tick">${svg('inbox')}</span><h3>${l.empty[0]}</h3><p>${l.empty[1]}</p>${action}</div>`;
+  }
+
+  function leave() { if (list) ROWS[list.id] = rows().filter(open); }
+
+  function view(id) {
+    if (id === 'cv') {
+      leave(); list = null;
+      sheet.classList.add('one');
+      cvview.innerHTML = cvHtml();
+      renderCounts();
+      return;
+    }
+    sheet.classList.remove('one');
+    leave();
+    list = listOf(id) ?? LISTS[0]; current = -1; rejecting = false;
+    document.getElementById('title').textContent = list.name;
+    document.getElementById('rule').innerHTML = list.rule; document.getElementById('rule').hidden = !list.rule;
+    const el = document.getElementById('list');
+    el.classList.toggle('is-clear', rows().length === 0);
+    el.innerHTML = `<div class="table"><ol>${rows().map((r) => rowHtml(r, list)).join('')}</ol></div>${emptyHtml(list)}`;
+    document.getElementById('keys').innerHTML = '<span><kbd>j</kbd><kbd>k</kbd> move</span>' + (list.id === 'closed' ? '' : '<span><kbd>x</kbd> reject</span><span><kbd>r</kbd> similar</span>') + '<span><kbd>o</kbd> open</span>';
+    if (window.LEAN) PrepLean.listHead(list);
+    renderCounts();
+    if (rows().length) select(0); else renderPane();
+  }
+
+  // ---------- Behaviour ----------
+  const ask = (() => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask'; dlg.setAttribute('role', 'alertdialog');
+    document.body.append(dlg);
+    let go = null;
+    dlg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; dlg.close(); if ('yes' in b.dataset) go(); });
+    return (title, text, label, then) => {
+      go = then;
+      dlg.setAttribute('aria-label', title);
+      dlg.innerHTML = `<h2>${title}</h2><p>${text}</p><div class="foot"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn primary" data-yes>${label}</button></div>`;
+      dlg.showModal(); dlg.querySelector('[data-no]').focus();
+    };
+  })();
+
+  // GET /api/cv/text: the text in the order the parser got it, pages marked, lost characters highlighted.
+  function showText() {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'textwin'; dlg.setAttribute('aria-label', 'Text of your CV as a parser reads it');
+    dlg.innerHTML = `${window.LEAN ? PrepLean.TEXT_HEAD : `<header><div><h2>Text of your CV</h2><p>As an ATS parser reads it, in its order. Marked: characters it could not map.</p></div><button type="button" class="btn" data-close>Close</button></header>`}
+<pre><span class="pg">— page 1 —</span>Mira Beispiel
+Software Engineer with a passion for clean code
+mira.beispiel@example.com · linkedin.com/in/example-mira
+Languages      PROFILE
+English (C2)   Backend engineer with nine years on the JVM, the last four in
+German (B2)    payments. I like eﬃcient systems and calm on-call weeks.
+Contact        EXPERIENCE
+Zürich         Senior Software Engineer · Halvorsen Logistics AG · 03/2021 – present
+               Responsible for the migration of the billing services
+               Designed the event model of the billing platform
+               Mentored two junior engineers in the team
+<span class="pg">— page 2 —</span>Software Engineer · Brennwald Insurance · March 2018 – 02/2021
+Built the claims API in Java and Spring; moved reporting to Kafka.
+EDUCATION
+MSc Computer Science · Example University · 2016
+SKILLS
+Java, Spring, Kafka, Docker, Kubernetes, Git, Jira, Confluence, Scrum
+Postgre<mark>�</mark>QL · ﬁnance domain</pre>`;
+    document.body.append(dlg);
+    dlg.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) dlg.close(); });
+    dlg.addEventListener('close', () => dlg.remove());
+    dlg.showModal(); dlg.querySelector('[data-close]').focus();
+  }
+
+  function finish(r, ok, text, html = text) {
+    decided.set(r.id, { ok, html });
+    rejecting = false;
+    const li = document.querySelector(`#list [data-id="${r.id}"]`);
+    li.classList.add('is-decided');
+    const out = li.querySelector('.outcome');
+    out.className = 'outcome ' + (ok ? 'ok' : 'no'); out.querySelector('.text').textContent = text;
+    live.textContent = text;
+    renderCounts();
+    renderPane();
+  }
+
+  function act(action, reason) {
+    if (action === 'upload') { replacing = false; return document.getElementById('file').click(); }
+    if (action === 'replace') { replacing = true; return document.getElementById('file').click(); }
+    if (window.LEAN && action === 'replace-ask') return ask(...PrepLean.ASK.replace(reason), () => { live.textContent = 'Reading the new CV…'; });
+    if (window.LEAN && action === 'delete') return ask(...PrepLean.ASK.delete(), () => { live.textContent = 'Your CV is deleted.'; });
+    if (action === 'replace-ask') return ask('Replace your CV?', `${reason} takes the place of ${CV.name}. Its checks are made again. Recommendations for ${CV.vacancies} vacancies are removed; the general ones are asked again.`, 'Replace', () => { live.textContent = 'Reading the new CV…'; });
+    if (action === 'delete') return ask('Delete your CV?', `The file, its checks and the recommendations for it and for ${CV.vacancies} vacancies are deleted. This cannot be taken back.`, 'Delete', () => { live.textContent = 'Your CV is deleted.'; });
+    if (action === 'text') return showText();
+    if (action === 'open-cv') { live.textContent = DOCX ? 'Downloads the Word file.' : 'Opens the PDF in a new tab.'; return; }
+    if (action === 'advise') { live.textContent = 'Claude is reading your CV…'; return; }
+    if (action === 'retry') { loadError = false; return view('cv'); }
+    const r = list && rows()[current];
+    if (!r) return;
+    if (action === 'o') { live.textContent = 'Opens the Vacancy screen.'; return; }
+    if (!open(r) || list.id === 'closed') return;
+    if (window.LEAN && action === 'applied') return ask(...PrepLean.ASK.applied(r), () => finish(r, true, 'Applied today.', PrepLean.DONE.applied));
+    if (action === 'applied') {
+      return ask('Mark as applied?', `${r.role} at ${r.company} moves to Applied with today as the day it was sent. This cannot be taken back.`, 'Mark applied',
+        () => finish(r, true, 'Applied today.', '<b>Applied today.</b> <a href="applied.html">Applied</a> shows the application.'));
+    }
+    if (action === 'x') { rejecting = true; renderPane(); pane.querySelector('[data-reason]').focus(); return; }
+    if (action === 'reason') {
+      const label = REASONS.find(([k]) => k === reason)[1].toLowerCase();
+      if (window.LEAN) return finish(r, false, `Rejected: ${label}.`, PrepLean.DONE.rejected(label, !r.was));
+      const after = r.was ? 'It does not come back: its application was started.' : 'Review → Rejected keeps it for 30 days; from there it can go back to Review.';
+      return finish(r, false, `Rejected: ${label}.`, `<b>Rejected: ${label}.</b> ${after}`);
+    }
+  }
+
+  function move(step) {
+    let i = current;
+    do { i += step; } while (i >= 0 && i < rows().length && !open(rows()[i]));
+    if (i >= 0 && i < rows().length) select(i, true);
+  }
+  function openRelated() { const b = pane.querySelector('[data-related]'); if (b) App.related.open(b); }
+
+  document.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-list], .pnav [data-view]');
+    if (go) { e.preventDefault(); return selectList(go.dataset.list ?? go.dataset.view); }
+    const b = e.target.closest('button, a[data-act]');
+    if (e.target.closest('#pane, #cvview')) {
+      if (b?.dataset.reason) act('reason', b.dataset.reason); else if (b?.dataset.act) act(b.dataset.act);
+      return;
+    }
+    const li = e.target.closest('#list .row');
+    if (li) select(rows().findIndex((r) => r.id === li.dataset.id));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || !list) return;
+    if (e.target.closest('input, textarea, select, .rel-menu, dialog')) return;
+    if (rejecting) {
+      if (e.key === 'Escape') { rejecting = false; renderPane(); e.preventDefault(); return; }
+      const n = Number(e.key);
+      if (n >= 1 && n <= REASONS.length) { act('reason', REASONS[n - 1][0]); e.preventDefault(); }
+      return;
+    }
+    switch (e.key) {
+      case 'j': move(1); break;
+      case 'k': move(-1); break;
+      case 'x': act('x'); break;
+      case 'o': act('o'); break;
+      case 'r': openRelated(); break;
+      default: return;
+    }
+    e.preventDefault();
+  });
+
+  App.related.set({
+    group: () => rows()[current].group,
+    pick: (it) => { live.textContent = `Opens the Vacancy screen of the ${it.site} posting in ${it.place.at[0].name}.`; },
+    compare: (it) => App.compare.open(it.kind === 'parallel' ? WINTERTHUR_PAIR : HALDEN_PAIR),
+  });
+
+  // Without a view in the address: To apply, or Your CV when there is nothing to apply to and no CV.
+  const VIEWS = ['cv', ...LISTS.map((l) => l.id)];
+  if (!VIEWS.includes(location.hash.slice(1))) history.replaceState(null, '', '#' + (count('apply') || CV ? 'apply' : 'cv'));
+  if (window.LEAN) { PrepLean.help(); PrepLean.watch(() => list && renderPane()); }
+  const selectList = App.sideNav(document.getElementById('nav'),
+    // The proposal: three items need no group labels.
+    window.LEAN ? PrepLean.navItems() : [{ id: 'cv', name: 'Your CV' }, { label: 'Lists' }, ...LISTS.flatMap((l) => [...(l.other ? [{ label: 'Other' }] : []), { id: l.id, name: l.name, n: count(l.id) }])],
+    (it) => view(it.id));
+
+  // The strip: the violet count of Prepare is what waits to be sent; the agent has no part here.
+  if (has('empty')) document.querySelector('.strip [data-stage="prepare"] .cnt.you')?.remove();
+
+  if (has('confirm')) act('applied');
+  if (has('applied')) { act('applied'); document.querySelector('dialog.ask [data-yes]')?.click(); }
+  if (has('reject')) act('x');
+  if (has('rejected')) { act('x'); act('reason', 'commute'); }
+  if (has('related')) setTimeout(openRelated, 50);
+  if (has('compare')) App.compare.open(HALDEN_PAIR);
+  if (has('text') && CV) showText();
+  let replacing = false;
+  document.getElementById('file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (f && replacing && CV) act('replace-ask', f.name);
+    e.target.value = '';
+  });
+  if (has('replace') && CV) act('replace-ask', 'CV_Mira_Beispiel_2027.pdf');
+  if (has('delete') && CV) act('delete');
+</script>
+</body>
+</html>

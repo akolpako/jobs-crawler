@@ -1,0 +1,52 @@
+/* The proposal for Onboarding (house-rules.md): one sentence a page, the rest behind "More"; a second cloud of chips
+   folded; a problem as a sentence with its button. */
+.lean .ob-moreinfo { max-width: 62ch; margin-top: 8px; }
+.lean .ob-moreinfo .brief-points { color: var(--muted); }
+.lean .ob-moreinfo code { font-family: var(--font-num); font-size: var(--t-meta); }
+.lean .ob-fold { margin-top: 0; }
+.lean .ob-fold[open] summary { margin-bottom: 8px; }
+
+/* Nothing typed yet: no line that says so. */
+.lean .ob-mine:has(> .ob-note) { display: none; }
+/* The line of a word in both lists keeps its place and shows only when there is one. */
+.lean .ob-try .ob-clash:not(.on) { visibility: hidden; }
+
+/* A problem: the sentence, then the button named after the fix. */
+.lean .ob-fix { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.lean .ob-fix span { flex: 1 1 240px; }
+.lean .ob-fix .btn { flex: none; color: var(--text); text-decoration: none; }
+
+/* Page 7: the limits of a source are the bubble of its scope. */
+.lean .ob-src .scope[data-tip] { justify-self: start; border-radius: var(--r-s); cursor: default; }
+/* Page 8: the three stages of the example in a row, names under the tiles, no captions. */
+.lean .ob-stages.ob-row { flex-direction: row; gap: 32px; }
+.lean .ob-stages.ob-row li { flex-direction: column; gap: 8px; padding: 8px 0 0; }
+.lean .ob-stages.ob-row li::after { content: none; }
+.lean .ob-part > h2 .st { margin-left: 4px; vertical-align: -3px; cursor: default; }
+.lean [data-skip][data-tip] { cursor: pointer; }
+
+/* Phone: what is pressed or typed into is at least 40px tall. */
+@media (max-width: 899px) {
+  .lean .ob-chip, .lean .ob-opts .ob-chip, .lean .ob-link, .lean .ob-more, .lean .ob-line, .lean .ob .field, .lean .ob-item .field,
+  .lean details.ob-notes summary, .lean .ob-acts .btn, .lean .ob-mcp .btn, .lean .ob-drop .btn { min-height: 40px; }
+  .lean details.ob-notes summary { display: flex; align-items: center; }
+  .lean .ob-draft button { min-height: 40px; }
+  .lean .ob-draft { align-items: center; }
+  .lean .ob-tag button { position: relative; }
+  .lean .ob-tag button::before { content: ""; position: absolute; inset: -8px; }
+  .lean .ob-rule-n .field { min-height: 40px; }
+}
+
+/* A problem is the row of Needs attention on Digest. */
+.lean .ob-attn { max-width: 76ch; }
+.lean .ob-lacks { display: grid; gap: 0; }
+.lean .ob-attn a.btn { color: var(--text); text-decoration: none; }
+/* Next waits: it looks inactive and its bubble says why. */
+.lean .ob-foot [data-next][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+/* Prices are not mono. */
+.lean .ob-tiers .cost b { font-family: inherit; }
+
+@media (max-width: 899px) {
+  .lean label.ob-switch, .lean .ob-rule > .ob-switch, .lean .ob-item > .ob-switch { min-height: 40px; }
+  .lean .ob-attn .btn { min-height: 40px; }
+}

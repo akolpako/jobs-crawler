@@ -919,3 +919,151 @@ dialog.ask .foot { display: flex; justify-content: flex-end; gap: 8px; margin-to
 .sheet.keys-off .keys-show:hover { border-color: var(--line-strong); color: var(--text); }
 .sheet.keys-off .pane { padding-bottom: 56px; }
 @media (max-width: 899px), (hover: none) { .keys-show, .sheet.keys-off .keys-show { display: none; } }
+
+/* ---------- Lean design ---------- */
+/* The rest of a company brief, behind "More on the company". */
+.brief-points { margin: 0; padding-left: 18px; max-width: 68ch; list-style: disc; }
+.brief-points li { margin: 4px 0; }
+
+/* Pane: the rest of the brief behind a disclosure with the chevron of the stage hint. */
+.brief-more { margin-top: 10px; }
+.brief-more summary { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; list-style: none; color: var(--muted); font-size: var(--t-meta); cursor: pointer; }
+.brief-more summary::-webkit-details-marker { display: none; }
+.brief-more summary svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); transition: transform 0.2s var(--ease); }
+.brief-more[open] summary svg { transform: none; }
+.brief-more summary:hover { color: var(--text); }
+.brief-more[open] summary { margin-bottom: 6px; }
+
+/* One bubble for hover, focus and tap; app.js keeps it inside the window. */
+.tip-bubble { position: fixed; z-index: 60; max-width: min(280px, calc(100vw - 16px)); padding: 4px 8px; border-radius: var(--r-m); background: var(--text); color: var(--panel); font-size: var(--t-meta); line-height: 1.4; pointer-events: none; }
+.chip[data-tip]::after { content: none; }
+.chip[data-tip] { cursor: default; }
+
+/* Review rows: the count column wider and in the body size. */
+.counts { width: 50px; font-size: var(--t-body); }
+.counts .f svg { width: 14px; height: 14px; }
+.row.rated > .head { padding-right: 82px; }
+
+/* Digest: the funnel as a compact flow in the middle column, in the two text sizes of the screen. */
+.sankey { display: block; max-width: 100%; margin-top: 14px; font-family: var(--font-ui); }
+.sankey g:focus { outline: none; }
+.sankey g:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.sankey .s-name, .sankey .s-word { fill: var(--muted); font-size: var(--t-meta); }
+.sankey .s-num { fill: var(--text); font-family: var(--font-num); font-size: var(--t-body); font-weight: 500; }
+.sankey .s-exit { fill: var(--muted); font-family: var(--font-num); font-size: var(--t-meta); font-weight: 500; }
+.sankey .s-exit.wait { fill: var(--text); }
+.sankey .node { fill: var(--muted); }
+.sankey .flow { fill: var(--muted); opacity: 0.18; }
+.sankey .exit { fill: var(--muted); opacity: 0.12; }
+.sankey .end.out { fill: var(--muted); opacity: 0.55; }
+.sankey .end.wait { fill: var(--accent); }
+.sankey-legend { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); font-size: var(--t-meta); }
+.sankey-legend span { width: 8px; height: 8px; border-radius: 2px; }
+.sankey-legend .wait { background: var(--accent); }
+.sankey-legend .out { margin-left: 10px; background: var(--muted); opacity: 0.55; }
+.sankey-legend i { margin-left: auto; font-style: normal; }
+
+/* ---------- House rules ---------- */
+/* The bubble is a popover: it stands above menus and dialogs, and keeps none of the look of the browser's own. */
+.tip-bubble { inset: auto; margin: 0; border: 0; overflow: visible; width: max-content; }
+[data-tip]:not(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rank[data-tip], .counts[data-tip], .st[data-tip], .progress[data-tip] { cursor: default; }
+.progress[data-tip] { border-radius: var(--r-s); }
+
+/* Digest. Needs attention: a sentence and one button named after the fix. */
+.attn li { padding: 6px 4px; }
+.attn a.btn { border: 1px solid var(--line-strong); }
+.attn a.btn:hover { border-color: var(--line-strong); color: var(--text); }
+/* Sources: what differs stands beside the name. */
+.dt .src-note { margin-left: 12px; color: var(--muted); }
+/* The numbers stand next to the names; the last column takes what is left. */
+#sources .dt .src, #sources .dt .num { width: 1%; white-space: nowrap; }
+#sources .dt .num { padding-left: 32px; }
+#sources .dt th:last-child, #sources .dt td:last-child { padding-left: 32px; }
+
+/* Review pane: the score in the heading of "Why". */
+.why-head .rank.sm { margin: 0 0 0 4px; vertical-align: 2px; }
+.pane-head + .actions, .pane .actions { margin-top: 18px; }
+/* Review row: the company gives way, the date stays whole. */
+.row .where { display: flex; }
+.row .where .co { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row .where .when { flex: none; white-space: pre; }
+.details .facts, .details .redflag + .facts { margin-top: 12px; }
+.details .rel-btn { margin-top: 0; }
+
+/* Phone and touch: no key letters in buttons. */
+@media (max-width: 899px), (hover: none) {
+  .btn kbd { display: none; }
+}
+/* Phone: buttons, tabs and segments 40px tall; the five stages of Digest in one row of small tiles. */
+@media (max-width: 899px) {
+  .btn, .outcome .btn { min-height: 40px; }
+  .outcome .btn { padding: 4px 12px; font-size: var(--t-body); }
+  .side:has(#tablist) .tab, .other-btn { min-height: 40px; }
+  .strip .stage > a { min-height: 40px; }
+  .brief-more summary { min-height: 40px; }
+  /* A round play button keeps its size; its touch area is 44px. */
+  .run::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+  .strip .run { position: relative; right: auto; bottom: auto; }
+  .strip .run::after { inset: -10px -4px; }
+
+  .flow { --tile: 52px; min-width: 0; padding: 12px 0 4px; }
+  .flow .stage { width: 56px; }
+  .flow .arrow { min-width: 0; }
+  .flow .arrow::before { left: 2px; right: 3px; }
+  .flow .arrow::after { right: 2px; width: 5px; height: 5px; margin-top: -2.5px; }
+  .flow .name { margin-top: 10px; font-size: var(--t-meta); }
+  .flow .run { right: -10px; bottom: -10px; width: 26px; height: 26px; border-width: 2px; }
+  .flow .run svg { width: 9px; height: 9px; }
+  .flow .bdg { min-width: 22px; height: 22px; padding: 0 4px; }
+  .flow .bdg.ai b { margin-left: 2px; }
+
+  .attn li { padding: 8px 0; }
+  /* Sources: the numbers without the bar, the note under the name; the table fits the sheet. */
+  #sources .dt th, #sources .dt td { padding: 8px 6px; }
+  #sources .use { grid-template-columns: auto; }
+  #sources .use .track { display: none; }
+  #sources .dt .src { width: auto; white-space: normal; }
+  #sources .dt .num, #sources .dt th:last-child, #sources .dt td:last-child { padding-left: 6px; }
+  .dt .src-note { display: block; margin: 2px 0 0 26px; font-size: var(--t-meta); }
+}
+/* No keyboard on a phone: the reason picker does not speak of keys. */
+@media (max-width: 899px), (hover: none) {
+  .reasons p span { display: none; }
+}
+
+/* Digest: the sources in the width of one column, in the second row on the left. */
+.col-stack { display: grid; gap: 24px; align-content: start; min-width: 0; }
+#sources .dt th, #sources .dt td { padding: 8px 6px; }
+#sources .dt th:first-child, #sources .dt td:first-child { padding-left: 0; }
+#sources .dt .src { width: auto; white-space: normal; }
+#sources .dt .num, #sources .dt th:last-child, #sources .dt td:last-child { padding-left: 6px; }
+#sources .src-note { display: block; margin: 2px 0 0 26px; font-size: var(--t-meta); }
+/* Digest: never more than three boxes in a row, however wide the window; the sources open the second row. */
+.block.cols { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .block.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1300px) {
+  .block.cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .block.cols > .box:nth-child(4) { grid-column: 1; }
+}
+/* Phone: every field, segment, search, check and tab is 40px tall. */
+@media (max-width: 899px) {
+  .field, .seg button, .search, .check, .side .tab, .cmp-tabs [role=tab] { min-height: 40px; }
+}
+
+/* A closed row keeps its buttons and chips out of the Tab order. */
+.details > .inner { visibility: hidden; }
+@media (max-width: 899px) { .row.is-current:not(.is-decided) .details > .inner { visibility: visible; } }
+/* Phone: what only opens a bubble has a touch area 40px tall. */
+@media (max-width: 899px) {
+  :where([data-tip][tabindex]) { position: relative; }
+  :where([data-tip][tabindex])::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 40px; transform: translateY(-50%); }
+}
+/* The hint opens upwards: its button stays where it was pressed. */
+@media (min-width: 900px) {
+  .stage-hint { display: flex; flex-direction: column-reverse; }
+  .stage-hint .hint { margin: 0 0 8px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brief-more summary svg, .hint-toggle svg, .chev { transition: none; }
+}

@@ -61,12 +61,12 @@
   - the Vacancy screen (no mockup) offers the same Unwatch on a vacancy of a watched company.
   Try: #watch; Unwatch on Quellwerk, then h to Yellow; x then 1 on Glarus, then #rejected and u.
 
-  Collapsible help:
+  Collapsible help, folded until you open it:
   - the title of the stage hint is a disclosure button with a chevron; folded, the card is one line;
   - the key strip ends in Hide and lists "? hide"; hidden, it gives its height to the list and the pane, and a small
     "Keys ?" in the bottom right corner of the sheet (over the pane's bottom padding) opens it again; ? toggles it;
   - the app remembers both in the browser; everything open by default; nothing of it under 900px or without hover.
-  Try: ?state=help-collapsed (both folded); ? keeps the focus where it was, so j and k go on working.
+  Try: ?state=help-collapsed (both folded); ?state=help-collapsed-list ("Keys" in the corner of the list instead).
 -->
 <style>
   .outcome { display: none; align-items: center; gap: 10px; padding: 0 20px 12px 68px; font-size: var(--t-body); }
@@ -122,8 +122,8 @@
     <div class="grow"></div>
 
     <section class="card collect stage-hint" aria-label="What to do here">
-      <h2><button type="button" class="hint-toggle" aria-expanded="true" aria-controls="stage-hint-text">Your turn<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></h2>
-      <p class="hint" id="stage-hint-text" style="margin:8px 0 0">Decide on every new vacancy. <kbd>s</kbd> shortlists it and sends it to Prepare, <kbd>x</kbd> rejects it with a reason, <kbd>u</kbd> takes a decision back. A vacancy stays here until you decide.</p>
+      <h2><button type="button" class="hint-toggle" aria-expanded="false" aria-controls="stage-hint-text">Your turn<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button></h2>
+      <p class="hint" id="stage-hint-text" style="margin:8px 0 0" hidden>Decide on every new vacancy. <kbd>s</kbd> shortlists it and sends it to Prepare, <kbd>x</kbd> rejects it with a reason, <kbd>u</kbd> takes a decision back. A vacancy stays here until you decide.</p>
     </section>
 
   </aside>
@@ -134,11 +134,10 @@
         <div class="page-head">
           <div>
             <h2 id="title"></h2>
-            <p class="rule" id="subtitle"></p>
           </div>
-          <div class="progress" id="progress" title="Vacancies of the bands decided in this visit">
+          <div class="progress" id="progress" tabindex="0" data-tip="Vacancies of the bands decided in this visit">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle class="track" cx="12" cy="12" r="9"/><circle class="bar" cx="12" cy="12" r="9" stroke-dasharray="56.55" stroke-dashoffset="56.55"/></svg>
-            <span><b id="left"></b> of <b id="total"></b> left</span>
+            <span><b id="left"></b> left</span>
           </div>
         </div>
         <div id="panels"></div>
@@ -153,9 +152,9 @@
         <span><kbd>u</kbd> undo</span>
         <span><kbd>o</kbd> open</span>
         <span><kbd>?</kbd> hide</span>
-        <button type="button" class="keys-hide" data-keys="hide" aria-label="Hide key hints">Hide</button>
+        <button type="button" class="keys-hide" data-keys="hide" aria-label="Hide key hints" aria-controls="keys" aria-expanded="false">Hide</button>
       </div>
-      <button type="button" class="keys-show" data-keys="show" aria-expanded="false">Keys <kbd aria-hidden="true">?</kbd></button>
+      <button type="button" class="keys-show" data-keys="show" aria-controls="keys" aria-expanded="false">Keys <kbd>?</kbd></button>
     </div>
   </div>
   </div>
@@ -280,19 +279,20 @@
       { role: 'Senior Software Engineer Java, Card Payments Settlement Core', score: 82, company: 'Rotsee Mobility AG', place: at('Bern', 'bern'), date: '12 Nov',
         facts: [['Language', 'English, German a plus'], ['Office', '3 days']], sources: ['jobs.ch'],
         plus: ['Lead scope', 'Java, Spring', 'Transport'], minus: [],
-        flags: [{ label: 'Office', title: 'The office mode is not stated' }],
+        flags: [{ label: 'Office days', title: 'The office mode is not stated' }],
         summary: 'Technical owner of fare calculation and ticket validation for regional transport. Spring Boot services, PostgreSQL.' },
     ] },
     { id: 'b', name: 'Yellow', rule: 'Score 50 to 79', mark: 'Y', band: 'yellow', col: 'Score', dateCol: 'Posted', group: true, rows: [
       { role: 'Senior Software Engineer (Java)', score: 64, company: 'Brunnmatt Systems AG', place: at('3011 Bern', 'bern'), date: '11 Nov', group: BRUNNMATT,
         facts: [['Language', 'English']], sources: ['jobs.ch'],
         plus: ['Senior with ownership', 'Java, Spring, Kafka', 'Regulated systems'], minus: ['Company red flag'],
+        flags: [{ label: 'Language', title: 'The text states no language requirement' }, { label: 'Office days', title: 'The office mode is not stated' }],
         summary: 'Backend for cantonal tax filing. Team of five, owns the integration with federal registers.',
         redflag: { fact: 'Cut 60 engineering jobs after losing a public tender.', src: 'bern-news.example', date: 'March 2026' } },
       { role: 'Senior Java Engineer, Client Data Platform for Life Insurers', score: 58, company: 'Ferrovia Assurances SA', place: at('Lausanne', 'lausanne'), date: '10 Nov',
         facts: [['Language', 'not stated, text in French']], sources: ['jobs.ch'],
         plus: ['Java, Spring', 'Customer data'], minus: ['Commute'],
-        flags: [{ label: 'Language', title: 'The text is in German or French and states no language requirement' }, { label: 'Office', title: 'The office mode is not stated' }, { label: 'Mission may mean contracting', other: true, title: "The agent's own words: no hard rule fit" }, { label: 'Applied here before', system: true, title: 'Set by the server: you applied to this company before. No minus' }],
+        flags: [{ label: 'Language', title: 'The text is in German or French and states no language requirement' }, { label: 'Office days', title: 'The office mode is not stated' }, { label: 'Mission may mean contracting', other: true, title: "The agent's own words: no hard rule fit" }, { label: 'Applied here before', system: true, title: 'Set by the server: you applied to this company before. No minus' }],
         summary: 'Customer master data platform of an insurer. Senior IC role without architecture in the description.' },
       { role: 'Backend Engineer Java / Kotlin', score: 55, company: 'Nordhang Software GmbH', place: at('Basel', 'basel'), date: '9 Nov',
         facts: [['Salary', 'CHF 120–135k'], ['Language', 'English']], sources: ['swissdevjobs'],
@@ -316,7 +316,7 @@
         why: 'Titles differ, same place, other site.',
         pair: [['jobs.ch, 11 Nov', 'Senior Software Engineer (Java)', 'Brunnmatt Systems AG, Bern'], ['LinkedIn, 13 Nov', 'Senior Java Engineer – Tax Platform', 'Brunnmatt Systems, Bern']] },
     ] },
-    { id: 'notext', name: 'Without text', rule: 'From LinkedIn alert emails; the next collection downloads the text', icon: 'mail', col: 'Status', dateCol: 'Email', rows: [
+    { id: 'notext', name: 'Not loaded yet', rule: 'From LinkedIn alert emails; the next collection downloads the text', icon: 'mail', col: 'Status', dateCol: 'Email', rows: [
       { role: 'Java Engineer', company: 'Sihltal Logistics AG', place: at('Bern, Luzern und Zürich', 'bern', 'luzern', 'zurich'), date: '13 Nov', sources: ['LinkedIn'], pill: ['No text yet'] },
       { role: 'Senior Developer Java / Spring', company: 'Emmental Energie AG', place: at('Burgdorf', 'burgdorf'), date: '13 Nov', sources: ['LinkedIn'], pill: ['No text yet'] },
     ] },
@@ -335,7 +335,78 @@
     ] },
   ];
 
+  // A mark never stands beside the fact that answers it
+  // ("? Language" next to Language: English, "? Office" next to Office: 3 days), dates keep one format.
+  for (const r of LISTS.flatMap((l) => l.rows)) {
+    const stated = new Set((r.facts ?? []).filter(([, v]) => !v.startsWith('not stated')).map(([k]) => k));
+    if (r.flags) r.flags = r.flags.filter((f) => f.system || f.other || !stated.has(f.label));
+    // "Not stated" is the default: the mark says it, the fact is not printed.
+    if (r.facts) r.facts = r.facts.filter(([, v]) => !v.startsWith('not stated'));
+    if (r.redflag) r.redflag = { ...r.redflag, date: r.redflag.date.replace(/^(\w{3})\w* /, '$1 ') };
+  }
+
   // ---------- Rendering ----------
+  const esc = (t) => t.replace(/"/g, '&quot;');
+  // The whole rule behind a short chip, in the words of the criteria; invented wording.
+  const RULES = {
+    'Lead scope': 'Role scope: Lead, Staff or Principal, or Senior with architecture or ownership in the description',
+    'Senior with ownership': 'Role scope: Lead, Staff or Principal, or Senior with architecture or ownership in the description',
+    'Senior IC': 'Role scope: Lead, Staff or Principal, or Senior with architecture or ownership in the description',
+    'Java, Spring, Kafka': 'Stack: Java is the required main backend language (not one of several alternatives)',
+    'Java, Spring': 'Stack: Java is the required main backend language (not one of several alternatives)',
+    'Payments': 'Domain: payments, regulated systems, customer data, transport',
+    'Regulated systems': 'Domain: payments, regulated systems, customer data, transport',
+    'Customer data': 'Domain: payments, regulated systems, customer data, transport',
+    'Transport': 'Domain: payments, regulated systems, customer data, transport',
+    'Product company': 'Company type: a product company with its own engineering, not a body lease',
+    'Company red flag': 'Company: a red flag in the news of the last 12 months',
+    'Commute': 'Commute: more than 60 minutes door to door',
+    'Salary ceiling below target': 'Salary: the stated ceiling is below the target',
+    'Staff scope': 'Role scope: Lead, Staff or Principal, or Senior with architecture or ownership in the description',
+    'Infrastructure': 'Domain: infrastructure and platforms',
+    'Data platform': 'Domain: data platforms',
+    'Algorithmic rounds': 'Interviews: algorithmic rounds instead of practical tasks',
+    'Office 3 days': 'Office: more than two days a week in the office',
+    'Office 4 days': 'Office: more than two days a week in the office',
+    '4 office days': 'Office: more than two days a week in the office',
+    '3 office days outside Bern': 'Office: more than two days a week in the office',
+    'Consulting': 'Company type: a product company with its own engineering, not a body lease',
+  };
+  // What each found thing adds to the score or takes from it; invented, like the rules. A vacancy that passed the
+  // hard rules starts from BASE.
+  const BASE = 40;
+  const WEIGHT = {
+    'Lead scope': 16, 'Staff scope': 18, 'Senior with ownership': 12, 'Senior IC': 14,
+    'Java, Spring, Kafka': 16, 'Java, Spring': 14,
+    'Payments': 10, 'Regulated systems': 12, 'Customer data': 12, 'Transport': 12, 'Infrastructure': 26, 'Data platform': 20,
+    'Product company': 6,
+    'Company red flag': -16, 'Commute': -8, 'Salary ceiling below target': -5, 'Algorithmic rounds': -4,
+    'Office 3 days': -3, 'Office 4 days': -8, '4 office days': -5, '3 office days outside Bern': -9, 'Consulting': -30,
+  };
+  // Dates of the brief in the one format of the screen: 2026-11 reads Nov 2026.
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = (t) => t.replace(/\b(\d{4})-(\d{2})\b/g, (m, y, mm) => `${MONTHS[mm - 1]} ${y}`);
+
+  // A chip is the short name of what was found; the whole rule is in its bubble. `fact` replaces the rule where the
+  // chip stands for one fact (the company red flag).
+  const ruleChip = (t, cls, fact) => `<span class="chip ${cls}" tabindex="0" data-tip="${esc(fact ?? RULES[t] ?? t)}">${t}</span>`;
+  // The bubble of a score: what it is summed from.
+  const scoreTip = (r) => {
+    const part = (t) => `${t} ${WEIGHT[t] < 0 ? '−' : '+'}${Math.abs(WEIGHT[t])}`;
+    return esc(`Base ${BASE} · ${[...r.plus, ...r.minus].map(part).join(' · ')} = ${r.score}`);
+  };
+  // The brief of a company: one sentence, the facts somebody checked, the rest behind "More on the company".
+  function briefHtml([text, facts], flagged = false) {
+    const get = (k) => facts.find(([key]) => key === k)?.[1] ?? 'unknown';
+    const [first, ...rest] = text.split(/(?<=\.)\s+/);
+    const more = [...rest, 'A second office opened in 2026-01 (company site, 2026-11).',
+      'Results: revenue grew in 2025 after a loss in 2024; no figures published (annual report 2025).',
+      ...(flagged ? [] : ['Layoffs, losses, restructuring in last 12 months: not found (search 2026-11).'])].map(months);
+    const known = facts.filter(([, v]) => v !== 'unknown' && v !== 'not checked');
+    return `<p>${first}</p>${known.length ? `<dl>${known.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+      <details class="brief-more"><summary>More on the company<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></summary><ul class="brief-points">${more.map((p) => `<li>${p}</li>`).join('')}</ul></details>`;
+  }
+
   const initials = (name) => name.replace(/\b(AG|SA|GmbH|Ltd|Inc)\b/g, '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const btn = (label, act, k, cls = '') => `<button type="button" class="btn ${cls}" data-act="${act}">${label}${k ? ` <kbd>${k}</kbd>` : ''}</button>`;
 
@@ -356,79 +427,80 @@
 
   // The counts of a rated row: a column at the right edge of the row, as tall as the row, from top to bottom
   // +N, −N, ?N (marks of the criteria) and the company red flag. A zero and a missing red flag leave their cell
-  // in place but empty: no text, no fill, no tooltip.
+  // in place but empty: no text, no fill, no bubble. The red flag says its fact.
   function counts(r) {
     const marks = (r.flags ?? []).filter((f) => !f.system);
-    const seg = (cls, sign, n, title) => n ? `<span class="${cls}" title="${title}">${sign}${n}</span>` : `<span class="${cls} none"></span>`;
-    return '<span class="counts">' +
-      seg('p', '+', r.plus.length, r.plus.join(', ')) +
-      seg('m', '−', r.minus.length, r.minus.join(', ')) +
-      seg('q', '?', marks.length, 'Unclear: ' + marks.map((f) => f.label).join(', ')) +
-      (r.redflag
-        ? `<span class="f" title="Company red flag">${RED_FLAG}</span>`
-        : '<span class="f none"></span>') +
-      '</span>';
+    // Each count says in its bubble what it counts, and the column as a whole says all of it to the keyboard.
+    const parts = [
+      ['p', '+', r.plus.length, r.plus.join(' · ')],
+      ['m', '−', r.minus.length, r.minus.join(' · ')],
+      ['q', '?', marks.length, 'Unclear: ' + marks.map((f) => f.label).join(' · ')],
+    ];
+    const flag = r.redflag ? `Company red flag: ${r.redflag.fact}` : '';
+    const all = [...parts.filter(([, , n]) => n).map(([, sign, n, tip]) => `${sign}${n} ${tip}`), flag].filter(Boolean).join('; ');
+    return `<span class="counts" tabindex="0" data-tip="${esc(all)}">` +
+      parts.map(([cls, sign, n, tip]) => n ? `<span class="${cls}" data-tip="${esc(tip)}">${sign}${n}</span>` : `<span class="${cls} none"></span>`).join('') +
+      (r.redflag ? `<span class="f" data-tip="${esc(flag)}">${RED_FLAG}<span class="sr-only">Company red flag</span></span>` : '<span class="f none"></span>') + '</span>';
   }
 
-  // The score 0–100 in the colour of its band stands instead of the avatar; its title spells out the breakdown.
+  // The score 0–100 in the colour of its band stands instead of the avatar; its bubble spells out the sum.
   const band = (score) => (score >= 80 ? 'green' : score >= 50 ? 'yellow' : 'red');
-  const breakdown = (r) => `${r.plus.map((t) => '+1 ' + t).concat(r.minus.map((t) => '−1 ' + t)).join(', ')} = ${r.plus.length - r.minus.length}, ${r.score}/100`;
   function lead(r) {
     if (r.score === undefined || (r.pill && !r.watched)) return `<span class="avatar" aria-hidden="true">${initials(r.company)}</span>`;
-    return `<span class="rank ${band(r.score)}" title="${breakdown(r)}">${r.score}</span>`;
+    return `<span class="rank ${band(r.score)}" tabindex="0" data-tip="${scoreTip(r)}">${r.score}</span>`;
   }
 
+  // The card is the fact and its source; the flag and its red say what it is.
+  const redflagCard = (r) => `<div class="redflag" role="note" aria-label="Company red flag"><span class="ico">${RED_FLAG}</span><div>${r.redflag.fact}<br><span class="src"><a href="#">${r.redflag.src}</a>, ${r.redflag.date}</span></div></div>`;
+  // The chips of a rated vacancy: what was found, the rule in the bubble; the red flag chip says its fact.
+  const chipsHtml = (r) => '<div class="chips">' + r.plus.map((t) => ruleChip(t, 'p')).join('') +
+    r.minus.map((t) => ruleChip(t, 'm', t === 'Company red flag' && r.redflag ? `${r.redflag.fact} (${r.redflag.src}, ${r.redflag.date})` : undefined)).join('') + '</div>' +
+    (r.flags?.length ? '<div class="chips">' + r.flags.map(markChip).join('') + '</div>' : '');
+  const pairHtml = (r) => '<div class="pair">' + r.pair.map(([from, role, co]) => `<div><span class="from">${from}</span><a class="role" href="#">${role}</a><span class="where">${co}</span></div>`).join('') + '</div>' +
+    `<div class="meter"><div class="bar"><span class="fill" style="width:${r.similar}%"></span><span class="need" style="left:${r.need}%"></span></div>` +
+    `<div class="legend"><span>Text <b>${r.similar}%</b> contained</span><span>merges from <b>${r.need}%</b></span></div></div>`;
+  const rejectReasons = () => '<div class="reasons"><p>Why reject it? <span>Press a number, Esc cancels.</span></p><ul>' +
+    REASONS.map(([k, label], i) => `<li><button type="button" class="btn" data-reason="${k}">${label} <kbd>${i + 1}</kbd></button></li>`).join('') + '</ul></div>';
+  const rejectsOf = (r) => r.kind !== 'duplicate' && r.kind !== 'rejected' && r.kind !== 'merged';
+
+  // The expanded row under 900px, in the order of the pane: actions (with "N similar" among them),
+  // why, facts, the first lines of the text. The score is on the row already.
   function details(r) {
     let h = r.merged ? mergedNote(r) : '';
-    const facts = [...(r.facts ?? [])];
-    if (r.sources) facts.push(['Source', r.sources.map((s) => `<a href="#">${s}</a>`).join(', ')]);
-    if (r.step) {
-      const names = ['Shortlisted', 'Prepared', 'Applied'];
-      h += '<ol class="steps">' + names.map((n, i) => {
-        const cls = i < r.step ? 'done' : i === r.step ? 'now' : '';
-        return `<li class="${cls}"><span class="dot">${i < r.step ? '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>' : ''}</span>${n}</li>`;
-      }).join('') + '</ol>';
-    }
-    if (r.pair) {
-      h += '<div class="pair">' + r.pair.map(([from, role, co]) => `<div><span class="from">${from}</span><a class="role" href="#">${role}</a><span class="where">${co}</span></div>`).join('') + '</div>' +
-        `<div class="meter"><div class="bar"><span class="fill" style="width:${r.similar}%"></span><span class="need" style="left:${r.need}%"></span></div>` +
-        `<div class="legend"><span>Text <b>${r.similar}%</b> contained</span><span>merges from <b>${r.need}%</b></span></div></div>` +
-        `<p class="why-line">${r.why} <a href="collect.html#duplicates">All decisions</a></p>`;
-    }
-    if (r.place) facts.unshift(['Location', App.placeFact(r.place)]);
+    h += `<div class="actions">${actionsFor(r.kind, r)}${r.group && r.kind !== 'duplicate' ? App.relatedButton(r.group.items.length) : ''}</div>`;
+    if (rejectsOf(r)) h += rejectReasons();
+    if (r.pair) h += pairHtml(r) + `<p class="why-line">${r.why} <a href="collect.html#duplicates">All decisions</a></p>`;
+    if (r.plus) h += chipsHtml(r);
+    if (r.redflag) h += redflagCard(r);
+    const facts = [...(r.place ? [['Location', App.placeFact(r.place)]] : []), ...(r.facts ?? []), ...(r.sources ? [['Source', r.sources.map((x) => `<a href="#">${x}</a>`).join(', ')]] : [])];
     if (facts.length) h += '<dl class="facts">' + facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl>';
-    if (r.plus) {
-      h += '<div class="chips">' + r.plus.map((t) => `<span class="chip p">${t}</span>`).join('') + r.minus.map((t) => `<span class="chip m">${t}</span>`).join('') + '</div>';
-    }
     if (r.summary) h += `<p class="summary">${r.summary}</p>`;
-    if (r.redflag) h += `<div class="redflag" role="note"><span class="ico">${RED_FLAG}</span><div><b>Red flag.</b> ${r.redflag.fact}<br><span class="src"><a href="#">${r.redflag.src}</a>, ${r.redflag.date}</span></div></div>`;
-    if (r.flags) h += '<div class="chips">' + r.flags.map(markChip).join('') + '</div>';
     if (r.note) h += `<p class="note">${r.note}</p>`;
-    h += `<div class="actions">${actionsFor(r.kind, r)}</div>`;
-    if (r.group && r.kind !== 'duplicate') h += App.relatedButton(r.group.items.length);
-    if (r.kind !== 'duplicate' && r.kind !== 'rejected' && r.kind !== 'merged') {
-      h += '<div class="reasons"><p>Why reject it? <span>Press a number, Esc cancels.</span></p><ul>' +
-        REASONS.map(([k, label], i) => `<li><button type="button" class="btn" data-reason="${k}">${label} <kbd>${i + 1}</kbd></button></li>`).join('') + '</ul></div>';
-    }
     return h;
   }
 
+
+  // The date of a row is never cut, the company gives way; a bubble shows the whole role only while it
+  // is cut; a row of "Not loaded yet" does not repeat the name of its list as a tag.
   function rowHtml(r, li, ri) {
+    const right = r.rejected
+      ? `<span class="right"><span class="pill reason" data-tip="Rejected: ${esc(r.rejected.reason)}" data-tip-cut>${r.rejected.reason}</span><span class="date">${r.rejected.on}</span></span>`
+      : r.pill ? `<span class="right">${r.pill[0] === 'No text yet' ? '' : `<span class="signal">${signal(r)}</span>`}<span class="date">${r.date}</span></span>` : counts(r);
     return `<li class="row ${r.pill ? '' : 'rated'}" tabindex="-1" data-l="${li}" data-r="${ri}" ${r.kind ? `data-kind="${r.kind}"` : ''}>
       <div class="head">
         ${lead(r)}
-        <span class="title"><a class="role" href="#" title="${r.role}">${r.role}</a><span class="where">${r.company}, ${App.placeRow(r.place)}${r.pill ? '' : ` · ${r.date}`}</span></span>
-        ${r.rejected
-          ? `<span class="right"><span class="pill reason" title="Rejected: ${r.rejected.reason}">${r.rejected.reason}</span><span class="date">${r.rejected.on}</span></span>`
-          : r.pill ? `<span class="right"><span class="signal">${signal(r)}</span><span class="date">${r.date}</span></span>` : counts(r)}
+        <span class="title"><a class="role" href="#" data-tip="${esc(r.role)}" data-tip-cut>${r.role}</a><span class="where"><span class="co">${r.company}, ${App.placeRow(r.place)}</span>${r.pill ? '' : `<span class="when"> · ${r.date}</span>`}</span></span>
+        ${right}
       </div>
       <div class="details"><div class="inner"><div class="inner-pad">${details(r)}</div></div></div>
       <p class="outcome"><span class="text"></span><button type="button" class="btn" data-act="undo">Undo <kbd>u</kbd></button></p>
     </li>`;
   }
 
+
   const tablist = document.getElementById('tablist');
-  const tabHtml = (l) => `<button class="tab" role="tab" id="t-${l.id}" aria-controls="p-${l.id}" data-tab="${l.id}" title="${l.name}">
+  // The name of a list is in its bubble only where the tab shows no name (a phone).
+  const tabHtml = (l) => `<button class="tab" role="tab" id="t-${l.id}" aria-controls="p-${l.id}" data-tab="${l.id}" data-tip="${l.name}" data-tip-cut=".name">
       <span class="mark ${l.band ?? ''}">${l.mark ?? svg(l.icon)}</span>
       <span><span class="name">${l.name}</span></span>
       <span class="n" data-count></span></button>`;
@@ -451,7 +523,7 @@
     REASONS.map(([k, label], i) => `<li><button type="button" class="btn" data-reason="${k}">${label} <kbd>${i + 1}</kbd></button></li>`).join('') + '</ul></div>';
 
   function textHtml(r) {
-    if (r.pill?.[0] === 'No text yet') return '<div class="text-empty">No text yet. The next collection downloads it; until then read the vacancy on LinkedIn.</div>';
+    if (r.pill?.[0] === 'No text yet') return '<div class="text-empty">The next collection loads the text. Until then read the vacancy on LinkedIn.</div>';
     return `<div class="text"><p>${r.summary ?? `${r.company} is looking for a ${r.role}.`}</p>
       <p><b>What you will do</b></p><ul><li>Design and build backend services together with the product team</li><li>Review code and mentor other engineers</li><li>Take part in the on-call rotation, about one week in six</li></ul>
       <p><b>What you bring</b></p><ul><li>Seven or more years of backend development on the JVM</li><li>Java 21, Spring Boot, a message broker in production</li><li>Fluent English; German is an advantage</li></ul>
@@ -462,7 +534,7 @@
     // A rejected row and a row of the Watch list explain themselves by the band of their score.
     if (r.rejected || r.watched) l = LISTS[r.band];
     let h = `<div class="pane-head"><span class="avatar" aria-hidden="true">${initials(r.company)}</span>
-      <div><h3>${r.role}</h3><p>${r.company}, ${App.placeRow(r.place)}</p>${r.watched && r.coWatched ? '<p class="watch-badge"><span class="pill">Company watched</span></p>' : ''}</div>${r.group && r.kind !== 'duplicate' ? `<span class="rel">${App.relatedButton(r.group.items.length)}</span>` : ''}</div>
+      <div><h3>${r.role}</h3><p>${r.company}</p>${r.watched && r.coWatched ? '<p class="watch-badge"><span class="pill">Company watched</span></p>' : ''}</div>${r.group && r.kind !== 'duplicate' ? `<span class="rel">${App.relatedButton(r.group.items.length)}</span>` : ''}</div>
       ${r.merged ? mergedNote(r) : ''}
       <div class="actions">${actionsFor(r.kind, r)}</div>${r.kind === 'duplicate' || r.kind === 'rejected' || r.kind === 'merged' ? '' : reasonsHtml}`;
     if (r.rejected) h += `<section><p class="rejected-note">${svg('undo')}<span><b>Rejected: ${r.rejected.reason.toLowerCase()}</b> · ${r.rejected.on}. Back to Review returns it to ${LISTS[r.home ?? r.band].name}.</span></p></section>`;
@@ -478,19 +550,18 @@
     }
     const facts = [[l.dateCol, r.date], ['Location', App.placeFact(r.place)], ...(r.facts ?? [])];
     if (r.sources) facts.push(['Source', r.sources.map((s) => `<a href="#">${s}</a>`).join(', ')]);
-    h += '<section><dl class="grid-facts">' + facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl></section>';
+    const factsSec = '<section><dl class="grid-facts">' + facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('') + '</dl></section>';
+    // Why first, with the score in the heading and what it is summed from in the bubble of the score;
+    // then the facts, then the company.
+    if (r.plus) h += `<section><h4 class="why-head">Why ${l.name}<span class="sr-only">, score</span> <span class="rank sm ${band(r.score)}" tabindex="0" data-tip="${scoreTip(r)}">${r.score}</span></h4>${chipsHtml(r)}${r.redflag ? redflagCard(r) : ''}</section>`;
+    h += factsSec;
     if (r.plus) {
-      h += `<section><h4>Why ${l.name}</h4><p class="breakdown"><span class="rank sm ${band(r.score)}">${r.score}</span>${breakdown(r)}</p><div class="chips">` + r.plus.map((t) => `<span class="chip p">${t}</span>`).join('') + r.minus.map((t) => `<span class="chip m">${t}</span>`).join('') + '</div>';
-      if (r.flags) h += '<div class="chips">' + r.flags.map(markChip).join('') + '</div>';
-      if (r.redflag) h += `<div class="redflag" role="note"><span class="ico">${RED_FLAG}</span><div><b>Red flag.</b> ${r.redflag.fact}<br><span class="src"><a href="#">${r.redflag.src}</a>, ${r.redflag.date}</span></div></div>`;
-      h += '</section>';
       const brief = BRIEFS[r.company];
       h += '<section><h4>Company</h4><div class="company-card">' + (brief
-        ? `<p>${brief[0]}</p><dl>${brief[1].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`
+        ? briefHtml(brief, !!r.redflag)
         : '<p class="none">No brief yet. The agent writes one when it rates a vacancy that can reach a better group.</p>') + '</div></section>';
     }
-    h += `<section><h4>Vacancy text</h4>${textHtml(r)}</section>`;
-    return h;
+    return h + `<section><h4>Vacancy text</h4>${textHtml(r)}</section>`;
   }
 
   const pane = document.getElementById('pane');
@@ -544,7 +615,6 @@
     const left = [...Array(GROUPS).keys()].reduce((n, i) => n + remaining(i), 0);
     document.getElementById('left').textContent = left;
     const total = counted.size;
-    document.getElementById('total').textContent = total;
     document.querySelector('.progress .bar').style.strokeDashoffset = 56.55 * (total ? left / total : 0);
     if (tab >= 0) renderOther();
   }
@@ -587,7 +657,6 @@
     tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === i)); t.tabIndex = j === i ? 0 : -1; panelOf(j).hidden = j !== i; });
     tab = i; rows = rowsOf(i); current = -1;
     document.getElementById('title').textContent = LISTS[i].name;
-    document.getElementById('subtitle').textContent = LISTS[i].rule;
     // Nothing in Rejected waits for a decision: no progress ring there.
     document.getElementById('progress').style.display = LISTS[i].passive ? 'none' : '';
     refreshCounts();
@@ -608,7 +677,7 @@
     const picked = OTHER.includes(tab) ? tab : -1;
     const sum = OTHER.reduce((n, i) => n + due(i), 0);
     otherBtn.classList.toggle('is-picked', picked >= 0);
-    otherBtn.title = picked >= 0 ? LISTS[picked].name : 'Other lists';
+    otherBtn.dataset.tip = picked >= 0 ? LISTS[picked].name : 'Other lists'; otherBtn.dataset.tipCut = '.name';
     otherBtn.innerHTML = picked >= 0
       ? `<span class="mark">${svg(LISTS[picked].icon)}</span><span class="name">${LISTS[picked].name}</span><span class="n">${remaining(picked)}</span><span aria-hidden="true">▾</span>`
       : `<span class="mark">${svg('more')}</span><span class="name">Other</span><span class="n">${sum}</span><span aria-hidden="true">▾</span>`;
@@ -656,7 +725,7 @@
     box.querySelector('p').textContent = l.passive
       ? 'Vacancies you turn down in the last 30 days show here, so you can send one back to Review.'
       : fresh
-        ? `No vacancy is in ${l.name} yet. Vacancies come here when the agent rates the next collection.`
+        ? 'Vacancies come here once the next collection is evaluated.'
         : next < 0 ? 'Nothing left to decide. New vacancies appear after the next collection.' : 'Nothing left to decide here.';
     const go = box.querySelector('[data-act=next]');
     go.hidden = next < 0;
@@ -720,7 +789,7 @@
     if (decided[at].split) {
       decided.splice(at, 1);
       const out = row.querySelector('.outcome');
-      out.querySelector('.text').textContent = 'Split: two vacancies again, no link left. The LinkedIn posting waits for the agent.';
+      out.querySelector('.text').textContent = `Split: two vacancies again, no link left. The LinkedIn posting waits for evaluation.`;
       out.querySelector('[data-act=undo]').hidden = true;
       live.textContent = 'Split.';
       updateClear();
@@ -848,7 +917,7 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act="split"], [data-act="main"]');
     if (!b) return;
-    live.textContent = b.dataset.act === 'split' ? 'Split: two vacancies again; the LinkedIn posting waits for the agent.' : 'Opens the jobs.ch vacancy.';
+    live.textContent = b.dataset.act === 'split' ? `Split: two vacancies again; the LinkedIn posting waits for evaluation.` : 'Opens the jobs.ch vacancy.';
     if (b.dataset.act === 'main') location.href = location.pathname + '#a';
   });
 
@@ -860,19 +929,24 @@
   addEventListener('hashchange', () => { const i = LISTS.findIndex((l) => '#' + l.id === location.hash); if (i >= 0 && i !== tab) selectTab(i); });
   if (STATE?.startsWith('merged')) showMerged();
   if (STATE === 'related' || STATE === 'merged-related') setTimeout(openRelated, 50);
-  // Collapsible help (mockup): ?state=help-collapsed folds both.
+  // Collapsible help: both start folded; ?state=help-collapsed-list puts "Keys" in the list corner.
   // The app remembers the choice in the browser; here a reload starts from the address.
   const sheet = document.querySelector('.sheet');
   const hintBtn = document.querySelector('.hint-toggle');
   const setHint = (open) => { hintBtn.setAttribute('aria-expanded', String(open)); document.getElementById('stage-hint-text').hidden = !open; };
-  const setKeys = (open) => sheet.classList.toggle('keys-off', !open);
+  const keysShow = document.querySelector('.keys-show'), keysHide = document.querySelector('.keys-hide');
+  // "Keys ?" is named by what it shows, and both buttons say whether the strip is open.
+  const sayKeys = () => { for (const b of [keysShow, keysHide]) b.setAttribute('aria-expanded', String(!sheet.classList.contains('keys-off'))); };
+  const setKeys = (open) => { sheet.classList.toggle('keys-off', !open); sayKeys(); if (!open) document.querySelector('.keys-show').focus({ preventScroll: true }); };
   hintBtn.addEventListener('click', () => setHint(hintBtn.getAttribute('aria-expanded') !== 'true'));
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-keys]'); if (b) { setKeys(b.dataset.keys === 'show'); document.querySelector(b.dataset.keys === 'show' ? '.keys-hide' : '.keys-show').focus({ preventScroll: true }); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-keys]'); if (b) { setKeys(b.dataset.keys === 'show'); if (b.dataset.keys === 'show') document.querySelector('.keys-hide').focus(); } });
   addEventListener('keydown', (e) => {
     if (e.key !== '?' || e.target.closest('input, textarea, select, [contenteditable]')) return;
     setKeys(sheet.classList.contains('keys-off'));
   });
-  if (STATE === 'help-collapsed') { setHint(false); sheet.classList.add('keys-off'); }
+  sheet.classList.add('keys-off');
+  sayKeys();
+  if (STATE === 'help-collapsed-list') sheet.classList.add('keys-at-list');
   if (STATE === 'compare') App.compare.open(HALDEN_PAIR);
   if (STATE === 'compare-dup') App.compare.open(BRUNNMATT_PAIR);
 </script>

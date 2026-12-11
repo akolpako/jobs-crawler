@@ -29,18 +29,25 @@ const App = (() => {
       <path class="f" d="M44 6 L4 22 L19 28 L25 43 Z"/>
       <path d="M44 6 L19 28"/><path d="M5 36 L11 33 M9 43 L14 39"/>`,
   };
+  // A hint: the one bubble of the screen (`data-tip`), never the browser's tooltip.
+  // `reach` makes a plain element focusable, so the keyboard opens its bubble too.
+  const hint = (text, reach = false) => `data-tip="${text}"${reach ? ' tabindex="0"' : ''}`;
   const pic = (key) => `<svg class="pic" viewBox="0 0 48 48" aria-hidden="true">${PICS[key]}</svg>`;
 
   // you: waiting for the user; ai: waiting for the agent (null when the agent has no part in the stage)
+  // Nothing under a tile. `tip` is what the bubble of the tile says after the name and the state of a
+  // built-in run, in the words of the glossary and without zero parts; the same details are on the stage's screen.
   const PIPE = [
-    { key: 'collect', name: 'Collect', you: 0, ai: null, run: true, warn: true, cls: 'warned', state: 'LinkedIn blocked, 2 sources ok',
-      facts: ['<b>14</b> waiting for text', 'last run today 06:00'], drop: '187 dropped by title<br>1 merged with an earlier posting' },
-    { key: 'evaluate', name: 'Evaluate', you: 0, ai: 9, run: true, facts: ['<b>9</b> waiting for the agent'], drop: '31 filtered out' },
-    { key: 'review', name: 'Review', you: 6, ai: null, facts: ['<b>5</b> new: green 2, yellow 3', '<b>1</b> possible duplicate', '<b>4</b> on the watch list'], drop: '9 rejected by you' },
-    { key: 'prepare', name: 'Prepare', you: 4, ai: null, facts: ['<b>4</b> to apply', 'your CV checked'], drop: '1 closed by the employer' },
-    { key: 'applied', name: 'Applied', you: 0, ai: null, facts: ['<b>4</b> sent', '1 interview, 2 waiting'] },
+    { key: 'collect', name: 'Collect', you: 0, ai: null, run: true, warn: true, cls: 'warned', state: 'LinkedIn blocked the search',
+      tip: ['128 not loaded yet', 'last collected today 06:00', '145 filtered by title, 13 merged with an earlier posting'] },
+    { key: 'evaluate', name: 'Evaluate', you: 0, ai: 2, run: true,
+      tip: ['2 wait for evaluation', '2 skipped by the built-in evaluation', '149 filtered by hard rules'] },
+    { key: 'review', name: 'Review', you: 5, ai: null, tip: ['5 new: green 2, yellow 3', '6 rejected by you'] },
+    { key: 'prepare', name: 'Prepare', you: 2, ai: null, tip: ['2 to apply'] },
+    { key: 'applied', name: 'Applied', you: 0, ai: null, tip: ['8 applied, 2 of them from the pipeline'] },
   ];
-  const plain = (html) => html.replace(/<[^>]+>/g, '');
+  const EVAL_TIP = 'Start the built-in evaluation';
+
   const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z"/></svg>';
   const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1"/></svg>';
 
@@ -57,66 +64,75 @@ const App = (() => {
   function evalRun() {
     const progress = `evaluated ${evalDone} · ${usd(evalCost)} of $2.00`;
     return {
-      idle: { act: 'start', tip: 'Evaluate with Claude now', state: '' },
-      done: { act: 'start', tip: 'Evaluate with Claude now', state: 'built-in run done 09:18: 17 evaluated · $0.38' },
-      limit: { act: 'start', tip: 'Evaluate with Claude now', state: 'built-in run stopped at its limit: $2.00' },
+      idle: { act: 'start', tip: EVAL_TIP, state: '' },
+      done: { act: 'start', tip: EVAL_TIP, state: 'built-in run done 09:18: 17 evaluated · $0.38' },
+      limit: { act: 'start', tip: EVAL_TIP, state: 'built-in run stopped at its limit: $2.00' },
       nokey: { act: 'settings', tip: 'Set an API key in Settings → AI to evaluate here', state: '' },
       empty: { act: 'off', tip: 'Nothing to evaluate: the queues are empty', state: '' },
       price: { act: 'off', tip: 'The price of claude-sonnet-5-7, chosen under Manual, is unknown: choose another model or a tier, or set the money limit to 0 in Settings → AI', state: '' },
       running: { act: 'stop', tip: `Stop the evaluation: ${progress}`, state: progress, running: true },
       stopping: { act: 'stopping', tip: `Stopping… ${progress}`, state: `stopping… ${progress}`, running: true },
-      'key-error': { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic did not accept the key', warn: true },
-      billing: { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic refused because of billing', warn: true },
-      model: { act: 'start', tip: 'Evaluate with Claude now', state: 'no model available to the key', warn: true },
-      overloaded: { act: 'start', tip: 'Evaluate with Claude now', state: 'Anthropic is not available now', warn: true },
-      conflict: { act: 'start', tip: 'Evaluate with Claude now', state: '' },
+      'key-error': { act: 'start', tip: EVAL_TIP, state: 'Anthropic did not accept the key', warn: true },
+      billing: { act: 'start', tip: EVAL_TIP, state: 'Anthropic refused because of billing', warn: true },
+      model: { act: 'start', tip: EVAL_TIP, state: 'no model available to the key', warn: true },
+      overloaded: { act: 'start', tip: EVAL_TIP, state: 'Anthropic is not available now', warn: true },
+      conflict: { act: 'start', tip: EVAL_TIP, state: '' },
     }[evalState];
   }
+  // A failed run in the words of its line in Needs attention.
+  const EVAL_FAILED = {
+    'key-error': 'evaluation stopped: Anthropic rejected the API key',
+    billing: 'evaluation stopped: Anthropic refused because of billing',
+    model: 'evaluation stopped: no known model is available to the API key',
+    overloaded: 'evaluation stopped: Anthropic is overloaded',
+  };
   // The round button on a stage: Collect always plays; Evaluate plays, stops or stays grey.
   function runButton(s) {
     if (!s.run) return '';
-    if (s.key === 'collect') return `<button class="run" type="button" data-run="collect" title="Collect now" aria-label="Collect now">${PLAY}</button>`;
+    if (s.key === 'collect') return `<button class="run" type="button" data-run="collect" ${hint('Collect now')} aria-label="Collect now">${PLAY}</button>`;
     const r = evalRun();
-    if (r.act === 'stop') return `<button class="run stop" type="button" data-run="stop" title="${r.tip}" aria-label="${r.tip}">${STOP}</button>`;
-    if (r.act === 'stopping') return `<button class="run stop" type="button" disabled title="${r.tip}" aria-label="${r.tip}">${STOP}</button>`;
-    if (r.act === 'off') return `<button class="run" type="button" disabled title="${r.tip}" aria-label="${r.tip}">${PLAY}</button>`;
-    if (r.act === 'settings') return `<a class="run off" href="settings.html#ai" title="${r.tip}" aria-label="${r.tip}">${PLAY}</a>`;
-    return `<button class="run" type="button" data-run="evaluate" title="${r.tip}" aria-label="${r.tip}">${PLAY}</button>`;
+    if (r.act === 'stop') return `<button class="run stop" type="button" data-run="stop" ${hint(r.tip)} aria-label="${r.tip}">${STOP}</button>`;
+    if (r.act === 'stopping') return `<button class="run stop" type="button" disabled ${hint(r.tip)} aria-label="${r.tip}">${STOP}</button>`;
+    if (r.act === 'off') return `<button class="run" type="button" disabled ${hint(r.tip)} aria-label="${r.tip}">${PLAY}</button>`;
+    if (r.act === 'settings') return `<a class="run off" href="settings.html#ai" ${hint(r.tip)} aria-label="${r.tip}">${PLAY}</a>`;
+    return `<button class="run" type="button" data-run="evaluate" ${hint(r.tip)} aria-label="${r.tip}">${PLAY}</button>`;
   }
   // The stage as the strip and the flow draw it, with the built-in run folded into Evaluate.
   function stageNow(s) {
     if (s.key !== 'evaluate') return s;
     const r = evalRun();
-    return { ...s, warn: !!r.warn, cls: [r.warn ? 'warned' : '', r.running ? 'running' : ''].join(' '), state: r.state || s.state };
+    return { ...s, warn: !!r.warn, cls: [r.warn ? 'warned' : '', r.running ? 'running' : ''].join(' '), state: EVAL_FAILED[evalState] || r.state || s.state };
   }
+  // What the bubble of a stage says: the name once, the state of the run, then the details.
+  const tipOf = (s) => `${s.name}: ${[s.state, ...s.tip].filter(Boolean).join('; ')}`;
 
-  function flow(withFacts, current) {
+  function flow(current) {
     const arrow = '<li class="arrow" aria-hidden="true"><i></i><i></i><i></i></li>';
     return PIPE.map(stageNow).map((s) => {
-      const tip = [s.state, ...s.facts.map(plain)].filter(Boolean).join('; ');
+      const tip = tipOf(s);
       const marks = [
         s.warn ? '<span class="bdg warn">!</span>' : s.you > 0 ? `<span class="bdg you">${s.you}</span>` : '',
         s.ai === null ? '' : `<span class="bdg ai ${s.ai > 0 ? 'has' : ''}">AI${s.ai > 0 ? `<b>${s.ai}</b>` : ''}</span>`,
         runButton(s),
       ].join('');
-      const facts = withFacts ? `<span class="stage-facts">${s.state ? `<span class="state">${s.state}</span><br>` : ''}${s.facts.join('<br>')}</span>${s.drop ? `<span class="drop">${s.drop}</span>` : ''}` : '';
       return `<li class="stage ${s.cls || ''}" data-stage="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>
-          <span class="tilewrap"><a class="tile" href="${s.key}.html" title="${tip}" aria-label="${s.name}: ${tip}">${pic(s.key)}</a>${marks}</span>
-          <span class="name">${s.name}</span>${facts}</li>`;
+          <span class="tilewrap"><a class="tile" href="${s.key}.html" ${hint(tip)} aria-label="${tip}">${pic(s.key)}</a>${marks}</span>
+          <span class="name">${s.name}</span></li>`;
     }).join(arrow);
   }
 
   // The strip on top of the stage screens: a line of tabs with marks.
   function strip(current) {
-    // A count over 99 reads 99+ in the strip; the tooltip has the number.
+    // A count over 99 reads 99+ in the strip; the bubble has the number.
     const n = (x) => x > 99 ? '99+' : x;
     return PIPE.map(stageNow).map((s) => {
-      const tip = [s.state, ...s.facts.map(plain)].filter(Boolean).join('; ');
-      const marks = (s.ai === null ? '' : `<span class="cnt ai ${s.ai > 0 ? '' : 'none'}" title="${s.ai > 0 ? s.ai + ' wait for the agent' : 'The agent works here, nothing waits'}">AI${s.ai > 0 ? ' ' + n(s.ai) : ''}</span>`) +
-        (s.warn ? `<span class="cnt warn" title="${s.state}">!</span>` : '') + (s.you > 0 ? `<span class="cnt you" title="${s.you} wait for you">${n(s.you)}</span>` : '');
+      const tip = tipOf(s);
+      // One bubble for a stage, on its link: the marks carry none of their own.
+      const marks = (s.ai === null ? '' : `<span class="cnt ai ${s.ai > 0 ? '' : 'none'}">AI${s.ai > 0 ? ' ' + n(s.ai) : ''}</span>`) +
+        (s.warn ? '<span class="cnt warn">!</span>' : '') + (s.you > 0 ? `<span class="cnt you">${n(s.you)}</span>` : '');
       return `<li class="stage ${s.cls || ''}" data-stage="${s.key}" ${s.key === current ? 'aria-current="page"' : ''}>
-          <a href="${s.key}.html" title="${tip}">${pic(s.key)}<span class="word">${s.name}</span>${marks}</a>
-          ${runButton(s)}</li>`;
+        <a href="${s.key}.html" data-tip="${tip}" aria-label="${tip}">${pic(s.key)}<span class="word">${s.name}</span>${marks}</a>
+        ${runButton(s)}</li>`;
     }).join('<li class="sep" aria-hidden="true"><i></i></li>');
   }
 
@@ -131,7 +147,7 @@ const App = (() => {
   // Fills #rail and #strip. `current` is a stage key or a rail key.
   function shell(current) {
     document.getElementById('rail').innerHTML = '<a class="logo" href="digest.html" aria-label="Jobs crawler, home"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 0V11" stroke-width="1.4" stroke-linecap="butt"/><path d="M13 15.5L9.5 12L8 7.5M12.5 17.5L8 16L5 12.5M12.5 20L8 21L5.5 25M13.5 22L11 25.5L10.5 29M19 15.5L22.5 12L24 7.5M19.5 17.5L24 16L27 12.5M19.5 20L24 21L26.5 25M18.5 22L21 25.5L21.5 29" stroke-width="1.9"/><circle cx="16" cy="13.2" r="2.6"/><ellipse cx="16" cy="19.8" rx="3.9" ry="4.9"/></svg></a>' + RAIL.map((r) => r === null ? '<span class="spacer"></span>'
-      : `<a href="${r[2]}" ${r[0] === current ? 'aria-current="page"' : ''} title="${r[1]}${r[4] ? ': ' + r[5] : ''}"><svg class="i" viewBox="0 0 24 24">${r[3]}</svg><span class="sr-only">${r[1]}${r[4] ? ', ' + r[5] : ''}</span>${r[4] ? `<span class="rail-n" aria-hidden="true">${r[4]}</span>` : ''}</a>`).join('');
+      : `<a href="${r[2]}" ${r[0] === current ? 'aria-current="page"' : ''} ${hint(`${r[1]}${r[4] ? ': ' + r[5] : ''}`)}><svg class="i" viewBox="0 0 24 24">${r[3]}</svg><span class="sr-only">${r[1]}${r[4] ? ', ' + r[5] : ''}</span>${r[4] ? `<span class="rail-n" aria-hidden="true">${r[4]}</span>` : ''}</a>`).join('');
     const top = document.getElementById('strip');
     if (top) top.innerHTML = strip(current);
     shellCurrent = current;
@@ -157,7 +173,7 @@ const App = (() => {
     const top = document.getElementById('strip');
     if (top) top.innerHTML = strip(shellCurrent);
     const big = document.getElementById('flow');
-    if (big) big.innerHTML = flow(true, shellCurrent);
+    if (big) big.innerHTML = flow(shellCurrent);
     document.dispatchEvent(new CustomEvent('evalchange', { detail: state }));
   }
   // The question before a built-in run (app-confirm), with the limits and the provider from Settings → AI.
@@ -176,7 +192,7 @@ const App = (() => {
     }
     askDlg.innerHTML = `<h2 id="ask-eval-h">Evaluate with Claude?</h2>
       <p>Evaluate up to 100 vacancies a step with Claude (Anthropic), for no more than $2.00? The texts of the vacancies and your criteria go to Anthropic.</p>
-      <p class="fine">15 wait for the filter, 4 for the rating. Limits and models are in <a href="settings.html#ai">Settings → AI</a>.</p>
+      <p class="fine">2 vacancies wait for evaluation. Limits and models are in <a href="settings.html#ai">Settings → AI</a>.</p>
       <div class="foot"><button type="button" class="btn" data-no>Cancel</button><button type="button" class="btn primary" data-go>Evaluate</button></div>`;
     askDlg.showModal();
     askDlg.querySelector('[data-no]').focus();
@@ -205,13 +221,14 @@ const App = (() => {
     document.body.append(t);
     setTimeout(() => t.remove(), 4000);
   }
-  // The attention line of Digest while the last built-in run failed: the text of the provider's refusal, a link to
-  // Settings → AI where the user can fix it (key, billing, model), none where only waiting helps.
+  // The attention line of Digest while the last built-in run failed: one sentence (what stopped and why) and one
+  // action named after the fix; `run` asks to evaluate again.
   function evalAttention() {
-    if (evalState === 'key-error') return ['fail', 'Built-in evaluation stopped: Anthropic did not accept the key. Replace it in Settings → AI.', 'Settings → AI', 'settings.html#ai'];
-    if (evalState === 'billing') return ['fail', 'Built-in evaluation stopped: Anthropic refused because of billing. Check the balance in the Anthropic console.', 'Settings → AI', 'settings.html#ai'];
-    if (evalState === 'model') return ['fail', 'Built-in evaluation stopped: none of the models the server knows is available to this Anthropic key. Choose the models under Manual or update the server.', 'Settings → AI', 'settings.html#ai'];
-    if (evalState === 'overloaded') return ['fail', 'Built-in evaluation stopped: Anthropic is not available now. Start it later.', 'Runs', 'evaluate.html#runs'];
+    const fix = { st: 'fail', label: 'Failed', href: 'settings.html#ai' };
+    if (evalState === 'key-error') return { ...fix, text: 'Evaluation stopped: Anthropic rejected the API key.', to: 'Replace key' };
+    if (evalState === 'billing') return { ...fix, text: 'Evaluation stopped: Anthropic refused because of billing.', to: 'Check billing' };
+    if (evalState === 'model') return { ...fix, text: 'Evaluation stopped: no known model is available to the API key.', to: 'Choose model' };
+    if (evalState === 'overloaded') return { st: 'fail', label: 'Failed', text: 'Evaluation stopped: Anthropic is overloaded.', to: 'Try again', run: true };
     return null;
   }
 
@@ -231,7 +248,7 @@ const App = (() => {
     idle: ['Did not run', '<path d="M3.5 6h5"/>'],
     info: ['Worth knowing', '<path d="M6 5.4v3.4M6 3.3v.1"/>'],
   };
-  const st = (kind, title) => `<span class="st ${kind}" title="${title ?? ST[kind][0]}"><svg viewBox="0 0 12 12" aria-hidden="true">${ST[kind][1]}</svg><span class="sr-only">${title ?? ST[kind][0]}</span></span>`;
+  const st = (kind, title) => `<span class="st ${kind}" ${hint(title ?? ST[kind][0], true)}><svg viewBox="0 0 12 12" aria-hidden="true">${ST[kind][1]}</svg><span class="sr-only">${title ?? ST[kind][0]}</span></span>`;
 
   // cols: [{ h, cls, cell: (row) => html }]; a row { group: 'Today' } becomes a group line.
   function dt(cols, rows) {
@@ -239,12 +256,13 @@ const App = (() => {
       rows.map((r, i) => r.group ? `<tr class="group"><td colspan="${cols.length}">${r.group}</td></tr>`
         : `<tr data-row="${i}">${cols.map((c) => `<td class="${c.cls ?? ''}">${c.cell(r)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
   }
-  const use = (used, limit) => `<span class="use ${used >= limit ? 'full' : ''}" title="${used} of ${limit} requests today"><span class="track"><span class="fill" style="width:${Math.min(100, 100 * used / limit)}%"></span></span>${used} / ${limit}</span>`;
+  // The two numbers stand under the heading of the column; no bubble repeats them.
+  const use = (used, limit) => `<span class="use ${used >= limit ? 'full' : ''}"><span class="track"><span class="fill" style="width:${Math.min(100, 100 * used / limit)}%"></span></span>${used} / ${limit}</span>`;
   const seg = (items, active) => `<div class="seg" role="group">${items.map(([label, n], i) => `<button type="button" aria-pressed="${i === active}">${label}${n === undefined ? '' : `<b>${n}</b>`}</button>`).join('')}</div>`;
   // rows: [label, value, quiet?]; bars share one scale from zero.
   function bars(rows) {
     const max = Math.max(...rows.map((r) => r[1]));
-    return `<div class="bars">${rows.map(([label, v, quiet]) => `<span class="lab" title="${label}">${label}</span><span class="track" title="${label}: ${v}"><span class="fill ${quiet ? 'quiet' : ''}" style="width:${100 * v / max}%"></span></span><span class="val">${v}</span>`).join('')}</div>`;
+    return `<div class="bars">${rows.map(([label, v, quiet]) => `<span class="lab" data-tip="${label}" data-tip-cut>${label}</span><span class="track"><span class="fill ${quiet ? 'quiet' : ''}" style="width:${100 * v / max}%"></span></span><span class="val">${v}</span>`).join('')}</div>`;
   }
   const kv = (pairs) => `<dl class="kv">${pairs.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
   const steps = (names, at) => '<ol class="steps">' + names.map((n, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"><span class="dot">${i < at ? '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>' : ''}</span>${n}</li>`).join('') + '</ol>';
@@ -252,7 +270,7 @@ const App = (() => {
   const search = (placeholder) => `<label class="search">${SEARCH}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}"></label>`;
 
   // Files of an application: full paths on the user's computer. The app only stores the strings; a click copies one.
-  const files = (list) => `<ul class="files">${list.map(([kind, path]) => `<li><span class="kind">${kind[0].toUpperCase() + kind.slice(1)}</span><button type="button" class="mono path" data-copy="${path}" title="Copy the path">${path}</button></li>`).join('')}</ul>`;
+  const files = (list) => `<ul class="files">${list.map(([kind, path]) => `<li><span class="kind">${kind[0].toUpperCase() + kind.slice(1)}</span><button type="button" class="mono path" data-copy="${path}" ${hint('Copy the path')}>${path}</button></li>`).join('')}</ul>`;
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-copy]');
     if (!b) return;
@@ -264,7 +282,7 @@ const App = (() => {
   // Side navigation of a screen: items { id, name, n, sub } switch views by the hash.
   function sideNav(el, items, onSelect) {
     el.innerHTML = '<div class="nav">' + items.map((it) => it.label ? `</div><p class="label">${it.label}</p><div class="nav">`
-      : `<button class="tab plain ${it.sub ? 'sub-item' : ''}" type="button" data-view="${it.id}"><span class="name">${it.name}</span><span class="n ${it.n ? '' : 'zero'}">${it.n ?? ''}</span></button>`).join('') + '</div>';
+      : `<button class="tab plain ${it.sub ? 'sub-item' : ''}" type="button" data-view="${it.id}"><span class="name">${it.name}</span><span class="n ${it.n ? '' : 'zero'}">${it.n || ''}</span></button>`).join('') + '</div>';
     const select = (id) => {
       const it = items.find((x) => x.id === id) ?? items[0];
       for (const b of el.querySelectorAll('.tab')) b.setAttribute('aria-selected', String(b.dataset.view === it.id));
@@ -280,25 +298,25 @@ const App = (() => {
   // ---------- Places and duplicates ----------
   // Sites: the letter and the colour are declared by the source adapter.
   const SITES = { 'jobs.ch': ['J', '#1f4fd1'], LinkedIn: ['L', '#0a66c2'], swissdevjobs: ['S', '#0f766e'] };
-  const site = (name) => `<span class="site" style="--site:${SITES[name][1]}" title="${name}">${SITES[name][0]}<span class="sr-only"> ${name}</span></span>`;
+  const site = (name) => `<span class="site" style="--site:${SITES[name][1]}" ${hint(name)}>${SITES[name][0]}<span class="sr-only"> ${name}</span></span>`;
 
   // A place of a vacancy: { at: [{ name, region, country }], raw } once its spelling is marked, { raw } while it is not.
   // Shown by the name of the lowest place found, nothing above it: `Zürich`, several places
   // `Bern, Luzern +1`. The path, code and spellings are in Settings → Places. A spelling not marked yet stays as the
   // site wrote it, in grey and italic with a dotted line, so it is not told by colour alone.
-  const UNREC = 'Place not recognised yet: shown as the site wrote it';
+  const UNREC = 'Place not recognised yet';
   function placeRow(p) {
     if (p.remote) return 'Remote';
-    if (!p.at) return `<span class="unrec" title="${UNREC}">${p.raw}</span>`;
+    if (!p.at) return `<span class="unrec" ${hint(UNREC, true)}>${p.raw}</span>`;
     if (p.at.length === 1) return p.at[0].name;
     const more = p.at.length - 2;
-    return `<span title="${p.at.map((x) => x.name).join(', ')}">${p.at[0].name}, ${p.at[1].name}${more > 0 ? ` +${more}` : ''}</span>`;
+    return `<span ${hint(p.at.map((x) => x.name).join(', '), true)}>${p.at[0].name}, ${p.at[1].name}${more > 0 ? ` +${more}` : ''}</span>`;
   }
   // The fact of a vacancy: each place a link to Settings → Places with that place open.
   const placeId = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function placeFact(p) {
-    if (!p.at) return `<span class="unrec" title="${UNREC}">${p.raw}</span> <span class="tag-unrec">unrecognized</span>`;
-    return p.at.map((x) => `<a href="settings.html?place=${placeId(x.name)}#places" title="${x.name} in Settings → Places">${x.name}</a>`).join(', ');
+    if (!p.at) return `<span class="unrec" ${hint(UNREC, true)}>${p.raw}</span> <span class="tag-unrec">unrecognized</span>`;
+    return p.at.map((x) => `<a href="settings.html?place=${placeId(x.name)}#places" ${hint(`${x.name} in Settings → Places`)}>${x.name}</a>`).join(', ');
   }
 
   // "N similar ▾": the group of a vacancy, one shared menu (shared/related-menu). A page sets the handlers:
@@ -375,12 +393,12 @@ const App = (() => {
       const s = pair[k];
       return `<div class="cmp-side" data-side="${k}">${site(s.site)}<div><b class="cmp-role">${s.role}</b><span class="cmp-where">${s.company} · ${placeRow(s.place)} · ${s.site}, ${s.date}</span><span class="cmp-st">${pill(s.status[0], s.status[1])}</span></div></div>`;
     };
-    const part = (c, k) => c.side === 'both' ? `<span class="both">${c.t}</span>` : c.side === 'skip' ? `<span class="skip" title="Added by our adapter; not compared">${c.t}</span>`
+    const part = (c, k) => c.side === 'both' ? `<span class="both">${c.t}</span>` : c.side === 'skip' ? `<span class="skip" ${hint('Added by our adapter; not compared', true)}>${c.t}</span>`
       : `<span class="own own-${k}"${k === 'one' ? ` data-from="${pair[c.side].site}"` : ''}>${c.t}</span>`;
     const text = (k) => pair.chunks.filter((c) => c.side === 'both' || c.side === k || (c.side === 'skip' && c.of === k))
       .map((c, i) => (c.br && i ? '<br><br>' : '') + part(c, k)).join(' ');
     function actions() {
-      if (pair.verdict === 'merged') return '<button type="button" class="btn primary" data-cmp="split">Split</button><span class="cmp-note">Two vacancies again; the merged one goes back to the agent.</span>';
+      if (pair.verdict === 'merged') return `<button type="button" class="btn" data-cmp="split">Split</button><span class="cmp-note">Two vacancies again; the merged one waits for evaluation.</span>`;
       return '<button type="button" class="btn primary" data-cmp="merge">Merge</button><button type="button" class="btn" data-cmp="notdup">Not a duplicate</button><span class="cmp-note">Split undoes a merge.</span>';
     }
     function render() {
@@ -404,7 +422,7 @@ const App = (() => {
         if (b?.dataset.cmptab) { tab = b.dataset.cmptab; render(); dlg.querySelector(`[data-cmptab="${tab}"]`).focus(); return; }
         if (b?.dataset.cmp === 'close') return dlg.close();
         if (b?.dataset.cmp) {
-          const done = { merge: 'Merged. Split undoes it.', notdup: 'Kept as two vacancies.', split: 'Split. The merged one waits for the agent.' }[b.dataset.cmp];
+          const done = { merge: 'Merged. Split undoes it.', notdup: 'Kept as two vacancies.', split: `Split. The merged one waits for evaluation.` }[b.dataset.cmp];
           dlg.querySelector('.cmp-actions').innerHTML = `<p class="cmp-done" role="status">${done}</p>`;
         }
       });
@@ -446,6 +464,62 @@ const App = (() => {
         </g>
       </g></svg>`;
   }
+
+  // One bubble for every [data-tip]: on hover, focus and tap, kept 8px inside the window.
+  // It is a popover, so it also stands above a menu and a dialog; `data-tip-cut` shows it only while the text of the
+  // element (or of the part it names) is cut.
+  function bubbles() {
+    const b = document.createElement('div');
+    b.className = 'tip-bubble'; b.id = 'tip-bubble'; b.setAttribute('role', 'tooltip'); b.popover = 'manual';
+    b.setAttribute('aria-hidden', 'true');
+    document.body.append(b);
+    // A screen reader hears the text of a bubble without moving the focus: it is the description of its element.
+    // The company of a row shows its whole name in a bubble while it is cut.
+    const describe = () => {
+      for (const co of document.querySelectorAll('.row .where .co:not([data-tip])')) { co.dataset.tip = co.textContent.trim(); co.setAttribute('data-tip-cut', ''); }
+      for (const el of document.querySelectorAll('[data-tip]')) if (el.getAttribute('aria-description') !== el.dataset.tip) el.setAttribute('aria-description', el.dataset.tip);
+    };
+    describe();
+    let queued = false;
+    new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; describe(); }); } })
+      .observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-tip'] });
+    let on = null;
+    const cut = (el) => {
+      if (!el.hasAttribute('data-tip-cut')) return true;
+      const part = (el.dataset.tipCut && el.querySelector(el.dataset.tipCut)) || el;
+      return part.scrollWidth > part.clientWidth + 1 || part.scrollHeight > part.clientHeight + 1;
+    };
+    const place = () => {
+      if (!on?.isConnected) return hide();
+      const r = on.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight;
+      const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+      const top = r.top - h - 6 < 8 ? Math.min(r.bottom + 6, innerHeight - h - 8) : r.top - h - 6;
+      b.style.left = `${left}px`; b.style.top = `${top}px`;
+    };
+    const show = (el) => {
+      if (!el.dataset.tip || !cut(el)) return hide();
+      if (on !== el) hide();
+      on = el; b.textContent = el.dataset.tip;
+      // Shown last, it is the top of the top layer.
+      if (b.matches(':popover-open')) b.hidePopover();
+      b.showPopover();
+      place();
+    };
+    function hide() {
+      on = null;
+      if (b.matches(':popover-open')) b.hidePopover();
+    }
+    const at = (e) => e.target.closest?.('[data-tip]');
+    document.addEventListener('mouseover', (e) => { const el = at(e); if (el) { if (el !== on) show(el); } else if (on && !document.activeElement?.closest('[data-tip]')) hide(); });
+    document.addEventListener('focusin', (e) => { const el = at(e); if (el) show(el); else hide(); });
+    document.addEventListener('focusout', hide);
+    // A tap may open a row or a section under the finger: the bubble follows its element.
+    document.addEventListener('click', (e) => { const el = at(e); if (el) { show(el); setTimeout(place, 250); } else hide(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    document.addEventListener('scroll', hide, true);
+    addEventListener('resize', hide);
+  }
+  document.addEventListener('DOMContentLoaded', bubbles);
 
   return { spider, shell, flow, evalState: () => evalState, evalRun, evalAttention, toast, startEvaluate, stopEvaluate, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
 })();

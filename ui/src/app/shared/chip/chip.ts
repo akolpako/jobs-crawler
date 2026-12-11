@@ -1,5 +1,6 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 /**
  * `mark`: something the text leaves unclear, a mark of the criteria or the agent's own words (`?`, blue);
@@ -7,47 +8,37 @@ import { I18n } from '../../i18n/i18n';
  */
 export type ChipKind = 'plus' | 'minus' | 'mark' | 'system';
 
-/** The room the bubble keeps to each side of the window, in px. */
-const EDGE = 8;
-
-/** What a chip shows: its kind, its text and what it says on hover and focus. */
+/** What a chip shows: its kind, its text and what its bubble says. */
 export interface ChipText {
   readonly kind: ChipKind;
   readonly text: string;
-  /** Shown in a bubble on hover and focus; none when absent. */
+  /** The text of the bubble on hover, focus and tap; none when absent. */
   readonly hint?: string;
 }
 
 /**
- * A plus, a minus, a mark or a server flag of a vacancy, as the text of its rule. With `action` it is a button that
- * emits `pressed`: a minus with a quote shows it in the text. Without one, a hint makes it focusable and shows the hint
- * in a bubble on hover and focus, so a keyboard and a tap reach it too. The bubble stays inside the window.
+ * A plus, a minus, a mark or a server flag of a vacancy in a few words, the whole rule in its bubble. With `action` it
+ * is a button that emits `pressed`: a minus with a quote shows it in the text. Without one, a hint puts it into the Tab
+ * order, so a keyboard and a tap open the bubble too.
  */
 @Component({
   selector: 'app-chip',
+  imports: [Tip],
   template: `@if (action(); as label) {
       <button
         type="button"
         class="chip"
         [class]="kind()"
-        [attr.title]="hint() ?? label"
+        [appTip]="hint() ?? label"
         (click)="pressed.emit()"
       >
         <span class="sr-only">{{ t().shared.chip[kind()] }}</span>{{ text()
         }}<span class="sr-only">. {{ label }}</span>
       </button>
     } @else if (hint(); as tip) {
-      <span
-        class="chip tipped"
-        [class]="kind()"
-        tabindex="0"
-        (mouseenter)="fit(bubble)"
-        (focus)="fit(bubble)"
+      <span class="chip tipped" [class]="kind()" [appTip]="tip" tipReach
         ><span class="sr-only">{{ t().shared.chip[kind()] }}</span
-        >{{ text() }}<span class="sr-only">. {{ tip }}</span
-        ><span #bubble class="tip" aria-hidden="true" [style.left.px]="shift()">{{
-          tip
-        }}</span></span
+        >{{ text() }}</span
       >
     } @else {
       <span class="chip" [class]="kind()"
@@ -89,30 +80,7 @@ export interface ChipText {
       outline-offset: 1px;
     }
     .tipped {
-      position: relative;
-      cursor: help;
-    }
-    .tip {
-      position: absolute;
-      left: 0;
-      bottom: calc(100% + 6px);
-      z-index: 2;
-      display: none;
-      width: max-content;
-      max-width: min(280px, calc(100vw - 16px));
-      padding: 4px 8px;
-      border-radius: var(--r-m);
-      background: var(--text);
-      color: var(--panel);
-      font-size: var(--t-meta);
-      font-weight: 400;
-      line-height: 1.4;
-      white-space: normal;
-      pointer-events: none;
-    }
-    .tipped:hover .tip,
-    .tipped:focus .tip {
-      display: block;
+      cursor: default;
     }
     .plus {
       background: var(--plus-soft);
@@ -151,21 +119,9 @@ export class Chip {
   protected readonly t = inject(I18n).t;
   readonly text = input.required<string>();
   readonly kind = input.required<ChipKind>();
-  /** With an action, the button's tooltip; without one, the text of the bubble on hover and focus. */
+  /** The text of the bubble: the whole rule, or what a mark leaves unclear. */
   readonly hint = input<string>();
   /** What pressing the chip does, such as `Show in the text`; a plain chip without it. */
   readonly action = input<string | null>(null);
   readonly pressed = output();
-  /** How far the bubble is moved sideways to stay inside the window, in px. */
-  protected readonly shift = signal(0);
-
-  /** A bubble near an edge of the window would reach past it and make the page scroll sideways. */
-  protected fit(bubble: HTMLElement): void {
-    const box = bubble.getBoundingClientRect();
-    const left = box.left - this.shift();
-    const right = box.right - this.shift();
-    const last = document.documentElement.clientWidth - EDGE;
-    if (right > last) this.shift.set(Math.max(EDGE - left, last - right));
-    else this.shift.set(left < EDGE ? EDGE - left : 0);
-  }
 }

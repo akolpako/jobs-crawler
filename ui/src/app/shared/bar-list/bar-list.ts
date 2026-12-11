@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { Tip } from '../tip/tip';
 
 export interface Bar {
   readonly label: string;
@@ -9,15 +10,16 @@ export interface Bar {
 
 /**
  * Bars of one hue from zero on one scale, the value as text at the right. A label wider than its share of the block
- * ends with an ellipsis, the whole of it in its tooltip, so the bar and the value stay inside the block.
+ * ends with an ellipsis, the whole of it in its bubble, so the bar and the value stay inside the block.
  */
 @Component({
   selector: 'app-bar-list',
+  imports: [Tip],
   template: `
     <div class="bars">
       @for (bar of scaled(); track bar.label) {
-        <span class="lab" [title]="bar.label">{{ bar.label }}</span>
-        <span class="track" [title]="bar.label + ': ' + bar.value" aria-hidden="true"
+        <span class="lab" [appTip]="bar.label" tipCut="">{{ bar.label }}</span>
+        <span class="track" aria-hidden="true"
           ><span class="fill" [class.quiet]="bar.quiet" [style.width.%]="bar.width"></span
         ></span>
         <span class="val">{{ bar.value }}</span>

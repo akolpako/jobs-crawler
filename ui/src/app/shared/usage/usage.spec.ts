@@ -15,7 +15,8 @@ describe('Usage', () => {
 
     expect(use.querySelector<HTMLElement>('.fill')?.style.width).toBe('25%');
     expect(use.classList).not.toContain('full');
-    expect(use.title).toBe('100 of 400 requests today');
+    expect(use.textContent?.trim()).toBe('100 / 400 requests today');
+    expect(use.title).toBe('');
   });
 
   it('turns amber when the limit is reached', () => {

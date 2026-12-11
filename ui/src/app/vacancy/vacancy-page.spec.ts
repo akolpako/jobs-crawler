@@ -123,7 +123,7 @@ describe('VacancyPage', () => {
     expect(mark?.dataset['label']).toBe('Consulting');
 
     const chip = element.querySelector<HTMLButtonElement>('app-chip button.minus');
-    expect(chip?.title).toBe('Show in the text');
+    expect(chip?.getAttribute('aria-description')).toBe('Show in the text');
     chip?.click();
 
     expect(document.activeElement).toBe(mark);

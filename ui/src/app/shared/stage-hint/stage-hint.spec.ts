@@ -40,41 +40,41 @@ describe('StageHint', () => {
       return fixture.nativeElement;
     }
 
-    it('is open with a disclosure title in a new browser', () => {
+    it('is folded to its title in a new browser', () => {
       const element = render();
       const toggle = element.querySelector<HTMLButtonElement>('h2 button');
 
       expect(toggle?.textContent?.trim()).toBe('Your turn');
-      expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
       expect(
         element.querySelector(`#${toggle?.getAttribute('aria-controls')}`)?.hasAttribute('hidden'),
-      ).toBe(false);
+      ).toBe(true);
     });
 
-    it('folds to its title and remembers it', () => {
+    it('opens and remembers it', () => {
       const element = render();
       const toggle = element.querySelector<HTMLButtonElement>('h2 button');
 
       toggle?.click();
       TestBed.tick();
 
-      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-      expect(element.querySelector('.body')?.hasAttribute('hidden')).toBe(true);
-      expect(localStorage.getItem('jobs.hints.collapsed')).toBe('["review"]');
+      expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector('.body')?.hasAttribute('hidden')).toBe(false);
+      expect(localStorage.getItem('jobs.hints.open')).toBe('["review"]');
     });
 
-    it('starts folded when the user folded it before', () => {
-      TestBed.inject(HelpState).setHintCollapsed('review', true);
+    it('starts open when the user opened it before', () => {
+      TestBed.inject(HelpState).setHintOpen('review', true);
 
       const element = render();
 
-      expect(element.querySelector('h2 button')?.getAttribute('aria-expanded')).toBe('false');
+      expect(element.querySelector('h2 button')?.getAttribute('aria-expanded')).toBe('true');
     });
 
-    it('stays open when another stage is folded', () => {
-      TestBed.inject(HelpState).setHintCollapsed('evaluate', true);
+    it('stays folded when another stage is open', () => {
+      TestBed.inject(HelpState).setHintOpen('evaluate', true);
 
-      expect(render().querySelector('h2 button')?.getAttribute('aria-expanded')).toBe('true');
+      expect(render().querySelector('h2 button')?.getAttribute('aria-expanded')).toBe('false');
     });
   });
 });

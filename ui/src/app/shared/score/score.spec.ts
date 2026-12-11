@@ -9,12 +9,14 @@ describe('Score', () => {
     band: string,
     breakdown: string | null = null,
     tile = false,
+    reach = false,
   ): HTMLElement {
     const fixture = TestBed.createComponent(Score);
     fixture.componentRef.setInput('score', score);
     fixture.componentRef.setInput('band', band);
     fixture.componentRef.setInput('breakdown', breakdown);
     fixture.componentRef.setInput('tile', tile);
+    fixture.componentRef.setInput('reach', reach);
     fixture.detectChanges();
     return fixture.nativeElement.querySelector('.score');
   }
@@ -25,7 +27,8 @@ describe('Score', () => {
     expect(score.textContent?.trim()).toBe('84');
     expect(score.classList).toContain('green');
     expect(score.getAttribute('aria-label')).toBe('Score 84 of 100, green');
-    expect(score.title).toBe('Score 84 of 100, green');
+    expect(score.title).toBe('');
+    expect(score.getAttribute('aria-description')).toBeNull();
   });
 
   it.each([
@@ -35,11 +38,19 @@ describe('Score', () => {
     expect(CATALOGS[language].shared.score.label(84, 'green')).toBe(label);
   });
 
-  it('spells out the breakdown in the title', () => {
+  it('spells out the breakdown in its bubble, outside the Tab order', () => {
     const score = render(42, 'red', '−2 Ceiling = −2, 42/100');
 
     expect(score.classList).toContain('red');
-    expect(score.title).toBe('−2 Ceiling = −2, 42/100');
+    expect(score.getAttribute('aria-description')).toBe('−2 Ceiling = −2, 42/100');
+    expect(score.getAttribute('tabindex')).toBeNull();
+    expect(score.title).toBe('');
+  });
+
+  it('lets the keyboard open the breakdown on request', () => {
+    const score = render(42, 'red', '−2 Ceiling = −2, 42/100', false, true);
+
+    expect(score.getAttribute('tabindex')).toBe('0');
   });
 
   it('is a chip by default and a square tile on request', () => {

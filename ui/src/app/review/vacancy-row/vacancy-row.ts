@@ -7,6 +7,7 @@ import { duplicatePill, shortDay } from '../review-view';
 import { PlaceName } from '../../shared/place/place';
 import { RowCounts } from '../row-counts/row-counts';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../../shared/tip/tip';
 
 /** What the user decided on a row in this visit; the row stays, dimmed, until the list is left. */
 export interface Outcome {
@@ -30,7 +31,7 @@ export interface Outcome {
  */
 @Component({
   selector: 'li[app-vacancy-row]',
-  imports: [CompanyAvatar, Score, Pill, RowCounts, PlaceName],
+  imports: [CompanyAvatar, Score, Pill, RowCounts, PlaceName, Tip],
   host: {
     class: 'row',
     tabindex: '-1',
@@ -54,7 +55,7 @@ export interface Outcome {
         <app-company-avatar [name]="row().company" [logo]="logo()" />
       }
       <span class="title">
-        <span class="role" [title]="row().role">{{ row().role }}</span>
+        <span class="role" [appTip]="row().role" tipCut="">{{ row().role }}</span>
         <span class="where"
           >{{ company() }}<app-place [location]="row()" lead=", " />{{ dated() }}</span
         >

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { RuleText } from '../../api/criteria';
+import { tipOf } from '../../shared/tip/tip-testing';
 import { RowCounts } from './row-counts';
 
 const LEAD: RuleText = { n: 1, text: 'Lead scope: Lead or Staff', weight: 2, label: null };
@@ -25,19 +26,19 @@ describe('RowCounts', () => {
   function cells(element: HTMLElement) {
     return [...element.querySelectorAll('.cell')].map((cell) => ({
       text: cell.textContent?.trim(),
-      title: cell.getAttribute('title'),
+      tip: tipOf(cell),
       none: cell.classList.contains('none'),
     }));
   }
 
-  it('shows pluses, minuses, marks and the red flag from top to bottom, the rules in the tooltips', () => {
+  it('shows pluses, minuses, marks and the red flag from top to bottom, the rules in the bubbles', () => {
     const element = render([LEAD, STACK], [COMMUTE], ['Language', 'Office'], true);
 
     expect(cells(element)).toEqual([
-      { text: '+2', title: 'Lead scope, Stack', none: false },
-      { text: '−1', title: 'Commute', none: false },
-      { text: '?2', title: 'Unclear: Language, Office', none: false },
-      { text: '', title: 'Company red flag', none: false },
+      { text: '+2', tip: 'Lead scope, Stack', none: false },
+      { text: '−1', tip: 'Commute', none: false },
+      { text: '?2', tip: 'Unclear: Language, Office', none: false },
+      { text: '', tip: 'Company red flag', none: false },
     ]);
     expect(element.querySelector('.sr-only')?.textContent).toBe(
       '2 pluses, 1 minus, 2 marks (Language, Office), company red flag',
@@ -61,10 +62,10 @@ describe('RowCounts', () => {
     const element = render([], [], [], false);
 
     expect(cells(element)).toEqual([
-      { text: '', title: null, none: true },
-      { text: '', title: null, none: true },
-      { text: '', title: null, none: true },
-      { text: '', title: null, none: true },
+      { text: '', tip: null, none: true },
+      { text: '', tip: null, none: true },
+      { text: '', tip: null, none: true },
+      { text: '', tip: null, none: true },
     ]);
     expect(element.querySelector('.flag svg')).toBeNull();
     expect(element.querySelector('.sr-only')?.textContent).toBe(
@@ -76,10 +77,10 @@ describe('RowCounts', () => {
     const element = render([], [COMMUTE], [], false);
 
     expect(cells(element)).toEqual([
-      { text: '', title: null, none: true },
-      { text: '−1', title: 'Commute', none: false },
-      { text: '', title: null, none: true },
-      { text: '', title: null, none: true },
+      { text: '', tip: null, none: true },
+      { text: '−1', tip: 'Commute', none: false },
+      { text: '', tip: null, none: true },
+      { text: '', tip: null, none: true },
     ]);
   });
 });

@@ -140,7 +140,7 @@ a.run.off:hover {
 }
 
 /* Phone and narrow window: a picture and its marks, the word only on the open stage; the others keep it for a screen
-   reader and in the tooltip. The open stage cuts its word before anything leaves the line. */
+   reader and in the bubble. The open stage cuts its word before anything leaves the line. */
 @media (max-width: 899px) {
   :host(.strip) {
     padding-right: 0;
@@ -189,7 +189,7 @@ a.run.off:hover {
   }
 }
 
-/* Large: a tile with marks on its corners and the numbers under it */
+/* Large: a tile with marks on its corners and its name under it */
 :host(.large) {
   --tile: 84px;
   position: relative;
@@ -297,43 +297,41 @@ a.run.off:hover {
   width: 11px;
   height: 11px;
 }
-.stage-facts {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: var(--t-meta);
-  line-height: 1.45;
-}
-.stage-facts b {
-  color: var(--text);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.stage-facts .state {
-  color: var(--text);
-  font-weight: 500;
-}
-/* The state line that leads to a list reads as a link, not as a status. */
-.stage-facts a.state {
-  font-weight: 400;
-}
-.stage-facts a.state:hover {
-  color: var(--accent-strong);
-}
-:host(.warned) .stage-facts .state {
-  color: var(--minus);
-}
-.drop {
-  position: relative;
-  margin-top: 22px;
-  color: var(--faint);
-  font-size: var(--t-meta);
-  line-height: 1.35;
-}
-.drop::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -18px;
-  height: 14px;
-  border-left: 1px dashed var(--line-strong);
+/* Phone: the five stages in one row of small tiles, the name in the small size. */
+@media (max-width: 899px) {
+  :host(.large) {
+    --tile: 52px;
+    width: 56px;
+  }
+  :host(.large) .name {
+    margin-top: 10px;
+    font-size: var(--t-meta);
+  }
+  :host(.large) .run {
+    left: auto;
+    right: -10px;
+    top: calc(var(--tile) - 16px);
+    width: 26px;
+    height: 26px;
+    border-width: 2px;
+  }
+  :host(.large) .run svg {
+    width: 9px;
+    height: 9px;
+  }
+  /* A round play button keeps its size; its touch area is 44px. */
+  :host(.large) .run::after {
+    content: '';
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+  }
+  .bdg {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 4px;
+  }
+  .bdg.ai b {
+    margin-left: 2px;
+  }
 }

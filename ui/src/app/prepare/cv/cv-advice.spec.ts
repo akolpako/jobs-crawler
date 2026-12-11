@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { CvAdvice } from '../../api/cv';
 import { AdviceCall, CvAdvicePart } from './cv-advice';
 import { CAN_RUN, NOT_ASKED, REVIEWED } from './test-data';
+import { tipOf } from '../../shared/tip/tip-testing';
 
 describe('CvAdvicePart', () => {
   let fixture: ComponentFixture<CvAdvicePart>;
@@ -26,7 +27,7 @@ describe('CvAdvicePart', () => {
   }
 
   function icon(): string {
-    return element.querySelector('app-cv-line .st')?.getAttribute('title') ?? '';
+    return tipOf(element.querySelector('app-cv-line .st')!) ?? '';
   }
 
   function button(): HTMLButtonElement | null {

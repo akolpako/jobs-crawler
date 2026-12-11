@@ -1,7 +1,7 @@
 import { effect, Service, signal } from '@angular/core';
 
-const HINTS_KEY = 'jobs.hints.collapsed';
-const KEYS_KEY = 'jobs.keyHints.hidden';
+const HINTS_KEY = 'jobs.hints.open';
+const KEYS_KEY = 'jobs.keyHints.shown';
 
 function read(key: string): string | null {
   try {
@@ -29,24 +29,24 @@ function storedIds(): readonly string[] {
 }
 
 /**
- * Which help the user folded away: the stage hints, each on its own, and the key strip, one choice for the whole app.
- * Remembered in this browser; everything is open until the user folds it.
+ * Which help the user opened: the stage hints, each on its own, and the key strip, one choice for the whole app.
+ * Remembered in this browser; everything is folded until the user opens it.
  */
 @Service()
 export class HelpState {
-  /** Ids of the folded stage hints, such as `review`. */
-  readonly collapsedHints = signal<readonly string[]>(storedIds());
-  readonly keysHidden = signal(read(KEYS_KEY) === 'true');
+  /** Ids of the open stage hints, such as `review`. */
+  readonly openHints = signal<readonly string[]>(storedIds());
+  readonly keysShown = signal(read(KEYS_KEY) === 'true');
 
   constructor() {
-    effect(() => write(HINTS_KEY, JSON.stringify(this.collapsedHints())));
-    effect(() => write(KEYS_KEY, String(this.keysHidden())));
+    effect(() => write(HINTS_KEY, JSON.stringify(this.openHints())));
+    effect(() => write(KEYS_KEY, String(this.keysShown())));
   }
 
-  setHintCollapsed(id: string, collapsed: boolean): void {
-    this.collapsedHints.update((ids) => {
+  setHintOpen(id: string, open: boolean): void {
+    this.openHints.update((ids) => {
       const rest = ids.filter((other) => other !== id);
-      return collapsed ? [...rest, id] : rest;
+      return open ? [...rest, id] : rest;
     });
   }
 }

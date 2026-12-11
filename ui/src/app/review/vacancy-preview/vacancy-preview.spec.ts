@@ -109,13 +109,13 @@ describe('VacancyPreview', () => {
     expect(
       [...element.querySelectorAll('app-chip .mark')].map((chip) => [
         chip.querySelector('.sr-only')?.nextSibling?.textContent,
-        chip.querySelector('.tip')?.textContent,
+        chip.getAttribute('aria-description'),
       ]),
     ).toEqual([
       ['Office', 'The office mode is not stated'],
       ['Start date unclear', en.shared.marks.otherHint],
     ]);
-    expect(element.querySelector('app-chip .system .tip')?.textContent).toBe(
+    expect(element.querySelector('app-chip .system')?.getAttribute('aria-description')).toBe(
       en.shared.marks.systemHint,
     );
   });

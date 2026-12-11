@@ -4,8 +4,8 @@ import { SideCard } from '../side-card/side-card';
 
 /**
  * The card at the bottom of a stage's side panel: who acts at this stage and how it starts. The text and links are
- * projected by the page. With `collapsible`, the id of the stage, the user can fold it to its title; the choice is
- * remembered for that stage.
+ * projected by the page. With `collapsible`, the id of the stage, it is one line folded to its title until the user
+ * opens it; the choice is remembered for that stage.
  */
 @Component({
   selector: 'app-stage-hint',
@@ -47,11 +47,11 @@ export class StageHint {
     const id = this.collapsible();
     return id === undefined
       ? undefined
-      : { id: `hint-${id}`, open: !this.help.collapsedHints().includes(id) };
+      : { id: `hint-${id}`, open: this.help.openHints().includes(id) };
   });
 
   protected setOpen(open: boolean): void {
     const id = this.collapsible();
-    if (id !== undefined) this.help.setHintCollapsed(id, !open);
+    if (id !== undefined) this.help.setHintOpen(id, open);
   }
 }

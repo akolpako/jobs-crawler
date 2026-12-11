@@ -17,12 +17,14 @@ describe('Pill', () => {
     },
   );
 
-  it('explains itself in a tooltip', () => {
+  it('explains itself in a bubble', () => {
     const fixture = TestBed.createComponent(Pill);
     fixture.componentRef.setInput('text', 'Skipped');
     fixture.componentRef.setInput('hint', 'Sent no request');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.pill').title).toBe('Sent no request');
+    expect(fixture.nativeElement.querySelector('.pill').getAttribute('aria-description')).toBe(
+      'Sent no request',
+    );
   });
 });

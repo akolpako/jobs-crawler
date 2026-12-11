@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../../shared/tip/tip';
 
 export type ListIcon = 'eye' | 'copy' | 'mail' | 'undo';
 
@@ -52,12 +53,13 @@ const STEPS: Readonly<Record<string, number>> = {
  * The lists of the Review screen as ARIA tabs: the groups first, then "Other lists". From 1180px they stand in a
  * column of the side panel. Below it they are a row of tabs above the sheet, and the other lists hide behind one
  * "Other" button with a menu, so the row fits without scrolling; on a phone (under 900px) a tab shows its letter or
- * icon and the count, and only the selected one its name. Arrow keys move between the visible tabs while one has
+ * icon and the count, and only the selected one its name; the others say theirs in a bubble. Arrow keys move between the visible tabs while one has
  * focus. The menu is a native popover: it opens above the sheet whatever its ancestors clip, and Esc or a click
  * outside closes it.
  */
 @Component({
   selector: 'app-list-nav',
+  imports: [Tip],
   template: `
     <div role="tablist" [attr.aria-label]="t().review.nav.lists" aria-orientation="vertical">
       @for (part of parts(); track $index) {
@@ -74,7 +76,8 @@ const STEPS: Readonly<Record<string, number>> = {
               [attr.aria-selected]="item.id === selected()"
               [attr.aria-controls]="panel()"
               [tabIndex]="item.id === selected() ? 0 : -1"
-              [attr.title]="item.mark ? item.rule : null"
+              [appTip]="item.mark ? item.rule : item.name"
+              [tipCut]="item.mark ? undefined : '.name'"
               (click)="picked.emit(item.id)"
               (keydown)="onKey($event)"
             >
@@ -106,7 +109,8 @@ const STEPS: Readonly<Record<string, number>> = {
           aria-haspopup="menu"
           [attr.aria-expanded]="menuOpen()"
           popovertarget="review-other-lists"
-          [title]="pickedOther()?.name ?? t().review.nav.otherLists"
+          [appTip]="pickedOther()?.name ?? t().review.nav.otherLists"
+          [tipCut]="pickedOther() ? '.name' : undefined"
           (keydown)="onButtonKey($event)"
         >
           <span class="mark" aria-hidden="true">
@@ -394,6 +398,7 @@ const STEPS: Readonly<Record<string, number>> = {
         gap: 4px;
       }
       .tab {
+        min-height: 40px;
         column-gap: 4px;
         padding: 4px 6px 4px 4px;
       }
@@ -410,6 +415,7 @@ const STEPS: Readonly<Record<string, number>> = {
         white-space: nowrap;
       }
       .other-btn {
+        min-height: 40px;
         gap: 4px;
         padding: 4px 6px 4px 4px;
       }

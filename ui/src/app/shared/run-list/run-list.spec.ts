@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { RunDay, RunList } from './run-list';
+import { tipOf } from '../tip/tip-testing';
 
 const DAYS: RunDay[] = [
   {
@@ -58,7 +59,7 @@ describe('RunList', () => {
       '18:42, Collect now',
       '06:00, schedule',
     ]);
-    expect(rows[0].querySelector('.st')?.getAttribute('title')).toBe('Finished with a problem');
+    expect(tipOf(rows[0].querySelector('.st')!)).toBe('Finished with a problem');
     expect(rows[0].querySelector('.sub')?.textContent).toBe('11 new, LinkedIn blocked');
     expect(rows[2].classList).toContain('is-current');
 

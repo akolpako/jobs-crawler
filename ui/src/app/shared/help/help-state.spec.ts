@@ -6,40 +6,50 @@ describe('HelpState', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
-  it('keeps everything open in a new browser', () => {
+  it('keeps everything folded in a new browser', () => {
     const help = TestBed.inject(HelpState);
 
-    expect(help.collapsedHints()).toEqual([]);
-    expect(help.keysHidden()).toBe(false);
+    expect(help.openHints()).toEqual([]);
+    expect(help.keysShown()).toBe(false);
   });
 
-  it('reads what the user folded before', () => {
-    localStorage.setItem('jobs.hints.collapsed', '["review","prepare"]');
-    localStorage.setItem('jobs.keyHints.hidden', 'true');
+  it('folds what the older versions kept open', () => {
+    localStorage.setItem('jobs.hints.collapsed', '[]');
+    localStorage.setItem('jobs.keyHints.hidden', 'false');
 
     const help = TestBed.inject(HelpState);
 
-    expect(help.collapsedHints()).toEqual(['review', 'prepare']);
-    expect(help.keysHidden()).toBe(true);
+    expect(help.openHints()).toEqual([]);
+    expect(help.keysShown()).toBe(false);
+  });
+
+  it('reads what the user opened before', () => {
+    localStorage.setItem('jobs.hints.open', '["review","prepare"]');
+    localStorage.setItem('jobs.keyHints.shown', 'true');
+
+    const help = TestBed.inject(HelpState);
+
+    expect(help.openHints()).toEqual(['review', 'prepare']);
+    expect(help.keysShown()).toBe(true);
   });
 
   it('ignores a stored value it cannot read', () => {
-    localStorage.setItem('jobs.hints.collapsed', '{not json');
+    localStorage.setItem('jobs.hints.open', '{not json');
 
-    expect(TestBed.inject(HelpState).collapsedHints()).toEqual([]);
+    expect(TestBed.inject(HelpState).openHints()).toEqual([]);
   });
 
   it('remembers each hint on its own and the strip', () => {
     const help = TestBed.inject(HelpState);
 
-    help.setHintCollapsed('review', true);
-    help.setHintCollapsed('evaluate', true);
-    help.setHintCollapsed('review', false);
-    help.keysHidden.set(true);
+    help.setHintOpen('review', true);
+    help.setHintOpen('evaluate', true);
+    help.setHintOpen('review', false);
+    help.keysShown.set(true);
     TestBed.tick();
 
-    expect(localStorage.getItem('jobs.hints.collapsed')).toBe('["evaluate"]');
-    expect(localStorage.getItem('jobs.keyHints.hidden')).toBe('true');
+    expect(localStorage.getItem('jobs.hints.open')).toBe('["evaluate"]');
+    expect(localStorage.getItem('jobs.keyHints.shown')).toBe('true');
   });
 
   it('works for the visit when the storage is blocked', () => {
@@ -51,10 +61,10 @@ describe('HelpState', () => {
     });
     const help = TestBed.inject(HelpState);
 
-    help.setHintCollapsed('review', true);
+    help.setHintOpen('review', true);
     TestBed.tick();
 
-    expect(help.collapsedHints()).toEqual(['review']);
-    expect(help.keysHidden()).toBe(false);
+    expect(help.openHints()).toEqual(['review']);
+    expect(help.keysShown()).toBe(false);
   });
 });

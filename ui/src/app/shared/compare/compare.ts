@@ -15,6 +15,7 @@ import { PlaceName } from '../place/place';
 import { SiteBadge } from '../site-badge/site-badge';
 import { statusPill } from '../status-words';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 /** A site by its id, as its adapter declares it. */
 export type SiteMarks = Readonly<
@@ -55,7 +56,7 @@ export function textParts(side: ComparedSide): Part[] {
  */
 @Component({
   selector: 'app-compare',
-  imports: [Pill, PlaceName, SiteBadge],
+  imports: [Tip, Pill, PlaceName, SiteBadge],
   template: `
     <dialog #dialog class="cmp" aria-labelledby="cmp-title" (close)="closed.emit()">
       <div class="cmp-head">
@@ -153,7 +154,7 @@ export function textParts(side: ComparedSide): Part[] {
                 @for (part of side.parts; track $index) {
                   <span
                     [class]="part.kind"
-                    [attr.title]="part.kind === 'skipped' ? t().shared.compare.skipped : null"
+                    [appTip]="part.kind === 'skipped' ? t().shared.compare.skipped : null"
                     >{{ part.text }}</span
                   >
                 }

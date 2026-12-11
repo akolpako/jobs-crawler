@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AttentionList } from './attention';
+import { tipOf } from '../../shared/tip/tip-testing';
 
 describe('AttentionList', () => {
   function render(items: unknown[]): HTMLElement {
@@ -40,7 +41,7 @@ describe('AttentionList', () => {
 
     expect(
       [...element.querySelectorAll('li .st')].map((icon) => [
-        icon.getAttribute('title'),
+        tipOf(icon),
         icon.querySelector('.sr-only')?.textContent,
       ]),
     ).toEqual([

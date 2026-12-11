@@ -256,9 +256,9 @@ describe('PreparePage', () => {
 
     expect(texts('app-pick-list .role')).toEqual(['Tech Lead Payments', 'Senior Java Engineer']);
     expect(texts('app-pick-list app-score')).toEqual(['88', '64']);
-    expect(element.querySelector('app-pick-list app-score .score')?.getAttribute('title')).toBe(
-      '+4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100',
-    );
+    expect(
+      element.querySelector('app-pick-list app-score .score')?.getAttribute('aria-description'),
+    ).toBe('+4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100');
     expect(texts('app-pick-list .date')).toEqual(['13 Nov', '11 Nov']);
     expect(element.querySelector('app-pick-list app-pill')).toBeNull();
     expect(element.querySelector('app-pager')).toBeNull();
@@ -512,7 +512,7 @@ describe('PreparePage', () => {
       expect(listReads).toContain('/api/vacancies/closed?page=0');
       expect(element.querySelector('.screen-head h2')?.textContent).toBe('Closed by the employer');
       expect(texts('app-pick-list .date')).toEqual(['closed 14 Nov']);
-      expect(element.querySelector('app-pick-list .date')?.getAttribute('title')).toBe(
+      expect(element.querySelector('app-pick-list .date')?.getAttribute('aria-description')).toBe(
         'Posted 5 Nov',
       );
       expect(texts('app-prepare-pane .actions button')).toEqual(['Open o']);

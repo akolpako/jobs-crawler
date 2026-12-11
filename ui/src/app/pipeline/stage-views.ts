@@ -1,7 +1,7 @@
 import { Attention, Pipeline } from '../api/pipeline';
 import { Catalog, en } from '../i18n/en';
 import { usd } from '../api/money';
-import { StageFact, StageRun, StageView } from '../shell/stage/stage-view';
+import { StageRun, StageView } from '../shell/stage/stage-view';
 
 /** The texts of the stages in the language of the interface. */
 export type StageWords = Catalog['pipeline'];
@@ -20,8 +20,7 @@ function base(key: Key, words: StageWords): StageView {
     problem: null,
     waitingForUser: 0,
     waitingForAgent: null,
-    facts: [],
-    drop: null,
+    details: [],
     source: null,
     run: key === 'collect' ? { act: 'collect', tip: words.collectNow } : null,
     state: null,
@@ -49,22 +48,30 @@ export function stageViews(
   const { collect, evaluate, review, prepare, applied, attention } = pipeline;
   const source = collect.sources.find((s) => s.badge !== null)?.badge ?? null;
   const groups = Object.entries(review.byGroup)
+    .filter(([, n]) => n > 0)
     .map(([group, n]) => w.group(w.groups[group] ?? group, n))
     .join(', ');
+  const fresh = review.waitingForUser - review.duplicates;
   return [
     {
       ...base('collect', w),
       running: collect.running,
       problem: collect.problem ? collectProblem(attention, w) : null,
-      facts: [
-        { count: collect.waitingForText, text: w.waitingForText(collect.waitingForText) },
-        ...(collect.lastRunAt ? [{ text: w.lastRun(lastRun(collect.lastRunAt)) }] : []),
-      ],
-      drop: [
-        w.droppedByTitle(collect.titleRejected),
-        ...(collect.companyBlocked > 0 ? [w.byBlockedCompany(collect.companyBlocked)] : []),
-        ...(collect.merged > 0 ? [w.merged(collect.merged)] : []),
-      ].join(', '),
+      details: present([
+        [collect.waitingForText, w.notLoaded(collect.waitingForText)],
+        [
+          collect.lastRunAt ? 1 : 0,
+          collect.lastRunAt ? w.lastCollected(lastRun(collect.lastRunAt)) : '',
+        ],
+        [
+          collect.titleRejected + collect.companyBlocked + collect.merged,
+          present([
+            [collect.titleRejected, w.filteredByTitle(collect.titleRejected)],
+            [collect.companyBlocked, w.byBlockedCompany(collect.companyBlocked)],
+            [collect.merged, w.merged(collect.merged)],
+          ]).join(', '),
+        ],
+      ]),
       source: collect.running && source ? { letter: source.letter, color: source.color } : null,
     },
     {
@@ -75,51 +82,47 @@ export function stageViews(
       state: builtInState(evaluate.builtIn, w, endedToday),
       ...(evaluate.builtIn.state === 'idle' && evaluate.builtIn.skipped > 0 && !evaluate.problem
         ? {
-            stateQuery: { view: 'skipped' },
             stateTip: w.builtIn.skippedTip(evaluate.builtIn.skipped),
           }
         : {}),
       waitingForAgent: evaluate.waitingForAgent,
-      facts: [
-        {
-          count: evaluate.waitingForAgent ?? 0,
-          text: w.waitingForAgent(evaluate.waitingForAgent ?? 0),
-        },
-        ...(evaluate.leased > 0
-          ? [{ count: evaluate.leased, text: w.withAgent(evaluate.leased) }]
-          : []),
-      ],
-      drop: w.filteredOut(evaluate.filtered),
+      details: present([
+        [evaluate.waitingForAgent ?? 0, w.waitForEvaluation(evaluate.waitingForAgent ?? 0)],
+        [evaluate.leased, w.withAgent(evaluate.leased)],
+        [evaluate.filtered, w.filteredByRules(evaluate.filtered)],
+      ]),
     },
     {
       ...base('review', w),
       waitingForUser: review.waitingForUser,
-      facts: [
-        {
-          count: review.waitingForUser - review.duplicates,
-          text: w.fresh(review.waitingForUser - review.duplicates, groups),
-        },
-        ...(review.duplicates > 0
-          ? [{ count: review.duplicates, text: w.duplicates(review.duplicates) }]
-          : []),
-        ...(review.watched > 0 ? [{ count: review.watched, text: w.watched(review.watched) }] : []),
-      ],
-      drop: w.rejectedByYou(review.rejected),
+      details: present([
+        [fresh, w.fresh(fresh, groups)],
+        [review.duplicates, w.duplicates(review.duplicates)],
+        [review.watched, w.watched(review.watched)],
+        [review.rejected, w.rejectedByYou(review.rejected)],
+      ]),
     },
     {
       ...base('prepare', w),
       waitingForUser: prepare.waitingForUser,
-      facts: [{ count: prepare.waitingForUser, text: w.toApply(prepare.waitingForUser) }],
-      drop: w.closed(prepare.closed),
+      details: present([
+        [prepare.waitingForUser, w.toApply(prepare.waitingForUser)],
+        [prepare.closed, w.closed(prepare.closed)],
+      ]),
     },
     {
       ...base('applied', w),
-      facts: [
-        { count: applied.total, text: w.sent(applied.total) } satisfies StageFact,
-        { count: applied.thisMonth, text: w.thisMonth(applied.thisMonth) },
-      ],
+      details: present([
+        [applied.total, w.applied(applied.total)],
+        [applied.thisMonth, w.thisMonth(applied.thisMonth)],
+      ]),
     },
   ];
+}
+
+/** The texts whose count is above zero: a zero is not said. */
+function present(parts: readonly (readonly [number, string])[]): string[] {
+  return parts.filter(([count]) => count > 0).map(([, text]) => text);
 }
 
 function collectProblem(attention: readonly Attention[], w: StageWords): string {

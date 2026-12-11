@@ -11,8 +11,7 @@ const REST: StageView = {
   problem: null,
   waitingForUser: 0,
   waitingForAgent: 0,
-  facts: [{ count: 0, text: 'waiting for the agent' }],
-  drop: '31 filtered out',
+  details: ['31 filtered by hard rules'],
   source: null,
   run: null,
   state: null,
@@ -44,7 +43,8 @@ describe('Stage', () => {
 
       expect(link?.getAttribute('href')).toBe('/evaluate');
       expect(link?.textContent).toContain('Evaluate');
-      expect(link?.title).toBe('0 waiting for the agent');
+      expect(link?.getAttribute('aria-description')).toBe('Evaluate: 31 filtered by hard rules');
+      expect(link?.hasAttribute('title')).toBe(false);
       expect(marks(element)).toEqual(['cnt ai none']);
       expect(element.classList).not.toContain('running');
     });
@@ -65,9 +65,11 @@ describe('Stage', () => {
       });
 
       expect(marks(element)).toEqual(['cnt warn', 'cnt you']);
-      expect(element.querySelector('.cnt.warn')?.getAttribute('title')).toBe('LinkedIn blocked');
+      expect(element.querySelector('.cnt.warn .sr-only')?.textContent).toBe(': LinkedIn blocked');
       expect(element.querySelector('.cnt.you')?.textContent).toContain('6');
-      expect(element.querySelector('a')?.title).toBe('LinkedIn blocked; 0 waiting for the agent');
+      expect(element.querySelector('a')?.getAttribute('aria-description')).toBe(
+        'Evaluate: LinkedIn blocked; 31 filtered by hard rules',
+      );
     });
 
     it('marks the open stage', () => {
@@ -100,22 +102,19 @@ describe('Stage', () => {
       expect(play.disabled).toBe(true);
     });
 
-    it('reads a count over 99 as 99+ and keeps the exact one in the tooltip', () => {
+    it('reads a count over 99 as 99+ and keeps the exact one for a screen reader', () => {
       const { element } = render({ waitingForAgent: 333, waitingForUser: 100 });
 
       expect(element.querySelector('.cnt.ai')?.textContent).toContain('AI 99+');
-      expect(element.querySelector('.cnt.ai')?.getAttribute('title')).toBe(
-        '333 wait for the agent',
-      );
+      expect(element.querySelector('.cnt.ai .sr-only')?.textContent).toContain('333');
       expect(element.querySelector('.cnt.you')?.textContent).toContain('99+');
-      expect(element.querySelector('.cnt.you')?.getAttribute('title')).toBe('100 wait for you');
+      expect(element.querySelector('.cnt.you .sr-only')?.textContent).toContain('100');
     });
 
-    it('says one vacancy waits in the singular', () => {
-      const { element } = render({ waitingForAgent: 1, waitingForUser: 1 });
+    it('puts no tooltip of the browser on its marks', () => {
+      const { element } = render({ waitingForAgent: 1, waitingForUser: 1, problem: 'Run failed' });
 
-      expect(element.querySelector('.cnt.ai')?.getAttribute('title')).toBe('1 waits for the agent');
-      expect(element.querySelector('.cnt.you')?.getAttribute('title')).toBe('1 waits for you');
+      expect(element.querySelectorAll('[title]')).toHaveLength(0);
     });
 
     it('keeps a count of 99 as it is', () => {
@@ -125,15 +124,14 @@ describe('Stage', () => {
       expect(element.querySelector('.cnt.ai')?.textContent).not.toContain('99+');
     });
 
-    it('says in its tooltip all that the state line of Digest says in its own', () => {
+    it('says in its bubble the whole sentence behind the state line', () => {
       const { element } = render({
         state: '2 skipped',
-        stateQuery: { view: 'skipped' },
         stateTip: 'The built-in evaluation skips 2 vacancies until a reset',
       });
 
-      expect(element.querySelector('a')?.title).toBe(
-        'The built-in evaluation skips 2 vacancies until a reset; 0 waiting for the agent',
+      expect(element.querySelector('a')?.getAttribute('aria-description')).toBe(
+        'Evaluate: The built-in evaluation skips 2 vacancies until a reset; 31 filtered by hard rules',
       );
     });
 
@@ -202,53 +200,42 @@ describe('Stage', () => {
   });
 
   describe('large', () => {
-    it('shows the numbers and what dropped out under the tile', () => {
+    it('keeps the details in the bubble of the tile, not under it', () => {
       const { element } = render({ waitingForAgent: 9 }, 'large');
 
-      expect(element.querySelector('.tile')?.getAttribute('href')).toBe('/evaluate');
+      const tile = element.querySelector('.tile');
+      expect(tile?.getAttribute('href')).toBe('/evaluate');
+      expect(tile?.getAttribute('aria-description')).toBe('Evaluate: 31 filtered by hard rules');
       expect(element.querySelector('.name')?.textContent).toBe('Evaluate');
-      expect(element.querySelector('.stage-facts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        '0 waiting for the agent',
-      );
-      expect(element.querySelector('.drop')?.textContent).toBe('31 filtered out');
+      expect(element.textContent).not.toContain('filtered');
       expect(element.querySelector('.bdg.ai.has b')?.textContent).toBe('9');
     });
 
-    it('puts the problem in place of the violet mark', () => {
+    it('puts the problem in place of the violet mark and says it in the bubble', () => {
       const { element } = render({ problem: 'Run failed', waitingForUser: 2 }, 'large');
 
       expect(marks(element)).toEqual(['bdg warn', 'bdg ai']);
-      expect(element.querySelector('.state')?.textContent).toBe('Run failed');
+      expect(element.querySelector('.tile')?.getAttribute('aria-description')).toBe(
+        'Evaluate: Run failed; 31 filtered by hard rules',
+      );
     });
 
-    it('says how the built-in run goes under the tile', () => {
+    it('says how the built-in run goes in the bubble, with nothing under the tile', () => {
       const { element } = render(
         {
           running: true,
+          details: [],
           state: 'evaluated 24 · $0.31 of $2.00',
           run: { act: 'stop', tip: 'Stop' },
         },
         'large',
       );
 
-      expect(element.querySelector('.state')?.textContent).toBe('evaluated 24 · $0.31 of $2.00');
-      expect(element.querySelector('button.run.stop')).not.toBeNull();
-    });
-
-    it('links the state line to the list it names', () => {
-      const { element } = render(
-        {
-          link: '/evaluate',
-          state: '2 skipped',
-          stateQuery: { view: 'skipped' },
-          stateTip: 'The built-in evaluation skips 2 vacancies',
-        },
-        'large',
+      expect(element.querySelector('.tile')?.getAttribute('aria-description')).toBe(
+        'Evaluate: evaluated 24 · $0.31 of $2.00',
       );
-
-      const line = element.querySelector('a.state.link');
-      expect(line?.getAttribute('href')).toBe('/evaluate?view=skipped');
-      expect(line?.getAttribute('title')).toBe('The built-in evaluation skips 2 vacancies');
+      expect(element.querySelector('.state')).toBeNull();
+      expect(element.querySelector('button.run.stop')).not.toBeNull();
     });
 
     it('shows the violet mark when the user has something waiting', () => {

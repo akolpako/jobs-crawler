@@ -10,6 +10,7 @@ import { attention, PIPELINE } from './pipeline/test-data';
 import { discardUnsavedChanges, HasUnsavedChanges } from './routing/unsaved-changes';
 import { Confirmation } from './shared/confirm/confirmation';
 import { Question } from './shared/confirm/question';
+import { tipOf } from './shared/tip/tip-testing';
 
 @Component({ template: '' })
 class Blank {}
@@ -93,7 +94,7 @@ describe('App', () => {
     );
 
     expect(settings?.querySelector('.rail-n')?.textContent).toBe('3');
-    expect(settings?.getAttribute('title')).toBe('Settings: 3 wait for you: 3 places');
+    expect(tipOf(settings!)).toBe('Settings: 3 wait for you: 3 places');
   });
 
   it('shows on Settings the places and the proposals that wait, together', async () => {
@@ -118,7 +119,7 @@ describe('App', () => {
     );
 
     expect(settings?.querySelector('.rail-n')?.textContent).toBe('6');
-    expect(settings?.getAttribute('title')).toBe('Settings: 6 wait for you: 4 places, 2 proposals');
+    expect(tipOf(settings!)).toBe('Settings: 6 wait for you: 4 places, 2 proposals');
   });
 
   it('names the rail and what waits in the language of the interface', async () => {
@@ -141,7 +142,7 @@ describe('App', () => {
     await fixture.whenStable();
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(element.querySelector('app-rail a[href="/settings"]')?.getAttribute('title')).toBe(
+    expect(tipOf(element.querySelector('app-rail a[href="/settings"]')!)).toBe(
       'Настройки: ждут вас: 3 (1 место, 2 предложения)',
     );
     expect(element.querySelector('app-rail')?.getAttribute('aria-label')).toBe('Главное меню');

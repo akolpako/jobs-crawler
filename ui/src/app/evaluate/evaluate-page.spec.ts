@@ -256,7 +256,7 @@ describe('EvaluatePage', () => {
     expect(
       [...element.querySelectorAll('app-kv app-chip .mark')].map((chip) => [
         chip.querySelector('.sr-only')?.nextSibling?.textContent,
-        chip.querySelector('.tip')?.textContent,
+        chip.getAttribute('aria-description'),
       ]),
     ).toEqual([
       ['Office', 'The office mode is not stated'],
@@ -544,7 +544,9 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('Lease expired');
     const mark = element.querySelectorAll('[pane] app-kv')[1];
     expect(mark.querySelector('dt')?.textContent?.trim()).toBe('Text budget ran out');
-    expect(mark.querySelector('dt [title]')?.getAttribute('title')).toBe('limit');
+    expect(mark.querySelector('dt [aria-description]')?.getAttribute('aria-description')).toBe(
+      'limit',
+    );
   });
   async function openRuns(agent: object[], builtIns: object[]): Promise<void> {
     await open('/evaluate?view=runs');

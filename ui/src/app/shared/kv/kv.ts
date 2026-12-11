@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 import { Chip, ChipText } from '../chip/chip';
 import { Pill, PillTone } from '../pill/pill';
+import { Tip } from '../tip/tip';
 
 export interface KvPair {
   readonly label: string;
@@ -20,13 +21,13 @@ export interface KvPair {
 /** Details as label and value. */
 @Component({
   selector: 'app-kv',
-  imports: [Chip, Pill],
+  imports: [Tip, Chip, Pill],
   template: `
     <dl class="kv">
       @for (pair of pairs(); track pair.label) {
         <dt>
           @if (pair.hint) {
-            <span [title]="pair.hint">{{ pair.label }}</span>
+            <span [appTip]="pair.hint" tipReach>{{ pair.label }}</span>
           } @else {
             {{ pair.label }}
           }
@@ -46,7 +47,7 @@ export interface KvPair {
           </dd>
         } @else if (pair.href; as href) {
           <dd>
-            <a [href]="href" [title]="href" target="_blank" rel="noopener noreferrer"
+            <a [href]="href" [appTip]="href" target="_blank" rel="noopener noreferrer"
               >{{ pair.value }} ↗</a
             >
           </dd>

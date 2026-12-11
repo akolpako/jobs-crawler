@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { VacancyLocation } from '../../api/place';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 /** Where a place is shown: a line of a list, or the fact of a vacancy. */
 export type PlaceMode = 'row' | 'fact';
@@ -13,6 +14,7 @@ export type PlaceMode = 'row' | 'fact';
  */
 @Component({
   selector: 'app-place',
+  imports: [Tip],
   template: `
     @let where = location();
     @if (lead() && (where.places.length > 0 || where.city)) {
@@ -24,24 +26,29 @@ export type PlaceMode = 'row' | 'fact';
           @if (link(); as address) {
             <a
               [href]="address(place.id)"
-              [title]="t().shared.place.inPlaces(place.name)"
+              [appTip]="t().shared.place.inPlaces(place.name)"
               (click)="follow($event, place.id)"
               >{{ place.name }}</a
             >
           } @else {
-            <span [title]="place.path.join(' › ')">{{ place.name }}</span>
+            <span [appTip]="place.path.join(' › ')" tipReach>{{ place.name }}</span>
           }
           @if (!last) {
             <span>, </span>
           }
         }
       } @else {
-        <span [title]="names()">{{ short() }}</span>
+        <span [appTip]="names() === short() ? null : names()">{{ short() }}</span>
       }
     } @else if (where.remoteSpelling) {
       <span>{{ t().shared.place.remote }}</span>
     } @else if (where.city) {
-      <span class="unrec" [title]="t().shared.place.unrecognizedHint">{{ where.city }}</span>
+      <span
+        class="unrec"
+        [appTip]="t().shared.place.unrecognizedHint"
+        [tipReach]="mode() === 'fact'"
+        >{{ where.city }}</span
+      >
       @if (mode() === 'fact') {
         <span class="tag">{{ t().shared.place.unrecognized }}</span>
       }

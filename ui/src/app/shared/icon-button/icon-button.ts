@@ -1,20 +1,23 @@
 import { Component, input } from '@angular/core';
+import { Tip } from '../tip/tip';
 
 export type IconButtonIcon = 'edit' | 'remove';
 
 /**
  * A button that is an icon alone: a pencil to change a line, a bin to remove it. What it does is its `label`, read
- * out and shown as the tooltip; `hint` replaces the tooltip when it has more to say. A click is the click of the
+ * out and shown in its bubble; `hint` replaces the bubble when it has more to say. A click is the click of the
  * button inside, so the page listens to `(click)` on the widget.
  */
 @Component({
   selector: 'app-icon-button',
+  imports: [Tip],
   template: `
     <button
       type="button"
       [class.remove]="icon() === 'remove'"
       [attr.aria-label]="label()"
-      [title]="hint() ?? label()"
+      [appTip]="hint() ?? label()"
+      [tipSilent]="!hint()"
       [disabled]="disabled()"
     >
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true">

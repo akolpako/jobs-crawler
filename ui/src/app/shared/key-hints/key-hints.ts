@@ -10,23 +10,28 @@ export interface KeyHint {
 }
 
 /**
- * The keys of the screen in a strip at the bottom of the sheet; hidden on touch devices and on screens narrower than
- * `from`. The user can hide the strip, with its button or `?`, for the whole app; a small "Keys" button in the bottom
- * right corner of the sheet brings it back.
+ * The keys of the screen in a strip at the bottom of the sheet, only from 1180px and with a mouse. It is folded into a
+ * small "Keys ?" button in the bottom right corner of the sheet until the user opens it, with the button or `?`, for the
+ * whole app.
  */
 @Component({
   selector: 'app-key-hints',
   host: {
-    '[class.from-wide]': 'from() === 1180',
     '(document:keydown)': 'onKey($event)',
   },
   template: `
-    @if (help.keysHidden()) {
-      <button type="button" class="show" aria-expanded="false" (click)="setHidden(false, true)">
+    @if (!help.keysShown()) {
+      <button
+        type="button"
+        class="show"
+        aria-expanded="false"
+        aria-controls="key-strip"
+        (click)="setShown(true, true)"
+      >
         {{ t().shared.keyHints.show }} <kbd aria-hidden="true">?</kbd>
       </button>
     } @else {
-      <p class="keys" [attr.aria-label]="t().shared.keyHints.label">
+      <p id="key-strip" class="keys" [attr.aria-label]="t().shared.keyHints.label">
         @for (hint of hints(); track hint.label) {
           <span>
             @for (key of hint.keys; track key) {
@@ -40,8 +45,9 @@ export interface KeyHint {
           type="button"
           class="hide"
           aria-expanded="true"
+          aria-controls="key-strip"
           [attr.aria-label]="t().shared.keyHints.hideLabel"
-          (click)="setHidden(true, true)"
+          (click)="setShown(false, true)"
         >
           {{ t().shared.keyHints.hide }}
         </button>
@@ -110,15 +116,9 @@ export interface KeyHint {
         border-radius: 0;
       }
     }
-    @media (hover: none), (max-width: 899px) {
+    @media (hover: none), (max-width: 1179px) {
       .keys,
       .show {
-        display: none;
-      }
-    }
-    @media (max-width: 1179px) {
-      :host(.from-wide) .keys,
-      :host(.from-wide) .show {
         display: none;
       }
     }
@@ -130,24 +130,19 @@ export class KeyHints {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly hints = input.required<readonly KeyHint[]>();
-  /** The narrowest screen, in pixels, that shows the strip. */
-  readonly from = input<900 | 1180>(900);
 
   protected onKey(event: KeyboardEvent): void {
     if (event.key !== '?' || ignoredKey(event)) return;
     event.preventDefault();
     // Focus stays where it is, so the keys of the screen go on working; only a focused toggle passes it on.
-    this.setHidden(
-      !this.help.keysHidden(),
-      this.host.nativeElement.contains(document.activeElement),
-    );
+    this.setShown(!this.help.keysShown(), this.host.nativeElement.contains(document.activeElement));
   }
 
-  protected setHidden(hidden: boolean, moveFocus: boolean): void {
-    this.help.keysHidden.set(hidden);
+  protected setShown(shown: boolean, moveFocus: boolean): void {
+    this.help.keysShown.set(shown);
     if (!moveFocus) return;
     afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>(hidden ? '.show' : '.hide')?.focus(),
+      () => this.host.nativeElement.querySelector<HTMLElement>(shown ? '.hide' : '.show')?.focus(),
       {
         injector: this.injector,
       },

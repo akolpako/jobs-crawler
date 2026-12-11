@@ -99,11 +99,11 @@ describe('PickList', () => {
     expect(element.querySelector('.date')?.textContent).toBe('13 Nov');
   });
 
-  it('cuts a long role after two lines and keeps all of it in the tooltip, company and city in one line', async () => {
+  it('cuts a long role after two lines and keeps all of it for the bubble, company and city in one line', async () => {
     const element = await render();
     const role = element.querySelector('.role') as HTMLElement;
 
-    expect(role.title).toBe('Senior Java Engineer');
+    expect(role.hasAttribute('title')).toBe(false);
     expect(getComputedStyle(role).maxHeight).toBe('40px');
     expect(getComputedStyle(role).lineHeight).toBe('20px');
     expect(getComputedStyle(element.querySelector('.where') as HTMLElement).whiteSpace).toBe(
@@ -156,19 +156,21 @@ describe('PickList', () => {
     ).toEqual(['/api/companies/c1/logo', 'AD']);
   });
 
-  it('spells out the breakdown of a score in its tooltip, the score alone without one', async () => {
+  it('spells out the breakdown of a score in its bubble, none without one', async () => {
     const element = await render();
 
     expect(
-      [...element.querySelectorAll('app-score .score')].map((score) => score.getAttribute('title')),
-    ).toEqual(['Score 66 of 100, yellow', '+4 Lead scope, +3 Java = 7, 88/100']);
+      [...element.querySelectorAll('app-score .score')].map((score) =>
+        score.getAttribute('aria-description'),
+      ),
+    ).toEqual([null, '+4 Lead scope, +3 Java = 7, 88/100']);
   });
 
   it('gives the date its hint and dims a decided row with what was done', async () => {
     const element = await render();
     const decided = element.querySelectorAll('li')[2];
 
-    expect(decided.querySelector('.date')?.getAttribute('title')).toBe('Posted 12 Nov');
+    expect(decided.querySelector('.date')?.getAttribute('aria-description')).toBe('Posted 12 Nov');
     expect(decided.classList).toContain('is-decided');
     expect(decided.querySelector('.outcome')?.textContent).toBe('Applied today.');
     expect(element.querySelectorAll('li.is-decided')).toHaveLength(1);

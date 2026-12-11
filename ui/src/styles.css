@@ -412,6 +412,20 @@
     font: var(--t-meta) / 1.5 var(--font-num);
   }
 
+  /* Phone and touch: no key letters in buttons, there is no keyboard to press them. */
+  @media (max-width: 899px), (hover: none) {
+    .btn kbd {
+      display: none;
+    }
+  }
+  /* Phone: buttons and fields are 40px tall, a finger hits them. */
+  @media (max-width: 899px) {
+    .btn,
+    .field {
+      min-height: 40px;
+    }
+  }
+
   /* Notices after an action */
   .notice-error,
   .notice-warn,
@@ -439,6 +453,44 @@
 }
 
 @layer components {
+  /* The bubble of every element (TipBubble): a popover, so none of the look of the browser's own. */
+  .tip-bubble {
+    position: fixed;
+    inset: auto;
+    z-index: 60;
+    width: max-content;
+    max-width: min(280px, calc(100vw - 16px));
+    margin: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--r-m);
+    background: var(--text);
+    color: var(--panel);
+    font: 400 var(--t-meta) / 1.4 var(--font-ui);
+    overflow: visible;
+    pointer-events: none;
+  }
+  /* A plain element that opens a bubble is in the Tab order and shows where the focus is. */
+  .tip-reach:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  /* Phone: what only opens a bubble has a touch area 40px tall. */
+  @media (max-width: 899px) {
+    :where(.tip-reach) {
+      position: relative;
+    }
+    :where(.tip-reach)::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 40px;
+      transform: translateY(-50%);
+    }
+  }
+
   /* The routed screen follows its outlet; the outlet itself takes no grid cell. */
   .work > router-outlet,
   .app-main > router-outlet,

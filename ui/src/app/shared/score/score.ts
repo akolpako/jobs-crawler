@@ -2,6 +2,7 @@ import { Component, computed, inject, input } from '@angular/core';
 import { RuleText } from '../../api/criteria';
 import type { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 /** The name of a rule in a breakdown: its label, or else its text up to the first colon, or all of it. */
 export function ruleName(rule: RuleText): string {
@@ -32,17 +33,20 @@ export function scoreBreakdown(
 }
 
 /**
- * The score of a vacancy from 0 to 100 in the colour of its band; `title` spells out the breakdown. As a `tile` it is a
- * 36px square that stands instead of the company avatar in a Review row.
+ * The score of a vacancy from 0 to 100 in the colour of its band; its bubble spells out the breakdown. As a `tile` it
+ * is a 36px square that stands instead of the company avatar in a Review row. With `reach` the keyboard opens the
+ * bubble too; a score inside a row of a list leaves the Tab order to the list.
  */
 @Component({
   selector: 'app-score',
+  imports: [Tip],
   template: `
     <span
       class="score"
       [class]="band()"
       [class.tile]="tile()"
-      [title]="title()"
+      [appTip]="breakdown()"
+      [tipReach]="reach() && breakdown() !== null"
       role="img"
       [attr.aria-label]="label()"
     >
@@ -95,12 +99,13 @@ export class Score {
   readonly score = input.required<number>();
   /** The band key: `green`, `yellow` or `red`. */
   readonly band = input.required<string>();
-  /** The breakdown for the tooltip; the score alone without it. */
+  /** The breakdown for the bubble; no bubble without it. */
   readonly breakdown = input<string | null>(null);
   readonly tile = input(false);
+  /** The keyboard reaches the score and opens its bubble. */
+  readonly reach = input(false);
 
   private readonly t = inject(I18n).t;
 
   protected readonly label = computed(() => this.t().shared.score.label(this.score(), this.band()));
-  protected readonly title = computed(() => this.breakdown() ?? this.label());
 }

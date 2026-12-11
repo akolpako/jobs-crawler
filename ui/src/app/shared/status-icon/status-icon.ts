@@ -1,15 +1,20 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 export type StatusKind = 'ok' | 'fail' | 'warn' | 'run' | 'idle';
 /** A state, or a fact told for information only. */
 export type IconKind = StatusKind | 'info';
 
-/** A ring with its own glyph per state, so the state is never colour alone; the word is in `title` and for readers. */
+/**
+ * A ring with its own glyph per state, so the state is never colour alone; the word is in its bubble and for readers.
+ * With `reach` the keyboard opens the bubble too.
+ */
 @Component({
   selector: 'app-status-icon',
+  imports: [Tip],
   template: `
-    <span class="st" [class]="kind()" [title]="text()">
+    <span class="st" [class]="kind()" [appTip]="text()" tipSilent [tipReach]="reach()">
       <svg viewBox="0 0 12 12" aria-hidden="true">
         @switch (kind()) {
           @case ('ok') {
@@ -83,6 +88,8 @@ export class StatusIcon {
   readonly kind = input.required<IconKind>();
   /** Replaces the default word of the state. */
   readonly label = input<string>();
+  /** The keyboard reaches the icon and opens its bubble. */
+  readonly reach = input(false);
 
   protected readonly text = computed(() => this.label() ?? this.t().shared.statusIcon[this.kind()]);
 }

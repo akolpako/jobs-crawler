@@ -5,7 +5,8 @@ import { StageAct, StageView } from '../stage/stage-view';
 
 /**
  * The five stages. `strip`: a line of tabs on top of the stage screens, the navigation between them. `large`
- * (Digest): tiles of 84px with the numbers and what dropped out. A square runs to the next stage while one works.
+ * (Digest): tiles of 84px with their names, 52px in one row on a phone; the numbers are in the bubble of each tile. A
+ * square runs to the next stage while one works.
  */
 @Component({
   selector: 'app-pipeline',
@@ -111,6 +112,27 @@ import { StageAct, StageView } from '../stage/stage-view';
       border-top: 1.5px solid var(--line-strong);
       border-right: 1.5px solid var(--line-strong);
       transform: rotate(45deg);
+    }
+    /* Phone: five small tiles in one row, the arrows take what is left. */
+    @media (max-width: 899px) {
+      ol.large {
+        min-width: 0;
+        padding: 12px 0 4px;
+      }
+      .large .sep {
+        min-width: 0;
+        height: 52px;
+      }
+      .large .sep::before {
+        left: 2px;
+        right: 3px;
+      }
+      .large .sep::after {
+        right: 2px;
+        width: 5px;
+        height: 5px;
+        margin-top: -2.5px;
+      }
     }
     .large .sep i {
       position: absolute;

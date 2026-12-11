@@ -1,14 +1,19 @@
 import { Component, computed, input, inject } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../../shared/tip/tip';
 
 /** Length of the ring's circle, r = 9. */
 const CIRCLE = 2 * Math.PI * 9;
 
-/** How many vacancies of the groups are left to decide in this visit, as a ring and in words. */
+/**
+ * How many vacancies of the groups are left to decide in this visit, as a ring and in words; how many are decided of
+ * how many is in its bubble.
+ */
 @Component({
   selector: 'app-review-progress',
+  imports: [Tip],
   template: `
-    <div class="progress" [attr.title]="t().review.progress.title">
+    <div class="progress" [appTip]="tip()" tipReach>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle class="track" cx="12" cy="12" r="9" />
         <circle
@@ -21,14 +26,14 @@ const CIRCLE = 2 * Math.PI * 9;
         />
       </svg>
       <span
-        ><b>{{ left() }}</b> {{ t().review.progress.of }} <b>{{ total() }}</b>
-        {{ t().review.progress.left }}</span
+        ><b>{{ left() }}</b> {{ t().review.progress.left }}</span
       >
     </div>
   `,
   styles: `
     .progress {
       display: flex;
+      border-radius: var(--r-s);
       align-items: center;
       gap: 10px;
       color: var(--muted);
@@ -69,6 +74,9 @@ export class ReviewProgress {
   readonly total = input.required<number>();
 
   protected readonly circle = CIRCLE;
+  protected readonly tip = computed(() =>
+    this.t().review.progress.title(this.total() - this.left(), this.total()),
+  );
   /** The full circle is drawn when everything is decided, none while nothing is. */
   protected readonly offset = computed(() =>
     this.total() === 0 ? 0 : CIRCLE * Math.min(1, this.left() / this.total()),

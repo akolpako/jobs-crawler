@@ -25,7 +25,7 @@ describe('ListNav', () => {
     return [...fixture.nativeElement.querySelectorAll('[role=tab]')];
   }
 
-  it('shows the groups in one line with their rule as the tooltip, then the other lists under a label', () => {
+  it('shows the groups in one line with their rule in the bubble, then the other lists under a label', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     expect(tabs().map((tab) => tab.querySelector('.name')?.textContent)).toEqual([
@@ -35,8 +35,8 @@ describe('ListNav', () => {
       'Possible duplicates',
     ]);
     expect(tabs()[0].querySelector('.text')?.textContent?.trim()).toBe('Group A');
-    expect(tabs()[0].getAttribute('title')).toBe('Plus 1 and no minuses');
-    expect(tabs()[2].getAttribute('title')).toBeNull();
+    expect(tabs()[0].getAttribute('aria-description')).toBe('Plus 1 and no minuses');
+    expect(tabs()[2].getAttribute('aria-description')).toBeNull();
     expect(tabs()[2].querySelector('svg')).not.toBeNull();
     expect(element.querySelector('.label')?.textContent).toBe('Other lists');
   });
@@ -82,7 +82,7 @@ describe('ListNav', () => {
       expect(button().querySelector('.name')?.textContent).toBe('Other');
       expect(button().querySelector('.n')?.textContent?.trim()).toBe('3');
       expect(button().classList).not.toContain('is-picked');
-      expect(button().title).toBe('Other lists');
+      expect(button().getAttribute('aria-description')).toBe('Other lists');
       expect(button().getAttribute('popovertarget')).toBe('review-other-lists');
     });
 
@@ -105,7 +105,7 @@ describe('ListNav', () => {
       expect(button().querySelector('.name')?.textContent).toBe('Possible duplicates');
       expect(button().querySelector('.n')?.textContent?.trim()).toBe('2');
       expect(button().classList).toContain('is-picked');
-      expect(button().title).toBe('Possible duplicates');
+      expect(button().getAttribute('aria-description')).toBeNull();
       expect(menuItems().map((item) => item.getAttribute('aria-checked'))).toEqual([
         'false',
         'true',

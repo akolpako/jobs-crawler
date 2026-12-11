@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Kv } from './kv';
 
 describe('Kv', () => {
-  it('shows pairs, a label with its tooltip where given', () => {
+  it('shows pairs, a label with its bubble where given', () => {
     const fixture = TestBed.createComponent(Kv);
     fixture.componentRef.setInput('pairs', [
       { label: 'Duration', value: '4 min' },
@@ -20,7 +20,9 @@ describe('Kv', () => {
       'More texts wait',
     ]);
     expect(
-      [...element.querySelectorAll('dt [title]')].map((it) => it.getAttribute('title')),
+      [...element.querySelectorAll('dt [aria-description]')].map((it) =>
+        it.getAttribute('aria-description'),
+      ),
     ).toEqual(['limit']);
   });
 
@@ -36,7 +38,7 @@ describe('Kv', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(element.querySelector('dd app-chip .mark .tip')?.textContent).toBe(
+    expect(element.querySelector('dd app-chip .mark')?.getAttribute('aria-description')).toBe(
       'The office mode is not stated',
     );
   });

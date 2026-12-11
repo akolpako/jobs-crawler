@@ -157,7 +157,7 @@ describe('RawPage', () => {
 
     const pill = element.querySelector('tbody .pill');
     expect(pill?.textContent?.trim()).toBe('Merged');
-    expect(pill?.getAttribute('title')).toBe(
+    expect(pill?.getAttribute('aria-description')).toBe(
       'Merged with an earlier posting: part of that vacancy, not evaluated on its own',
     );
   });

@@ -135,7 +135,7 @@ describe('ReviewPage', () => {
     expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
     expect(
       element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe('3 of 3 left');
+    ).toBe('3 left');
   });
 
   it('opens the list named in the query', async () => {
@@ -624,7 +624,7 @@ describe('ReviewPage', () => {
       expect(title()).toBe('Group A');
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('1 of 1 left');
+      ).toBe('1 left');
       await press('3');
       expect(title()).toBe('Rejected');
       expect(element.querySelector('app-review-progress')).toBeNull();
@@ -648,7 +648,7 @@ describe('ReviewPage', () => {
       expect(currentId()).toBe('v7');
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('2 of 2 left');
+      ).toBe('2 left');
     });
 
     it('rejects one again with u right after sending it back', async () => {
@@ -934,7 +934,7 @@ describe('ReviewPage', () => {
 
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
-      ).toBe('1 of 1 left');
+      ).toBe('1 left');
     });
   });
 });

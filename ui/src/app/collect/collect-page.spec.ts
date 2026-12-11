@@ -73,9 +73,9 @@ describe('CollectPage', () => {
     expect(
       rows.map((row) => [
         row.querySelector('span')?.textContent,
-        row.querySelector('.use')?.getAttribute('title'),
+        row.querySelector('.use')?.textContent?.trim(),
       ]),
-    ).toEqual([['jobs.ch', '212 of 400 requests today']]);
+    ).toEqual([['jobs.ch', '212 / 400 requests today']]);
   });
 
   it('switches between runs and raw vacancies', async () => {

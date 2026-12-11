@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
  * of what needs the user's attention. Every stage has the common fields {@code key}, {@code running},
  * {@code problem}, {@code waitingForUser} and {@code waitingForAgent} ({@code null} at a stage the agent has no part
  * in), then its own numbers. {@code openVacancies} counts the vacancies still on their way to an application.
+ * {@code funnel} places every vacancy ever stored: found, fully loaded, rated, shortlisted and applied, each step with
+ * the branches that stopped there.
  */
 public record PipelineResponse(
         CollectStageBody collect,
@@ -19,7 +21,8 @@ public record PipelineResponse(
         PrepareStageBody prepare,
         AppliedStageBody applied,
         List<AttentionBody> attention,
-        int openVacancies) {
+        int openVacancies,
+        List<FunnelStepBody> funnel) {
 
     public static PipelineResponse from(Pipeline pipeline) {
         Pipeline.Collect collect = pipeline.collect();
@@ -84,7 +87,8 @@ public record PipelineResponse(
                         applied.total(),
                         applied.thisMonth()),
                 pipeline.attention().stream().map(AttentionBody::from).toList(),
-                pipeline.openVacancies());
+                pipeline.openVacancies(),
+                pipeline.funnel().steps().stream().map(FunnelStepBody::from).toList());
     }
 
     private static @Nullable SourceBadgeBody badge(@Nullable SourceBadge badge) {

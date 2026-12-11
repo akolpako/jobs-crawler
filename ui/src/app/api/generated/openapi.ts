@@ -1806,6 +1806,22 @@ export interface components {
             readonly path: readonly components["schemas"]["StepBody"][];
             readonly region: string | null;
         };
+        readonly FunnelBranchBody: {
+            /** Format: int32 */
+            readonly count: number;
+            readonly key: components["schemas"]["FunnelBranchKey"];
+            readonly waiting: boolean;
+        };
+        /** @enum {string} */
+        readonly FunnelBranchKey: "pending" | "title_rejected" | "company_blocked" | "merged" | "filtered" | "to_evaluate" | "new" | "watched" | "to_apply" | "rejected" | "closed";
+        readonly FunnelStepBody: {
+            readonly branches: readonly components["schemas"]["FunnelBranchBody"][];
+            /** Format: int32 */
+            readonly count: number;
+            readonly key: components["schemas"]["FunnelStepKey"];
+        };
+        /** @enum {string} */
+        readonly FunnelStepKey: "found" | "loaded" | "rated" | "shortlisted" | "applied";
         readonly HardRuleBody: {
             readonly fail: string | null;
             readonly key: string;
@@ -2081,6 +2097,7 @@ export interface components {
             readonly attention: readonly components["schemas"]["AttentionBody"][];
             readonly collect: components["schemas"]["CollectStageBody"];
             readonly evaluate: components["schemas"]["EvaluateStageBody"];
+            readonly funnel: readonly components["schemas"]["FunnelStepBody"][];
             /** Format: int32 */
             readonly openVacancies: number;
             readonly prepare: components["schemas"]["PrepareStageBody"];

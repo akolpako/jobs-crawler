@@ -102,6 +102,48 @@ export const PIPELINE: Pipeline = {
     attention({ kind: 'agent_queue', waiting: 9 }),
   ],
   openVacancies: 251,
+  funnel: [
+    {
+      key: 'found',
+      count: 452,
+      branches: [
+        { key: 'pending', count: 128, waiting: true },
+        { key: 'title_rejected', count: 145, waiting: false },
+        { key: 'company_blocked', count: 0, waiting: false },
+        { key: 'merged', count: 13, waiting: false },
+        { key: 'closed', count: 0, waiting: false },
+      ],
+    },
+    {
+      key: 'loaded',
+      count: 166,
+      branches: [
+        { key: 'filtered', count: 149, waiting: false },
+        { key: 'to_evaluate', count: 2, waiting: true },
+        { key: 'closed', count: 0, waiting: false },
+      ],
+    },
+    {
+      key: 'rated',
+      count: 15,
+      branches: [
+        { key: 'new', count: 5, waiting: true },
+        { key: 'watched', count: 3, waiting: true },
+        { key: 'rejected', count: 6, waiting: false },
+        { key: 'closed', count: 0, waiting: false },
+      ],
+    },
+    {
+      key: 'shortlisted',
+      count: 1,
+      branches: [
+        { key: 'to_apply', count: 1, waiting: true },
+        { key: 'rejected', count: 0, waiting: false },
+        { key: 'closed', count: 0, waiting: false },
+      ],
+    },
+    { key: 'applied', count: 0, branches: [] },
+  ],
 };
 
 /** `PIPELINE` with the built-in evaluation of Evaluate changed and these needs for attention added. */

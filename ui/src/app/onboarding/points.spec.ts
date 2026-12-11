@@ -1,5 +1,5 @@
 import { en } from '../i18n/en';
-import { band, defaultPoints, liveScore, Points, sumBad } from './points';
+import { band, defaultPoints, liveScore, Point, Points, sumBad } from './points';
 
 const W = en.onboarding.points;
 
@@ -33,12 +33,49 @@ describe('points', () => {
     expect(defaultPoints(false).plus[0].on).toBe(false);
   });
 
+  const salary = (sum: string, on = true): Point => ({
+    key: 'salaryTarget',
+    text: null,
+    weight: 2,
+    on,
+    sum,
+  });
+
   it.each([
     ['', true],
     ['12o 000', true],
+    ['120,000', true],
+    ['120000 CHF, 90000 EUR', true],
     ['120 000', false],
-  ])('a salary point on with the sum "%s" is bad: %s', (sum, bad) => {
-    expect(sumBad({ key: 'salaryTarget', text: null, weight: 2, on: true, sum })).toBe(bad);
+    ['CHF 120000', false],
+    ['120000CHF', false],
+  ])('with one currency a salary point on with the sum "%s" is bad: %s', (sum, bad) => {
+    expect(sumBad(salary(sum), ['CHF'])).toBe(bad);
+  });
+
+  it.each([
+    ['120000 CHF, 90000 EUR', false],
+    ['CHF 120 000; eur 90 000', false],
+    [' 90000EUR,120000CHF ', false],
+    ['120000 CHF, 90000 EUR, 80000 GBP', false],
+    ['', true],
+    ['120000', true],
+    ['120000, 90000', true],
+    ['120000 CHF', true],
+    ['120000 CHF, 90000', true],
+    ['120000 CHF, 90000 USD', true],
+    ['120000 CHF, 110000 CHF, 90000 EUR', true],
+    ['CHF 120000 EUR, 90000 EUR', true],
+    ['120,000 CHF, 90000 EUR', true],
+    ['120000 CHF 90000 EUR', true],
+    ['120000 CHF, 90000 EUR,', true],
+    ['12o000 CHF, 90000 EUR', true],
+  ])('with two currencies a salary point on with the sums "%s" is bad: %s', (sum, bad) => {
+    expect(sumBad(salary(sum), ['CHF', 'EUR'])).toBe(bad);
+  });
+
+  it('asks no sum of a salary point switched off', () => {
+    expect(sumBad(salary('', false), ['CHF', 'EUR'])).toBe(false);
   });
 
   it.each([

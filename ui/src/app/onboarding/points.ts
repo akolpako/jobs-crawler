@@ -73,11 +73,30 @@ export function pointShort(p: Point, words: PointWords): string {
   return p.key === null ? words.ownShort : words.shorts[p.key];
 }
 
-/** A salary point on without a sum of digits; a currency code may stand before or after it. */
-export function sumBad(p: Point): boolean {
+/** Digits with spaces; a currency code may stand before them, after them or on both sides. */
+const SUM = /^([A-Za-z]{3} ?)?[\d ]*\d[\d ]*( ?[A-Za-z]{3})?$/;
+
+/** The currency of one of several sums; `null` unless it is a sum with exactly one code. */
+function codeOfSum(sum: string): string | null {
+  const [, before, after] = SUM.exec(sum.trim()) ?? [];
+  if (before && after) return null;
+  return (before ?? after)?.trim().toUpperCase() ?? null;
+}
+
+/** Sums separated by commas or semicolons, one per currency with its code, none of `currencies` missing. */
+function sumInEach(typed: string, currencies: readonly string[]): boolean {
+  const codes = typed.split(/[,;]/).map(codeOfSum);
   return (
-    p.on && p.sum !== null && !/^([A-Za-z]{3} ?)?[\d ]*\d[\d ]*( ?[A-Za-z]{3})?$/.test(p.sum.trim())
+    !codes.includes(null) &&
+    new Set(codes).size === codes.length &&
+    currencies.every((c) => codes.includes(c))
   );
+}
+
+/** A salary point on without the sum asked for: one sum, or one in each of several `currencies`. */
+export function sumBad(p: Point, currencies: readonly string[]): boolean {
+  if (!p.on || p.sum === null) return false;
+  return currencies.length > 1 ? !sumInEach(p.sum, currencies) : !SUM.test(p.sum.trim());
 }
 
 /** One row of the live score: what the invented vacancy has and its score. */

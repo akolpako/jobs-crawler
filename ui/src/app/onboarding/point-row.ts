@@ -42,7 +42,7 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
           <input
             class="field sum"
             [class.bad]="bad()"
-            inputmode="numeric"
+            [attr.inputmode]="severalCurrencies() ? 'text' : 'numeric'"
             [value]="point().sum"
             [placeholder]="sumHint()"
             [attr.aria-label]="sumLabel()"
@@ -268,7 +268,7 @@ export class PointRow {
   private readonly textBox = viewChild.required<ElementRef<HTMLTextAreaElement>>('box');
   protected readonly min = MIN_WEIGHT;
   protected readonly max = MAX_WEIGHT;
-  protected readonly bad = computed(() => sumBad(this.point()));
+  protected readonly bad = computed(() => sumBad(this.point(), this.answers.merged().currencies));
   protected readonly shownWeight = computed(
     () => `${this.side() === 'minus' ? '−' : ''}${this.point().weight}`,
   );
@@ -277,7 +277,8 @@ export class PointRow {
   );
   /**
    * The currencies of the chosen countries when there are several, else `null`. They stand under the field: the
-   * field is too narrow to name them in its placeholder.
+   * field is too narrow to name them in its placeholder. The sums are then typed with their codes, which a digit
+   * keyboard cannot give.
    */
   protected readonly severalCurrencies = computed(() => {
     const currencies = this.answers.merged().currencies;

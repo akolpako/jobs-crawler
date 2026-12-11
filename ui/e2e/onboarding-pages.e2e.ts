@@ -124,6 +124,22 @@ test.describe('Onboarding, pages 3 to 6', () => {
     await nextByKeyboard(page, 'Where to search?');
   });
 
+  test('take a sum in each currency of Switzerland and Spain', async ({ page, request }) => {
+    await openPage6WithSpain(page, request, SPOKEN.en);
+    await page.getByRole('switch', { name: 'Salary range' }).focus();
+    await page.keyboard.press('Space');
+    const sum = page.getByRole('textbox', { name: 'target per year', exact: true });
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+
+    await sum.fill('120000 CHF');
+    await expect(sum).toHaveAttribute('aria-invalid', 'true');
+    await expect(next).toBeDisabled();
+
+    await sum.fill('120000 CHF, 90000 EUR');
+    await expect(sum).not.toHaveAttribute('aria-invalid');
+    await nextByKeyboard(page, 'Where to search?');
+  });
+
   for (const [look, viewport] of [
     ['wide', { width: 1440, height: 900 }],
     ['phone', { width: 390, height: 844 }],

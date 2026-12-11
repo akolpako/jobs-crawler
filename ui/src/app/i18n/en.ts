@@ -2587,8 +2587,7 @@ export const en = {
       ownShort: 'Own point',
       target: 'target per year',
       floor: 'minimum per year',
-      inEach: (label: string, currencies: readonly string[]) =>
-        `${label} in each currency: ${currencies.join(', ')}`,
+      inEach: (currencies: readonly string[]) => `in each currency: ${currencies.join(', ')}`,
       stack: (tech: readonly string[]) =>
         tech.length ? `Stack: ${tech.join(', ')}` : 'Stack: the technologies of your search words',
       texts: {

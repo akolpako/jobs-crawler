@@ -503,24 +503,31 @@ describe('OnboardingPage, pages 3 to 6', () => {
       expect(readDraft(localStorage)?.answers?.fail).toEqual(['junior', 'praktik*']);
     });
 
-    it('asks for the sum in the currencies of the countries', async () => {
+    it('names the currencies of the countries under each sum field', async () => {
       await choose('ES');
       await toPage(6);
 
-      expect(element.querySelector<HTMLInputElement>('app-point-row .sum')?.placeholder).toBe(
-        'target per year in each currency: CHF, EUR',
-      );
+      const sums = [...element.querySelectorAll<HTMLInputElement>('app-point-row .sum')];
+      expect(sums.map((s) => s.placeholder)).toEqual(['target per year', 'minimum per year']);
+      expect(
+        sums.map((s) => text(element.querySelector(`#${s.getAttribute('aria-describedby')}`))),
+      ).toEqual(['in each currency: CHF, EUR', 'in each currency: CHF, EUR']);
+    });
+
+    it('writes the one currency of the countries into the sum field alone', async () => {
+      await choose();
+      await toPage(6);
+
+      const sum = element.querySelector<HTMLInputElement>('app-point-row .sum');
+      expect(sum?.placeholder).toBe('target per year, CHF');
+      expect(sum?.getAttribute('aria-describedby')).toBeNull();
     });
   });
 
   describe('texts in Russian and German', () => {
     it('asks for the sum in each currency', () => {
-      expect(ru.onboarding.points.inEach(ru.onboarding.points.target, ['CHF', 'EUR'])).toBe(
-        'цель в год в каждой валюте: CHF, EUR',
-      );
-      expect(de.onboarding.points.inEach(de.onboarding.points.target, ['CHF', 'EUR'])).toBe(
-        'Ziel pro Jahr in jeder Währung: CHF, EUR',
-      );
+      expect(ru.onboarding.points.inEach(['CHF', 'EUR'])).toBe('в каждой валюте: CHF, EUR');
+      expect(de.onboarding.points.inEach(['CHF', 'EUR'])).toBe('in jeder Währung: CHF, EUR');
     });
 
     it('names the words of the countries by their local languages in Russian', () => {

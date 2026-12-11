@@ -1,0 +1,35 @@
+name: CI
+
+# Starts the jobs of ci.yml and decides when they start.
+# Mockups and Markdown are read by nobody in the build or the image: a change of only those runs nothing,
+# a pull request run costs about 22 billed minutes (each job is rounded up to a whole minute).
+# A push to main runs every job but e2e: the pull request runs it before the merge.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['design/**', '**/*.md']
+  # Dependabot's PRs are checked before they are merged.
+  pull_request:
+    paths-ignore: ['design/**', '**/*.md']
+  workflow_dispatch:
+
+# A newer push makes the older run of its branch pointless: it is cancelled, whether it is running or still waits
+# for its turn.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # One run at a time on the self-hosted runners: this job holds the group "ci-runners" until every job of ci.yml
+  # is done, and the other runs wait for it in the order they came. `queue: max` lets up to 100 of them wait; by
+  # default a newer one would cancel the one that waits. GitHub refuses it together with `cancel-in-progress`,
+  # hence the two levels: the branch above, the runners here.
+  # A run on GitHub's machines (a pull request from a fork, or no CI_RUNNER) has a group of its own and never waits.
+  ci:
+    concurrency:
+      group: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER && 'ci-runners' || format('ci-hosted-{0}', github.run_id) }}
+      queue: max
+    uses: ./.github/workflows/ci.yml

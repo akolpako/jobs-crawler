@@ -2558,7 +2558,7 @@ export const de: Catalog = {
       ownShort: 'Eigener Punkt',
       target: 'Ziel pro Jahr',
       floor: 'Minimum pro Jahr',
-      inEach: (label, currencies) => `${label} in jeder Währung: ${currencies.join(', ')}`,
+      inEach: (currencies) => `in jeder Währung: ${currencies.join(', ')}`,
       stack: (tech) =>
         tech.length ? `Stack: ${tech.join(', ')}` : 'Stack: die Technologien Ihrer Suchwörter',
       texts: {

@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { expect, expectAccessible, SERVER, test } from './fixtures';
+import { expect, expectAccessible, expectReadsInFull, SERVER, test } from './fixtures';
 
 /** Pages 3 to 6 of Onboarding on a database without settings (`/e2e/reset-empty`). */
 
@@ -125,11 +125,7 @@ test.describe('Onboarding, pages 3 to 6', () => {
   });
 
   test('take a sum in each currency of Switzerland and Spain', async ({ page, request }) => {
-    await emptyDatabase(request);
-    await page.goto('/');
-    await nextByKeyboard(page, 'Where are you looking for work?');
-    await page.getByRole('button', { name: /Spain/ }).click();
-    for (const [, name] of PAGES) await nextByKeyboard(page, name);
+    await openPage6WithSpain(page, request, SPOKEN.en);
     await page.getByRole('switch', { name: 'Salary range' }).focus();
     await page.keyboard.press('Space');
     const sum = page.getByRole('textbox', { name: 'target per year', exact: true });
@@ -192,5 +188,56 @@ for (const [look, options] of Object.entries(LOOKS)) {
         await expect(page).toHaveScreenshot(`onboarding-${n}-${look}.png`, { fullPage: true });
       }
     });
+  });
+}
+
+const SPOKEN = {
+  en: { language: 'English', next: 'Next', caption: 'in each currency: CHF, EUR' },
+  ru: { language: 'Русский', next: 'Дальше', caption: 'в каждой валюте: CHF, EUR' },
+  de: { language: 'Deutsch', next: 'Weiter', caption: 'in jeder Währung: CHF, EUR' },
+} as const;
+
+/** Switzerland and Spain, walked in the language `spoken`: page 6 open. */
+async function openPage6WithSpain(
+  page: Page,
+  request: APIRequestContext,
+  spoken: (typeof SPOKEN)[keyof typeof SPOKEN],
+): Promise<void> {
+  await emptyDatabase(request);
+  await page.goto('/');
+  await page.locator('app-language-step label', { hasText: spoken.language }).click();
+  const next = page.getByRole('button', { name: spoken.next, exact: true });
+  await next.click();
+  await page.getByRole('button', { name: /· ES$/ }).click();
+  for (let at = 2; at < 6; at++) {
+    await next.click();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  }
+  await expect(page.locator('app-points-step')).toBeVisible();
+}
+
+for (const look of ['phone', 'dark'] as const) {
+  test.describe(`Onboarding page 6 with two currencies, ${look}`, () => {
+    test.use({ ...LOOKS[look], reducedMotion: 'reduce' });
+
+    for (const [language, spoken] of Object.entries(SPOKEN)) {
+      test(`names both currencies under the sums, ${language}`, async ({ page, request }) => {
+        await openPage6WithSpain(page, request, spoken);
+        await expectAccessible(page, 'app-onboarding-page');
+
+        const rows = page.locator('app-point-row').filter({ has: page.locator('.sum') });
+        await expect(rows).toHaveCount(2);
+        for (const [kind, row] of [
+          ['target', rows.first()],
+          ['floor', rows.last()],
+        ] as const) {
+          await expect(row.locator('.sum')).toHaveAccessibleDescription(spoken.caption);
+          await expectReadsInFull(row.locator('.each'));
+          // Clear of the foot, which is stuck to the bottom of the window.
+          await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await expect(row).toHaveScreenshot(`onboarding-6-${kind}-${language}-${look}.png`);
+        }
+      });
+    }
   });
 }

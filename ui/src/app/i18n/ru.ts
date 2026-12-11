@@ -2520,7 +2520,7 @@ export const ru: Catalog = {
       ownShort: 'Свой пункт',
       target: 'цель в год',
       floor: 'минимум в год',
-      inEach: (label, currencies) => `${label} в каждой валюте: ${currencies.join(', ')}`,
+      inEach: (currencies) => `в каждой валюте: ${currencies.join(', ')}`,
       stack: (tech) =>
         tech.length ? `Стек: ${tech.join(', ')}` : 'Стек: технологии из слов поиска',
       texts: {

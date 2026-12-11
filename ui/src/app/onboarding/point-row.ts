@@ -47,9 +47,15 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
             [placeholder]="sumHint()"
             [attr.aria-label]="sumLabel()"
             [attr.aria-invalid]="bad() ? 'true' : null"
+            [attr.aria-describedby]="severalCurrencies() ? 'sum-currencies-' + point().key : null"
             (input)="edit({ sum: value($event) })"
             (keydown.enter)="$event.preventDefault()"
           />
+          @if (severalCurrencies(); as several) {
+            <span class="each" [id]="'sum-currencies-' + point().key">{{
+              w().inEach(several)
+            }}</span>
+          }
         }
       </div>
       <div class="weight">
@@ -164,6 +170,12 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
     .sum.bad {
       border-color: var(--red);
     }
+    .each {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: var(--t-meta);
+    }
     .item.off .txt,
     .item.off output,
     .item.off .sum {
@@ -256,25 +268,26 @@ export class PointRow {
   private readonly textBox = viewChild.required<ElementRef<HTMLTextAreaElement>>('box');
   protected readonly min = MIN_WEIGHT;
   protected readonly max = MAX_WEIGHT;
-  protected readonly bad = computed(() =>
-    sumBad(this.point(), this.answers.merged().currencies),
-  );
-  /** With several currencies the sums are typed with their codes, which a digit keyboard cannot give. */
-  protected readonly severalCurrencies = computed(
-    () => this.answers.merged().currencies.length > 1,
-  );
+  protected readonly bad = computed(() => sumBad(this.point(), this.answers.merged().currencies));
   protected readonly shownWeight = computed(
     () => `${this.side() === 'minus' ? '−' : ''}${this.point().weight}`,
   );
   protected readonly sumLabel = computed(() =>
     this.point().key === 'salaryFloor' ? this.w().floor : this.w().target,
   );
-  /** The sum and the currencies of the chosen countries: "target per year, CHF"; with several, one sum each. */
+  /**
+   * The currencies of the chosen countries when there are several, else `null`. They stand under the field: the
+   * field is too narrow to name them in its placeholder. The sums are then typed with their codes, which a digit
+   * keyboard cannot give.
+   */
+  protected readonly severalCurrencies = computed(() => {
+    const currencies = this.answers.merged().currencies;
+    return currencies.length > 1 ? currencies : null;
+  });
+  /** The sum, and the currency when the chosen countries have one: "target per year, CHF". */
   protected readonly sumHint = computed(() => {
     const currencies = this.answers.merged().currencies;
-    if (!currencies.length) return this.sumLabel();
-    if (currencies.length === 1) return `${this.sumLabel()}, ${currencies[0]}`;
-    return this.w().inEach(this.sumLabel(), currencies);
+    return currencies.length === 1 ? `${this.sumLabel()}, ${currencies[0]}` : this.sumLabel();
   });
 
   protected value(event: Event): string {

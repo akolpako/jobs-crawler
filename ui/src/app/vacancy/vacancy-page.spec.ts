@@ -606,6 +606,10 @@ describe('VacancyPage', () => {
     expect(history?.querySelector('li')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       'Filtered out: Level, Language, 20 Nov 13:24, agent',
     );
+    const back = [...element.querySelectorAll('.actions button')].find(
+      (button) => button.textContent?.trim() === 'Return to the queue',
+    );
+    expect(back?.className).toBe('btn');
   });
 
   describe('keys', () => {

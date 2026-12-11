@@ -102,7 +102,7 @@
             </button>
           }
           @if (actions().returnToQueue) {
-            <button type="button" class="btn primary" [disabled]="busy()" (click)="returnToQueue()">
+            <button type="button" class="btn" [disabled]="busy()" (click)="returnToQueue()">
               {{ t().vacancy.returnToQueue }}
             </button>
           }

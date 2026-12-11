@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
 
@@ -89,7 +89,7 @@ export class StatusIcon {
   /** Replaces the default word of the state. */
   readonly label = input<string>();
   /** The keyboard reaches the icon and opens its bubble. */
-  readonly reach = input(false);
+  readonly reach = input(false, { transform: booleanAttribute });
 
   protected readonly text = computed(() => this.label() ?? this.t().shared.statusIcon[this.kind()]);
 }

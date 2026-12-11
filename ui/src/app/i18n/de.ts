@@ -2122,91 +2122,125 @@ export const de: Catalog = {
     },
   },
   digest: {
-    open: (n, count) => `${n} ${count === 1 ? 'offene Stelle' : 'offene Stellen'}`,
-    nextOne: (at) => `Nächste ${end(at)}`,
-    noneScheduled: 'Keine Sammlung ist geplant.',
+    lastCollected: (at) => `Zuletzt gesammelt ${at}`,
     attention: 'Braucht Aufmerksamkeit',
     funnel: 'Trichter',
-    funnelNote: 'diese Woche gefundene Stellen',
+    funnelNote: 'seit Beginn',
     whyReject: 'Warum Sie ablehnen',
     whyRejectNote: 'letzte 30 Tage',
     noRejections: 'Keine Ablehnungen in den letzten 30 Tagen.',
     sourcesToday: 'Quellen heute',
     noSource: 'Keine Quelle ist aktiv.',
-    bars: {
-      found: 'Gefunden',
-      passedTitle: 'Titelregeln passiert',
-      fetched: 'Mit Text',
-      passedFilters: 'Filter passiert',
-      shortlisted: 'Vorgemerkt',
-      applied: 'Beworben',
+    chart: {
+      steps: {
+        found: 'Gefunden',
+        loaded: 'Ganz geladen',
+        rated: 'Bewertet',
+        shortlisted: 'Vorgemerkt',
+        applied: 'Beworben',
+      },
+      words: {
+        pending: 'offen',
+        title_rejected: 'aussortiert',
+        company_blocked: 'gesperrt',
+        merged: 'zusammengeführt',
+        filtered: 'aussortiert',
+        to_evaluate: 'zu bewerten',
+        new: 'neu',
+        watched: 'beobachtet',
+        to_apply: 'zu bewerben',
+        rejected: 'abgelehnt',
+        closed: 'geschlossen',
+      },
+      phrases: {
+        pending: (n) => `${num(n)} noch nicht geladen`,
+        title_rejected: (n) => `${num(n)} nach Titel aussortiert`,
+        company_blocked: (n) => `${num(n)} wegen einer gesperrten Firma aussortiert`,
+        merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
+        filtered: (n) => `${num(n)} nach harten Regeln aussortiert`,
+        to_evaluate: (n) =>
+          `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf die Bewertung`,
+        new: (n) => `${num(n)} neu in Sichten`,
+        watched: (n) => `${num(n)} auf der Beobachtungsliste`,
+        to_apply: (n) => `${num(n)} zu bewerben`,
+        rejected: (n) => `${num(n)} von Ihnen abgelehnt`,
+        closed: (n) => `${num(n)} vom Arbeitgeber geschlossen`,
+      },
+      exact: (step, n) => `${step}: ${num(n)}`,
+      label: (steps) => `Trichter seit Beginn: ${steps}`,
+      step: (step, n) => `${step} ${num(n)}`,
+      thousands: (n) => `${n} Tsd.`,
+      waiting: 'wartet',
+      out: 'raus',
+      notToScale: 'Breiten nicht maßstäblich',
     },
     columns: {
       name: 'Quelle',
-      result: 'Letzter Lauf',
       found: 'Gefunden',
       fresh: 'Neu',
-      usage: 'Anfragen heute',
-      next: 'Nächster Lauf erlaubt',
+      usage: 'Anfragen',
     },
-    noRunYet: 'noch kein Lauf',
-    anyTime: 'jederzeit',
+    sourceNote: (result, next) => (next ? `${result} · nächster ${next}` : result),
+    blocked: 'gesperrt',
     after: (at) => `nach ${at}`,
     nothingNeedsYou: 'Nichts braucht Sie gerade.',
-    waiting: 'Wartet',
+    marks: { waiting: 'Wartet', blocked: 'Gesperrt', skipped: 'Übersprungen' },
     kinds: {
+      source_blocked: (name) => `${name} angehalten: Die Website hat die Anfragen gesperrt.`,
       source_empty: (name) =>
-        `${name} hat nichts gefunden, wo sonst Stellen waren; die Website hat sich vielleicht geändert.`,
-      budget_spent: (name) => `${name} hat sein Anfragebudget für heute aufgebraucht.`,
-      closed_in_preparation: (company, role) =>
-        `${company ?? 'Der Arbeitgeber'} hat ${role ?? 'eine Stelle'} entfernt, die Sie vorbereiten.`,
+        `${name} hat nichts gefunden: Die Website hat sich vielleicht geändert.`,
+      budget_spent: (name) => `${name} hat alle Anfragen für heute verbraucht.`,
+      collectFailed: (name, error) => `${name} ist fehlgeschlagen${error ? ` (${error})` : ''}.`,
+      evaluationFailed: (step, error) =>
+        `Der Schritt ${step} ist fehlgeschlagen${error ? ` (${error})` : ''}.`,
+      steps: { filter: 'Filter', rating: 'Bewertung', collect: 'Sammeln' },
+      builtInFailed: {
+        key_rejected: 'Bewertung angehalten: Anthropic hat den API-Schlüssel abgelehnt.',
+        billing: 'Bewertung angehalten: Anthropic hat wegen der Abrechnung abgelehnt.',
+        model_unavailable:
+          'Bewertung angehalten: Kein bekanntes Modell ist für den API-Schlüssel verfügbar.',
+        rate_limited: 'Bewertung angehalten: Anthropic hat die Anfragen begrenzt.',
+        unavailable: 'Bewertung angehalten: Anthropic war nicht erreichbar.',
+        interrupted: 'Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
+        fault: 'Bewertung durch einen Serverfehler angehalten.',
+      } as Readonly<Record<string, string>>,
+      builtInRejected: (error: string | null) =>
+        `Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? ` (${error})` : ''}.`,
+      builtInFailedOther: 'Die Bewertung ist fehlgeschlagen.',
+      skipped: (n) =>
+        `${num(n)} ${plural('de', n, { one: 'Stelle wurde', other: 'Stellen wurden' })} von der eingebauten Bewertung übersprungen.`,
       agent_queue: (n) =>
-        `${num(n)} ${n === 1 ? 'Stelle wartet' : 'Stellen warten'} auf den Agenten. Führen Sie /jobs evaluate in Claude Code aus.`,
+        `${num(n)} ${plural('de', n, { one: 'Stelle wartet', other: 'Stellen warten' })} auf die Bewertung.`,
+      closed_in_preparation: (company, role) =>
+        `${company ?? 'Der Arbeitgeber'} hat ${role ?? 'eine Stelle'} geschlossen, die Sie vorbereiten.`,
       duplicates_waiting: (n) =>
-        `${num(n)} ${n === 1 ? 'mögliches Duplikat wartet' : 'mögliche Duplikate warten'} darauf, dass Sie zusammenführen oder trennen.`,
-      cv_missing: `In „${PREPARE}“ warten Stellen, aber es gibt keinen Lebenslauf, mit dem sie verglichen werden.`,
+        `${num(n)} ${plural('de', n, { one: 'mögliches Duplikat wartet', other: 'mögliche Duplikate warten' })} auf Sie.`,
+      cv_missing: `Es gibt keinen Lebenslauf, mit dem die Stellen in „${PREPARE}“ verglichen werden.`,
       proposals_waiting: (n) =>
-        `${num(n)} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zur Änderung der Kriterien und Titelregeln.`,
+        `${num(n)} ${plural('de', n, { one: 'Vorschlag', other: 'Vorschläge' })} zur Änderung der Kriterien.`,
       unrecognisedPlaces: (n) => `${num(n)} ${n === 1 ? 'unerkannter Ort' : 'unerkannte Orte'}`,
       duplicatePlaces: (n) =>
         `${num(n)} ${n === 1 ? 'möglicher doppelter Ort' : 'mögliche doppelte Orte'}`,
-      source_blocked: (name, at, inARow) =>
-        `${name} hat die Anfragen${at ? ` um ${at}` : ''} abgelehnt${inARow ? `, ${num(inARow)}-mal in Folge` : ''}.`,
-      coolingUntil: (until) => `Pause bis ${until}.`,
-      collectFailed: (name, error) =>
-        `Der Lauf von ${name} ist fehlgeschlagen${error ? `: ${error}` : '.'}`,
-      evaluationFailed: (step, error) =>
-        `Der Schritt ${step} ist fehlgeschlagen${error ? `: ${error}` : '.'}`,
-      steps: { filter: 'Filter', rating: 'Bewertung', collect: 'Sammeln' },
-      builtInFailed: {
-        key_rejected:
-          'Eingebaute Bewertung angehalten: Anthropic hat den Schlüssel nicht angenommen. Ersetzen Sie ihn unter Einstellungen → KI.',
-        billing:
-          'Eingebaute Bewertung angehalten: Anthropic hat wegen der Abrechnung abgelehnt. Prüfen Sie das Guthaben in der Anthropic-Konsole.',
-        model_unavailable:
-          'Eingebaute Bewertung angehalten: Keines der Modelle, die der Server kennt, ist für diesen Anthropic-Schlüssel verfügbar. Wählen Sie die Modelle manuell oder aktualisieren Sie den Server.',
-        rate_limited:
-          'Eingebaute Bewertung angehalten: Anthropic hat die Anfragerate begrenzt. Starten Sie später.',
-        unavailable:
-          'Eingebaute Bewertung angehalten: Anthropic ist gerade nicht erreichbar. Starten Sie später.',
-        interrupted:
-          'Eingebaute Bewertung angehalten: Der Server wurde während des Laufs angehalten.',
-        fault: 'Eingebaute Bewertung durch einen Serverfehler angehalten; siehe Protokoll.',
-      } as Readonly<Record<string, string>>,
-      builtInRejected: (error: string | null) =>
-        `Eingebaute Bewertung angehalten: Anthropic hat die Anfrage abgelehnt${error ? `: ${error}` : '.'}`,
-      builtInFailedOther: 'Die eingebaute Bewertung ist fehlgeschlagen.',
       evaluation: 'Bewertung',
       aSource: 'Eine Quelle',
     },
-    links: {
-      vacancy: 'Stelle',
-      places: 'Orte',
-      proposals: 'Vorschläge',
-      ai: 'Einstellungen → KI',
-      cv: 'Ihr Lebenslauf',
+    fixes: {
+      replaceKey: 'Schlüssel ersetzen',
+      checkBilling: 'Abrechnung prüfen',
+      chooseModel: 'Modell wählen',
+      tryAgain: 'Erneut versuchen',
+      runs: 'Läufe ansehen',
+      sourceSettings: 'Quelleneinstellungen',
+      evaluateAgain: 'Neu bewerten',
+      evaluate: 'Bewerten',
+      open: 'Öffnen',
+      compare: 'Vergleichen',
+      addCv: 'Lebenslauf hinzufügen',
+      places: 'Orte prüfen',
+      proposals: 'Vorschläge ansehen',
     },
   },
+
   applied: {
     statuses: {
       applied: 'Beworben',

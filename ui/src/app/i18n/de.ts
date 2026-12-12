@@ -1133,11 +1133,11 @@ export const de: Catalog = {
     hintShortlist: 'nimmt sie in die Auswahl und schickt sie zu Vorbereiten,',
     hintReject: 'lehnt sie mit Grund ab,',
     hintUndo: 'nimmt eine Entscheidung zurück. Eine Stelle bleibt hier, bis Sie entscheiden.',
-    paneLabel: 'Ausgewählte Stelle',
+    paneLabel: 'Markierte Stelle',
     nothingToReview: 'Nichts zu sichten',
     nothingToReviewText:
       'Die Listen erscheinen, sobald Kriterien gespeichert sind und der Agent Stellen bewertet hat.',
-    nothingSelected: 'Nichts ausgewählt',
+    nothingSelected: 'Nichts markiert',
     goTo: (name, left) => `Zu ${name} (${num(left)})`,
     vacancies: 'Stellen',
     lists: {
@@ -1622,7 +1622,7 @@ export const de: Catalog = {
   },
   companies: {
     title: 'Firmen',
-    paneLabel: 'Ausgewählte Firma',
+    paneLabel: 'Markierte Firma',
     searchLabel: 'Name oder Alias',
     empty: 'Keine Firmen. Ein Arbeitgeber erscheint hier, sobald eine Quelle ihn nennt.',
     addLabel: 'Firma hinzufügen',
@@ -2295,7 +2295,7 @@ export const de: Catalog = {
       sentOn: (day) => `gesendet ${day}`,
       pages: 'Seiten der Bewerbungen',
       newestSentFirst: 'zuletzt gesendete zuerst',
-      nothingSelected: 'Nichts ausgewählt',
+      nothingSelected: 'Nichts markiert',
       segments: { open: 'Offen', follow_up: 'Nachfassen', closed: 'Abgeschlossen', all: 'Alle' },
       columns: {
         application: 'Bewerbung',
@@ -2605,7 +2605,7 @@ export const de: Catalog = {
         remote: 'Fernarbeit oder flexible Arbeitszeit',
         consulting: 'Beratung oder Personalverleih',
         redFlags:
-          'Warnzeichen der Firma: Entlassungen, Verluste oder Umbau in den letzten 12 Monaten',
+          'Warnsignal der Firma: Entlassungen, Verluste oder Umbau in den letzten 12 Monaten',
         salaryFloor: 'Das obere Ende der veröffentlichten Spanne liegt unter Ihrem Minimum',
         commute: 'Ein langer Arbeitsweg: 3 Tage oder mehr in einem Büro weit weg von zu Hause',
         frontend: 'Full-Stack mit grossem Frontend-Anteil in den Anforderungen',
@@ -2617,12 +2617,12 @@ export const de: Catalog = {
         salaryTarget: 'Lohnspanne',
         remote: 'Fernarbeit',
         consulting: 'Beratung',
-        redFlags: 'Warnzeichen der Firma',
+        redFlags: 'Warnsignal der Firma',
         salaryFloor: 'Spanne unter Minimum',
         commute: 'Arbeitsweg',
         frontend: 'Frontend',
       },
-      redFlagLabel: 'Warnzeichen der Firma',
+      redFlagLabel: 'Warnsignal der Firma',
       label: (label) => `Bezeichnung: ${label}`,
       live: {
         allPlusAndMinus: (minus) => `Alle Pluspunkte und der Minuspunkt „${minus}“`,

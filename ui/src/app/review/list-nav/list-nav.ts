@@ -523,9 +523,21 @@ export class ListNav {
     event.stopPropagation();
   }
 
+  /**
+   * Hiding the menu hands the focus back to its button inside `hidePopover`; the bubble the button opens on focus
+   * would be shown while the menu is still hiding, which the browser refuses. The picked list needs no bubble, so the
+   * button does not hear that focus.
+   */
   protected pickOther(id: string): void {
     this.picked.emit(id);
-    this.menu()?.nativeElement.hidePopover();
+    const button = this.otherButton()?.nativeElement;
+    const hearNothing = (event: Event) => event.stopImmediatePropagation();
+    button?.addEventListener('focusin', hearNothing, { capture: true });
+    try {
+      this.menu()?.nativeElement.hidePopover();
+    } finally {
+      button?.removeEventListener('focusin', hearNothing, { capture: true });
+    }
   }
 
   private menuItems(): HTMLElement[] {

@@ -129,6 +129,23 @@ describe('ListNav', () => {
       expect(hidePopover).toHaveBeenCalled();
     });
 
+    it('opens no bubble on its button when the menu hands the focus back while it hides', () => {
+      Object.defineProperty(menu(), 'hidePopover', {
+        value: () => button().dispatchEvent(new FocusEvent('focusin', { bubbles: true })),
+      });
+
+      menuItems()[1].click();
+
+      expect(selected).toEqual(['duplicates']);
+      expect(document.querySelector<HTMLElement>('.tip-bubble')?.hidden ?? true).toBe(true);
+    });
+
+    it('opens the bubble of its button on a later focus', () => {
+      button().dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+      expect(document.querySelector<HTMLElement>('.tip-bubble')?.hidden).toBe(false);
+    });
+
     it('moves only between the groups with the arrow keys', () => {
       vi.stubGlobal('matchMedia', () => ({ matches: true }));
 

@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.vacancy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
@@ -41,6 +42,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -1070,6 +1072,49 @@ class VacancyTest {
 
             assertThatThrownBy(() -> vacancy.backToReview(Actor.USER, LATER))
                     .isInstanceOf(IllegalTransitionException.class);
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', textBlock = """
+                EN | Vacancy v1 is New: only a shortlisted one, or one rejected before its application was prepared, goes back
+                RU | Вакансия v1 в статусе Новая: вернуть на просмотр можно только вакансию из шорт-листа или отклонённую до подготовки отклика
+                DE | Stelle v1 ist Neu: nur eine ausgewählte oder eine vor der Vorbereitung der Bewerbung abgelehnte geht zurück
+                """)
+        void backToReview_new_namesTheStatusInTheLanguage(MainLanguage language, String expected) {
+            Vacancy vacancy = VacancyFixture.create().decided(VacancyStatus.NEW).build();
+
+            assertThatExceptionOfType(IllegalTransitionException.class)
+                    .isThrownBy(() -> vacancy.backToReview(Actor.USER, LATER))
+                    .satisfies(e -> assertThat(e.message().in(language)).isEqualTo(expected));
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', textBlock = """
+                EN | Vacancy v1 is Fetched, expected New
+                RU | Вакансия v1 в статусе Текст скачан, ожидался один из Новая
+                DE | Stelle v1 ist Text geladen, erwartet Neu
+                """)
+        void shortlist_fetched_namesBothStatusesInTheLanguage(MainLanguage language, String expected) {
+            Vacancy vacancy = VacancyFixture.create().fetched().build();
+
+            assertThatExceptionOfType(IllegalTransitionException.class)
+                    .isThrownBy(() -> vacancy.shortlist(Actor.USER, LATER))
+                    .satisfies(e -> assertThat(e.message().in(language)).isEqualTo(expected));
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', textBlock = """
+                EN | Vacancy v1 is Discovered, expected Passed, New, Filtered
+                RU | Вакансия v1 в статусе Найдена, ожидался один из Прошла фильтр, Новая, Отсеяна
+                DE | Stelle v1 ist Gefunden, erwartet Filter bestanden, Neu, Aussortiert
+                """)
+        void returnToEvaluation_discovered_listsTheExpectedStatusesInTheLanguage(
+                MainLanguage language, String expected) {
+            Vacancy vacancy = VacancyFixture.create().discovered().build();
+
+            assertThatExceptionOfType(IllegalTransitionException.class)
+                    .isThrownBy(() -> vacancy.returnToEvaluation(Actor.USER, LATER))
+                    .satisfies(e -> assertThat(e.message().in(language)).isEqualTo(expected));
         }
 
         @Test

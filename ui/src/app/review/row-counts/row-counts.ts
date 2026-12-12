@@ -17,7 +17,8 @@ interface Cell {
  * marks of the criteria and the company red flag. A zero and a company without a red flag leave their cell empty: no
  * text, no fill, no bubble. The cell keeps its place, so position and colour together say what a filled one counts.
  * The bubbles list the rules and marks and say the fact of the red flag, on hover: a row leaves the Tab order to its
- * list. A screen reader hears one sentence.
+ * list. A screen reader hears one sentence. Under 900px (touch) the four cells are too small to press one by one: the
+ * whole column is one 40px press that opens one bubble with all of them.
  */
 @Component({
   selector: 'app-row-counts',
@@ -45,10 +46,12 @@ interface Cell {
         <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></svg>
       }
     </span>
+    <span class="press" [appTip]="pressTip()" tipSilent aria-hidden="true"></span>
     <span class="sr-only">{{ spoken() }}</span>
   `,
   styles: `
     :host {
+      position: relative;
       display: flex;
       flex-direction: column;
       width: 40px;
@@ -96,6 +99,17 @@ interface Cell {
     .cell.none + .cell {
       border-top-color: transparent;
     }
+    .press {
+      display: none;
+    }
+    @media (max-width: 899px) {
+      .press {
+        position: absolute;
+        inset: 0;
+        display: block;
+        min-width: 40px;
+      }
+    }
   `,
 })
 export class RowCounts {
@@ -113,6 +127,16 @@ export class RowCounts {
     const fact = this.redFlagFact();
     const name = this.t().review.counts.redFlag;
     return fact ? `${name}: ${fact}` : name;
+  });
+
+  /** Everything the cells say, for the one press of a phone; `null` when no cell has anything to say. */
+  protected readonly pressTip = computed(() => {
+    const said = this.cells()
+      .filter((cell) => !cell.none)
+      .map((cell) => (cell.kind === 'mark' ? cell.title : `${cell.text}: ${cell.title}`));
+    const flag = this.flagTip();
+    if (flag) said.push(flag);
+    return said.length > 0 ? said.join(' · ') : null;
   });
 
   protected readonly cells = computed<Cell[]>(() => {

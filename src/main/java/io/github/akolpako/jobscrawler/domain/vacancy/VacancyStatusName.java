@@ -2,6 +2,8 @@ package io.github.akolpako.jobscrawler.domain.vacancy;
 
 import io.github.akolpako.jobscrawler.domain.shared.Message;
 import io.github.akolpako.jobscrawler.domain.shared.MessageKey;
+import io.github.akolpako.jobscrawler.domain.shared.SharedRefusal;
+import java.util.Collection;
 import java.util.Locale;
 
 /** The name of a status in the user's language, as the interface names it, for a refusal that cites the status. */
@@ -23,6 +25,14 @@ public enum VacancyStatusName implements MessageKey {
     @Override
     public String key() {
         return "vacancy.status." + name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The names of several statuses, one after another, as a value of another message. */
+    public static Message listOf(Collection<VacancyStatus> statuses) {
+        return statuses.stream()
+                .map(VacancyStatusName::of)
+                .reduce((names, next) -> SharedRefusal.JOINED.with(names, next))
+                .orElseThrow(() -> new IllegalArgumentException("No statuses to name"));
     }
 
     /** The name of the status as a value of another message. */

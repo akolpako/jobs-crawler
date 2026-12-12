@@ -278,6 +278,13 @@ public class EvaluationService implements EvaluateUseCase {
         requireInBatch(submissions.stream().map(verdicts.vacancyId()).toList(), idsOf(members));
         checkAll(submissions, verdicts, active, now);
 
+        int expected = expectedToStore(submissions, verdicts, members);
+        Run counted = expected == 0
+                ? null
+                : journal.change(stage, now, run -> {
+                    run.submitted(expected, now);
+                    return run;
+                });
         List<Vacancy> accepted = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (S submission : submissions) {
@@ -288,15 +295,40 @@ public class EvaluationService implements EvaluateUseCase {
                 accepted.add(stored);
             }
         }
+        recount(stage, counted, accepted.size() - expected, now);
         int pending = vacancies.findByLeaseBatchId(batchId).size();
-        if (!accepted.isEmpty()) {
-            journal.change(stage, now, run -> {
-                run.submitted(accepted.size(), now);
-                return run;
-            });
-        }
         journal.settle(stage, active, now);
         return new Submitted(accepted, skipped, pending);
+    }
+
+    /**
+     * How many of the submissions are for members still in the stage's queue. They are counted before they are
+     * stored, while the batch's leases keep the stage's record open: storing the last one frees the last lease, and a
+     * read of the pipeline right after it may end the record.
+     */
+    private static <S> int expectedToStore(List<S> submissions, Verdicts<S> verdicts, List<Vacancy> members) {
+        Set<String> inQueue = members.stream()
+                .filter(member -> member.status() == verdicts.stage().queue())
+                .map(EvaluationService::idOf)
+                .collect(Collectors.toSet());
+        return (int) submissions.stream()
+                .map(verdicts.vacancyId())
+                .filter(inQueue::contains)
+                .count();
+    }
+
+    private void recount(EvaluationStage stage, @Nullable Run counted, int more, Instant now) {
+        if (more == 0) {
+            return;
+        }
+        if (counted == null) {
+            journal.change(stage, now, run -> {
+                run.submitted(more, now);
+                return run;
+            });
+            return;
+        }
+        journal.recount(counted, more, now);
     }
 
     private List<Vacancy> liveMembers(String batchId, EvaluationStage stage, Instant now) {

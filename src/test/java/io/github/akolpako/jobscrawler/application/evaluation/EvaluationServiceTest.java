@@ -87,6 +87,7 @@ class EvaluationServiceTest {
     private static final Duration PAST_LEASE = Duration.ofMinutes(31);
     private static final FilterVerdict PASS = new FilterVerdict(Verdict.PASS, List.of(), List.of());
     private static final int LOST_TO_ANOTHER_INSTANCE = 3;
+    private static final String BUILT_IN_RUN_ID = "built-in-1";
     private static final RatingVerdict LEAD_AND_JAVA = new RatingVerdict(List.of(1, 2), List.of(), List.of(), "Lead.");
 
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
@@ -921,6 +922,33 @@ class EvaluationServiceTest {
         }
 
         @Test
+        void submitFilter_pipelineReadAfterLastVerdict_countsIntoTheBuiltInRecord() {
+            String id = fetched();
+            EvaluationService builtIn = service(new PipelineReadAfterEachVerdict(vacancies, service), criteria);
+            Batch batch = builtIn.nextBatch(EvaluationStage.FILTER, 10, null, Set.of(), BUILT_IN_RUN_ID)
+                    .orElseThrow();
+
+            builtIn.submitFilter(batch.id(), List.of(pass(id)));
+
+            RunsAssert.assertThat(journal())
+                    .singleElement()
+                    .hasBuiltInRunId(BUILT_IN_RUN_ID)
+                    .hasCounters(RunCounters.evaluation(1, 1))
+                    .isOk();
+        }
+
+        @Test
+        void submitFilter_vacancyLeftQueueBeforeItsVerdictWasStored_takesItOutOfTheCount() {
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            EvaluationService racing = service(new AnotherInstanceBlocksBeforeVerdict(vacancies, id), criteria);
+
+            racing.submitFilter(batch.id(), List.of(pass(id)));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(1, 0));
+        }
+
+        @Test
         void recordRefusal_batchOut_writesItIntoTheOpenFilterRecord() {
             fetched(LocalDate.of(2026, 11, 13));
             fetched(LocalDate.of(2026, 11, 12));
@@ -1126,6 +1154,47 @@ class EvaluationServiceTest {
             taken.lease(new Lease("another-batch", VacancyStatus.FETCHED, 1, NOW.plus(PAST_LEASE)));
             super.update(taken);
             throw new ConcurrentUpdateException(StoreRefusal.VACANCY_CHANGED.with(String.valueOf(vacancy.id())));
+        }
+    }
+
+    private static final class AnotherInstanceBlocksBeforeVerdict extends ForwardingVacancyRepository {
+
+        private final String id;
+        private boolean blocked;
+
+        AnotherInstanceBlocksBeforeVerdict(VacancyRepository delegate, String id) {
+            super(delegate);
+            this.id = id;
+        }
+
+        @Override
+        public Vacancy update(Vacancy vacancy) {
+            if (!blocked && id.equals(vacancy.id()) && vacancy.lease() == null) {
+                blocked = true;
+                Vacancy other = super.findById(id).orElseThrow();
+                other.filterOutBlocked(NOW);
+                super.update(other);
+            }
+            return super.update(vacancy);
+        }
+    }
+
+    private static final class PipelineReadAfterEachVerdict extends ForwardingVacancyRepository {
+
+        private final EvaluationService pipeline;
+
+        PipelineReadAfterEachVerdict(VacancyRepository delegate, EvaluationService pipeline) {
+            super(delegate);
+            this.pipeline = pipeline;
+        }
+
+        @Override
+        public Vacancy update(Vacancy vacancy) {
+            Vacancy stored = super.update(vacancy);
+            if (stored.lease() == null && stored.status() != VacancyStatus.FETCHED) {
+                pipeline.activity();
+            }
+            return stored;
         }
     }
 

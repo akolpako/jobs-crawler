@@ -42,7 +42,11 @@ test.describe('Evaluate', () => {
     await expect(current).toContainText(LONG_ROLE);
     await expect(pane.locator('h3')).toHaveText(LONG_ROLE);
     await expect(pane.locator('app-rating-why h4')).toContainText('Why Green');
-    await expect(pane).toContainText('Role scope: ownership of services');
+    await expect(pane.locator('app-chip .chip').first()).toHaveText('Plus: Staff scope');
+    await expect(pane.locator('app-chip .chip').first()).toHaveAttribute(
+      'aria-description',
+      /^Role scope: ownership of services/,
+    );
     await expectAccessible(page, 'app-evaluate-page');
 
     await page.keyboard.press('j');
@@ -68,7 +72,7 @@ test.describe('Evaluate', () => {
 
     const quote = pane.locator('mark.minus', { hasText: 'Half of the work is Angular' });
     await expect(pane.locator('mark.minus')).toHaveCount(2);
-    await pane.getByRole('button', { name: /Minus: Full-stack.*Show in the text/ }).click();
+    await pane.getByRole('button', { name: /Minus: Half Angular.*Show in the text/ }).click();
     await expect(quote).toBeFocused();
   });
 

@@ -325,7 +325,7 @@
       { kind: 'rejected', band: 2, role: 'Lead Java Developer', score: 31, company: 'Kessler Consulting Partners', place: at('Greater Zurich Area', 'zurich'), date: '6 Nov',
         rejected: { reason: 'Consulting', on: '21 Nov' },
         facts: [['Office', '3 days'], ['Language', 'English']], sources: ['jobs.ch'],
-        plus: ['Lead scope', 'Java, Spring'], minus: ['Consulting', '3 office days outside Bern'],
+        plus: ['Lead scope', 'Java, Spring'], minus: ['Consulting', 'Zurich, 3 days'],
         summary: 'Placed at a bank client for 12 months, extension likely.' },
       { kind: 'rejected', band: 1, role: 'Senior Java Engineer, Trading Back Office', score: 61, company: 'Limmat Securities AG', place: at('Zurich, Zurich, Switzerland', 'zurich'), date: '4 Nov',
         rejected: { reason: 'Commute', on: '18 Nov' },
@@ -369,7 +369,7 @@
     'Office 3 days': 'Office: more than two days a week in the office',
     'Office 4 days': 'Office: more than two days a week in the office',
     '4 office days': 'Office: more than two days a week in the office',
-    '3 office days outside Bern': 'Office: more than two days a week in the office',
+    'Zurich, 3 days': 'Office: more than two days a week in the office',
     'Consulting': 'Company type: a product company with its own engineering, not a body lease',
   };
   // What each found thing adds to the score or takes from it; invented, like the rules. A vacancy that passed the
@@ -381,7 +381,7 @@
     'Payments': 10, 'Regulated systems': 12, 'Customer data': 12, 'Transport': 12, 'Infrastructure': 26, 'Data platform': 20,
     'Product company': 6,
     'Company red flag': -16, 'Commute': -8, 'Salary ceiling below target': -5, 'Algorithmic rounds': -4,
-    'Office 3 days': -3, 'Office 4 days': -8, '4 office days': -5, '3 office days outside Bern': -9, 'Consulting': -30,
+    'Office 3 days': -3, 'Office 4 days': -8, '4 office days': -5, 'Zurich, 3 days': -9, 'Consulting': -30,
   };
   // Dates of the brief in the one format of the screen: 2026-11 reads Nov 2026.
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

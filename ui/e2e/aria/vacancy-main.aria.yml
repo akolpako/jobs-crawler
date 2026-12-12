@@ -25,8 +25,8 @@
 - heading /Green band Evaluated \d+ Nov \d+, \d+:\d+, criteria version 1\./ [level=2]
 - paragraph:
   - img /Score \d+ of \d+, green/: /\d+/
-  - text: /\+2 Role scope, \+3 Stack, \+1 Domain, \+1 Product company = 7, \d+\/\d+/
-- text: "+ Plus: Role scope: ownership of services, design or mentoring in the description + Plus: Stack: Java or Kotlin, Spring + Plus: Domain: software products used by many customers + Plus: Product company"
+  - text: /\+2 Staff scope, \+3 Java, Spring, Kafka, \+1 Regulated domain, \+1 Own product = 7, \d+\/\d+/
+- text: "+ Plus: Staff scope + Plus: Java, Spring, Kafka + Plus: Regulated domain + Plus: Own product"
 - paragraph: Staff scope on the settlement platform; Java, Spring and Kafka.
 - heading "Company" [level=2]
 - paragraph: /Card and instant payment processor owned by Swiss banks, about \d+ people\./

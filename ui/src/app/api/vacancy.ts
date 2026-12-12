@@ -33,6 +33,8 @@ export type StatusChange = Schemas['ChangeBody'];
 export type RuleBreach = Schemas['RuleBody'];
 /** The words of a vacancy text that show minus `n`, quoted by the rating. */
 export type MinusQuote = Schemas['MinusQuoteBody'];
+/** What the rater found in the text for one plus or minus, by its number: up to three words. */
+export type Finding = Schemas['FindingBody'];
 /** The agent's English translation of a vacancy's text. */
 export type Translation = Schemas['TranslationBody'];
 /** The vacancy with everything stored about it (`GET /api/vacancies/{id}`). */

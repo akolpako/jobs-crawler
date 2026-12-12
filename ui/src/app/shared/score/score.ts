@@ -34,7 +34,7 @@ export function scoreBreakdown(
 
 /**
  * The score of a vacancy from 0 to 100 in the colour of its band; its bubble spells out the breakdown. As a `tile` it
- * is a 36px square that stands instead of the company avatar in a Review row. With `reach` the keyboard opens the
+ * is a 36px square (40px on a phone) that stands instead of the company avatar in a Review row. With `reach` the keyboard opens the
  * bubble too; a score inside a row of a list leaves the Tab order to the list.
  */
 @Component({
@@ -79,6 +79,13 @@ export function scoreBreakdown(
       border-radius: var(--r-m);
       font-size: var(--t-body);
       line-height: 1;
+    }
+    /* On a phone the tile only opens its bubble: a finger needs 40px. */
+    @media (max-width: 899px) {
+      .tile {
+        width: 40px;
+        height: 40px;
+      }
     }
     .green {
       background: var(--plus-soft);

@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
 
@@ -24,6 +24,7 @@ export interface ChipText {
 @Component({
   selector: 'app-chip',
   imports: [Tip],
+  host: { '[class.touch]': 'touch()' },
   template: `@if (action(); as label) {
       <button
         type="button"
@@ -106,6 +107,19 @@ export interface ChipText {
       content: '?';
       font-weight: 500;
     }
+    /* A finger reaches a chip that opens a bubble or acts in 40px of height, its 24px and 8px above and below. */
+    @media (max-width: 899px) {
+      :host(.touch) .tipped,
+      :host(.touch) button.chip {
+        position: relative;
+      }
+      :host(.touch) .tipped::after,
+      :host(.touch) button.chip::after {
+        content: '';
+        position: absolute;
+        inset: -8px 0;
+      }
+    }
     .system {
       background: transparent;
       border: 1px dashed var(--line-strong);
@@ -123,6 +137,8 @@ export class Chip {
   readonly hint = input<string>();
   /** What pressing the chip does, such as `Show in the text`; a plain chip without it. */
   readonly action = input<string | null>(null);
+  /** On a phone the chip takes a press 40px high; its row of chips leaves the room for it. */
+  readonly touch = input(false, { transform: booleanAttribute });
   readonly pressed = output();
 
   /** The bubble of a chip that acts: the rule, then what pressing it does. */

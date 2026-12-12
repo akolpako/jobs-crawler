@@ -125,20 +125,34 @@ describe('DigestPage before the first collection', () => {
       'No rejections in the last 30 days.',
     );
     expect(element.querySelector('app-data-table')?.textContent).toContain('No source is enabled.');
-    expect(element.querySelector('app-funnel svg')?.getAttribute('aria-label')).toBe(
-      'Funnel, all time: Found 0, Fully loaded 0, Rated 0, Shortlisted 0, Applied 0',
-    );
-    expect(element.querySelectorAll('app-funnel path.exit')).toHaveLength(0);
+    expect(element.querySelector('app-funnel')?.textContent?.trim()).toBe('Nothing found yet.');
   });
 
-  it('says when the reasons of the month cannot be read and still shows the rest', async () => {
+  it('says when the reasons of the month cannot be read, offers to read them again and still shows the rest', async () => {
     await open((request) => request.flush(null, { status: 503, statusText: 'Down' }));
 
-    expect(element.querySelector('[role=alert]')?.textContent?.trim()).toBe(
+    expect(element.querySelector('[role=alert] .text')?.textContent).toBe(
       'The server failed; its log says why.',
     );
+    expect(element.querySelector('[role=alert] button')?.textContent?.trim()).toBe('Retry');
+    expect(element.textContent).not.toContain('No rejections');
     expect(element.querySelector('app-pipeline')).not.toBeNull();
-    expect(element.querySelector('app-funnel svg')).not.toBeNull();
+    expect(element.querySelector('app-attention')).not.toBeNull();
+    expect(element.querySelector('app-funnel')).not.toBeNull();
+  });
+
+  it('reads the reasons of the month again on Retry', async () => {
+    await open((request) => request.flush(null, { status: 503, statusText: 'Down' }));
+
+    element.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
+    TestBed.tick();
+    http
+      .expectOne((request) => request.url === '/api/stats')
+      .flush(stats({ rejectReasons: [] }));
+    await settled();
+
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.textContent).toContain('No rejections in the last 30 days.');
   });
 });
 

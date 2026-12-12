@@ -18,6 +18,13 @@ const PREPARE = 'Подготовка';
 const SKIPPED_VIEW = 'Пропущены встроенной оценкой';
 const EVALUATE_AGAIN = 'Оценить заново';
 /** A date that ends with the dot of its short month (`4 дек.`, `4. Dez.`) gets no second dot at the end of a sentence. */
+/** Why a vacancy is in a group of the score, said of the vacancy rather than of the list. */
+const WHY_BAND: Readonly<Record<string, string>> = {
+  green: 'Почему зелёная',
+  yellow: 'Почему жёлтая',
+  red: 'Почему красная',
+};
+
 const end = (text: string) => (text.endsWith('.') ? text : `${text}.`);
 
 export const ru: Catalog = {
@@ -740,7 +747,7 @@ export const ru: Catalog = {
     },
     proposals: {
       page: {
-        lead: 'Изменения критериев и фильтра названий, которые агент предлагает по вашим причинам отказа, своим пометкам «Другое» и проверке заголовков. Принятое сохраняется так же, как ваша собственная правка. Три отказа по одной причине: агент предлагает изменить критерии.',
+        lead: 'Изменения критериев и фильтра названий, которые агент предлагает по вашим причинам отклонения, своим пометкам «Другое» и проверке заголовков. Принятое сохраняется так же, как ваша собственная правка. Три отклонения по одной причине: агент предлагает изменить критерии.',
         status: 'Статус',
         segments: {
           pending: 'Ждут',
@@ -751,7 +758,7 @@ export const ru: Catalog = {
         },
         noneWait: 'Предложений не ждёт',
         noneWaitText:
-          'В конце /jobs evaluate агент предлагает изменение, когда причина отказа, пометка «Другое» или слово фильтра названий встречаются достаточно часто.',
+          'В конце /jobs evaluate агент предлагает изменение, когда причина отклонения, пометка «Другое» или слово фильтра названий встречаются достаточно часто.',
         showAll: 'Показать все',
         noneHere: 'Здесь пусто',
         noneHereText: 'Нет предложений с таким статусом.',
@@ -834,9 +841,9 @@ export const ru: Catalog = {
           title_override: 'исключения',
         },
         kinds: { hard_rule: 'жёсткое правило', plus: 'плюс', minus: 'минус', rule: 'правило' },
-        units: { reject_reasons: 'отказов', other_marks: 'пометок', title_audit: 'заголовков' },
+        units: { reject_reasons: 'отклонений', other_marks: 'пометок', title_audit: 'заголовков' },
         from: {
-          reject_reasons: 'По вашим причинам отказа',
+          reject_reasons: 'По вашим причинам отклонения',
           other_marks: 'По пометкам агента «Другое»',
           title_audit: 'По проверке заголовков',
         },
@@ -1181,7 +1188,7 @@ export const ru: Catalog = {
     },
     progress: {
       title: (decided, total) =>
-        `Решено в этот заход: ${num(decided)} из ${num(total)} вакансий групп`,
+        `Решено вакансий групп за этот заход: ${num(decided)} из ${num(total)}.`,
       left: 'осталось',
     },
     nav: { lists: 'Списки', otherLists: 'Другие списки', other: 'Другие' },
@@ -1209,7 +1216,7 @@ export const ru: Catalog = {
       compare: 'Сравнить…',
     },
     companyWatched: 'Компания под наблюдением',
-    why: (list) => `Почему «${list}»`,
+    why: (list, band) => WHY_BAND[band] ?? `Почему «${list}»`,
     whyWord: 'Почему',
     company: 'Компания',
     vacancyText: 'Текст вакансии',
@@ -2095,9 +2102,9 @@ export const ru: Catalog = {
     attention: 'Требует внимания',
     funnel: 'Воронка',
     funnelNote: 'за всё время',
-    whyReject: 'Почему вы отказываете',
+    whyReject: 'Почему вы отклоняете',
     whyRejectNote: 'последние 30 дней',
-    noRejections: 'За последние 30 дней отказов нет.',
+    noRejections: 'За последние 30 дней вы ничего не отклонили.',
     sourcesToday: 'Источники сегодня',
     noSource: 'Нет источников',
     chart: {
@@ -2105,7 +2112,7 @@ export const ru: Catalog = {
         found: 'Найдено',
         loaded: 'Загружено',
         rated: 'Оценено',
-        shortlisted: 'Отобрано',
+        shortlisted: 'В шорт-листе',
         applied: 'Отклики',
       },
       words: {
@@ -2118,7 +2125,7 @@ export const ru: Catalog = {
         new: 'новые',
         watched: 'наблюдение',
         to_apply: 'к отклику',
-        rejected: 'отказ',
+        rejected: 'отклонено',
         closed: 'закрыто',
       },
       phrases: {
@@ -2141,6 +2148,7 @@ export const ru: Catalog = {
       waiting: 'ждут',
       out: 'выбыли',
       notToScale: 'ширина не в масштабе',
+      nothingFound: 'Пока ничего не найдено.',
     },
     columns: {
       name: 'Источник',
@@ -2646,7 +2654,7 @@ export const ru: Catalog = {
         { kind: 'fin', text: 'Готово: CV сверено с вакансией' },
       ] as readonly ConsoleLine[],
       agentNote:
-        'Оценку запускает /jobs evaluate. Подготовка отобранной вакансии это отдельная команда, /jobs prepare: о ней на следующем шаге.',
+        'Оценку запускает /jobs evaluate. Подготовка вакансии из шорт-листа это отдельная команда, /jobs prepare: о ней на следующем шаге.',
       install: 'Установить скил',
       connection: 'Подключение',
       mcpWhere: 'Добавьте в .mcp.json проекта, где работает Claude Code:',
@@ -2664,7 +2672,7 @@ export const ru: Catalog = {
     },
     cv: {
       title: 'Нужна ли помощь с CV?',
-      lead: 'Prepare необязателен: отобранную вакансию можно сразу отметить отправленной. Если загрузить CV, приложение без ИИ покажет, что увидит система отбора (ATS), и сравнит CV с вакансией.',
+      lead: 'Prepare необязателен: вакансию из шорт-листа можно сразу отметить отправленной. Если загрузить CV, приложение без ИИ покажет, что увидит система отбора (ATS), и сравнит CV с вакансией.',
       upload: 'Загрузить CV',
       uploadWhat: 'Проверка CV под вакансию в Prepare.',
       none: 'Без CV',

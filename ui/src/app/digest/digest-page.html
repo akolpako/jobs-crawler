@@ -37,53 +37,60 @@
     </section>
 
     @if (error(); as message) {
-      <p class="notice-error message" role="alert">{{ message }}</p>
+      <app-load-problem class="message" [text]="message" (retried)="retry()" />
     }
 
     <section class="block cols">
-      <div class="box">
-        <h2>{{ t().digest.attention }}</h2>
-        <app-attention [items]="attention()" (acted)="pipeline.act($event)" />
-      </div>
-      <div class="box">
-        <h2>
-          {{ t().digest.funnel }}<small>{{ t().digest.funnelNote }}</small>
-        </h2>
-        <app-funnel [steps]="funnel()" />
-      </div>
-      <div class="box">
-        <h2>
-          {{ t().digest.whyReject }}<small>{{ t().digest.whyRejectNote }}</small>
-        </h2>
-        @if (reasons().length > 0) {
-          <app-bar-list [bars]="reasons()" />
-        } @else {
-          <p class="note">{{ t().digest.noRejections }}</p>
-        }
-      </div>
-      <div class="box">
-        <h2>{{ t().digest.sourcesToday }}</h2>
-        <app-data-table
-          [caption]="t().digest.sourcesToday"
-          [columns]="sourceColumns()"
-          [rows]="sourceRows()"
-          [emptyText]="t().digest.noSource"
-        >
-          <ng-template appCell="name" let-row>
-            <span class="cell-st"
-              ><app-status-icon [kind]="row.status" [label]="row.label" /><b>{{
-                row.name
-              }}</b></span
-            >
-            @if (row.note) {
-              <span class="src-note">{{ row.note }}</span>
-            }
-          </ng-template>
-          <ng-template appCell="usage" let-row>
-            <app-usage [used]="row.used" [limit]="row.limit" />
-          </ng-template>
-        </app-data-table>
-      </div>
+      @if (shown().pipeline) {
+        <div class="box">
+          <h2>{{ t().digest.attention }}</h2>
+          <app-attention [items]="attention()" (acted)="pipeline.act($event)" />
+        </div>
+        <div class="box">
+          <h2>
+            {{ t().digest.funnel }}<small>{{ t().digest.funnelNote }}</small>
+          </h2>
+          <app-funnel [steps]="funnel()" />
+        </div>
+      }
+      @if (shown().reasons) {
+        <div class="box">
+          <h2>
+            {{ t().digest.whyReject }}<small>{{ t().digest.whyRejectNote }}</small>
+          </h2>
+          @if (reasons().length > 0) {
+            <app-bar-list [bars]="reasons()" />
+          } @else {
+            <p class="note">{{ t().digest.noRejections }}</p>
+          }
+        </div>
+      }
+      @if (shown().sources) {
+        <div class="box">
+          <h2>{{ t().digest.sourcesToday }}</h2>
+          <app-data-table
+            [caption]="t().digest.sourcesToday"
+            [columns]="sourceColumns()"
+            [rows]="sourceRows()"
+            [emptyText]="t().digest.noSource"
+            [tight]="true"
+          >
+            <ng-template appCell="name" let-row>
+              <span class="cell-st"
+                ><app-status-icon [kind]="row.status" [label]="row.label" /><b>{{
+                  row.name
+                }}</b></span
+              >
+              @if (row.note) {
+                <span class="src-note">{{ row.note }}</span>
+              }
+            </ng-template>
+            <ng-template appCell="usage" let-row>
+              <app-usage [used]="row.used" [limit]="row.limit" [phoneBar]="false" />
+            </ng-template>
+          </app-data-table>
+        </div>
+      }
     </section>
   } @else {
     <p class="note" role="status">{{ t().common.loading }}</p>

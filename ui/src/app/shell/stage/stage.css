@@ -149,6 +149,10 @@ a.run.off:hover {
     gap: 2px;
     padding: 6px 2px;
   }
+  /* The stage is pressed by a finger: its link is 40px high. */
+  :host(.strip) > a:not(.run) {
+    min-height: 40px;
+  }
   :host(.strip.current) {
     flex: 0 1 auto;
     min-width: 0;

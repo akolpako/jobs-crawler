@@ -155,7 +155,7 @@ export function bandRule(
           @if (vacancy.rating; as rating) {
             <section>
               <app-rating-why
-                [title]="t().review.why(bandName(t(), rating.group))"
+                [title]="t().review.why(bandName(t(), rating.group), rating.group)"
                 [note]="paneRule()"
                 [score]="rating.score"
                 [band]="rating.group"

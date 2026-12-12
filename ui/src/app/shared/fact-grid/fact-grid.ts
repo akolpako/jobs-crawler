@@ -10,12 +10,15 @@ export interface Fact {
   readonly template?: TemplateRef<unknown>;
 }
 
-/** Facts in cells that wrap, 104px at least: five stand in one row of the Review pane at 1440. */
+/**
+ * Facts in cells that wrap, 104px at least: five stand in one row of the Review pane at 1440. `inline` writes them as
+ * one line of label and value that wraps, for a short version with no room for cells.
+ */
 @Component({
   selector: 'app-fact-grid',
   imports: [NgTemplateOutlet],
   template: `
-    <dl class="grid-facts">
+    <dl class="grid-facts" [class.inline]="inline()">
       @for (fact of facts(); track $index) {
         <div>
           <dt>{{ fact.label }}</dt>
@@ -51,6 +54,25 @@ export interface Fact {
       margin: 0;
       font-weight: 500;
     }
+    .inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      border-block: 0;
+    }
+    .inline div {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      padding: 0;
+    }
+    .inline dt {
+      color: var(--muted);
+      font-size: var(--t-body);
+    }
+    .inline dd {
+      font-weight: 400;
+    }
     a {
       color: inherit;
       text-decoration: none;
@@ -64,4 +86,5 @@ export interface Fact {
 })
 export class FactGrid {
   readonly facts = input.required<readonly Fact[]>();
+  readonly inline = input(false);
 }

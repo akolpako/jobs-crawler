@@ -1191,7 +1191,7 @@ export const de: Catalog = {
     },
     progress: {
       title: (decided, total) =>
-        `In diesem Durchgang entschieden: ${num(decided)} von ${num(total)} Stellen der Gruppen`,
+        `In diesem Durchgang entschiedene Stellen der Gruppen: ${num(decided)} von ${num(total)}.`,
       left: 'offen',
     },
     nav: { lists: 'Listen', otherLists: 'Weitere Listen', other: 'Weitere' },
@@ -2136,7 +2136,7 @@ export const de: Catalog = {
         found: 'Gefunden',
         loaded: 'Geladen',
         rated: 'Bewertet',
-        shortlisted: 'Vorgemerkt',
+        shortlisted: 'Ausgewählt',
         applied: 'Beworben',
       },
       words: {
@@ -2173,6 +2173,7 @@ export const de: Catalog = {
       waiting: 'wartet',
       out: 'raus',
       notToScale: 'Breiten nicht maßstäblich',
+      nothingFound: 'Noch nichts gefunden.',
     },
     columns: {
       name: 'Quelle',

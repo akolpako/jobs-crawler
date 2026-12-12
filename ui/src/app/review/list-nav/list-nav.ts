@@ -91,9 +91,9 @@ const STEPS: Readonly<Record<string, number>> = {
               <span class="text">
                 <span class="name">{{ item.name }}</span>
               </span>
-              <span class="n" [class.zero]="item.count === 0" [class.quiet]="item.passive">{{
-                item.count
-              }}</span>
+              @if (item.count > 0) {
+                <span class="n" [class.quiet]="item.passive">{{ item.count }}</span>
+              }
             </button>
           }
         </div>
@@ -119,9 +119,9 @@ const STEPS: Readonly<Record<string, number>> = {
             </svg>
           </span>
           <span class="name">{{ pickedOther()?.name ?? t().review.nav.other }}</span>
-          <span class="n" [class.quiet]="pickedOther()?.passive">{{
-            pickedOther()?.count ?? otherCount()
-          }}</span>
+          @if (otherShown(); as n) {
+            <span class="n" [class.quiet]="pickedOther()?.passive">{{ n }}</span>
+          }
           <span class="caret" aria-hidden="true">▾</span>
         </button>
         <div
@@ -147,7 +147,9 @@ const STEPS: Readonly<Record<string, number>> = {
                 <svg class="i" viewBox="0 0 24 24"><path [attr.d]="icons[item.icon!]" /></svg>
               </span>
               <span class="name">{{ item.name }}</span>
-              <span class="n" [class.quiet]="item.passive">{{ item.count }}</span>
+              @if (item.count > 0) {
+                <span class="n" [class.quiet]="item.passive">{{ item.count }}</span>
+              }
             </button>
           }
         </div>
@@ -234,10 +236,6 @@ const STEPS: Readonly<Record<string, number>> = {
       line-height: 20px;
       text-align: center;
       font-variant-numeric: tabular-nums;
-    }
-    .n.zero {
-      background: none;
-      color: var(--faint);
     }
     .tab[aria-selected='true'] {
       background: var(--panel);
@@ -457,6 +455,8 @@ export class ListNav {
   protected readonly pickedOther = computed(
     () => this.others().find((item) => item.id === this.selected()) ?? null,
   );
+  /** The count on the "Other" button: of the open other list, or what waits in all of them; none for a zero. */
+  protected readonly otherShown = computed(() => this.pickedOther()?.count ?? this.otherCount());
 
   protected readonly parts = computed(() => {
     const groups = this.items().filter((item) => item.mark);

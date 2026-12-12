@@ -13,6 +13,7 @@ import { Pipeline } from '../shell/pipeline/pipeline';
 import { Sheet } from '../shared/sheet/sheet';
 import { StatusIcon, StatusKind } from '../shared/status-icon/status-icon';
 import { Usage } from '../shared/usage/usage';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionList } from './attention/attention';
 import { Funnel } from './funnel/funnel';
 import { attentionItems } from './attention-view';
@@ -59,6 +60,7 @@ interface SourceToday {
     Funnel,
     StatusIcon,
     Usage,
+    LoadProblem,
   ],
   templateUrl: './digest-page.html',
   styleUrl: './digest-page.css',
@@ -93,8 +95,17 @@ export class DigestPage {
    * so nothing on it moves when they come.
    */
   protected readonly ready = computed(
-    () => !this.pipeline.loading() && answered(this.settings) && answered(this.month),
+    () =>
+      !this.pipeline.loading() &&
+      [this.settings, this.month, this.sources, this.launches].every(answered),
   );
+
+  /** A box shows only what its read answered: one that failed would claim an empty state it does not know. */
+  protected readonly shown = computed(() => ({
+    pipeline: this.pipeline.value() !== null,
+    reasons: this.month.hasValue(),
+    sources: this.sources.hasValue() && this.launches.hasValue(),
+  }));
 
   protected readonly funnel = computed(() => this.pipeline.value()?.funnel ?? []);
 
@@ -143,10 +154,23 @@ export class DigestPage {
     return { from: isoDay(this.now, zone, daysBefore), to: isoDay(this.now, zone) };
   }
 
+  /** The first read that failed, in one sentence; the settings fall back to the zone of a server without them. */
   protected readonly error = computed(() => {
-    const error = this.month.error();
+    const error =
+      this.pipeline.failure() ??
+      this.month.error() ??
+      this.sources.error() ??
+      this.launches.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+
+  /** Reads again what failed. */
+  protected retry(): void {
+    if (this.pipeline.failure()) this.pipeline.reload();
+    for (const read of [this.month, this.sources, this.launches]) {
+      if (read.error()) read.reload();
+    }
+  }
 }
 
 /** A read that has its value or has failed. */

@@ -1210,7 +1210,7 @@ export const en = {
     },
     progress: {
       title: (decided: number, total: number) =>
-        `Decided in this visit: ${num(decided)} of ${num(total)} vacancies of the groups`,
+        `Vacancies of the groups decided in this visit: ${num(decided)} of ${num(total)}.`,
       left: 'left',
     },
     nav: { lists: 'Lists', otherLists: 'Other lists', other: 'Other' },
@@ -1238,7 +1238,8 @@ export const en = {
       compare: 'Compare…',
     },
     companyWatched: 'Company watched',
-    why: (list: string) => `Why ${list}`,
+    /** The heading of the reasons in the pane; `band` is the key of a group of the score, for a language that names it otherwise. */
+    why: (list: string, _band: string) => `Why ${list}`,
     whyWord: 'Why',
     company: 'Company',
     vacancyText: 'Vacancy text',
@@ -2201,6 +2202,7 @@ export const en = {
       waiting: 'waiting',
       out: 'out',
       notToScale: 'widths not to scale',
+      nothingFound: 'Nothing found yet.',
     },
     columns: {
       name: 'Source',

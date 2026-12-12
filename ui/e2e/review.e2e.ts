@@ -1,3 +1,4 @@
+import { type Page } from '@playwright/test';
 import {
   dayMasks,
   expect,
@@ -40,6 +41,19 @@ test.describe('Review', () => {
     );
     await expect(review.pane).toContainText('Card and instant payment processor');
     await expect(review.pane).toContainText('Own the architecture of the settlement services');
+  });
+
+  test('says the red flag of the company in the bubble of its minus and leaves out a company without a brief', async () => {
+    await review.open('yellow');
+    await review.row('Senior Java Developer').click();
+    const chip = review.pane.locator('app-chip .minus', { hasText: 'Company red flag' });
+
+    await expect(chip).toHaveAttribute(
+      'aria-description',
+      'Company red flag: Cut 120 jobs in engineering',
+    );
+    await expect(review.pane.locator('h4')).not.toContainText(['Company']);
+    await expect(review.pane.locator('app-company-card')).toHaveCount(0);
   });
 
   test('at 1440px five facts of the pane stand in one row', async () => {
@@ -618,6 +632,58 @@ for (const theme of ['light', 'dark'] as const) {
 
       await expect(page).toHaveScreenshot(`review-minus-quotes-${theme}.png`);
       await expectAccessible(page, 'app-review-page');
+    });
+  });
+}
+
+const LOOKS = {
+  light: { colorScheme: 'light', viewport: { width: 1440, height: 900 } },
+  dark: { colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
+  phone: { colorScheme: 'light', viewport: { width: 390, height: 844 } },
+} as const;
+
+for (const [look, options] of Object.entries(LOOKS)) {
+  test.describe(`Review, ${look}, nothing to show`, () => {
+    test.use(options);
+
+    test('says a failed read in one problem row with Retry', async ({ page }) => {
+      await page.route('**/api/review', (route) => route.abort());
+      await page.goto('/review');
+      const problem = page.locator('app-review-page app-load-problem [role=alert]');
+
+      await expect(problem).toHaveText(/The server is not reachable\.\s*Retry/);
+      await expect(page.locator('app-review-page .pane-empty')).toHaveCount(0);
+      await expect(page).toHaveScreenshot(`review-unreachable-${look}.png`);
+      await expectAccessible(page, 'app-review-page');
+
+      await page.unroute('**/api/review');
+      await problem.getByRole('button', { name: 'Retry' }).click();
+
+      await expect(problem).toHaveCount(0);
+      await expect(page.locator('li[app-vacancy-row]').first()).toBeVisible();
+    });
+
+    test('says an empty list once and prints no zero', async ({ page }) => {
+      await everyListEmpty(page);
+      await page.goto('/review');
+
+      await expect(page.locator('app-review-page app-empty-state')).toHaveCount(1);
+      await expect(page.locator('app-review-page .pane-empty')).toHaveCount(0);
+      await expect(page.locator('app-list-nav .n')).toHaveCount(0);
+      await expect(page.locator('app-review-progress')).toHaveCount(0);
+      await expect(page).toHaveScreenshot(`review-empty-${look}.png`);
+      await expectAccessible(page, 'app-review-page');
+    });
+  });
+}
+
+async function everyListEmpty(page: Page): Promise<void> {
+  await page.route('**/api/review', async (route) => {
+    const response = await route.fetch();
+    const review: { lists: object[] } = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...review, lists: review.lists.map((list) => ({ ...list, count: 0, rows: [] })) },
     });
   });
 }

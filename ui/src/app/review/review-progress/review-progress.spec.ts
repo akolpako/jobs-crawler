@@ -15,7 +15,16 @@ describe('ReviewProgress', () => {
 
     expect(element.textContent?.replace(/\s+/g, ' ').trim()).toBe('3 left');
     expect(element.querySelector('[aria-description]')?.getAttribute('aria-description')).toBe(
-      'Decided in this visit: 5 of 8 vacancies of the groups',
+      'Vacancies of the groups decided in this visit: 5 of 8.',
+    );
+  });
+
+  it('prints no zero once everything is decided, the ring full', () => {
+    const element = render(0, 8);
+
+    expect(element.textContent?.trim()).toBe('');
+    expect(element.querySelector('[aria-description]')?.getAttribute('aria-description')).toBe(
+      'Vacancies of the groups decided in this visit: 8 of 8.',
     );
   });
 

@@ -96,6 +96,8 @@ const MIN_WIDTH = 280;
         <span class="key out" aria-hidden="true"></span>{{ t().digest.chart.out }}
         <i>{{ t().digest.chart.notToScale }}</i>
       </p>
+    } @else if (nothingFound()) {
+      <p class="none">{{ t().digest.chart.nothingFound }}</p>
     }
   `,
   styles: `
@@ -154,6 +156,11 @@ const MIN_WIDTH = 280;
     .end.wait {
       fill: var(--accent);
       opacity: 1;
+    }
+    .none {
+      margin: 0;
+      color: var(--muted);
+      font-size: var(--t-body);
     }
     .legend {
       display: flex;
@@ -218,10 +225,13 @@ export class Funnel {
     }));
   });
 
+  /** Nothing was ever found: a funnel of zeros says nothing a sentence does not. */
+  protected readonly nothingFound = computed(() => this.steps()[0]?.count === 0);
+
   protected readonly drawing = computed(() => {
     const f = this.i18n.formats();
     const thousands = this.t().digest.chart.thousands;
-    return this.texts().length > 0
+    return this.texts().length > 0 && !this.nothingFound()
       ? layoutFunnel(this.texts(), this.width(), (n) => f.short(n, thousands))
       : null;
   });

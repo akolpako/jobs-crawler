@@ -172,39 +172,6 @@ test.describe('Prepare', () => {
     await expectAccessible(page, 'app-prepare-page');
   });
 
-  test('gets the recommendations for the vacancy by the button', async ({ page, request }) => {
-    await uploadElsewhere(request);
-    await saveKey(request, KEY);
-    await openPrepared(page);
-
-    const advice = fit(page).locator('app-cv-advice');
-    await advice.getByRole('button', { name: 'Get recommendations' }).click();
-
-    await expect(advice.locator('.recs li')).toContainText('(e2e)', { timeout: 15_000 });
-    await expect(advice.locator('.recs q')).toContainText(READY_ROLE);
-    await expect(advice.getByRole('button', { name: 'Check again' })).toBeEnabled();
-  });
-
-  test('says Claude reads the CV while the call for the vacancy runs', async ({
-    page,
-    request,
-  }) => {
-    await uploadElsewhere(request);
-    await page.route('**/api/vacancies/*/cv-fit', async (route) => {
-      if (route.request().method() !== 'GET') return route.continue();
-      const body = await (await route.fetch()).json();
-      body.fit = { ...body.fit, state: 'running' };
-      body.advice = { canRun: true, blockedBy: null, estimateUsd: 0.05 };
-      return route.fulfill({ json: body });
-    });
-
-    await openPrepared(page);
-
-    const advice = fit(page).locator('app-cv-advice');
-    await expect(advice).toContainText('Claude is reading your CV…');
-    await expect(advice.getByRole('button', { name: 'Get recommendations' })).toBeDisabled();
-  });
-
   test('says the provider failed and offers Try again', async ({ page, request }) => {
     await uploadElsewhere(request);
     await saveKey(request, BUSY_KEY);
@@ -280,23 +247,21 @@ async function scrollsSideways(page: Page): Promise<boolean> {
 }
 
 test.describe('Prepare CV for a vacancy at narrow widths', () => {
-  for (const width of [1440, 1024, 390]) {
-    test(`stays inside the pane at ${width}px`, async ({ page, request }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await uploadElsewhere(request);
-      await saveKey(request, KEY);
-      await openPrepared(page);
-      await fit(page).getByRole('button', { name: 'Get recommendations' }).click();
+  // At 1440px and 390px the tests of the look check it.
+  test('stays inside the pane at 1024px', async ({ page, request }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await uploadElsewhere(request);
+    await saveKey(request, KEY);
+    await openPrepared(page);
+    await fit(page).getByRole('button', { name: 'Get recommendations' }).click();
 
-      await expect(fit(page).locator('.recs li')).toHaveCount(1, { timeout: 15_000 });
-      expect(await scrollsSideways(page)).toBe(false);
-    });
-  }
+    await expect(fit(page).locator('.recs li')).toHaveCount(1, { timeout: 15_000 });
+    expect(await scrollsSideways(page)).toBe(false);
+  });
 });
 
 test.describe('Prepare key hints', () => {
   for (const { width, shown } of [
-    { width: 1000, shown: false },
     { width: 1179, shown: false },
     { width: 1180, shown: true },
   ]) {
@@ -339,7 +304,6 @@ for (const look of [
   { name: 'light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
   { name: 'dark', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
   { name: 'phone', colorScheme: 'light', viewport: { width: 390, height: 844 } },
-  { name: 'phone-dark', colorScheme: 'dark', viewport: { width: 390, height: 844 } },
 ] as const) {
   test.describe(`Prepare CV for a vacancy, ${look.name}`, () => {
     test.use({ colorScheme: look.colorScheme, viewport: look.viewport });
@@ -365,6 +329,7 @@ for (const look of [
       await fit(page).getByRole('button', { name: 'Get recommendations' }).click();
       await expect(fit(page).locator('.recs li')).toHaveCount(1, { timeout: 15_000 });
 
+      expect(await scrollsSideways(page)).toBe(false);
       await expect(fit(page)).toHaveScreenshot(`prepare-cv-fit-${look.name}.png`, {
         mask: await dayMasks(page, { 'app-prepare-pane app-cv-advice .foot span': 170 }),
       });

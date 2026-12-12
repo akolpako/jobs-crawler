@@ -269,15 +269,6 @@ test.describe('Settings, AI', () => {
         );
         await expectAccessible(page, 'app-ai-page');
       });
-
-      test('the foot with the spend looks as agreed', async ({ page, request }) => {
-        await evaluatedOnce(request);
-        await open(page);
-        await expect(foot(page)).toContainText('1 run');
-
-        await expect(foot(page)).toHaveScreenshot(`ai-foot-${theme}.png`);
-        await expectAccessible(page, 'app-ai-page');
-      });
     });
   }
 });

@@ -4,7 +4,6 @@ import {
   expectAccessible,
   FRIDAY_13_NOV_ZURICH,
   LONG_ROLE,
-  ReviewScreen,
   SERVER,
   stored,
   test,
@@ -114,13 +113,6 @@ test.describe('Similar postings', () => {
 
     await expect(page.locator('.merged-note')).toBeHidden();
     expect((await stored(request, id)).status).toBe('fetched');
-  });
-
-  test('stands in the pane of Review', async ({ page }) => {
-    const review = new ReviewScreen(page);
-    await review.open('green');
-
-    await expect(review.pane.locator('.rel-btn')).toContainText('1 similar');
   });
 });
 

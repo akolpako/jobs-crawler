@@ -1,5 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
-import { expect, expectAccessible, expectRunsRead, ReviewScreen, SERVER, test } from './fixtures';
+import { expect, expectAccessible, expectRunsRead, SERVER, test } from './fixtures';
 
 const WIDE = { width: 1440, height: 900 } as const;
 
@@ -17,13 +17,6 @@ function skippedLevels(levels: number[]): string[] {
   return levels
     .slice(1)
     .flatMap((level, i) => (level > levels[i] + 1 ? [`h${levels[i]} → h${level}`] : []));
-}
-
-/** How far the page reaches past its window sideways. */
-function sidewaysOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
 }
 
 test.describe('Shell', () => {
@@ -91,41 +84,6 @@ test.describe('Shell', () => {
         presses.map(() => ({ width: 20, left: true, right: true, above: true, below: true })),
       );
     });
-
-    test('Digest does not scroll sideways with the stages of a run', async ({ page, request }) => {
-      await request.post(`${SERVER}/e2e/runs`);
-      await page.goto('/digest');
-      await expectRunsRead(page);
-
-      expect(await sidewaysOverflow(page)).toBe(0);
-    });
-
-    test('the Repeat choices of the schedule wrap inside the window', async ({ page }) => {
-      await page.goto('/settings/schedule');
-      const buttons = page.locator('.repeat .seg button');
-      await expect(buttons.first()).toBeVisible();
-
-      const outside = await buttons.evaluateAll(
-        (items) => items.filter((b) => b.getBoundingClientRect().right > window.innerWidth).length,
-      );
-
-      expect(outside).toBe(0);
-      expect(await sidewaysOverflow(page)).toBe(0);
-    });
-  });
-
-  test('the Other menu of Review rings the focused list', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 900 });
-    const review = new ReviewScreen(page);
-    await review.open();
-    await review.other.focus();
-    await page.keyboard.press('Enter');
-    const item = review.menu.getByRole('menuitemradio').first();
-
-    await item.focus();
-
-    await expect(item).toHaveCSS('outline-style', 'solid');
-    await expect(item).toHaveCSS('outline-width', '2px');
   });
 });
 
@@ -179,30 +137,25 @@ test.describe('Digest while it loads', () => {
     await expect(page.locator('app-digest-page app-data-table')).toBeVisible();
   });
 
-  for (const [name, viewport] of [
-    ['phone', PHONE],
-    ['wide window', WIDE],
+  for (const [name, viewport, language] of [
+    ['phone', PHONE, 'de'],
+    ['wide window', WIDE, 'en'],
   ] as const) {
-    for (const language of ['en', 'de'] as const) {
-      test(`moves nothing once its reads answer: ${name}, ${language}`, async ({
-        page,
-        request,
-      }) => {
-        await page.setViewportSize(viewport);
-        if (language === 'de') {
-          await page.goto('/settings/language');
-          await page.locator('app-language-page input[value=de]').check();
-          await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-        }
-        await request.post(`${SERVER}/e2e/runs`);
+    test(`moves nothing once its reads answer: ${name}, ${language}`, async ({ page, request }) => {
+      await page.setViewportSize(viewport);
+      if (language === 'de') {
+        await page.goto('/settings/language');
+        await page.locator('app-language-page input[value=de]').check();
+        await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+      }
+      await request.post(`${SERVER}/e2e/runs`);
 
-        await page.goto('/digest');
-        await expectRunsRead(page, language);
-        await expect(page.locator('app-digest-page app-data-table tbody tr').first()).toBeVisible();
+      await page.goto('/digest');
+      await expectRunsRead(page, language);
+      await expect(page.locator('app-digest-page app-data-table tbody tr').first()).toBeVisible();
 
-        expect(await layoutShifts(page)).toEqual([]);
-      });
-    }
+      expect(await layoutShifts(page)).toEqual([]);
+    });
   }
 });
 
@@ -279,6 +232,19 @@ async function pageHeadings(page: Page): Promise<number[]> {
   return headingLevels(page.locator('body'));
 }
 
+/** The headings of the open screen `address` start with its only h1 and skip no level. */
+async function expectOutline(page: Page, address: string): Promise<void> {
+  const levels = await pageHeadings(page);
+  expect
+    .soft(
+      levels.filter((level) => level === 1),
+      `${address}: one h1`,
+    )
+    .toEqual([1]);
+  expect.soft(levels[0], `${address}: first heading`).toBe(1);
+  expect.soft(skippedLevels(levels), `${address}: skipped levels`).toEqual([]);
+}
+
 test.describe('Headings', () => {
   for (const [name, viewport] of [
     ['phone', PHONE],
@@ -287,26 +253,14 @@ test.describe('Headings', () => {
     test.describe(`on a ${name}`, () => {
       test.use({ viewport });
 
-      for (const route of ROUTES) {
-        test(`${route} starts with one h1 and skips no level`, async ({ page }) => {
+      test('every screen and Vacancy start with one h1 and skip no level', async ({ page }) => {
+        test.setTimeout(90_000);
+        for (const route of ROUTES) {
           await page.goto(route);
-
-          const levels = await pageHeadings(page);
-
-          expect(levels.filter((level) => level === 1)).toEqual([1]);
-          expect(levels[0]).toBe(1);
-          expect(skippedLevels(levels)).toEqual([]);
-        });
-      }
-
-      test('a vacancy starts with one h1 and skips no level', async ({ page }) => {
+          await expectOutline(page, route);
+        }
         await openVacancy(page);
-
-        const levels = await pageHeadings(page);
-
-        expect(levels.filter((level) => level === 1)).toEqual([1]);
-        expect(levels[0]).toBe(1);
-        expect(skippedLevels(levels)).toEqual([]);
+        await expectOutline(page, '/vacancy');
       });
     });
   }

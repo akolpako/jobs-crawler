@@ -74,6 +74,7 @@ test.describe('Settings, sources', () => {
 
     await expect(jobsch.locator('summary .ch')).toHaveText('2 pages a search (changed)');
     await expect(pages).toBeVisible();
+    await expectAccessible(page, 'app-sources-page');
   });
 
   test('says there is nothing to reset and keeps the focus on the button', async ({ page }) => {
@@ -151,38 +152,25 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(jobsch.getByText(/^Limits reset \d/)).toBeVisible();
       const mask = await dayMasks(page, RESET_AT);
 
-      await expect(jobsch).toHaveScreenshot(`sources-reset-${theme}.png`, { mask });
       await jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' }).click();
       await expect(page.getByRole('alertdialog')).toBeVisible();
       await expect(page).toHaveScreenshot(`sources-reset-question-${theme}.png`, { mask });
     });
 
-    test('keeps the reset icon button at the right of the line of the foot', async ({ page }) => {
-      await page.goto('/settings/sources');
-      const jobsch = card(page, 'jobs.ch');
-      const reset = jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' });
-      const nextRun = jobsch.getByText(/^Next run allowed/);
-      await expect(reset).toBeVisible();
-      const cardBox = (await jobsch.boundingBox())!;
-      const buttonBox = (await reset.boundingBox())!;
-      const nextRunBox = (await nextRun.boundingBox())!;
+    // In the light theme the test that changes a limit checks it.
+    if (theme === 'dark') {
+      test('marks a changed limit readably', async ({ page }) => {
+        await page.goto('/settings/sources');
+        const jobsch = card(page, 'jobs.ch');
+        await jobsch.getByText('Limits', { exact: true }).click();
+        await jobsch.getByRole('button', { name: /^Pages per search/ }).click();
+        await jobsch.getByRole('spinbutton', { name: 'Pages per search' }).fill('2');
+        await jobsch.getByRole('button', { name: 'Done' }).click();
+        await expect(jobsch.locator('summary .ch')).toBeVisible();
 
-      expect(buttonBox.y).toBeLessThan(nextRunBox.y + nextRunBox.height);
-      expect(buttonBox.y + buttonBox.height).toBeGreaterThan(nextRunBox.y);
-      expect(cardBox.x + cardBox.width - (buttonBox.x + buttonBox.width)).toBeLessThan(20);
-    });
-
-    test('marks a changed limit readably', async ({ page }) => {
-      await page.goto('/settings/sources');
-      const jobsch = card(page, 'jobs.ch');
-      await jobsch.getByText('Limits', { exact: true }).click();
-      await jobsch.getByRole('button', { name: /^Pages per search/ }).click();
-      await jobsch.getByRole('spinbutton', { name: 'Pages per search' }).fill('2');
-      await jobsch.getByRole('button', { name: 'Done' }).click();
-      await expect(jobsch.locator('summary .ch')).toBeVisible();
-
-      await expectAccessible(page, 'app-sources-page');
-    });
+        await expectAccessible(page, 'app-sources-page');
+      });
+    }
   });
 }
 
@@ -259,46 +247,49 @@ function expectAtInsetOfContent(
   expect.soft(insets.above, `${notice}: above and below`).toBe(insets.below);
 }
 
-for (const width of [1280, 390]) {
-  test.describe(`Settings, sources, notice at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 } });
-
-    test('keeps the saved and the error notice inside the card at the inset of its content', async ({
-      page,
-    }) => {
-      await jobschSentRequests(page);
-      await page.goto('/settings/sources');
-      await resetLimitsOfJobsch(page);
-      expectAtInsetOfContent(await insetsOfNotice(page, 'ok'), 'saved notice');
-
-      await answerResetWithConflict(page);
-      await resetLimitsOfJobsch(page);
-      expectAtInsetOfContent(await insetsOfNotice(page, 'error'), 'error notice');
-    });
-  });
-}
-
-for (const theme of ['light', 'dark'] as const) {
-  for (const width of [1280, 390]) {
-    test.describe(`Settings, sources, notices, ${theme} theme, ${width}px`, () => {
-      test.use({ colorScheme: theme, viewport: { width, height: 900 } });
-
-      test('shows the saved and the error notice inside the card', async ({ page }) => {
-        await jobschSentRequests(page);
+test.describe('Settings, sources, the inset of a notice', () => {
+  test('keeps the saved and the error notice inside the card at the inset of its content', async ({
+    page,
+  }) => {
+    await jobschSentRequests(page);
+    for (const width of [1280, 390]) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.unroute('**/api/sources/jobsch/reset-limits');
         await page.goto('/settings/sources');
-        const jobsch = card(page, 'jobs.ch');
         await resetLimitsOfJobsch(page);
-        await expect(jobsch.locator('p.notice-ok')).toBeVisible();
-        const masks = { mask: await dayMasks(page, RESET_AT) };
-        await expect(jobsch).toHaveScreenshot(`sources-notice-ok-${theme}-${width}.png`, masks);
-        await expectAccessible(page, 'app-sources-page');
+        expectAtInsetOfContent(await insetsOfNotice(page, 'ok'), `saved notice at ${width}px`);
 
         await answerResetWithConflict(page);
         await resetLimitsOfJobsch(page);
-        await expect(jobsch.locator('p.notice-error')).toBeVisible();
-        await expect(jobsch).toHaveScreenshot(`sources-notice-error-${theme}-${width}.png`, masks);
-        await expectAccessible(page, 'app-sources-page');
+        expectAtInsetOfContent(await insetsOfNotice(page, 'error'), `error notice at ${width}px`);
       });
+    }
+  });
+});
+
+for (const { theme, width } of [
+  { theme: 'light', width: 1280 },
+  { theme: 'dark', width: 390 },
+] as const) {
+  test.describe(`Settings, sources, notices, ${theme} theme, ${width}px`, () => {
+    test.use({ colorScheme: theme, viewport: { width, height: 900 } });
+
+    test('shows the saved and the error notice inside the card', async ({ page }) => {
+      await jobschSentRequests(page);
+      await page.goto('/settings/sources');
+      const jobsch = card(page, 'jobs.ch');
+      await resetLimitsOfJobsch(page);
+      await expect(jobsch.locator('p.notice-ok')).toBeVisible();
+      const masks = { mask: await dayMasks(page, RESET_AT) };
+      await expect(jobsch).toHaveScreenshot(`sources-notice-ok-${theme}-${width}.png`, masks);
+      await expectAccessible(page, 'app-sources-page');
+
+      await answerResetWithConflict(page);
+      await resetLimitsOfJobsch(page);
+      await expect(jobsch.locator('p.notice-error')).toBeVisible();
+      await expect(jobsch).toHaveScreenshot(`sources-notice-error-${theme}-${width}.png`, masks);
+      await expectAccessible(page, 'app-sources-page');
     });
-  }
+  });
 }

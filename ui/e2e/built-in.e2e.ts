@@ -85,6 +85,7 @@ test.describe('Built-in evaluation', () => {
       /^Evaluate: built-in run done \d{2}:\d{2}: \d+ vacanc(y|ies) evaluated · \$\d+\.\d{2}/,
       { timeout: 20_000 },
     );
+    await expectAccessible(page, 'app-digest-page');
     await page.goto('/evaluate?view=runs');
     await page.getByRole('button', { name: /^Built-in/ }).click();
     const row = page.locator('app-run-list .runrow').first();
@@ -196,21 +197,6 @@ for (const [look, use] of Object.entries(LOOKS)) {
         ],
       });
       await expectAccessible(page, 'app-evaluate-page');
-    });
-
-    test('the line of the last run on Digest passes the accessibility checks', async ({
-      page,
-      request,
-    }) => {
-      await readyToEvaluate(request);
-      await evaluateFromDigest(page);
-
-      await expect(tile(page).locator('a.tile')).toHaveAttribute(
-        'aria-description',
-        /built-in run done/,
-        { timeout: 20_000 },
-      );
-      await expectAccessible(page, 'app-digest-page');
     });
   });
 }

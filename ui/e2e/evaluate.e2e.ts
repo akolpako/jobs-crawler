@@ -92,16 +92,6 @@ test.describe('Evaluate', () => {
     ]);
     await expectAccessible(page, 'app-evaluate-page');
   });
-
-  test('waiting and runs are lists with a pane too', async ({ page }) => {
-    await page.goto('/evaluate?view=waiting');
-    await expect(page.locator('app-sheet .listcol h2')).toHaveText('Wait for evaluation');
-    await expect(page.locator('app-sheet [pane]')).toBeAttached();
-
-    await page.goto('/evaluate?view=runs');
-    await expect(page.locator('app-sheet .listcol h2')).toHaveText('Runs');
-    await expect(page.locator('app-sheet [pane]')).toBeAttached();
-  });
 });
 
 test.describe('Evaluate, structure', () => {

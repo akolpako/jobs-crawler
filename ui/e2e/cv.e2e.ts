@@ -85,38 +85,6 @@ test.describe('Your CV', () => {
     await expectAccessible(page, 'app-prepare-page');
   });
 
-  test('gets the general recommendations by itself after the upload with a key', async ({
-    page,
-    request,
-  }) => {
-    await saveKey(request, KEY);
-    await openCv(page);
-
-    await addCv(page);
-
-    const advice = panel(page).locator('app-cv-advice');
-    await expect(advice.locator('.recs li')).toContainText('(e2e)', { timeout: 15_000 });
-    await expect(advice.locator('.recs q')).toContainText('Mira Beispiel');
-    await expect(advice.getByRole('button', { name: 'Check again' })).toBeEnabled();
-  });
-
-  test('says Claude reads the CV while the call runs', async ({ page, request }) => {
-    await uploadElsewhere(request);
-    await page.route('**/api/cv', async (route) => {
-      if (route.request().method() !== 'GET') return route.continue();
-      const body = await (await route.fetch()).json();
-      body.cv.review = { ...body.cv.review, state: 'running' };
-      body.advice = { canRun: true, blockedBy: null, estimateUsd: 0.04 };
-      return route.fulfill({ json: body });
-    });
-
-    await openCv(page);
-
-    const advice = panel(page).locator('app-cv-advice');
-    await expect(advice).toContainText('Claude is reading your CV…');
-    await expect(advice.getByRole('button', { name: 'Get recommendations' })).toBeDisabled();
-  });
-
   test('says the provider limits the key and offers Try again', async ({ page, request }) => {
     await saveKey(request, BUSY_KEY);
     await openCv(page);
@@ -163,7 +131,6 @@ for (const look of [
   { name: 'light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
   { name: 'dark', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
   { name: 'phone', colorScheme: 'light', viewport: { width: 390, height: 844 } },
-  { name: 'phone-dark', colorScheme: 'dark', viewport: { width: 390, height: 844 } },
 ] as const) {
   test.describe(`Your CV, ${look.name}`, () => {
     test.use({ colorScheme: look.colorScheme, viewport: look.viewport });

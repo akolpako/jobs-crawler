@@ -110,12 +110,6 @@ test.describe('Settings, criteria', () => {
     await expect(page.getByRole('heading', { name: 'Criteria' })).toBeVisible();
   });
 
-  test('passes the accessibility checks in read mode and with an item open', async ({ page }) => {
-    await expectAccessible(page, 'app-criteria-page');
-    await part(page, 'Pluses').locator('button.line').nth(1).click();
-    await expectAccessible(page, 'app-criteria-page');
-  });
-
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 

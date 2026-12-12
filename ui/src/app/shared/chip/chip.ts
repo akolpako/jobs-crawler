@@ -33,6 +33,7 @@ export interface ChipText {
         [class]="kind()"
         [appTip]="actionTip()"
         (pointerdown)="noteTouch($event)"
+        (pointercancel)="forgetTouch()"
         (click)="press()"
       >
         <span class="sr-only">{{ t().shared.chip[kind()] }}</span>{{ text()
@@ -164,6 +165,11 @@ export class Chip {
   protected noteTouch(event: PointerEvent): void {
     this.readingTap =
       event.pointerType === 'touch' && !!this.hint() && this.bubble.openFor !== event.currentTarget;
+  }
+
+  /** A touch that became a scroll is no tap: the next press, such as Enter, acts. */
+  protected forgetTouch(): void {
+    this.readingTap = false;
   }
 
   protected press(): void {

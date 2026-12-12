@@ -90,6 +90,18 @@ describe('Chip', () => {
       expect(presses).toEqual([1]);
     });
 
+    it('acts on Enter after a touch that became a scroll', () => {
+      const { button, presses } = renderAction('Company type: a consultancy or a body lease');
+      button.dispatchEvent(
+        Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType: 'touch' }),
+      );
+      button.dispatchEvent(new MouseEvent('pointercancel', { bubbles: true }));
+
+      button.click();
+
+      expect(presses).toEqual([1]);
+    });
+
     it('acts at once under a mouse', () => {
       const { button, presses } = renderAction('Company type: a consultancy or a body lease');
 

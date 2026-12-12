@@ -3,8 +3,8 @@ import { keyLabel } from '../shared/key-label';
 import type { Catalog } from '../i18n/en';
 import { markHint, systemFlagLabel } from '../shared/mark-words';
 import { RedFlagFact } from '../api/company';
-import { DuplicateLink, StatusChange, VacancyDetail } from '../api/vacancy';
-import { scoreBreakdown } from '../shared/score/score';
+import { DuplicateLink, Finding, StatusChange, VacancyDetail } from '../api/vacancy';
+import { chipText, JudgedRule, scoreBreakdown } from '../shared/score/score';
 import { RuleChip } from '../shared/rating-why/rating-why';
 import { TimelineEvent } from '../shared/timeline/timeline';
 
@@ -18,27 +18,28 @@ export function recentRedFlags(flags: readonly RedFlagFact[], today: Date): RedF
 }
 
 /**
- * The rules of the criteria version a vacancy was rated by, for its numbers. A number the version does not know reads
- * as `Plus 7` and weighs 0.
+ * The rules of the criteria version a vacancy was rated by, for its numbers, each with what the rater found for it in
+ * the text. A number the version does not know reads as `Plus 7` and weighs 0. An old rating has no findings.
  */
 function ratedRules(
   words: Catalog['shared'],
   vacancy: VacancyDetail,
   version: CriteriaVersion | null,
-): { plus: RuleText[]; minus: RuleText[] } {
+): { plus: JudgedRule[]; minus: JudgedRule[] } {
   const rating = vacancy.rating;
   const rules = (
     known: readonly RuleText[] | undefined,
     numbers: readonly number[],
+    findings: readonly Finding[] | undefined,
     word: (n: number) => string,
   ) =>
-    numbers.map(
-      (n): RuleText =>
-        known?.find((rule) => rule.n === n) ?? { n, text: word(n), weight: 0, label: null },
-    );
+    numbers.map((n): JudgedRule => ({
+      ...(known?.find((rule) => rule.n === n) ?? { n, text: word(n), weight: 0, label: null }),
+      found: findings?.find((finding) => finding.n === n)?.words ?? null,
+    }));
   return {
-    plus: rules(version?.plus, rating?.plus ?? [], words.score.plusN),
-    minus: rules(version?.minus, rating?.minus ?? [], words.score.minusN),
+    plus: rules(version?.plus, rating?.plus ?? [], rating?.plusFound, words.score.plusN),
+    minus: rules(version?.minus, rating?.minus ?? [], rating?.minusFound, words.score.minusN),
   };
 }
 
@@ -78,8 +79,9 @@ export function systemChip(words: Catalog['shared'], key: string): RuleChip {
 }
 
 /**
- * The pluses and minuses of a vacancy as the texts of the criteria version it was rated by (see `ratedRules`), then
- * the agent's marks and the server's system flags. Marks do not change the score.
+ * The pluses and minuses of a vacancy named by what the text shows, or by their rule when the rater found nothing;
+ * the bubble quotes the rule of the criteria version it was rated by (see `ratedRules`). Then the agent's marks and
+ * the server's system flags. Marks do not change the score.
  */
 export function ratingChips(
   words: Catalog['shared'],
@@ -88,16 +90,21 @@ export function ratingChips(
 ): RuleChip[] {
   const { plus, minus } = ratedRules(words, vacancy, version);
   return [
-    ...plus.map((rule): RuleChip => ({ kind: 'plus', text: rule.text })),
-    ...minus.map((rule): RuleChip => ({ kind: 'minus', text: rule.text, n: rule.n })),
+    ...plus.map((rule): RuleChip => ({ kind: 'plus', ...judgedChip(rule) })),
+    ...minus.map((rule): RuleChip => ({ kind: 'minus', ...judgedChip(rule), n: rule.n })),
     ...vacancy.marks.map((mark) => markChip(words, mark, version)),
     ...vacancy.flags.map((key) => systemChip(words, key)),
   ];
 }
 
+/** The text of a plus or minus chip and its bubble, which quotes the rule. */
+function judgedChip(rule: JudgedRule): { text: string; hint: string } {
+  return { text: chipText(rule, rule.found), hint: rule.text };
+}
+
 /**
  * The score of a rated vacancy and its parts with the weights of the version it was rated by
- * (`+2 Role scope, −1 Commute = 1, 58/100`); `null` without a score. A number the version does not know weighs 0.
+ * (`+2 Senior with ownership, −1 Commute = 1, 58/100`); `null` without a score. A number the version does not know weighs 0.
  */
 export function ratingBreakdown(
   words: Catalog['shared'],

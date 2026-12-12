@@ -11,23 +11,36 @@ export function ruleName(rule: RuleText): string {
   return (colon > 0 ? rule.text.slice(0, colon) : rule.text).trim();
 }
 
+/** A plus or minus as it was judged: its rule and the words the rater found for it in the vacancy text. */
+export type JudgedRule = RuleText & {
+  /** What the text shows for this rule; `null` or absent when the rater gave none. */
+  readonly found?: string | null;
+};
+
+/** The text of a plus or minus chip: what the vacancy text shows, or the name of its rule when the rater gave none. */
+export function chipText(rule: RuleText, found: string | null | undefined): string {
+  return found ?? ruleName(rule);
+}
+
 /** `+2`, `0`, `−1`: a weight with its sign, the minus as a typographic one. */
 export function signed(n: number): string {
   return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
 }
 
 /**
- * The score and its parts: `+2 Role scope, +3 Stack, −1 Commute = 4, 74/100`. Each plus and minus with its weight in
- * the criteria version the vacancy was rated by.
+ * The score and its parts: `+2 Senior with ownership, +3 Java, Spring, −1 Commute = 4, 74/100`. Each plus and minus
+ * with its weight in the criteria version the vacancy was rated by, named as its chip (`chipText`).
  */
 export function scoreBreakdown(
   words: Catalog['shared']['score'],
-  plus: readonly RuleText[],
-  minus: readonly RuleText[],
+  plus: readonly JudgedRule[],
+  minus: readonly JudgedRule[],
   raw: number,
   score: number,
 ): string {
-  const parts = [...plus, ...minus].map((rule) => `${signed(rule.weight)} ${ruleName(rule)}`);
+  const parts = [...plus, ...minus].map(
+    (rule) => `${signed(rule.weight)} ${chipText(rule, rule.found)}`,
+  );
   const sum = raw < 0 ? `−${-raw}` : `${raw}`;
   return `${parts.length > 0 ? parts.join(', ') : words.nothing} = ${sum}, ${score}/100`;
 }

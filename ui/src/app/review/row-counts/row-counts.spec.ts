@@ -1,16 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { RuleText } from '../../api/criteria';
+import { JudgedRule } from '../../shared/score/score';
 import { tipOf } from '../../shared/tip/tip-testing';
 import { RowCounts } from './row-counts';
 
-const LEAD: RuleText = { n: 1, text: 'Lead scope: Lead or Staff', weight: 2, label: null };
-const STACK: RuleText = { n: 2, text: 'Stack', weight: 3, label: null };
-const COMMUTE: RuleText = { n: 3, text: 'Commute: 3 office days', weight: -1, label: null };
+const LEAD: JudgedRule = { n: 1, text: 'Lead scope: Lead or Staff', weight: 2, label: null };
+const STACK: JudgedRule = { n: 2, text: 'Stack', weight: 3, label: null };
+const COMMUTE: JudgedRule = { n: 3, text: 'Commute: 3 office days', weight: -1, label: null };
 
 describe('RowCounts', () => {
   function render(
-    plus: RuleText[],
-    minus: RuleText[],
+    plus: JudgedRule[],
+    minus: JudgedRule[],
     marks: string[],
     redFlag: boolean,
   ): HTMLElement {
@@ -43,6 +43,20 @@ describe('RowCounts', () => {
     expect(element.querySelector('.sr-only')?.textContent).toBe(
       '2 pluses, 1 minus, 2 marks (Language, Office), company red flag',
     );
+  });
+
+  it('names a plus or minus in its bubble by what the text shows when the rater found it', () => {
+    const element = render(
+      [{ ...LEAD, found: 'Senior with ownership' }, STACK],
+      [{ ...COMMUTE, found: 'Bern, 3 days' }],
+      [],
+      false,
+    );
+
+    expect(cells(element).slice(0, 2)).toEqual([
+      { text: '+2', tip: 'Senior with ownership, Stack', none: false },
+      { text: '−1', tip: 'Bern, 3 days', none: false },
+    ]);
   });
 
   it('draws a divider only between two filled cells', () => {

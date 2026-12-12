@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ruleName, Score, scoreBreakdown, signed } from './score';
+import { chipText, ruleName, Score, scoreBreakdown, signed } from './score';
 import { en } from '../../i18n/en';
 import { CATALOGS } from '../../i18n/i18n-testing';
 
@@ -75,6 +75,26 @@ describe('scoreBreakdown', () => {
     expect(text).toBe('+2 Role scope, +3 Stack, −1 Commute = 4, 74/100');
   });
 
+  it('names a part by what the text shows when the rater found it', () => {
+    const text = scoreBreakdown(
+      en.shared.score,
+      [
+        {
+          n: 1,
+          text: 'Role scope: Lead or Staff',
+          weight: 2,
+          label: null,
+          found: 'Senior with ownership',
+        },
+      ],
+      [{ n: 3, text: 'Commute: 3 office days', weight: -1, label: null, found: null }],
+      1,
+      58,
+    );
+
+    expect(text).toBe('+2 Senior with ownership, −1 Commute = 1, 58/100');
+  });
+
   it('says nothing applied without pluses and minuses', () => {
     expect(scoreBreakdown(en.shared.score, [], [], 0, 53)).toBe('nothing = 0, 53/100');
   });
@@ -90,5 +110,21 @@ describe('ruleName', () => {
     expect(ruleName({ n: 1, text: 'Commute: 3 days', weight: -1, label: 'Office days' })).toBe(
       'Office days',
     );
+  });
+});
+
+describe('chipText', () => {
+  const rule = { n: 1, text: 'Role scope: Lead or Staff', weight: 2, label: null };
+
+  it('is what the text shows when the rater found it', () => {
+    expect(chipText(rule, 'Senior with ownership')).toBe('Senior with ownership');
+  });
+
+  it('is the name of the rule when the rater found nothing', () => {
+    expect(chipText(rule, null)).toBe('Role scope');
+  });
+
+  it('is the name of the rule for an old rating without findings', () => {
+    expect(chipText(rule, undefined)).toBe('Role scope');
   });
 });

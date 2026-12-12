@@ -1,6 +1,6 @@
 import { ru } from '../i18n/ru';
 import { CriteriaVersion } from '../api/criteria';
-import { StatusChange, VacancyStatus } from '../api/vacancy';
+import { StatusChange, VacancyDetail, VacancyStatus } from '../api/vacancy';
 import { detail } from '../review/test-data';
 import { en } from '../i18n/en';
 import {
@@ -11,6 +11,8 @@ import {
   statusActions,
   systemChip,
 } from './vacancy-view';
+
+type Rating = NonNullable<VacancyDetail['rating']>;
 
 const MARKS = en.shared.marks;
 
@@ -29,6 +31,28 @@ const VERSION: CriteriaVersion = {
   lowest: -3,
   highest: 5,
   bands: [],
+};
+
+const RATED: Rating = {
+  group: 'yellow',
+  plus: [1, 2],
+  minus: [2],
+  summary: '',
+  raw: 2,
+  score: 58,
+  plusFound: [],
+  minusFound: [],
+  minusQuotes: [],
+};
+
+const OLD_RATED: Omit<Rating, 'plusFound' | 'minusFound'> = {
+  group: 'yellow',
+  plus: [1, 2],
+  minus: [2],
+  summary: '',
+  raw: 2,
+  score: 58,
+  minusQuotes: [],
 };
 
 describe('ratingChips', () => {
@@ -54,13 +78,39 @@ describe('ratingChips', () => {
     });
 
     expect(ratingChips(en.shared, vacancy, VERSION)).toEqual([
-      { kind: 'plus', text: 'Lead scope' },
-      { kind: 'plus', text: 'Plus 7' },
-      { kind: 'minus', text: 'Consulting: body leasing', n: 2 },
+      { kind: 'plus', text: 'Lead scope', hint: 'Lead scope' },
+      { kind: 'plus', text: 'Plus 7', hint: 'Plus 7' },
+      { kind: 'minus', text: 'Consulting', hint: 'Consulting: body leasing', n: 2 },
       { kind: 'mark', text: 'Language', hint: 'German text' },
       { kind: 'mark', text: 'Start date unclear', hint: MARKS.otherHint },
       { kind: 'mark', text: 'Office', hint: MARKS.goneRuleHint },
       { kind: 'system', text: MARKS.system['quote_not_found'], hint: MARKS.systemHint },
+    ]);
+  });
+
+  it('names a plus or minus by what the text shows, joined by its number, and quotes the rule in the bubble', () => {
+    const vacancy = detail({
+      rating: {
+        ...RATED,
+        plusFound: [{ n: 2, words: 'Java, Spring' }],
+        minusFound: [{ n: 2, words: 'Body leasing' }],
+      },
+    });
+
+    expect(ratingChips(en.shared, vacancy, VERSION).slice(0, 3)).toEqual([
+      { kind: 'plus', text: 'Lead scope', hint: 'Lead scope' },
+      { kind: 'plus', text: 'Java, Spring', hint: 'Java, Spring, Kafka' },
+      { kind: 'minus', text: 'Body leasing', hint: 'Consulting: body leasing', n: 2 },
+    ]);
+  });
+
+  it('names every plus and minus by its rule for an old rating without findings', () => {
+    const vacancy = detail({ rating: OLD_RATED as Rating });
+
+    expect(ratingChips(en.shared, vacancy, VERSION).slice(0, 3)).toEqual([
+      { kind: 'plus', text: 'Lead scope', hint: 'Lead scope' },
+      { kind: 'plus', text: 'Java, Spring, Kafka', hint: 'Java, Spring, Kafka' },
+      { kind: 'minus', text: 'Consulting', hint: 'Consulting: body leasing', n: 2 },
     ]);
   });
 });
@@ -94,6 +144,16 @@ describe('ratingBreakdown', () => {
 
     expect(ratingBreakdown(en.shared, vacancy, VERSION)).toBe(
       '+2 Lead scope, 0 Plus 7, −3 Consulting = −1, 25/100',
+    );
+  });
+
+  it('names its parts as the chips do', () => {
+    const vacancy = detail({
+      rating: { ...RATED, plusFound: [{ n: 1, words: 'Senior with ownership' }], minusFound: [] },
+    });
+
+    expect(ratingBreakdown(en.shared, vacancy, VERSION)).toBe(
+      '+2 Senior with ownership, +3 Java, Spring, Kafka, −3 Consulting = 2, 58/100',
     );
   });
 

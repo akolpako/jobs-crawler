@@ -1,6 +1,5 @@
 import { Component, computed, input, inject } from '@angular/core';
-import { RuleText } from '../../api/criteria';
-import { ruleName } from '../../shared/score/score';
+import { chipText, JudgedRule } from '../../shared/score/score';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../../shared/tip/tip';
 
@@ -114,8 +113,9 @@ interface Cell {
 })
 export class RowCounts {
   protected readonly t = inject(I18n).t;
-  readonly plus = input.required<readonly RuleText[]>();
-  readonly minus = input.required<readonly RuleText[]>();
+  /** Named in the bubble as their chips: what the text shows, or the rule's name. */
+  readonly plus = input.required<readonly JudgedRule[]>();
+  readonly minus = input.required<readonly JudgedRule[]>();
   /** Labels of the marks of the criteria; the server's own flags are not counted. */
   readonly marks = input.required<readonly string[]>();
   readonly redFlag = input.required<boolean>();
@@ -141,8 +141,8 @@ export class RowCounts {
 
   protected readonly cells = computed<Cell[]>(() => {
     const w = this.t().review.counts;
-    const plus = this.plus().map(ruleName);
-    const minus = this.minus().map(ruleName);
+    const plus = this.plus().map((rule) => chipText(rule, rule.found));
+    const minus = this.minus().map((rule) => chipText(rule, rule.found));
     const marks = this.marks();
     return [
       {

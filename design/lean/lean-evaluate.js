@@ -215,8 +215,8 @@ window.LeanEvaluate = (() => {
       flags: [{ label: 'Applied here before', system: true, title: 'Set by the server: you applied to this company before. No minus' }],
       summary: 'Logistics planning product, small team. Kotlin in new services, Java in the core.' },
     { role: 'Lead Java Developer', score: 31, company: 'Kessler Consulting Partners', city: 'Zürich', posted: '6 Nov', rated: '7 Nov', now: ['Rejected: consulting', ''], source: 'jobs.ch',
-      facts: [['Office', '3 days'], ['Language', 'English']], plus: ['Lead scope', 'Java, Spring'], minus: ['Consulting', '3 office days outside Bern'],
-      quotes: { Consulting: 'placed at one of our banking clients', '3 office days outside Bern': 'on site in Zurich three days a week' },
+      facts: [['Office', '3 days'], ['Language', 'English']], plus: ['Lead scope', 'Java, Spring'], minus: ['Consulting', 'Zurich, 3 days'],
+      quotes: { Consulting: 'placed at one of our banking clients', 'Zurich, 3 days': 'on site in Zurich three days a week' },
       flags: [{ label: 'Filter quote not found', system: true, title: 'Set by the server: the quote of the filter was not found in the text, so the vacancy passed' }],
       summary: 'Placed at a bank client for 12 months, extension likely.' },
   ];

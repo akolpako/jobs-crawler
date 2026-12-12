@@ -65,7 +65,28 @@ describe('VacancyPreview', () => {
     expect(element.querySelector('app-vacancy-text li')?.textContent?.trim()).toBe('Java 21');
   });
 
-  it('names a rule by its short name in the chip and quotes it whole in the bubble', () => {
+  it('names a rule by what the text shows in the chip and quotes the rule whole in the bubble', () => {
+    const element = render(
+      {},
+      row({
+        plus: [
+          {
+            n: 1,
+            text: 'Role scope: Lead or Staff',
+            weight: 2,
+            label: null,
+            found: 'Senior with ownership',
+          },
+        ],
+      }),
+    );
+
+    const chip = element.querySelector('app-chip .plus');
+    expect(chip?.textContent).toBe('Plus: Senior with ownership');
+    expect(chip?.getAttribute('aria-description')).toBe('Role scope: Lead or Staff');
+  });
+
+  it('names a rule by its short name in the chip when the rater found nothing', () => {
     const element = render(
       {},
       row({

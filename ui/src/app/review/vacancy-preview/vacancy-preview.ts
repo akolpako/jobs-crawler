@@ -13,8 +13,7 @@ import { PlaceName } from '../../shared/place/place';
 import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
 import { RedFlag } from '../../shared/red-flag/red-flag';
 import { minusHint } from '../../shared/red-flag/red-flag-rule';
-import { ruleName, Score, scoreBreakdown } from '../../shared/score/score';
-import { RuleText } from '../../api/criteria';
+import { chipText, JudgedRule, Score, scoreBreakdown } from '../../shared/score/score';
 import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
 import { shortDay, vacancyFacts } from '../review-view';
 import { Formats, I18n } from '../../i18n/i18n';
@@ -466,7 +465,7 @@ export class VacancyPreview {
     reviewsText(this.t(), this.i18n.formats(), this.company()),
   );
   /**
-   * The chips of a rule show its short name; the bubble quotes the rule as the user wrote it, but says the red flags
+   * The chips of a rule name what the text shows, or the rule's short name when the rater found nothing; the bubble quotes the rule as the user wrote it, but says the red flags
    * of the company for the minus of the company red flag.
    */
   protected readonly plusChips = computed(() => this.row().plus.map(ruleChip));
@@ -490,8 +489,8 @@ export class VacancyPreview {
   });
 }
 
-function ruleChip(rule: RuleText): { n: number; name: string; text: string } {
-  return { n: rule.n, name: ruleName(rule), text: rule.text };
+function ruleChip(rule: JudgedRule): { n: number; name: string; text: string } {
+  return { n: rule.n, name: chipText(rule, rule.found), text: rule.text };
 }
 
 /** A mark as `? <rule>` explained by the rule's `unclear` text, a server flag as a grey note. */

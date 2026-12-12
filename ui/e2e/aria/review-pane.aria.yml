@@ -8,7 +8,7 @@
 - heading /Why Green Score \d+ of \d+, green/ [level=4]:
   - text: Why Green
   - img /Score \d+ of \d+, green/: /\d+/
-- text: "+ Plus: Role scope + Plus: Stack + Plus: Domain + Plus: Product company"
+- text: "+ Plus: Staff scope + Plus: Java, Spring, Kafka + Plus: Regulated domain + Plus: Own product"
 - term: Posted
 - definition: /\d+ Nov/
 - term: Location

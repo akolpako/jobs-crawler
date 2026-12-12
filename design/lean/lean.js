@@ -34,7 +34,7 @@
     'Office 3 days': 'Office: more than two days a week in the office',
     'Office 4 days': 'Office: more than two days a week in the office',
     '4 office days': 'Office: more than two days a week in the office',
-    '3 office days outside Bern': 'Office: more than two days a week in the office',
+    'Zurich, 3 days': 'Office: more than two days a week in the office',
     'Consulting': 'Company type: a product company with its own engineering, not a body lease',
   };
   // What each found thing adds to the score or takes from it; invented, like the rules. A vacancy that passed the
@@ -46,7 +46,7 @@
     'Payments': 10, 'Regulated systems': 12, 'Customer data': 12, 'Transport': 12, 'Infrastructure': 26, 'Data platform': 20,
     'Product company': 6,
     'Company red flag': -16, 'Commute': -8, 'Salary ceiling below target': -5, 'Algorithmic rounds': -4,
-    'Office 3 days': -3, 'Office 4 days': -8, '4 office days': -5, '3 office days outside Bern': -9, 'Consulting': -30,
+    'Office 3 days': -3, 'Office 4 days': -8, '4 office days': -5, 'Zurich, 3 days': -9, 'Consulting': -30,
   };
   const esc = (t) => t.replace(/"/g, '&quot;');
   // Dates of the brief in the one format of the screen: 2026-11 reads Nov 2026.

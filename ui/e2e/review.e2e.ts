@@ -34,7 +34,7 @@ test.describe('Review', () => {
     ]);
     await expect(review.current).toContainText(LONG_ROLE);
     await expect(review.pane.locator('h3')).toHaveText(LONG_ROLE);
-    await expect(review.pane.locator('app-chip .chip').first()).toHaveText('Plus: Role scope');
+    await expect(review.pane.locator('app-chip .chip').first()).toHaveText('Plus: Staff scope');
     await expect(review.pane.locator('app-chip .chip').first()).toHaveAttribute(
       'aria-description',
       /^Role scope: ownership of services/,
@@ -46,7 +46,7 @@ test.describe('Review', () => {
   test('says the red flag of the company in the bubble of its minus and leaves out a company without a brief', async () => {
     await review.open('yellow');
     await review.row('Senior Java Developer').click();
-    const chip = review.pane.locator('app-chip .minus', { hasText: 'Company red flag' });
+    const chip = review.pane.locator('app-chip .minus', { hasText: 'Recent layoffs' });
 
     await expect(chip).toHaveAttribute(
       'aria-description',
@@ -238,7 +238,7 @@ test.describe('Review', () => {
     await expect(review.pane.locator('mark.minus')).toHaveCount(2);
 
     await review.pane
-      .getByRole('button', { name: /Minus: Frontend share.*Show in the text/ })
+      .getByRole('button', { name: /Minus: Half Angular.*Show in the text/ })
       .click();
     await expect(quote).toBeFocused();
 
@@ -625,6 +625,21 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page).toHaveScreenshot(`review-bubble-${theme}.png`);
       await expectAccessible(page, 'app-review-page, .tip-bubble');
       await expect(page.locator('app-review-page [title]')).toHaveCount(0);
+    });
+
+    test('names a plus by what the text shows and quotes its rule in the bubble at 390px', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const review = new ReviewScreen(page);
+      await review.open('green');
+      const chip = review.current.locator('app-chip .plus').first();
+      await expect(chip).toHaveText('Plus: Staff scope');
+      await chip.focus();
+
+      await expect(page.locator('.tip-bubble')).toHaveText(/^Role scope: ownership of services/);
+      await expect(page).toHaveScreenshot(`review-chip-phone-${theme}.png`);
+      await expectAccessible(page, 'app-review-page, .tip-bubble');
     });
 
     test('looks as agreed', async ({ page }) => {

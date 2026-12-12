@@ -31,6 +31,25 @@ public final class Breakdown {
                 rules(rating.minus(), ratedBy == null ? List.of() : ratedBy.minus(), "Minus ")));
     }
 
+    /**
+     * The breakdown of a rating with each part named as the UI names its chip: by what the text shows for it when the
+     * rater said so, else by the rule's name; empty without a score.
+     *
+     * @param ratedBy as in {@link #of}
+     */
+    public static Optional<String> ofFound(Rating rating, @Nullable Criteria ratedBy) {
+        Score score = rating.score();
+        if (score == null) {
+            return Optional.empty();
+        }
+        return Optional.of(text(
+                score,
+                named(rules(rating.plus(), ratedBy == null ? List.of() : ratedBy.plus(), "Plus "), rating.plusFound()),
+                named(
+                        rules(rating.minus(), ratedBy == null ? List.of() : ratedBy.minus(), "Minus "),
+                        rating.minusFound())));
+    }
+
     /** The breakdown of a score made of these rules. */
     public static String text(Score score, List<Rule> plus, List<Rule> minus) {
         List<String> parts = Stream.concat(plus.stream(), minus.stream())
@@ -50,6 +69,17 @@ public final class Breakdown {
                         .filter(rule -> rule.n() == n)
                         .findFirst()
                         .orElseGet(() -> new Rule(n, placeholder + n, 0)))
+                .toList();
+    }
+
+    /** Each rule with a finding takes its words as its label, which is the name the text uses. */
+    private static List<Rule> named(List<Rule> rules, List<Finding> findings) {
+        return rules.stream()
+                .map(rule -> findings.stream()
+                        .filter(finding -> finding.n() == rule.n())
+                        .findFirst()
+                        .map(finding -> new Rule(rule.n(), rule.text(), rule.weight(), finding.words()))
+                        .orElse(rule))
                 .toList();
     }
 }

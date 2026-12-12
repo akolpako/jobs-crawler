@@ -39,6 +39,7 @@ export interface RuleChip extends ChipText {
       <div class="chips">
         @for (chip of chips(); track $index) {
           <app-chip
+            touch
             [kind]="chip.kind"
             [text]="chip.text"
             [hint]="chip.hint"
@@ -84,6 +85,13 @@ export interface RuleChip extends ChipText {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+    }
+    /* A chip only opens its bubble or shows its quote: on a phone a finger reaches it in rows 40px apart. */
+    @media (max-width: 899px) {
+      .chips {
+        gap: 16px 6px;
+        padding-block: 8px;
+      }
     }
     .summary {
       margin: 10px 0 0;

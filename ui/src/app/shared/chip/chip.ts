@@ -1,6 +1,7 @@
 import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
+import { TipBubble } from '../tip/tip-bubble';
 
 /**
  * `mark`: something the text leaves unclear, a mark of the criteria or the agent's own words (`?`, blue);
@@ -31,7 +32,8 @@ export interface ChipText {
         class="chip"
         [class]="kind()"
         [appTip]="actionTip()"
-        (click)="pressed.emit()"
+        (pointerdown)="noteTouch($event)"
+        (click)="press()"
       >
         <span class="sr-only">{{ t().shared.chip[kind()] }}</span>{{ text()
         }}<span class="sr-only">. {{ label }}</span>
@@ -113,11 +115,14 @@ export interface ChipText {
       :host(.touch) button.chip {
         position: relative;
       }
+      /* The global touch area of .tip-reach is 40px centred by a shift; here the area follows the chip instead. */
       :host(.touch) .tipped::after,
       :host(.touch) button.chip::after {
         content: '';
         position: absolute;
         inset: -8px 0;
+        height: auto;
+        transform: none;
       }
     }
     .system {
@@ -141,10 +146,31 @@ export class Chip {
   readonly touch = input(false, { transform: booleanAttribute });
   readonly pressed = output();
 
+  private readonly bubble = inject(TipBubble);
+  /** A finger pressed the chip while its bubble was closed: that tap only opens the bubble. */
+  private readingTap = false;
+
   /** The bubble of a chip that acts: the rule, then what pressing it does. */
   protected readonly actionTip = computed(() => {
     const hint = this.hint();
     const action = this.action() ?? '';
     return hint ? `${hint} · ${action}` : action;
   });
+
+  /**
+   * A finger cannot hover: the first tap of a chip whose bubble says its rule opens the bubble, and a tap while it is
+   * open acts. A mouse, a pen and the keyboard act at once.
+   */
+  protected noteTouch(event: PointerEvent): void {
+    this.readingTap =
+      event.pointerType === 'touch' && !!this.hint() && this.bubble.openFor !== event.currentTarget;
+  }
+
+  protected press(): void {
+    if (this.readingTap) {
+      this.readingTap = false;
+      return;
+    }
+    this.pressed.emit();
+  }
 }

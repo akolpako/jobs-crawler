@@ -25,6 +25,55 @@ class BreakdownTest {
     }
 
     @Test
+    void ofFound_partsWithFindings_namedByTheirWords() {
+        Rating rating = new Rating(
+                "yellow",
+                List.of(2),
+                List.of(3),
+                "Java team.",
+                new Score(2, 63),
+                List.of(),
+                List.of(),
+                List.of(new Finding(2, "Java, Spring")),
+                List.of(new Finding(3, "Zurich, 3 days")));
+
+        assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build()))
+                .contains("+3 Java, Spring, -1 Zurich, 3 days = 2, 63/100");
+    }
+
+    @Test
+    void ofFound_partWithoutFinding_namedByItsRule() {
+        Rating rating = new Rating(
+                "yellow",
+                List.of(2),
+                List.of(3),
+                "Java team.",
+                new Score(2, 63),
+                List.of(),
+                List.of(),
+                List.of(new Finding(2, "Java, Spring")),
+                List.of());
+
+        assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build()))
+                .contains("+3 Java, Spring, -1 Commute = 2, 63/100");
+    }
+
+    @Test
+    void ofFound_oldRatingWithoutFindings_namesEachRule() {
+        Rating rating = Rating.scored(List.of(2), List.of(3), "Java team.", new Score(2, 63));
+
+        assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build()))
+                .contains("+3 Java, Spring, Kafka, -1 Commute = 2, 63/100");
+    }
+
+    @Test
+    void ofFound_ratingWithoutScore_isEmpty() {
+        Rating rating = new Rating("green", List.of(2), List.of(), "Java team.", null);
+
+        assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build())).isEmpty();
+    }
+
+    @Test
     void text_noRules_saysNothing() {
         assertThat(Breakdown.text(new Score(0, 50), List.of(), List.of())).isEqualTo("nothing = 0, 50/100");
     }

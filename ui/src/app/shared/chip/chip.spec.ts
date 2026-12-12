@@ -53,6 +53,51 @@ describe('Chip', () => {
     expect(pressed).toBe(1);
   });
 
+  describe('pressed by a finger', () => {
+    function renderAction(hint?: string) {
+      const fixture = TestBed.createComponent(Chip);
+      fixture.componentRef.setInput('text', 'Client placements');
+      fixture.componentRef.setInput('kind', 'minus');
+      if (hint !== undefined) fixture.componentRef.setInput('hint', hint);
+      fixture.componentRef.setInput('action', 'Show in the text');
+      const presses: number[] = [];
+      fixture.componentInstance.pressed.subscribe(() => presses.push(presses.length + 1));
+      fixture.detectChanges();
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector('button.chip');
+      return { button, presses };
+    }
+
+    function tap(button: HTMLElement, pointerType = 'touch'): void {
+      button.dispatchEvent(
+        Object.assign(new MouseEvent('pointerdown', { bubbles: true }), { pointerType }),
+      );
+      button.click();
+    }
+
+    it('opens the bubble of the rule on the first tap and acts on a tap while it is open', () => {
+      const { button, presses } = renderAction('Company type: a consultancy or a body lease');
+
+      tap(button);
+      expect(presses).toEqual([]);
+      tap(button);
+      expect(presses).toEqual([1]);
+    });
+
+    it('acts at once on a chip without a rule to read', () => {
+      const { button, presses } = renderAction();
+
+      tap(button);
+      expect(presses).toEqual([1]);
+    });
+
+    it('acts at once under a mouse', () => {
+      const { button, presses } = renderAction('Company type: a consultancy or a body lease');
+
+      tap(button, 'mouse');
+      expect(presses).toEqual([1]);
+    });
+  });
+
   it('is plain text without an action or a hint', () => {
     const chip = render('Consulting', 'minus');
 

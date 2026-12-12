@@ -5,6 +5,7 @@ import {
   expectKeysClearOfPane,
   expectStructure,
   LONG_ROLE,
+  tapOutside,
   test,
 } from './fixtures';
 
@@ -175,6 +176,31 @@ for (const width of [1180, 1440]) {
       await openTwoRules(page);
 
       await expectKeysClearOfPane(page);
+    });
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`Evaluate by touch at 390px, ${theme} theme`, () => {
+    test.use({ colorScheme: theme, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('rated: the first tap of a quoted minus says its rule, the next shows its quote', async ({
+      page,
+    }) => {
+      const { pane } = screen(page);
+      await page.goto('/evaluate?view=rated&key=red');
+      const quote = pane.locator('mark.minus', { hasText: 'Half of the work is Angular' });
+      const chip = pane.getByRole('button', { name: /Minus: Half Angular.*Show in the text/ });
+      await chip.scrollIntoViewIfNeeded();
+      await tapOutside(chip, 'above');
+
+      await expect(page.locator('.tip-bubble')).toHaveText(/^Full-stack.* · Show in the text$/);
+      await expect(quote).not.toBeFocused();
+      await expect(page).toHaveScreenshot(`evaluate-rated-minus-tap-phone-${theme}.png`);
+      await expectAccessible(page, 'app-evaluate-page, .tip-bubble');
+
+      await chip.tap();
+      await expect(quote).toBeFocused();
     });
   });
 }

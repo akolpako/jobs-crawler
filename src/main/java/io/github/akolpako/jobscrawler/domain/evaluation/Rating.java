@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.domain.evaluation;
 
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,9 @@ import org.jspecify.annotations.Nullable;
  *                     the minuses; empty for a rating stored before minus quotes
  * @param missedQuotes the rating's quotes of its minuses that are not in the text: kept to show the agent and to look
  *                     into, never marked in the text
+ * @param plusFound    what the text shows for its pluses, in the order of the pluses, at most one per plus; empty for
+ *                     a rating stored before findings or whose rater gave none
+ * @param minusFound   what the text shows for its minuses, as {@code plusFound}; a minus the server adds has none
  */
 public record Rating(
         String group,
@@ -27,7 +31,9 @@ public record Rating(
         String summary,
         @Nullable Score score,
         List<MinusQuote> minusQuotes,
-        List<MinusQuote> missedQuotes) {
+        List<MinusQuote> missedQuotes,
+        List<Finding> plusFound,
+        List<Finding> minusFound) {
 
     /**
      * The group older servers gave a watched company's vacancy instead of rating it, without pluses, minuses or score.
@@ -52,11 +58,15 @@ public record Rating(
                         "A quote of minus " + quote.n() + ", which the rating does not have");
             }
         }
+        plusFound = List.copyOf(plusFound);
+        minusFound = List.copyOf(minusFound);
+        requireMarked(plusFound, plus, "plus");
+        requireMarked(minusFound, minus, "minus");
     }
 
-    /** A rating without quotes of its minuses. */
+    /** A rating without quotes of its minuses and without findings. */
     public Rating(String group, List<Integer> plus, List<Integer> minus, String summary, @Nullable Score score) {
-        this(group, plus, minus, summary, score, List.of(), List.of());
+        this(group, plus, minus, summary, score, List.of(), List.of(), List.of(), List.of());
     }
 
     /** A rating with its score, in the band of the score, without quotes of its minuses. */
@@ -64,7 +74,10 @@ public record Rating(
         return new Rating(score.band().key(), plus, minus, summary, score);
     }
 
-    /** The same pluses, minuses, summary and quotes with another score. */
+    /**
+     * The same pluses, summary, quotes and findings with another score and these minuses; quotes and findings of a
+     * minus no longer kept are dropped.
+     */
     public Rating withScore(List<Integer> minus, Score score) {
         return new Rating(
                 score.band().key(),
@@ -73,7 +86,35 @@ public record Rating(
                 summary,
                 score,
                 minusQuotes.stream().filter(quote -> minus.contains(quote.n())).toList(),
-                missedQuotes.stream().filter(quote -> minus.contains(quote.n())).toList());
+                missedQuotes.stream().filter(quote -> minus.contains(quote.n())).toList(),
+                plusFound,
+                minusFound.stream().filter(found -> minus.contains(found.n())).toList());
+    }
+
+    /** What the text shows for this plus; empty when the rater gave nothing for it. */
+    public Optional<String> foundOfPlus(int n) {
+        return wordsOf(plusFound, n);
+    }
+
+    /** What the text shows for this minus; empty when the rater gave nothing for it. */
+    public Optional<String> foundOfMinus(int n) {
+        return wordsOf(minusFound, n);
+    }
+
+    private static Optional<String> wordsOf(List<Finding> findings, int n) {
+        return findings.stream()
+                .filter(found -> found.n() == n)
+                .map(Finding::words)
+                .findFirst();
+    }
+
+    private static void requireMarked(List<Finding> findings, List<Integer> marked, String side) {
+        for (Finding found : findings) {
+            if (!marked.contains(found.n())) {
+                throw new IllegalArgumentException(
+                        "A finding of " + side + " " + found.n() + ", which the rating does not have");
+            }
+        }
     }
 
     private static List<MinusQuote> concat(List<MinusQuote> first, List<MinusQuote> second) {

@@ -423,7 +423,9 @@ class VacancyControllerTest {
                 "Consultancy.",
                 new Score(-2, 50),
                 List.of(new MinusQuote(2, "We are a consulting firm.")),
-                List.of(new MinusQuote(3, "Not in text")));
+                List.of(new MinusQuote(3, "Not in text")),
+                List.of(),
+                List.of());
         given(vacancies.find("v1"))
                 .willReturn(
                         Optional.of(VacancyFixture.create().ratedAs(rating, 3).build()));
@@ -433,6 +435,27 @@ class VacancyControllerTest {
                 .bodyJson()
                 .extractingPath("$.rating.minusQuotes")
                 .isEqualTo(List.of(Map.of("n", 2, "quote", "We are a consulting firm.")));
+    }
+
+    @Test
+    void get_ratedWithFindings_returnsThem() {
+        given(vacancies.find("v1"))
+                .willReturn(
+                        Optional.of(VacancyFixture.create().ratedWithFindings(3).build()));
+
+        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"rating": {"plusFound": [{"n": 1, "words": "Staff scope"}],
+                            "minusFound": [{"n": 2, "words": "Client placements"}]}}""");
+    }
+
+    @Test
+    void get_ratedWithoutFindings_returnsEmptyLists() {
+        given(vacancies.find("v1"))
+                .willReturn(
+                        Optional.of(VacancyFixture.create().rated(Band.GREEN, 3).build()));
+
+        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"rating": {"plusFound": [], "minusFound": []}}""");
     }
 
     @Test

@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
@@ -232,7 +233,52 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
                                 .append("raw", 2)
                                 .append("score", 85)
                                 .append("minusQuotes", List.of())
-                                .append("missedQuotes", List.of()));
+                                .append("missedQuotes", List.of())
+                                .append("plusFound", List.of())
+                                .append("minusFound", List.of()));
+    }
+
+    @Test
+    void update_ratedWithFindings_readsThemBack() {
+        Vacancy stored =
+                repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));
+        Rating rating = new Rating(
+                "yellow",
+                List.of(1),
+                List.of(2),
+                "Consultancy.",
+                new Score(-1, 53),
+                List.of(),
+                List.of(),
+                List.of(new Finding(1, "Senior with ownership")),
+                List.of(new Finding(2, "Client placements")));
+        repository.update(
+                VacancyFixture.create().withId(stored.id()).ratedAs(rating, 1).build());
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, stored.id())
+                .hasField("rating.plusFound", List.of(new Document("n", 1).append("words", "Senior with ownership")));
+        assertThat(repository.findById(stored.id()))
+                .get(VacancyAssert.VACANCY)
+                .evaluation()
+                .hasRating(rating);
+    }
+
+    @Test
+    void findById_ratedBeforeFindings_readsNoFindings() {
+        Vacancy stored =
+                repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));
+        repository.update(
+                VacancyFixture.create().withId(stored.id()).rated(Band.GREEN, 2).build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update().unset("rating.plusFound").unset("rating.minusFound"),
+                VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(VacancyAssert.VACANCY)
+                .evaluation()
+                .hasRating(Rating.scored(List.of(1), List.of(), "Lead scope.", new Score(2, 85)));
     }
 
     @Test
@@ -246,7 +292,9 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
                 "Consultancy.",
                 new Score(-2, 50),
                 List.of(new MinusQuote(2, "We are a consulting firm.")),
-                List.of(new MinusQuote(3, "Not in text")));
+                List.of(new MinusQuote(3, "Not in text")),
+                List.of(),
+                List.of());
         repository.update(
                 VacancyFixture.create().withId(stored.id()).ratedAs(rating, 1).build());
 

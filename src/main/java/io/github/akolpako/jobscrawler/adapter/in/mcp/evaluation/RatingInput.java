@@ -3,10 +3,12 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.evaluation;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.shared.McpRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -17,6 +19,8 @@ import org.jspecify.annotations.Nullable;
  * @param summary one line: what the job is and why it fits or not; {@code null} with {@code reject}
  * @param reject  the hard rule the vacancy fails after all; {@code null} for a rating
  * @param minusQuotes the sentences of the text that show the minuses; {@code null} when none is quoted
+ * @param plusFound   what the text shows for the pluses; {@code null} when none is given
+ * @param minusFound  what the text shows for the minuses; {@code null} when none is given
  */
 record RatingInput(
         @JsonPropertyDescription("A vacancy of the batch") String vacancyId,
@@ -49,7 +53,19 @@ record RatingInput(
                 + "short sentence of the text, character for character. Left out for a minus the text shows by "
                 + "what it leaves out")
         @Nullable
-        List<MinusQuoteInput> minusQuotes) {
+        List<MinusQuoteInput> minusQuotes,
+
+        @JsonPropertyDescription("Up to three words in language, at most 30 characters, naming what the text "
+                + "shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. "
+                + "One per number")
+        @Nullable
+        List<PlusFoundInput> plusFound,
+
+        @JsonPropertyDescription("Up to three words in language, at most 30 characters, naming what the text "
+                + "shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. "
+                + "One per number")
+        @Nullable
+        List<MinusFoundInput> minusFound) {
 
     RatingSubmission toSubmission() {
         String id = Objects.requireNonNull(vacancyId, "vacancyId");
@@ -75,6 +91,12 @@ record RatingInput(
                                 ? List.of()
                                 : givenQuotes.stream()
                                         .map(MinusQuoteInput::toDomain)
-                                        .toList()));
+                                        .toList(),
+                        findings(plusFound, PlusFoundInput::toDomain),
+                        findings(minusFound, MinusFoundInput::toDomain)));
+    }
+
+    private static <T> List<Finding> findings(@Nullable List<T> given, Function<T, Finding> toDomain) {
+        return given == null ? List.of() : given.stream().map(toDomain).toList();
     }
 }

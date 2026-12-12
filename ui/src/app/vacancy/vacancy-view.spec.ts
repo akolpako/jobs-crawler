@@ -41,6 +41,8 @@ describe('ratingChips', () => {
         summary: '',
         raw: -1,
         score: 25,
+        plusFound: [],
+        minusFound: [],
         minusQuotes: [],
       },
       marks: [
@@ -84,6 +86,8 @@ describe('ratingBreakdown', () => {
         summary: '',
         raw: -1,
         score: 25,
+        plusFound: [],
+        minusFound: [],
         minusQuotes: [],
       },
     });
@@ -102,6 +106,8 @@ describe('ratingBreakdown', () => {
         summary: '',
         raw: null,
         score: null,
+        plusFound: [],
+        minusFound: [],
         minusQuotes: [],
       },
     });

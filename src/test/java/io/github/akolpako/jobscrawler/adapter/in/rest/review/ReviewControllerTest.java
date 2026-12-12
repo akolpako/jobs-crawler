@@ -89,6 +89,42 @@ class ReviewControllerTest {
     }
 
     @Test
+    void review_rowWithFindings_givesEachRuleWhatTheTextShows() {
+        Review.ReviewRow row = new Review.ReviewRow(
+                VacancyFixture.create().ratedWithFindings(3).build(),
+                null,
+                List.of(new Criteria.Rule(1, "Lead scope", 2)),
+                List.of(new Criteria.Rule(2, "Consulting firm", -2, "Consulting")),
+                List.of(),
+                List.of());
+        given(review.review())
+                .willReturn(new Review(
+                        3,
+                        List.of(new Review.ReviewList("yellow", "Yellow", "Score 50 to 79", List.of(row))),
+                        NO_DUPLICATES,
+                        NO_REJECTED,
+                        List.of(),
+                        0,
+                        0));
+
+        assertThat(mvc.get().uri("/api/review"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.lists[0].rows[0].minus")
+                .isEqualTo(List.of(Map.of(
+                        "n",
+                        2,
+                        "text",
+                        "Consulting firm",
+                        "weight",
+                        -2,
+                        "label",
+                        "Consulting",
+                        "found",
+                        "Client placements")));
+    }
+
+    @Test
     void review_watchListRowWatchedByUser_isWatchedWithoutCompanyWatch() {
         Review.ReviewRow row = new Review.ReviewRow(
                 VacancyFixture.create().rated(Band.GREEN, 3).watched().build(),

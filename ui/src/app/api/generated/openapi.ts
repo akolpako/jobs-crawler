@@ -1778,6 +1778,11 @@ export interface components {
         readonly FilterResultStep: "filter" | "rating";
         /** @enum {string} */
         readonly FilterResultVerdict: "pass" | "reject";
+        readonly FindingBody: {
+            /** Format: int32 */
+            readonly n: number;
+            readonly words: string;
+        };
         readonly FitKeywordBody: {
             readonly alsoAs: readonly string[];
             readonly importance: components["schemas"]["KeywordImportance"];
@@ -2194,8 +2199,10 @@ export interface components {
         readonly RatingBody: {
             readonly group: string;
             readonly minus: readonly number[];
+            readonly minusFound: readonly components["schemas"]["FindingBody"][];
             readonly minusQuotes: readonly components["schemas"]["MinusQuoteBody"][];
             readonly plus: readonly number[];
+            readonly plusFound: readonly components["schemas"]["FindingBody"][];
             /** Format: int32 */
             readonly raw: number | null;
             /** Format: int32 */
@@ -2329,6 +2336,7 @@ export interface components {
             readonly watched: boolean;
         };
         readonly ReviewRuleBody: {
+            readonly found: string | null;
             readonly label: string | null;
             /** Format: int32 */
             readonly n: number;

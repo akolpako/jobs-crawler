@@ -36,6 +36,8 @@ describe('VacancyPage', () => {
           summary: 'Leads six engineers.',
           raw: 1,
           score: 50,
+          plusFound: [],
+          minusFound: [],
           minusQuotes: [{ n: 2, quote: 'Java 21' }],
         },
         decisions: [{ at: '2026-11-16T08:00:00Z', text: 'Ask about on-call.' }],

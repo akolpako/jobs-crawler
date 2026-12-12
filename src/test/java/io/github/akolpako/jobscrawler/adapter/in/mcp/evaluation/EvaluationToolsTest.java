@@ -35,6 +35,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
@@ -888,7 +889,9 @@ class EvaluationToolsTest {
                 "Consultancy.",
                 new Score(-2, 50),
                 List.of(new MinusQuote(2, "We are a consulting firm.")),
-                List.of(new MinusQuote(3, "Not in text")));
+                List.of(new MinusQuote(3, "Not in text")),
+                List.of(),
+                List.of());
         given(evaluate.submitRating(eq("b2"), anyList()))
                 .willReturn(new Submitted(
                         List.of(VacancyFixture.create().ratedAs(stored, 3).build()), List.of(), 0));
@@ -928,6 +931,47 @@ class EvaluationToolsTest {
                                         List.of(
                                                 new MinusQuote(2, "We are a consulting firm."),
                                                 new MinusQuote(3, "Not in text"))))));
+    }
+
+    @Test
+    void submitRating_findings_areSubmittedWithTheVerdict() {
+        given(evaluate.submitRating(eq("b2"), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create().rated(Band.YELLOW, 3).build()), List.of(), 0));
+
+        mcp.call(
+                "evaluation_submit_rating",
+                Map.of(
+                        "batchId",
+                        "b2",
+                        "ratings",
+                        List.of(Map.of(
+                                "vacancyId",
+                                "v1",
+                                "plus",
+                                List.of(1),
+                                "minus",
+                                List.of(2),
+                                "summary",
+                                "Consultancy.",
+                                "plusFound",
+                                List.of(Map.of("n", 1, "words", "Senior with ownership")),
+                                "minusFound",
+                                List.of(Map.of("n", 2, "words", "Client placements"))))));
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1",
+                                new RatingVerdict(
+                                        List.of(1),
+                                        List.of(2),
+                                        List.of(),
+                                        "Consultancy.",
+                                        List.of(),
+                                        List.of(new Finding(1, "Senior with ownership")),
+                                        List.of(new Finding(2, "Client placements"))))));
     }
 
     @Test

@@ -429,6 +429,120 @@ class CriteriaTest {
     }
 
     @Nested
+    class Findings {
+
+        private static final Finding STAFF_SCOPE = new Finding(1, "Staff scope");
+        private static final Finding JAVA_STACK = new Finding(2, "Java, Spring, Kafka");
+        private static final Finding CLIENT_PLACEMENTS = new Finding(2, "Client placements");
+
+        private static RatingVerdict found(List<Finding> plusFound, List<Finding> minusFound) {
+            return new RatingVerdict(
+                    List.of(1, 2),
+                    List.of(2),
+                    List.of(),
+                    "Staff role at a consultancy",
+                    List.of(),
+                    plusFound,
+                    minusFound);
+        }
+
+        @Test
+        void rate_noFindings_storesTheRatingWithout() {
+            Rating rating = CRITERIA.rate(found(List.of(), List.of()));
+
+            assertThat(rating).extracting(Rating::plusFound, Rating::minusFound).containsExactly(List.of(), List.of());
+        }
+
+        @Test
+        void rate_findingsInOtherOrder_storesThemByNumber() {
+            Rating rating = CRITERIA.rate(found(List.of(JAVA_STACK, STAFF_SCOPE), List.of(CLIENT_PLACEMENTS)));
+
+            assertThat(rating)
+                    .extracting(Rating::plusFound, Rating::minusFound)
+                    .containsExactly(List.of(STAFF_SCOPE, JAVA_STACK), List.of(CLIENT_PLACEMENTS));
+        }
+
+        @Test
+        void rate_findingOfUnmarkedPlus_throws() {
+            RatingVerdict verdict = found(List.of(new Finding(4, "Own product")), List.of());
+
+            assertThatThrownBy(() -> CRITERIA.rate(verdict))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("A finding of plus 4, which the rating does not mark: give findings only for the "
+                            + "pluses in plus");
+        }
+
+        @Test
+        void rate_findingOfUnmarkedMinus_throws() {
+            RatingVerdict verdict = found(List.of(), List.of(new Finding(3, "Three office days")));
+
+            assertThatThrownBy(() -> CRITERIA.rate(verdict))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("A finding of minus 3, which the rating does not mark: give findings only for the "
+                            + "minuses in minus");
+        }
+
+        @Test
+        void rate_plusFoundTwice_throws() {
+            RatingVerdict verdict = found(List.of(STAFF_SCOPE, new Finding(1, "Lead role")), List.of());
+
+            assertThatThrownBy(() -> CRITERIA.rate(verdict))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("Plus 1 has two findings: give one per plus");
+        }
+
+        @Test
+        void rate_minusFoundTwice_throws() {
+            RatingVerdict verdict = found(List.of(), List.of(CLIENT_PLACEMENTS, new Finding(2, "Body leasing")));
+
+            assertThatThrownBy(() -> CRITERIA.rate(verdict))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("Minus 2 has two findings: give one per minus");
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = '|',
+                value = {"Senior with real ownership | 4 | 26", "Payment settlement infrastructure | 3 | 33"})
+        void rate_findingOverTheLimits_throws(String words, int wordCount, int length) {
+            RatingVerdict verdict = found(List.of(new Finding(1, words)), List.of());
+
+            assertThatThrownBy(() -> CRITERIA.rate(verdict))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("The finding \"" + words + "\" is too long: words: " + wordCount + ", characters: "
+                            + length + "; allowed are words: 3, characters: 30");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"Java, Spring, Kafka", "Full-stack-heavy", "Settlement platform owner"})
+        void rate_findingWithinTheLimits_isKept(String words) {
+            Finding within = new Finding(1, words);
+
+            Rating rating = CRITERIA.rate(found(List.of(within), List.of()));
+
+            assertThat(rating.plusFound()).containsExactly(within);
+        }
+
+        @Test
+        void rate_blankFinding_throws() {
+            assertThatThrownBy(() -> CRITERIA.rate(found(List.of(new Finding(1, "  ")), List.of())))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("The finding of number 1 is blank: name what the text shows in a few words");
+        }
+
+        @Test
+        void rescore_minusNoLongerKept_dropsItsFinding() {
+            Rating rated = CRITERIA.rate(found(List.of(STAFF_SCOPE), List.of(CLIENT_PLACEMENTS)));
+
+            Rating rescored = rated.withScore(List.of(), new Score(5, 79));
+
+            assertThat(rescored)
+                    .extracting(Rating::plusFound, Rating::minusFound)
+                    .containsExactly(List.of(STAFF_SCOPE), List.of());
+        }
+    }
+
+    @Nested
     class Validation {
 
         @Test

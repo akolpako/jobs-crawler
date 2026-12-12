@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
@@ -409,6 +410,8 @@ public record VacancyDocument(
      *                     before scores, which a schema step scores
      * @param minusQuotes  quotes of minuses found in the text; {@code null} in documents written before minus quotes
      * @param missedQuotes quotes of minuses not in the text; {@code null} in documents written before minus quotes
+     * @param plusFound    what the text shows for the pluses; {@code null} in documents written before findings
+     * @param minusFound   what the text shows for the minuses; {@code null} in documents written before findings
      */
     public record RatingDocument(
             String group,
@@ -418,7 +421,9 @@ public record VacancyDocument(
             @Nullable Integer raw,
             @Nullable Integer score,
             @Nullable List<MinusQuoteDocument> minusQuotes,
-            @Nullable List<MinusQuoteDocument> missedQuotes) {
+            @Nullable List<MinusQuoteDocument> missedQuotes,
+            @Nullable List<FindingDocument> plusFound,
+            @Nullable List<FindingDocument> minusFound) {
 
         static RatingDocument from(Rating rating) {
             Score scored = rating.score();
@@ -430,7 +435,9 @@ public record VacancyDocument(
                     scored == null ? null : scored.raw(),
                     scored == null ? null : scored.value(),
                     MinusQuoteDocument.from(rating.minusQuotes()),
-                    MinusQuoteDocument.from(rating.missedQuotes()));
+                    MinusQuoteDocument.from(rating.missedQuotes()),
+                    FindingDocument.from(rating.plusFound()),
+                    FindingDocument.from(rating.minusFound()));
         }
 
         public Rating toDomain() {
@@ -443,7 +450,26 @@ public record VacancyDocument(
                     summary,
                     storedRaw == null || storedScore == null ? null : new Score(storedRaw, storedScore),
                     MinusQuoteDocument.toDomain(minusQuotes),
-                    MinusQuoteDocument.toDomain(missedQuotes));
+                    MinusQuoteDocument.toDomain(missedQuotes),
+                    FindingDocument.toDomain(plusFound),
+                    FindingDocument.toDomain(minusFound));
+        }
+    }
+
+    record FindingDocument(int n, String words) {
+
+        static List<FindingDocument> from(List<Finding> findings) {
+            return findings.stream()
+                    .map(found -> new FindingDocument(found.n(), found.words()))
+                    .toList();
+        }
+
+        public static List<Finding> toDomain(@Nullable List<FindingDocument> stored) {
+            return stored == null
+                    ? List.of()
+                    : stored.stream()
+                            .map(found -> new Finding(found.n(), found.words()))
+                            .toList();
         }
     }
 

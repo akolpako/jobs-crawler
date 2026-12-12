@@ -13,9 +13,17 @@ import java.util.List;
  * @param summary     one line on what applied
  * @param minusQuotes the passages of the text that show the minuses, at most one per minus; a minus may have
  *                    none, such as one found by what the text leaves out
+ * @param plusFound   what the text shows for the pluses, at most one per plus; a plus may have none
+ * @param minusFound  what the text shows for the minuses, at most one per minus; a minus may have none
  */
 public record RatingVerdict(
-        List<Integer> plus, List<Integer> minus, List<Mark> marks, String summary, List<MinusQuote> minusQuotes) {
+        List<Integer> plus,
+        List<Integer> minus,
+        List<Mark> marks,
+        String summary,
+        List<MinusQuote> minusQuotes,
+        List<Finding> plusFound,
+        List<Finding> minusFound) {
 
     public RatingVerdict {
         plus = List.copyOf(plus);
@@ -23,9 +31,17 @@ public record RatingVerdict(
         marks = List.copyOf(marks);
         Texts.requireNonBlank(summary, "summary");
         minusQuotes = List.copyOf(minusQuotes);
+        plusFound = List.copyOf(plusFound);
+        minusFound = List.copyOf(minusFound);
     }
 
-    /** A verdict without quotes of its minuses. */
+    /** A verdict without findings. */
+    public RatingVerdict(
+            List<Integer> plus, List<Integer> minus, List<Mark> marks, String summary, List<MinusQuote> minusQuotes) {
+        this(plus, minus, marks, summary, minusQuotes, List.of(), List.of());
+    }
+
+    /** A verdict without quotes of its minuses and without findings. */
     public RatingVerdict(List<Integer> plus, List<Integer> minus, List<Mark> marks, String summary) {
         this(plus, minus, marks, summary, List.of());
     }

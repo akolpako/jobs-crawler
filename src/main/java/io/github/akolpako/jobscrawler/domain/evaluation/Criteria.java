@@ -79,8 +79,10 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
      * kept to be marked, one it does not have is kept apart as missed; neither refuses the rating.
      *
      * @param text the vacancy text; {@code null} when the vacancy has none, then every quote is missed
-     * @throws InvalidValueException when the verdict names a plus, minus or mark the criteria do not have, or quotes
-     *                                  a minus it does not mark or one minus twice
+     * @throws InvalidValueException when the verdict names a plus, minus or mark the criteria do not have, quotes
+     *                                  a minus it does not mark or one minus twice, gives a finding of a plus or minus
+     *                                  it does not mark, two of one, or one over {@value Finding#MAX_WORDS} words or
+     *                                  {@value Finding#MAX_LENGTH} characters
      */
     public Rating rate(RatingVerdict verdict, @Nullable String text) {
         requireKnown(verdict.plus(), numbers(plus), EvaluationRefusal.UNKNOWN_PLUS_NUMBERS);
@@ -89,6 +91,16 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
 
         Set<Integer> ratedPlus = new TreeSet<>(verdict.plus());
         Set<Integer> ratedMinus = new TreeSet<>(verdict.minus());
+        List<Finding> plusFound = findings(
+                verdict.plusFound(),
+                ratedPlus,
+                EvaluationRefusal.FOUND_OF_UNMARKED_PLUS,
+                EvaluationRefusal.PLUS_FOUND_TWICE);
+        List<Finding> minusFound = findings(
+                verdict.minusFound(),
+                ratedMinus,
+                EvaluationRefusal.FOUND_OF_UNMARKED_MINUS,
+                EvaluationRefusal.MINUS_FOUND_TWICE);
         List<MinusQuote> found = new ArrayList<>();
         List<MinusQuote> missed = new ArrayList<>();
         for (MinusQuote quote : quotesOf(verdict)) {
@@ -106,7 +118,35 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
                 verdict.summary(),
                 scored,
                 found,
-                missed);
+                missed,
+                plusFound,
+                minusFound);
+    }
+
+    /**
+     * The verdict's findings of one side in the order of their numbers, checked to name each marked number at most
+     * once and to fit a chip.
+     */
+    private static List<Finding> findings(
+            List<Finding> given, Set<Integer> marked, EvaluationRefusal unmarked, EvaluationRefusal twice) {
+        Set<Integer> named = new TreeSet<>();
+        for (Finding found : given) {
+            if (!marked.contains(found.n())) {
+                throw new InvalidValueException(unmarked.with(found.n()));
+            }
+            if (!named.add(found.n())) {
+                throw new InvalidValueException(twice.with(found.n()));
+            }
+            if (!found.fits()) {
+                throw new InvalidValueException(EvaluationRefusal.FOUND_TOO_LONG.with(
+                        found.words(),
+                        found.wordCount(),
+                        found.words().length(),
+                        Finding.MAX_WORDS,
+                        Finding.MAX_LENGTH));
+            }
+        }
+        return given.stream().sorted(Comparator.comparingInt(Finding::n)).toList();
     }
 
     /** The verdict's quotes in the order of their minuses, checked to quote each marked minus at most once. */

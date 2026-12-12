@@ -4667,6 +4667,17 @@ components:
       enum:
       - pass
       - reject
+    FindingBody:
+      type: object
+      properties:
+        "n":
+          type: integer
+          format: int32
+        words:
+          type: string
+      required:
+      - "n"
+      - words
     FitKeywordBody:
       type: object
       properties:
@@ -5885,6 +5896,10 @@ components:
           items:
             type: integer
             format: int32
+        minusFound:
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingBody"
         minusQuotes:
           type: array
           items:
@@ -5894,6 +5909,10 @@ components:
           items:
             type: integer
             format: int32
+        plusFound:
+          type: array
+          items:
+            $ref: "#/components/schemas/FindingBody"
         raw:
           type:
           - integer
@@ -5909,8 +5928,10 @@ components:
       required:
       - group
       - minus
+      - minusFound
       - minusQuotes
       - plus
+      - plusFound
       - raw
       - score
       - summary
@@ -6290,6 +6311,10 @@ components:
     ReviewRuleBody:
       type: object
       properties:
+        found:
+          type:
+          - string
+          - "null"
         label:
           type:
           - string
@@ -6303,6 +6328,7 @@ components:
           type: integer
           format: int32
       required:
+      - found
       - label
       - "n"
       - text

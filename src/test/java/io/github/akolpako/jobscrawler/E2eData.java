@@ -23,6 +23,7 @@ import io.github.akolpako.jobscrawler.domain.duplicate.PairVerdict;
 import io.github.akolpako.jobscrawler.domain.duplicate.TitleMatch;
 import io.github.akolpako.jobscrawler.domain.duplicate.UserVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
@@ -56,6 +57,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
@@ -100,6 +102,18 @@ final class E2eData {
     /** Older than three months on any day the tests run, so Companies always calls the brief old. */
     private static final LocalDate CHECKED_AT = LocalDate.of(2026, 7, 10);
 
+    private static final Map<Integer, String> PLUS_FOUND = Map.of(
+            1, "Staff scope",
+            2, "Java, Spring, Kafka",
+            3, "Regulated domain",
+            4, "Own product",
+            5, "Range reaches target");
+    private static final Map<Integer, String> MINUS_FOUND = Map.of(
+            1, "Low ceiling",
+            2, "Client placements",
+            3, "Three office days",
+            4, "Half Angular",
+            5, "Recent layoffs");
     private static final String LONG_OTHER_REASON = "Full-stack with a large frontend share in the requirements";
 
     private static final String PAYMENTS_BRIEF = """
@@ -601,8 +615,22 @@ final class E2eData {
     }
 
     private static Rating scoredWithExampleWeights(List<Integer> plus, List<Integer> minus, String summary) {
-        return Rating.scored(
+        Rating scored = Rating.scored(
                 plus, minus, summary, CriteriaFixture.create().build().score(plus, minus));
+        return new Rating(
+                scored.group(),
+                plus,
+                minus,
+                summary,
+                scored.score(),
+                List.of(),
+                List.of(),
+                findings(plus, PLUS_FOUND),
+                findings(minus, MINUS_FOUND));
+    }
+
+    private static List<Finding> findings(List<Integer> numbers, Map<Integer, String> words) {
+        return numbers.stream().map(n -> new Finding(n, words.get(n))).toList();
     }
 
     private static Rating withMinusQuotes(Rating rating, MinusQuote... quotes) {
@@ -613,7 +641,9 @@ final class E2eData {
                 rating.summary(),
                 rating.score(),
                 List.of(quotes),
-                List.of());
+                List.of(),
+                rating.plusFound(),
+                rating.minusFound());
     }
 
     private void storeCollectedThenFiltered(

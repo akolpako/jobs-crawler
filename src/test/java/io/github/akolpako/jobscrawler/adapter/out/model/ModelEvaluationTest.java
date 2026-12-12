@@ -26,6 +26,7 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
@@ -394,6 +395,43 @@ class ModelEvaluationTest {
                                        "other": "Agency post", "summary": "Payments in Java",
                                        "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
                                       {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}"""))));
+        }
+
+        @Test
+        void rate_findings_readIntoTheVerdict() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [3], "summary": "Payments in Java",
+                      "plusFound": [{"n": 1, "words": "Staff scope"}],
+                      "minusFound": [{"n": 3, "words": "German required"}]}]}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            RatingReply.Answered.class,
+                            answered -> assertThat(answered.ratings())
+                                    .containsExactly(new RatingSubmission(
+                                            "v1",
+                                            new RatingVerdict(
+                                                    List.of(1),
+                                                    List.of(3),
+                                                    List.of(),
+                                                    "Payments in Java",
+                                                    List.of(),
+                                                    List.of(new Finding(1, "Staff scope")),
+                                                    List.of(new Finding(3, "German required"))))));
+        }
+
+        @Test
+        void rate_findingWithoutWords_failsOnlyItsVacancy() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "summary": "Payments in Java",
+                      "plusFound": [{"n": 1}]}]}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            RatingReply.Answered.class,
+                            answered -> assertThat(answered.invalid())
+                                    .containsExactly(
+                                            new InvalidPart("v1", "Vacancy v1: The field plusFound.words is missing")));
         }
 
         @Test

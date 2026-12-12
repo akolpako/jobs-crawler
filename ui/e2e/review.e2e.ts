@@ -585,6 +585,10 @@ for (const theme of ['light', 'dark'] as const) {
         await review.open('green');
         const chip = review.current.locator('app-chip .plus').first();
         await expect(chip).toHaveText('Plus: Staff scope');
+        // The bubble stands at its chip: tapped while the row still opens, it is drawn a fraction of a pixel off.
+        await expect
+          .poll(() => review.current.evaluate((row) => row.getAnimations({ subtree: true }).length))
+          .toBe(0);
         await tapOutside(chip, 'below');
 
         await expect(page.locator('.tip-bubble')).toHaveText(/^Role scope: ownership of services/);

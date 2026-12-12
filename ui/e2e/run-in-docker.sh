@@ -4,8 +4,8 @@
 # containers run the rest and share one network namespace:
 #   - mongo: MongoDB, with database e2e_i of worker i; it holds the namespace and its published ports;
 #   - server: E2eWorkers in a JRE, one server per Playwright worker on ports 8101 and up, each serving the build;
-#   - browser: the browser server of the official Playwright image in the tests' version, as linux/amd64, the
-#     platform of CI, emulated on an Apple chip: the screenshots are taken where they are compared. It runs from the
+#   - browser: the browser server of the official Playwright image in the tests' version, as linux/arm64 on every
+#     machine (an x86 one emulates it): the screenshots are taken where they are compared. It runs from the
 #     playwright-core of node_modules, mounted read-only, so the container downloads nothing.
 # Only the ports of the servers, through which the tests reset their data, and a free port of the browser server
 # are published, on 127.0.0.1. The browser reaches the servers on the loopback of the namespace, at the same
@@ -82,7 +82,7 @@ docker run -d --rm --name "$run-mongo" --label "$label" --memory "$mongo_memory"
     -p "127.0.0.1:$first_port-$last_port:$first_port-$last_port" -p 127.0.0.1::3000 \
     "$mongo_image" --wiredTigerCacheSizeGB 0.25 >/dev/null
 docker run -d --init --name "$run-browser" --label "$label" --memory "$browser_memory" \
-    --network "container:$run-mongo" --platform linux/amd64 -v "$core:/opt/playwright-core:ro" \
+    --network "container:$run-mongo" --platform linux/arm64 -v "$core:/opt/playwright-core:ro" \
     --user pwuser --workdir /home/pwuser "$browser_image" \
     node /opt/playwright-core/cli.js run-server --port 3000 --host 0.0.0.0 >/dev/null
 browser_port="$(docker port "$run-mongo" 3000/tcp | head -1)"

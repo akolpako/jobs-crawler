@@ -2,7 +2,6 @@ import { type APIRequestContext, type Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
-  expectRunsRead,
   expectStructure,
   FRIDAY_13_NOV_ZURICH,
   LONG_ROLE,
@@ -12,8 +11,9 @@ import {
 
 /**
  * The screens without a test of their look of their own: each in the light and the dark theme at 1440px and on a
- * phone, with the axe checks in each. The browser's clock stands on a day of the test data, so "today", "yesterday"
- * and the day of a run read the same on every day the tests run.
+ * phone, with the axe checks in each; the light one checks the ARIA snapshots of the screen's areas too. The browser's
+ * clock stands on a day of the test data, so "today", "yesterday" and the day of a run read the same on every day the
+ * tests run.
  */
 
 type Look = 'light' | 'dark' | 'phone';
@@ -39,17 +39,6 @@ async function idOf(request: APIRequestContext, path: string, name: string): Pro
 }
 
 const SCREENS: Screen[] = [
-  {
-    name: 'digest',
-    looks: ['light', 'dark', 'phone'],
-    host: 'app-digest-page',
-    async open(page, request) {
-      await request.post(`${SERVER}/e2e/runs`);
-      await page.goto('/digest');
-      await expectRunsRead(page);
-    },
-    areas: { sheet: 'app-digest-page app-sheet' },
-  },
   {
     name: 'runs',
     looks: ['light', 'dark', 'phone'],
@@ -178,20 +167,14 @@ for (const screen of SCREENS) {
 
         await expect(page).toHaveScreenshot(`${screen.name}-${look}.png`);
         await expectAccessible(page, screen.host);
+        if (look === 'light') await expectAreas(page, screen);
       });
     });
   }
+}
 
-  if (Object.keys(screen.areas).length > 0) {
-    test.describe(`${screen.name}, structure`, () => {
-      test('keeps its parts', async ({ page, request }) => {
-        await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
-        await screen.open(page, request);
-
-        for (const [area, selector] of Object.entries(screen.areas)) {
-          await expectStructure(page.locator(selector), `${screen.name}-${area}.aria.yml`);
-        }
-      });
-    });
+async function expectAreas(page: Page, screen: Screen): Promise<void> {
+  for (const [area, selector] of Object.entries(screen.areas)) {
+    await expectStructure(page.locator(selector), `${screen.name}-${area}.aria.yml`);
   }
 }

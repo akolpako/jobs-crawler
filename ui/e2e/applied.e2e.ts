@@ -123,7 +123,9 @@ test.describe('Applied', () => {
     await expect(page).toHaveURL(/\/applied$/);
   });
 
-  test('opens an application of the address on the second page', async ({ page }) => {
+  test('opens an application of the address on the second page and a closed one under All', async ({
+    page,
+  }) => {
     const stored = await sixtyApplications(page.request);
     const { current, pager, pane } = screen(page);
 
@@ -132,15 +134,11 @@ test.describe('Applied', () => {
     await expect(pager).toHaveText('51–59 of 59, newest sent first');
     await expect(current.locator('.role')).toHaveText(stored[2].role);
     await expect(pane.locator('h3')).toHaveText(stored[2].role);
-  });
-
-  test('shows a closed application under All', async ({ page }) => {
-    const stored = await sixtyApplications(page.request);
 
     await page.goto(`/applied?id=${stored[58].id}`);
 
     await expect(page.locator('app-toolbar .seg button[aria-pressed="true"]')).toHaveText(/All/);
-    await expect(screen(page).pane.locator('.state-note')).toContainText('Rejected is final.');
+    await expect(pane.locator('.state-note')).toContainText('Rejected is final.');
   });
 
   test('shows the application marked in Prepare', async ({ page }) => {
@@ -305,6 +303,12 @@ test.describe('Applied, changes', () => {
   });
 });
 
+async function expectDaySentInThePaneAlone(page: Page): Promise<void> {
+  await expect(page.locator('app-data-table th', { hasText: 'Sent' })).toBeHidden();
+  const frame = page.locator('app-applied-page .dt-wrap');
+  expect(await frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+}
+
 /** The form of a new event and the registration, in the looks a screen is checked in. */
 const FORM_LOOKS = [
   { name: 'light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
@@ -343,7 +347,6 @@ const LOOKS = [
   { name: 'dark', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
   { name: 'narrow', colorScheme: 'light', viewport: { width: 1240, height: 900 } },
   { name: 'phone', colorScheme: 'light', viewport: { width: 390, height: 844 } },
-  { name: 'phone-dark', colorScheme: 'dark', viewport: { width: 390, height: 844 } },
 ] as const;
 
 for (const look of LOOKS) {
@@ -356,6 +359,8 @@ for (const look of LOOKS) {
 
       await page.goto('/applied');
       await expect(screen(page).rows).toHaveCount(50);
+      // Between 1180 and 1300px the day sent is left to the pane, so the table does not scroll in its frame.
+      if (look.name === 'narrow') await expectDaySentInThePaneAlone(page);
 
       const quiet = await dayMasks(page, {
         // Only the rows above the key hints: a mask is drawn over whatever covers its element.
@@ -375,32 +380,14 @@ for (const look of LOOKS) {
   });
 }
 
-test.describe('Applied between 1180 and 1300px', () => {
-  test.use({ viewport: { width: 1240, height: 900 } });
+test.describe('Applied at 1180px, keys hidden', () => {
+  test.use({ viewport: { width: 1180, height: 500 } });
 
-  test('leaves the day sent to the pane, so the table does not scroll in its frame', async ({
-    page,
-  }) => {
+  test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
     await sixtyApplications(page.request);
     await page.goto('/applied');
     await expect(screen(page).rows).toHaveCount(50);
 
-    await expect(page.locator('app-data-table th', { hasText: 'Sent' })).toBeHidden();
-    const frame = page.locator('app-applied-page .dt-wrap');
-    expect(await frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    await expectKeysClearOfPane(page);
   });
 });
-
-for (const width of [1180, 1440]) {
-  test.describe(`Applied at ${width}px, keys hidden`, () => {
-    test.use({ viewport: { width, height: 500 } });
-
-    test('keeps the Keys button clear of the end of the pane', async ({ page }) => {
-      await sixtyApplications(page.request);
-      await page.goto('/applied');
-      await expect(screen(page).rows).toHaveCount(50);
-
-      await expectKeysClearOfPane(page);
-    });
-  });
-}

@@ -3,15 +3,16 @@ import {
   expect,
   expectAccessible,
   expectRunsRead,
+  expectStructure,
   FRIDAY_13_NOV_ZURICH,
   SERVER,
   test,
 } from './fixtures';
 
 /**
- * Digest beyond its look in `screens.e2e.ts`: the bubble of a funnel branch opened by the keyboard, in each look, no
- * fact left to a native tooltip, the sources of a busy day whole on a phone, a failed read and a database where
- * nothing was found yet.
+ * Digest: its look with the bubble of a funnel branch opened by the keyboard, in each look, and the structure of its
+ * sheet, no fact left to a native tooltip, the sources of a busy day whole on a phone, a failed read and a database
+ * where nothing was found yet.
  */
 
 const LOOKS = {
@@ -32,6 +33,9 @@ for (const [look, options] of Object.entries(LOOKS)) {
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/digest');
       await expectRunsRead(page);
+      if (look === 'light') {
+        await expectStructure(page.locator('app-digest-page app-sheet'), 'digest-sheet.aria.yml');
+      }
       const branch = page.locator('app-funnel g[role=img]', { has: page.locator('path.exit') });
 
       await branch.first().focus();

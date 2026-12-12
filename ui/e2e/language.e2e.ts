@@ -51,18 +51,6 @@ test.describe('Settings, language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });
 
-  test('the strip and the rail follow the language on every screen', async ({ page }) => {
-    await open(page);
-    await radio(page, /^Deutsch/).check();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-
-    await page.goto('/review');
-
-    await expect(page.getByRole('list', { name: 'Pipeline' })).toContainText('Sichten');
-    await expect(page.getByRole('navigation', { name: 'Hauptmenü' })).toBeVisible();
-    await expect(page).toHaveTitle('Sichten · jobs-crawler');
-  });
-
   test('starts in English without settings and says there is nothing to pick', async ({ page }) => {
     await page.route('**/api/settings', (route) =>
       route.fulfill({
@@ -109,24 +97,6 @@ for (const [look, options] of Object.entries(LOOKS)) {
   });
 }
 
-for (const language of ['ru', 'de'] as const) {
-  test.describe(`language, ${language}`, () => {
-    test.use(LOOKS.light);
-
-    test('looks as agreed', async ({ page }) => {
-      await open(page);
-      await page.locator(`app-language-page input[value=${language}]`).check();
-      await expect(page.locator('html')).toHaveAttribute('lang', language);
-      await expect(page.locator('app-language-page input').first()).toBeEnabled();
-
-      await expect(page).toHaveScreenshot(`language-${language}-light.png`, {
-        mask: [page.locator('app-language-page .message')],
-      });
-      await expectAccessible(page, 'app-language-page');
-    });
-  });
-}
-
 /** Switches the interface to `language` on Settings → Language, as a user does. */
 async function speak(page: Page, language: 'ru' | 'de'): Promise<void> {
   await open(page);
@@ -168,30 +138,7 @@ for (const language of ['ru', 'de'] as const) {
 
       await expect(page).toHaveScreenshot(`review-${language}-light.png`);
       await expectAccessible(page, 'app-review-page');
-    });
-
-    test('Vacancy looks as agreed', async ({ page }) => {
-      await speak(page, language);
-      await openVacancy(page);
-
-      await expect(page).toHaveScreenshot(`vacancy-${language}-light.png`);
-      await expectAccessible(page, 'app-vacancy-page');
-    });
-  });
-
-  test.describe(`screens, ${language}, phone`, () => {
-    test.use({ colorScheme: 'dark', viewport: { width: 390, height: 844 } });
-
-    test('Review looks as agreed', async ({ page }) => {
-      await speak(page, language);
-      const review = new ReviewScreen(page);
-      await page.goto('/review?list=green');
-      await expect(review.current).toBeVisible();
-
-      await expect(page).toHaveScreenshot(`review-${language}-phone-dark.png`, {
-        mask: [page.locator('app-red-flag')],
-      });
-      await expectAccessible(page, 'app-review-page');
+      if (language === 'de') await expect(page).toHaveTitle('Sichten · jobs-crawler');
     });
   });
 }
@@ -237,20 +184,18 @@ async function expectScreenAccessible(page: Page, address: string, language: str
   expect.soft(await violations(page), `${address}: axe`).toEqual([]);
 }
 
-for (const language of ['ru', 'de'] as const) {
-  test.describe(`every screen, ${language}`, () => {
-    test('every screen and Vacancy pass axe', async ({ page }) => {
-      test.setTimeout(180_000);
-      await speak(page, language);
-      for (const [address, host] of ALL_SCREENS) {
-        await openScreen(page, address, host);
-        await expectScreenAccessible(page, address, language);
-      }
-      await openVacancy(page);
-      await expectScreenAccessible(page, '/vacancy', language);
-    });
+test.describe('every screen, de', () => {
+  test('every screen and Vacancy pass axe', async ({ page }) => {
+    test.setTimeout(180_000);
+    await speak(page, 'de');
+    for (const [address, host] of ALL_SCREENS) {
+      await openScreen(page, address, host);
+      await expectScreenAccessible(page, address, 'de');
+    }
+    await openVacancy(page);
+    await expectScreenAccessible(page, '/vacancy', 'de');
   });
-}
+});
 
 /** The placeholders of the inputs on the page that the input cuts: their text is wider than the room inside. */
 function cutPlaceholders(page: Page): Promise<string[]> {

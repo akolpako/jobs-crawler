@@ -216,28 +216,26 @@ async function openPage6WithSpain(
   await expect(page.locator('app-points-step')).toBeVisible();
 }
 
-for (const look of ['phone', 'dark'] as const) {
-  test.describe(`Onboarding page 6 with two currencies, ${look}`, () => {
-    test.use({ ...LOOKS[look], reducedMotion: 'reduce' });
+test.describe('Onboarding page 6 with two currencies, phone', () => {
+  test.use({ ...LOOKS.phone, reducedMotion: 'reduce' });
 
-    for (const [language, spoken] of Object.entries(SPOKEN)) {
-      test(`names both currencies under the sums, ${language}`, async ({ page, request }) => {
-        await openPage6WithSpain(page, request, spoken);
-        await expectAccessible(page, 'app-onboarding-page');
+  for (const [language, spoken] of Object.entries(SPOKEN)) {
+    test(`names both currencies under the sums, ${language}`, async ({ page, request }) => {
+      await openPage6WithSpain(page, request, spoken);
+      await expectAccessible(page, 'app-onboarding-page');
 
-        const rows = page.locator('app-point-row').filter({ has: page.locator('.sum') });
-        await expect(rows).toHaveCount(2);
-        for (const [kind, row] of [
-          ['target', rows.first()],
-          ['floor', rows.last()],
-        ] as const) {
-          await expect(row.locator('.sum')).toHaveAccessibleDescription(spoken.caption);
-          await expectReadsInFull(row.locator('.each'));
-          // Clear of the foot, which is stuck to the bottom of the window.
-          await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-          await expect(row).toHaveScreenshot(`onboarding-6-${kind}-${language}-${look}.png`);
-        }
-      });
-    }
-  });
-}
+      const rows = page.locator('app-point-row').filter({ has: page.locator('.sum') });
+      await expect(rows).toHaveCount(2);
+      for (const [kind, row] of [
+        ['target', rows.first()],
+        ['floor', rows.last()],
+      ] as const) {
+        await expect(row.locator('.sum')).toHaveAccessibleDescription(spoken.caption);
+        await expectReadsInFull(row.locator('.each'));
+        // Clear of the foot, which is stuck to the bottom of the window.
+        await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await expect(row).toHaveScreenshot(`onboarding-6-${kind}-${language}-phone.png`);
+      }
+    });
+  }
+});

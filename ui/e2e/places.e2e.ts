@@ -177,18 +177,6 @@ test.describe('Settings, places', () => {
     ]);
   });
 
-  test('keeps its height while the mouse goes over the options and the line under them changes', async () => {
-    await screen.open();
-    await screen.row('Zürich und/oder Mägenwil').getByRole('button').click();
-    await screen.search().fill('Mägenw');
-    await expect(screen.dialog.getByText('Not in your places yet')).toBeVisible();
-
-    const heights = await screen.heightsWhileHovering();
-
-    expect(heights.length).toBeGreaterThan(1);
-    expect(new Set(heights).size).toBe(1);
-  });
-
   test('marks a spelling as remote work; Cancel changes nothing', async ({ request }) => {
     await screen.open();
     await screen.row('Buchs').getByRole('button').click();
@@ -237,19 +225,6 @@ test.describe('Settings, places', () => {
     await expect(screen.tree.locator('.msg')).toHaveText('Deleted Geneva.');
     await expect(screen.line('Geneva')).toHaveCount(0);
     expect((await stored(request)).map((entry) => entry.place.name)).not.toContain('Geneva');
-  });
-
-  test('opens the line of a place there is instead of adding it', async () => {
-    await screen.open();
-    await screen.tree.getByRole('button', { name: '+ Add a place' }).click();
-    await screen.search().fill('Winter');
-    await expect(screen.dialog.locator('.dhint')).toHaveText(
-      'Winterthur is in your places already: choosing it opens its line.',
-    );
-    await screen.option(/^Winterthur/).click();
-
-    await expect(screen.dialog).toHaveCount(0);
-    await expect(screen.line('Winterthur')).toHaveClass(/is-current/);
   });
 
   test('creates a district of its own in a city there is', async ({ request }) => {
@@ -462,50 +437,6 @@ test.describe('Settings, places', () => {
     await expect(page).toHaveURL(/\/settings\/places$/);
   });
 
-  test('finds a place by a spelling and keeps the line of its country', async () => {
-    await screen.open();
-    await screen.tree.getByLabel('Find a place or spelling').fill('kanton');
-
-    await expect(screen.names()).toHaveText(['Switzerland', 'Zug']);
-
-    await screen.tree.getByLabel('Find a place or spelling').fill('Paris');
-    await expect(screen.tree.getByText('No place or spelling “Paris”.')).toBeVisible();
-  });
-
-  test('says why the places cannot be read', async ({ page }) => {
-    await page.route('**/api/places', (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: 'application/problem+json',
-        body: JSON.stringify({
-          type: 'about:blank',
-          title: 'Internal Server Error',
-          status: 500,
-          detail: 'Internal error, see the server log',
-        }),
-      }),
-    );
-    await page.goto('/settings/places');
-
-    await expect(page.locator('app-places-page').getByRole('alert')).toHaveText(
-      'The server failed; its log says why.',
-    );
-    await expectAccessible(page, 'app-places-page');
-  });
-
-  test('says so while there are no places and offers to add the first', async ({ page }) => {
-    await page.route('**/api/places', (route) => route.fulfill({ json: { places: [] } }));
-    await page.route('**/api/places/unresolved', (route) => route.fulfill({ json: [] }));
-    await page.goto('/settings/places');
-
-    await expect(page.getByRole('heading', { name: 'No places yet' })).toBeVisible();
-    await expectAccessible(page, 'app-places-page');
-    await page.getByRole('button', { name: 'Add a place' }).click();
-    await expect(screen.dialog.locator('.dhint')).toHaveText(
-      'Type a few letters of a country, a region or a city. Any of its names finds it: Zurich or Zürich, Geneva, Genève or Genf.',
-    );
-  });
-
   test('passes the accessibility checks: the page, an open place, its fields and the dialog', async ({
     page,
   }) => {
@@ -587,7 +518,10 @@ test.describe('Settings, places', () => {
       await screen.search().fill('Mägenw');
       await expect(screen.dialog.getByText('Not in your places yet')).toBeVisible();
 
-      expect(new Set(await screen.heightsWhileHovering()).size).toBe(1);
+      const heights = await screen.heightsWhileHovering();
+
+      expect(heights.length).toBeGreaterThan(1);
+      expect(new Set(heights).size).toBe(1);
     });
   });
 

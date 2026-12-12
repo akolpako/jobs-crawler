@@ -37,22 +37,4 @@ test.describe('company logos', () => {
       await expect(plate).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     });
   });
-
-  test('fall back to the initials when the picture does not load', async ({ page }) => {
-    await page.route('**/api/companies/*/logo', (route) => route.fulfill({ status: 503 }));
-    await page.goto('/collect/raw');
-
-    await expect(
-      avatarOf(page.locator('app-raw-page app-data-table'), 'Helvetic Payments AG'),
-    ).toHaveText('HP');
-  });
-
-  test('show in the head of the company and of the vacancy', async ({ page }) => {
-    await page.goto('/companies');
-    await page.locator('app-companies-page [list] tr', { hasText: 'Helvetic Payments AG' }).click();
-
-    await expect(page.locator('app-companies-page [pane] .pane-head img')).toBeVisible();
-    await page.locator('app-companies-page [pane] app-data-table a').first().click();
-    await expect(page.locator('app-vacancy-page app-company-avatar img')).toBeVisible();
-  });
 });

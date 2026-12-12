@@ -288,13 +288,6 @@ test.describe('Onboarding', () => {
       'Done: the CV checked against the vacancy',
     ]);
   });
-
-  test('page 1 has the structure agreed', async ({ page, request }) => {
-    await emptyDatabase(request);
-    await open(page);
-
-    await expectStructure(page.locator('app-onboarding-page'), 'onboarding-language.aria.yml');
-  });
 });
 
 const LOOKS = {
@@ -312,6 +305,9 @@ for (const [look, options] of Object.entries(LOOKS)) {
       await open(page);
       await expectAccessible(page, 'app-onboarding-page');
       await expect(page).toHaveScreenshot(`onboarding-1-${look}.png`, { fullPage: true });
+      if (look === 'light') {
+        await expectStructure(page.locator('app-onboarding-page'), 'onboarding-language.aria.yml');
+      }
 
       await page.getByRole('button', { name: 'Next' }).click();
       await expect(

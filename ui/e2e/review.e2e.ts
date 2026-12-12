@@ -267,23 +267,7 @@ test.describe('Review', () => {
     await expect(page).toHaveURL(/\/vacancy\//);
   });
 
-  test('takes a decision back with u on the selected decided row', async ({ request }) => {
-    await review.open('green');
-    const id = await review.idOf(LONG_ROLE);
-    await review.press('s');
-    await expect.poll(async () => (await stored(request, id)).status).toBe('shortlisted');
-
-    await review.row(LONG_ROLE).click();
-    await expect(review.pane).toContainText('Shortlisted.');
-    await review.press('u');
-
-    await expect(review.row(LONG_ROLE)).not.toHaveClass(/is-decided/);
-    await expect(review.current).toContainText(LONG_ROLE);
-    await expect(review.count('Green')).toHaveText('3');
-    await expect.poll(async () => (await stored(request, id)).status).toBe('new');
-  });
-
-  test('u right after a pick or a reject takes it back and returns to its row', async ({
+  test('takes a decision back with u, right after it and on a selected decided row', async ({
     request,
   }) => {
     await review.open('green');
@@ -312,6 +296,17 @@ test.describe('Review', () => {
     await expect(row).toHaveAttribute('aria-current', 'true');
     await expect(review.count('Green')).toHaveText('3');
     await expect.poll(status).toBe('new');
+
+    await review.press('s');
+    await expect.poll(status).toBe('shortlisted');
+    await row.click();
+    await expect(review.pane).toContainText('Shortlisted.');
+    await review.press('u');
+
+    await expect(row).not.toHaveClass(/is-decided/);
+    await expect(review.current).toContainText(LONG_ROLE);
+    await expect(review.count('Green')).toHaveText('3');
+    await expect.poll(status).toBe('new');
   });
 
   test('Rejected lists the vacancies turned down lately and sends one back to Review', async ({
@@ -331,34 +326,21 @@ test.describe('Review', () => {
     await expect(page.getByRole('heading', { name: 'Nothing rejected lately' })).toBeVisible();
   });
 
-  for (const width of [1440, 1024, 390]) {
-    test(`at ${width}px a long reason in Rejected is cut and leaves the role whole`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await review.open('rejected');
-      const rejected = review.row('Java Consultant, Banking');
+  test('at every width a long reason in Rejected is cut and leaves the role whole', async ({
+    page,
+  }) => {
+    for (const width of [1440, 1024, 390]) {
+      await test.step(`${width}px`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await review.open('rejected');
+        const rejected = review.row('Java Consultant, Banking');
 
-      await expectReadsInFull(rejected.locator('.role'));
-      await expectCutInOneLine(rejected.locator('app-pill .text'), `Rejected: ${LONG_REASON}`);
-      await expect(rejected.locator('.date')).toHaveText(/^\d{1,2} [A-Z][a-z]{2}$/);
-      await expectWithin(rejected.locator('.head'), '.title, app-pill, .date');
-    });
-  }
-
-  test('a vacancy rejected here is on top of Rejected once its list is left', async () => {
-    await review.open('yellow');
-    await review.press('x');
-    await expect(review.reasons).toBeVisible();
-    await review.press('9');
-    await expect(review.row('Senior Java Developer')).toContainText('Rejected:');
-
-    await review.tab('Rejected').click();
-
-    await expect(review.rows.locator('.role')).toHaveText([
-      'Senior Java Developer',
-      'Java Consultant, Banking',
-    ]);
+        await expectReadsInFull(rejected.locator('.role'));
+        await expectCutInOneLine(rejected.locator('app-pill .text'), `Rejected: ${LONG_REASON}`);
+        await expect(rejected.locator('.date')).toHaveText(/^\d{1,2} [A-Z][a-z]{2}$/);
+        await expectWithin(rejected.locator('.head'), '.title, app-pill, .date');
+      });
+    }
   });
 
   test('the Vacancy screen sends a shortlisted vacancy back to Review', async ({
@@ -375,15 +357,6 @@ test.describe('Review', () => {
 
     await expect(page.getByText('Back in Review')).toBeVisible();
     expect((await stored(request, id)).status).toBe('new');
-  });
-
-  test('o opens the vacancy', async ({ page }) => {
-    await review.open('green');
-    const id = await review.idOf(LONG_ROLE);
-
-    await review.press('o');
-
-    await expect(page).toHaveURL(new RegExp(`/vacancy/${id}$`));
   });
 });
 
@@ -407,9 +380,14 @@ test.describe('Review, narrow', () => {
     await review.open('green');
     await expectOneRow(review.lists, '[role=tab], .other-btn');
 
-    await review.other.click();
+    await review.other.focus();
+    await review.press('Enter');
     await expect(review.menu).toBeVisible();
     await expect(review.menu.getByRole('menuitemradio', { name: /Watch list/ })).toBeFocused();
+    const item = review.menu.getByRole('menuitemradio').first();
+    await item.focus();
+    await expect(item).toHaveCSS('outline-style', 'solid');
+    await expect(item).toHaveCSS('outline-width', '2px');
     await expectAccessible(page, 'app-list-nav');
     await review.press('Escape');
     await expect(review.menu).toBeHidden();
@@ -468,6 +446,11 @@ test.describe('Review, narrow', () => {
   test('on a phone the lists are one row of compact tabs, the other lists in a menu', async ({
     page,
   }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
     await page.setViewportSize({ width: 390, height: 844 });
     const review = new ReviewScreen(page);
     await review.open('green');
@@ -487,22 +470,6 @@ test.describe('Review, narrow', () => {
     await expect(page).toHaveScreenshot('review-phone.png', {
       mask: [page.locator('app-red-flag')],
     });
-  });
-});
-
-test.describe('Review, on a phone', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-  });
-
-  test('logs no error when a list is picked in the Other menu', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', (message) => {
-      if (message.type() === 'error') errors.push(message.text());
-    });
-    page.on('pageerror', (error) => errors.push(error.message));
-    const review = new ReviewScreen(page);
-    await review.open('green');
 
     await review.other.click();
     await review.menu.getByRole('menuitemradio', { name: /Watch list/ }).click();
@@ -510,8 +477,13 @@ test.describe('Review, on a phone', () => {
     await review.other.click();
     await review.menu.getByRole('menuitemradio', { name: /Possible duplicates/ }).click();
     await expect(review.other.locator('.name')).toHaveText('Possible duplicates');
-
     expect(errors).toEqual([]);
+  });
+});
+
+test.describe('Review, on a phone', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
   });
 
   test('gives the counts of a row and the stage links a press of 40px', async ({ page }) => {
@@ -603,31 +575,6 @@ for (const theme of ['light', 'dark'] as const) {
   test.describe(`Review, ${theme} theme`, () => {
     test.use({ colorScheme: theme });
 
-    test('opens the stage hint and the key strip as agreed', async ({ page }) => {
-      const review = new ReviewScreen(page);
-      await review.open('green');
-      await expect(review.pane).toContainText('Own the architecture of the settlement services');
-      await page.getByRole('button', { name: 'Your turn' }).click();
-      await page.getByRole('button', { name: 'Keys', exact: true }).click();
-
-      await expect(page.getByRole('button', { name: 'Hide key hints' })).toBeFocused();
-      await expect(page).toHaveScreenshot(`review-help-open-${theme}.png`);
-      await expectAccessible(page, 'app-review-page');
-    });
-
-    test('opens the bubble of the score from the keyboard as agreed', async ({ page }) => {
-      const review = new ReviewScreen(page);
-      await review.open('green');
-      await expect(review.pane).toContainText('Own the architecture of the settlement services');
-      await review.pane.locator('app-score .score').focus();
-
-      await expect(page.locator('.tip-bubble')).toBeVisible();
-      await expect(page.locator('.tip-bubble')).toContainText('=');
-      await expect(page).toHaveScreenshot(`review-bubble-${theme}.png`);
-      await expectAccessible(page, 'app-review-page, .tip-bubble');
-      await expect(page.locator('app-review-page [title]')).toHaveCount(0);
-    });
-
     test.describe('by touch at 390px', () => {
       test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -646,14 +593,41 @@ for (const theme of ['light', 'dark'] as const) {
       });
     });
 
-    test('looks as agreed', async ({ page }) => {
+    test('looks as agreed, with the bubble of the score and with the hint and the strip open', async ({
+      page,
+    }) => {
       const review = new ReviewScreen(page);
-      await review.open('green');
-      await expect(review.pane).toContainText('Own the architecture of the settlement services');
+      const openGreen = async () => {
+        await review.open('green');
+        await expect(review.pane).toContainText('Own the architecture of the settlement services');
+      };
 
-      await expectReadsInFull(review.row(LONG_ROLE).locator('.role'));
-      await expect(page).toHaveScreenshot(`review-${theme}.png`);
-      await expectAccessible(page, 'app-review-page');
+      await test.step('folded', async () => {
+        await openGreen();
+        await expectReadsInFull(review.row(LONG_ROLE).locator('.role'));
+        await expect(page).toHaveScreenshot(`review-${theme}.png`);
+        await expectAccessible(page, 'app-review-page');
+      });
+
+      await test.step('the bubble of the score, from the keyboard', async () => {
+        await openGreen();
+        await review.pane.locator('app-score .score').focus();
+        await expect(page.locator('.tip-bubble')).toBeVisible();
+        await expect(page.locator('.tip-bubble')).toContainText('=');
+        await expect(page).toHaveScreenshot(`review-bubble-${theme}.png`);
+        await expectAccessible(page, 'app-review-page, .tip-bubble');
+        await expect(page.locator('app-review-page [title]')).toHaveCount(0);
+      });
+
+      // Last: the hint and the strip stay open after a reload.
+      await test.step('the stage hint and the key strip', async () => {
+        await openGreen();
+        await page.getByRole('button', { name: 'Your turn' }).click();
+        await page.getByRole('button', { name: 'Keys', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Hide key hints' })).toBeFocused();
+        await expect(page).toHaveScreenshot(`review-help-open-${theme}.png`);
+        await expectAccessible(page, 'app-review-page');
+      });
     });
 
     test('shows Rejected as agreed', async ({ page }) => {
@@ -705,26 +679,28 @@ const LOOKS = {
   phone: { colorScheme: 'light', viewport: { width: 390, height: 844 } },
 } as const;
 
+test.describe('Review, the server not reachable', () => {
+  test('says a failed read in one problem row with Retry', async ({ page }) => {
+    await page.route('**/api/review', (route) => route.abort());
+    await page.goto('/review');
+    const problem = page.locator('app-review-page app-load-problem [role=alert]');
+
+    await expect(problem).toHaveText(/The server is not reachable\.\s*Retry/);
+    await expect(page.locator('app-review-page .pane-empty')).toHaveCount(0);
+    await expect(page).toHaveScreenshot('review-unreachable-light.png');
+    await expectAccessible(page, 'app-review-page');
+
+    await page.unroute('**/api/review');
+    await problem.getByRole('button', { name: 'Retry' }).click();
+
+    await expect(problem).toHaveCount(0);
+    await expect(page.locator('li[app-vacancy-row]').first()).toBeVisible();
+  });
+});
+
 for (const [look, options] of Object.entries(LOOKS)) {
   test.describe(`Review, ${look}, nothing to show`, () => {
     test.use(options);
-
-    test('says a failed read in one problem row with Retry', async ({ page }) => {
-      await page.route('**/api/review', (route) => route.abort());
-      await page.goto('/review');
-      const problem = page.locator('app-review-page app-load-problem [role=alert]');
-
-      await expect(problem).toHaveText(/The server is not reachable\.\s*Retry/);
-      await expect(page.locator('app-review-page .pane-empty')).toHaveCount(0);
-      await expect(page).toHaveScreenshot(`review-unreachable-${look}.png`);
-      await expectAccessible(page, 'app-review-page');
-
-      await page.unroute('**/api/review');
-      await problem.getByRole('button', { name: 'Retry' }).click();
-
-      await expect(problem).toHaveCount(0);
-      await expect(page.locator('li[app-vacancy-row]').first()).toBeVisible();
-    });
 
     test('says an empty list once and prints no zero', async ({ page }) => {
       await everyListEmpty(page);

@@ -39,6 +39,32 @@
                 "quote": {"type": "string", "description": "One short sentence of the text that shows the minus, copied character for character"}
               }
             }
+          },
+          "plusFound": {
+            "type": "array",
+            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["n", "words"],
+              "properties": {
+                "n": {"type": "integer", "description": "The number of a plus given in plus"},
+                "words": {"type": "string", "description": "What the text shows for it, in up to three words"}
+              }
+            }
+          },
+          "minusFound": {
+            "type": "array",
+            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["n", "words"],
+              "properties": {
+                "n": {"type": "integer", "description": "The number of a minus given in minus"},
+                "words": {"type": "string", "description": "What the text shows for it, in up to three words"}
+              }
+            }
           }
         }
       }

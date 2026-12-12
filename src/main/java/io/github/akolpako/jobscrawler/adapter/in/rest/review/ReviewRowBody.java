@@ -103,8 +103,8 @@ record ReviewRowBody(
                 scored == null ? null : scored.raw(),
                 scored == null ? null : scored.value(),
                 row.breakdown(),
-                row.plus().stream().map(ReviewRuleBody::from).toList(),
-                row.minus().stream().map(ReviewRuleBody::from).toList(),
+                ReviewRuleBody.listOf(row.plus(), rating, Rating::foundOfPlus),
+                ReviewRuleBody.listOf(row.minus(), rating, Rating::foundOfMinus),
                 row.flags().stream()
                         .map(flag -> new ReviewFlagBody(flag.key(), flag.label(), flag.system(), flag.unclear()))
                         .toList(),

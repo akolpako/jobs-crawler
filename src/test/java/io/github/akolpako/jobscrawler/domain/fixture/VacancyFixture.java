@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
@@ -37,6 +38,8 @@ public final class VacancyFixture {
 
     public static final Instant DISCOVERED_AT = Instant.parse("2026-11-14T08:00:00Z");
     public static final Instant EVALUATED_AT = Instant.parse("2026-11-14T09:00:00Z");
+    public static final String PLUS_1_FOUND = "Staff scope";
+    public static final String MINUS_2_FOUND = "Client placements";
     public static final String TEXT = "We build payment systems in Java and Spring. German is a plus.";
 
     private String id = "v1";
@@ -288,6 +291,25 @@ public final class VacancyFixture {
             case RED -> new Score(2, 40);
         };
         return ratedAs(Rating.scored(List.of(1), List.of(), "Lead scope.", score), criteriaVersion);
+    }
+
+    /**
+     * Rated yellow with criteria {@code criteriaVersion}: plus 1 found as {@value #PLUS_1_FOUND}, minus 2 found as
+     * {@value #MINUS_2_FOUND}, raw score 0 and score 53.
+     */
+    public VacancyFixture ratedWithFindings(int criteriaVersion) {
+        return ratedAs(
+                new Rating(
+                        Band.YELLOW.key(),
+                        List.of(1),
+                        List.of(2),
+                        "Staff role at a consultancy.",
+                        new Score(0, 53),
+                        List.of(),
+                        List.of(),
+                        List.of(new Finding(1, PLUS_1_FOUND)),
+                        List.of(new Finding(2, MINUS_2_FOUND))),
+                criteriaVersion);
     }
 
     public VacancyFixture ratedAs(Rating rating, int criteriaVersion) {

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
@@ -34,7 +35,9 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
             @Nullable String other,
             @Nullable String summary,
             @Nullable RejectJson reject,
-            @Nullable List<QuoteJson> minusQuotes) {
+            @Nullable List<QuoteJson> minusQuotes,
+            @Nullable List<FindingJson> plusFound,
+            @Nullable List<FindingJson> minusFound) {
 
         RatingSubmission toSubmission() {
             String id = ReplyFields.required(vacancyId, "vacancyId");
@@ -54,7 +57,9 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
                                 orEmpty(minus),
                                 givenMarks(),
                                 ReplyFields.nonBlank(summary, "summary"),
-                                quotes()));
+                                quotes(),
+                                findings(plusFound, "plusFound"),
+                                findings(minusFound, "minusFound")));
             } catch (InvalidValueException | MalformedReplyException e) {
                 throw new MalformedReplyException("Vacancy " + id + ": " + e.getMessage());
             }
@@ -75,6 +80,10 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
         private List<MinusQuote> quotes() {
             return orEmpty(minusQuotes).stream().map(QuoteJson::toDomain).toList();
         }
+
+        private static List<Finding> findings(@Nullable List<FindingJson> given, String field) {
+            return orEmpty(given).stream().map(found -> found.toDomain(field)).toList();
+        }
     }
 
     record RejectJson(@Nullable String criterion, @Nullable String quote) {}
@@ -87,6 +96,21 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
                 throw new MalformedReplyException("The field minusQuotes.n is missing");
             }
             return new MinusQuote(number, ReplyFields.nonBlank(quote, "minusQuotes.quote"));
+        }
+    }
+
+    record FindingJson(@Nullable Integer n, @Nullable String words) {
+
+        Finding toDomain(String field) {
+            Integer number = n;
+            if (number == null) {
+                throw new MalformedReplyException("The field " + field + ".n is missing");
+            }
+            String given = words;
+            if (given == null) {
+                throw new MalformedReplyException("The field " + field + ".words is missing");
+            }
+            return new Finding(number, given);
         }
     }
 

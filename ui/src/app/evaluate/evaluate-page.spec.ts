@@ -374,6 +374,8 @@ describe('EvaluatePage', () => {
           summary: 'Payments platform.',
           raw: 0,
           score: 90,
+          plusFound: [],
+          minusFound: [],
           minusQuotes: [],
         },
         history: [
@@ -420,6 +422,8 @@ describe('EvaluatePage', () => {
           summary: 'Customer data platform.',
           raw: 1,
           score: 58,
+          plusFound: [],
+          minusFound: [],
           minusQuotes: [{ n: 2, quote: 'three days a week in Lausanne' }],
         },
       }),

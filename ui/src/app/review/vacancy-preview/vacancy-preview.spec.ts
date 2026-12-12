@@ -68,7 +68,9 @@ describe('VacancyPreview', () => {
   it('names a rule by its short name in the chip and quotes it whole in the bubble', () => {
     const element = render(
       {},
-      row({ plus: [{ n: 1, text: 'Role scope: Lead or Staff', weight: 2, label: null }] }),
+      row({
+        plus: [{ n: 1, text: 'Role scope: Lead or Staff', weight: 2, label: null, found: null }],
+      }),
     );
 
     const chip = element.querySelector('app-chip .plus');
@@ -106,8 +108,15 @@ describe('VacancyPreview', () => {
             text: 'Red flags of the company: layoffs or losses',
             weight: -2,
             label: 'Company red flag',
+            found: null,
           },
-          { n: 7, text: 'Commute: 3 office days far from home', weight: -1, label: null },
+          {
+            n: 7,
+            text: 'Commute: 3 office days far from home',
+            weight: -1,
+            label: null,
+            found: null,
+          },
         ],
         redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
       }),
@@ -123,7 +132,7 @@ describe('VacancyPreview', () => {
     const element = render(
       {},
       row({
-        minus: [{ n: 6, text: 'Company red flag', weight: -2, label: null }],
+        minus: [{ n: 6, text: 'Company red flag', weight: -2, label: null, found: null }],
         flags: [
           { key: 'applied_before', label: 'Applied here before', system: true, unclear: null },
         ],
@@ -168,7 +177,9 @@ describe('VacancyPreview', () => {
   });
 
   it('marks the quotes of the minuses in the text, and a minus chip shows its quote', () => {
-    const shown = row({ minus: [{ n: 2, text: 'Consulting', weight: -2, label: null }] });
+    const shown = row({
+      minus: [{ n: 2, text: 'Consulting', weight: -2, label: null, found: null }],
+    });
     const element = render(
       {
         detail: detail({
@@ -180,6 +191,8 @@ describe('VacancyPreview', () => {
             summary: 'Consultancy.',
             raw: -2,
             score: 50,
+            plusFound: [],
+            minusFound: [],
             minusQuotes: [{ n: 2, quote: 'consulting firm' }],
           },
         }),
@@ -196,7 +209,7 @@ describe('VacancyPreview', () => {
   it('leaves a minus chip plain without a quote', () => {
     const element = render(
       { detail: detail() },
-      row({ minus: [{ n: 2, text: 'Consulting', weight: -2, label: null }] }),
+      row({ minus: [{ n: 2, text: 'Consulting', weight: -2, label: null, found: null }] }),
     );
 
     expect(element.querySelector('app-chip button')).toBeNull();

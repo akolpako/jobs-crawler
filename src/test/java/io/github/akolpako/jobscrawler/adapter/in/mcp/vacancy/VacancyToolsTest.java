@@ -315,6 +315,44 @@ class VacancyToolsTest {
     }
 
     @Test
+    void get_ratedWithFindings_returnsThemInTheRating() {
+        given(query.find("v1"))
+                .willReturn(
+                        Optional.of(VacancyFixture.create().ratedWithFindings(3).build()));
+
+        ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "v1"))).containsJson("""
+                {"rating": {"plusFound": [{"n": 1, "words": "Staff scope"}],
+                            "minusFound": [{"n": 2, "words": "Client placements"}]}}""");
+    }
+
+    @Test
+    void reviewGet_rowWithFindings_givesEachRuleWhatTheTextShows() {
+        ReviewRow row = new ReviewRow(
+                VacancyFixture.create().ratedWithFindings(3).build(),
+                null,
+                List.of(new Rule(1, "Lead scope: Staff", 2)),
+                List.of(new Rule(2, "Consulting", -2)),
+                List.of(),
+                List.of());
+        given(review.review())
+                .willReturn(new Review(
+                        3,
+                        List.of(new ReviewList("yellow", "Yellow", "Score 50 to 79", List.of(row))),
+                        NO_DUPLICATES,
+                        NO_REJECTED,
+                        List.of(),
+                        0,
+                        0));
+
+        ToolCallAssert.assertThat(mcp.call("review_get")).containsJson("""
+                {"lists": [{"key": "yellow",
+                            "rows": [{"plus": [{"n": 1, "text": "Lead scope: Staff", "weight": 2,
+                                                "found": "Staff scope"}],
+                                      "minus": [{"n": 2, "text": "Consulting", "weight": -2,
+                                                 "found": "Client placements"}]}]}]}""");
+    }
+
+    @Test
     void get_vacancyInAGroup_listsTheOtherMembersWithTheirTies() {
         Vacancy primary =
                 VacancyFixture.create().withId("v3").rated(Band.GREEN, 1).build();

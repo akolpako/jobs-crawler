@@ -45,6 +45,8 @@ const SHORTLISTED = detail({
     summary: 'Leads six engineers.',
     raw: 2,
     score: 75,
+    plusFound: [],
+    minusFound: [],
     minusQuotes: [{ n: 2, quote: 'Java 21' }],
   },
 });

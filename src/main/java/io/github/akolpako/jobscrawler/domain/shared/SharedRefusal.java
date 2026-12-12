@@ -6,7 +6,8 @@ import java.util.Locale;
 public enum SharedRefusal implements MessageKey {
     BLANK,
     UNKNOWN_LANGUAGE,
-    PAGING;
+    PAGING,
+    JOINED;
 
     @Override
     public String key() {

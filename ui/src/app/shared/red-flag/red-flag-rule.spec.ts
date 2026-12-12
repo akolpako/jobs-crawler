@@ -12,7 +12,7 @@ describe('minusHint', () => {
     n: 6,
     text: 'Red flags of the company: layoffs or losses',
     weight: -2,
-    label: 'Warnzeichen der Firma',
+    label: 'Warnsignal der Firma',
   };
 
   it('knows the label Onboarding writes in each language', () => {
@@ -20,6 +20,7 @@ describe('minusHint', () => {
       en.onboarding.points.redFlagLabel,
       ru.onboarding.points.redFlagLabel,
       de.onboarding.points.redFlagLabel,
+      'Warnzeichen der Firma',
     ]);
   });
 

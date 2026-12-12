@@ -1,4 +1,4 @@
-import { type Page } from '@playwright/test';
+import { type Locator, type Page } from '@playwright/test';
 import {
   dayMasks,
   expect,
@@ -488,6 +488,50 @@ test.describe('Review, narrow', () => {
     });
   });
 });
+
+test.describe('Review, on a phone', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test('logs no error when a list is picked in the Other menu', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    page.on('pageerror', (error) => errors.push(error.message));
+    const review = new ReviewScreen(page);
+    await review.open('green');
+
+    await review.other.click();
+    await review.menu.getByRole('menuitemradio', { name: /Watch list/ }).click();
+    await expect(review.other.locator('.name')).toHaveText('Watch list');
+    await review.other.click();
+    await review.menu.getByRole('menuitemradio', { name: /Possible duplicates/ }).click();
+    await expect(review.other.locator('.name')).toHaveText('Possible duplicates');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('gives the counts of a row and the stage links a press of 40px', async ({ page }) => {
+    const review = new ReviewScreen(page);
+    await review.open('green');
+
+    await expectPressOf(review.rows.first().locator('app-row-counts .press'));
+    await expectPressOf(page.locator('app-pipeline ol.strip > li > a:not(.run)'));
+  });
+});
+
+async function expectPressOf(targets: Locator): Promise<void> {
+  const boxes = await targets.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  expect(boxes.every(({ width, height }) => width >= 40 && height >= 40)).toBe(true);
+}
 
 test.describe('Review, folded help', () => {
   let review: ReviewScreen;

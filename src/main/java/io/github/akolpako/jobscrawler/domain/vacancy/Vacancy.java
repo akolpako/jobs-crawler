@@ -500,7 +500,7 @@ public final class Vacancy {
     public void backToReview(Actor by, Instant now) {
         if (!state.goesBackToReview()) {
             throw new IllegalTransitionException(
-                    VacancyRefusal.NOT_BACK_TO_REVIEW.with(String.valueOf(id), status().toString()));
+                    VacancyRefusal.NOT_BACK_TO_REVIEW.with(String.valueOf(id), VacancyStatusName.of(status())));
         }
         moveTo(VacancyStatus.NEW, by, now);
     }
@@ -622,7 +622,7 @@ public final class Vacancy {
         }
         if (IN_USER_WORK.contains(status())) {
             throw new IllegalTransitionException(
-                    VacancyRefusal.IN_USER_WORK.with(String.valueOf(id), status().toString()));
+                    VacancyRefusal.IN_USER_WORK.with(String.valueOf(id), VacancyStatusName.of(status())));
         }
         if (mergedInto().filter(primaryId::equals).isPresent()) {
             return;
@@ -719,7 +719,7 @@ public final class Vacancy {
     private void requireStatus(VacancyStatus... expected) {
         if (!Arrays.asList(expected).contains(status())) {
             throw new IllegalTransitionException(VacancyRefusal.UNEXPECTED_STATUS.with(
-                    String.valueOf(id), status().toString(), Arrays.toString(expected)));
+                    String.valueOf(id), VacancyStatusName.of(status()), VacancyStatusName.listOf(List.of(expected))));
         }
     }
 

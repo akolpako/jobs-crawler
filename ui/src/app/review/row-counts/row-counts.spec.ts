@@ -83,4 +83,18 @@ describe('RowCounts', () => {
       { text: '', tip: null, none: true },
     ]);
   });
+
+  it('opens one bubble with everything the cells say from the press of a phone', () => {
+    const element = render([LEAD, STACK], [COMMUTE], ['Language'], true);
+
+    expect(tipOf(element.querySelector('.press')!)).toBe(
+      '+2: Lead scope, Stack · −1: Commute · Unclear: Language · Company red flag',
+    );
+  });
+
+  it('opens no bubble from the press when no cell has anything to say', () => {
+    const element = render([], [], [], false);
+
+    expect(tipOf(element.querySelector('.press')!)).toBeNull();
+  });
 });

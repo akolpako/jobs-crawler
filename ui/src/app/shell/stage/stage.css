@@ -149,8 +149,10 @@ a.run.off:hover {
     gap: 2px;
     padding: 6px 2px;
   }
-  /* The stage is pressed by a finger: its link is 40px high. */
+  /* The stage is pressed by a finger: its link is 40px high and at least 40px wide, also when it is only a picture. */
   :host(.strip) > a:not(.run) {
+    justify-content: center;
+    min-width: 40px;
     min-height: 40px;
   }
   :host(.strip.current) {

@@ -2,12 +2,13 @@ import { RuleText } from '../../api/criteria';
 import { RedFlagFact } from '../../api/company';
 
 /**
- * The labels Onboarding gives the minus of the company red flag, in each language it may have been written in. The
+ * The labels Onboarding gives the minus of the company red flag, in each language it may have been written in, and the German word of earlier versions. The
  * criteria carry no other mark of that minus, and the user may change the language after Onboarding.
  */
 export const RED_FLAG_LABELS: readonly string[] = [
   'Company red flag',
   'Красный флаг компании',
+  'Warnsignal der Firma',
   'Warnzeichen der Firma',
 ];
 

@@ -56,7 +56,7 @@ public class VacancyQueryService implements QueryVacanciesUseCase {
                 continue;
             }
             Criteria ratedBy = ratedBy(vacancy.criteriaVersion(), versions);
-            Breakdown.of(rating, ratedBy).ifPresent(text -> breakdowns.put(vacancy.id(), text));
+            Breakdown.ofFound(rating, ratedBy).ifPresent(text -> breakdowns.put(vacancy.id(), text));
         }
         return Map.copyOf(breakdowns);
     }

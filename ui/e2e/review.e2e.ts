@@ -12,6 +12,7 @@ import {
   LONG_REASON,
   LONG_ROLE,
   ReviewScreen,
+  tapOutside,
   stored,
   test,
 } from './fixtures';
@@ -627,19 +628,22 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('app-review-page [title]')).toHaveCount(0);
     });
 
-    test('names a plus by what the text shows and quotes its rule in the bubble at 390px', async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 390, height: 844 });
-      const review = new ReviewScreen(page);
-      await review.open('green');
-      const chip = review.current.locator('app-chip .plus').first();
-      await expect(chip).toHaveText('Plus: Staff scope');
-      await chip.focus();
+    test.describe('by touch at 390px', () => {
+      test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-      await expect(page.locator('.tip-bubble')).toHaveText(/^Role scope: ownership of services/);
-      await expect(page).toHaveScreenshot(`review-chip-phone-${theme}.png`);
-      await expectAccessible(page, 'app-review-page, .tip-bubble');
+      test('a tap anywhere in the touch area of a chip opens its own bubble, which quotes its rule', async ({
+        page,
+      }) => {
+        const review = new ReviewScreen(page);
+        await review.open('green');
+        const chip = review.current.locator('app-chip .plus').first();
+        await expect(chip).toHaveText('Plus: Staff scope');
+        await tapOutside(chip, 'below');
+
+        await expect(page.locator('.tip-bubble')).toHaveText(/^Role scope: ownership of services/);
+        await expect(page).toHaveScreenshot(`review-chip-phone-${theme}.png`);
+        await expectAccessible(page, 'app-review-page, .tip-bubble');
+      });
     });
 
     test('looks as agreed', async ({ page }) => {

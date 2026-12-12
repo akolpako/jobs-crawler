@@ -62,7 +62,7 @@ test.describe('Prepare', () => {
     await expect(ready.locator('app-pill')).toHaveText('Prepared');
     await expect(ready.locator('app-score .score')).toHaveAttribute(
       'aria-description',
-      /^\+\d .* = \d+, \d+\/100$/,
+      /^\+2 Staff scope, \+3 Java, Spring, Kafka, \+1 Regulated domain = \d+, \d+\/100$/,
     );
     await openPrepared(page);
     await expect(pane.locator('.actions button')).toHaveText([

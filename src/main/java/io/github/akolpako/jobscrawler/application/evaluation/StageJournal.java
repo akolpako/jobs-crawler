@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
@@ -42,17 +43,39 @@ final class StageJournal {
     }
 
     /** Changes the stage's running record, opening it when there is none. */
-    void change(EvaluationStage stage, Instant now, UnaryOperator<Run> action) {
-        change(stage, now, null, action);
+    Run change(EvaluationStage stage, Instant now, UnaryOperator<Run> action) {
+        return change(stage, now, null, action);
     }
 
     /**
      * Changes the stage's running record, opening it when there is none.
      *
      * @param builtInRunId the run of the built-in evaluation a record it opens belongs to; {@code null} for the agent
+     * @return the record as stored
      */
-    void change(EvaluationStage stage, Instant now, @Nullable String builtInRunId, UnaryOperator<Run> action) {
-        OptimisticRetry.run(() -> runs.update(action.apply(open(stage, builtInRunId, now))));
+    Run change(EvaluationStage stage, Instant now, @Nullable String builtInRunId, UnaryOperator<Run> action) {
+        return OptimisticRetry.call(() -> runs.update(action.apply(open(stage, builtInRunId, now))));
+    }
+
+    /**
+     * Corrects the count of submitted verdicts of a record by {@code more}, which is negative for verdicts counted
+     * before they were stored and then not stored. A record that ended meanwhile keeps its count, and no record is
+     * opened for the correction.
+     */
+    void recount(Run counted, int more, Instant now) {
+        String id = Objects.requireNonNull(counted.id(), "stored run has no id");
+        try {
+            OptimisticRetry.run(() -> {
+                Run run = runs.findById(id).orElse(null);
+                if (run == null || run.status() != RunStatus.RUNNING) {
+                    return;
+                }
+                run.submitted(more, now);
+                runs.update(run);
+            });
+        } catch (ConcurrentUpdateException e) {
+            // The record keeps being written by others; a count off by the verdicts lost meanwhile is accepted.
+        }
     }
 
     /**
@@ -74,7 +97,7 @@ final class StageJournal {
         if (!empty && !expired && !stopped) {
             return;
         }
-        end(stage, empty || !expired, now);
+        end(stage, active, empty || !expired, now);
     }
 
     private static boolean agentStopped(Run open, Instant now) {
@@ -83,11 +106,16 @@ final class StageJournal {
         return !now.isBefore(since.plus(QUIET));
     }
 
-    private void end(EvaluationStage stage, boolean ok, Instant now) {
+    /**
+     * Ends the record only when no lease of the stage is live after it is read, and writes it with the version read.
+     * A batch counts its verdicts while its leases are live, so a count meanwhile fails this write instead of landing
+     * in a new record.
+     */
+    private void end(EvaluationStage stage, CriteriaVersion active, boolean ok, Instant now) {
         try {
             OptimisticRetry.run(() -> {
                 Run run = findOpen(stage).orElse(null);
-                if (run == null) {
+                if (run == null || vacancies.countLeased(new Waiting(stage.queue(), active.version(), now)) > 0) {
                     return;
                 }
                 if (ok) {

@@ -137,7 +137,6 @@ export async function expectBubble(element: Locator, text: string): Promise<void
   await page.mouse.move(0, 0);
 }
 
-/** A role that does not fit two lines ends with an ellipsis on the second; the whole of it is in its bubble. */
 /**
  * A finger taps 6px outside the edge of an element, inside the 40px touch area a phone gives an element 24px tall. It
  * needs a context with `hasTouch`.
@@ -149,6 +148,7 @@ export async function tapOutside(element: Locator, edge: 'above' | 'below'): Pro
   await element.page().touchscreen.tap(box.x + box.width / 2, y);
 }
 
+/** A role that does not fit two lines ends with an ellipsis on the second; the whole of it is in its bubble. */
 export async function expectCutAfterTwoLines(element: Locator, role: string): Promise<void> {
   await expectBubble(element, role);
   const box = await element.evaluate((el) => ({

@@ -115,6 +115,12 @@ describe('EvaluatePage', () => {
     return texts('app-screen-nav .menu > *');
   }
 
+  function rowPills(): string[][] {
+    return [...element.querySelectorAll('app-eval-list li')].map((li) =>
+      [...li.querySelectorAll('app-pill')].map((pill) => pill.textContent?.trim() ?? ''),
+    );
+  }
+
   async function render(): Promise<void> {
     TestBed.tick();
     http.match('/api/pipeline').forEach((request) => request.flush(PIPELINE));
@@ -407,7 +413,7 @@ describe('EvaluatePage', () => {
   it('says in the bubble of the score that the built-in evaluation rated the vacancy', async () => {
     await open('/evaluate?view=rated');
     await answer(
-      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed',
+      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed&group=rated',
       page([summary({ status: 'new', group: 'green', score: 90, rules: [] })]),
     );
     await answer('/api/criteria/versions', []);
@@ -509,7 +515,7 @@ describe('EvaluatePage', () => {
   it('moves the current row with j and k in the query and opens it with o', async () => {
     await open('/evaluate?view=rated');
     await answer(
-      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed',
+      '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed&group=rated',
       page([
         summary({ status: 'new', group: 'green', score: 90, rules: [] }),
         summary({ id: 'v2', status: 'new', group: 'red', score: 20, rules: [] }),
@@ -584,6 +590,127 @@ describe('EvaluatePage', () => {
     expect(fix?.getAttribute('href')).toBe('/settings/ai');
   });
 
+  async function openFiltered(url: string, listUrl: string): Promise<void> {
+    await open(url);
+    await answer(
+      listUrl,
+      page([
+        summary({
+          status: 'filtered',
+          rules: ['language', 'level'],
+          rulesFound: { language: 'German required', level: '1–3 years' },
+        }),
+        summary({
+          id: 'v2',
+          status: 'filtered',
+          rules: ['contract', 'language'],
+          rulesFound: { language: 'German and French' },
+        }),
+        summary({ id: 'v3', status: 'filtered', rules: ['language'] }),
+      ]),
+    );
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', [CRITERIA]);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        criteriaVersion: 3,
+        filter: {
+          verdict: 'reject',
+          rules: [
+            { criterion: 'language', quote: 'Deutsch zwingend', found: 'German required' },
+            { criterion: 'level', quote: 'Junior', found: null },
+          ],
+          unconfirmed: [],
+          step: 'filter',
+        },
+      }),
+    );
+    await render();
+  }
+
+  it('says what was found on a filtered vacancy, else the name of the rule', async () => {
+    await openFiltered('/evaluate?view=filtered', '/api/vacancies?page=0&status=filtered');
+
+    expect(rowPills()).toEqual([
+      ['German required', '1–3 years'],
+      ['Contract', 'German and French'],
+      ['Language'],
+    ]);
+    expect(chips()).toEqual(['German required', 'Level']);
+    expect(element.querySelector('[pane] app-chip .chip')?.getAttribute('aria-description')).toBe(
+      'Language. Rejects when: German C1',
+    );
+    expect(texts('app-quote blockquote')).toEqual(['Deutsch zwingend', 'Junior']);
+    expect(phoneMenu()[1]).toBe('Language 20');
+  });
+
+  it('says on the rows of one rule only what was found for it', async () => {
+    await openFiltered(
+      '/evaluate?view=filtered&key=language',
+      '/api/vacancies?page=0&status=filtered&criterion=language',
+    );
+
+    expect(element.querySelector('.screen-head h2')?.textContent).toBe('Language');
+    expect(rowPills()).toEqual([['German required'], ['German and French'], []]);
+  });
+
+  async function openRated(
+    query: string,
+    listUrl: string,
+    pipeline: Pipeline = REVIEWING,
+  ): Promise<void> {
+    await open(`/evaluate?view=rated${query}`, false);
+    await answer('/api/pipeline', pipeline);
+    await answer(listUrl, page([]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await render();
+  }
+
+  const REVIEWING: Pipeline = {
+    ...PIPELINE,
+    review: { ...PIPELINE.review, byGroup: { green: 2, yellow: 3, red: 0 }, watched: 1 },
+  };
+
+  const RATED_URL =
+    '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed';
+
+  it.each([
+    ['', 'rated', ['All 42', 'Still new 6', 'Decided 36']],
+    ['&key=yellow', 'yellow', ['All 18', 'Still new 3', 'Decided 15']],
+    ['&key=watch', 'watch', ['All 3', 'Still new 1', 'Decided 2']],
+    ['&key=red', 'red', ['All 15', 'Still new', 'Decided 15']],
+  ])('counts the segments of the rated list %s', async (query, group, segments) => {
+    await openRated(query, `${RATED_URL}&group=${group}`);
+
+    expect(texts('app-toolbar .seg button')).toEqual(segments);
+  });
+
+  it('prints no count on the segments when nothing is rated', async () => {
+    await openRated('', `${RATED_URL}&group=rated`, {
+      ...PIPELINE,
+      evaluate: { ...PIPELINE.evaluate, rated: 0, ratedByGroup: {} },
+      review: { ...PIPELINE.review, byGroup: {}, watched: 0 },
+    });
+
+    expect(texts('app-toolbar .seg button')).toEqual(['All', 'Still new', 'Decided']);
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('No rated vacancies');
+  });
+
+  it('keeps the counts of the whole group while a search narrows the list', async () => {
+    await openRated('', `${RATED_URL}&group=rated`);
+    const search = element.querySelector('app-toolbar input') as HTMLInputElement;
+
+    search.value = 'payments';
+    search.dispatchEvent(new Event('input'));
+    await answer(`${RATED_URL}&group=rated&q=payments`, page([]));
+    await render();
+
+    expect(texts('app-toolbar .seg button')).toEqual(['All 42', 'Still new 6', 'Decided 36']);
+  });
+
   it('shows nothing of a list until it is read, then the list and its pane together', async () => {
     await open('/evaluate');
     await answer('/api/vacancies?page=0&status=filtered', page([summary()]));
@@ -627,12 +754,6 @@ describe('EvaluatePage', () => {
     await answer('/api/evaluation/skipped', skipped);
     await answer('/api/vacancies/v2', detail({ id: 'v2', status: 'fetched', rating: null }));
     await render();
-  }
-
-  function rowPills(): string[][] {
-    return [...element.querySelectorAll('app-eval-list li')].map((li) =>
-      [...li.querySelectorAll('app-pill')].map((pill) => pill.textContent?.trim() ?? ''),
-    );
   }
 
   async function readAgain(skipped: SkippedVacancy[]): Promise<void> {
@@ -687,10 +808,52 @@ describe('EvaluatePage', () => {
     expect(rowPills()[1]).toContain('Skipped');
   });
 
+  function oneAgain(): HTMLButtonElement {
+    return element.querySelector('[pane] .notice button') as HTMLButtonElement;
+  }
+
+  const ONE_RESET = { method: 'POST', url: '/api/evaluation/skipped/v2/reset' };
+
+  it('lets the next built-in run take one skipped vacancy again, under its own label', async () => {
+    await openWaiting(SKIPPED);
+    expect(texts('.notice button')).toEqual(['Evaluate again', 'Evaluate this one again']);
+
+    oneAgain().click();
+    http.expectOne(ONE_RESET).flush(null);
+    await readAgain([]);
+    await render();
+
+    expect(element.querySelector('[pane] [aria-live] .note')?.textContent).toBe(
+      'The next built-in run takes it again.',
+    );
+    expect(element.querySelector('.notice')).toBeNull();
+    expect(rowPills()).toEqual([['Filter'], ['Filter']]);
+  });
+
+  it.each<[409 | 404, string, SkippedVacancy[]]>([
+    [409, 'A built-in run is going.', SKIPPED],
+    [409, 'The vacancy is not skipped.', []],
+    [404, 'No vacancy v2.', []],
+  ])(
+    'shows the message of the server when it refuses one vacancy with %i %s',
+    async (status, detail, left) => {
+      await openWaiting(SKIPPED);
+
+      oneAgain().click();
+      flushProblem(http.expectOne(ONE_RESET), status, detail);
+      await readAgain(left);
+      await render();
+
+      expect(element.querySelector('[pane] [role=alert]')?.textContent).toBe(detail);
+      expect(rowPills()[1].includes('Skipped')).toBe(left.length > 0);
+    },
+  );
+
   it('offers Evaluate again only while no built-in run goes', async () => {
     await openWaiting(SKIPPED, withBuiltIn({ state: 'running', skipped: 1 }));
 
     expect(element.querySelector('[list] .notice')).toBeNull();
+    expect(element.querySelector('[pane] .notice button')).toBeNull();
     expect(rowPills()[1]).toContain('Skipped');
   });
 

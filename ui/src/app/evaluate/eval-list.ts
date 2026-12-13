@@ -94,7 +94,7 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
             </span>
             @if (row.pills.length > 0) {
               <span class="right">
-                @for (pill of row.pills; track pill.text) {
+                @for (pill of row.pills; track $index) {
                   <app-pill [text]="pill.text" [tone]="pill.tone" [hint]="pill.hint" />
                 }
               </span>

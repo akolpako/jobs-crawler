@@ -4,8 +4,11 @@ import type { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
 
+/** What names a rule: a rule of the criteria, or a hard rule by its label. */
+type Named = Pick<RuleText, 'label' | 'text'> & Partial<RuleText>;
+
 /** The name of a rule in a breakdown: its label, or else its text up to the first colon, or all of it. */
-export function ruleName(rule: RuleText): string {
+export function ruleName(rule: Named): string {
   if (rule.label) return rule.label;
   const colon = rule.text.indexOf(':');
   return (colon > 0 ? rule.text.slice(0, colon) : rule.text).trim();
@@ -17,8 +20,8 @@ export type JudgedRule = RuleText & {
   readonly found?: string | null;
 };
 
-/** The text of a plus or minus chip: what the vacancy text shows, or the name of its rule when the rater gave none. */
-export function chipText(rule: RuleText, found: string | null | undefined): string {
+/** The text of a chip of a rule: what the vacancy text shows, or the name of its rule when the rater gave none. */
+export function chipText(rule: Named, found: string | null | undefined): string {
   return found ?? ruleName(rule);
 }
 

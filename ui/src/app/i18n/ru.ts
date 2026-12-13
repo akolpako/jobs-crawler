@@ -1981,6 +1981,8 @@ export const ru: Catalog = {
       skippedLine: (count: number) => `Встроенная оценка пропустила вакансии: ${num(count)}.`,
       skippedWhy: (reason: string) => `Пропущена: ${reason}`,
       evaluateAgainAll: EVALUATE_AGAIN,
+      evaluateAgainOne: 'Оценить эту заново',
+      resetDoneOne: 'Следующий встроенный запуск возьмёт её снова.',
       resetDone: 'Следующий встроенный запуск возьмёт их снова.',
       resetConflict:
         'Тем временем начался встроенный запуск; оцените их заново, когда он закончится.',

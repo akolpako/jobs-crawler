@@ -63,9 +63,14 @@ export function quoteCite(
 
 /** The rules of a filtered vacancy as one badge: both names up to two, `Contract, Language`, else `Contract +2`. */
 export function rulesBadge(words: SharedWords, rules: readonly string[]): string {
-  if (rules.length === 0) return words.filter.unknownRule;
-  if (rules.length <= 2) return rules.map(keyLabel).join(', ');
-  return `${keyLabel(rules[0])} +${rules.length - 1}`;
+  return namesBadge(words, rules.map(keyLabel));
+}
+
+/** As `rulesBadge`, for names that are shown as written, such as what was found in a vacancy. */
+export function namesBadge(words: SharedWords, names: readonly string[]): string {
+  if (names.length === 0) return words.filter.unknownRule;
+  if (names.length <= 2) return names.join(', ');
+  return `${names[0]} +${names.length - 1}`;
 }
 
 /** The quotes of the rules a vacancy was filtered out by, to show and mark; none unless it was rejected. */

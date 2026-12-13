@@ -86,6 +86,25 @@ test.describe('Evaluate', () => {
     await expect(page).toHaveURL(/\/vacancy\//);
   });
 
+  test('rated: the segments count what they list, and Review counts what is still new', async ({
+    page,
+    request,
+  }) => {
+    const { rows } = screen(page);
+    const { evaluate, review } = await (await request.get(`${SERVER}/api/pipeline`)).json();
+    const still = Object.values<number>(review.byGroup).reduce((sum, n) => sum + n, review.watched);
+    await page.goto('/evaluate?view=rated');
+    const segment = (name: string) => page.locator('app-rated-view .seg button', { hasText: name });
+
+    await expect(segment('All')).toHaveText(`All ${evaluate.rated}`);
+    await expect(segment('Still new')).toHaveText(`Still new ${still}`);
+    await expect(segment('Decided')).toHaveText(`Decided ${evaluate.rated - still}`);
+    await expect(rows).toHaveCount(evaluate.rated);
+
+    await segment('Decided').click();
+    await expect(rows).toHaveCount(evaluate.rated - still);
+  });
+
   test('rated: the quotes of minuses are marked and a minus chip moves to its quote', async ({
     page,
   }) => {
@@ -104,8 +123,12 @@ test.describe('Evaluate', () => {
     await openTwoRules(page);
     const { current, pane } = screen(page);
 
-    await expect(current.locator('app-pill')).toHaveText('Level, Language');
-    await expect(pane.locator('app-chip .chip')).toHaveText(['Minus: Level', 'Minus: Language']);
+    await expect(current.locator('app-pill')).toHaveText(['Level', 'German C1']);
+    await expect(pane.locator('app-chip .chip')).toHaveText(['Minus: Level', 'Minus: German C1']);
+    await expect(pane.locator('app-chip .chip').nth(1)).toHaveAttribute(
+      'aria-description',
+      /^Language\. Rejects when: /,
+    );
     await expect(pane.locator('app-quote')).toHaveText([
       'Junior Java Developer',
       'Fliessend Deutsch (C1) ist Pflicht',

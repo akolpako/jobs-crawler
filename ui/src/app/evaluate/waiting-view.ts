@@ -79,7 +79,7 @@ export function batchText(
 /**
  * Vacancies with text not evaluated yet, as Review's rows with the step each waits for: the filter comes first, the
  * rating second. Those a built-in run gave up on carry the mark Skipped; one notice above the list lets the next
- * built-in run take them again, and the pane says why each was skipped.
+ * built-in run take them again, and the pane says why each was skipped, with a button for that one alone.
  */
 @Component({
   selector: 'app-waiting-view',
@@ -193,9 +193,27 @@ export function batchText(
               <div class="notice">
                 <app-status-icon kind="info" [label]="w().skippedMark" reach />
                 <span>{{ why }}</span>
+                @if (!busy()) {
+                  <button
+                    type="button"
+                    class="btn"
+                    [disabled]="resetting()"
+                    (click)="resetOne(vacancy.id)"
+                  >
+                    {{ w().evaluateAgainOne }}
+                  </button>
+                }
               </div>
             </section>
           }
+          <div aria-live="polite">
+            @if (oneFailure(); as text) {
+              <p class="notice-error message" role="alert">{{ text }}</p>
+            }
+            @if (oneDone()) {
+              <p class="note message">{{ w().resetDoneOne }}</p>
+            }
+          </div>
           <section>
             <app-fact-grid [facts]="facts()" [inline]="phone()" />
           </section>
@@ -231,6 +249,14 @@ export function batchText(
     }
     .notice .btn {
       white-space: nowrap;
+    }
+    /* Beside the button the reason would have a few words to a line. */
+    @media (max-width: 899px) {
+      section > .notice .btn {
+        grid-column: 2;
+        justify-self: start;
+        margin-top: 8px;
+      }
     }
     .text-start {
       margin: 0;
@@ -300,6 +326,19 @@ export class WaitingView {
     return error instanceof HttpErrorResponse && error.status === 409
       ? this.w().resetConflict
       : problemMessage(error, this.t().problem);
+  });
+
+  /** How Evaluate this one again ended, `error` `null` when the server took it; `null` before it is pressed. */
+  private readonly one = signal<{ readonly id: string; readonly error: unknown } | null>(null);
+  /** The answer for the selected vacancy; `null` for another one. */
+  private readonly oneHere = computed(() => {
+    const one = this.one();
+    return one?.id === this.current() ? one : null;
+  });
+  protected readonly oneDone = computed(() => this.oneHere()?.error === null);
+  protected readonly oneFailure = computed(() => {
+    const error = this.oneHere()?.error;
+    return error ? problemMessage(error, this.t().problem) : null;
   });
 
   /** The list, the skipped marks and, on a phone, the pane under the first row come together. */
@@ -405,15 +444,37 @@ export class WaitingView {
     return error ? problemMessage(error, this.t().problem) : null;
   });
 
-  protected async reset(): Promise<void> {
+  protected reset(): Promise<void> {
+    return this.takeAgain(
+      () => this.api.resetSkipped(),
+      () => this.resetDone.set(true),
+      (error) => this.resetError.set(error),
+    );
+  }
+
+  protected resetOne(id: string): Promise<void> {
+    return this.takeAgain(
+      () => this.api.resetSkippedOne(id),
+      () => this.one.set({ id, error: null }),
+      (error) => this.one.set({ id, error }),
+    );
+  }
+
+  /** Sends a reset and reads the marks and counts again, whatever the server says: a refusal means they are old. */
+  private async takeAgain(
+    send: () => Promise<void>,
+    done: () => void,
+    failed: (error: unknown) => void,
+  ): Promise<void> {
     this.resetting.set(true);
     this.resetError.set(null);
     this.resetDone.set(false);
+    this.one.set(null);
     try {
-      await this.api.resetSkipped();
-      this.resetDone.set(true);
+      await send();
+      done();
     } catch (error) {
-      this.resetError.set(error);
+      failed(error);
     } finally {
       this.resetting.set(false);
       this.skipped.reload();

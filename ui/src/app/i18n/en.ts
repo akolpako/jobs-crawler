@@ -2033,6 +2033,8 @@ export const en = {
         `${num(n)} ${n === 1 ? 'vacancy was' : 'vacancies were'} skipped by the built-in evaluation.`,
       skippedWhy: (reason: string) => `Skipped: ${reason}`,
       evaluateAgainAll: EVALUATE_AGAIN,
+      evaluateAgainOne: 'Evaluate this one again',
+      resetDoneOne: 'The next built-in run takes it again.',
       resetDone: 'The next built-in run takes them again.',
       resetConflict: 'A built-in run started meanwhile; evaluate them again once it has ended.',
     },

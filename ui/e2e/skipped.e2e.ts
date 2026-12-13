@@ -52,7 +52,7 @@ test.describe('Skipped by the built-in evaluation', () => {
 
     await notice(page).getByRole('button', { name: 'Evaluate again' }).click();
 
-    await expect(page.locator('app-waiting-view [aria-live]')).toContainText(
+    await expect(page.locator('app-waiting-view [list] [aria-live]')).toContainText(
       'The next built-in run takes them again.',
     );
     await expect(notice(page)).toHaveCount(0);
@@ -60,6 +60,25 @@ test.describe('Skipped by the built-in evaluation', () => {
     await page.goto('/digest');
     await expect(page.locator('app-attention')).toBeVisible();
     await expect(attentionRow(page)).toHaveCount(0);
+  });
+
+  test('evaluates one skipped vacancy again and leaves the other marked', async ({
+    page,
+    request,
+  }) => {
+    await skipTwo(request);
+    await page.goto('/evaluate?view=waiting');
+    await expect(skippedRows(page)).toHaveCount(2);
+    await skippedRows(page).filter({ hasText: 'Junior Java Developer' }).click();
+
+    await page.getByRole('button', { name: 'Evaluate this one again' }).click();
+
+    await expect(page.locator('app-waiting-view [pane] [aria-live]')).toContainText(
+      'The next built-in run takes it again.',
+    );
+    await expect(skippedRows(page)).toHaveCount(1);
+    await expect(skippedRows(page)).not.toContainText('Junior Java Developer');
+    await expect(notice(page)).toContainText('1 vacancy was skipped by the built-in evaluation.');
   });
 
   test('marks nothing and offers nothing to evaluate again when nothing is skipped', async ({
@@ -137,6 +156,20 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await expect(page.locator('app-waiting-view')).toHaveScreenshot(`skipped-${look}.png`, {
         mask: [list(page).locator('.when')],
       });
+      await expectAccessible(page, 'app-evaluate-page');
+    });
+
+    test('the pane of a skipped vacancy offers to evaluate that one again', async ({
+      page,
+      request,
+    }) => {
+      await skipTwo(request);
+      await page.goto('/evaluate?view=waiting');
+      await skippedRows(page).filter({ hasText: 'Junior Java Developer' }).click();
+      const notice = page.locator('app-waiting-view section > .notice');
+
+      await expect(notice.getByRole('button', { name: 'Evaluate this one again' })).toBeVisible();
+      await expect(notice).toHaveScreenshot(`skipped-one-${look}.png`);
       await expectAccessible(page, 'app-evaluate-page');
     });
   });

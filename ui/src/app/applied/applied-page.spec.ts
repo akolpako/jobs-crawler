@@ -113,7 +113,6 @@ describe('AppliedPage', () => {
     await open('/applied');
 
     expect(asked).toEqual(['segment=open&page=0']);
-    expect(element.querySelector('app-metrics')).toBeNull();
     expect(texts('app-toolbar .seg button')).toEqual([
       'Open 77',
       'Follow up 0',

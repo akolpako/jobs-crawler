@@ -262,7 +262,7 @@ describe('EvaluatePage', () => {
         status: 'filtered',
         filter: {
           verdict: 'reject',
-          rules: [{ criterion: 'language', quote: 'Deutsch zwingend' }],
+          rules: [{ criterion: 'language', quote: 'Deutsch zwingend', found: null }],
           unconfirmed: [],
           step: 'filter',
         },

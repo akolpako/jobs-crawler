@@ -16,7 +16,7 @@ interface Cell {
  * marks of the criteria and the company red flag. A zero and a company without a red flag leave their cell empty: no
  * text, no fill, no bubble. The cell keeps its place, so position and colour together say what a filled one counts.
  * The bubbles list the rules and marks and say the fact of the red flag, on hover: a row leaves the Tab order to its
- * list. A screen reader hears one sentence. Under 900px (touch) the four cells are too small to press one by one: the
+ * list. A screen reader hears one sentence, which leaves the red flag out for a row whose data does not tell it. Under 900px (touch) the four cells are too small to press one by one: the
  * whole column is one 40px press that opens one bubble with all of them.
  */
 @Component({
@@ -118,7 +118,8 @@ export class RowCounts {
   readonly minus = input.required<readonly JudgedRule[]>();
   /** Labels of the marks of the criteria; the server's own flags are not counted. */
   readonly marks = input.required<readonly string[]>();
-  readonly redFlag = input.required<boolean>();
+  /** `null` when the row does not tell it: the cell stays empty and nothing is said about a red flag. */
+  readonly redFlag = input.required<boolean | null>();
   /** The fact of the company red flag, said in its bubble; the name of the flag alone without it. */
   readonly redFlagFact = input<string | null>(null);
 
@@ -169,11 +170,13 @@ export class RowCounts {
   protected readonly spoken = computed(() => {
     const w = this.t().review.counts;
     const marks = this.marks();
-    return [
+    const said = [
       w.pluses(this.plus().length),
       w.minuses(this.minus().length),
       w.marks(marks.length) + (marks.length > 0 ? ` (${marks.join(', ')})` : ''),
-      this.redFlag() ? w.companyRedFlag : w.noRedFlagLower,
-    ].join(', ');
+    ];
+    const redFlag = this.redFlag();
+    if (redFlag !== null) said.push(redFlag ? w.companyRedFlag : w.noRedFlagLower);
+    return said.join(', ');
   });
 }

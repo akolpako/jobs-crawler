@@ -10,10 +10,11 @@ import {
 } from '@angular/core';
 import { VacancyLocation } from '../api/place';
 import { I18n } from '../i18n/i18n';
+import { RowCounts } from '../review/row-counts/row-counts';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { PlaceName } from '../shared/place/place';
-import { Score } from '../shared/score/score';
+import { JudgedRule, Score } from '../shared/score/score';
 import { Tip } from '../shared/tip/tip';
 
 /** One vacancy of an Evaluate list. */
@@ -33,7 +34,13 @@ export interface EvalRow {
     readonly band: string;
     readonly breakdown: string | null;
   };
-  /** What differs on this row, at its right edge; empty for nothing. */
+  /** The pluses, minuses and marks of the rating, as Review's column at the right edge; absent for none. */
+  readonly counts?: {
+    readonly plus: readonly JudgedRule[];
+    readonly minus: readonly JudgedRule[];
+    readonly marks: readonly string[];
+  };
+  /** What differs on this row, at its right edge, or after the date beside the counts; empty for nothing. */
   readonly pills: readonly {
     readonly text: string;
     readonly tone: PillTone;
@@ -52,13 +59,13 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
 
 /**
  * The vacancies of an Evaluate list in the rows of Review: the score tile or the avatar, the role in up to two lines,
- * company, place and date in one line, and at the right only what differs. The list is one Tab stop, the current
- * row; the arrows, Home and End move from it. A click selects. With `expansion` (on a phone) the current row shows
- * the pane under itself.
+ * company, place and date in one line, and at the right only what differs, or the column of counts. The list is one
+ * Tab stop, the current row; the arrows, Home and End move from it. A click selects. With `expansion` (on a phone)
+ * the current row shows the pane under itself.
  */
 @Component({
   selector: 'app-eval-list',
-  imports: [NgTemplateOutlet, CompanyAvatar, Score, Pill, PlaceName, Tip],
+  imports: [NgTemplateOutlet, CompanyAvatar, Score, Pill, PlaceName, Tip, RowCounts],
   template: `
     <ol class="rows" [attr.aria-label]="label()">
       @for (row of rows(); track row.key) {
@@ -72,7 +79,7 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
           (keydown)="onKey($event, row.key)"
         >
           <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- a mouse shortcut: the row itself takes the keys -->
-          <div class="head" (click)="picked.emit(row.key)">
+          <div class="head" [class.counted]="row.counts" (click)="picked.emit(row.key)">
             @if (row.score; as score) {
               <app-score
                 [score]="score.value"
@@ -93,9 +100,22 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
                 @if (row.date) {
                   <span class="when">&nbsp;· {{ row.date }}</span>
                 }
+                @if (row.counts) {
+                  @for (pill of row.pills; track $index) {
+                    <app-pill [text]="pill.text" [tone]="pill.tone" [hint]="pill.hint" />
+                  }
+                }
               </span>
             </span>
-            @if (row.pills.length > 0) {
+            @if (row.counts; as counts) {
+              <app-row-counts
+                class="counts"
+                [plus]="counts.plus"
+                [minus]="counts.minus"
+                [marks]="counts.marks"
+                [redFlag]="null"
+              />
+            } @else if (row.pills.length > 0) {
               <span class="right">
                 @for (pill of row.pills; track $index) {
                   <app-pill [text]="pill.text" [tone]="pill.tone" [hint]="pill.hint" />
@@ -136,12 +156,22 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
       box-shadow: inset 0 0 0 2px var(--accent);
     }
     .head {
+      position: relative;
       display: grid;
       grid-template-columns: 36px minmax(0, 1fr) auto;
       column-gap: 12px;
       align-items: start;
       padding: 12px 20px;
       cursor: pointer;
+    }
+    .head.counted {
+      padding-right: 72px;
+    }
+    .counts {
+      position: absolute;
+      top: 7px;
+      right: 20px;
+      bottom: 7px;
     }
     .row:not(.is-current) .head:hover {
       background: var(--panel-2);
@@ -177,6 +207,10 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
     }
     .when {
       flex: none;
+    }
+    .where app-pill {
+      flex: none;
+      margin-left: 6px;
     }
     .right {
       display: flex;

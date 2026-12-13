@@ -49,6 +49,9 @@
         @if (cvProblem(); as item) {
           <app-attention class="cv-problem" [items]="[item]" />
         }
+        @if (cvLineError(); as message) {
+          <app-load-problem class="message" [text]="message" (retried)="cvReload()" />
+        }
         <div aria-live="polite">
           @if (error(); as message) {
             <p class="notice-error message" role="alert">{{ message }}</p>

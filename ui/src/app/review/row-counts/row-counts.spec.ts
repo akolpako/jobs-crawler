@@ -12,7 +12,7 @@ describe('RowCounts', () => {
     plus: JudgedRule[],
     minus: JudgedRule[],
     marks: string[],
-    redFlag: boolean,
+    redFlag: boolean | null,
   ): HTMLElement {
     const fixture = TestBed.createComponent(RowCounts);
     fixture.componentRef.setInput('plus', plus);
@@ -85,6 +85,13 @@ describe('RowCounts', () => {
     expect(element.querySelector('.sr-only')?.textContent).toBe(
       '0 pluses, 0 minuses, 0 marks, no red flag',
     );
+  });
+
+  it('says nothing about a red flag a row does not tell of', () => {
+    const element = render([LEAD], [], [], null);
+
+    expect(cells(element)[3]).toEqual({ text: '', tip: null, none: true });
+    expect(element.querySelector('.sr-only')?.textContent).toBe('1 plus, 0 minuses, 0 marks');
   });
 
   it('fills only the cells that count something', () => {

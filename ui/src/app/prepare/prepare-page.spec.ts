@@ -210,6 +210,12 @@ describe('PreparePage', () => {
     );
   }
 
+  function scoreBubbles(): (string | null)[] {
+    return [...element.querySelectorAll('app-eval-list app-score .score')].map((score) =>
+      score.getAttribute('aria-description'),
+    );
+  }
+
   async function press(key: string): Promise<void> {
     document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
@@ -287,6 +293,53 @@ describe('PreparePage', () => {
     expect(texts('app-eval-list .when')).toEqual(['· 13 Nov', '· 11 Nov']);
     expect(element.querySelector('app-eval-list app-pill')).toBeNull();
     expect(element.querySelector('app-pager')).toBeNull();
+  });
+
+  it('counts the pluses, minuses and marks of a row, saying nothing about a red flag', async () => {
+    await open('/prepare?list=apply', {
+      apply: [
+        {
+          ...HALDEN,
+          plus: [
+            { n: 1, text: 'Lead scope: Lead or Staff', weight: 4, label: null, found: null },
+            { n: 2, text: 'Java, Spring, Kafka', weight: 3, label: null, found: null },
+          ],
+          minus: [{ n: 3, text: 'Commute: 3 office days', weight: -1, label: null, found: null }],
+          marks: ['Language'],
+        },
+      ],
+    });
+
+    expect(texts('app-eval-list app-row-counts .cell')).toEqual(['+2', '−1', '?1', '']);
+    expect(texts('app-eval-list app-row-counts .sr-only')).toEqual([
+      '2 pluses, 1 minus, 1 mark (Language)',
+    ]);
+  });
+
+  it('prints nothing for the empty counts of a row', async () => {
+    await open('/prepare?list=apply', { apply: [HALDEN] });
+
+    expect(texts('app-eval-list app-row-counts .cell')).toEqual(['', '', '', '']);
+  });
+
+  it('keeps the pill of an old preparation after the date, beside the counts', async () => {
+    await open('/prepare?list=apply', { apply: [AAREBLICK] });
+
+    expect(texts('app-eval-list .where app-pill')).toEqual(['Prepared']);
+  });
+
+  it('says in the bubble of the score when a row was shortlisted, nothing for one never shortlisted', async () => {
+    await open('/prepare?list=apply', {
+      apply: [
+        { ...HALDEN, shortlistedAt: '2026-11-21T09:00:00Z' },
+        { ...AAREBLICK, breakdown: '+4 Lead scope = 4, 86/100', shortlistedAt: null },
+      ],
+    });
+
+    expect(scoreBubbles()).toEqual([
+      'Shortlisted 21 Nov. +4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100',
+      '+4 Lead scope = 4, 86/100',
+    ]);
   });
 
   it('shows the current row with its actions and the CV for this vacancy', async () => {
@@ -561,6 +614,7 @@ describe('PreparePage', () => {
       expect(listReads).toContain('/api/vacancies/closed?page=0');
       expect(texts('.screen-head h2')).toEqual(['Closed by the employer last 30 days']);
       expect(texts('app-eval-list .when')).toEqual(['· closed 14 Nov']);
+      expect(scoreBubbles()[0]).toMatch(/^Closed 14 Nov\./);
       expect(texts('app-prepare-pane .actions .btn')).toEqual(['Open o']);
       expect(element.querySelector('app-prepare-pane [role=tablist]')).toBeNull();
       expect(element.querySelector('app-attention')).toBeNull();
@@ -657,6 +711,32 @@ describe('PreparePage', () => {
 
       expect(TestBed.inject(Router).url).toBe('/prepare?list=apply');
       expect(navRows()[0]).toBe('Your CV');
+      expect(texts('app-load-problem .text')).toEqual(['The server failed; its log says why.']);
+    });
+
+    it('says a CV that cannot be read above To apply and reads it again on Retry', async () => {
+      cvDown = true;
+      await open('/prepare?list=apply', { apply: [HALDEN] });
+
+      expect(texts('app-load-problem .text')).toEqual(['The server failed; its log says why.']);
+      expect(element.querySelector('app-prepare-pane [role=tablist]')).toBeNull();
+
+      cvDown = false;
+      (element.querySelector('app-load-problem button') as HTMLButtonElement).click();
+      await settle();
+
+      expect(element.querySelector('app-load-problem')).toBeNull();
+      expect(texts('app-prepare-pane [role=tab][aria-selected=true]')).toEqual([
+        'CV for this vacancy',
+      ]);
+    });
+
+    it('says nothing about an unread CV on Closed', async () => {
+      cvDown = true;
+
+      await open('/prepare?list=closed', { closed: [LINDWURM] });
+
+      expect(element.querySelector('app-load-problem')).toBeNull();
     });
   });
 
@@ -666,5 +746,24 @@ describe('PreparePage', () => {
 
     expect(texts('app-load-problem .text')).toEqual(['The server failed; its log says why.']);
     expect(element.querySelector('app-sheet .sheet.no-pane')).not.toBeNull();
+  });
+
+  it('says one line for a list and a CV that both failed, whose Retry reads both', async () => {
+    failing = 'shortlisted';
+    cvDown = true;
+    await open('/prepare?list=apply', {});
+
+    expect(texts('app-load-problem .text')).toEqual(['The server failed; its log says why.']);
+
+    failing = null;
+    cvDown = false;
+    lists = { apply: [HALDEN] };
+    (element.querySelector('app-load-problem button') as HTMLButtonElement).click();
+    await settle();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(texts('app-prepare-pane [role=tab][aria-selected=true]')).toEqual([
+      'CV for this vacancy',
+    ]);
   });
 });

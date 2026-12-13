@@ -185,6 +185,10 @@ export class PreparePage {
         return null;
     }
   });
+  /** Why the CV could not be read, above To apply; a list that failed says it with one Retry for both. */
+  protected readonly cvLineError = computed(() =>
+    this.open()?.id === 'apply' && this.loadError() === null ? this.cvLoadError() : null,
+  );
   /** The page of the pager in the open list; another list starts on its first. */
   protected readonly page = linkedSignal({ source: this.asked, computation: () => 0 });
   private readonly reads = {
@@ -555,10 +559,11 @@ export class PreparePage {
     this.readAgain();
   }
 
-  /** The vacancy changed elsewhere: reads it and the open list again. */
+  /** The vacancy changed elsewhere or a read failed: reads it, the open list and a CV that failed again. */
   protected readAgain(): void {
     this.detail.reload();
     this.openRead()?.reload();
+    if (this.cvRead.error()) this.cvReload();
   }
 
   /** Moves to the next row in the direction that waits for a decision; stays at the ends. */
@@ -583,7 +588,7 @@ export class PreparePage {
     );
   }
 
-  /** Review's row: the score tile, the role, company, place and the day it was posted or closed. */
+  /** Review's row: the score tile, the role, company, place, the day it was posted or closed, and the counts. */
   private row(vacancy: VacancySummary, closed: boolean): EvalRow {
     const w = this.t().prepare;
     const f = this.i18n.formats();
@@ -601,11 +606,28 @@ export class PreparePage {
       pills: OLD_STATUSES.has(vacancy.status)
         ? [{ text: w.was[vacancy.status], tone: 'neutral', hint: w.wasTip[vacancy.status] }]
         : [],
-      ...(vacancy.score !== null && vacancy.group
-        ? { score: { value: vacancy.score, band: vacancy.group, breakdown: vacancy.breakdown } }
-        : {}),
+      ...this.rating(vacancy, closed),
       ...(outcome ? { outcome: outcomeText(w, outcome) } : {}),
     };
+  }
+
+  /** The score tile and the counts of a rated row. */
+  private rating(vacancy: VacancySummary, closed: boolean): Pick<EvalRow, 'score' | 'counts'> {
+    const { score, group, plus, minus, marks } = vacancy;
+    if (score === null || !group) return {};
+    return {
+      score: { value: score, band: group, breakdown: this.scoreTip(vacancy, closed) },
+      counts: { plus, minus, marks },
+    };
+  }
+
+  /** When it was shortlisted or closed, then what the score is summed from, as in the bubble of the pane. */
+  private scoreTip(vacancy: VacancySummary, closed: boolean): string | null {
+    const w = this.t().prepare.pane;
+    const at = closed ? vacancy.closedAt : vacancy.shortlistedAt;
+    const day = at ? shortDay(this.i18n.formats(), at) : null;
+    const when = day ? (closed ? w.closedOn(day) : w.shortlistedOn(day)) : null;
+    return [when, vacancy.breakdown].filter((part) => !!part).join(' ') || null;
   }
 
   private total(id: PrepareListId): number | null {

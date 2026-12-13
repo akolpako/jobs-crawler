@@ -86,18 +86,25 @@ public final class BuiltInJournal implements MeteredRuns {
     /**
      * The vacancies the runs of the built-in evaluation gave up on at {@code stage} with the criteria of {@code
      * criteriaVersion}, each with the latest run that did: runs of the last {@link BuiltInRun#REFUSED_FOR} started
-     * after the last reset.
+     * after the last reset of all vacancies and of that one.
      */
     Map<String, RunRefusal> refusedLately(RunStage stage, int criteriaVersion) {
         Instant window = now().minus(BuiltInRun.REFUSED_FOR);
         Optional<Instant> reset = resets.last();
+        Map<String, Instant> resetAlone = resets.byVacancy();
         return runs.findStartedSince(RunStage.EVALUATE, window).stream()
                 .filter(run -> reset.map(run.startedAt()::isAfter).orElse(true))
                 .flatMap(run -> refusalsOf(run, stage, criteriaVersion))
+                .filter(refusal -> isAfterOwnReset(refusal, resetAlone))
                 .collect(Collectors.toMap(
                         refusal -> refusal.refused().vacancyId(),
                         Function.identity(),
                         (one, other) -> other.at().isAfter(one.at()) ? other : one));
+    }
+
+    private static boolean isAfterOwnReset(RunRefusal refusal, Map<String, Instant> resetAlone) {
+        Instant reset = resetAlone.get(refusal.refused().vacancyId());
+        return reset == null || refusal.at().isAfter(reset);
     }
 
     private static Stream<RunRefusal> refusalsOf(Run run, RunStage stage, int criteriaVersion) {
@@ -110,6 +117,11 @@ public final class BuiltInJournal implements MeteredRuns {
     /** Lets the next runs take again the vacancies the runs so far gave up on; their records stay as they are. */
     void resetRefusals() {
         resets.record(now());
+    }
+
+    /** {@link #resetRefusals()} for one vacancy. */
+    void resetRefusal(String vacancyId) {
+        resets.record(vacancyId, now());
     }
 
     Run insert(Run run) {

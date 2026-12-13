@@ -827,6 +827,32 @@ paths:
           description: A fault of the server
       tags:
       - skipped-vacancy-controller
+  /api/evaluation/skipped/{vacancyId}/reset:
+    post:
+      operationId: skippedVacancyResetOne
+      parameters:
+      - in: path
+        name: vacancyId
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: No Content
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - skipped-vacancy-controller
   /api/export:
     get:
       operationId: exportExport

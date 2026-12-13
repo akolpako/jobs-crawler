@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationA
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.run.DuplicateRunException;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
@@ -188,10 +189,26 @@ public class BuiltInEvaluationService implements RunBuiltInEvaluationUseCase {
 
     @Override
     public void resetSkipped() {
+        refuseResetWhileRunning();
+        journal.resetRefusals();
+    }
+
+    @Override
+    public void resetSkipped(String vacancyId) {
+        if (steps.stores().vacancies().findById(vacancyId).isEmpty()) {
+            throw new UnknownVacancyException(vacancyId);
+        }
+        refuseResetWhileRunning();
+        if (skippedVacancies().stream().noneMatch(skipped -> skipped.vacancyId().equals(vacancyId))) {
+            throw new IllegalTransitionException(BuiltInRefusal.NOT_SKIPPED.with(vacancyId));
+        }
+        journal.resetRefusal(vacancyId);
+    }
+
+    private void refuseResetWhileRunning() {
         if (!journal.runningIds().isEmpty()) {
             throw new IllegalTransitionException(BuiltInRefusal.RESET_WHILE_RUNNING.with());
         }
-        journal.resetRefusals();
     }
 
     private int skippedCount() {

@@ -42,4 +42,14 @@ class MongoRefusalResetsTest extends RefusalResetsContract {
                 .hasField("at", Date.from(LATE))
                 .hasField("version", 2L);
     }
+
+    @Test
+    void record_vacancy_storesTimeUnderItsIdWithFirstVersion() {
+        resets.record("vacancy-1", LATE);
+
+        documents
+                .assertThat(MongoRefusalResets.COLLECTION, "vacancy-1")
+                .hasField("at", Date.from(LATE))
+                .hasField("version", 1L);
+    }
 }

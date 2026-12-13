@@ -147,6 +147,7 @@ describe('PreparePane', () => {
     const element = render({ inline: true });
 
     expect(element.querySelector('.pane-head')).toBeNull();
+    expect(element.querySelector('h3.sr-only')?.textContent).toBe('Tech Lead Payments');
     expect(element.classList).toContain('inline');
     expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
   });

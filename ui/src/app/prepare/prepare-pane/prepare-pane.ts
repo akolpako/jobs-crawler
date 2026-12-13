@@ -43,7 +43,8 @@ export type PrepareTab = 'cv' | 'vacancy';
  * (why it is in its band with the score in the heading, the facts, the company and the text). Without a CV that can
  * be read, and in Closed, where nothing is sent, it shows the vacancy without tabs. The day the vacancy was
  * shortlisted or closed is in the bubble of the score. A vacancy decided in this visit says what was done and where
- * it is now instead of the actions. `inline` is the pane under its row on a phone: the row names the role already.
+ * it is now instead of the actions. `inline` is the pane under its row on a phone: the row names the role already,
+ * so the heading is there for screen readers only.
  */
 @Component({
   selector: 'app-prepare-pane',
@@ -74,6 +75,8 @@ export type PrepareTab = 'cv' | 'vacancy';
             <p>{{ companyName() }}</p>
           </div>
         </div>
+      } @else {
+        <h3 class="sr-only">{{ vacancy().role }}</h3>
       }
       <div class="similar"><ng-content select="[similar]" /></div>
     </div>

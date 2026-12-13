@@ -21,7 +21,7 @@ function screen(page: Page) {
   const list = page.locator('app-prepare-page app-eval-list');
   return {
     title: page.locator('app-prepare-page .screen-head h2'),
-    rows: list.locator('li'),
+    rows: list.locator('li.row'),
     current: list.locator('li.is-current'),
     pane: page.locator('app-prepare-pane'),
   };
@@ -301,6 +301,25 @@ test.describe('Prepare on a phone', () => {
     await page.getByRole('menuitemradio', { name: /^Closed by the employer/ }).click();
     await expect(title).toHaveText('Closed by the employer last 30 days');
     await expectAccessible(page, 'app-prepare-page');
+  });
+
+  test('moves nothing once its reads answer: two rows to apply with a CV', async ({
+    page,
+    request,
+  }) => {
+    await uploadElsewhere(request);
+    const review = new ReviewScreen(page);
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+    await review.press('s');
+    await expect.poll(async () => (await stored(request, id)).status).toBe('shortlisted');
+
+    await page.goto('/prepare?list=apply');
+    await expect(screen(page).rows).toHaveCount(2);
+    await expect(fit(page).locator('app-cv-checks')).toBeVisible();
+
+    const shifts = await layoutShifts(page);
+    expect(shiftScore(shifts), shifts.join('\n')).toBeLessThan(0.005);
   });
 
   for (const list of ['apply', 'closed', 'cv']) {

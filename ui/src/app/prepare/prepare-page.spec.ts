@@ -89,6 +89,10 @@ describe('PreparePage', () => {
   /** What `GET /api/cv` answers. */
   let cv: CvResponse = cvResponse();
   let cvDown = false;
+  /** The CV for a vacancy is not answered yet: its reads wait in `heldFits`. */
+  let fitHeld = false;
+  let heldFits: TestRequest[] = [];
+  let fitReads: string[] = [];
 
   async function open(
     url: string,
@@ -97,6 +101,8 @@ describe('PreparePage', () => {
   ): Promise<void> {
     lists = shown;
     listReads = [];
+    fitReads = [];
+    heldFits = [];
     vacancyReads = [];
     group = similar;
     TestBed.configureTestingModule({
@@ -147,7 +153,9 @@ describe('PreparePage', () => {
       listReads.push(read.request.urlWithParams);
       read.flush(page(lists['closed'] ?? []));
     } else if (url.endsWith('/cv-fit')) {
-      read.flush(cvFit());
+      fitReads.push(url);
+      if (fitHeld) heldFits.push(read);
+      else read.flush(cvFit());
     } else if (url.endsWith('/related')) {
       read.flush({ id: url.split('/')[3], members: group });
     } else if (url.startsWith('/api/vacancies/')) {
@@ -227,6 +235,7 @@ describe('PreparePage', () => {
     failing = null;
     cv = cvResponse();
     cvDown = false;
+    fitHeld = false;
   });
 
   it('opens To apply, the lists counted in the side panel without labels, Closed behind Other on a phone', async () => {
@@ -290,6 +299,22 @@ describe('PreparePage', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/vacancy/v1');
+  });
+
+  it('shows the list once the CV for the current vacancy answered, which it reads once', async () => {
+    fitHeld = true;
+    await open('/prepare?list=apply', { apply: [HALDEN, SIHLTAL] });
+
+    expect(element.querySelector('app-eval-list')).toBeNull();
+    expect(texts('app-sheet .note')).toEqual(['Loading…']);
+
+    fitHeld = false;
+    heldFits.forEach((read) => read.flush(cvFit()));
+    await settle();
+
+    expect(texts('app-eval-list .role')).toEqual(['Tech Lead Payments', SIHLTAL.role]);
+    expect(element.querySelector('app-cv-fit .chip.found')?.textContent?.trim()).toBe('Kafka');
+    expect(fitReads).toEqual(['/api/vacancies/v1/cv-fit']);
   });
 
   it('offers the similar postings in the head of the pane and opens them with r', async () => {

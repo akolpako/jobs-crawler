@@ -297,6 +297,16 @@ export class PreparePage {
   );
 
   protected readonly detail = this.api.vacancy(this.current);
+  /** The CV for the current vacancy while its tab shows, read here so the page shows it together with the rest. */
+  private readonly fitVacancy = computed(() =>
+    !this.cvShown() &&
+    this.cvState() === 'ok' &&
+    this.open()?.id !== 'closed' &&
+    this.paneTab() === 'cv'
+      ? this.current()
+      : null,
+  );
+  protected readonly fitRead = this.api.cvFit(this.fitVacancy);
   private readonly loaded = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
   /** The vacancy of the current row; the pane waits while another one is read. */
   protected readonly vacancy = computed(() => {
@@ -351,7 +361,10 @@ export class PreparePage {
   private paneAnswered(): boolean {
     if (this.detail.error()) return true;
     if (this.vacancy() === null) return false;
-    return !this.vacancy()?.companyId || !this.companyRead.isLoading();
+    if (this.vacancy()?.companyId && this.companyRead.isLoading()) return false;
+    return (
+      this.fitVacancy() === null || this.fitRead.hasValue() || this.fitRead.error() !== undefined
+    );
   }
 
   constructor() {

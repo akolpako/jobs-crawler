@@ -10,6 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { HttpResourceRef } from '@angular/common/http';
+import { CvFit } from '../../api/cv';
 import { RouterLink } from '@angular/router';
 import { REJECTED_LIST, RejectReason } from '../../api/review';
 import { Company, logoAddress } from '../../api/company';
@@ -143,7 +145,11 @@ export type PrepareTab = 'cv' | 'vacancy';
         [attr.aria-labelledby]="'prepare-tab-' + tab()"
       >
         @if (tab() === 'cv') {
-          <app-cv-fit [vacancyId]="vacancy().id" (refused)="adviceRefused.emit($event)" />
+          <app-cv-fit
+            [vacancyId]="vacancy().id"
+            [fitRead]="fitRead()"
+            (refused)="adviceRefused.emit($event)"
+          />
         } @else {
           <ng-container [ngTemplateOutlet]="vacancyPart" />
         }
@@ -378,6 +384,8 @@ export class PreparePane {
   readonly list = input.required<PrepareListId>();
   /** There is a CV with text to compare the vacancy with: the pane has the tab of the CV. */
   readonly cvReadable = input(true);
+  /** The page's read of the CV for this vacancy, which it waits for; none for a read of the tab's own. */
+  readonly fitRead = input<HttpResourceRef<CvFit | undefined>>();
   /** Under its row on a phone. */
   readonly inline = input(false, { transform: booleanAttribute });
   /** What this visit did with the vacancy; `null` while it waits. */

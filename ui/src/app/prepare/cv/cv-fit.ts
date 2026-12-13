@@ -1,6 +1,6 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { CvFinding, CvFitCall, CvKeyword } from '../../api/cv';
+import { CvFinding, CvFit, CvFitCall, CvKeyword } from '../../api/cv';
 import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { AttentionItem, AttentionList } from '../../digest/attention/attention';
@@ -57,7 +57,7 @@ const CV_QUERY = { list: 'cv' };
     @let w = t().prepare.fit;
     @if (loadError(); as message) {
       <section>
-        <app-load-problem [text]="message" (retried)="read.reload()" />
+        <app-load-problem [text]="message" (retried)="read().reload()" />
       </section>
     } @else if (fit(); as found) {
       @if (missingCv(); as item) {
@@ -228,14 +228,17 @@ export class CvFitPart {
   readonly refused = output<string>();
 
   protected readonly notAsked = NOT_ASKED;
-  protected readonly read = this.api.cvFit(() => this.vacancyId());
+  /** The read of the fit when the page reads it, so the page can wait for it; none for a read of its own. */
+  readonly fitRead = input<HttpResourceRef<CvFit | undefined>>();
+  private readonly ownRead = this.api.cvFit(() => (this.fitRead() ? null : this.vacancyId()));
+  protected readonly read = computed(() => this.fitRead() ?? this.ownRead);
   /** The start of the recommendations met a call of another tab. */
   protected readonly busy = signal(false);
   protected readonly startError = signal<string | null>(null);
 
-  protected readonly fit = computed(() => (this.read.hasValue() ? this.read.value() : null));
+  protected readonly fit = computed(() => (this.read().hasValue() ? this.read().value() : null));
   protected readonly loadError = computed(() => {
-    const error = this.read.error();
+    const error = this.read().error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
 
@@ -312,7 +315,7 @@ export class CvFitPart {
     effect((onCleanup) => {
       const call: CvFitCall | null = this.fit()?.fit ?? null;
       if (call?.state !== 'running') return;
-      const timer = setTimeout(() => this.read.reload(), ADVICE_POLL_MS);
+      const timer = setTimeout(() => this.read().reload(), ADVICE_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
     effect(() => {
@@ -333,7 +336,7 @@ export class CvFitPart {
       else this.startError.set(message);
       if (isStatusRefusal(error)) this.refused.emit(message);
     }
-    this.read.reload();
+    this.read().reload();
   }
 
   private chip(word: CvKeyword, also: string | null): WordChip {

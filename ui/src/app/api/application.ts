@@ -6,6 +6,9 @@ export type ApplicationSegment = Schemas['ApplicationSegment'];
 /** The status of an application, computed by the server from its last status change. */
 export type ApplicationStatus = Schemas['ApplicationStatus'];
 
+/** What the rules of follow-ups suggest for a quiet application. */
+export type ApplicationReminder = Schemas['ApplicationReminder'];
+
 /** What happened after the application was sent; a note has no status. */
 export type ApplicationEvent = Schemas['EventBody'];
 export type ApplicationFile = Schemas['FileBody'];

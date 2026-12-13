@@ -2223,6 +2223,10 @@ export const ru: Catalog = {
     },
     followUp: 'Напомнить',
     noAnswer: 'Нет ответа',
+    reminderCounts: {
+      follow_up: 'Напомнить',
+      no_answer: 'Нет ответа после напоминания',
+    },
     today: 'сегодня',
     yesterday: 'вчера',
     noNewsFor: (count) => `без новостей ${n(count, 'день', 'дня', 'дней')}`,

@@ -196,6 +196,23 @@ test.describe('Applied', () => {
     await expect(screen(page).rows).toHaveCount(50);
   });
 
+  test('tells what waits in Follow up in the bubble of its segment', async ({ page }) => {
+    const stored = await sixtyApplications(page.request);
+    await addEvent(page.request, stored[10], {
+      at: daySince1Sep(40),
+      note: 'Follow-up sent to Mia Keller.',
+    });
+
+    await page.goto('/applied');
+    const followUp = page.locator('app-toolbar .seg button', { hasText: 'Follow up' });
+    await expect(followUp).toHaveText(/Follow up\s*59/);
+    await followUp.hover();
+
+    await expect(page.locator('.tip-bubble')).toHaveText(
+      'To follow up: 58, No answer after a follow-up: 1',
+    );
+  });
+
   test('keeps the parts of the table and the pane', async ({ page }) => {
     await sixtyApplications(page.request);
     await page.clock.setFixedTime(FIRST_DEC_ZURICH);
@@ -436,6 +453,10 @@ test.describe('Applied on a phone', () => {
     await sixtyApplications(page.request);
     await page.goto('/applied');
     await expect(screen(page).rows).toHaveCount(50);
+    // The newest application has files: each is a button.
+    const files = page.locator('app-applied-pane app-files');
+    await expect(files.locator('.path')).toHaveCount(2);
+    expect(await lowControls(files)).toEqual([]);
 
     await screen(page).rows.nth(2).click();
 

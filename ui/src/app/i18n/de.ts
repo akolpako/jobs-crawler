@@ -2236,6 +2236,10 @@ export const de: Catalog = {
     },
     followUp: 'Nachfassen',
     noAnswer: 'Keine Antwort',
+    reminderCounts: {
+      follow_up: 'Nachzufassen',
+      no_answer: 'Keine Antwort nach dem Nachfassen',
+    },
     today: 'heute',
     yesterday: 'gestern',
     noNewsFor: (n) => `seit ${num(n)} ${n === 1 ? 'Tag' : 'Tagen'} nichts Neues`,

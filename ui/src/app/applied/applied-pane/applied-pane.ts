@@ -228,6 +228,9 @@ const FOLLOW_UP = 'Follow-up sent';
         grid-column: 2;
         justify-self: start;
       }
+      app-files ::ng-deep .path {
+        min-height: 40px;
+      }
     }
   `,
 })

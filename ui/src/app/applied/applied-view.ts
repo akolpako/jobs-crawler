@@ -1,4 +1,9 @@
-import { Application, ApplicationPage, ApplicationStatus } from '../api/application';
+import {
+  Application,
+  ApplicationPage,
+  ApplicationSegment,
+  ApplicationStatus,
+} from '../api/application';
 import { PillTone } from '../shared/pill/pill';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
@@ -81,17 +86,26 @@ function statusCounts(
   return parts.length > 0 ? parts.join(', ') : undefined;
 }
 
+/** `To follow up: n` and `No answer after a follow-up: n` of the reminders there are. */
+function reminderCounts(w: Words, f: Formats, found: ApplicationPage): string | undefined {
+  const parts = (['follow_up', 'no_answer'] as const)
+    .filter((kind) => found.reminders[kind] > 0)
+    .map((kind) => `${w.reminderCounts[kind]}: ${f.number(found.reminders[kind])}`);
+  return parts.length > 0 ? parts.join(', ') : undefined;
+}
+
 /**
- * What a segment's count holds, in its bubble: the open and the closed ones by status. Follow up and All have none:
- * the answer does not split Follow up, and All is the whole list.
+ * What a segment's count holds, in its bubble: the open and the closed ones by status, Follow up by reminder. All has
+ * none: it is the whole list.
  */
 export function segmentHints(
   w: Words,
   f: Formats,
   found: ApplicationPage,
-): Partial<Record<'open' | 'closed', string>> {
+): Partial<Record<ApplicationSegment, string>> {
   return {
     open: statusCounts(w, f, found, ['applied', 'interview', 'offer']),
+    follow_up: reminderCounts(w, f, found),
     closed: statusCounts(w, f, found, ['rejected', 'withdrawn', 'no_response']),
   };
 }

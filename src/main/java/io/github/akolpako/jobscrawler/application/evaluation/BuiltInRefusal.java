@@ -7,7 +7,8 @@ import java.util.Locale;
 public enum BuiltInRefusal implements MessageKey {
     NOTHING_WAITS,
     RUN_NOT_RUNNING,
-    RESET_WHILE_RUNNING;
+    RESET_WHILE_RUNNING,
+    NOT_SKIPPED;
 
     @Override
     public String key() {

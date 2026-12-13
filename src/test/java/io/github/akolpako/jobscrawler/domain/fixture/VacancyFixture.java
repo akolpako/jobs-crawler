@@ -234,6 +234,11 @@ public final class VacancyFixture {
         return in(VacancyStatus.DISCOVERED);
     }
 
+    /** The employer took it down before its text was downloaded: {@code closed}, never rated. */
+    public VacancyFixture closedBeforeText() {
+        return in(VacancyStatus.CLOSED);
+    }
+
     public VacancyFixture fetched() {
         if (text == null) {
             text = TEXT;

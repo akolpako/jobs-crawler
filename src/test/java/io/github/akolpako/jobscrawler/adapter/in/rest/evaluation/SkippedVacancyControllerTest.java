@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import java.time.Instant;
@@ -90,5 +91,32 @@ class SkippedVacancyControllerTest {
                 .isProblem(
                         HttpStatus.CONFLICT,
                         "An evaluation by the model is running: reset its skipped vacancies after it ends");
+    }
+
+    @Test
+    void resetOne_skipped_answersNoContent() {
+        assertThat(mvc.post().uri("/api/evaluation/skipped/v1/reset")).hasStatus(HttpStatus.NO_CONTENT);
+
+        verify(builtIn).resetSkipped("v1");
+    }
+
+    @Test
+    void resetOne_unknownVacancy_answersNotFound() {
+        willThrow(new UnknownVacancyException("v9")).given(builtIn).resetSkipped("v9");
+
+        ProblemAssert.assertThat(
+                        mvc.post().uri("/api/evaluation/skipped/v9/reset").exchange())
+                .isProblem(HttpStatus.NOT_FOUND, "No vacancy v9");
+    }
+
+    @Test
+    void resetOne_notSkipped_answersConflict() {
+        willThrow(new IllegalTransitionException(BuiltInRefusal.NOT_SKIPPED.with("v1")))
+                .given(builtIn)
+                .resetSkipped("v1");
+
+        ProblemAssert.assertThat(
+                        mvc.post().uri("/api/evaluation/skipped/v1/reset").exchange())
+                .isProblem(HttpStatus.CONFLICT, "The evaluation by the model does not skip vacancy v1");
     }
 }

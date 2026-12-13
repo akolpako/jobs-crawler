@@ -9,7 +9,8 @@ public interface VacancyFinder {
 
     /**
      * Newest stored first. A {@link VacancySearch#group()} of a band leaves out the vacancies on the watch list;
-     * {@value VacancySearch#WATCH_GROUP} lists their rated ones.
+     * {@value VacancySearch#WATCH_GROUP} lists their rated ones and {@value VacancySearch#RATED_GROUP} every rated
+     * vacancy.
      */
     ResultPage<VacancySummary> search(VacancySearch search, Paging paging);
 

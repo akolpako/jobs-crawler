@@ -342,6 +342,21 @@ class PipelineServiceTest {
         }
 
         @Test
+        void pipeline_newAndDecidedInTheGroups_reviewCountsTheNewOnesOfEvaluate() {
+            store(vacancies, journeys.discovered(WEEK_AGO).rated(Band.GREEN));
+            store(vacancies, journeys.discovered(WEEK_AGO).rated(Band.GREEN).shortlisted());
+            store(vacancies, journeys.discovered(WEEK_AGO).rated(Band.GREEN).watched());
+            store(vacancies, journeys.discovered(WEEK_AGO).rated(Band.RED));
+
+            Pipeline pipeline = service.pipeline();
+
+            assertThat(pipeline.evaluate().ratedByGroup())
+                    .isEqualTo(Map.of("green", 2, "yellow", 0, "red", 1, "watch", 1));
+            assertThat(pipeline.review().byGroup()).isEqualTo(Map.of("green", 1, "yellow", 0, "red", 1));
+            assertThat(pipeline.review().watched()).isEqualTo(1);
+        }
+
+        @Test
         void pipeline_possibleDuplicateBeforeTheUsersDecision_waitsInReview() {
             Vacancy original = store(
                     vacancies,

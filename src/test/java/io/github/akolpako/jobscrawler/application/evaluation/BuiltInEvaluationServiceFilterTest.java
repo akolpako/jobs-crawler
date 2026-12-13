@@ -12,8 +12,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
@@ -504,6 +506,83 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isInstanceOf(IllegalTransitionException.class)
                     .hasMessage("An evaluation by the model is running: reset its skipped vacancies after it ends");
             assertThat(resets.last()).isEmpty();
+        }
+
+        private Vacancy secondRefused() {
+            clock.advance(Duration.ofMinutes(5));
+            Vacancy second = fetched();
+            startedAndRun();
+            clock.advance(Duration.ofMinutes(5));
+            return second;
+        }
+
+        private String firstRefusedId() {
+            return model.calls().getFirst().batch().vacancies().getFirst().id();
+        }
+
+        @Test
+        void resetSkipped_oneVacancy_leavesTheOtherSkipped() {
+            hopelessRun();
+            Vacancy second = secondRefused();
+
+            service.resetSkipped(firstRefusedId());
+
+            assertThat(service.skippedVacancies())
+                    .extracting(SkippedVacancy::vacancyId)
+                    .containsExactly(second.id());
+            assertThat(service.status().skipped()).isEqualTo(1);
+        }
+
+        @Test
+        void run_afterResetOfOneVacancy_takesThatOneAgain() {
+            hopelessRun();
+            secondRefused();
+            service.resetSkipped(firstRefusedId());
+            model.always(FakeEvaluationModel::passingAll);
+
+            startedAndRun();
+
+            assertThat(model.batches().getLast()).containsExactly(firstRefusedId());
+        }
+
+        @Test
+        void skippedVacancies_refusedAgainAfterResetOfOneVacancy_listsItWithTheNewRun() {
+            hopelessRun();
+            clock.advance(Duration.ofMinutes(5));
+            service.resetSkipped(firstRefusedId());
+            clock.advance(Duration.ofMinutes(5));
+            Run latest = startedAndRun();
+
+            assertThat(service.skippedVacancies())
+                    .singleElement()
+                    .satisfies(skipped -> assertThat(skipped.runId()).isEqualTo(latest.id()));
+        }
+
+        @Test
+        void resetSkipped_vacancyNotSkipped_isRefused() {
+            hopelessRun();
+            Vacancy waiting = fetched();
+
+            assertThatThrownBy(() -> service.resetSkipped(waiting.id()))
+                    .isInstanceOf(IllegalTransitionException.class)
+                    .hasMessage("The evaluation by the model does not skip vacancy " + waiting.id());
+            assertThat(resets.byVacancy()).isEmpty();
+        }
+
+        @Test
+        void resetSkipped_unknownVacancy_isRefused() {
+            assertThatThrownBy(() -> service.resetSkipped("vacancy-9")).isInstanceOf(UnknownVacancyException.class);
+        }
+
+        @Test
+        void resetSkipped_oneVacancyWhileRunGoes_isRefused() {
+            hopelessRun();
+            service.start();
+
+            assertThatThrownBy(() -> service.resetSkipped(firstRefusedId()))
+                    .isInstanceOf(IllegalTransitionException.class)
+                    .hasMessage("An evaluation by the model is running: reset its skipped vacancies after it ends");
+            assertThat(resets.byVacancy()).isEmpty();
         }
 
         @Test

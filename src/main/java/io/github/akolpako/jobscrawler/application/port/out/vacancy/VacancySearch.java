@@ -13,8 +13,9 @@ import org.jspecify.annotations.Nullable;
  * @param text           part of the role or the company, case ignored; {@code null} for no text condition
  * @param evaluatedSince vacancies whose last verdict of the agent came at or after this moment, for checking what
  *                       one evaluation filtered out; {@code null} for no such condition
- * @param group          rated vacancies in this band, without those on the watch list, or with
- *                       {@value #WATCH_GROUP} the rated vacancies on the watch list; {@code null} for any
+ * @param group          rated vacancies in this band, without those on the watch list, with
+ *                       {@value #WATCH_GROUP} the rated vacancies on the watch list, or with {@value #RATED_GROUP}
+ *                       every rated vacancy, watched or not; {@code null} for any
  * @param companyId      vacancies of this stored company; {@code null} for any
  * @param criterion      vacancies the hard filter with this key filtered out, {@code company_blocked} included;
  *                       {@code null} for any
@@ -36,6 +37,9 @@ public record VacancySearch(
 
     /** The group of the rated vacancies on the watch list, shown in the watch list of the review. */
     public static final String WATCH_GROUP = "watch";
+
+    /** Every vacancy with a rating: all bands and the watch list, as the whole Rated list of Evaluate counts them. */
+    public static final String RATED_GROUP = "rated";
 
     public VacancySearch {
         statuses = Set.copyOf(statuses);

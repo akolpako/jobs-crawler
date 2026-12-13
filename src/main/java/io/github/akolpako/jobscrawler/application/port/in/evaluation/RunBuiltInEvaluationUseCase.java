@@ -40,6 +40,16 @@ public interface RunBuiltInEvaluationUseCase {
      */
     void resetSkipped();
 
+    /**
+     * {@link #resetSkipped()} for one vacancy: the others stay skipped.
+     *
+     * @throws io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException when there is no
+     *     vacancy {@code vacancyId}
+     * @throws io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException while a run goes, or when the
+     *     vacancy is not one of {@link #skippedVacancies()}
+     */
+    void resetSkipped(String vacancyId);
+
     /** Whether a run goes or could start now, for the button of the pipeline. */
     BuiltInStatus status();
 

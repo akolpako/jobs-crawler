@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationQue
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
 import java.time.LocalDate;
@@ -51,6 +52,7 @@ final class ApplicationPages {
                 found,
                 selected,
                 segments(all, today),
+                reminders(all, today),
                 ApplicationTally.sentThisMonth(all, today),
                 statuses(all));
     }
@@ -79,6 +81,21 @@ final class ApplicationPages {
                     segment,
                     all.stream()
                             .filter(application -> segment.includes(application, today))
+                            .count());
+        }
+        return counts;
+    }
+
+    private static Map<ApplicationReminder, Long> reminders(List<Application> all, LocalDate today) {
+        Map<ApplicationReminder, Long> counts = new EnumMap<>(ApplicationReminder.class);
+        for (ApplicationReminder reminder : ApplicationReminder.values()) {
+            counts.put(
+                    reminder,
+                    all.stream()
+                            .filter(application -> application
+                                    .reminder(today)
+                                    .filter(reminder::equals)
+                                    .isPresent())
                             .count());
         }
         return counts;

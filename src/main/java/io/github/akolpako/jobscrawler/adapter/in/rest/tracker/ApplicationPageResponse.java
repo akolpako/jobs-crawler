@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.tracker;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.application.port.in.tracker.ApplicationPage;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
 import java.time.LocalDate;
@@ -14,10 +15,12 @@ import org.jspecify.annotations.Nullable;
 /**
  * A page of the applications: the fields of a page and what the page was built from, with numbers of all of them.
  *
- * @param segment  the key of the segment shown, {@code all} when the asked one did not hold the selected application
- * @param q        the search applied; {@code null} when there is none
- * @param selected the id of the application the page was built around; {@code null} when none was asked or found
- * @param counts   applications in each segment by its key, regardless of the search
+ * @param segment   the key of the segment shown, {@code all} when the asked one did not hold the selected application
+ * @param q         the search applied; {@code null} when there is none
+ * @param selected  the id of the application the page was built around; {@code null} when none was asked or found
+ * @param counts    applications in each segment by its key, regardless of the search
+ * @param reminders applications of the {@code follow_up} segment by the key of their reminder today, regardless of
+ *                  the search; together they are its count
  */
 record ApplicationPageResponse(
         List<ApplicationResponse> items,
@@ -28,12 +31,17 @@ record ApplicationPageResponse(
         @Nullable String q,
         @Nullable String selected,
         @KeysOf(ApplicationSegment.class) Map<String, Long> counts,
+        @KeysOf(ApplicationReminder.class) Map<String, Long> reminders,
         ApplicationMetricsResponse metrics) {
 
     static ApplicationPageResponse from(ApplicationPage found, LocalDate today) {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (ApplicationSegment segment : ApplicationSegment.values()) {
             counts.put(ApiKeys.of(segment), found.segments().getOrDefault(segment, 0L));
+        }
+        Map<String, Long> reminders = new LinkedHashMap<>();
+        for (ApplicationReminder reminder : ApplicationReminder.values()) {
+            reminders.put(ApiKeys.of(reminder), found.reminders().getOrDefault(reminder, 0L));
         }
         Map<String, Long> statuses = new LinkedHashMap<>();
         for (ApplicationStatus status : ApplicationStatus.values()) {
@@ -50,6 +58,7 @@ record ApplicationPageResponse(
                 found.search(),
                 found.selected(),
                 counts,
+                reminders,
                 new ApplicationMetricsResponse(found.sentThisMonth(), statuses));
     }
 }

@@ -13,5 +13,13 @@ public enum PairVerdict {
     /** Maybe one vacancy, maybe two: linked for the user to decide. */
     DOUBTFUL,
     /** Two vacancies, nothing to show. */
-    NONE
+    NONE;
+
+    /** Whether the later vacancy becomes part of the earlier one. */
+    public boolean merges() {
+        return switch (this) {
+            case MERGED, MERGED_HIDDEN -> true;
+            case PARALLEL, REPOSTED, DOUBTFUL, NONE -> false;
+        };
+    }
 }

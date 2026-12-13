@@ -112,7 +112,12 @@ final class TextFetch {
             vacancies.addLogoLinks(run.sourceId(), Map.of(pending.externalId(), logo));
         }
         switch (judged.get()) {
-            case Judged.Chosen(String id, DuplicateChoice choice) -> record(pending, id, choice);
+            case Judged.Chosen(String id, DuplicateChoice choice) -> {
+                if (choice.decision().verdict().merges()) {
+                    run.progress().merged();
+                }
+                record(pending, id, choice);
+            }
             case Judged.Failed(RuntimeException error) ->
                 run.progress().addError(run.sourceId() + " duplicates " + pending.externalId() + ": " + reason(error));
             case Judged.Alone alone -> {

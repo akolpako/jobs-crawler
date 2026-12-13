@@ -28,8 +28,19 @@ const GROUP: RelatedMember[] = [
   relatedMember(MERGED.vacancy!, { mergedInto: 'v1' }),
 ];
 
+const NO_COUNTS: DuplicatePage['counts'] = {
+  merged: 0,
+  merged_hidden: 0,
+  parallel: 0,
+  reposted: 0,
+  doubtful: 0,
+  none: 0,
+  not_duplicate: 0,
+  split: 0,
+};
+
 function page(items: DuplicatePair[]): DuplicatePage {
-  return { items, page: 0, size: 50, total: items.length };
+  return { items, page: 0, size: 50, total: items.length, counts: NO_COUNTS };
 }
 
 describe('segmentVerdicts', () => {

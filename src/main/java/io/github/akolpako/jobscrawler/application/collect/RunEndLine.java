@@ -19,7 +19,7 @@ final class RunEndLine {
                 .map(end -> Duration.between(run.startedAt(), end).toSeconds())
                 .orElse(0L);
         return ("Collect run %s of %s ended %s%s in %d s: found %d, new %d, title rejected %d, saved %d, "
-                        + "fetched %d, closed %d, requests %d; marks %s; errors %d")
+                        + "fetched %d, merged %d, closed %d, requests %d; marks %s; errors %d")
                 .formatted(
                         Objects.requireNonNullElse(run.id(), "unsaved"),
                         run.source(),
@@ -31,6 +31,7 @@ final class RunEndLine {
                         counters.titleRejected(),
                         counters.saved(),
                         counters.fetched(),
+                        counters.merged(),
                         counters.closed(),
                         counters.requests(),
                         marks(run),

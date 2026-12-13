@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.duplicate;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.NotFoundException;
-import io.github.akolpako.jobscrawler.adapter.in.rest.shared.PageResponse;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.Requests;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.DuplicateLinkBody;
@@ -70,10 +69,11 @@ class DuplicateController {
 
     /**
      * The pairs by their latest decision, newest first; {@code verdict} (repeated) keeps the pairs whose latest
-     * decision has one of them, without it every pair is listed.
+     * decision has one of them, without it every pair is listed. The counts are those of all pairs, whatever the
+     * verdicts asked.
      */
     @GetMapping("/duplicates")
-    PageResponse<DuplicatePairBody> pairs(
+    DuplicatePageResponse pairs(
             @KeysOf(JournalVerdict.class) @RequestParam(name = "verdict", required = false) @Nullable
                     List<String> verdicts,
             @RequestParam(defaultValue = "0") int page) {
@@ -87,13 +87,14 @@ class DuplicateController {
                 .flatMap(pair -> Stream.of(pair.vacancy(), pair.other()))
                 .filter(Objects::nonNull)
                 .toList());
-        return PageResponse.of(
+        return DuplicatePageResponse.of(
                 found,
                 pair -> new DuplicatePairBody(
                         DecisionBody.from(pair.decision()),
                         DecisionBody.ofNullable(pair.checked()),
                         bodyOrNull(pair.vacancy(), located),
-                        bodyOrNull(pair.other(), located)));
+                        bodyOrNull(pair.other(), located)),
+                duplicates.pairCounts());
     }
 
     /** The entries of the journal with the vacancy, oldest first; with {@code otherId}, those of that pair only. */

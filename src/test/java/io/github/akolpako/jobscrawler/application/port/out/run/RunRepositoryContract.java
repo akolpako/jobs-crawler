@@ -105,7 +105,7 @@ public abstract class RunRepositoryContract {
     @Test
     void update_finishedRun_isFoundWithAllFields() {
         Run run = repository().insert(RunFixture.collect().startedAt(STARTED_AT).build());
-        run.count(new RunCounters(40, 12, 3, 9, 7, 25, 2, 0, 0));
+        run.count(new RunCounters(40, 12, 3, 9, 7, 25, 2, 4, 0, 0));
         run.mark(RunMark.LIMIT);
         run.fail("jobs.ch answered 503 three times", FINISHED_AT);
 
@@ -274,7 +274,7 @@ public abstract class RunRepositoryContract {
     @Test
     void update_storedVersion_returnsNextVersion() {
         Run run = repository().insert(RunFixture.collect().startedAt(STARTED_AT).build());
-        run.count(new RunCounters(1, 1, 0, 1, 0, 1, 0, 0, 0));
+        run.count(new RunCounters(1, 1, 0, 1, 0, 1, 0, 0, 0, 0));
 
         assertThat(repository().update(run).version()).isEqualTo(run.version() + 1);
     }
@@ -429,14 +429,14 @@ public abstract class RunRepositoryContract {
     @Test
     void update_blockedRun_isFoundWithRefusal() {
         Run run = repository().insert(RunFixture.collect().startedAt(STARTED_AT).build());
-        run.blocked(null, new RunRefusal(2, 9, List.of("X-Li-Uuid")));
+        run.blocked(null, new RunRefusal(2, 9, List.of("X-Li-Uuid"), 1));
         run.succeed(FINISHED_AT);
 
         Run saved = repository().update(run);
 
         assertThat(repository().findById(saved.id()))
                 .get(RunAssert.RUN)
-                .hasRefusal(new RunRefusal(2, 9, List.of("X-Li-Uuid")));
+                .hasRefusal(new RunRefusal(2, 9, List.of("X-Li-Uuid"), 1));
     }
 
     @Test

@@ -141,7 +141,7 @@ class CollectServicePacingTest extends CollectHarness {
                     .singleElement()
                     .hasStatus(RunStatus.OK)
                     .hasMarks(RunMark.BUDGET)
-                    .hasCounters(new RunCounters(3, 3, 1, 3, 1, 3, 0, 0, 0));
+                    .hasCounters(new RunCounters(3, 3, 1, 3, 1, 3, 0, 0, 0, 0));
         }
 
         @Test

@@ -63,7 +63,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     void insert_newRun_storesKeysAsInPlan() {
         Run stored = repository.insert(RunFixture.collect()
                 .startedAt(STARTED_AT)
-                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 2, 0, 0))
+                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 2, 4, 0, 0))
                 .withMarks(RunMark.PAGE_CAP)
                 .build());
 
@@ -80,7 +80,8 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                                 .append("saved", 9)
                                 .append("fetched", 7)
                                 .append("requests", 25)
-                                .append("closed", 2));
+                                .append("closed", 2)
+                                .append("merged", 4));
     }
 
     @Test
@@ -202,7 +203,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
 
         assertThat(repository.findById(id.toHexString()))
                 .map(Run::counters)
-                .contains(new RunCounters(40, 12, 3, 9, 7, 0, 0, 0, 0));
+                .contains(new RunCounters(40, 12, 3, 9, 7, 0, 0, 0, 0, 0));
     }
 
     @Test
@@ -315,7 +316,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     @Test
     void insert_blockedRun_storesRefusalAsInPlan() {
         Run stored = repository.insert(RunFixture.collect()
-                .blockedBy(new RunRefusal(3, 21, List.of("Retry-After", "Set-Cookie")))
+                .blockedBy(new RunRefusal(3, 21, List.of("Retry-After", "Set-Cookie"), 2))
                 .startedAt(STARTED_AT)
                 .build());
 
@@ -323,7 +324,30 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .assertThat(RunDocument.COLLECTION, stored.id())
                 .hasField("refusal.request", 3)
                 .hasField("refusal.secondsFromStart", 21L)
-                .hasField("refusal.headers", List.of("Retry-After", "Set-Cookie"));
+                .hasField("refusal.headers", List.of("Retry-After", "Set-Cookie"))
+                .hasField("refusal.searchPage", 2);
+    }
+
+    @Test
+    void findById_refusalStoredBeforeSearchPages_readsNone() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                new Document("_id", id)
+                        .append("stage", "collect")
+                        .append("source", "linkedin")
+                        .append("dryRun", false)
+                        .append("status", "ok")
+                        .append("counters", new Document())
+                        .append("marks", List.of("blocked"))
+                        .append("errors", List.of())
+                        .append("startedAt", STARTED_AT)
+                        .append("finishedAt", FINISHED_AT)
+                        .append("refusal", new Document("request", 2).append("secondsFromStart", 14L)),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(RunAssert.RUN)
+                .hasRefusal(new RunRefusal(2, 14, List.of(), null));
     }
 
     @Test

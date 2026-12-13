@@ -42,6 +42,8 @@ final class CollectProgress {
     private int saved;
     private int fetched;
     private int closed;
+    private int merged;
+    private @Nullable Integer searchPage;
 
     /** @param source the session of the run, whose journal of requests goes into the record */
     CollectProgress(Run run, RunRepository runs, PoliteCaller caller, VacancySource source, Clock clock) {
@@ -91,7 +93,19 @@ final class CollectProgress {
     /** The refusing answer as the last request sent. */
     private RunRefusal refusal(List<String> headers) {
         long seconds = Duration.between(run.startedAt(), clock.instant()).toSeconds();
-        return new RunRefusal(Math.max(1, caller.requests()), Math.max(0, seconds), headers);
+        return new RunRefusal(Math.max(1, caller.requests()), Math.max(0, seconds), headers, searchPage);
+    }
+
+    /**
+     * Names the search page the requests from now on ask for, counted from 1, until {@link #searched()}: a refusal
+     * in between carries it.
+     */
+    void searching(int page) {
+        searchPage = page;
+    }
+
+    void searched() {
+        searchPage = null;
     }
 
     void addError(String error) {
@@ -124,6 +138,10 @@ final class CollectProgress {
 
     void closed() {
         closed++;
+    }
+
+    void merged() {
+        merged++;
     }
 
     /** Writes the counters so far. */
@@ -176,7 +194,7 @@ final class CollectProgress {
     }
 
     private RunCounters counters() {
-        return new RunCounters(found, unseen, titleRejected, saved, fetched, caller.requests(), closed, 0, 0);
+        return new RunCounters(found, unseen, titleRejected, saved, fetched, caller.requests(), closed, merged, 0, 0);
     }
 
     /** Source errors carry the request in their message; anything else is a bug and keeps its class name. */

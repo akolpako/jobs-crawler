@@ -66,7 +66,7 @@ class CollectServiceCardsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(3, 3, 1, 3, 2, 4, 0, 0, 0));
+                    .hasCounters(new RunCounters(3, 3, 1, 3, 2, 4, 0, 0, 0, 0));
         }
 
         @Test
@@ -91,7 +91,7 @@ class CollectServiceCardsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(3, 0, 0, 0, 0, 2, 0, 0, 0));
+                    .hasCounters(new RunCounters(3, 0, 0, 0, 0, 2, 0, 0, 0, 0));
         }
 
         @Test
@@ -183,7 +183,7 @@ class CollectServiceCardsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(2, 1, 0, 1, 1, 3, 0, 0, 0));
+                    .hasCounters(new RunCounters(2, 1, 0, 1, 1, 3, 0, 0, 0, 0));
         }
 
         @Test
@@ -828,7 +828,7 @@ class CollectServiceCardsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(1, 0, 0, 0, 0, 1, 0, 0, 0));
+                    .hasCounters(new RunCounters(1, 0, 0, 0, 0, 1, 0, 0, 0, 0));
         }
 
         @Test

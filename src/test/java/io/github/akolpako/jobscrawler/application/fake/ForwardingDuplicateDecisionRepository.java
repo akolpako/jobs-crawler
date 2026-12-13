@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
 import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public abstract class ForwardingDuplicateDecisionRepository implements DuplicateDecisionRepository {
@@ -35,5 +36,10 @@ public abstract class ForwardingDuplicateDecisionRepository implements Duplicate
     @Override
     public ResultPage<DuplicateDecision> findLatestOfPairs(Set<JournalVerdict> verdicts, Paging paging) {
         return delegate.findLatestOfPairs(verdicts, paging);
+    }
+
+    @Override
+    public Map<JournalVerdict, Long> countLatestOfPairs() {
+        return delegate.countLatestOfPairs();
     }
 }

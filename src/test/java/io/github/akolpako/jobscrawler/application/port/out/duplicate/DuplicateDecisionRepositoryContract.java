@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.domain.place.PlaceRelation;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -253,6 +254,38 @@ public abstract class DuplicateDecisionRepositoryContract {
 
         assertThat(found.items()).containsExactly(middle);
         assertThat(found.total()).isEqualTo(3);
+    }
+
+    @Test
+    void countLatestOfPairs_countsEveryPairByItsLatestEntry() {
+        repository()
+                .insert(DuplicateDecisionFixture.checked()
+                        .withVerdict(PairVerdict.DOUBTFUL, PairRule.SIMILAR_TEXT)
+                        .build());
+        repository()
+                .insert(DuplicateDecisionFixture.byUser(UserVerdict.NOT_DUPLICATE)
+                        .withAt(LATER)
+                        .withPair("vacancy-2", "vacancy-1")
+                        .build());
+        repository()
+                .insert(DuplicateDecisionFixture.checked()
+                        .withPair("vacancy-3", "vacancy-4")
+                        .build());
+        repository()
+                .insert(DuplicateDecisionFixture.byUser(UserVerdict.MERGED)
+                        .withPair("vacancy-5", "vacancy-6")
+                        .build());
+
+        Map<JournalVerdict, Long> counts = repository().countLatestOfPairs();
+
+        assertThat(counts)
+                .containsExactlyInAnyOrderEntriesOf(
+                        Map.of(JournalVerdict.NOT_DUPLICATE, 1L, JournalVerdict.MERGED, 2L));
+    }
+
+    @Test
+    void countLatestOfPairs_emptyJournal_countsNothing() {
+        assertThat(repository().countLatestOfPairs()).isEmpty();
     }
 
     @Test

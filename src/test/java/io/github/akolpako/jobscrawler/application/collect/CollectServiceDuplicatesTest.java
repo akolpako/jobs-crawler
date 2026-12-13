@@ -254,6 +254,43 @@ class CollectServiceDuplicatesTest extends CollectHarness {
     }
 
     @Nested
+    class MergedCounter {
+
+        @Test
+        void start_mergedPair_countsIt() {
+            earlier(VacancyFixture.create().withSource("swissdevjobs").rated(Band.GREEN, 1));
+            found("b1", POSTING);
+
+            List<String> runIds = serviceAt(LATER).start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds)).singleElement().hasMerged(1);
+        }
+
+        @Test
+        void start_rejectedPostedAgain_countsTheHiddenMerge() {
+            earlier(VacancyFixture.create().decided(VacancyStatus.REJECTED));
+            found("b1", POSTING);
+
+            List<String> runIds = serviceAt(LATER).start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds)).singleElement().hasMerged(1);
+        }
+
+        @Test
+        void start_linkedPair_countsNoMerge() {
+            earlier(VacancyFixture.create()
+                    .withSource("swissdevjobs")
+                    .withRole(OTHER_ROLE)
+                    .rated(Band.GREEN, 1));
+            found("b1", POSTING);
+
+            List<String> runIds = serviceAt(LATER).start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds)).singleElement().hasMerged(0);
+        }
+    }
+
+    @Nested
     class CheckFails {
 
         @BeforeEach

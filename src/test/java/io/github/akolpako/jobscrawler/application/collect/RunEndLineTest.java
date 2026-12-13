@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class RunEndLineTest {
 
-    private static final RunCounters COUNTED = new RunCounters(120, 15, 7, 8, 6, 23, 1, 0, 0);
+    private static final RunCounters COUNTED = new RunCounters(120, 15, 7, 8, 6, 23, 1, 2, 0, 0);
 
     @Test
     void of_succeededWithMarks_listsCountersAndMarks() {
@@ -24,9 +24,9 @@ class RunEndLineTest {
         String line = RunEndLine.of(run);
 
         assertThat(line)
-                .isEqualTo(
-                        "Collect run unsaved of jobsch ended ok in 60 s: found 120, new 15, "
-                                + "title rejected 7, saved 8, fetched 6, closed 1, requests 23; marks limit, page_cap; errors 0");
+                .isEqualTo("Collect run unsaved of jobsch ended ok in 60 s: found 120, new 15, "
+                        + "title rejected 7, saved 8, fetched 6, merged 2, closed 1, requests 23; "
+                        + "marks limit, page_cap; errors 0");
     }
 
     @Test
@@ -40,7 +40,8 @@ class RunEndLineTest {
         String line = RunEndLine.of(run);
 
         assertThat(line)
-                .isEqualTo("Collect run unsaved of jobsch ended failed (dry run) in 5 s: found 120, new 15, "
-                        + "title rejected 7, saved 8, fetched 6, closed 1, requests 23; marks none; errors 1");
+                .isEqualTo(
+                        "Collect run unsaved of jobsch ended failed (dry run) in 5 s: found 120, new 15, "
+                                + "title rejected 7, saved 8, fetched 6, merged 2, closed 1, requests 23; marks none; errors 1");
     }
 }

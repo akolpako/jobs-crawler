@@ -231,16 +231,21 @@ export class FilteredView {
   protected readonly detail = this.api.vacancy(this.current);
   private readonly sources = this.api.sources();
   private readonly versions = this.api.criteriaVersions();
+  /** The versions of the criteria; none when they cannot be read, so the rules are named by their keys. */
+  private readonly knownVersions = computed(() =>
+    this.versions.hasValue() ? this.versions.value() : [],
+  );
   /** The version the selected vacancy was judged by: its rules explain the chips and marks. */
   private readonly version = computed<CriteriaVersion | null>(() => {
     const number = this.detail.hasValue() ? this.detail.value().criteriaVersion : null;
-    return this.versions.value().find((version) => version.version === number) ?? null;
+    return this.knownVersions().find((version) => version.version === number) ?? null;
   });
   /** The newest version: its labels name the rules in the list. */
   private readonly latest = computed(() =>
-    this.versions
-      .value()
-      .reduce<CriteriaVersion | null>((top, v) => (top && top.version > v.version ? top : v), null),
+    this.knownVersions().reduce<CriteriaVersion | null>(
+      (top, v) => (top && top.version > v.version ? top : v),
+      null,
+    ),
   );
 
   /** The list and, on a phone, the pane under its first row come together, so nothing moves when they answer. */

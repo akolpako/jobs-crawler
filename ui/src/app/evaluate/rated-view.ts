@@ -335,7 +335,8 @@ export class RatedView {
   /** The version the selected vacancy was rated by. */
   private readonly version = computed<CriteriaVersion | null>(() => {
     const number = this.loaded()?.criteriaVersion;
-    return this.versions.value().find((version) => version.version === number) ?? null;
+    const versions = this.versions.hasValue() ? this.versions.value() : [];
+    return versions.find((version) => version.version === number) ?? null;
   });
 
   protected readonly rows = computed<EvalRow[]>(() => {

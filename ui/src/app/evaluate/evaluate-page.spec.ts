@@ -245,6 +245,36 @@ describe('EvaluatePage', () => {
     ).toEqual(['var(--plus)', 'var(--yellow-fill)', 'var(--red)', 'var(--faint)']);
   });
 
+  it('names the rules by their keys when the versions of the criteria cannot be read', async () => {
+    await open('/evaluate?view=filtered');
+    await answer(
+      '/api/vacancies?page=0&status=filtered',
+      page([summary({ status: 'filtered', rules: ['language'] })]),
+    );
+    await answer('/api/sources', []);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne('/api/criteria/versions').flush(null, { status: 500, statusText: 'Down' });
+    });
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        filter: {
+          verdict: 'reject',
+          rules: [{ criterion: 'language', quote: 'Deutsch zwingend' }],
+          unconfirmed: [],
+          step: 'filter',
+        },
+      }),
+    );
+    await render();
+
+    expect(element.querySelector('.screen-head h2')?.textContent).toBe('Filtered');
+    expect(texts('app-eval-list app-pill')).toEqual(['Language']);
+    expect(chips()).toEqual(['Language']);
+  });
+
   it('shows the quote of a filtered vacancy marked in its text, its marks as badges, and returns it to the queue', async () => {
     await open('/evaluate?view=filtered&key=language');
     await answer('/api/vacancies?page=0&status=filtered&criterion=language', page([summary()]));

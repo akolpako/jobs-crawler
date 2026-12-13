@@ -13,7 +13,13 @@ import { KeyHints } from '../key-hints/key-hints';
 @Component({
   selector: 'app-sheet',
   template: `
-    <div class="sheet" [class]="variant()" [class.early]="early()" [class.keys-off]="keysOff()">
+    <div
+      class="sheet"
+      [class]="variant()"
+      [class.early]="early()"
+      [class.keys-off]="keysOff()"
+      [class.empty-pane-hidden]="emptyPaneHidden()"
+    >
       @if (variant() === 'one') {
         <ng-content />
       } @else {
@@ -58,6 +64,11 @@ import { KeyHints } from '../key-hints/key-hints';
       display: block;
       padding: 20px 16px;
       border-top: 1px solid var(--line);
+    }
+    @media (max-width: 1179px) {
+      .empty-pane-hidden:not(.early) .pane.stack:has(> [pane]:empty) {
+        display: none;
+      }
     }
     .keys:empty {
       display: none;
@@ -157,6 +168,8 @@ export class Sheet {
   readonly variant = input<'split' | 'one' | 'wide'>('one');
   /** Under 1180px the pane goes under the list instead of hiding, for a list whose rows do not expand. */
   readonly stackPane = input(false);
+  /** A pane under the list shows only when it has something: an empty one would move down as the list arrives. */
+  readonly emptyPaneHidden = input(false);
   /** Two columns, list and pane, from 900px rather than 1180px (Review: decided by the user 19 Nov 2026). */
   readonly early = input(false);
   /** Name of the reading pane for screen readers. */

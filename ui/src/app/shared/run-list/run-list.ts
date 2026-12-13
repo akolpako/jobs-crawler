@@ -1,4 +1,12 @@
-import { afterRenderEffect, Component, ElementRef, inject, input, output } from '@angular/core';
+import {
+  afterRenderEffect,
+  booleanAttribute,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { Pill, PillTone } from '../pill/pill';
 import { StatusIcon, StatusKind } from '../status-icon/status-icon';
 
@@ -14,8 +22,6 @@ export interface RunRow {
   readonly summary: string;
   /** Such as `4 min`; `running` while a run is. */
   readonly took: string;
-  /** A violet tag inside the title, such as `Built-in`, and the provider after it; absent for none. */
-  readonly badge?: { readonly text: string; readonly hint: string; readonly after: string };
   /** Tags before the duration, such as `limit`. */
   readonly marks?: readonly { readonly text: string; readonly tone: PillTone }[];
 }
@@ -28,48 +34,71 @@ export interface RunDay {
 
 /**
  * Runs grouped by day: starts of the collector, records of the evaluation steps. One is current and kept in view;
- * a click selects.
+ * a click selects; with `oneStop` the list is one Tab stop.
  */
 @Component({
   selector: 'app-run-list',
   imports: [StatusIcon, Pill],
   template: `
-    @for (day of days(); track day.day) {
-      <h3 class="daylabel">{{ day.day }}</h3>
-      <ol class="rows">
-        @for (row of day.rows; track row.id) {
-          <li class="row" [class.is-current]="row.id === current()">
-            <button
-              type="button"
-              class="runrow"
-              [attr.aria-pressed]="row.id === current()"
-              (click)="picked.emit(row.id)"
+    @if (oneStop()) {
+      @for (day of days(); track day.day; let d = $index) {
+        <h3 class="daylabel" [id]="'run-day-' + d">{{ day.day }}</h3>
+        <ol class="rows" [attr.aria-labelledby]="'run-day-' + d">
+          @for (row of day.rows; track row.id) {
+            <li
+              class="row"
+              [class.is-current]="row.id === current()"
+              [attr.data-id]="row.id"
+              [attr.tabindex]="row.id === current() ? 0 : -1"
+              [attr.aria-current]="row.id === current() ? 'true' : null"
+              (keydown)="onKey($event, row.id)"
             >
-              <app-status-icon [kind]="row.status" [label]="row.statusText" />
-              <span class="text">
-                @if (row.badge; as badge) {
-                  <b class="badged"
-                    >{{ row.title }}&ngsp;<app-pill
-                      [text]="badge.text"
-                      tone="violet"
-                      [hint]="badge.hint"
-                    />&ngsp;{{ badge.after }}</b
-                  >
-                } @else {
+              <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- a mouse shortcut: the row itself takes the keys -->
+              <div class="runrow" (click)="picked.emit(row.id)">
+                <app-status-icon [kind]="row.status" [label]="row.statusText" />
+                <span class="text">
                   <b>{{ row.title }}</b>
-                }
-                <span class="sub">{{ row.summary }}</span>
-              </span>
-              <span class="end">
-                @for (mark of row.marks ?? []; track mark.text) {
-                  <app-pill [text]="mark.text" [tone]="mark.tone" />
-                }
-                <span class="took">{{ row.took }}</span>
-              </span>
-            </button>
-          </li>
-        }
-      </ol>
+                  <span class="sub">{{ row.summary }}</span>
+                </span>
+                <span class="end">
+                  @for (mark of row.marks ?? []; track mark.text) {
+                    <app-pill [text]="mark.text" [tone]="mark.tone" />
+                  }
+                  <span class="took">{{ row.took }}</span>
+                </span>
+              </div>
+            </li>
+          }
+        </ol>
+      }
+    } @else {
+      @for (day of days(); track day.day) {
+        <h3 class="daylabel">{{ day.day }}</h3>
+        <ol class="rows">
+          @for (row of day.rows; track row.id) {
+            <li class="row" [class.is-current]="row.id === current()">
+              <button
+                type="button"
+                class="runrow"
+                [attr.aria-pressed]="row.id === current()"
+                (click)="picked.emit(row.id)"
+              >
+                <app-status-icon [kind]="row.status" [label]="row.statusText" />
+                <span class="text">
+                  <b>{{ row.title }}</b>
+                  <span class="sub">{{ row.summary }}</span>
+                </span>
+                <span class="end">
+                  @for (mark of row.marks ?? []; track mark.text) {
+                    <app-pill [text]="mark.text" [tone]="mark.tone" />
+                  }
+                  <span class="took">{{ row.took }}</span>
+                </span>
+              </button>
+            </li>
+          }
+        </ol>
+      }
     }
   `,
   styles: `
@@ -101,6 +130,12 @@ export interface RunDay {
     .row.is-current {
       background: var(--accent-soft);
     }
+    .row {
+      outline: none;
+    }
+    .row:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
     .runrow {
       display: grid;
       grid-template-columns: 18px minmax(0, 1fr) auto;
@@ -115,6 +150,9 @@ export interface RunDay {
       text-align: left;
       cursor: pointer;
     }
+    .one-stop .runrow {
+      padding-inline: 20px;
+    }
     .row:not(.is-current) .runrow:hover {
       background: var(--panel-2);
     }
@@ -124,12 +162,6 @@ export interface RunDay {
     b {
       display: block;
       font-weight: 500;
-    }
-    .badged {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
     }
     .sub {
       display: block;
@@ -157,12 +189,37 @@ export class RunList {
   readonly days = input.required<readonly RunDay[]>();
   /** Id of the current run; `null` for none. */
   readonly current = input<string | null>(null);
+  /** The list is one Tab stop, the current row, and the arrows, Home and End move from it across the days. */
+  readonly oneStop = input(false, { transform: booleanAttribute });
   readonly picked = output<string>();
 
+  /** The current row stays in view; with `oneStop` the focus follows it while it is in the list. */
   constructor() {
     afterRenderEffect(() => {
       this.current();
-      this.host.nativeElement.querySelector('.is-current')?.scrollIntoView?.({ block: 'nearest' });
+      const list = this.host.nativeElement;
+      const row = list.querySelector<HTMLElement>('.is-current');
+      if (!row) return;
+      const moved = list.contains(document.activeElement) && document.activeElement !== row;
+      if (this.oneStop() && moved) {
+        row.focus({ preventScroll: true });
+      }
+      row.scrollIntoView?.({ block: 'nearest' });
     });
+  }
+
+  protected onKey(event: KeyboardEvent, id: string): void {
+    const ids = this.days().flatMap((day) => day.rows.map((row) => row.id));
+    const at = ids.indexOf(id);
+    const next: Readonly<Record<string, number>> = {
+      ArrowDown: Math.min(at + 1, ids.length - 1),
+      ArrowUp: Math.max(at - 1, 0),
+      Home: 0,
+      End: ids.length - 1,
+    };
+    const to = next[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    this.picked.emit(ids[to]);
   }
 }

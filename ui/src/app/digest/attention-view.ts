@@ -43,7 +43,7 @@ function attentionItem(t: Catalog, item: Attention): Ranked {
   const kind: string = item.kind;
   switch (kind) {
     case 'evaluation_failed':
-      return { rank: 0, item: builtInFailed(t, item) };
+      return { rank: 0, item: builtInFailed(t, item.reason ?? '', item.error) };
     case 'run_failed':
       return item.stage === 'collect'
         ? { rank: 1, item: toRuns(t, 'fail', w.collectFailed(sourceName(t, item), item.error)) }
@@ -147,6 +147,12 @@ function attentionItem(t: Catalog, item: Attention): Ranked {
   }
 }
 
+/** The row of a stopped built-in evaluation, which Evaluate shows above its lists; `null` while nothing stopped it. */
+export function evaluationFailure(t: Catalog, pipeline: Pipeline | null): AttentionItem | null {
+  const failed = pipeline?.attention.find((item) => item.kind === 'evaluation_failed');
+  return failed ? builtInFailed(t, failed.reason ?? '', failed.error) : null;
+}
+
 /** The vacancies the built-in evaluation skips, while it rests and nothing stopped it. */
 function skippedRow(t: Catalog, pipeline: Pipeline): Ranked | null {
   const { builtIn, problem } = pipeline.evaluate;
@@ -159,7 +165,7 @@ function skippedRow(t: Catalog, pipeline: Pipeline): Ranked | null {
       text: t.digest.kinds.skipped(builtIn.skipped),
       fix: t.digest.fixes.evaluateAgain,
       link: '/evaluate',
-      queryParams: { view: 'skipped' },
+      queryParams: { view: 'waiting' },
     },
   };
 }
@@ -199,13 +205,13 @@ function evaluateRuns(t: Catalog, text: string): AttentionItem {
   };
 }
 
-function builtInFailed(t: Catalog, item: Attention): AttentionItem {
+/** A built-in run that stopped for `reason`: one sentence, the error of the provider at its end, and the fix. */
+export function builtInFailed(t: Catalog, reason: string, error: string | null): AttentionItem {
   const w = t.digest.kinds;
-  const reason = item.reason ?? '';
   const settingsFix = FIXED_IN_SETTINGS[reason];
   const text =
     reason === 'rejected_request'
-      ? w.builtInRejected(item.error)
+      ? w.builtInRejected(error)
       : (w.builtInFailed[reason] ?? w.builtInFailedOther);
   if (settingsFix) {
     return { status: 'fail', text, fix: t.digest.fixes[settingsFix], link: '/settings/ai' };

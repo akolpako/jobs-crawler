@@ -4,19 +4,32 @@ import {
   expectAccessible,
   expectKeysClearOfPane,
   expectStructure,
+  layoutShifts,
   LONG_ROLE,
+  SERVER,
   tapOutside,
   test,
 } from './fixtures';
 
-/** Evaluate on the fixed vacancies of `E2eData`: every view is a list and a pane (step 2.21). */
+/**
+ * Evaluate on the fixed vacancies of `E2eData`: every view is a list and a pane, which a phone opens under the current
+ * row.
+ */
 function screen(page: Page) {
-  const list = page.locator('app-pick-list');
+  const list = page.locator('app-eval-list');
   return {
     rows: list.locator('li'),
     current: list.locator('li.is-current'),
-    pane: page.locator('app-sheet [pane]'),
+    pane: page.locator('app-sheet [pane], app-eval-list .details'),
   };
+}
+
+/**
+ * The layout shift score of the page so far: the strip above settles by a few thousandths as its counts arrive, which
+ * is no move of the page.
+ */
+function shiftScore(shifts: string[]): number {
+  return shifts.reduce((sum, shift) => sum + Number(shift.split(':')[0]), 0);
 }
 
 /** Evaluate → Filtered with the vacancy `E2eData` filtered out by two rules selected. */
@@ -42,7 +55,7 @@ test.describe('Evaluate', () => {
     await expect(rows.first().locator('app-score')).toBeVisible();
     await expect(current).toContainText(LONG_ROLE);
     await expect(pane.locator('h3')).toHaveText(LONG_ROLE);
-    await expect(pane.locator('app-rating-why h4')).toContainText('Why Green');
+    await expect(pane.locator('.why h4')).toContainText('Why Green');
     await expect(pane.locator('app-chip .chip').first()).toHaveText('Plus: Staff scope');
     await expect(pane.locator('app-chip .chip').first()).toHaveAttribute(
       'aria-description',
@@ -60,6 +73,14 @@ test.describe('Evaluate', () => {
 
     await page.keyboard.press('k');
     await expect(current).toContainText(LONG_ROLE);
+
+    await current.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(current).toContainText('Lead Java Engineer');
+    await expect(current).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(current).not.toBeFocused();
+    await expect(rows.nth(2)).not.toBeFocused();
 
     await page.keyboard.press('o');
     await expect(page).toHaveURL(/\/vacancy\//);
@@ -84,8 +105,12 @@ test.describe('Evaluate', () => {
     const { current, pane } = screen(page);
 
     await expect(current.locator('app-pill')).toHaveText('Level, Language');
-    await expect(pane.locator('app-quote cite')).toHaveText(['Level', 'Language']);
-    await expect(pane.locator('app-kv')).toContainText('Rules');
+    await expect(pane.locator('app-chip .chip')).toHaveText(['Minus: Level', 'Minus: Language']);
+    await expect(pane.locator('app-quote')).toHaveText([
+      'Junior Java Developer',
+      'Fliessend Deutsch (C1) ist Pflicht',
+    ]);
+    await expect(pane.locator('app-fact-grid')).toContainText('Filtered');
     await expect(pane.locator('app-vacancy-text mark')).toHaveText([
       'Junior Java Developer',
       'Fliessend Deutsch (C1) ist Pflicht',
@@ -99,7 +124,7 @@ test.describe('Evaluate, structure', () => {
     const { current, rows, pane } = screen(page);
     await page.goto('/evaluate?view=rated&key=green');
     await expect(current).toContainText(LONG_ROLE);
-    await expect(pane.locator('app-rating-why h4')).toContainText('Why Green');
+    await expect(pane.locator('.why h4')).toContainText('Why Green');
 
     await expectStructure(rows.locator('xpath=..'), 'evaluate-rows.aria.yml');
     await expectStructure(pane, 'evaluate-pane.aria.yml');
@@ -109,23 +134,20 @@ test.describe('Evaluate, structure', () => {
 test.describe('Evaluate on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('picks the view, then its band, from two rows', async ({ page }) => {
-    const { current } = screen(page);
+  test('picks a list from the tiles and a band from the menu of other lists', async ({ page }) => {
+    const { current, pane } = screen(page);
     await page.goto('/evaluate?view=filtered');
-    const nav = page.locator('app-screen-nav .levels');
+    const nav = page.locator('app-screen-nav .menu-mode');
 
-    await nav
-      .locator('.segments')
-      .getByRole('button', { name: /^Rated/ })
-      .click();
+    await nav.getByRole('button', { name: /^Rated/ }).click();
     await expect(page).toHaveURL(/view=rated/);
-    await nav
-      .locator('.chips')
-      .getByRole('button', { name: /^Green/ })
-      .click();
+    await nav.getByRole('button', { name: 'Other lists' }).click();
+    await page.getByRole('menuitemradio', { name: /^Green/ }).click();
     await expect(page).toHaveURL(/key=green/);
     await expect(current).toContainText(LONG_ROLE);
-    await expect(nav.locator('.chips [aria-current=page]')).toContainText('Green');
+    await expect(nav.locator('.other[aria-current=page]')).toContainText('Green');
+    await expect(current.locator('.details .why h4')).toContainText('Why Green');
+    await expect(page.locator('app-sheet [pane] h3')).toHaveCount(0);
     await expectAccessible(page, 'app-evaluate-page');
     await expect(page).toHaveScreenshot('evaluate-phone.png');
   });
@@ -138,6 +160,17 @@ test.describe('Evaluate on a phone', () => {
       fullPage: true,
     });
   });
+
+  for (const view of ['filtered', 'rated&key=green', 'waiting', 'runs']) {
+    test(`moves nothing once its reads answer: ${view}`, async ({ page, request }) => {
+      expect((await request.post(`${SERVER}/e2e/skipped`)).ok()).toBe(true);
+      await page.goto(`/evaluate?view=${view}`);
+      await expect(page.locator('app-eval-list li, app-run-list li').first()).toBeVisible();
+
+      const shifts = await layoutShifts(page);
+      expect(shiftScore(shifts), shifts.join('\n')).toBeLessThan(0.005);
+    });
+  }
 });
 
 test.describe('Evaluate, dark theme', () => {

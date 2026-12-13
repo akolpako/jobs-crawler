@@ -8,6 +8,7 @@
 .list-empty {
   margin-top: 16px;
 }
+/* The pane reads as Review's: the head names the company alone, then the actions, then the sections. */
 .pane-head {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr);
@@ -27,6 +28,7 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin-top: 18px;
 }
@@ -34,13 +36,12 @@ a.btn {
   text-decoration: none;
 }
 section {
-  margin-top: 26px;
+  margin-top: 32px;
   max-width: 720px;
 }
-section > h3,
 h4 {
-  margin: 0 0 10px;
-  font-size: var(--t-body);
+  margin: 0 0 8px;
+  font-size: var(--t-head);
   font-weight: 500;
 }
 h4 small {
@@ -48,6 +49,21 @@ h4 small {
   color: var(--faint);
   font-size: var(--t-meta);
   font-weight: 400;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chips + app-quote,
+app-quote + .chips,
+.chips + .chips {
+  display: block;
+  margin-top: 10px;
+}
+.dotted {
+  border-bottom: 1px dotted var(--line-strong);
+  cursor: default;
 }
 .screen-head + app-toolbar {
   display: block;
@@ -59,9 +75,24 @@ h4 small {
   margin: 0;
   color: var(--faint);
 }
-.cell-st {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
+.pane-note {
+  margin: 0;
+  color: var(--muted);
+}
+/* On a phone the pane opens under its row, which names the role and the company already. */
+.inline .pane-head {
+  display: none;
+}
+.inline .actions:first-child,
+.inline .pane-head + * {
+  margin-top: 4px;
+}
+.inline section {
+  margin-top: 20px;
+}
+@media (max-width: 899px) {
+  .chips {
+    gap: 16px 6px;
+    padding-block: 8px;
+  }
 }

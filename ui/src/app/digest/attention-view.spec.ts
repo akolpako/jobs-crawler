@@ -95,7 +95,7 @@ describe('attentionItems', () => {
       text: '2 vacancies were skipped by the built-in evaluation.',
       fix: 'Evaluate again',
       link: '/evaluate',
-      queryParams: { view: 'skipped' },
+      queryParams: { view: 'waiting' },
     });
   });
 

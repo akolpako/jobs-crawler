@@ -50,4 +50,17 @@ describe('Pager', () => {
 
     expect(element.querySelector('nav')).toBeNull();
   });
+
+  it('keeps quiet on one page when asked to, and still says the count', () => {
+    const fixture = TestBed.createComponent(Pager);
+    fixture.componentRef.setInput('size', 50);
+    fixture.componentRef.setInput('total', 12);
+    fixture.componentRef.setInput('onePageQuiet', true);
+    fixture.componentRef.setInput('page', 0);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('nav span')?.textContent).toContain('1–12 of 12');
+    expect(buttons(element)).toEqual([]);
+  });
 });

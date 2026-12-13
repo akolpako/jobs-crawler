@@ -31,36 +31,50 @@ export function builtInMarks(
     }));
 }
 
-/** The line under the title: "19 vacancies evaluated · $0.37 · Done: nothing left in the queues". */
+/** Reasons that end a run as planned: its row and pane say nothing about the end. */
+const PLAIN_ENDS: ReadonlySet<string> = new Set(['done']);
+/** Reasons that end a run early without a fault: the pane says them as the end. */
+const FAILURES: ReadonlySet<string> = new Set([
+  'key_rejected',
+  'billing',
+  'rejected_request',
+  'rate_limited',
+  'unavailable',
+  'model_unavailable',
+  'interrupted',
+  'fault',
+]);
+
+/** The line under the title: `12 evaluated · $0.37`, or a failed run's short reason, `Stopped: API key rejected`. */
 export function builtInSummary(t: Catalog, run: Run, builtIn: BuiltInRun): string {
-  return t.evaluate.runs.builtInSummary(
-    builtIn.evaluated,
-    usd(builtIn.costUsd),
-    endWords(t, run, builtIn),
-  );
+  const w = t.evaluate.runs;
+  if (run.status === 'failed') {
+    const reason = builtIn.stopReason ?? '';
+    return w.stoppedShort[reason] ?? w.status.fail;
+  }
+  const parts = [
+    builtIn.evaluated > 0 ? w.evaluatedCount(builtIn.evaluated) : null,
+    builtIn.refused.length > 0 ? w.skippedCount(builtIn.refused.length) : null,
+    builtIn.costUsd ? usd(builtIn.costUsd) : null,
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(' · ') : w.nothingEvaluated;
 }
 
-/** Provider, models and how they were chosen, the limits and why the run ended. */
+/** Who ran it with which models, why it ended when that is not the plain end, and how long it took. */
 export function builtInFacts(t: Catalog, run: Run, builtIn: BuiltInRun): KvPair[] {
   const w = t.evaluate.runs;
-  const cost = builtIn.limits.costUsd;
+  const reason = builtIn.stopReason ?? '';
+  const ended =
+    run.status !== 'running' && !PLAIN_ENDS.has(reason) && !FAILURES.has(reason)
+      ? [{ label: w.ended, value: endWords(t, run, builtIn) }]
+      : [];
   return [
-    { label: w.provider, value: t.settings.ai.providers[builtIn.provider] },
+    { label: w.by, value: w.byBuiltIn(t.settings.ai.providers[builtIn.provider]) },
     { label: w.models, value: modelsWords(t, run, builtIn) },
-    {
-      label: w.limits,
-      value: w.limitsValue(builtIn.limits.vacanciesPerStage, cost > 0 ? usd(cost) : null),
-    },
-    {
-      label: w.ended,
-      value: run.status === 'running' ? '—' : endWords(t, run, builtIn),
-    },
-    {
-      label: w.duration,
-      value: run.finishedAt
-        ? duration(t.collect, run.startedAt, run.finishedAt)
-        : t.collect.result.running,
-    },
+    ...ended,
+    ...(run.finishedAt
+      ? [{ label: w.duration, value: duration(t.collect, run.startedAt, run.finishedAt) }]
+      : []),
   ];
 }
 
@@ -87,27 +101,32 @@ function modelsWords(t: Catalog, run: Run, builtIn: BuiltInRun): string {
   return `${how}. ${smallLine}; ${largeLine}`;
 }
 
-/** The vacancies by step. */
+/** The steps that took something; a batch that was not judged went back to the queue. */
 export function builtInSteps(t: Catalog, f: Formats, builtIn: BuiltInRun): KvPair[] {
   const w = t.evaluate.runs;
-  return [
-    {
+  const filtered = builtIn.passed + builtIn.filtered;
+  const rated = builtIn.rated + builtIn.ratingRejected;
+  const steps: KvPair[] = [];
+  if (filtered > 0) {
+    steps.push({
       label: t.evaluate.steps.filter,
-      value: w.filterLine(builtIn.passed + builtIn.filtered, builtIn.passed, builtIn.filtered),
-    },
-    { label: w.places, value: w.placesLine(builtIn.places) },
-    {
+      value: w.filterLine(filtered, builtIn.passed, builtIn.filtered),
+    });
+  }
+  if (builtIn.places > 0) steps.push({ label: w.places, value: w.placesLine(builtIn.places) });
+  if (rated > 0) {
+    steps.push({
       label: t.evaluate.steps.rating,
-      value: w.ratingLine(
-        builtIn.rated + builtIn.ratingRejected,
-        builtIn.rated,
-        builtIn.ratingRejected,
-      ),
-    },
-    { label: w.briefs, value: w.briefsLine(builtIn.briefs, builtIn.briefsSkipped) },
-    { label: w.translated, value: f.number(builtIn.translated) },
-    { label: w.refused, value: f.number(builtIn.refused.length) },
-  ];
+      value: w.ratingLine(rated, builtIn.rated, builtIn.ratingRejected),
+    });
+  }
+  if (builtIn.briefs + builtIn.briefsSkipped > 0) {
+    steps.push({ label: w.briefs, value: w.briefsLine(builtIn.briefs, builtIn.briefsSkipped) });
+  }
+  if (builtIn.translated > 0) {
+    steps.push({ label: w.translated, value: f.number(builtIn.translated) });
+  }
+  return steps;
 }
 
 /** Tokens as the table shows them: `61.8k`, `402k`, `950`. */

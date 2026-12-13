@@ -1,5 +1,4 @@
-import { PlaceName } from '../shared/place/place';
-import { CompanyLogos } from '../api/company-logos';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -9,31 +8,41 @@ import {
   linkedSignal,
   output,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { JobsApi } from '../api/jobs-api';
+import { CompanyLogos } from '../api/company-logos';
 import { CriteriaVersion } from '../api/criteria';
-import { WATCH_LIST } from '../api/review';
+import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
+import { I18n } from '../i18n/i18n';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { shortDay, vacancyFacts } from '../review/review-view';
+import { reviewsText } from '../review/vacancy-preview/vacancy-preview';
+import { Chip } from '../shared/chip/chip';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
+import { CompanyCard } from '../shared/company-card/company-card';
 import { EmptyState } from '../shared/empty-state/empty-state';
+import { FactGrid } from '../shared/fact-grid/fact-grid';
 import { KeyHints } from '../shared/key-hints/key-hints';
-import { Kv, KvPair } from '../shared/kv/kv';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
-import { PickItem, PickList } from '../shared/pick-list/pick-list';
-import { RatingWhy } from '../shared/rating-why/rating-why';
+import { PlaceName } from '../shared/place/place';
 import { RedFlag } from '../shared/red-flag/red-flag';
+import { Score } from '../shared/score/score';
 import { Sheet } from '../shared/sheet/sheet';
 import { byBuiltIn, statusPill } from '../shared/status-words';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { MinusMark, minusMarks, VacancyText } from '../shared/vacancy-text/vacancy-text';
-import { shortDay } from '../review/review-view';
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../vacancy/vacancy-view';
-import { groupName } from './group-name';
+import { EvalList, EvalRow } from './eval-list';
+import { EvaluationProblem } from './evaluation-problem';
 import { followEvaluation } from './follow-evaluation';
+import { groupName } from './group-name';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
-import { I18n } from '../i18n/i18n';
+import { phoneWidth } from './phone';
+import { shownOnce } from './shown-once';
 
 /** Statuses a rated vacancy can have: new, then decided by the user or taken down. */
 export const RATED_STATUSES = [
@@ -62,77 +71,94 @@ export function bandRule(
 }
 
 /**
- * Vacancies that passed the filters with the score the server counted and its band, all or of one band, as a list;
- * the pane shows why the selected one is in its band: the score and its parts, the chips, the agent's summary, the
- * company's red flags and the text with the quotes of the minuses marked.
+ * Vacancies that passed the filters, all or of one band, in Review's rows with the score tile; "New" is what a rated
+ * vacancy is until the user decides, so only a decision stands on a row. The pane is Review's: the actions, why it is
+ * in its band with the score in the heading, the chips and the company's red flags, the facts, the company and the
+ * text with the quotes of the minuses marked.
  */
 @Component({
   selector: 'app-rated-view',
   imports: [
-    PlaceName,
+    NgTemplateOutlet,
     Sheet,
     Toolbar,
-    PickList,
+    EvalList,
     Pager,
     EmptyState,
+    LoadProblem,
     CompanyAvatar,
-    RatingWhy,
+    CompanyCard,
+    Chip,
+    Score,
     RedFlag,
-    Kv,
+    FactGrid,
+    PlaceName,
     VacancyText,
     RouterLink,
     KeyHints,
+    EvaluationProblem,
   ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.pane">
+    <app-sheet variant="split" [stackPane]="!phone()" [paneLabel]="t().evaluate.pane">
       <div list>
         <div class="screen-head">
           <div>
             <h2>{{ group() ? groupName() : t().evaluate.nav.rated }}</h2>
-            <p>{{ rule() }}</p>
           </div>
         </div>
-        <app-toolbar
-          [segments]="segments()"
-          [selected]="segment()"
-          (selectedChange)="segment.set($event)"
-          [(search)]="search"
-          [searchLabel]="t().evaluate.rated.search"
-        />
-        @if (error(); as message) {
-          <p class="notice-error message" role="alert">{{ message }}</p>
-        }
-        @if (vacancies.hasValue()) {
-          @let result = vacancies.value();
-          @if (result.items.length > 0) {
-            <app-pick-list
-              [label]="t().evaluate.rated.list"
-              [items]="rows()"
-              [current]="current()"
-              (picked)="pick.emit($event)"
-            />
-            <app-pager
-              [(page)]="page"
-              [size]="result.size"
-              [total]="result.total"
-              [label]="t().evaluate.pages"
-              [order]="group() ? t().evaluate.rated.highestFirst : t().evaluate.rated.newestFirst"
-            />
-          } @else {
-            <div class="list-empty">
-              <app-empty-state
-                [title]="t().evaluate.rated.emptyTitle"
-                [text]="t().evaluate.rated.emptyText"
+        @if (ready()) {
+          <app-evaluation-problem />
+          <app-toolbar
+            [segments]="segments()"
+            [selected]="segment()"
+            (selectedChange)="segment.set($event)"
+            [(search)]="search"
+            [searchLabel]="t().evaluate.rated.search"
+          />
+          @if (error(); as message) {
+            <app-load-problem class="message" [text]="message" (retried)="vacancies.reload()" />
+          } @else if (vacancies.hasValue()) {
+            @let result = vacancies.value();
+            @if (result.items.length > 0) {
+              <app-eval-list
+                [label]="t().evaluate.rated.list"
+                [rows]="rows()"
+                [current]="current()"
+                [expansion]="phone() ? pane : null"
+                (picked)="pick.emit($event)"
               />
-            </div>
+              <app-pager
+                [(page)]="page"
+                [size]="result.size"
+                [total]="result.total"
+                [label]="t().evaluate.pages"
+                [order]="group() ? t().evaluate.rated.highestFirst : t().evaluate.newestFirst"
+                onePageQuiet
+              />
+            } @else {
+              <div class="list-empty">
+                <app-empty-state
+                  [title]="t().evaluate.rated.emptyTitle"
+                  [text]="t().evaluate.rated.emptyText"
+                />
+              </div>
+            }
           }
-        } @else if (vacancies.isLoading()) {
+        } @else {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
-        @if (detail.hasValue() && current()) {
-          @let vacancy = detail.value();
+        @if (!phone()) {
+          <ng-container [ngTemplateOutlet]="pane" />
+        }
+      </div>
+      <app-key-hints keys [hints]="keys()" />
+    </app-sheet>
+
+    <ng-template #pane>
+      <div [class.inline]="phone()">
+        @if (loaded(); as vacancy) {
           <div class="pane-head">
             <app-company-avatar
               [name]="vacancy.company"
@@ -141,10 +167,7 @@ export function bandRule(
             />
             <div>
               <h3>{{ vacancy.role }}</h3>
-              <p>
-                {{ vacancy.company ?? t().shared.hiddenEmployer
-                }}<app-place [location]="vacancy" lead=", " />
-              </p>
+              <p>{{ vacancy.company ?? t().shared.hiddenEmployer }}</p>
             </div>
           </div>
           <div class="actions">
@@ -153,36 +176,55 @@ export function bandRule(
             >
           </div>
           @if (vacancy.rating; as rating) {
-            <section>
-              <app-rating-why
-                [title]="t().review.why(bandName(t(), rating.group), rating.group)"
-                [note]="paneRule()"
-                [score]="rating.score"
-                [band]="rating.group"
-                [breakdown]="breakdown()"
-                [chips]="chips()"
-                [quoted]="quoted()"
-                (reveal)="text()?.reveal($event)"
-              />
+            <section class="why">
+              <h4>
+                {{ t().review.why(bandName(t(), rating.group), rating.group) }}
+                @if (rating.score !== null) {
+                  <app-score
+                    [score]="rating.score"
+                    [band]="rating.group"
+                    [breakdown]="scoreTip()"
+                    reach
+                  />
+                }
+              </h4>
+              @if (chips().length > 0) {
+                <div class="chips">
+                  @for (chip of chips(); track $index) {
+                    <app-chip
+                      touch
+                      [kind]="chip.kind"
+                      [text]="chip.text"
+                      [hint]="chip.hint"
+                      [action]="
+                        chip.n !== undefined && quoted().has(chip.n)
+                          ? t().shared.chip.showInText
+                          : null
+                      "
+                      (pressed)="text()?.reveal(chip.n!)"
+                    />
+                  }
+                </div>
+              }
               @for (flag of redFlags(); track $index) {
                 <app-red-flag [fact]="flag.fact" [source]="flag.source" [date]="flag.date" />
               }
             </section>
-            @if (rating.summary) {
-              <section>
-                <h4>
-                  {{ t().evaluate.rated.summary
-                  }}<small>{{
-                    ratedByBuiltIn() ? t().evaluate.rated.byBuiltIn : t().evaluate.rated.byAgent
-                  }}</small>
-                </h4>
-                <p class="summary">{{ rating.summary }}</p>
-              </section>
-            }
           }
           <section>
-            <app-kv [pairs]="facts()" />
+            <app-fact-grid [facts]="facts()" [inline]="phone()" />
           </section>
+          @if (brief(); as text) {
+            <section>
+              <h4>{{ t().review.company }}</h4>
+              <app-company-card
+                [brief]="text"
+                [reviews]="reviews()"
+                [interviewStyle]="interview()"
+                short
+              />
+            </section>
+          }
           <section>
             <h4>{{ t().evaluate.vacancyText }}</h4>
             <app-vacancy-text
@@ -191,24 +233,25 @@ export function bandRule(
               [translation]="vacancy.translation"
             />
           </section>
+          <ng-template #placeFact>
+            <app-place [location]="vacancy" mode="fact" />
+          </ng-template>
         } @else if (current()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
-        } @else {
-          <p class="pane-empty">{{ t().evaluate.rated.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys()" />
-    </app-sheet>
+    </ng-template>
   `,
   styleUrl: './evaluate.css',
   styles: `
+    .why h4 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     app-red-flag {
       display: block;
       margin-top: 12px;
-    }
-    .summary {
-      margin: 0;
-      max-width: 68ch;
     }
   `,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -219,6 +262,8 @@ export class RatedView {
   protected readonly t = this.i18n.t;
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
+  private readonly pipeline = inject(PipelineStore);
+  protected readonly phone = phoneWidth();
 
   /** A band key, or `watch`; `null` for every one. */
   readonly group = input<string | null>(null);
@@ -252,15 +297,31 @@ export class RatedView {
   private readonly ids = computed(() => this.items().map((item) => item.id));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly detail = this.api.vacancy(this.current);
-  private readonly loaded = computed(() => (this.detail.hasValue() ? this.detail.value() : null));
-  protected readonly ratedByBuiltIn = computed(() => {
-    const vacancy = this.loaded();
-    return vacancy !== null && byBuiltIn(vacancy, 'new');
-  });
+  protected readonly loaded = computed(() =>
+    this.detail.hasValue() && this.current() ? this.detail.value() : null,
+  );
   protected readonly company = this.api.company(() => this.loaded()?.companyId ?? null);
   private readonly versions = this.api.criteriaVersions();
   private readonly sources = this.api.sources();
   protected readonly text = viewChild(VacancyText);
+  private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
+
+  /**
+   * The list and, on a phone, the pane under its first row with its company come together, so nothing moves when they
+   * answer.
+   */
+  protected readonly ready = shownOnce(
+    () =>
+      !this.pipeline.loading() &&
+      (this.vacancies.error() !== undefined ||
+        (this.vacancies.hasValue() && (this.current() === null || this.paneAnswered()))),
+  );
+
+  private paneAnswered(): boolean {
+    if (this.detail.error()) return true;
+    if (!this.detail.hasValue()) return false;
+    return !this.detail.value().companyId || !this.company.isLoading();
+  }
 
   protected readonly segments = computed<readonly Segment[]>(() => {
     const w = this.t().evaluate.rated.segments;
@@ -271,56 +332,47 @@ export class RatedView {
     ];
   });
 
-  /** The newest version: its bands name the rule of a band in the list head. */
-  private readonly latest = computed(() =>
-    this.versions
-      .value()
-      .reduce<CriteriaVersion | null>((top, v) => (top && top.version > v.version ? top : v), null),
-  );
   /** The version the selected vacancy was rated by. */
-  private readonly version = computed(() => {
+  private readonly version = computed<CriteriaVersion | null>(() => {
     const number = this.loaded()?.criteriaVersion;
     return this.versions.value().find((version) => version.version === number) ?? null;
   });
 
-  protected readonly rule = computed(() => {
-    const group = this.group();
-    const w = this.t().evaluate.rated;
-    if (group === WATCH_LIST) return w.watchRule;
-    const band = group ? bandRule(this.t().shared.score.range, this.latest(), group) : null;
-    return band ? w.bandRule(band) : w.allRule;
-  });
-  protected readonly paneRule = computed(() => {
-    const rating = this.loaded()?.rating;
-    return rating ? bandRule(this.i18n.t().shared.score.range, this.version(), rating.group) : null;
-  });
-
-  protected readonly rows = computed<PickItem[]>(() =>
-    this.items().map((vacancy) => {
-      const pill = statusPill(this.i18n.t().shared, vacancy.status);
+  protected readonly rows = computed<EvalRow[]>(() => {
+    const t = this.i18n.t();
+    const f = this.i18n.formats();
+    return this.items().map((vacancy) => {
+      const pill = statusPill(t.shared, vacancy.status);
       return {
         key: vacancy.id,
         role: vacancy.role,
         company: vacancy.company,
         logo: this.logos.logo(vacancy.companyId),
         location: vacancy,
-        pill: pill.text,
-        tone: pill.tone,
-        date: shortDay(this.i18n.formats(), vacancy.postedAt),
+        date: shortDay(f, vacancy.postedAt),
+        pills: vacancy.status === 'new' ? [] : [pill],
         ...(vacancy.score !== null && vacancy.group
-          ? { score: { value: vacancy.score, band: vacancy.group } }
+          ? { score: { value: vacancy.score, band: vacancy.group, breakdown: vacancy.breakdown } }
           : {}),
       };
-    }),
-  );
+    });
+  });
 
   protected readonly chips = computed(() => {
     const vacancy = this.loaded();
     return vacancy ? ratingChips(this.i18n.t().shared, vacancy, this.version()) : [];
   });
-  protected readonly breakdown = computed(() => {
+  /** What the score is summed from, when it was given and by whom. */
+  protected readonly scoreTip = computed(() => {
     const vacancy = this.loaded();
-    return vacancy ? ratingBreakdown(this.i18n.t().shared, vacancy, this.version()) : null;
+    if (!vacancy) return null;
+    const w = this.t().evaluate.rated;
+    const breakdown = ratingBreakdown(this.i18n.t().shared, vacancy, this.version());
+    const by = byBuiltIn(vacancy, 'new') ? w.byBuiltIn : w.byAgent;
+    const when = vacancy.evaluatedAt
+      ? w.ratedOn(shortDay(this.i18n.formats(), vacancy.evaluatedAt), by)
+      : null;
+    return [breakdown, when].filter((part) => part !== null).join(' · ') || null;
   });
   protected readonly minuses = computed((): MinusMark[] => {
     const quotes = this.loaded()?.rating?.minusQuotes ?? [];
@@ -333,25 +385,28 @@ export class RatedView {
   protected readonly redFlags = computed(() =>
     recentRedFlags(this.company.hasValue() ? this.company.value().redFlags : [], new Date()),
   );
+  private readonly companyRead = computed(() =>
+    this.company.hasValue() ? this.company.value() : null,
+  );
+  protected readonly brief = computed(() => this.companyRead()?.shortBrief?.text || null);
+  protected readonly reviews = computed(() =>
+    reviewsText(this.t(), this.i18n.formats(), this.companyRead()),
+  );
+  protected readonly interview = computed(() => {
+    const style = this.companyRead()?.interviewStyle;
+    return style && style !== 'unknown' ? style : null;
+  });
 
-  protected readonly facts = computed<KvPair[]>(() => {
+  protected readonly facts = computed(() => {
     const vacancy = this.loaded();
     if (!vacancy) return [];
     const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
-    const w = this.t().evaluate;
-    return [
-      { label: w.rated.now, value: statusPill(this.t().shared, vacancy.status).text },
-      ...(vacancy.evaluatedAt
-        ? [{ label: w.rated.rated, value: this.i18n.formats().dateTime(vacancy.evaluatedAt) }]
-        : []),
-      ...(vacancy.criteriaVersion !== null
-        ? [{ label: w.criteria, value: w.version(vacancy.criteriaVersion) }]
-        : []),
-      {
-        label: w.source,
-        value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),
-      },
-    ];
+    return vacancyFacts(
+      { t: this.t(), f: this.i18n.formats() },
+      vacancy,
+      (id) => names.get(id) ?? id,
+      this.placeFact(),
+    );
   });
 
   protected readonly error = computed(() => {

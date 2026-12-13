@@ -1,5 +1,5 @@
 import { type Locator, type Page } from '@playwright/test';
-import { expect, expectAccessible, expectRunsRead, SERVER, test } from './fixtures';
+import { expect, expectAccessible, expectRunsRead, layoutShifts, SERVER, test } from './fixtures';
 
 const WIDE = { width: 1440, height: 900 } as const;
 
@@ -86,38 +86,6 @@ test.describe('Shell', () => {
     });
   });
 });
-
-/** The layout shifts of the page so far that no input caused: the size of each and what moved. */
-function layoutShifts(page: Page): Promise<string[]> {
-  return page.evaluate(
-    () =>
-      new Promise<string[]>((resolve) => {
-        new PerformanceObserver((list) => {
-          const shifts = list.getEntries() as (PerformanceEntry & {
-            value: number;
-            hadRecentInput: boolean;
-            sources: { node: Node | null }[];
-          })[];
-          resolve(
-            shifts
-              .filter((shift) => !shift.hadRecentInput)
-              .map(
-                (shift) =>
-                  `${shift.value.toFixed(3)}: ${shift.sources
-                    .map((source) => {
-                      const node = source.node;
-                      return node instanceof Element
-                        ? `${node.tagName.toLowerCase()}.${[...node.classList].join('.')}`
-                        : String(node?.nodeName);
-                    })
-                    .join(' ')}`,
-              ),
-          );
-        }).observe({ type: 'layout-shift', buffered: true });
-        setTimeout(() => resolve([]), 500);
-      }),
-  );
-}
 
 test.describe('Digest while it loads', () => {
   test('shows only its title until the pipeline answers', async ({ page }) => {

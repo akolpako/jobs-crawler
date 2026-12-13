@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, model } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input, model } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 
 /** The foot of a table: which rows of how many, previous and next for a zero-based page. */
@@ -11,24 +11,26 @@ import { I18n } from '../../i18n/i18n';
           >{{ t().shared.pager.range(first(), last(), total())
           }}{{ order() ? ', ' + order() : '' }}</span
         >
-        <span class="buttons">
-          <button
-            type="button"
-            class="btn"
-            [disabled]="page() === 0"
-            (click)="page.set(page() - 1)"
-          >
-            {{ t().shared.actions.previous }}
-          </button>
-          <button
-            type="button"
-            class="btn"
-            [disabled]="last() >= total()"
-            (click)="page.set(page() + 1)"
-          >
-            {{ t().shared.actions.next }}
-          </button>
-        </span>
+        @if (!onePageQuiet() || total() > size()) {
+          <span class="buttons">
+            <button
+              type="button"
+              class="btn"
+              [disabled]="page() === 0"
+              (click)="page.set(page() - 1)"
+            >
+              {{ t().shared.actions.previous }}
+            </button>
+            <button
+              type="button"
+              class="btn"
+              [disabled]="last() >= total()"
+              (click)="page.set(page() + 1)"
+            >
+              {{ t().shared.actions.next }}
+            </button>
+          </span>
+        }
       </nav>
     }
   `,
@@ -58,6 +60,8 @@ export class Pager {
   readonly label = input<string>();
   /** Such as `newest first`; none when empty. */
   readonly order = input('');
+  /** Leaves out Previous and Next while every row fits on one page. */
+  readonly onePageQuiet = input(false, { transform: booleanAttribute });
 
   protected readonly first = computed(() => this.page() * this.size() + 1);
   protected readonly last = computed(() => Math.min((this.page() + 1) * this.size(), this.total()));

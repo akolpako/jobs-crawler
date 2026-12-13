@@ -315,3 +315,35 @@ export async function stored(
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+/** The layout shifts of the page so far that no input caused: the size of each and what moved. */
+export function layoutShifts(page: Page): Promise<string[]> {
+  return page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        new PerformanceObserver((list) => {
+          const shifts = list.getEntries() as (PerformanceEntry & {
+            value: number;
+            hadRecentInput: boolean;
+            sources: { node: Node | null }[];
+          })[];
+          resolve(
+            shifts
+              .filter((shift) => !shift.hadRecentInput)
+              .map(
+                (shift) =>
+                  `${shift.value.toFixed(3)}: ${shift.sources
+                    .map((source) => {
+                      const node = source.node;
+                      return node instanceof Element
+                        ? `${node.tagName.toLowerCase()}.${[...node.classList].join('.')}`
+                        : String(node?.nodeName);
+                    })
+                    .join(' ')}`,
+              ),
+          );
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => resolve([]), 500);
+      }),
+  );
+}

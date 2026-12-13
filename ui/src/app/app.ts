@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { NavigationEnd, ResolveEnd, Router, RouterOutlet } from '@angular/router';
+import { ResolveEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { CompanyLogos } from './api/company-logos';
@@ -61,7 +61,24 @@ export class App {
     ];
   });
 
-  private readonly screen = computed(() => this.path()[0] ?? '');
+  /**
+   * The first segment of the address being opened, known before its page is activated, so the strip and the page
+   * come in one pass; `null` before the first navigation, when the address is `/` whatever the screen will be.
+   */
+  private readonly target = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof ResolveEnd),
+      map(
+        (event) =>
+          event.urlAfterRedirects
+            .split(/[?#]/)[0]
+            .split('/')
+            .find((part) => part !== '') ?? '',
+      ),
+    ),
+    { initialValue: null },
+  );
+  private readonly screen = computed(() => this.target() ?? this.path()[0] ?? '');
   protected readonly stage = computed(() =>
     (STAGE_KEYS as string[]).includes(this.screen()) ? this.screen() : null,
   );
@@ -79,20 +96,12 @@ export class App {
     ),
     { initialValue: false },
   );
-  /** The first navigation has ended: before it the address is `/` whatever the screen will be. */
-  private readonly navigated = toSignal(
-    this.router.events.pipe(
-      filter((event) => event instanceof NavigationEnd),
-      map(() => true),
-    ),
-    { initialValue: false },
-  );
   /**
    * Digest shows the same flow large and has no strip. None before the first screen is known either: a strip drawn
    * for `/` and taken away for Digest would move the whole shell as the page loads.
    */
   protected readonly strip = computed(
-    () => this.navigated() && this.screen() !== 'digest' && !this.onboarding(),
+    () => this.target() !== null && this.screen() !== 'digest' && !this.onboarding(),
   );
 }
 

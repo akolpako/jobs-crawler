@@ -66,4 +66,21 @@ describe('RunList', () => {
     rows[1].querySelector('button')?.click();
     expect(selected).toEqual(['b']);
   });
+
+  it('as one Tab stop moves the current run with the arrows across days', () => {
+    const fixture = TestBed.createComponent(RunList);
+    fixture.componentRef.setInput('days', DAYS);
+    fixture.componentRef.setInput('current', 'a');
+    fixture.componentRef.setInput('oneStop', true);
+    const selected: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
+
+    expect(rows.map((row) => row.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    expect(rows[0].getAttribute('aria-current')).toBe('true');
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(selected).toEqual(['b', 'c']);
+  });
 });

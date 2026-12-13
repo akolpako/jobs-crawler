@@ -109,7 +109,7 @@ function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacanc
   selector: 'app-duplicates-page',
   imports: [Sheet, Toolbar, DuplicateList, Pager, EmptyState, PostingBox, Timeline, CompareHost],
   templateUrl: './duplicates-page.html',
-  styleUrls: ['../evaluate/evaluate.css', './duplicates-page.css'],
+  styleUrls: ['./duplicates-pane.css', './duplicates-page.css'],
 })
 export class DuplicatesPage {
   private readonly api = inject(JobsApi);

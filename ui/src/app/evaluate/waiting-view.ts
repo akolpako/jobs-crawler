@@ -1,24 +1,45 @@
-import { PlaceName } from '../shared/place/place';
-import { CompanyLogos } from '../api/company-logos';
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  TemplateRef,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { CompanyLogos } from '../api/company-logos';
 import { JobsApi } from '../api/jobs-api';
 import { EvaluateStage } from '../api/pipeline';
-import { VacancyDetail } from '../api/vacancy';
 import { problemMessage } from '../api/problem';
+import { VacancyDetail } from '../api/vacancy';
+import type { Catalog } from '../i18n/en';
+import { Formats, I18n } from '../i18n/i18n';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { shortDay } from '../review/review-view';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { EmptyState } from '../shared/empty-state/empty-state';
+import { Fact, FactGrid } from '../shared/fact-grid/fact-grid';
 import { KeyHints } from '../shared/key-hints/key-hints';
-import { Kv, KvPair } from '../shared/kv/kv';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
-import { PickItem, PickList } from '../shared/pick-list/pick-list';
+import { PlaceName } from '../shared/place/place';
 import { Sheet } from '../shared/sheet/sheet';
+import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
-import { shortDay } from '../review/review-view';
+import { EvalList, EvalRow } from './eval-list';
+import { EvaluationProblem } from './evaluation-problem';
+import { sourceFacts } from './filtered-view';
 import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
-import { Formats, I18n } from '../i18n/i18n';
-import type { Catalog } from '../i18n/en';
+import { phoneWidth } from './phone';
+import { shownOnce } from './shown-once';
 
 const SEGMENTS: Record<string, readonly string[]> = {
   all: ['fetched', 'passed'],
@@ -39,84 +60,118 @@ export function textStart(text: string | null, length = TEXT_START): string | nu
 }
 
 /**
- * The batch of a waiting vacancy: `Not taken`, `In a batch until 06:42`, or `A batch ran out at 06:42; free
- * again` when its lease has expired or was taken for the other step.
+ * The batch a waiting vacancy is in, `In a batch until 06:42`; `null` when no batch holds it now, which is the
+ * default and is not printed.
  */
-export function batchText(t: Catalog, f: Formats, vacancy: VacancyDetail, now: Date): string {
-  const w = t.evaluate.waiting;
+export function batchText(
+  t: Catalog,
+  f: Formats,
+  vacancy: VacancyDetail,
+  now: Date,
+): string | null {
   const lease = vacancy.lease;
-  if (!lease) return w.notTaken;
+  if (!lease) return null;
   const until = new Date(lease.expiresAt);
   const step = vacancy.status === 'passed' ? 'rating' : 'filter';
-  return lease.step === step && until > now ? w.inBatch(f.time(until)) : w.ranOut(f.time(until));
+  return lease.step === step && until > now ? t.evaluate.waiting.inBatch(f.time(until)) : null;
 }
 
 /**
- * Vacancies with text the agent has not evaluated yet, as a list: the filter comes first, the rating second. The
- * pane shows the step one waits for, its batch and the beginning of its text.
+ * Vacancies with text not evaluated yet, as Review's rows with the step each waits for: the filter comes first, the
+ * rating second. Those a built-in run gave up on carry the mark Skipped; one notice above the list lets the next
+ * built-in run take them again, and the pane says why each was skipped.
  */
 @Component({
   selector: 'app-waiting-view',
   imports: [
-    PlaceName,
+    NgTemplateOutlet,
     Sheet,
     Toolbar,
-    PickList,
+    EvalList,
     Pager,
     EmptyState,
+    LoadProblem,
     CompanyAvatar,
-    Kv,
+    FactGrid,
+    PlaceName,
+    StatusIcon,
     RouterLink,
     KeyHints,
+    EvaluationProblem,
   ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.pane">
+    <app-sheet variant="split" [stackPane]="!phone()" [paneLabel]="t().evaluate.pane">
       <div list>
         <div class="screen-head">
           <div>
             <h2>{{ t().evaluate.nav.waiting }}</h2>
-            <p>{{ t().evaluate.waiting.lead }}</p>
           </div>
         </div>
-        <app-toolbar
-          [segments]="segments()"
-          [selected]="segment()"
-          (selectedChange)="segment.set($event)"
-        />
-        @if (error(); as message) {
-          <p class="notice-error message" role="alert">{{ message }}</p>
-        }
-        @if (vacancies.hasValue()) {
-          @let result = vacancies.value();
-          @if (result.items.length > 0) {
-            <app-pick-list
-              [label]="t().evaluate.waiting.list"
-              [items]="rows()"
-              [current]="current()"
-              (picked)="pick.emit($event)"
-            />
-            <app-pager
-              [(page)]="page"
-              [size]="result.size"
-              [total]="result.total"
-              [label]="t().evaluate.pages"
-              [order]="t().evaluate.rated.newestFirst"
-            />
-          } @else {
-            <div class="list-empty">
-              <app-empty-state
-                [title]="t().evaluate.waiting.emptyTitle"
-                [text]="t().evaluate.waiting.emptyText"
-              />
+        @if (ready()) {
+          <app-evaluation-problem />
+          <app-toolbar
+            [segments]="segments()"
+            [selected]="segment()"
+            (selectedChange)="segment.set($event)"
+          />
+          @if (skippedCount() > 0 && !busy()) {
+            <div class="notice">
+              <app-status-icon kind="info" [label]="w().skippedMark" reach />
+              <span>{{ w().skippedLine(skippedCount()) }}</span>
+              <button type="button" class="btn" [disabled]="resetting()" (click)="reset()">
+                {{ w().evaluateAgainAll }}
+              </button>
             </div>
           }
-        } @else if (vacancies.isLoading()) {
+          <div aria-live="polite">
+            @if (resetFailure(); as text) {
+              <p class="notice-error message" role="alert">{{ text }}</p>
+            }
+            @if (resetDone()) {
+              <p class="note message">{{ w().resetDone }}</p>
+            }
+          </div>
+          @if (error(); as message) {
+            <app-load-problem class="message" [text]="message" (retried)="vacancies.reload()" />
+          } @else if (vacancies.hasValue()) {
+            @let result = vacancies.value();
+            @if (result.items.length > 0) {
+              <app-eval-list
+                [label]="w().list"
+                [rows]="rows()"
+                [current]="current()"
+                [expansion]="phone() ? pane : null"
+                (picked)="pick.emit($event)"
+              />
+              <app-pager
+                [(page)]="page"
+                [size]="result.size"
+                [total]="result.total"
+                [label]="t().evaluate.pages"
+                [order]="t().evaluate.newestFirst"
+                onePageQuiet
+              />
+            } @else {
+              <div class="list-empty">
+                <app-empty-state [title]="w().emptyTitle" [text]="w().emptyText" />
+              </div>
+            }
+          }
+        } @else {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
-        @if (detail.hasValue() && current()) {
-          @let vacancy = detail.value();
+        @if (!phone()) {
+          <ng-container [ngTemplateOutlet]="pane" />
+        }
+      </div>
+      <app-key-hints keys [hints]="keys()" />
+    </app-sheet>
+
+    <ng-template #pane>
+      <div [class.inline]="phone()">
+        @if (loaded(); as vacancy) {
           <div class="pane-head">
             <app-company-avatar
               [name]="vacancy.company"
@@ -125,10 +180,7 @@ export function batchText(t: Catalog, f: Formats, vacancy: VacancyDetail, now: D
             />
             <div>
               <h3>{{ vacancy.role }}</h3>
-              <p>
-                {{ vacancy.company ?? t().shared.hiddenEmployer
-                }}<app-place [location]="vacancy" lead=", " />
-              </p>
+              <p>{{ vacancy.company ?? t().shared.hiddenEmployer }}</p>
             </div>
           </div>
           <div class="actions">
@@ -136,29 +188,50 @@ export function batchText(t: Catalog, f: Formats, vacancy: VacancyDetail, now: D
               >{{ t().evaluate.open }} <kbd>o</kbd></a
             >
           </div>
+          @if (skippedWhy(); as why) {
+            <section>
+              <div class="notice">
+                <app-status-icon kind="info" [label]="w().skippedMark" reach />
+                <span>{{ why }}</span>
+              </div>
+            </section>
+          }
           <section>
-            <app-kv [pairs]="facts()" />
+            <app-fact-grid [facts]="facts()" [inline]="phone()" />
           </section>
           @if (start(); as text) {
             <section>
-              <h4>
-                {{ t().evaluate.waiting.textStart
-                }}<small>{{ t().evaluate.waiting.firstChars(textLength()) }}</small>
-              </h4>
+              <h4>{{ t().evaluate.vacancyText }}</h4>
               <p class="text-start">{{ text }}</p>
             </section>
           }
+          <ng-template #placeFact>
+            <app-place [location]="vacancy" mode="fact" />
+          </ng-template>
         } @else if (current()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
-        } @else {
-          <p class="pane-empty">{{ t().evaluate.waiting.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys()" />
-    </app-sheet>
+    </ng-template>
   `,
   styleUrl: './evaluate.css',
   styles: `
+    /* A notice reads as a row of Needs attention on the Digest: an icon, one sentence, the button of the fix. */
+    .notice {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      column-gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+      padding: 6px 0;
+      font-size: var(--t-body);
+    }
+    section > .notice {
+      margin-top: 0;
+    }
+    .notice .btn {
+      white-space: nowrap;
+    }
     .text-start {
       margin: 0;
       max-width: 68ch;
@@ -172,8 +245,11 @@ export class WaitingView {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  protected readonly w = computed(() => this.t().evaluate.waiting);
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
+  private readonly pipeline = inject(PipelineStore);
+  protected readonly phone = phoneWidth();
 
   /** Counts of the pipeline; `null` until read. */
   readonly stage = input<EvaluateStage | null>(null);
@@ -183,7 +259,6 @@ export class WaitingView {
   readonly pick = output<string>();
 
   protected readonly keys = computed(() => vacancyKeys(this.t().evaluate.keys));
-  protected readonly textLength = computed(() => this.i18n.formats().number(TEXT_START));
   protected readonly segment = signal('all');
   protected readonly page = linkedSignal({ source: this.segment, computation: () => 0 });
   protected readonly vacancies = this.api.vacancies(() => ({
@@ -195,14 +270,62 @@ export class WaitingView {
   private readonly items = computed(() =>
     this.vacancies.hasValue() ? this.vacancies.value().items : [],
   );
-
-  constructor() {
-    followEvaluation(this.vacancies);
-  }
   private readonly ids = computed(() => this.items().map((item) => item.id));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly detail = this.api.vacancy(this.current);
+  protected readonly loaded = computed(() =>
+    this.detail.hasValue() && this.current() ? this.detail.value() : null,
+  );
   private readonly sources = this.api.sources();
+  /** The vacancies the built-in evaluation gave up on, by id, with the reason of the last refusal. */
+  private readonly skipped = this.api.skippedVacancies();
+  private readonly skippedById = computed(
+    () =>
+      new Map((this.skipped.hasValue() ? this.skipped.value() : []).map((s) => [s.vacancyId, s])),
+  );
+  protected readonly skippedCount = computed(() => this.skippedById().size);
+  private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
+
+  /** A built-in run goes, so the server would refuse Evaluate again. */
+  protected readonly busy = computed(() => {
+    const state = this.pipeline.value()?.evaluate.builtIn.state;
+    return state !== undefined && state !== 'idle';
+  });
+  protected readonly resetting = signal(false);
+  protected readonly resetDone = signal(false);
+  private readonly resetError = signal<unknown>(null);
+  protected readonly resetFailure = computed(() => {
+    const error = this.resetError();
+    if (error === null) return null;
+    return error instanceof HttpErrorResponse && error.status === 409
+      ? this.w().resetConflict
+      : problemMessage(error, this.t().problem);
+  });
+
+  /** The list, the skipped marks and, on a phone, the pane under the first row come together. */
+  protected readonly ready = shownOnce(
+    () =>
+      !this.pipeline.loading() &&
+      !this.skipped.isLoading() &&
+      (this.vacancies.error() !== undefined ||
+        (this.vacancies.hasValue() &&
+          (this.current() === null || this.detail.hasValue() || !!this.detail.error()))),
+  );
+
+  constructor() {
+    followEvaluation(this.vacancies);
+    let seen: number | undefined;
+    effect(() => {
+      const count = this.pipeline.value()?.evaluate.builtIn.skipped;
+      untracked(() => {
+        const before = seen;
+        seen = count;
+        if (before !== undefined && count !== before && this.skipped.hasValue()) {
+          this.skipped.reload();
+        }
+      });
+    });
+  }
 
   protected readonly segments = computed<Segment[]>(() => {
     const stage = this.stage();
@@ -211,53 +334,92 @@ export class WaitingView {
       {
         id: 'all',
         label: w.waiting.all,
-        count: stage ? stage.waitingForFilter + stage.waitingForRating : null,
+        count: (stage && stage.waitingForFilter + stage.waitingForRating) || null,
       },
-      { id: 'filter', label: w.steps.filter, count: stage?.waitingForFilter ?? null },
-      { id: 'rating', label: w.steps.rating, count: stage?.waitingForRating ?? null },
+      { id: 'filter', label: w.steps.filter, count: stage?.waitingForFilter || null },
+      { id: 'rating', label: w.steps.rating, count: stage?.waitingForRating || null },
     ];
   });
 
-  protected readonly rows = computed<PickItem[]>(() =>
-    this.items().map((vacancy) => ({
-      key: vacancy.id,
-      role: vacancy.role,
-      company: vacancy.company,
-      logo: this.logos.logo(vacancy.companyId),
-      location: vacancy,
-      pill: this.t().evaluate.steps[vacancy.status === 'passed' ? 'rating' : 'filter'],
-      tone: vacancy.status === 'passed' ? 'violet' : 'neutral',
-      date: shortDay(this.i18n.formats(), vacancy.postedAt),
-    })),
-  );
-
-  protected readonly facts = computed<KvPair[]>(() => {
-    if (!this.detail.hasValue()) return [];
-    const vacancy = this.detail.value();
-    const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
-    const rating = vacancy.status === 'passed';
+  protected readonly rows = computed<EvalRow[]>(() => {
     const t = this.t();
-    const w = t.evaluate.waiting;
     const f = this.i18n.formats();
+    const skipped = this.skippedById();
+    return this.items().map((vacancy) => {
+      const rating = vacancy.status === 'passed';
+      return {
+        key: vacancy.id,
+        role: vacancy.role,
+        company: vacancy.company,
+        logo: this.logos.logo(vacancy.companyId),
+        location: vacancy,
+        date: shortDay(f, vacancy.postedAt),
+        pills: [
+          {
+            text: t.evaluate.steps[rating ? 'rating' : 'filter'],
+            tone: rating ? ('violet' as const) : ('neutral' as const),
+          },
+          ...(skipped.has(vacancy.id)
+            ? [{ text: t.evaluate.waiting.skippedMark, tone: 'warn' as const }]
+            : []),
+        ],
+      };
+    });
+  });
+
+  /** Why the built-in evaluation gave up on the selected vacancy; `null` when it did not. */
+  protected readonly skippedWhy = computed(() => {
+    const id = this.current();
+    const item = id ? this.skippedById().get(id) : undefined;
+    return item ? this.w().skippedWhy(item.reason) : null;
+  });
+
+  protected readonly facts = computed<Fact[]>(() => {
+    const vacancy = this.loaded();
+    if (!vacancy) return [];
+    const t = this.t();
+    const f = this.i18n.formats();
+    const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
+    const batch = batchText(t, f, vacancy, new Date());
     return [
-      { label: w.status, value: rating ? w.passed : w.downloaded },
-      { label: w.waitsFor, value: t.evaluate.steps[rating ? 'rating' : 'filter'] },
-      { label: w.batch, value: batchText(t, f, vacancy, new Date()) },
-      ...(vacancy.postedAt ? [{ label: w.posted, value: shortDay(f, vacancy.postedAt) }] : []),
-      {
-        label: t.evaluate.source,
-        value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),
-      },
+      ...(vacancy.postedAt
+        ? [{ label: t.review.facts.posted, value: shortDay(f, vacancy.postedAt) }]
+        : []),
+      ...(vacancy.city || vacancy.places.length > 0
+        ? [
+            {
+              label: t.review.facts.location,
+              value: vacancy.city ?? '',
+              template: this.placeFact(),
+            },
+          ]
+        : []),
+      ...(batch ? [{ label: this.w().batch, value: batch }] : []),
+      ...sourceFacts(t, vacancy, names),
     ];
   });
-  protected readonly start = computed(() =>
-    this.detail.hasValue() ? textStart(this.detail.value().text) : null,
-  );
+  protected readonly start = computed(() => textStart(this.loaded()?.text ?? null));
 
   protected readonly error = computed(() => {
     const error = this.vacancies.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+
+  protected async reset(): Promise<void> {
+    this.resetting.set(true);
+    this.resetError.set(null);
+    this.resetDone.set(false);
+    try {
+      await this.api.resetSkipped();
+      this.resetDone.set(true);
+    } catch (error) {
+      this.resetError.set(error);
+    } finally {
+      this.resetting.set(false);
+      this.skipped.reload();
+      this.pipeline.reload();
+    }
+  }
 
   protected onKey(event: KeyboardEvent): void {
     const action = listAction(event, this.ids(), this.current(), true);

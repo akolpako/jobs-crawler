@@ -4,7 +4,10 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { run } from '../collect/test-data';
 import { PipelineStore } from '../pipeline/pipeline-store';
-import { PIPELINE } from '../pipeline/test-data';
+import { attention, PIPELINE, withBuiltIn } from '../pipeline/test-data';
+import { flushProblem } from '../api/problem-testing';
+import { Pipeline } from '../api/pipeline';
+import { SkippedVacancy } from '../api/run';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
@@ -81,10 +84,35 @@ describe('EvaluatePage', () => {
     });
   }
 
-  function phoneNav(row: '.segments' | '.chips'): string[] {
-    return [...element.querySelectorAll(`app-screen-nav ${row} button`)].map(
-      (button) => button.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+  function texts(selector: string): string[] {
+    return [...element.querySelectorAll(selector)].map((node) =>
+      [...node.childNodes]
+        .filter((child) => child.nodeType !== Node.COMMENT_NODE)
+        .map((child) => child.textContent)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
     );
+  }
+
+  /** The names of the chips of the pane, without the words a screen reader hears before them. */
+  function chips(): string[] {
+    return [...element.querySelectorAll('[pane] app-chip')].map(
+      (chip) => chip.querySelector('.sr-only')?.nextSibling?.textContent?.trim() ?? '',
+    );
+  }
+
+  /** The bubble of the Filtered fact: when, by whom and by which criteria. */
+  function filteredTip(): string {
+    return element.querySelector('app-fact-grid .dotted')?.getAttribute('aria-description') ?? '';
+  }
+
+  function phoneTiles(): string[] {
+    return texts('app-screen-nav .menu-mode > .tile');
+  }
+
+  function phoneMenu(): string[] {
+    return texts('app-screen-nav .menu > *');
   }
 
   async function render(): Promise<void> {
@@ -106,7 +134,7 @@ describe('EvaluatePage', () => {
     await answer('/api/criteria/versions', []);
     await render();
 
-    expect(phoneNav('.chips')).toEqual(['All 31', 'Language 20', 'Level 13']);
+    expect(phoneMenu().slice(0, 3)).toEqual(['Filtered by rule', 'Language 20', 'Level 13']);
   });
 
   it('names every rule of a filtered vacancy in its row, its facts and a quote of each', async () => {
@@ -138,21 +166,9 @@ describe('EvaluatePage', () => {
     );
     await render();
 
-    expect(
-      [...element.querySelectorAll('app-pick-list li app-pill')].map((pill) =>
-        pill.textContent?.trim(),
-      ),
-    ).toEqual(['Level, Language', 'Contract +2']);
-    expect(
-      [...element.querySelectorAll('app-quote')].map((quote) => [
-        quote.querySelector('blockquote')?.firstChild?.textContent?.trim(),
-        quote.querySelector('cite')?.textContent,
-      ]),
-    ).toEqual([
-      ['Junior', 'Level'],
-      ['Deutsch zwingend', 'Language'],
-    ]);
-    expect(element.querySelector('app-kv')?.textContent).toContain(' Rules Level, Language ');
+    expect(texts('app-eval-list li app-pill')).toEqual(['Level, Language', 'Contract +2']);
+    expect(chips()).toEqual(['Level', 'Language']);
+    expect(texts('app-quote blockquote')).toEqual(['Junior', 'Deutsch zwingend']);
     expect(
       [...element.querySelectorAll('app-vacancy-text mark')].map((mark) => mark.textContent),
     ).toEqual(['Junior', 'Deutsch zwingend']);
@@ -169,7 +185,7 @@ describe('EvaluatePage', () => {
       [b.querySelector('.name')?.textContent, b.querySelector('.n')?.textContent].join(' ').trim(),
     );
     expect(items).toEqual([
-      'Filtered out 31',
+      'Filtered 31',
       'Language 20',
       'Level 13',
       'Rated 42',
@@ -177,29 +193,39 @@ describe('EvaluatePage', () => {
       'Yellow 18',
       'Red 15',
       'Watch list 3',
-      'Wait for evaluation 9',
+      'To evaluate 9',
       'Runs',
     ]);
-    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing filtered out');
-    expect(phoneNav('.segments')).toEqual(['Filtered 31', 'Rated 42', 'Waiting 9', 'Runs']);
-    expect(phoneNav('.chips')).toEqual(['All 31', 'Language 20', 'Level 13']);
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing filtered');
+    expect(phoneTiles()).toEqual(['Filtered 31', 'Rated 42', 'To evaluate 9', '··· Other lists']);
+    expect(phoneMenu()).toEqual([
+      'Filtered by rule',
+      'Language 20',
+      'Level 13',
+      'Rated by band',
+      'Green 6',
+      'Yellow 18',
+      'Red 15',
+      'Watch list 3',
+      'History',
+      'Runs',
+    ]);
   });
 
-  it('opens the vacancies the built-in evaluation skips under Waiting', async () => {
+  it('opens To evaluate from an old link to the skipped vacancies', async () => {
     await open('/evaluate?view=skipped');
+    await answer('/api/vacancies?page=0&status=fetched&status=passed', page([]));
+    await answer('/api/sources', []);
     await answer('/api/evaluation/skipped', []);
     await render();
 
-    const items = [...element.querySelectorAll('app-screen-nav .rows button')].map(
-      (b) => b.querySelector('.name')?.textContent,
-    );
-    expect(items.slice(-3)).toEqual(['Wait for evaluation', 'Skipped by the built-in run', 'Runs']);
-    expect(element.querySelector('app-skipped-view h2')?.textContent).toBe(
-      'Skipped by the built-in run',
+    expect(element.querySelector('app-waiting-view h2')?.textContent).toBe('To evaluate');
+    expect(element.querySelector('app-screen-nav .rows [aria-current]')?.textContent).toContain(
+      'To evaluate',
     );
   });
 
-  it('puts the bands under Rated on a phone, each with the dot of its colour', async () => {
+  it('puts the bands in the menu of a phone, each with the dot of its colour, the picked one on its button', async () => {
     await open('/evaluate?view=rated&key=green');
     await answer(
       '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed&group=green',
@@ -209,18 +235,13 @@ describe('EvaluatePage', () => {
     await answer('/api/criteria/versions', []);
     await render();
 
-    expect(phoneNav('.chips')).toEqual([
-      'All 42',
-      'Green 6',
-      'Yellow 18',
-      'Red 15',
-      'Watch list 3',
-    ]);
-    expect(element.querySelector('.chips [aria-current="page"]')?.textContent).toContain('Green');
+    expect(phoneTiles().at(-1)).toBe('Green 6');
+    expect(element.querySelector('.menu-mode .other')?.getAttribute('aria-current')).toBe('page');
+    expect(element.querySelector('.menu [aria-checked="true"]')?.textContent).toContain('Green');
     expect(
-      [...element.querySelectorAll('.chips .dot')].map(
-        (dot) => (dot as HTMLElement).style.background,
-      ),
+      [...element.querySelectorAll('.menu [role=menuitemradio] .dot')]
+        .map((dot) => (dot as HTMLElement).style.background)
+        .slice(2, 6),
     ).toEqual(['var(--plus)', 'var(--yellow-fill)', 'var(--red)', 'var(--faint)']);
   });
 
@@ -249,22 +270,20 @@ describe('EvaluatePage', () => {
     );
     await render();
 
+    expect(chips()).toEqual(['Language', 'Office', 'Client name not given']);
     expect(
-      [...element.querySelectorAll('app-kv app-chip .mark')].map((chip) => [
-        chip.querySelector('.sr-only')?.nextSibling?.textContent,
+      [...element.querySelectorAll('[pane] app-chip .mark')].map((chip) =>
         chip.getAttribute('aria-description'),
-      ]),
-    ).toEqual([
-      ['Office', 'The office mode is not stated'],
-      ['Client name not given', "The agent's own words: no hard rule fit."],
-    ]);
+      ),
+    ).toEqual(['The office mode is not stated', "The agent's own words: no hard rule fit."]);
     expect(element.querySelector('.screen-head h2')?.textContent).toBe('Language');
+    expect(element.querySelectorAll('app-eval-list app-pill')).toHaveLength(0);
     expect(element.querySelector('app-quote')?.textContent).toContain('Deutsch zwingend');
     expect(element.querySelector('app-vacancy-text mark')?.textContent).toBe('Deutsch zwingend');
-    expect(element.querySelector('app-kv')?.textContent).toContain(
+    expect(element.querySelector('app-fact-grid')?.textContent).toContain(
       'version 2, older than the current one',
     );
-    expect(element.querySelector('app-kv')?.textContent).toContain('agent, filter step');
+    expect(filteredTip()).toContain('agent, filter step');
 
     (element.querySelector('.actions button') as HTMLButtonElement).click();
     const patch = await vi.waitFor(() =>
@@ -300,8 +319,8 @@ describe('EvaluatePage', () => {
     );
     await render();
 
-    expect(element.querySelector('app-quote cite')?.textContent).toBe('Country');
-    expect(element.querySelector('app-kv')?.textContent).toContain('agent, rating step');
+    expect(chips()).toEqual(['Country']);
+    expect(filteredTip()).toContain('agent, rating step');
   });
 
   it('names the built-in run that filtered a vacancy out', async () => {
@@ -333,7 +352,7 @@ describe('EvaluatePage', () => {
     );
     await render();
 
-    expect(element.querySelector('app-kv')?.textContent).toContain('built-in run, rating step');
+    expect(filteredTip()).toContain('built-in run, rating step');
   });
 
   it('reads the open list again once the pipeline shows the evaluation decided more', async () => {
@@ -352,10 +371,10 @@ describe('EvaluatePage', () => {
     await answer('/api/vacancies?page=0&status=filtered', page([summary()]));
     await answer('/api/vacancies/v1', detail({ status: 'filtered' }));
     await render();
-    expect(element.querySelectorAll('app-pick-list li')).toHaveLength(1);
+    expect(element.querySelectorAll('app-eval-list li')).toHaveLength(1);
   });
 
-  it('says the built-in run wrote the summary of a vacancy it rated', async () => {
+  it('says in the bubble of the score that the built-in evaluation rated the vacancy', async () => {
     await open('/evaluate?view=rated');
     await answer(
       '/api/vacancies?page=0&status=new&status=shortlisted&status=rejected&status=preparing&status=prepared&status=applied&status=closed',
@@ -386,9 +405,11 @@ describe('EvaluatePage', () => {
     await answer('/api/companies/c1', company());
     await render();
 
-    expect(element.querySelector('.summary')?.previousElementSibling?.textContent).toContain(
-      'by the built-in run',
-    );
+    expect(
+      element
+        .querySelector('[pane] .why app-score [aria-description]')
+        ?.getAttribute('aria-description'),
+    ).toContain('rated 16 Nov by the built-in evaluation');
   });
 
   it('shows rated vacancies of a band with their score and why the selected one is in it', async () => {
@@ -432,29 +453,27 @@ describe('EvaluatePage', () => {
     await render();
 
     expect(element.querySelector('.screen-head h2')?.textContent).toBe('Yellow');
-    expect(element.querySelector('.screen-head p')?.textContent).toBe(
-      'Score 50 to 79. Highest score first.',
-    );
-    const rows = [...element.querySelectorAll('app-pick-list li')];
+    expect(element.querySelector('.screen-head p')).toBeNull();
+    const rows = [...element.querySelectorAll('app-eval-list li')];
     expect(rows.map((li) => li.querySelector('app-score')?.textContent?.trim())).toEqual([
       '66',
       '58',
     ]);
+    expect(rows[0].querySelector('app-pill')).toBeNull();
     expect(rows[1].classList).toContain('is-current');
     expect(rows[1].querySelector('app-pill')?.textContent).toContain('Shortlisted');
-    const why = element.querySelector('app-rating-why') as HTMLElement;
-    expect(why.querySelector('h4')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      'Why Yellow Score 50 to 79',
+    const why = element.querySelector('[pane] .why') as HTMLElement;
+    expect(why.querySelector('h4')?.textContent?.replace(/\s+/g, ' ').trim()).toMatch(
+      /^Why Yellow/,
     );
-    expect(why.querySelector('.breakdown > span')?.textContent).toBe(
-      '+3 Stack, −2 Commute = 1, 58/100',
-    );
+    expect(
+      why.querySelector('app-score [aria-description]')?.getAttribute('aria-description'),
+    ).toBe('+3 Stack, −2 Commute = 1, 58/100 · rated 16 Nov by the agent');
     expect(why.querySelector('app-chip button')?.textContent).toContain('Commute');
-    expect(element.querySelector('.summary')?.textContent).toBe('Customer data platform.');
+    expect(element.querySelector('[pane] .summary')).toBeNull();
     expect(element.querySelector('app-vacancy-text mark')?.textContent).toBe(
       'three days a week in Lausanne (minus: Commute)',
     );
-    expect(element.querySelector('app-kv')?.textContent).toContain('Shortlisted');
   });
 
   it('moves the current row with j and k in the query and opens it with o', async () => {
@@ -477,13 +496,13 @@ describe('EvaluatePage', () => {
     await vi.waitFor(() => expect(router.url).toBe('/evaluate?view=rated&id=v2'));
     await answer('/api/vacancies/v2', detail({ id: 'v2', companyId: null }));
     await render();
-    expect(element.querySelectorAll('app-pick-list li')[1].classList).toContain('is-current');
+    expect(element.querySelectorAll('app-eval-list li')[1].classList).toContain('is-current');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'o' }));
     await vi.waitFor(() => expect(router.url).toBe('/vacancy/v2'));
   });
 
-  it('shows what waits for the agent with the step, its batch and the beginning of the text', async () => {
+  it('shows what waits for evaluation with the step, its batch and the beginning of the text', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-19T06:30:00Z') });
     await open('/evaluate?view=waiting');
     await answer(
@@ -491,6 +510,7 @@ describe('EvaluatePage', () => {
       page([summary({ status: 'passed' })]),
     );
     await answer('/api/sources', []);
+    await answer('/api/evaluation/skipped', []);
     await answer(
       '/api/vacancies/v1',
       detail({
@@ -506,14 +526,163 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('app-toolbar')?.textContent?.replace(/\s+/g, ' ')).toContain(
       'Filter 6',
     );
-    expect(element.querySelector('app-pick-list app-pill')?.textContent).toContain('Rating');
-    const facts = element.querySelector('app-kv')?.textContent ?? '';
-    expect(facts).toContain('Passed the filters');
-    expect(facts).toMatch(/In a batch until \d\d:42/);
+    expect(element.querySelector('app-eval-list app-pill')?.textContent).toContain('Rating');
+    const facts = element.querySelector('app-fact-grid')?.textContent ?? '';
+    expect(facts).toMatch(/in a batch until \d\d:42/);
     const start = element.querySelector('.text-start')?.textContent ?? '';
     expect(start.startsWith('About us We build payments')).toBe(true);
     expect(start.endsWith('…')).toBe(true);
     expect(start.length).toBeLessThanOrEqual(601);
+  });
+
+  it('says above the list that the built-in evaluation stopped, with the button of the fix', async () => {
+    await open('/evaluate', false);
+    await answer(
+      '/api/pipeline',
+      withBuiltIn({}, [attention({ kind: 'evaluation_failed', reason: 'key_rejected' })]),
+    );
+    await answer('/api/vacancies?page=0&status=filtered', page([]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await render();
+
+    expect(element.querySelector('app-evaluation-problem .text')?.textContent).toBe(
+      'Evaluation stopped: Anthropic rejected the API key.',
+    );
+    const fix = element.querySelector('app-evaluation-problem a.btn');
+    expect(fix?.textContent?.trim()).toBe('Replace key');
+    expect(fix?.getAttribute('href')).toBe('/settings/ai');
+  });
+
+  it('shows nothing of a list until it is read, then the list and its pane together', async () => {
+    await open('/evaluate');
+    await answer('/api/vacancies?page=0&status=filtered', page([summary()]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    TestBed.tick();
+    harness.detectChanges();
+
+    expect(element.querySelector('app-filtered-view [role=status]')?.textContent).toBe('Loading…');
+    expect(element.querySelector('app-eval-list')).toBeNull();
+
+    await answer('/api/vacancies/v1', detail({ status: 'filtered' }));
+    await render();
+    expect(element.querySelectorAll('app-eval-list li')).toHaveLength(1);
+    expect(element.querySelector('app-filtered-view [role=status]')).toBeNull();
+  });
+
+  const SKIPPED: SkippedVacancy[] = [
+    {
+      vacancyId: 'v2',
+      reason: 'The model quoted a line the text does not have',
+      refusedAt: '2026-11-18T06:00:00Z',
+      runId: 'e1',
+      stage: 'filter',
+      title: 'Backend Engineer',
+      company: 'Example Systems AG',
+    },
+  ];
+
+  async function openWaiting(
+    skipped: SkippedVacancy[],
+    pipeline: Pipeline = withBuiltIn({ skipped: skipped.length }),
+  ): Promise<void> {
+    await open('/evaluate?view=waiting&id=v2', false);
+    await answer('/api/pipeline', pipeline);
+    await answer(
+      '/api/vacancies?page=0&status=fetched&status=passed',
+      page([summary({ status: 'fetched' }), summary({ id: 'v2', status: 'fetched' })]),
+    );
+    await answer('/api/sources', []);
+    await answer('/api/evaluation/skipped', skipped);
+    await answer('/api/vacancies/v2', detail({ id: 'v2', status: 'fetched', rating: null }));
+    await render();
+  }
+
+  function rowPills(): string[][] {
+    return [...element.querySelectorAll('app-eval-list li')].map((li) =>
+      [...li.querySelectorAll('app-pill')].map((pill) => pill.textContent?.trim() ?? ''),
+    );
+  }
+
+  async function readAgain(skipped: SkippedVacancy[]): Promise<void> {
+    await answer('/api/evaluation/skipped', skipped);
+    await answer('/api/pipeline', withBuiltIn({ skipped: skipped.length }));
+    TestBed.tick();
+    http.match('/api/evaluation/skipped').forEach((request) => request.flush(skipped));
+  }
+
+  it('marks the vacancies the built-in evaluation skipped and says why in the pane', async () => {
+    await openWaiting(SKIPPED);
+
+    expect(rowPills()).toEqual([['Filter'], ['Filter', 'Skipped']]);
+    expect(element.querySelector('[list] .notice')?.textContent).toContain(
+      '1 vacancy was skipped by the built-in evaluation.',
+    );
+    expect(element.querySelector('[pane] .notice')?.textContent).toContain(
+      'Skipped: The model quoted a line the text does not have',
+    );
+  });
+
+  it('lets the next built-in run take the skipped vacancies again', async () => {
+    await openWaiting(SKIPPED);
+
+    (element.querySelector('[list] .notice button') as HTMLButtonElement).click();
+    http.expectOne({ method: 'POST', url: '/api/evaluation/skipped/reset' }).flush(null);
+    await readAgain([]);
+    await render();
+
+    expect(element.querySelector('[aria-live] .note')?.textContent).toBe(
+      'The next built-in run takes them again.',
+    );
+    expect(element.querySelector('[list] .notice')).toBeNull();
+    expect(rowPills()).toEqual([['Filter'], ['Filter']]);
+  });
+
+  it('says a built-in run started meanwhile when the server refuses Evaluate again', async () => {
+    await openWaiting(SKIPPED);
+
+    (element.querySelector('[list] .notice button') as HTMLButtonElement).click();
+    flushProblem(
+      http.expectOne({ method: 'POST', url: '/api/evaluation/skipped/reset' }),
+      409,
+      'A built-in run is going.',
+    );
+    await readAgain(SKIPPED);
+    await render();
+
+    expect(element.querySelector('[aria-live] [role=alert]')?.textContent).toBe(
+      'A built-in run started meanwhile; evaluate them again once it has ended.',
+    );
+    expect(rowPills()[1]).toContain('Skipped');
+  });
+
+  it('offers Evaluate again only while no built-in run goes', async () => {
+    await openWaiting(SKIPPED, withBuiltIn({ state: 'running', skipped: 1 }));
+
+    expect(element.querySelector('[list] .notice')).toBeNull();
+    expect(rowPills()[1]).toContain('Skipped');
+  });
+
+  it('says why To evaluate could not be read and reads it again', async () => {
+    await open('/evaluate?view=waiting');
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http
+        .expectOne('/api/vacancies?page=0&status=fetched&status=passed')
+        .flush(null, { status: 503, statusText: 'Down' });
+    });
+    await answer('/api/sources', []);
+    await answer('/api/evaluation/skipped', []);
+    await render();
+
+    expect(element.querySelector('app-load-problem [role=alert]')?.textContent).toContain('server');
+    (element.querySelector('app-load-problem button') as HTMLButtonElement).click();
+    await answer('/api/vacancies?page=0&status=fetched&status=passed', page([]));
+    await render();
+    expect(element.querySelector('app-empty-state h3')?.textContent).toBe(
+      'Nothing waits for evaluation',
+    );
   });
 
   it('shows the runs of both steps by day and the selected one in the pane', async () => {
@@ -536,11 +705,11 @@ describe('EvaluatePage', () => {
     await render();
 
     expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);
-    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('6 of 9 returned');
-    expect(element.querySelector('[pane] app-pill')?.textContent).toContain(
-      'Finished with a problem',
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('6 of 9 filtered');
+    expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
+      '3 vacancies were not returned in time; they wait for evaluation again.',
     );
-    expect(element.querySelector('[pane] app-kv')?.textContent).toContain('Not returned');
+    expect(element.querySelector('[pane] app-kv')?.textContent).toContain('Agent');
     expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('Lease expired');
     const mark = element.querySelectorAll('[pane] app-kv')[1];
     expect(mark.querySelector('dt')?.textContent?.trim()).toBe('Text budget ran out');
@@ -587,16 +756,12 @@ describe('EvaluatePage', () => {
         b.textContent?.replace(/\s+/g, ' ').trim(),
       ),
     ).toEqual(['All 2', 'Agent 1', 'Built-in 1']);
-    expect(element.querySelector('app-run-list b')?.textContent?.replace(/\s+/g, ' ')).toBe(
-      '09:12, Built-in Anthropic',
-    );
-    expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
-      '12 vacancies evaluated · $0.37 · Done: nothing left in the queues',
-    );
+    expect(element.querySelector('app-run-list b')?.textContent).toBe('09:12, Built-in');
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('12 evaluated · $0.37');
 
     await pickKind('Agent');
     expect(rows()).toHaveLength(1);
-    expect(rows()[0]).toContain('Filter');
+    expect(rows()[0]).toContain('Agent');
 
     await pickKind('Built-in');
     expect(rows()).toHaveLength(1);
@@ -637,11 +802,15 @@ describe('EvaluatePage', () => {
     expect(pane).toContain(
       'claude-sonnet-5 for the rating and briefs (instead of claude-sonnet-5-5: not available to this key)',
     );
-    expect(pane).toContain('up to 100 vacancies a step, up to $2.00');
-    expect(pane).toContain('12 taken: 7 passed, 5 filtered out');
+    expect(pane).toContain('Built-in evaluation, Anthropic');
+    expect(pane).toContain('12 taken: 7 passed, 5 filtered');
     expect(pane).toContain('7 taken: 6 rated, 1 rejected by a red flag');
     expect(pane).toContain('total $0.37');
-    expect(pane).toContain('At the prices of');
+    expect(pane).not.toContain('Ended');
+    expect(element.querySelector('[pane] h4 small')?.getAttribute('aria-description')).toContain(
+      'At the prices of',
+    );
+    expect(element.querySelector('[pane] app-more details')?.hasAttribute('open')).toBe(false);
     expect(element.querySelectorAll('[pane] .usage tbody tr')).toHaveLength(2);
     expect(element.querySelector('[pane] .usage tbody tr')?.textContent).toContain('61.8k');
     expect(
@@ -652,6 +821,42 @@ describe('EvaluatePage', () => {
         td.getAttribute('data-label'),
       ),
     ).toEqual(['Cost', 'Input', 'Output', 'Cache write', 'Cache read', 'Searches']);
+  });
+
+  it('leaves out the columns of tokens and the steps that are zero', async () => {
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          {},
+          {
+            passed: 0,
+            filtered: 4,
+            rated: 2,
+            ratingRejected: 0,
+            usage: [
+              {
+                model: 'claude-haiku-5-5',
+                inputTokens: 4800,
+                outputTokens: 700,
+                cacheWriteTokens: 0,
+                cacheReadTokens: 0,
+                webSearches: 0,
+                costUsd: 0.01,
+              },
+            ],
+          },
+        ),
+      ],
+    );
+
+    expect(
+      [...element.querySelectorAll('[pane] .usage thead th')].map((th) => th.textContent?.trim()),
+    ).toEqual(['Model', 'Cost', 'Input', 'Output']);
+    const steps = element.querySelectorAll('[pane] section')[1]?.textContent ?? '';
+    expect(steps).toContain('4 taken: 4 filtered');
+    expect(steps).toContain('2 taken: 2 rated');
+    expect(steps).not.toContain(' 0 ');
   });
 
   it('names what a second choice stood in for from the run, not from the tiers now', async () => {
@@ -673,21 +878,21 @@ describe('EvaluatePage', () => {
     expect(pane).not.toContain('instead of');
   });
 
-  it('says one vacancy evaluated in the singular', async () => {
+  it('says how many a built-in run evaluated and what it cost', async () => {
     await openRuns([], [builtInRunOf({}, { evaluated: 1 })]);
 
-    expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
-      '1 vacancy evaluated · $0.37 · Done: nothing left in the queues',
-    );
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe('1 evaluated · $0.37');
   });
 
-  it('reads the built-in runs once when the pipeline arrives after them', async () => {
+  it('reads the runs only once the pipeline has answered, and the built-in ones once', async () => {
     await open('/evaluate?view=runs', false);
+    TestBed.tick();
+    http.expectNone('/api/runs?stage=evaluate&page=0');
+    await answer('/api/pipeline', PIPELINE);
     await answer('/api/runs?stage=filter&page=0', page([]));
     await answer('/api/runs?stage=rating&page=0', page([]));
     await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
     await answer('/api/model/choices', EXPECTED);
-    await answer('/api/pipeline', PIPELINE);
     await render();
 
     http.expectNone('/api/runs?stage=evaluate&page=0');
@@ -713,7 +918,7 @@ describe('EvaluatePage', () => {
     await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
   });
 
-  it('marks a run stopped at its limit and lists the vacancies it refused', async () => {
+  it('marks a run stopped at its limit and lists the vacancies it skipped', async () => {
     await openRuns(
       [],
       [
@@ -744,7 +949,9 @@ describe('EvaluatePage', () => {
       ],
     );
 
-    expect(element.querySelector('app-run-list .end app-pill')?.textContent?.trim()).toBe('limit');
+    expect(element.querySelector('app-run-list .end app-pill')?.textContent?.trim()).toBe('Limit');
+    expect(element.querySelector('app-run-list .sub')?.textContent).toMatch(/ · 2 skipped · \$/);
+    expect(element.querySelector('[pane] app-kv')?.textContent).toContain('Limit of money reached');
     expect(element.querySelector('[pane] .refused a')?.getAttribute('href')).toBe(
       '/vacancy/vacancy-1',
     );
@@ -757,12 +964,15 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[pane] .refused span')?.textContent).toBe(
       'Vacancy vacancy-1: quote not found',
     );
-    expect(element.querySelector('[pane] h4:has(+ .refused) small')?.textContent).toBe(
-      '2: the agent evaluates them; the built-in run tries again in 7 days, with new criteria or after Evaluate again in Evaluate → Skipped by the built-in run',
+    expect(element.querySelector('[pane] h4:has(+ .refused) small')?.textContent).toBe('2');
+    expect(
+      element.querySelector('[pane] h4:has(+ .refused) app-status-icon .sr-only')?.textContent,
+    ).toBe(
+      'The agent evaluates them; the built-in evaluation tries again after 7 days, with new criteria or after Evaluate again',
     );
   });
 
-  it('says a run that found no model spent no tokens', async () => {
+  it('says why a run that found no model stopped, with the button of the fix', async () => {
     await openRuns(
       [],
       [
@@ -775,9 +985,14 @@ describe('EvaluatePage', () => {
     const pane = element.querySelector('[pane]')?.textContent?.replace(/\s+/g, ' ') ?? '';
 
     expect(pane).toContain('Automatic · Balanced: no model available to the key; no token spent');
-    expect(pane).toContain('No tokens spent.');
-    expect(pane).toContain('No model available to the key');
-    expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('No model was called.');
+    expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
+      'Evaluation stopped: no known model is available to the API key.',
+    );
+    expect(element.querySelector('[pane] app-attention .btn')?.textContent).toBe('Choose model');
+    expect(element.querySelector('[pane] .usage')).toBeNull();
+    expect(element.querySelector('app-run-list .sub')?.textContent).toBe(
+      'Stopped: no supported model',
+    );
   });
 
   it('stops a running built-in run from its pane', async () => {
@@ -837,10 +1052,11 @@ describe('evaluationDays', () => {
     expect(
       days.map((day) => [day.day, ...day.rows.map((r) => `${r.title} ${r.status} ${r.took}`)]),
     ).toEqual([
-      ['Today', '18:40, Rating run running', '18:32, Filter ok 2 min'],
-      ['Yesterday', '06:10, Rating warn 34 min'],
+      ['Today', '18:40, Agent run running', '18:32, Agent ok 2 min'],
+      ['Yesterday', '06:10, Agent warn 34 min'],
     ]);
-    expect(days[1].rows[0].summary).toBe('6 of 9 returned');
+    expect(days[0].rows.map((row) => row.summary)).toEqual(['6 of 9 rated', '12 filtered']);
+    expect(days[1].rows[0].summary).toBe('6 of 9 rated');
   });
 });
 
@@ -870,8 +1086,8 @@ describe('evaluationDays in Russian', () => {
             id: 'r1',
             status: 'warn',
             statusText: 'Завершён с проблемой',
-            title: '18:40, Оценка',
-            summary: 'возвращено 6 из 9',
+            title: '18:40, Агент',
+            summary: 'оценено: 6 из 9',
             took: '2 мин',
           },
         ],

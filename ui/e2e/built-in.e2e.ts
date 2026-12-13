@@ -46,8 +46,14 @@ async function evaluateFromDigest(page: Page): Promise<void> {
   ).toBeVisible({ timeout: 20_000 });
 }
 
+/** Opens the table of tokens and cost under More in the pane of the selected run. */
+async function openUsage(page: Page): Promise<void> {
+  await page.locator('app-sheet [pane] app-more summary').click();
+}
+
 /** The table of tokens and cost is no wider than its pane, and the cost of every model is in view. */
 async function expectWholeTable(page: Page): Promise<void> {
+  await openUsage(page);
   const wrap = page.locator('app-sheet [pane] .usage-wrap');
   await expect(wrap).toBeVisible();
   const outside = await wrap.evaluate((element) => {
@@ -90,12 +96,16 @@ test.describe('Built-in evaluation', () => {
     await page.getByRole('button', { name: /^Built-in/ }).click();
     const row = page.locator('app-run-list .runrow').first();
     await expect(row).toContainText('Built-in');
-    await expect(row).toContainText('Done: nothing left in the queues');
+    await expect(row.locator('.sub')).toHaveText(/^\d+ evaluated · \$\d+\.\d{2}$/);
     const pane = page.locator('app-sheet [pane]');
     await expect(pane).toContainText('Automatic · Balanced');
     await expect(pane).toContainText('claude-haiku-5-5 for the filter, places and translation');
+    await expect(pane.locator('h4 small.dotted')).toHaveAttribute(
+      'aria-description',
+      /At the prices of/,
+    );
+    await openUsage(page);
     await expect(pane.locator('.usage tbody tr').first()).toContainText('claude-haiku-5-5');
-    await expect(pane).toContainText('At the prices of');
     await expect(pane).not.toContainText('0 taken: 0 passed');
     await expectAccessible(page, 'app-evaluate-page');
   });
@@ -145,7 +155,13 @@ test.describe('Built-in evaluation', () => {
     await expect(line).toContainText(
       'Evaluation stopped: no known model is available to the API key.',
     );
-    await line.getByRole('link', { name: 'Choose model' }).click();
+    await page.goto('/evaluate');
+    const problem = page.locator('app-evaluation-problem');
+    await expect(problem).toContainText(
+      'Evaluation stopped: no known model is available to the API key.',
+    );
+    await expectAccessible(page, 'app-evaluate-page');
+    await problem.getByRole('link', { name: 'Choose model' }).click();
     await expect(page).toHaveURL(/\/settings\/ai$/);
   });
 });
@@ -185,15 +201,14 @@ for (const [look, use] of Object.entries(LOOKS)) {
       const pane = page.locator('app-sheet [pane]');
       await expect(pane).toContainText('Automatic · Balanced');
       await expect(page.locator('app-toolbar button').filter({ hasText: /^\s*Agent/ })).toHaveText(
-        /Agent\s*0/,
+        /^\s*Agent\s*$/,
       );
       await expectWholeTable(page);
 
       await expect(pane).toHaveScreenshot(`built-in-pane-${look}.png`, {
         mask: [
           pane.locator('.screen-head h2'),
-          pane.locator('app-kv').first().locator('dd').nth(4),
-          pane.locator('section').filter({ hasText: 'At the prices of' }).locator('p.note'),
+          pane.locator('app-kv').first().locator('dd').nth(2),
         ],
       });
       await expectAccessible(page, 'app-evaluate-page');

@@ -1,92 +1,130 @@
-import { PlaceName } from '../shared/place/place';
-import { CompanyLogos } from '../api/company-logos';
-import { Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  TemplateRef,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { CompanyLogos } from '../api/company-logos';
+import { CriteriaVersion } from '../api/criteria';
 import { JobsApi } from '../api/jobs-api';
-import { keyLabel } from '../shared/key-label';
-import { VacancyDetail } from '../api/vacancy';
 import { problemMessage } from '../api/problem';
+import { VacancyDetail } from '../api/vacancy';
+import type { Catalog } from '../i18n/en';
+import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
+import { shortDay } from '../review/review-view';
+import { Chip, ChipText } from '../shared/chip/chip';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { EmptyState } from '../shared/empty-state/empty-state';
+import { Fact, FactGrid } from '../shared/fact-grid/fact-grid';
 import { KeyHints } from '../shared/key-hints/key-hints';
-import { Kv, KvPair } from '../shared/kv/kv';
+import { keyLabel } from '../shared/key-label';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
-import { PickItem, PickList } from '../shared/pick-list/pick-list';
+import { PlaceName } from '../shared/place/place';
 import { Quote } from '../shared/quote/quote';
 import { Sheet } from '../shared/sheet/sheet';
-import { byBuiltIn, decidedBy, filterQuotes, quoteCite, rulesBadge } from '../shared/status-words';
+import { byBuiltIn, decidedBy, filterQuotes, rulesBadge } from '../shared/status-words';
+import { Tip } from '../shared/tip/tip';
 import { VacancyText } from '../shared/vacancy-text/vacancy-text';
-import { shortDay } from '../review/review-view';
-import { markChip, markLabel } from '../vacancy/vacancy-view';
-import { CriteriaVersion } from '../api/criteria';
+import { markChip } from '../vacancy/vacancy-view';
+import { EvalList, EvalRow } from './eval-list';
+import { EvaluationProblem } from './evaluation-problem';
 import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
-import type { Catalog } from '../i18n/en';
-import { Formats, I18n } from '../i18n/i18n';
+import { phoneWidth } from './phone';
+import { shownOnce } from './shown-once';
 
 /**
- * Vacancies a hard rule took out, all or of one criterion: a list and the selected one with the quote the filter
- * rests on, marked in the text. "Return to the queue" sends one back to the filters.
+ * Vacancies a hard rule took out, all or of one rule, as Review's rows; the pane says why once: the rule as a chip
+ * with its text in the bubble, the sentence it rests on, then the facts and the text with that sentence marked.
+ * "Return to the queue" sends one back to the filters.
  */
 @Component({
   selector: 'app-filtered-view',
   imports: [
-    PlaceName,
+    NgTemplateOutlet,
     Sheet,
-    PickList,
+    EvalList,
     Pager,
     EmptyState,
+    LoadProblem,
     CompanyAvatar,
+    Chip,
     Quote,
-    Kv,
+    FactGrid,
+    PlaceName,
+    Tip,
     VacancyText,
-    RouterLink,
     KeyHints,
+    EvaluationProblem,
+    RouterLink,
   ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.pane">
+    <app-sheet variant="split" [stackPane]="!phone()" [paneLabel]="t().evaluate.pane">
       <div list>
         <div class="screen-head">
           <div>
-            <h2>{{ criterion() ? label(criterion()!) : t().evaluate.nav.filtered }}</h2>
+            <h2>{{ criterion() ? ruleName(criterion()!) : t().evaluate.nav.filtered }}</h2>
           </div>
         </div>
-        <div aria-live="polite">
-          @if (message(); as note) {
-            <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
-          }
-        </div>
-        @if (vacancies.hasValue()) {
-          @let result = vacancies.value();
-          @if (result.items.length > 0) {
-            <app-pick-list
-              [label]="t().evaluate.filtered.list"
-              [items]="rows()"
-              [current]="current()"
-              (picked)="pick.emit($event)"
-            />
-            <app-pager
-              [(page)]="page"
-              [size]="result.size"
-              [total]="result.total"
-              [label]="t().evaluate.pages"
-            />
-          } @else {
-            <div class="list-empty">
-              <app-empty-state
-                [title]="t().evaluate.filtered.emptyTitle"
-                [text]="t().evaluate.filtered.emptyText"
+        @if (ready()) {
+          <app-evaluation-problem />
+          <div aria-live="polite">
+            @if (message(); as note) {
+              <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+            }
+          </div>
+          @if (loadError(); as text) {
+            <app-load-problem class="message" [text]="text" (retried)="vacancies.reload()" />
+          } @else if (vacancies.hasValue()) {
+            @let result = vacancies.value();
+            @if (result.items.length > 0) {
+              <app-eval-list
+                [label]="t().evaluate.filtered.list"
+                [rows]="rows()"
+                [current]="current()"
+                [expansion]="phone() ? pane : null"
+                (picked)="pick.emit($event)"
               />
-            </div>
+              <app-pager
+                [(page)]="page"
+                [size]="result.size"
+                [total]="result.total"
+                [label]="t().evaluate.pages"
+                [order]="t().evaluate.newestFirst"
+                onePageQuiet
+              />
+            } @else {
+              <div class="list-empty">
+                <app-empty-state
+                  [title]="t().evaluate.filtered.emptyTitle"
+                  [text]="t().evaluate.filtered.emptyText"
+                />
+              </div>
+            }
           }
-        } @else if (vacancies.error()) {
-          <p class="notice-error message" role="alert">{{ loadError() }}</p>
         } @else {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
+        @if (!phone()) {
+          <ng-container [ngTemplateOutlet]="pane" />
+        }
+      </div>
+      <app-key-hints keys [hints]="keys()" />
+    </app-sheet>
+
+    <ng-template #pane>
+      <div [class.inline]="phone()">
         @if (detail.hasValue() && current()) {
           @let vacancy = detail.value();
           <div class="pane-head">
@@ -97,10 +135,7 @@ import { Formats, I18n } from '../i18n/i18n';
             />
             <div>
               <h3>{{ vacancy.role }}</h3>
-              <p>
-                {{ vacancy.company ?? t().shared.hiddenEmployer
-                }}<app-place [location]="vacancy" lead=", " />
-              </p>
+              <p>{{ vacancy.company ?? t().shared.hiddenEmployer }}</p>
             </div>
           </div>
           <div class="actions">
@@ -118,16 +153,26 @@ import { Formats, I18n } from '../i18n/i18n';
               >{{ t().evaluate.open }} <kbd>o</kbd></a
             >
           </div>
-          @if (quotes().length > 0) {
-            <section>
-              <h4>{{ t().evaluate.filtered.why }}</h4>
-              @for (rule of quotes(); track rule.criterion) {
-                <app-quote [text]="rule.quote" [cite]="quoteCite(rule.criterion, null)" />
-              }
-            </section>
-          }
           <section>
-            <app-kv [pairs]="facts()" />
+            <h4>{{ t().evaluate.filtered.why }}</h4>
+            <div class="chips">
+              @for (chip of ruleChips(); track chip.text) {
+                <app-chip kind="minus" [text]="chip.text" [hint]="chip.hint" touch />
+              }
+            </div>
+            @for (rule of quotes(); track rule.criterion) {
+              <app-quote [text]="rule.quote" />
+            }
+            @if (markChips().length > 0) {
+              <div class="chips">
+                @for (chip of markChips(); track $index) {
+                  <app-chip [kind]="chip.kind" [text]="chip.text" [hint]="chip.hint" touch />
+                }
+              </div>
+            }
+          </section>
+          <section>
+            <app-fact-grid [facts]="facts()" [inline]="phone()" />
           </section>
           <section>
             <h4>{{ t().evaluate.vacancyText }}</h4>
@@ -137,14 +182,17 @@ import { Formats, I18n } from '../i18n/i18n';
               [translation]="vacancy.translation"
             />
           </section>
+          <ng-template #placeFact>
+            <app-place [location]="vacancy" mode="fact" />
+          </ng-template>
+          <ng-template #filteredFact>
+            <span class="dotted" [appTip]="filteredTip()" tipReach>{{ filteredDay() }}</span>
+          </ng-template>
         } @else if (current()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
-        } @else {
-          <p class="pane-empty">{{ t().evaluate.filtered.pick }}</p>
         }
       </div>
-      <app-key-hints keys [hints]="keys()" />
-    </app-sheet>
+    </ng-template>
   `,
   styleUrl: './evaluate.css',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -156,6 +204,7 @@ export class FilteredView {
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
+  protected readonly phone = phoneWidth();
 
   /** A hard rule key; `null` for every one. */
   readonly criterion = input<string | null>(null);
@@ -177,41 +226,94 @@ export class FilteredView {
   private readonly items = computed(() =>
     this.vacancies.hasValue() ? this.vacancies.value().items : [],
   );
-
-  constructor() {
-    followEvaluation(this.vacancies);
-  }
   private readonly ids = computed(() => this.items().map((item) => item.id));
   protected readonly current = computed(() => currentOf(this.ids(), this.selected()));
   protected readonly detail = this.api.vacancy(this.current);
   private readonly sources = this.api.sources();
   private readonly versions = this.api.criteriaVersions();
-  /** The version the selected vacancy was judged by: its rules explain the marks. */
-  private readonly version = computed(() => {
+  /** The versions of the criteria; none when they cannot be read, so the rules are named by their keys. */
+  private readonly knownVersions = computed(() =>
+    this.versions.hasValue() ? this.versions.value() : [],
+  );
+  /** The version the selected vacancy was judged by: its rules explain the chips and marks. */
+  private readonly version = computed<CriteriaVersion | null>(() => {
     const number = this.detail.hasValue() ? this.detail.value().criteriaVersion : null;
-    return this.versions.value().find((version) => version.version === number) ?? null;
+    return this.knownVersions().find((version) => version.version === number) ?? null;
   });
+  /** The newest version: its labels name the rules in the list. */
+  private readonly latest = computed(() =>
+    this.knownVersions().reduce<CriteriaVersion | null>(
+      (top, v) => (top && top.version > v.version ? top : v),
+      null,
+    ),
+  );
+
+  /** The list and, on a phone, the pane under its first row come together, so nothing moves when they answer. */
+  protected readonly ready = shownOnce(
+    () =>
+      !this.pipeline.loading() &&
+      (this.vacancies.error() !== undefined ||
+        (this.vacancies.hasValue() &&
+          (this.current() === null || this.detail.hasValue() || !!this.detail.error()))),
+  );
 
   protected readonly returning = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  protected readonly label = keyLabel;
-  protected quoteCite(criterion: string, step: 'filter' | 'rating' | null): string {
-    return quoteCite(this.i18n.t().shared, criterion, step);
-  }
   protected readonly keys = computed(() => vacancyKeys(this.t().evaluate.keys));
+  private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
+  private readonly filteredFact = viewChild<TemplateRef<unknown>>('filteredFact');
 
-  protected readonly rows = computed<PickItem[]>(() =>
-    this.items().map((vacancy) => ({
+  constructor() {
+    followEvaluation(this.vacancies);
+  }
+
+  /** The name of a hard rule as the criteria call it; the key in words for one they no longer have. */
+  protected ruleName(key: string): string {
+    return this.latest()?.hardRules.find((rule) => rule.key === key)?.label ?? keyLabel(key);
+  }
+
+  /** A list of one rule does not repeat the rule on every row. */
+  protected readonly rows = computed<EvalRow[]>(() => {
+    const all = this.criterion() === null;
+    const f = this.i18n.formats();
+    return this.items().map((vacancy) => ({
       key: vacancy.id,
       role: vacancy.role,
       company: vacancy.company,
       logo: this.logos.logo(vacancy.companyId),
       location: vacancy,
-      pill: rulesBadge(this.i18n.t().shared, vacancy.rules),
-      tone: 'warn',
-      date: shortDay(this.i18n.formats(), vacancy.postedAt),
-    })),
-  );
+      date: shortDay(f, vacancy.postedAt),
+      pills: all ? [{ text: this.rulesText(vacancy.rules), tone: 'warn' as const }] : [],
+    }));
+  });
+
+  private rulesText(rules: readonly string[]): string {
+    const names = rules.map((key) => this.ruleName(key));
+    return rulesBadge(this.t().shared, names.length > 0 ? names : rules);
+  }
+
+  /** One chip per rule that took the vacancy out: its name, and the rule as the user wrote it in the bubble. */
+  protected readonly ruleChips = computed<ChipText[]>(() => {
+    if (!this.detail.hasValue()) return [];
+    const rules = this.detail.value().filter?.rules ?? [];
+    const version = this.version();
+    const w = this.t().evaluate.filtered;
+    if (rules.length === 0) return [{ kind: 'minus', text: w.unknownRule }];
+    return rules.map((rule) => {
+      const known = version?.hardRules.find((item) => item.key === rule.criterion);
+      const name = known?.label ?? keyLabel(rule.criterion);
+      return {
+        kind: 'minus',
+        text: name,
+        hint: known?.fail ? w.ruleTip(name, known.fail) : name,
+      };
+    });
+  });
+  protected readonly markChips = computed<ChipText[]>(() => {
+    if (!this.detail.hasValue()) return [];
+    const version = this.version();
+    return this.detail.value().marks.map((mark) => markChip(this.t().shared, mark, version));
+  });
 
   /** The quotes of the selected vacancy's rules, one per rule. */
   protected readonly quotes = computed(() =>
@@ -219,31 +321,62 @@ export class FilteredView {
   );
   protected readonly quoteTexts = computed(() => this.quotes().map((rule) => rule.quote));
 
-  protected readonly facts = computed<KvPair[]>(() => {
+  protected readonly filteredDay = computed(() => {
+    const at = this.detail.hasValue() ? this.detail.value().evaluatedAt : null;
+    return at ? shortDay(this.i18n.formats(), at) : '';
+  });
+  /** When and by whom, and the criteria version, in the bubble of the day. */
+  protected readonly filteredTip = computed(() => {
+    if (!this.detail.hasValue()) return '';
+    const vacancy = this.detail.value();
+    const t = this.t();
+    const parts = [
+      vacancy.evaluatedAt ? this.i18n.formats().dateTime(vacancy.evaluatedAt) : null,
+      decidedBy(t.shared, vacancy.filter, byBuiltIn(vacancy, 'filtered')),
+      vacancy.criteriaVersion !== null ? t.evaluate.version(vacancy.criteriaVersion) : null,
+    ];
+    return parts.filter((part) => part !== null).join(' · ');
+  });
+
+  protected readonly facts = computed<Fact[]>(() => {
     if (!this.detail.hasValue()) return [];
     const vacancy = this.detail.value();
-    const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
     const t = this.t();
     return [
-      rulesFact(t, vacancy.filter?.rules ?? []),
-      {
-        label: t.evaluate.filtered.decidedBy,
-        value: decidedBy(t.shared, vacancy.filter, byBuiltIn(vacancy, 'filtered')),
-      },
-      ...marksFact(t, vacancy, this.version()),
-      ...evaluatedFact(t, this.i18n.formats(), vacancy),
-      ...criteriaFact(t, vacancy.criteriaVersion, this.criteriaVersion()),
-      {
-        label: t.evaluate.source,
-        value: vacancy.sources.map((ref) => names.get(ref.source) ?? ref.source).join(', '),
-      },
+      ...(vacancy.city || vacancy.places.length > 0
+        ? [
+            {
+              label: t.review.facts.location,
+              value: vacancy.city ?? '',
+              template: this.placeFact(),
+            },
+          ]
+        : []),
+      ...(vacancy.evaluatedAt
+        ? [
+            {
+              label: t.evaluate.filtered.filteredOn,
+              value: this.filteredDay(),
+              template: this.filteredFact(),
+            },
+          ]
+        : []),
+      ...olderCriteria(t, vacancy, this.criteriaVersion()),
+      ...sourceFacts(t, vacancy, this.sourceNames()),
     ];
   });
+  private readonly sourceNames = computed(
+    () => new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id])),
+  );
 
   protected readonly loadError = computed(() => {
     const error = this.vacancies.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+
+  protected openVacancy(id: string): void {
+    void this.router.navigate(['/vacancy', id]);
+  }
 
   protected async returnToQueue(id: string): Promise<void> {
     this.returning.set(true);
@@ -268,40 +401,26 @@ export class FilteredView {
     if (!action) return;
     event.preventDefault();
     if (action.kind === 'select') this.pick.emit(action.id);
-    else void this.router.navigate(['/vacancy', action.id]);
+    else this.openVacancy(action.id);
   }
 }
 
-function rulesFact(t: Catalog, rules: readonly { readonly criterion: string }[]): KvPair {
-  const w = t.evaluate.filtered;
-  return {
-    label: rules.length > 1 ? w.rules : w.rule,
-    value:
-      rules.length > 0 ? rules.map((rule) => keyLabel(rule.criterion)).join(', ') : w.unknownRule,
-  };
+/** The criteria version, only when the vacancy was judged by an older one than the active. */
+function olderCriteria(t: Catalog, vacancy: VacancyDetail, active: number | null): Fact[] {
+  const version = vacancy.criteriaVersion;
+  if (version === null || active === null || version >= active) return [];
+  return [{ label: t.evaluate.criteria, value: t.evaluate.olderVersion(version) }];
 }
 
-function marksFact(t: Catalog, vacancy: VacancyDetail, version: CriteriaVersion | null): KvPair[] {
-  if (vacancy.marks.length === 0) return [];
-  return [
-    {
-      label: t.evaluate.filtered.marks,
-      value: vacancy.marks.map((mark) => markLabel(mark, version)).join(', '),
-      chips: vacancy.marks.map((mark) => markChip(t.shared, mark, version)),
-    },
-  ];
-}
-
-function evaluatedFact(t: Catalog, f: Formats, vacancy: VacancyDetail): KvPair[] {
-  return vacancy.evaluatedAt
-    ? [{ label: t.evaluate.filtered.evaluated, value: f.dateTime(vacancy.evaluatedAt) }]
-    : [];
-}
-
-/** The criteria version the vacancy was judged by, and whether a newer one is active. */
-function criteriaFact(t: Catalog, version: number | null, active: number | null): KvPair[] {
-  if (version === null) return [];
-  const w = t.evaluate;
-  const older = active !== null && version < active;
-  return [{ label: w.criteria, value: older ? w.olderVersion(version) : w.version(version) }];
+/** The site of the vacancy, then the others it was seen on, each a link to its posting. */
+export function sourceFacts(
+  t: Catalog,
+  vacancy: Pick<VacancyDetail, 'sources'>,
+  names: ReadonlyMap<string, string>,
+): Fact[] {
+  return vacancy.sources.map((source, i) => ({
+    label: i === 0 ? t.review.facts.source : t.review.facts.alsoOn,
+    value: names.get(source.source) ?? source.source,
+    href: source.url,
+  }));
 }

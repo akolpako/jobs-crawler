@@ -4,8 +4,14 @@ import { usd } from '../api/money';
 import { Run } from '../api/run';
 import { I18n } from '../i18n/i18n';
 import { Kv } from '../shared/kv/kv';
-import { Pill, PillTone } from '../shared/pill/pill';
-import { BuiltInRun, builtInFacts, builtInMarks, builtInSteps, tokens } from './built-in-run';
+import { Pill } from '../shared/pill/pill';
+import { Tip } from '../shared/tip/tip';
+import { More } from '../shared/more/more';
+import { StatusIcon } from '../shared/status-icon/status-icon';
+import { AttentionList } from '../digest/attention/attention';
+import { builtInFailed } from '../digest/attention-view';
+import { StageAct } from '../shell/stage/stage-view';
+import { BuiltInRun, builtInFacts, builtInSteps, tokens } from './built-in-run';
 
 type Usage = BuiltInRun['usage'][number];
 
@@ -14,22 +20,26 @@ interface UsageColumn {
   readonly key: string;
   readonly header: string;
   readonly value: (usage: Usage) => string;
+  /** The count of a column that is left out when it is zero for every model. */
+  readonly count?: (usage: Usage) => number;
 }
 
 /**
- * The pane of a built-in run: how the models were chosen, the limits and why it ended, the vacancies by step, tokens
- * and cost by model, the vacancies it refused (links) and its errors. While the run goes it has Stop.
+ * The pane of a built-in run: Stop while it goes, a failure as one sentence with the button of the fix, who ran it
+ * with which models and why it ended when that is not the plain end, the steps that took something, the total cost
+ * with the tokens by model under More, and the vacancies it skipped (links).
  */
 @Component({
   selector: 'app-built-in-pane',
-  imports: [Kv, Pill, RouterLink],
+  imports: [Kv, Pill, RouterLink, Tip, More, AttentionList, StatusIcon],
   template: `
     <div class="screen-head">
       <div>
         <h2>{{ title() }}</h2>
-        <p>{{ w().builtInLead }}</p>
       </div>
-      <app-pill [text]="statusText()" [tone]="tone()" />
+      @if (run().status === 'running') {
+        <app-pill [text]="statusText()" tone="violet" />
+      }
     </div>
     @if (run().status === 'running') {
       <div class="actions">
@@ -37,69 +47,68 @@ interface UsageColumn {
           class="btn"
           type="button"
           [disabled]="builtIn().stopRequested || stopping()"
+          [appTip]="w().stopNote"
           (click)="stop.emit()"
         >
           {{ builtIn().stopRequested ? w().statusStopping : w().stop }}
         </button>
-        <span class="note">{{ w().stopNote }}</span>
       </div>
+    }
+    @if (problem(); as item) {
+      <section>
+        <app-attention [items]="[item]" (acted)="acted.emit($event)" />
+      </section>
     }
     <section>
       <app-kv [pairs]="facts()" />
-      @if (marks().length > 0) {
-        <p class="marks">
-          @for (mark of marks(); track mark.text) {
-            <app-pill [text]="mark.text" [tone]="mark.tone" />
-          }
-        </p>
-      }
     </section>
-    <section>
-      <h4>{{ w().vacancies }}</h4>
-      <app-kv [pairs]="steps()" />
-    </section>
-    <section>
-      <h4>
-        {{ w().tokens }}<small>{{ w().total(cost()) }}</small>
-      </h4>
-      @if (builtIn().usage.length > 0) {
-        <div class="usage-wrap">
-          <table class="usage">
-            <caption class="sr-only">
-              {{
-                w().tokens
-              }}
-            </caption>
-            <thead>
-              <tr>
-                @for (column of columns(); track column.key) {
-                  <th scope="col" [class.num]="column.key !== 'model'">{{ column.header }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of usage(); track row.model) {
+    @if (steps().length > 0) {
+      <section>
+        <h4>{{ w().vacancies }}</h4>
+        <app-kv [pairs]="steps()" />
+      </section>
+    }
+    @if (builtIn().usage.length > 0) {
+      <section>
+        <h4>
+          {{ w().tokens
+          }}<small class="dotted" [appTip]="pricesNote()" tipReach>{{ total() }}</small>
+        </h4>
+        <app-more [label]="w().more">
+          <div class="usage-wrap">
+            <table class="usage">
+              <caption class="sr-only">
+                {{
+                  w().tokens
+                }}
+              </caption>
+              <thead>
                 <tr>
-                  <th scope="row" class="model">{{ row.model }}</th>
-                  @for (cell of row.cells; track cell.key) {
-                    <td class="num" [attr.data-label]="cell.header">{{ cell.value }}</td>
+                  @for (column of columns(); track column.key) {
+                    <th scope="col" [class.num]="column.key !== 'model'">{{ column.header }}</th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <p class="note">{{ w().noTokens }}</p>
-      }
-      @if (pricesAsOf(); as day) {
-        <p class="note">{{ t().settings.ai.prices(day) }}</p>
-      }
-    </section>
+              </thead>
+              <tbody>
+                @for (row of usage(); track row.model) {
+                  <tr>
+                    <th scope="row" class="model">{{ row.model }}</th>
+                    @for (cell of row.cells; track cell.key) {
+                      <td class="num" [attr.data-label]="cell.header">{{ cell.value }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </app-more>
+      </section>
+    }
     @if (builtIn().refused.length > 0) {
       <section>
         <h4>
-          {{ w().refused }}<small>{{ w().refusedNote(builtIn().refused.length) }}</small>
+          {{ w().refused }}<small>{{ builtIn().refused.length }}</small>
+          <app-status-icon kind="info" [label]="w().refusedNote" reach />
         </h4>
         <ul class="refused">
           @for (item of builtIn().refused; track item.vacancyId + item.stage) {
@@ -113,9 +122,9 @@ interface UsageColumn {
         </ul>
       </section>
     }
-    @if (run().errors.length > 0) {
+    @if (run().status !== 'failed' && run().errors.length > 0) {
       <section>
-        <h4>{{ run().status === 'failed' ? w().errors : w().notes }}</h4>
+        <h4>{{ w().notes }}</h4>
         @for (error of run().errors; track $index) {
           <p class="notice-error message">{{ error }}</p>
         }
@@ -124,17 +133,13 @@ interface UsageColumn {
   `,
   styleUrl: './evaluate.css',
   styles: `
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 12px;
-      margin: 12px 0 0;
+    .screen-head + .actions,
+    .screen-head + section {
+      margin-top: 18px;
     }
-    .marks {
-      display: flex;
-      gap: 8px;
-      margin: 8px 0 0;
+    h4 app-status-icon {
+      margin-left: 6px;
+      vertical-align: -3px;
     }
     .refused {
       margin: 0;
@@ -187,9 +192,8 @@ interface UsageColumn {
     .usage thead .num {
       white-space: normal;
     }
+    /* A model id is a name, not code: it keeps the font of the text. */
     .model {
-      font-family: var(--font-num);
-      font-size: var(--t-meta);
       font-weight: 400;
       overflow-wrap: anywhere;
     }
@@ -246,31 +250,39 @@ export class BuiltInPane {
   readonly stopping = input(false);
   /** Stop was pressed. */
   readonly stop = output();
+  /** The button of a stopped run that starts it again was pressed. */
+  readonly acted = output<StageAct>();
 
   protected readonly facts = computed(() => builtInFacts(this.t(), this.run(), this.builtIn()));
-  protected readonly marks = computed(() => builtInMarks(this.t(), this.run()));
   protected readonly steps = computed(() =>
     builtInSteps(this.t(), this.i18n.formats(), this.builtIn()),
   );
   protected readonly cost = computed(() => usd(this.builtIn().costUsd));
 
-  protected readonly statusText = computed(() => {
+  protected readonly statusText = computed(() =>
+    this.builtIn().stopRequested ? this.w().statusStopping : this.w().status.run,
+  );
+  /** A run that failed says why in one sentence with the button of the fix. */
+  protected readonly problem = computed(() => {
     const run = this.run();
-    if (run.status === 'running') {
-      return this.builtIn().stopRequested ? this.w().statusStopping : this.w().status.run;
-    }
-    return run.status === 'failed' ? this.w().status.fail : this.w().status.ok;
+    if (run.status !== 'failed') return null;
+    return builtInFailed(this.t(), this.builtIn().stopReason ?? '', run.errors[0] ?? null);
   });
-  protected readonly tone = computed<PillTone>(() => {
-    const status = this.run().status;
-    if (status === 'running') return 'violet';
-    return status === 'failed' ? 'red' : 'ok';
+  /** `total $0.37`, and the money limit while the run goes. */
+  protected readonly total = computed(() => {
+    const limit = this.builtIn().limits.costUsd;
+    const running = this.run().status === 'running' && limit > 0;
+    return this.w().total(this.cost(), running ? usd(limit) : null);
+  });
+  protected readonly pricesNote = computed(() => {
+    const day = this.pricesAsOf();
+    return day ? this.t().settings.ai.prices(day) : null;
   });
 
   protected readonly columns = computed<readonly UsageColumn[]>(() => {
     const c = this.w().columns;
     const f = this.i18n.formats();
-    return [
+    const all: readonly UsageColumn[] = [
       { key: 'model', header: c.model, value: (usage) => usage.model },
       { key: 'cost', header: c.cost, value: (usage) => usd(usage.costUsd) },
       { key: 'input', header: c.input, value: (usage) => tokens(f, usage.inputTokens) },
@@ -279,10 +291,22 @@ export class BuiltInPane {
         key: 'cacheWrite',
         header: c.cacheWrite,
         value: (usage) => tokens(f, usage.cacheWriteTokens),
+        count: (usage) => usage.cacheWriteTokens,
       },
-      { key: 'cacheRead', header: c.cacheRead, value: (usage) => tokens(f, usage.cacheReadTokens) },
-      { key: 'searches', header: c.searches, value: (usage) => f.number(usage.webSearches) },
+      {
+        key: 'cacheRead',
+        header: c.cacheRead,
+        value: (usage) => tokens(f, usage.cacheReadTokens),
+        count: (usage) => usage.cacheReadTokens,
+      },
+      {
+        key: 'searches',
+        header: c.searches,
+        value: (usage) => f.number(usage.webSearches),
+        count: (usage) => usage.webSearches,
+      },
     ];
+    return all.filter((column) => this.anyCounted(column));
   });
   protected readonly usage = computed(() => {
     const numbers = this.columns().slice(1);
@@ -295,6 +319,11 @@ export class BuiltInPane {
       })),
     }));
   });
+
+  private anyCounted(column: UsageColumn): boolean {
+    const count = column.count;
+    return !count || this.builtIn().usage.some((usage) => count(usage) > 0);
+  }
 
   protected stepName(stage: string): string {
     return stage === 'rating' ? this.t().evaluate.steps.rating : this.t().evaluate.steps.filter;

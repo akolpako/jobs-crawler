@@ -1,4 +1,14 @@
-import { booleanAttribute, Component, computed, inject, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 
 export interface ScreenNavItem {
@@ -16,6 +26,14 @@ export interface ScreenNavItem {
   readonly note?: string;
   /** The main action of the screen while it is missing: a violet button in the side panel and a violet segment. */
   readonly want?: boolean;
+  /** The heading of the items under this one in the phone menu, such as `Filtered by rule`; its name when absent. */
+  readonly menuLabel?: string;
+}
+
+/** A heading of the phone menu and the items under it. */
+interface MenuSection {
+  readonly label: string;
+  readonly items: readonly ScreenNavItem[];
 }
 
 interface NavGroup {
@@ -31,14 +49,17 @@ export interface ScreenNavLabel {
 /**
  * Navigation inside a screen: plain rows with a count in the side panel. Under 900px the rows become one line of tabs;
  * with `twoLevels` they become two lines instead: the first-level items as segments, then the items under the open one
- * as chips that wrap, so nothing hides behind a scroll.
+ * as chips that wrap, so nothing hides behind a scroll. With `phoneMenu` the first-level items before the first label
+ * become tiles with their full names, and everything else (the items under a tile, grouped under its `menuLabel`,
+ * and the items under each label) sits in one menu behind an "Other" button, which names the item picked from it.
+ * The menu is a native popover: Esc or a click outside closes it, the arrows move inside it.
  */
 @Component({
   selector: 'app-screen-nav',
   template: `
     <nav
       class="rows"
-      [class.wide-only]="twoLevels()"
+      [class.wide-only]="twoLevels() || phoneMenu()"
       [attr.aria-label]="label() ?? t().shared.screenNav.label"
     >
       @for (entry of entries(); track $index) {
@@ -123,6 +144,80 @@ export interface ScreenNavLabel {
               }
             </div>
           }
+        }
+      </nav>
+    }
+    @if (phoneMenu()) {
+      <nav class="levels menu-mode" [attr.aria-label]="label() ?? t().shared.screenNav.label">
+        @for (group of tiles(); track group.item.id) {
+          <button
+            type="button"
+            class="tile"
+            [class.want]="group.item.want"
+            [attr.aria-current]="group === tileOpen() ? 'page' : null"
+            (click)="picked.emit(group.item.id)"
+          >
+            {{ group.item.short ?? group.item.name }}
+            @if (group.item.count !== undefined && group.item.count !== null) {
+              <span class="n">{{ group.item.count }}</span>
+            }
+          </button>
+        }
+        @if (sections().length > 0) {
+          <button
+            #otherButton
+            type="button"
+            class="tile other"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="menuOpen()"
+            [attr.aria-current]="inMenu() ? 'page' : null"
+            popovertarget="screen-nav-menu"
+            (keydown)="onButtonKey($event)"
+          >
+            @if (inMenu(); as item) {
+              @if (item.dot; as dot) {
+                <span class="dot" [style.background]="dot"></span>
+              }
+              <span class="name">{{ item.name }}</span>
+              @if (item.count !== undefined && item.count !== null) {
+                <span class="n">{{ item.count }}</span>
+              }
+            } @else {
+              <span aria-hidden="true">···</span>
+              <span class="sr-only">{{ t().shared.screenNav.other }}</span>
+            }
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+          </button>
+          <div
+            #menu
+            id="screen-nav-menu"
+            class="menu"
+            popover
+            role="menu"
+            [attr.aria-label]="t().shared.screenNav.other"
+            tabindex="-1"
+            (toggle)="onToggle($event)"
+            (keydown)="onMenuKey($event)"
+          >
+            @for (section of sections(); track section.label) {
+              <p class="menu-label" role="presentation">{{ section.label }}</p>
+              @for (item of section.items; track item.id) {
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  tabindex="-1"
+                  [attr.aria-checked]="item.id === selected()"
+                  (click)="pickFromMenu(item.id)"
+                >
+                  <span class="dot" [style.background]="item.dot ?? 'transparent'"></span>
+                  <span class="name">{{ item.name }}</span>
+                  @if (item.count !== undefined && item.count !== null) {
+                    <span class="n">{{ item.count }}</span>
+                  }
+                </button>
+              }
+            }
+          </div>
         }
       </nav>
     }
@@ -213,6 +308,58 @@ export interface ScreenNavLabel {
       background: var(--accent-soft);
       color: var(--accent-strong);
     }
+    .menu {
+      position: fixed;
+      inset: auto;
+      margin: 0;
+      min-width: 220px;
+      max-height: calc(100vh - 120px);
+      overflow-y: auto;
+      padding: 4px;
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-l);
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: var(--float);
+    }
+    .menu:popover-open {
+      display: grid;
+    }
+    .menu-label {
+      margin: 0;
+      padding: 8px 8px 4px;
+      color: var(--faint);
+      font-size: var(--t-meta);
+      font-weight: 500;
+    }
+    .menu button {
+      display: grid;
+      grid-template-columns: 8px minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 8px;
+      min-height: 40px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: var(--r-m);
+      background: none;
+      color: var(--text);
+      font: inherit;
+      font-size: var(--t-body);
+      text-align: left;
+      cursor: pointer;
+    }
+    .menu button:hover,
+    .menu button:focus-visible {
+      background: var(--panel-2);
+    }
+    .menu button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    .menu button[aria-checked='true'] {
+      background: var(--accent-soft);
+      font-weight: 500;
+    }
     @media (max-width: 899px) {
       .rows.wide-only {
         display: none;
@@ -299,6 +446,52 @@ export interface ScreenNavLabel {
         height: 8px;
         border-radius: 50%;
       }
+      .tile {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 40px;
+        padding: 4px 6px;
+        border: 1px solid var(--line);
+        border-radius: var(--r-m);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-size: var(--t-body);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .tile[aria-current] {
+        border-color: var(--accent-line);
+        box-shadow: inset 0 0 0 1px var(--accent-line);
+        font-weight: 500;
+      }
+      .tile.want {
+        color: var(--accent-strong);
+        font-weight: 500;
+      }
+      .tile svg {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .levels.menu-mode {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .menu-mode .n {
+        min-width: 22px;
+        padding: 0 6px;
+        border-radius: var(--r-s);
+        background: var(--nav-active);
+        line-height: 20px;
+        color: var(--text);
+      }
       .rows {
         flex-direction: row;
         gap: 6px;
@@ -329,6 +522,51 @@ export class ScreenNav {
   readonly twoLevels = input(false, { transform: booleanAttribute });
   /** The id of the clicked item. */
   readonly picked = output<string>();
+  /** Under 900px: tiles for the first level, the rest in one menu. */
+  readonly phoneMenu = input(false, { transform: booleanAttribute });
+
+  private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
+  private readonly otherButton = viewChild<ElementRef<HTMLElement>>('otherButton');
+  protected readonly menuOpen = signal(false);
+
+  /** The first-level items before the first label, each with the items under it. */
+  protected readonly tiles = computed(() => {
+    const tiles: { item: ScreenNavItem; children: ScreenNavItem[] }[] = [];
+    for (const entry of this.entries()) {
+      if (this.isLabel(entry)) break;
+      const last = tiles.at(-1);
+      if (entry.level === 2 && last) last.children.push(entry);
+      else tiles.push({ item: entry, children: [] });
+    }
+    return tiles as readonly NavGroup[];
+  });
+  /** The items under the tiles, then those under each label. */
+  protected readonly sections = computed(() => {
+    const sections: MenuSection[] = this.tiles()
+      .filter((tile) => tile.children.length > 0)
+      .map((tile) => ({ label: tile.item.menuLabel ?? tile.item.name, items: tile.children }));
+    let current: { label: string; items: ScreenNavItem[] } | null = null;
+    for (const entry of this.entries()) {
+      if (this.isLabel(entry)) {
+        current = { label: entry.label, items: [] };
+        sections.push(current);
+      } else if (current) {
+        current.items.push(entry);
+      }
+    }
+    return sections.filter((section) => section.items.length > 0);
+  });
+  /** The tile that is selected. */
+  protected readonly tileOpen = computed(() =>
+    this.tiles().find((tile) => tile.item.id === this.selected()),
+  );
+  /** The selected item when the menu holds it. */
+  protected readonly inMenu = computed(
+    () =>
+      this.sections()
+        .flatMap((section) => section.items)
+        .find((item) => item.id === this.selected()) ?? null,
+  );
 
   protected readonly groups = computed(() => {
     const groups: { item: ScreenNavItem; children: ScreenNavItem[] }[] = [];
@@ -351,5 +589,55 @@ export class ScreenNav {
 
   protected isLabel(entry: ScreenNavItem | ScreenNavLabel): entry is ScreenNavLabel {
     return 'label' in entry;
+  }
+
+  protected onButtonKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' || this.menuOpen()) return;
+    event.preventDefault();
+    this.menu()?.nativeElement.showPopover();
+  }
+
+  /** Places the menu under its button, 8px inside the window, and focuses the picked item when it opens. */
+  protected onToggle(event: Event): void {
+    const menu = this.menu()?.nativeElement;
+    const button = this.otherButton()?.nativeElement;
+    if (!menu || !button) return;
+    const open = (event as ToggleEvent).newState === 'open';
+    this.menuOpen.set(open);
+    if (!open) {
+      if (menu.contains(document.activeElement) || document.activeElement === document.body) {
+        button.focus();
+      }
+      return;
+    }
+    const place = button.getBoundingClientRect();
+    menu.style.top = `${place.bottom + 4}px`;
+    menu.style.left = `${Math.max(8, Math.min(place.left, innerWidth - menu.offsetWidth - 8))}px`;
+    const items = this.menuItems();
+    (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items.at(0))?.focus();
+  }
+
+  /** Up and down move through the menu; no key of it reaches the list keys of the page. */
+  protected onMenuKey(event: KeyboardEvent): void {
+    const items = this.menuItems();
+    const at = items.findIndex((item) => item === document.activeElement);
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (step !== 0) {
+      event.preventDefault();
+      items[(at + step + items.length) % items.length]?.focus();
+    }
+    if (event.key !== 'Escape') event.stopPropagation();
+  }
+
+  protected pickFromMenu(id: string): void {
+    this.picked.emit(id);
+    this.menu()?.nativeElement.hidePopover();
+    this.otherButton()?.nativeElement.focus();
+  }
+
+  private menuItems(): HTMLElement[] {
+    return [
+      ...(this.menu()?.nativeElement.querySelectorAll<HTMLElement>('[role=menuitemradio]') ?? []),
+    ];
   }
 }

@@ -11,15 +11,16 @@ export { groupName };
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { ScreenNav, ScreenNavItem, ScreenNavLabel } from '../shared/screen-nav/screen-nav';
 import { SidePanel } from '../shared/side-panel/side-panel';
+import { Sheet } from '../shared/sheet/sheet';
 import { StageHint } from '../shared/stage-hint/stage-hint';
 import { FilteredView } from './filtered-view';
 import { RatedView } from './rated-view';
 import { EvaluationRunsView } from './runs-view';
-import { SkippedView } from './skipped-view';
 import { WaitingView } from './waiting-view';
+import { shownOnce } from './shown-once';
 
-export type EvaluateView = 'filtered' | 'rated' | 'waiting' | 'skipped' | 'runs';
-const VIEWS: readonly EvaluateView[] = ['filtered', 'rated', 'waiting', 'skipped', 'runs'];
+export type EvaluateView = 'filtered' | 'rated' | 'waiting' | 'runs';
+const VIEWS: readonly EvaluateView[] = ['filtered', 'rated', 'waiting', 'runs'];
 /** The dot of a band among the chips on a phone. */
 const BAND_DOTS: Readonly<Record<string, string>> = {
   green: 'var(--plus)',
@@ -37,58 +38,65 @@ const BAND_DOTS: Readonly<Record<string, string>> = {
   selector: 'app-evaluate-page',
   imports: [
     SidePanel,
+    Sheet,
     ScreenNav,
     StageHint,
     FilteredView,
     RatedView,
     WaitingView,
-    SkippedView,
     EvaluationRunsView,
   ],
   template: `
     <app-side-panel [title]="t().screens.evaluate">
-      <app-screen-nav
-        [label]="t().screens.evaluate"
-        twoLevels
-        [entries]="entries()"
-        [selected]="selected()"
-        (picked)="open($event)"
-      />
-      <app-stage-hint cards collapsible="evaluate" [title]="t().evaluate.hintTitle">
-        <p>
-          {{ t().evaluate.hintBefore }} <code>/jobs evaluate</code> {{ t().evaluate.hintAfter }}
-        </p>
-      </app-stage-hint>
+      @if (shown()) {
+        <app-screen-nav
+          [label]="t().screens.evaluate"
+          phoneMenu
+          [entries]="entries()"
+          [selected]="selected()"
+          (picked)="open($event)"
+        />
+      }
+      @if (shown()) {
+        <app-stage-hint cards collapsible="evaluate" [title]="t().evaluate.hintTitle">
+          <p>
+            {{ t().evaluate.hintBefore }} <code>/jobs evaluate</code> {{ t().evaluate.hintAfter }}
+          </p>
+        </app-stage-hint>
+      }
     </app-side-panel>
-    @switch (current()) {
-      @case ('rated') {
-        <app-rated-view
-          [group]="key() ?? null"
-          [groupName]="key() ? groupName(t(), key()!) : ''"
-          [selected]="id() ?? null"
-          (pick)="select($event)"
-        />
-      }
-      @case ('waiting') {
-        <app-waiting-view
-          [stage]="pipeline.value()?.evaluate ?? null"
-          [selected]="id() ?? null"
-          (pick)="select($event)"
-        />
-      }
-      @case ('skipped') {
-        <app-skipped-view />
-      }
-      @case ('runs') {
-        <app-evaluation-runs-view [selected]="id() ?? null" (pick)="select($event)" />
-      }
-      @default {
-        <app-filtered-view
-          [criterion]="key() ?? null"
-          [criteriaVersion]="criteriaVersion()"
-          [selected]="id() ?? null"
-          (pick)="select($event)"
-        />
+    @if (!shown()) {
+      <app-sheet variant="one">
+        <p class="note" role="status">{{ t().common.loading }}</p>
+      </app-sheet>
+    } @else {
+      @switch (current()) {
+        @case ('rated') {
+          <app-rated-view
+            [group]="key() ?? null"
+            [groupName]="key() ? groupName(t(), key()!) : ''"
+            [selected]="id() ?? null"
+            (pick)="select($event)"
+          />
+        }
+        @case ('waiting') {
+          <app-waiting-view
+            [stage]="pipeline.value()?.evaluate ?? null"
+            [selected]="id() ?? null"
+            (pick)="select($event)"
+          />
+        }
+        @case ('runs') {
+          <app-evaluation-runs-view [selected]="id() ?? null" (pick)="select($event)" />
+        }
+        @default {
+          <app-filtered-view
+            [criterion]="key() ?? null"
+            [criteriaVersion]="criteriaVersion()"
+            [selected]="id() ?? null"
+            (pick)="select($event)"
+          />
+        }
       }
     }
   `,
@@ -113,10 +121,15 @@ export class EvaluatePage {
   readonly id = input<string>();
 
   private readonly criteria = this.api.criteria();
+  /** The lists with their counts and names come once the stage and the criteria answer, so nothing moves on a phone. */
+  protected readonly shown = shownOnce(
+    () => !this.pipeline.loading() && !this.criteria.isLoading(),
+  );
   protected readonly groupName = groupName;
 
+  /** The skipped vacancies are a mark inside To evaluate: an old link to their list opens it. */
   protected readonly current = computed<EvaluateView>(() => {
-    const view = this.view() as EvaluateView;
+    const view = this.view() === 'skipped' ? 'waiting' : (this.view() as EvaluateView);
     return VIEWS.includes(view) ? view : 'filtered';
   });
   protected readonly selected = computed(() => {
@@ -133,51 +146,40 @@ export class EvaluatePage {
     const evaluate = this.pipeline.value()?.evaluate;
     const byCriterion = Object.entries(evaluate?.filteredByCriterion ?? {});
     const groups: readonly string[] = BANDS;
-    const skipped = evaluate?.builtIn.skipped ?? 0;
     const t = this.t();
     const w = t.evaluate.nav;
     return [
       {
         id: 'filtered',
         name: w.filtered,
-        short: w.filteredShort,
-        count: evaluate?.filtered ?? null,
+        count: evaluate?.filtered || null,
+        menuLabel: w.filteredByRule,
       },
       ...byCriterion.map(([key, n]): ScreenNavItem => ({
         id: `filtered:${key}`,
-        name: keyLabel(key),
-        count: n,
+        name: this.ruleName(key),
+        count: n || null,
         level: 2,
       })),
-      { id: 'rated', name: w.rated, count: evaluate?.rated ?? null },
+      { id: 'rated', name: w.rated, count: evaluate?.rated || null, menuLabel: w.ratedByBand },
       ...[...groups, WATCH_LIST].map((key): ScreenNavItem => ({
         id: `rated:${key}`,
         name: groupName(t, key),
-        count: evaluate?.ratedByGroup[key] ?? null,
+        count: evaluate?.ratedByGroup[key] || null,
         level: 2,
         dot: BAND_DOTS[key],
       })),
-      {
-        id: 'waiting',
-        name: w.waiting,
-        short: w.waitingShort,
-        count: evaluate?.waitingForAgent ?? null,
-      },
-      ...(skipped > 0 || this.current() === 'skipped'
-        ? [
-            {
-              id: 'skipped',
-              name: w.skipped,
-              short: w.skippedShort,
-              count: skipped,
-              level: 2 as const,
-            },
-          ]
-        : []),
+      { id: 'waiting', name: w.waiting, count: evaluate?.waitingForAgent || null },
       { label: w.history },
       { id: 'runs', name: w.runs, count: null },
     ];
   });
+
+  /** The name of a hard rule as the active criteria call it; the key in words for one they no longer have. */
+  private ruleName(key: string): string {
+    const criteria = this.criteria.hasValue() ? this.criteria.value() : null;
+    return criteria?.hardRules.find((rule) => rule.key === key)?.label ?? keyLabel(key);
+  }
 
   /** Makes a row current; the history keeps one entry per view, not per row. */
   protected select(id: string): void {

@@ -133,4 +133,57 @@ describe('ScreenNav', () => {
     expect(element.querySelector('.levels')).toBeNull();
     expect(element.querySelector('.rows')?.classList).not.toContain('wide-only');
   });
+
+  describe('with a phone menu', () => {
+    const ENTRIES = [
+      { id: 'filtered', name: 'Filtered', count: 31, menuLabel: 'Filtered by rule' },
+      { id: 'filtered:language', name: 'Language', count: 12, level: 2 as const },
+      { id: 'rated', name: 'Rated', count: 14 },
+      { id: 'waiting', name: 'To evaluate', count: null },
+      { label: 'History' },
+      { id: 'runs', name: 'Runs', count: null },
+    ];
+
+    function render(selected: string) {
+      const fixture = TestBed.createComponent(ScreenNav);
+      fixture.componentRef.setInput('entries', ENTRIES);
+      fixture.componentRef.setInput('selected', selected);
+      fixture.componentRef.setInput('phoneMenu', true);
+      const picked: string[] = [];
+      fixture.componentInstance.picked.subscribe((id) => picked.push(id));
+      fixture.detectChanges();
+      return { element: fixture.nativeElement as HTMLElement, picked };
+    }
+
+    it('shows the first level as tiles and the rest in one menu by sections', () => {
+      const { element } = render('rated');
+
+      expect(
+        [...element.querySelectorAll('.menu-mode .tile:not(.other)')].map((tile) =>
+          tile.textContent?.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual(['Filtered 31', 'Rated 14', 'To evaluate']);
+      expect(element.querySelector('.tile[aria-current]')?.textContent).toContain('Rated');
+      expect(
+        [...element.querySelectorAll('.menu .menu-label')].map((label) => label.textContent),
+      ).toEqual(['Filtered by rule', 'History']);
+      expect(element.querySelector('.tile.other .sr-only')?.textContent).toBe('Other lists');
+    });
+
+    it('names the item picked from the menu on its button and picks from it', () => {
+      const { element, picked } = render('filtered:language');
+
+      const other = element.querySelector('.tile.other')!;
+      expect(other.getAttribute('aria-current')).toBe('page');
+      expect(other.querySelector('.name')?.textContent).toBe('Language');
+      const items = [...element.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')];
+      expect(items.map((item) => item.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+
+      const menu = element.querySelector<HTMLElement>('.menu')!;
+      menu.hidePopover = vi.fn();
+      items[1].click();
+      expect(picked).toEqual(['runs']);
+      expect(menu.hidePopover).toHaveBeenCalled();
+    });
+  });
 });

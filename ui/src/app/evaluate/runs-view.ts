@@ -15,7 +15,10 @@ import { dayLabel, duration, markPairs } from '../collect/launches';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { KeyHints } from '../shared/key-hints/key-hints';
 import { Kv, KvPair } from '../shared/kv/kv';
-import { Pill, PillTone } from '../shared/pill/pill';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { AttentionItem, AttentionList } from '../digest/attention/attention';
+import { EvaluationProblem } from './evaluation-problem';
+import { shownOnce } from './shown-once';
 import { RunDay, RunList, RunRow } from '../shared/run-list/run-list';
 import { Formats, I18n } from '../i18n/i18n';
 import { Sheet } from '../shared/sheet/sheet';
@@ -30,14 +33,6 @@ import { builtInMarks, builtInSummary } from './built-in-run';
 /** Which runs the list shows. */
 export type RunKind = 'all' | 'agent' | 'builtIn';
 
-const PILL: Record<StatusKind, PillTone> = {
-  ok: 'ok',
-  warn: 'warn',
-  fail: 'red',
-  idle: 'neutral',
-  run: 'violet',
-};
-
 /** Running, failed, short (fewer returned than taken: a batch ran out) or ok; a built-in run is never short. */
 export function evaluationStatus(run: Run): StatusKind {
   if (run.status === 'running') return 'run';
@@ -48,6 +43,13 @@ export function evaluationStatus(run: Run): StatusKind {
 
 function step(t: Catalog, run: Run): string {
   return run.stage === 'rating' ? t.evaluate.steps.rating : t.evaluate.steps.filter;
+}
+
+/** What a step of the agent did in the word of its step: `12 filtered`, `6 of 9 rated`. */
+export function agentDid(t: Catalog, run: Run): string {
+  const w = t.evaluate.runs;
+  const { submitted, taken } = run.counters;
+  return run.stage === 'rating' ? w.rated(submitted, taken) : w.filtered(submitted, taken);
 }
 
 function runRow(t: Catalog, f: Formats, run: Run): RunRow {
@@ -63,8 +65,8 @@ function runRow(t: Catalog, f: Formats, run: Run): RunRow {
       id: run.id,
       status,
       statusText: w.status[status],
-      title: `${at}, ${step(t, run)}`,
-      summary: w.returned(run.counters.submitted, run.counters.taken),
+      title: w.rowTitle(at, w.kinds.agent),
+      summary: agentDid(t, run),
       took,
     };
   }
@@ -72,12 +74,7 @@ function runRow(t: Catalog, f: Formats, run: Run): RunRow {
     id: run.id,
     status,
     statusText: w.status[status],
-    title: `${at},`,
-    badge: {
-      text: w.builtIn,
-      hint: w.builtInHint,
-      after: t.settings.ai.providers[builtIn.provider],
-    },
+    title: w.rowTitle(at, w.kinds.builtIn),
     summary: builtInSummary(t, run, builtIn),
     marks: builtInMarks(t, run),
     took,
@@ -98,22 +95,18 @@ export function evaluationDays(t: Catalog, f: Formats, runs: readonly Run[], now
   return days;
 }
 
-/** The pane of one run: what it took and returned, its marks and errors. */
-export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
+/** The pane of a step of the agent: who, the step, what it did and how long it took. */
+export function runFacts(t: Catalog, run: Run): KvPair[] {
   const w = t.evaluate.runs;
   return [
+    { label: w.by, value: w.kinds.agent },
     { label: w.step, value: step(t, run) },
+    { label: w.vacancies, value: agentDid(t, run) },
     {
       label: w.duration,
       value: run.finishedAt
         ? duration(t.collect, run.startedAt, run.finishedAt)
         : t.collect.result.running,
-    },
-    { label: w.taken, value: f.number(run.counters.taken) },
-    { label: w.returnedLabel, value: f.number(run.counters.submitted) },
-    {
-      label: w.notReturned,
-      value: f.number(Math.max(0, run.counters.taken - run.counters.submitted)),
     },
   ];
 }
@@ -121,28 +114,48 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
 /** The evaluation runs as a list by day; one starts when the agent takes its first batch of a step. */
 @Component({
   selector: 'app-evaluation-runs-view',
-  imports: [Sheet, RunList, EmptyState, Kv, Pill, KeyHints, Toolbar, BuiltInPane],
+  imports: [
+    Sheet,
+    RunList,
+    EmptyState,
+    Kv,
+    KeyHints,
+    Toolbar,
+    BuiltInPane,
+    EvaluationProblem,
+    LoadProblem,
+    AttentionList,
+  ],
   template: `
-    <app-sheet variant="split" [stackPane]="true" [paneLabel]="t().evaluate.runs.pane">
+    <app-sheet
+      variant="split"
+      [stackPane]="true"
+      [emptyPaneHidden]="true"
+      [paneLabel]="t().evaluate.runs.pane"
+    >
       <div list>
         <div class="screen-head">
           <div>
             <h2>{{ t().evaluate.nav.runs }}</h2>
-            <p>{{ t().evaluate.runs.lead }}</p>
           </div>
         </div>
-        @if (error(); as message) {
-          <p class="notice-error message" role="alert">{{ message }}</p>
-        }
-        <app-toolbar
-          [segments]="segments()"
-          [segmentsLabel]="t().evaluate.runs.kindsLabel"
-          [(selected)]="kind"
-        />
-        @if (filter.hasValue() && rating.hasValue() && builtIns.hasValue()) {
-          @if (days().length > 0) {
+        @if (ready()) {
+          <app-evaluation-problem />
+          <app-toolbar
+            [segments]="segments()"
+            [segmentsLabel]="t().evaluate.runs.kindsLabel"
+            [(selected)]="kind"
+          />
+          @if (error(); as message) {
+            <app-load-problem class="message" [text]="message" (retried)="reload()" />
+          } @else if (days().length > 0) {
             <div class="list">
-              <app-run-list [days]="days()" [current]="current()" (picked)="pick.emit($event)" />
+              <app-run-list
+                oneStop
+                [days]="days()"
+                [current]="current()"
+                (picked)="pick.emit($event)"
+              />
             </div>
           } @else {
             <div class="list-empty">
@@ -152,12 +165,12 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
               />
             </div>
           }
-        } @else if (filter.isLoading() || rating.isLoading() || builtIns.isLoading()) {
+        } @else {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
       </div>
       <div pane>
-        @if (run()?.builtIn; as builtIn) {
+        @if (ready() && run()?.builtIn; as builtIn) {
           <app-built-in-pane
             [run]="run()!"
             [builtIn]="builtIn"
@@ -165,15 +178,26 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
             [pricesAsOf]="pricesAsOf()"
             [stopping]="pipeline.starting()"
             (stop)="pipeline.stopEvaluation(run()!.id)"
+            (acted)="pipeline.act($event)"
           />
-        } @else if (run(); as run) {
+        } @else if (ready() && run(); as run) {
           <div class="screen-head">
             <div>
               <h2>{{ title() }}</h2>
-              <p>{{ t().evaluate.runs.stepByAgent(step(t(), run)) }}</p>
             </div>
-            <app-pill [text]="statusText(run)" [tone]="tone(run)" />
           </div>
+          @if (shortBy(run); as missing) {
+            <section>
+              <app-attention [items]="[missing]" />
+            </section>
+          }
+          @if (run.errors.length > 0) {
+            <section>
+              @for (error of run.errors; track $index) {
+                <p class="notice-error message">{{ error }}</p>
+              }
+            </section>
+          }
           <section>
             <app-kv [pairs]="facts()" />
           </section>
@@ -183,16 +207,6 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
               <app-kv [pairs]="marks()" />
             </section>
           }
-          @if (run.errors.length > 0) {
-            <section>
-              <h4>{{ t().evaluate.runs.errors }}</h4>
-              @for (error of run.errors; track $index) {
-                <p class="notice-error message">{{ error }}</p>
-              }
-            </section>
-          }
-        } @else {
-          <p class="pane-empty">{{ t().evaluate.runs.pick }}</p>
         }
       </div>
       <app-key-hints keys [hints]="keys()" />
@@ -201,7 +215,7 @@ export function runFacts(t: Catalog, f: Formats, run: Run): KvPair[] {
   styleUrl: './evaluate.css',
   styles: `
     .list {
-      margin-top: 16px;
+      margin-top: 12px;
     }
   `,
   host: { '(document:keydown)': 'onKey($event)' },
@@ -245,9 +259,9 @@ export class EvaluationRunsView {
     const agent = this.agentRuns().length;
     const builtIn = this.builtInRuns().length;
     return [
-      { id: 'all', label: w.all, count: agent + builtIn },
-      { id: 'agent', label: w.agent, count: agent },
-      { id: 'builtIn', label: w.builtIn, count: builtIn },
+      { id: 'all', label: w.all, count: agent + builtIn || null },
+      { id: 'agent', label: w.agent, count: agent || null },
+      { id: 'builtIn', label: w.builtIn, count: builtIn || null },
     ];
   });
   protected readonly days = computed(() =>
@@ -295,8 +309,37 @@ export class EvaluationRunsView {
   });
   protected readonly facts = computed(() => {
     const run = this.run();
-    return run ? runFacts(this.t(), this.i18n.formats(), run) : [];
+    return run ? runFacts(this.t(), run) : [];
   });
+
+  /** The runs and the stage come together, so nothing moves when they answer. */
+  protected readonly ready = shownOnce(
+    () =>
+      !this.pipeline.loading() &&
+      [this.filter, this.rating, this.builtIns].every(
+        (list) => list.hasValue() || list.error() !== undefined,
+      ),
+  );
+
+  protected reload(): void {
+    this.filter.reload();
+    this.rating.reload();
+    this.builtIns.reload();
+  }
+
+  /** A step that got back fewer verdicts than it gave out says so once, as a problem of its own. */
+  protected shortBy(run: Run): AttentionItem | null {
+    const missing = run.counters.taken - run.counters.submitted;
+    if (run.status !== 'ok' || missing <= 0) return null;
+    return {
+      status: 'warn',
+      label: this.t().evaluate.runs.status.warn,
+      text: this.t().evaluate.runs.notReturnedLine(missing),
+      fix: this.t().evaluate.nav.waiting,
+      link: '/evaluate',
+      queryParams: { view: 'waiting' },
+    };
+  }
   protected readonly marks = computed<KvPair[]>(() =>
     markPairs(this.t().shared.runMarks, this.run()?.marks ?? []),
   );
@@ -306,14 +349,6 @@ export class EvaluationRunsView {
     const error = this.filter.error() ?? this.rating.error() ?? this.builtIns.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
-
-  protected statusText(run: Run): string {
-    return this.t().evaluate.runs.status[evaluationStatus(run)];
-  }
-
-  protected tone(run: Run): PillTone {
-    return PILL[evaluationStatus(run)];
-  }
 
   protected onKey(event: KeyboardEvent): void {
     const action = listAction(event, this.ids(), this.current(), false);

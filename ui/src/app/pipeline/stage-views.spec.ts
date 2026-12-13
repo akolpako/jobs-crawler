@@ -173,12 +173,12 @@ describe('stageViews', () => {
       );
     });
 
-    it('says how long the built-in evaluation skips the vacancies it refused and leads to their list', () => {
+    it('says how long the built-in evaluation skips the vacancies it refused and leads to To evaluate', () => {
       const stage = evaluate({ ...READY, skipped: 2 });
 
       expect(stage.state).toBe('2 skipped');
       expect(stage.stateTip).toBe(
-        'The built-in evaluation skips 2 vacancies until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → Skipped by the built-in run',
+        'The built-in evaluation skips 2 vacancies until a reset or for up to 7 days; the list and Evaluate again are under Evaluate → To evaluate',
       );
     });
 
@@ -187,10 +187,10 @@ describe('stageViews', () => {
         stageViews(withBuiltIn({ ...READY, skipped: 2 }), () => '', words.pipeline)[1].stateTip;
 
       expect(tip(ru)).toBe(
-        'Встроенная оценка пропускает вакансии до сброса или до 7 дней: 2; список и «Оценить заново» на этапе «Оценка» → Пропущены встроенной оценкой',
+        'Встроенная оценка пропускает вакансии до сброса или до 7 дней: 2; список и «Оценить заново» на этапе «Оценка» → Ждут оценки',
       );
       expect(tip(de)).toBe(
-        'Die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: 2; Liste und „Neu bewerten“ unter Bewerten → Von der eingebauten Bewertung übersprungen',
+        'Die eingebaute Bewertung überspringt Stellen bis zum Zurücksetzen oder bis zu 7 Tage: 2; Liste und „Neu bewerten“ unter Bewerten → Zu bewerten',
       );
     });
 

@@ -1,22 +1,28 @@
 - heading "Staff Software Engineer, Payments Settlement and Instant Pay" [level=3]
-- paragraph: Helvetic Payments AG, Bern
+- paragraph: Helvetic Payments AG
 - link "Open o":
   - /url: /vacancy/:id
-- heading /Why Green Score \d+ to \d+/ [level=4]
-- paragraph:
+- heading /Why Green Score \d+ of \d+, green/ [level=4]:
+  - text: Why Green
   - img /Score \d+ of \d+, green/: /\d+/
-  - text: /\+2 Staff scope, \+3 Java, Spring, Kafka, \+1 Regulated domain, \+1 Own product = 7, \d+\/\d+/
 - text: "+ Plus: Staff scope + Plus: Java, Spring, Kafka + Plus: Regulated domain + Plus: Own product"
-- heading "Summaryby the agent" [level=4]
-- paragraph: Staff scope on the settlement platform; Java, Spring and Kafka.
-- term: Now
-- definition: New
-- term: Rated
-- definition: /\d+ Nov \d+, \d+:\d+/
-- term: Criteria
-- definition: version 1
+- term: Posted
+- definition: /\d+ Nov/
+- term: Location
+- definition: Bern
+- term: Salary
+- definition: /EUR \d+–[\d,.]+[bkmBKM]+/
 - term: Source
-- definition: jobs.ch
+- definition:
+  - link "jobs.ch":
+    - /url: https://www.jobs.ch/en/vacancies/detail/a1/
+- heading "Company" [level=4]
+- paragraph: /Card and instant payment processor owned by Swiss banks, about \d+ people\./
+- term: Reviews
+- definition: /4\.1 of 5, \d+ reviews on kununu/
+- term: Interviews
+- definition: practical
+- group: More on the company
 - heading "Vacancy text" [level=4]
 - paragraph: Helvetic Payments runs the card and instant payment platform for Swiss banks.
 - paragraph: "What you will do:"

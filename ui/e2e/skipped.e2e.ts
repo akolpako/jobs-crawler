@@ -3,7 +3,7 @@ import { expect, expectAccessible, SERVER, test } from './fixtures';
 
 /**
  * The vacancies the built-in evaluation skips: `E2eSkipped` stores a built-in run that gave up on two vacancies of the
- * filter batch, so the Digest names them and Evaluate → Skipped lists them until Evaluate again.
+ * filter batch, so the Digest names them and Evaluate → To evaluate marks them until Evaluate again.
  */
 async function skipTwo(request: APIRequestContext): Promise<void> {
   expect((await request.post(`${SERVER}/e2e/skipped`)).ok()).toBe(true);
@@ -14,11 +14,21 @@ function attentionRow(page: Page) {
 }
 
 function list(page: Page) {
-  return page.getByRole('list', { name: 'Vacancies the built-in evaluation skips' });
+  return page.getByRole('list', { name: 'Vacancies that wait for evaluation' });
+}
+
+function skippedRows(page: Page) {
+  return list(page)
+    .getByRole('listitem')
+    .filter({ has: page.locator('app-pill', { hasText: 'Skipped' }) });
+}
+
+function notice(page: Page) {
+  return page.locator('app-waiting-view [list] .notice');
 }
 
 test.describe('Skipped by the built-in evaluation', () => {
-  test('leads from the Digest to the list and evaluates the vacancies again', async ({
+  test('leads from the Digest to the marked vacancies and evaluates them again', async ({
     page,
     request,
   }) => {
@@ -29,46 +39,56 @@ test.describe('Skipped by the built-in evaluation', () => {
     await expect(row).toContainText('2 vacancies were skipped by the built-in evaluation.');
     await row.getByRole('link', { name: 'Evaluate again' }).click();
 
-    await expect(page).toHaveURL(/\/evaluate\?view=skipped$/);
-    await expect(list(page).getByRole('listitem')).toHaveCount(2);
-    await expect(list(page)).toContainText(
-      'The model gave no verdict for the hard rule level after two corrections',
+    await expect(page).toHaveURL(/\/evaluate\?view=waiting$/);
+    await expect(skippedRows(page)).toHaveCount(2);
+    await expect(notice(page)).toContainText(
+      '2 vacancies were skipped by the built-in evaluation.',
     );
-    await expect(list(page).getByRole('link', { name: 'Junior Java Developer' })).toHaveAttribute(
-      'href',
-      /^\/vacancy\//,
+    await skippedRows(page).filter({ hasText: 'Junior Java Developer' }).click();
+    await expect(page.locator('app-sheet [pane]')).toContainText(
+      'The model gave no verdict for the hard rule level after two corrections',
     );
     await expectAccessible(page, 'app-evaluate-page');
 
-    await page.getByRole('button', { name: 'Evaluate again' }).click();
+    await notice(page).getByRole('button', { name: 'Evaluate again' }).click();
 
-    await expect(page.getByRole('status')).toContainText(
-      'The next built-in run takes these vacancies again.',
+    await expect(page.locator('app-waiting-view [aria-live]')).toContainText(
+      'The next built-in run takes them again.',
     );
-    await expect(page.locator('app-empty-state')).toContainText('Nothing is skipped');
+    await expect(notice(page)).toHaveCount(0);
+    await expect(skippedRows(page)).toHaveCount(0);
     await page.goto('/digest');
     await expect(page.locator('app-attention')).toBeVisible();
     await expect(attentionRow(page)).toHaveCount(0);
   });
 
-  test('says nothing is skipped', async ({ page }) => {
-    await page.goto('/evaluate?view=skipped');
+  test('marks nothing and offers nothing to evaluate again when nothing is skipped', async ({
+    page,
+    request,
+  }) => {
+    expect((await request.post(`${SERVER}/e2e/filter-batch`)).ok()).toBe(true);
+    await page.goto('/evaluate?view=waiting');
 
-    await expect(page.locator('app-empty-state')).toContainText('Nothing is skipped');
+    await expect(list(page).getByRole('listitem').first()).toBeVisible();
+    await expect(skippedRows(page)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Evaluate again' })).toHaveCount(0);
-    await expectAccessible(page, 'app-evaluate-page');
   });
 
-  test('says when the list cannot be read', async ({ page }) => {
+  test('shows the list without marks when the skipped vacancies cannot be read', async ({
+    page,
+    request,
+  }) => {
+    await skipTwo(request);
     await page.route('**/api/evaluation/skipped', (route) =>
       route.fulfill({ status: 503, body: '' }),
     );
-    await page.goto('/evaluate?view=skipped');
+    await page.goto('/evaluate?view=waiting');
 
-    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(list(page).getByRole('listitem').first()).toBeVisible();
+    await expect(skippedRows(page)).toHaveCount(0);
   });
 
-  test('says a run started meanwhile when the server refuses the reset', async ({
+  test('says a run started meanwhile when the server refuses Evaluate again', async ({
     page,
     request,
   }) => {
@@ -86,14 +106,14 @@ test.describe('Skipped by the built-in evaluation', () => {
         },
       }),
     );
-    await page.goto('/evaluate?view=skipped');
+    await page.goto('/evaluate?view=waiting');
 
-    await page.getByRole('button', { name: 'Evaluate again' }).click();
+    await notice(page).getByRole('button', { name: 'Evaluate again' }).click();
 
     await expect(page.getByRole('alert')).toHaveText(
-      'A built-in run started meanwhile; reset once it has ended.',
+      'A built-in run started meanwhile; evaluate them again once it has ended.',
     );
-    await expect(list(page).getByRole('listitem')).toHaveCount(2);
+    await expect(skippedRows(page)).toHaveCount(2);
   });
 });
 
@@ -106,16 +126,16 @@ for (const [look, use] of Object.entries(LOOKS)) {
   test.describe(`Skipped by the built-in evaluation, ${look}`, () => {
     test.use(use);
 
-    test('the list looks as agreed and passes the accessibility checks', async ({
+    test('the marked list looks as agreed and passes the accessibility checks', async ({
       page,
       request,
     }) => {
       await skipTwo(request);
-      await page.goto('/evaluate?view=skipped');
-      await expect(list(page).getByRole('listitem')).toHaveCount(2);
+      await page.goto('/evaluate?view=waiting');
+      await expect(skippedRows(page)).toHaveCount(2);
 
-      await expect(page.locator('app-skipped-view')).toHaveScreenshot(`skipped-${look}.png`, {
-        mask: [list(page).locator('.meta')],
+      await expect(page.locator('app-waiting-view')).toHaveScreenshot(`skipped-${look}.png`, {
+        mask: [list(page).locator('.when')],
       });
       await expectAccessible(page, 'app-evaluate-page');
     });

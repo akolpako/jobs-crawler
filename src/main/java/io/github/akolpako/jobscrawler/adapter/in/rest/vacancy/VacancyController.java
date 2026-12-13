@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesU
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.EvaluationWords;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
@@ -80,13 +81,13 @@ class VacancyController {
         Map<String, CityPlaces> located = places.placesOf(found.items().stream()
                 .map(vacancy -> new VacancyCity(vacancy.id(), vacancy.city(), vacancy.placeIds()))
                 .toList());
-        Map<String, String> breakdowns = vacancies.breakdowns(found.items());
+        Map<String, EvaluationWords> words = vacancies.wordsOf(found.items());
         return PageResponse.of(
                 found,
                 vacancy -> VacancySummaryResponse.from(
                         vacancy,
                         located.getOrDefault(vacancy.id(), CityPlaces.UNRECOGNISED),
-                        breakdowns.get(vacancy.id())));
+                        Objects.requireNonNull(words.get(vacancy.id()), "every listed vacancy has its words")));
     }
 
     /** The vacancy with its text, evaluation, notes and history. */

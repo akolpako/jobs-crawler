@@ -16,7 +16,6 @@ import io.github.akolpako.jobscrawler.domain.config.Settings;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Breakdown;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
-import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
@@ -172,14 +171,8 @@ public final class ReviewLists {
             Vacancy vacancy, Rating rating, @Nullable Criteria ratedBy, @Nullable Company company, LocalDate today) {
         List<ReviewFlag> flags = new ArrayList<>(ReviewFlag.of(vacancy.evaluation(), ratedBy));
         List<Company.RedFlag> redFlags = company == null ? List.of() : company.recentRedFlags(today);
-        List<Rule> minus = Breakdown.rules(rating.minus(), ratedBy == null ? List.of() : ratedBy.minus(), "Minus ");
         return new ReviewRow(
-                vacancy,
-                company,
-                Breakdown.rules(rating.plus(), ratedBy == null ? List.of() : ratedBy.plus(), "Plus "),
-                minus,
-                flags,
-                redFlags);
+                vacancy, company, Breakdown.plus(rating, ratedBy), Breakdown.minus(rating, ratedBy), flags, redFlags);
     }
 
     private static @Nullable Integer scoreOf(ReviewRow row) {

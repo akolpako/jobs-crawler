@@ -25,10 +25,7 @@ public final class Breakdown {
         if (score == null) {
             return Optional.empty();
         }
-        return Optional.of(text(
-                score,
-                rules(rating.plus(), ratedBy == null ? List.of() : ratedBy.plus(), "Plus "),
-                rules(rating.minus(), ratedBy == null ? List.of() : ratedBy.minus(), "Minus ")));
+        return Optional.of(text(score, plus(rating, ratedBy), minus(rating, ratedBy)));
     }
 
     /**
@@ -44,10 +41,8 @@ public final class Breakdown {
         }
         return Optional.of(text(
                 score,
-                named(rules(rating.plus(), ratedBy == null ? List.of() : ratedBy.plus(), "Plus "), rating.plusFound()),
-                named(
-                        rules(rating.minus(), ratedBy == null ? List.of() : ratedBy.minus(), "Minus "),
-                        rating.minusFound())));
+                named(plus(rating, ratedBy), rating.plusFound()),
+                named(minus(rating, ratedBy), rating.minusFound())));
     }
 
     /** The breakdown of a score made of these rules. */
@@ -60,10 +55,21 @@ public final class Breakdown {
     }
 
     /**
-     * The rules of these numbers. A number the criteria no longer explain keeps a placeholder text, {@code placeholder}
-     * and the number, and weighs 0 rather than disappearing.
+     * The pluses of a rating as rules. A number the criteria no longer explain reads as a placeholder and weighs 0
+     * rather than disappearing.
+     *
+     * @param ratedBy as in {@link #of}
      */
-    public static List<Rule> rules(List<Integer> numbers, List<Rule> known, String placeholder) {
+    public static List<Rule> plus(Rating rating, @Nullable Criteria ratedBy) {
+        return rules(rating.plus(), ratedBy == null ? List.of() : ratedBy.plus(), "Plus ");
+    }
+
+    /** The minuses of a rating as rules, the server's ones included, as {@link #plus}. */
+    public static List<Rule> minus(Rating rating, @Nullable Criteria ratedBy) {
+        return rules(rating.minus(), ratedBy == null ? List.of() : ratedBy.minus(), "Minus ");
+    }
+
+    private static List<Rule> rules(List<Integer> numbers, List<Rule> known, String placeholder) {
         return numbers.stream()
                 .map(n -> known.stream()
                         .filter(rule -> rule.n() == n)

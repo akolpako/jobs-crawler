@@ -235,13 +235,13 @@ public record VacancyDocument(
     }
 
     /** @param text absent unless the mark is {@code other} */
-    record MarkDocument(String key, @Nullable String text) {
+    public record MarkDocument(String key, @Nullable String text) {
 
         static MarkDocument from(Criteria.Mark mark) {
             return new MarkDocument(mark.key(), mark.text());
         }
 
-        Criteria.Mark toDomain() {
+        public Criteria.Mark toDomain() {
             return new Criteria.Mark(key, text);
         }
     }

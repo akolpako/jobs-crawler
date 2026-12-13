@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.LocateVacanciesU
 import io.github.akolpako.jobscrawler.application.port.in.place.VacancyCity;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.DecideUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.Decision;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.EvaluationWords;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.UnknownVacancyException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
@@ -22,7 +23,10 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
@@ -117,7 +121,10 @@ class VacancyControllerTest {
                 List.of(),
                 null,
                 false,
+                null,
                 null);
+        given(vacancies.wordsOf(List.of(summary)))
+                .willReturn(Map.of("v1", new EvaluationWords(List.of(), List.of(), List.of(), null)));
         given(vacancies.search(VacancySearch.ALL, paging)).willReturn(new ResultPage<>(List.of(summary), paging, 1));
         given(places.placesOf(List.of(new VacancyCity("v1", "Bern", List.of(PlaceFixture.SWITZERLAND)))))
                 .willReturn(Map.of(
@@ -134,13 +141,14 @@ class VacancyControllerTest {
                             "attrs": %s, "postedAt": "2026-11-13", "group": null, "score": null,
                             "breakdown": null, "rules": ["language", "employment"],
                             "rulesFound": {"language": "German required"},
-                            "titleMatch": null, "watched": false, "closedAt": null}],
+                            "titleMatch": null, "watched": false, "closedAt": null,
+                            "plus": [], "minus": [], "marks": [], "shortlistedAt": null}],
                  "page": 0, "size": 50, "total": 1}""".formatted(
                         SOURCES_JSON, ATTRS_JSON));
     }
 
     @Test
-    void closedInPreparation_closedVacancy_returnsItsBreakdownAndDayOfClosing() {
+    void closedInPreparation_closedVacancy_returnsItsRatingInWordsAndDays() {
         Paging paging = new Paging(1, VacancyController.PAGE_SIZE);
         VacancySummary summary = new VacancySummary(
                 "v1",
@@ -153,25 +161,48 @@ class VacancyControllerTest {
                 List.of(SOURCE),
                 ATTRS,
                 LocalDate.of(2026, 11, 13),
-                Rating.scored(List.of(2), List.of(), "Java team.", new Score(3, 68)),
+                new Rating(
+                        Band.YELLOW.key(),
+                        List.of(2),
+                        List.of(3),
+                        "Java team.",
+                        new Score(2, 63),
+                        List.of(),
+                        List.of(),
+                        List.of(new Finding(2, "Java 21")),
+                        List.of()),
                 1,
                 List.of(),
-                List.of(),
+                List.of(new Mark("office", null)),
                 List.of(),
                 null,
                 false,
-                Instant.parse("2026-11-20T09:00:00Z"));
+                Instant.parse("2026-11-20T09:00:00Z"),
+                Instant.parse("2026-11-16T07:30:00Z"));
         List<VacancySummary> closed = List.of(summary);
         given(vacancies.closedInPreparation(paging)).willReturn(new ResultPage<>(closed, paging, 51));
-        given(vacancies.breakdowns(closed)).willReturn(Map.of("v1", "+3 Java, Spring, Kafka = 3, 68/100"));
+        given(vacancies.wordsOf(closed))
+                .willReturn(Map.of(
+                        "v1",
+                        new EvaluationWords(
+                                List.of(new Rule(2, "Java, Spring, Kafka", 3)),
+                                List.of(new Rule(3, "Commute: 3 office days", -1, "Commute")),
+                                List.of("Office"),
+                                "+3 Java 21, -1 Commute = 2, 63/100")));
 
         assertThat(mvc.get().uri("/api/vacancies/closed?page=1"))
                 .hasStatusOk()
                 .bodyJson()
                 .isLenientlyEqualTo("""
-                {"items": [{"id": "v1", "status": "closed", "group": "yellow", "score": 68,
-                            "breakdown": "+3 Java, Spring, Kafka = 3, 68/100",
-                            "closedAt": "2026-11-20T09:00:00Z"}],
+                {"items": [{"id": "v1", "status": "closed", "group": "yellow", "score": 63,
+                            "breakdown": "+3 Java 21, -1 Commute = 2, 63/100",
+                            "closedAt": "2026-11-20T09:00:00Z",
+                            "plus": [{"n": 2, "text": "Java, Spring, Kafka", "weight": 3, "label": null,
+                                      "found": "Java 21"}],
+                            "minus": [{"n": 3, "text": "Commute: 3 office days", "weight": -1,
+                                       "label": "Commute", "found": null}],
+                            "marks": ["Office"],
+                            "shortlistedAt": "2026-11-16T07:30:00Z"}],
                  "page": 1, "size": 50, "total": 51}""");
     }
 

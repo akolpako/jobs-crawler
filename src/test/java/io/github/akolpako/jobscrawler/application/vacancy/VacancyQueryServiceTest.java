@@ -7,11 +7,13 @@ import static org.mockito.Mockito.verify;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.EvaluationWords;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyFinder;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
@@ -45,6 +47,11 @@ class VacancyQueryServiceTest {
             new PipelineClock(new FakeSettingsRepository(), Clock.fixed(NOW, ZoneOffset.UTC)));
 
     private static VacancySummary listed(String id, @Nullable Rating rating, @Nullable Integer criteriaVersion) {
+        return marked(id, rating, criteriaVersion);
+    }
+
+    private static VacancySummary marked(
+            String id, @Nullable Rating rating, @Nullable Integer criteriaVersion, Mark... marks) {
         return new VacancySummary(
                 id,
                 "Example AG",
@@ -59,10 +66,11 @@ class VacancyQueryServiceTest {
                 rating,
                 criteriaVersion,
                 List.of(),
-                List.of(),
-                List.of(),
+                List.of(marks),
+                List.of("quote_not_found"),
                 null,
                 false,
+                null,
                 null);
     }
 
@@ -84,7 +92,7 @@ class VacancyQueryServiceTest {
     }
 
     @Test
-    void breakdowns_ratedVacancies_explainEachByItsCriteriaVersion() {
+    void wordsOf_ratedVacancies_explainEachByItsCriteriaVersion() {
         criteria.insert(
                 new CriteriaVersion(1, CREATED_AT, CriteriaFixture.create().build()));
         criteria.insert(new CriteriaVersion(
@@ -94,28 +102,50 @@ class VacancyQueryServiceTest {
                         .withPlus(new Rule(2, "Kotlin and Java", 4))
                         .build()));
 
-        Map<String, String> breakdowns =
-                service.breakdowns(List.of(listed("v1", JAVA_AND_COMMUTE, 1), listed("v2", JAVA_AND_COMMUTE, 2)));
+        Map<String, EvaluationWords> words =
+                service.wordsOf(List.of(listed("v1", JAVA_AND_COMMUTE, 1), listed("v2", JAVA_AND_COMMUTE, 2)));
 
-        assertThat(breakdowns)
-                .containsExactlyInAnyOrderEntriesOf(Map.of(
-                        "v1", "+3 Java, Spring, Kafka, -1 Commute = 2, 63/100",
-                        "v2", "+4 Kotlin and Java, -1 Commute = 2, 63/100"));
+        assertThat(words.values())
+                .extracting(EvaluationWords::breakdown)
+                .containsExactlyInAnyOrder(
+                        "+3 Java, Spring, Kafka, -1 Commute = 2, 63/100", "+4 Kotlin and Java, -1 Commute = 2, 63/100");
+        assertThat(words.get("v2").plus()).containsExactly(new Rule(2, "Kotlin and Java", 4));
+        assertThat(words.get("v2").minus())
+                .containsExactly(new Rule(3, "Commute: 3 office days outside the home city", -1));
     }
 
     @Test
-    void breakdowns_versionGone_namesTheNumbersWithoutWeights() {
-        Map<String, String> breakdowns = service.breakdowns(List.of(listed("v1", JAVA_AND_COMMUTE, 7)));
+    void wordsOf_marks_readAsTheAgentsWordsOrTheNameOfTheHardRule() {
+        criteria.insert(
+                new CriteriaVersion(1, CREATED_AT, CriteriaFixture.create().build()));
 
-        assertThat(breakdowns).containsExactly(Map.entry("v1", "0 Plus 2, 0 Minus 3 = 2, 63/100"));
+        Map<String, EvaluationWords> words = service.wordsOf(
+                List.of(marked("v1", null, 1, new Mark("office", null), new Mark("other", "Team size"))));
+
+        assertThat(words.get("v1"))
+                .isEqualTo(new EvaluationWords(List.of(), List.of(), List.of("Office", "Team size"), null));
     }
 
     @Test
-    void breakdowns_withoutScore_leavesTheVacancyOut() {
+    void wordsOf_versionGone_namesTheNumbersWithoutWeightsAndTheMarksByKey() {
+        Map<String, EvaluationWords> words =
+                service.wordsOf(List.of(marked("v1", JAVA_AND_COMMUTE, 7, new Mark("office", null))));
+
+        assertThat(words.get("v1"))
+                .isEqualTo(new EvaluationWords(
+                        List.of(new Rule(2, "Plus 2", 0)),
+                        List.of(new Rule(3, "Minus 3", 0)),
+                        List.of("office"),
+                        "0 Plus 2, 0 Minus 3 = 2, 63/100"));
+    }
+
+    @Test
+    void wordsOf_withoutScore_hasNoBreakdown() {
         Rating legacy = new Rating("green", List.of(2), List.of(), "Java team.", null);
 
-        Map<String, String> breakdowns = service.breakdowns(List.of(listed("v1", null, null), listed("v2", legacy, 1)));
+        Map<String, EvaluationWords> words =
+                service.wordsOf(List.of(listed("v1", null, null), listed("v2", legacy, 1)));
 
-        assertThat(breakdowns).isEmpty();
+        assertThat(words.values()).extracting(EvaluationWords::breakdown).containsExactly(null, null);
     }
 }

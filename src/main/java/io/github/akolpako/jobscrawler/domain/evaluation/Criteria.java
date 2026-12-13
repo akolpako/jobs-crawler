@@ -395,6 +395,23 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
             }
         }
 
+        /**
+         * The mark in words: the agent's own for an {@value #OTHER} mark, else the label of its hard rule.
+         *
+         * @param ratedBy the criteria the vacancy was judged by; {@code null} when that version is gone, and the mark
+         *                of a hard rule then reads as its key
+         */
+        public String label(@Nullable Criteria ratedBy) {
+            String words = text;
+            if (words != null) {
+                return words;
+            }
+            return Optional.ofNullable(ratedBy)
+                    .flatMap(criteria -> criteria.hardRule(key))
+                    .map(HardRule::label)
+                    .orElse(key);
+        }
+
         /** The mark of a hard rule. */
         public static Mark of(String key) {
             return new Mark(key, null);

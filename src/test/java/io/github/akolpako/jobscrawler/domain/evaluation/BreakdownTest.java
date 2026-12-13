@@ -79,8 +79,12 @@ class BreakdownTest {
     }
 
     @Test
-    void rules_numberTheCriteriaLack_keepsPlaceholderWeighingZero() {
-        List<Rule> rules = Breakdown.rules(List.of(1, 9), List.of(new Rule(1, "Lead scope", 4)), "Plus ");
+    void plus_numberTheCriteriaLack_keepsPlaceholderWeighingZero() {
+        Rating rating = Rating.scored(List.of(1, 9), List.of(), "Lead.", new Score(4, 74));
+        Criteria ratedBy =
+                CriteriaFixture.create().withPlus(new Rule(1, "Lead scope", 4)).build();
+
+        List<Rule> rules = Breakdown.plus(rating, ratedBy);
 
         assertThat(rules).containsExactly(new Rule(1, "Lead scope", 4), new Rule(9, "Plus 9", 0));
     }

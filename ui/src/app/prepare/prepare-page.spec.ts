@@ -93,6 +93,9 @@ describe('PreparePage', () => {
   let fitHeld = false;
   let heldFits: TestRequest[] = [];
   let fitReads: string[] = [];
+  /** The similar postings are not answered yet: their reads wait in `heldRelated`. */
+  let relatedHeld = false;
+  let heldRelated: TestRequest[] = [];
 
   async function open(
     url: string,
@@ -103,6 +106,7 @@ describe('PreparePage', () => {
     listReads = [];
     fitReads = [];
     heldFits = [];
+    heldRelated = [];
     vacancyReads = [];
     group = similar;
     TestBed.configureTestingModule({
@@ -157,7 +161,7 @@ describe('PreparePage', () => {
       if (fitHeld) heldFits.push(read);
       else read.flush(cvFit());
     } else if (url.endsWith('/related')) {
-      read.flush({ id: url.split('/')[3], members: group });
+      answerRelated(url, read);
     } else if (url.startsWith('/api/vacancies/')) {
       vacancyReads.push(url);
       read.flush(stored(url.split('/').at(-1)!));
@@ -168,6 +172,11 @@ describe('PreparePage', () => {
     } else {
       read.flush(null, { status: 503, statusText: 'Down' });
     }
+  }
+
+  function answerRelated(url: string, read: TestRequest): void {
+    if (relatedHeld) heldRelated.push(read);
+    else read.flush({ id: url.split('/')[3], members: group });
   }
 
   function stored(id: string): VacancyDetail {
@@ -236,6 +245,7 @@ describe('PreparePage', () => {
     cv = cvResponse();
     cvDown = false;
     fitHeld = false;
+    relatedHeld = false;
   });
 
   it('opens To apply, the lists counted in the side panel without labels, Closed behind Other on a phone', async () => {
@@ -315,6 +325,20 @@ describe('PreparePage', () => {
     expect(texts('app-eval-list .role')).toEqual(['Tech Lead Payments', SIHLTAL.role]);
     expect(element.querySelector('app-cv-fit .chip.found')?.textContent?.trim()).toBe('Kafka');
     expect(fitReads).toEqual(['/api/vacancies/v1/cv-fit']);
+  });
+
+  it('shows the pane once the similar postings of its vacancy answered', async () => {
+    relatedHeld = true;
+    await open('/prepare?list=apply', { apply: [HALDEN] });
+
+    expect(element.querySelector('app-prepare-pane')).toBeNull();
+    expect(texts('app-sheet .note')).toEqual(['Loading…']);
+
+    relatedHeld = false;
+    heldRelated.forEach((read) => read.flush({ id: 'v1', members: [] }));
+    await settle();
+
+    expect(element.querySelector('app-prepare-pane h3')?.textContent).toBe('Tech Lead Payments');
   });
 
   it('offers the similar postings in the head of the pane and opens them with r', async () => {

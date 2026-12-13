@@ -24,6 +24,8 @@ At most 10, the most important first. Each has a `kind`:
 
 Every recommendation has `priority` (`high`, `medium`, `low`), `vacancyQuote` (the requirement, word for word, at most 200 characters), `cvQuote` (the line of the CV it is about, word for word, at most 200 characters; empty only for `add_if_true`) and `suggestion` (at most 500 characters).
 
+The user first sees only the first sentence of `suggestion`; the rest is behind "More". Make that first sentence a whole piece of advice that reads on its own: what to change, understood without the sentences after it.
+
 Never advise putting words of the vacancy into the CV when no experience stands behind them. Do not invent metrics: a number with `%`, `k`, `M`, a currency, or of three digits and more may stand in a suggestion only when the CV or the vacancy has it. Do not recommend a photo, a date of birth or the marital status. Where the CV has `[email]`, `[phone]` or `[link]`, the server put it in place of a contact: it is not a defect of the CV, say nothing about it.
 
 ## The answer

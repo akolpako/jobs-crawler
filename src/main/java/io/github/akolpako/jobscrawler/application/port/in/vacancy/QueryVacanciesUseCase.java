@@ -24,11 +24,8 @@ public interface QueryVacanciesUseCase {
      */
     ResultPage<VacancySummary> closedInPreparation(Paging paging);
 
-    /**
-     * The breakdowns of the scores of these vacancies by id, each by the criteria version it was rated by and each part
-     * named as its chip, by what the text shows when the rater said so; a vacancy without a score has none.
-     */
-    Map<String, String> breakdowns(List<VacancySummary> vacancies);
+    /** What the evaluation of each of these vacancies says in words, by vacancy id; every one of them has an entry. */
+    Map<String, EvaluationWords> wordsOf(List<VacancySummary> vacancies);
 
     /** The vacancy with its text and history. */
     Optional<Vacancy> find(String id);

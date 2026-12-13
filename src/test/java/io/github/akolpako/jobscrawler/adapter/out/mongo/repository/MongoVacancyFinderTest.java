@@ -32,6 +32,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import org.bson.types.ObjectId;
 import org.jspecify.annotations.Nullable;
@@ -130,6 +132,7 @@ class MongoVacancyFinderTest {
                         List.of(),
                         null,
                         false,
+                        null,
                         null));
     }
 
@@ -145,7 +148,10 @@ class MongoVacancyFinderTest {
         assertThat(page.items())
                 .singleElement()
                 .extracting(VacancySummary::ruleKeys, VacancySummary::marks, VacancySummary::flags)
-                .containsExactly(List.of("language"), List.of("salary", "other"), List.of("quote_not_found"));
+                .containsExactly(
+                        List.of("language"),
+                        List.of(new Mark("salary", null), new Mark("other", "Team size")),
+                        List.of("quote_not_found"));
     }
 
     @Test
@@ -598,6 +604,54 @@ class MongoVacancyFinderTest {
         List<String> roles = roles(new VacancySearch(Set.of(), null, null, VacancyFixture.EVALUATED_AT.plusSeconds(1)));
 
         assertThat(roles).isEmpty();
+    }
+
+    @Nested
+    class ShortlistedAt {
+
+        private static final Instant DISCOVERED_AT = Instant.parse("2026-10-01T08:00:00Z");
+        private static final Instant FIRST_SHORTLISTED_AT = Instant.parse("2026-11-02T08:00:00Z");
+        private static final Instant SHORTLISTED_AGAIN_AT = Instant.parse("2026-11-05T08:00:00Z");
+
+        private final Journeys journeys = new Journeys();
+
+        private Journey rated() {
+            return journeys.discovered("Java Engineer", "company-1", "Example AG", DISCOVERED_AT)
+                    .rated(Band.GREEN);
+        }
+
+        private Optional<Instant> shortlistedAt(Journey journey) {
+            StoredVacancies.store(repository, journey);
+            return finder.search(VacancySearch.ALL, FIRST_PAGE).items().stream()
+                    .map(VacancySummary::shortlistedAt)
+                    .filter(Objects::nonNull)
+                    .findFirst();
+        }
+
+        @Test
+        void search_shortlistedAgain_returnsTheLatestTime() {
+            Journey journey = rated().at(FIRST_SHORTLISTED_AT)
+                    .shortlisted()
+                    .backToReview()
+                    .at(SHORTLISTED_AGAIN_AT)
+                    .shortlisted();
+
+            assertThat(shortlistedAt(journey)).contains(SHORTLISTED_AGAIN_AT);
+        }
+
+        @Test
+        void search_appliedSince_keepsTheTimeOfShortlisting() {
+            Journey journey = rated().at(FIRST_SHORTLISTED_AT).shortlisted().applied();
+
+            assertThat(shortlistedAt(journey)).contains(FIRST_SHORTLISTED_AT);
+        }
+
+        @Test
+        void search_neverShortlisted_returnsNone() {
+            Journey journey = rated();
+
+            assertThat(shortlistedAt(journey)).isEmpty();
+        }
     }
 
     @Nested

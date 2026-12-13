@@ -340,8 +340,8 @@ export class PreparePage {
   private readonly similar = viewChild(Similar);
 
   /**
-   * The side panel, the list and, beside it or under its first row, the pane with its company come together once
-   * their reads answered, so nothing moves on the page; a later read shows in its own place.
+   * The side panel, the list and, beside it or under its first row, the pane with its company and similar postings
+   * come together once their reads answered, so nothing moves on the page; a later read shows in its own place.
    */
   protected readonly ready = shownOnce(
     () =>
@@ -362,6 +362,7 @@ export class PreparePage {
     if (this.detail.error()) return true;
     if (this.vacancy() === null) return false;
     if (this.vacancy()?.companyId && this.companyRead.isLoading()) return false;
+    if (this.related.isLoading()) return false;
     return (
       this.fitVacancy() === null || this.fitRead.hasValue() || this.fitRead.error() !== undefined
     );

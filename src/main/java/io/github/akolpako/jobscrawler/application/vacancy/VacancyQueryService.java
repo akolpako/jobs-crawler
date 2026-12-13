@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.vacancy;
 
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.EvaluationWords;
 import io.github.akolpako.jobscrawler.application.port.in.vacancy.QueryVacanciesUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
@@ -19,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 public class VacancyQueryService implements QueryVacanciesUseCase {
@@ -47,18 +49,25 @@ public class VacancyQueryService implements QueryVacanciesUseCase {
     }
 
     @Override
-    public Map<String, String> breakdowns(List<VacancySummary> listed) {
+    public Map<String, EvaluationWords> wordsOf(List<VacancySummary> listed) {
         Map<Integer, Optional<Criteria>> versions = new HashMap<>();
-        Map<String, String> breakdowns = new HashMap<>();
-        for (VacancySummary vacancy : listed) {
-            Rating rating = vacancy.rating();
-            if (rating == null) {
-                continue;
-            }
-            Criteria ratedBy = ratedBy(vacancy.criteriaVersion(), versions);
-            Breakdown.ofFound(rating, ratedBy).ifPresent(text -> breakdowns.put(vacancy.id(), text));
+        return listed.stream()
+                .collect(Collectors.toUnmodifiableMap(
+                        VacancySummary::id, vacancy -> words(vacancy, ratedBy(vacancy.criteriaVersion(), versions))));
+    }
+
+    private static EvaluationWords words(VacancySummary vacancy, @Nullable Criteria ratedBy) {
+        List<String> marks =
+                vacancy.marks().stream().map(mark -> mark.label(ratedBy)).toList();
+        Rating rating = vacancy.rating();
+        if (rating == null) {
+            return new EvaluationWords(List.of(), List.of(), marks, null);
         }
-        return Map.copyOf(breakdowns);
+        return new EvaluationWords(
+                Breakdown.plus(rating, ratedBy),
+                Breakdown.minus(rating, ratedBy),
+                marks,
+                Breakdown.ofFound(rating, ratedBy).orElse(null));
     }
 
     @Override

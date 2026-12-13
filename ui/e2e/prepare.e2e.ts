@@ -65,7 +65,11 @@ test.describe('Prepare', () => {
     await expect(ready.locator('app-pill')).toHaveText('Prepared');
     await expect(ready.locator('app-score .score')).toHaveAttribute(
       'aria-description',
-      /^\+2 Staff scope, \+3 Java, Spring, Kafka, \+1 Regulated domain = \d+, \d+\/100$/,
+      /^Shortlisted \d+ \w{3}\. \+2 Staff scope, \+3 Java, Spring, Kafka, \+1 Regulated domain = \d+, \d+\/100$/,
+    );
+    await expect(ready.locator('app-row-counts .cell')).toHaveText(['+3', '', '', '']);
+    await expect(ready.locator('app-row-counts .sr-only')).toHaveText(
+      '3 pluses, 0 minuses, 0 marks',
     );
     await openPrepared(page);
     await expect(pane.locator('.actions .btn')).toHaveText(['Mark applied', 'Reject x', 'Open o']);

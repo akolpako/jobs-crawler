@@ -1,9 +1,13 @@
 /**
- * Abbreviations whose full stop does not end a sentence, as they end the text before it. A lone letter is the first half
- * of a spaced one, such as the `z.` of `z. B.` or the `т.` of `т. е.`.
+ * Abbreviations whose full stop does not end a sentence, as they end the text before it:
+ *
+ * - a lone letter, such as the `z.` of `z. B.`, the `т.` of `т. е.` or the last one of `z.B.` and `e.g.`;
+ * - letters joined by full stops without a space and ending in a longer part, such as `z.Zt.`; `Node.js.` is not one, as
+ *   each part before the last is one letter;
+ * - the common German, English and Russian ones written as a word.
  */
 const ABBREVIATION =
-  /(?<!\p{L})(?:e\.g|i\.e|z\.\s?B|d\.\s?h|u\.\s?a|bzw|т\.\s?е|т\.\s?к|напр|\p{L})\.$/iu;
+  /(?<!\p{L})(?:(?:\p{L}\.)+\p{L}{1,3}|bspw|bzw|ca|etc|evtl|exkl|ggf|inkl|sog|usw|vgl|zzgl|max|min|approx|excl|incl|resp|vs|Dr|Nr|Prof|Sr|напр|\p{L})\.$/iu;
 
 /**
  * The first sentence of a text and the rest, both trimmed; the rest is empty for a text of one sentence. A full stop of

@@ -5,6 +5,7 @@ const SCREENS = [
   '/digest',
   '/collect/runs',
   '/collect/raw',
+  '/collect/duplicates',
   '/evaluate',
   '/evaluate?view=rated',
   '/evaluate?view=waiting',

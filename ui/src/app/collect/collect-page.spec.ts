@@ -3,7 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Settings } from '../api/settings';
 import { CollectPage } from './collect-page';
-import { source } from './test-data';
+import { Launch } from '../api/run';
+import { launch, run, source } from './test-data';
+
+const IN_AN_HOUR = new Date(Date.now() + 3_600_000).toISOString();
 
 const SETTINGS: Settings = {
   titleRules: { pass: [], fail: [], overrides: [] },
@@ -34,48 +37,73 @@ describe('CollectPage', () => {
 
   afterEach(() => http.verify());
 
-  async function load(settings: Settings): Promise<void> {
+  async function load(settings: Settings, launches: Launch[] = []): Promise<void> {
     http.expectOne('/api/sources').flush([
       source('jobsch', {
         badge: { name: 'jobs.ch', letter: 'J', color: '#000' },
         requestsToday: 212,
       }),
+      source('linkedin', {
+        badge: { name: 'LinkedIn', letter: 'L', color: '#000' },
+        requestsToday: 38,
+        nextRunAt: IN_AN_HOUR,
+        nextRunReason: 'blocked',
+      }),
       source('swissdevjobs', { enabled: false }),
     ]);
     http.expectOne('/api/settings').flush(settings);
+    http
+      .expectOne((request) => request.url === '/api/runs')
+      .flush({ items: launches, page: 0, size: 20, total: launches.length });
     await fixture.whenStable();
   }
 
-  it('shows the schedule in words with a link to change it', async () => {
-    await load(SETTINGS);
-    const hint = element.querySelector('app-stage-hint') as HTMLElement;
+  function hint(): HTMLElement {
+    return element.querySelector('app-stage-hint') as HTMLElement;
+  }
 
-    expect(hint.querySelector('.note')?.textContent).toBe('on');
-    expect(hint.textContent).toContain('Runs every day at 06:00.');
-    expect(hint.textContent).toMatch(/Next run (today|tomorrow) 06:00\./);
-    expect(hint.querySelector('a')?.getAttribute('href')).toBe('/settings/schedule');
+  it('shows nothing of the side until its reads answer', () => {
+    expect(element.querySelector('app-side-card')).toBeNull();
+    http.expectOne('/api/sources').flush([]);
+    http.expectOne('/api/settings').flush(SETTINGS);
+    http.expectOne((request) => request.url === '/api/runs');
   });
 
-  it('marks an off schedule only in the title of its card, with the link to Settings', async () => {
+  it('folds the schedule to its next run, with the link to change it', async () => {
+    await load(SETTINGS);
+
+    expect(hint().querySelector('h2')?.textContent).toMatch(/Next run (today|tomorrow) 06:00/);
+    expect(hint().textContent).toContain('Runs every day at 06:00.');
+    expect(hint().querySelector('a')?.getAttribute('href')).toBe('/settings/schedule');
+  });
+
+  it('says an off schedule in the title of its hint, with only the link inside', async () => {
     await load({ ...SETTINGS, schedule: { ...SETTINGS.schedule, enabled: false } });
 
-    expect(
-      [...(element.querySelector('app-stage-hint')?.querySelectorAll('p') ?? [])].map((p) =>
-        p.textContent?.trim(),
-      ),
-    ).toEqual(['Change in Settings']);
+    expect(hint().querySelector('h2')?.textContent?.trim()).toBe('Schedule off');
+    expect([...hint().querySelectorAll('p')].map((p) => p.textContent?.trim())).toEqual([
+      'Change schedule',
+    ]);
   });
 
-  it('shows the requests of each enabled source today', async () => {
-    await load(SETTINGS);
+  it('shows the requests of each enabled source today, a blocked one with when it may run again', async () => {
+    const blocked = run({ id: 'r2', source: 'linkedin', marks: ['blocked'] });
+    await load(SETTINGS, [launch({ runs: [run(), blocked] })]);
 
-    const rows = [...element.querySelectorAll('app-side-card li')];
+    const rows = [...element.querySelectorAll('.today li')];
     expect(
       rows.map((row) => [
-        row.querySelector('span')?.textContent,
+        row.querySelector('.name')?.textContent,
         row.querySelector('.use')?.textContent?.trim(),
+        row.querySelector('.src-note')?.textContent ?? null,
       ]),
-    ).toEqual([['jobs.ch', '212 / 400 requests today']]);
+    ).toEqual([
+      ['jobs.ch', '212 / 400', null],
+      ['LinkedIn', '38 / 400', expect.stringMatching(/^blocked · retry after \d\d:\d\d$/)],
+    ]);
+    expect(rows[0].querySelector('.use')?.getAttribute('aria-description')).toBe(
+      '212 of 400 requests today; the count starts again at midnight',
+    );
   });
 
   it('switches between runs and raw vacancies', async () => {

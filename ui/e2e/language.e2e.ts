@@ -348,3 +348,36 @@ for (const language of ['ru', 'de'] as const) {
     });
   });
 }
+
+/** The narrowest role of the Raw table and how far a role reaches past its box: a word cut in the middle. */
+async function rawRoles(page: Page): Promise<{ narrowest: number; clipped: number }> {
+  return page.locator('app-raw-page app-who .role').evaluateAll((roles) => ({
+    narrowest: Math.min(...roles.map((role) => role.clientWidth)),
+    clipped: Math.max(...roles.map((role) => role.scrollWidth - role.clientWidth)),
+  }));
+}
+
+for (const [width, roleRoom] of [
+  [390, 120],
+  [360, 90],
+] as const) {
+  test.describe(`Raw vacancies, ru, ${width}px`, () => {
+    test.use({ colorScheme: 'light', viewport: { width, height: 844 } });
+
+    test('give the role its room and cut no word', async ({ page }) => {
+      await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
+      await speak(page, 'ru');
+      await page.goto('/collect/raw');
+      const table = page.locator('app-raw-page app-data-table');
+      await expect(table.locator('tbody tr').first()).toBeVisible();
+
+      const roles = await rawRoles(page);
+      expect(roles.narrowest).toBeGreaterThanOrEqual(roleRoom);
+      expect(roles.clipped).toBe(0);
+      expect(
+        await table.locator('.dt-wrap').evaluate((wrap) => wrap.scrollWidth - wrap.clientWidth),
+      ).toBe(0);
+      await expect(page).toHaveScreenshot(`raw-ru-${width}.png`);
+    });
+  });
+}

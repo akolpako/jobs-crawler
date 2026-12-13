@@ -19,7 +19,7 @@ describe('duplicate words', () => {
     ['parallel', 'Parallel', 'neutral'],
     ['reposted', 'Reposted', 'neutral'],
     ['doubtful', 'Possible duplicate', 'neutral'],
-    ['none', 'No duplicate', 'neutral'],
+    ['none', 'Different', 'neutral'],
     ['not_duplicate', 'Not a duplicate', 'neutral'],
     ['split', 'Split', 'warn'],
   ])('names the verdict %s', (verdict, text, tone) => {

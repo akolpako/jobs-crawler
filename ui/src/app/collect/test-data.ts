@@ -1,4 +1,5 @@
 import { Launch, Run } from '../api/run';
+import { Schemas } from '../api/schemas';
 import { SourceConfig } from '../api/source';
 
 /** Local time of 16 Nov 2026 as an ISO instant, so times read the same in any zone. */
@@ -77,5 +78,26 @@ export function source(id: string, overrides: Partial<SourceConfig> = {}): Sourc
     limitsResetAt: null,
     version: 0,
     ...overrides,
+  };
+}
+
+/** A request of a run to its site with the outcome and the HTTP status it got. */
+export function request(
+  outcome: Schemas['RequestOutcome'],
+  status: number | null,
+): Schemas['RunRequestBody'] {
+  return {
+    n: 1,
+    endpoint: 'search',
+    target: 'https://jobs.example.com/search?page=1',
+    attempt: 1,
+    sentAt: at(6),
+    ms: 120,
+    status,
+    outcome,
+    fabric: null,
+    pop: null,
+    retryAfter: null,
+    setCookieNames: [],
   };
 }

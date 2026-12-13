@@ -347,3 +347,11 @@ export function layoutShifts(page: Page): Promise<string[]> {
       }),
   );
 }
+
+/**
+ * The layout shift score of `layoutShifts`: a strip that settles by a few thousandths as its counts arrive is no move
+ * of the page.
+ */
+export function shiftScore(shifts: string[]): number {
+  return shifts.reduce((sum, shift) => sum + Number(shift.split(':')[0]), 0);
+}

@@ -3,7 +3,11 @@ import { Tip } from '../tip/tip';
 
 export type PillTone = 'neutral' | 'violet' | 'warn' | 'ok' | 'red';
 
-/** A status as a quiet tag, so a list of them stays calm: its word in a hairline, a tone only colours the border and the text, never fills the box; a box narrower than the word cuts it with an ellipsis. */
+/**
+ * A status as a quiet tag, so a list of them stays calm: its word in a hairline, a tone only colours the border and the
+ * text, never fills the box; a box narrower than the word cuts it with an ellipsis. With the class `wrap` its words
+ * take a second line on a phone instead, so a narrow table column leaves its room to the text beside it.
+ */
 @Component({
   selector: 'app-pill',
   imports: [Tip],
@@ -28,6 +32,11 @@ export type PillTone = 'neutral' | 'violet' | 'warn' | 'ok' | 'red';
       font-weight: 500;
       line-height: 20px;
       white-space: nowrap;
+    }
+    @media (max-width: 599px) {
+      :host(.wrap) .pill {
+        white-space: normal;
+      }
     }
     .text {
       min-width: 0;

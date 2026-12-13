@@ -21,25 +21,26 @@ async function idOf(request: APIRequestContext, role: string): Promise<string> {
 
 async function openDuplicates(page: Page): Promise<void> {
   await page.goto('/collect/duplicates');
-  await expect(page.locator('app-duplicate-list li')).toHaveCount(2);
+  await expect(page.locator('app-duplicate-list ol.rows > li')).toHaveCount(2);
 }
 
 test.describe('Duplicates', () => {
   test('lists the pairs by their last decision and explains the selected one', async ({ page }) => {
     await openDuplicates(page);
 
-    const rows = page.locator('app-duplicate-list li');
+    const rows = page.locator('app-duplicate-list ol.rows > li');
     await expect(rows.nth(0).locator('app-pill')).toHaveText('Not a duplicate');
     await expect(rows.nth(1).locator('app-pill')).toHaveText('Merged');
     await rows.nth(1).click();
 
     const pane = page.locator('[pane]');
-    await expect(pane.locator('h2')).toHaveText('Merged');
+    await expect(pane.locator('h2')).toContainText(MERGED_ROLE);
+    await expect(pane.locator('.screen-head app-pill')).toHaveText('Merged');
+    await expect(pane.locator('.actions button')).toHaveText(['Compare…', 'Split']);
     await expect(pane.locator('app-posting-box')).toHaveCount(2);
     await expect(pane.locator('app-timeline li').first()).toContainText(
       'System: merged. Text 95% contained, from 90% it merges.',
     );
-    await expect(pane.getByRole('button', { name: 'Split' })).toBeVisible();
     await expectAccessible(page, 'app-duplicates-page');
   });
 
@@ -53,7 +54,7 @@ test.describe('Duplicates', () => {
 
   test('compares the two texts in a dialog that Back closes', async ({ page }) => {
     await openDuplicates(page);
-    await page.locator('app-duplicate-list li').nth(1).click();
+    await page.locator('app-duplicate-list ol.rows > li').nth(1).click();
 
     await page.getByRole('button', { name: 'Compare…' }).click();
 
@@ -75,7 +76,7 @@ test.describe('Duplicates', () => {
   test('shows one text at a time on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openDuplicates(page);
-    await page.locator('app-duplicate-list li').nth(1).click();
+    await page.locator('app-duplicate-list ol.rows > li').nth(1).click();
     await page.getByRole('button', { name: 'Compare…' }).click();
 
     const columns = page.locator('dialog.cmp .cmp-col');
@@ -123,7 +124,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('look as agreed', async ({ page }) => {
       await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
       await openDuplicates(page);
-      await page.locator('app-duplicate-list li').nth(1).click();
+      await page.locator('app-duplicate-list ol.rows > li').nth(1).click();
       await expect(page.locator('[pane] app-timeline li')).toHaveCount(1);
 
       await expect(page).toHaveScreenshot(`duplicates-${theme}.png`);

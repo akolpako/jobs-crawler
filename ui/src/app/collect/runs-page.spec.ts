@@ -10,7 +10,8 @@ import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
-import { launch, run, source } from './test-data';
+import { at, launch, request, run, source } from './test-data';
+import { summary } from '../review/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { tipOf } from '../shared/tip/tip-testing';
 
@@ -46,8 +47,19 @@ describe('RunsPage', () => {
 
   afterEach(() => {
     http.match('/api/pipeline');
+    http.match((request) => request.url === '/api/vacancies');
     http.verify();
   });
+
+  function pane(): HTMLElement {
+    return element.querySelector('.pane') as HTMLElement;
+  }
+
+  async function pickRow(index: number): Promise<void> {
+    (element.querySelectorAll('app-run-list .runrow')[index] as HTMLElement).click();
+    await answerFresh();
+    await fixture.whenStable();
+  }
 
   /** The strip's store reads the pipeline too; `whenStable` waits for that request. */
   function answerPipeline(): void {
@@ -59,7 +71,18 @@ describe('RunsPage', () => {
   async function answerLaunches(launches: Launch[]): Promise<void> {
     TestBed.tick();
     http.expectOne(LAUNCHES_URL).flush(page(launches));
+    await answerFresh();
     await fixture.whenStable();
+  }
+
+  /** The pane reads the new vacancies of the start it shows; none unless a test answers them itself. */
+  async function answerFresh(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+    http
+      .match((request) => request.url === '/api/vacancies')
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush({ items: [], page: 0, size: 20, total: 0 }));
   }
 
   async function questionOnCollect(): Promise<string | undefined> {
@@ -90,6 +113,7 @@ describe('RunsPage', () => {
       http.expectOne(LAUNCHES_URL).flush(page(launches));
     });
     answerPipeline();
+    await answerFresh();
     await fixture.whenStable();
   }
 
@@ -102,67 +126,85 @@ describe('RunsPage', () => {
     expect(element.querySelector('app-run-list .sub')?.textContent).toBe('9 new');
   });
 
-  it('shows the first start in the pane with its runs by source', async () => {
+  it('shows the first start in the pane: what stopped, its runs by source and their total', async () => {
     await answerLaunches([
       launch({
         runs: [
-          run(),
-          run({ id: 'r2', source: 'linkedin', marks: ['blocked'], errors: ['answered 999'] }),
+          run({ counters: { ...run().counters, titleRejected: 0 } }),
+          run({
+            id: 'r2',
+            source: 'linkedin',
+            marks: ['blocked'],
+            requests: [request('blocked', 999)],
+          }),
         ],
       }),
     ]);
 
-    const pane = element.querySelector('.pane') as HTMLElement;
-    expect(pane.querySelector('app-pill')?.textContent).toBe('Finished with a problem');
-    const cells = [...pane.querySelectorAll('app-data-table tbody tr')].map((row) =>
+    expect(pane().querySelector('app-attention li')?.textContent?.trim()).toMatch(
+      /linkedin stopped: the site blocked the search \(code 999\)\.\s*Source settings$/,
+    );
+    const cells = [...pane().querySelectorAll('app-data-table tbody tr')].map((row) =>
       [...row.querySelectorAll('td')].map((cell) =>
         (cell.querySelector('b') ?? cell).textContent?.trim(),
       ),
     );
-    expect(cells[0]).toEqual(['jobs.ch', '251', '9', '6', '3', '0', '17']);
+    expect(cells).toEqual([
+      ['jobs.ch', '251', '9', '', '3', '17'],
+      ['linkedin', '251', '9', '6', '3', '17'],
+      ['Total', '502', '18', '6', '6', '34'],
+    ]);
     expect(
-      [...pane.querySelectorAll('app-data-table tbody .st')].map((icon) => tipOf(icon)),
+      [...pane().querySelectorAll('app-data-table tbody .st')].map((icon) => tipOf(icon)),
     ).toEqual(['ok', 'stopped']);
-    expect(
-      [...pane.querySelectorAll('app-data-table th')].map((th) => th.textContent?.trim()),
-    ).not.toContain('Result');
-    expect(pane.querySelector('app-kv dt [aria-description="blocked"]')?.textContent).toBe(
-      'Blocked by the site',
+  });
+
+  it('shows the first new vacancies of the start with a link to all of them', async () => {
+    TestBed.tick();
+    http.expectOne(LAUNCHES_URL).flush(page([launch()]));
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
+
+    http
+      .expectOne((request) => request.url === '/api/vacancies')
+      .flush({ items: [summary(), summary({ id: 'v2' })], page: 0, size: 20, total: 9 });
+    await fixture.whenStable();
+
+    expect(pane().querySelector('section h3')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'New vacancies2 of 9',
     );
-    expect(pane.querySelector('.notice-error')?.textContent).toBe('linkedin: answered 999');
-    expect(pane.querySelector('a')?.getAttribute('href')).toBe('/collect/raw?run=l1');
+    expect(pane().querySelectorAll('app-who')).toHaveLength(2);
+    expect(pane().querySelector('.note a')?.getAttribute('href')).toBe('/collect/raw?run=l1');
+    expect(pane().querySelector('.note a')?.textContent?.trim()).toBe('All 9');
+  });
+
+  it('marks a dry run and reads no new vacancies for it', async () => {
+    await answerLaunches([launch({ dryRun: true })]);
+
+    expect(pane().querySelector('app-pill')?.textContent).toBe('Dry run');
+    http.expectNone((request) => request.url === '/api/vacancies');
   });
 
   it('shows the start the user picks', async () => {
-    await answerLaunches([
-      launch(),
-      launch({
-        launchId: 'l2',
-        trigger: 'manual',
-        runs: [run({ counters: { ...run().counters, new: 4 } })],
-      }),
-    ]);
+    await answerLaunches([launch(), launch({ launchId: 'l2', startedAt: at(7) })]);
 
-    (element.querySelectorAll('app-run-list button')[1] as HTMLButtonElement).click();
-    await fixture.whenStable();
+    await pickRow(1);
 
-    expect(element.querySelector('.pane p')?.textContent).toBe('Started by Collect now');
-    expect(element.querySelector('.pane app-kv')?.textContent).toContain('4');
+    expect(pane().querySelector('h2')?.textContent).toContain('07:00');
   });
 
   it('shows the start the address names', async () => {
     fixture.componentRef.setInput('launch', 'l2');
 
-    await answerLaunches([launch(), launch({ launchId: 'l2', trigger: 'manual' })]);
+    await answerLaunches([launch(), launch({ launchId: 'l2', startedAt: at(7) })]);
 
-    expect(element.querySelector('.pane p')?.textContent).toBe('Started by Collect now');
+    expect(pane().querySelector('h2')?.textContent).toContain('07:00');
   });
 
   it('keeps the picked start and the page in the address', async () => {
     await answerLaunches([launch(), launch({ launchId: 'l2' })]);
 
-    (element.querySelectorAll('app-run-list button')[1] as HTMLButtonElement).click();
-    await fixture.whenStable();
+    await pickRow(1);
 
     expect(TestBed.inject(Router).url).toBe('/?launch=l2');
   });
@@ -181,7 +223,7 @@ describe('RunsPage', () => {
     http.expectOne(LAUNCHES_URL).flush(null, { status: 503, statusText: 'Down' });
     await fixture.whenStable();
 
-    expect(element.querySelector('.message[role="alert"]')?.textContent).toBe(
+    expect(element.querySelector('app-load-problem .text')?.textContent).toBe(
       'Сбой на сервере; причина в его журнале.',
     );
   });
@@ -192,12 +234,12 @@ describe('RunsPage', () => {
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('No runs yet');
   });
 
-  it('explains a dry run in the tooltip and the description of its box, not under the form', async () => {
+  it('explains a dry run in the bubble and the description of its box, not under the form', async () => {
     await answerLaunches([]);
 
     const box = element.querySelector<HTMLInputElement>('form input[type="checkbox"]')!;
     const hint = 'A dry run only searches and counts: it saves nothing.';
-    expect(box.closest('label')?.getAttribute('title')).toBe(hint);
+    expect(box.closest('label')?.getAttribute('aria-description')).toBe(hint);
     expect(box.closest('label')?.textContent?.trim()).toBe('Dry run');
     expect(element.querySelector(`#${box.getAttribute('aria-describedby')}`)?.textContent).toBe(
       hint,
@@ -211,7 +253,7 @@ describe('RunsPage', () => {
     const options = [...element.querySelectorAll('option')].map((option) =>
       option.textContent?.trim(),
     );
-    expect(options).toEqual(['All enabled', 'jobsch', 'linkedin (disabled)']);
+    expect(options).toEqual(['All enabled sources', 'jobs.ch', 'linkedin (disabled)']);
   });
 
   it('starts a dry run of one source and shows the new start', async () => {
@@ -235,8 +277,9 @@ describe('RunsPage', () => {
 
   it('shows the new start instead of the one picked before Collect now', async () => {
     await answerLaunches([launch(), launch({ launchId: 'l2', trigger: 'manual' })]);
-    (element.querySelectorAll('app-run-list button')[1] as HTMLButtonElement).click();
+    (element.querySelectorAll('app-run-list .runrow')[1] as HTMLElement).click();
     fixture.componentRef.setInput('launch', 'l2');
+    await answerFresh();
     await fixture.whenStable();
 
     (await clickCollect()).flush({ runIds: [] });
@@ -249,7 +292,7 @@ describe('RunsPage', () => {
       launch({ launchId: 'l2', trigger: 'manual' }),
     ]);
 
-    expect(element.querySelector('.pane p')?.textContent).toContain('dry run');
+    expect(pane().querySelector('app-pill')?.textContent).toBe('Dry run');
   });
 
   it('asks before it collects and sends nothing on Cancel', async () => {

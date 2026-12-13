@@ -7,6 +7,7 @@ import {
   layoutShifts,
   LONG_ROLE,
   SERVER,
+  shiftScore,
   tapOutside,
   test,
 } from './fixtures';
@@ -22,14 +23,6 @@ function screen(page: Page) {
     current: list.locator('li.is-current'),
     pane: page.locator('app-sheet [pane], app-eval-list .details'),
   };
-}
-
-/**
- * The layout shift score of the page so far: the strip above settles by a few thousandths as its counts arrive, which
- * is no move of the page.
- */
-function shiftScore(shifts: string[]): number {
-  return shifts.reduce((sum, shift) => sum + Number(shift.split(':')[0]), 0);
 }
 
 /** Evaluate → Filtered with the vacancy `E2eData` filtered out by two rules selected. */

@@ -1,5 +1,6 @@
 .show-none {
-  display: inline-flex;
+  display: flex;
+  margin-top: 10px;
   align-items: center;
   gap: 6px;
   color: var(--muted);
@@ -13,5 +14,10 @@
 @media (max-width: 599px) {
   .postings {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 899px) {
+  .show-none {
+    min-height: 40px;
   }
 }

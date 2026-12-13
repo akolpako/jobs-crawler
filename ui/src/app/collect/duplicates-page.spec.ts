@@ -139,15 +139,21 @@ describe('DuplicatesPage', () => {
     expect(rows[0].classList).toContain('is-current');
     expect(rows[0].querySelector('.first b')?.textContent).toBe('Tech Lead Payments');
     expect(rows[0].querySelector('.and')?.textContent).toBe('and Tech Lead, Payments Platform');
-    expect(rows[1].querySelector('.nums')?.textContent).toBe(
-      `95% contained · you, ${F.dayMonth(KEPT_APART.decision.at)}`,
+    expect(rows[1].querySelector('.nums')?.textContent?.replace(/\s+/g, ' ')).toBe(
+      `95% · you, ${F.dayMonth(KEPT_APART.decision.at)}`,
+    );
+    expect(rows[1].querySelector('.share')?.getAttribute('aria-description')).toBe(
+      '95% of its text is in the other posting',
     );
   });
 
-  it('shows the pair: verdict, the two postings earlier first and the decisions newest first', async () => {
+  it('shows the pair: its title, the verdict, the two postings earlier first and the decisions newest first', async () => {
     await open();
 
-    expect(element.querySelector('[pane] h2')?.textContent).toBe('Merged');
+    expect(element.querySelector('[pane] h2')?.textContent).toBe('Tech Lead Payments');
+    expect(element.querySelector('[pane] .screen-head app-pill')?.textContent?.trim()).toBe(
+      'Merged',
+    );
     expect(
       [...element.querySelectorAll('app-posting-box .head')].map((h) => h.textContent?.trim()),
     ).toEqual([
@@ -174,9 +180,10 @@ describe('DuplicatesPage', () => {
   it('offers Split on a merged pair and sends it for the merged one', async () => {
     await open();
     const actions = [...element.querySelectorAll<HTMLButtonElement>('[pane] .actions button')];
-    expect(actions.map((b) => b.textContent?.trim())).toEqual(['Split', 'Compare…']);
+    expect(actions.map((b) => b.textContent?.trim())).toEqual(['Compare…', 'Split']);
+    expect(actions.filter((b) => b.classList.contains('primary'))).toEqual([]);
 
-    actions[0].click();
+    actions[1].click();
     http
       .expectOne({ method: 'POST', url: '/api/vacancies/v2/split' })
       .flush(detail({ id: 'v2', status: 'fetched' }));
@@ -192,7 +199,7 @@ describe('DuplicatesPage', () => {
     await open();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    [...element.querySelectorAll<HTMLButtonElement>('[pane] .actions button')].at(-1)!.click();
+    element.querySelector<HTMLButtonElement>('[pane] .actions button')!.click();
 
     expect(navigate).toHaveBeenCalledWith([], {
       queryParams: { compare: 'v1' },
@@ -221,5 +228,32 @@ describe('DuplicatesPage', () => {
     request.flush(page([]));
     await settle();
     expect(element.querySelector('app-empty-state')?.textContent).toContain('No pairs here');
+  });
+
+  it('keeps the other verdicts in a select, and Different among them only while shown', async () => {
+    await open();
+    const options = () =>
+      [...element.querySelectorAll('app-toolbar select option')].map((o) => o.textContent?.trim());
+    expect(options()).toEqual([
+      'Other verdicts',
+      'Parallel',
+      'Reposted',
+      'Not a duplicate',
+      'Split',
+    ]);
+
+    element.querySelector<HTMLInputElement>('.show-none input')!.click();
+    (await vi.waitFor(() => listRequest())).flush(page([]));
+    await settle();
+    expect(options()).toContain('Different');
+
+    const select = element.querySelector<HTMLSelectElement>('app-toolbar select')!;
+    select.value = 'none';
+    select.dispatchEvent(new Event('change'));
+    const request = await vi.waitFor(() => listRequest());
+
+    expect(request.request.params.getAll('verdict')).toEqual(['none']);
+    request.flush(page([]));
+    await settle();
   });
 });

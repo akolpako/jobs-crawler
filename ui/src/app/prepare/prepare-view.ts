@@ -16,9 +16,11 @@ export type PrepareOutcome =
       readonly started: boolean;
     };
 
-/** What the row of a decided vacancy says under it. */
+/** What a decided vacancy says, under its row and in its pane: one phrase. */
 export function outcomeText(w: PrepareWords, outcome: PrepareOutcome): string {
-  return outcome.kind === 'applied' ? w.appliedToday : w.rejected(outcome.label.toLowerCase());
+  if (outcome.kind === 'applied') return w.appliedToday;
+  const reason = outcome.label.toLowerCase();
+  return outcome.started ? w.rejectedForGood(reason) : w.rejected(reason);
 }
 
 /** The question before Mark applied: it cannot be taken back. */
@@ -36,17 +38,4 @@ export function applyQuestion(t: Catalog, vacancy: VacancyDetail): Question {
 export function dayOf(f: Formats, vacancy: VacancyDetail, status: string): string {
   const change = [...vacancy.history].reverse().find((entry) => entry.to === status);
   return change ? shortDay(f, change.at) : '';
-}
-
-/** What a closed vacancy was when the employer took it down, as a sentence ends: `in work`. */
-export function closedFrom(w: PrepareWords, vacancy: VacancyDetail): string {
-  const from = [...vacancy.history].reverse().find((entry) => entry.to === 'closed')?.from;
-  switch (from) {
-    case 'shortlisted':
-    case 'preparing':
-    case 'prepared':
-      return w.closedFrom[from];
-    default:
-      return w.closedFrom.open;
-  }
 }

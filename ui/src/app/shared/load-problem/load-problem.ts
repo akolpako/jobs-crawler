@@ -1,16 +1,21 @@
-import { Component, inject, input, output } from '@angular/core';
+import { booleanAttribute, Component, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
-import { StatusIcon } from '../status-icon/status-icon';
+import { IconKind, StatusIcon } from '../status-icon/status-icon';
 
-/** A read of a page that failed: its status icon, one sentence why and one button that reads it again. */
+/**
+ * A problem as one row: its status icon, one sentence what stopped and why, and one button named after the fix. By
+ * default a read of a page that failed, with Retry; `fix` names another fix, `kind` and `label` another state.
+ */
 @Component({
   selector: 'app-load-problem',
   imports: [StatusIcon],
   template: `
-    <div class="problem" role="alert">
-      <app-status-icon kind="fail" />
+    <div class="problem" [attr.role]="quiet() ? null : 'alert'">
+      <app-status-icon [kind]="kind()" [label]="label()" />
       <span class="text">{{ text() }}</span>
-      <button type="button" class="btn" (click)="retried.emit()">{{ t().common.retry }}</button>
+      <button type="button" class="btn" (click)="retried.emit()">
+        {{ fix() ?? t().common.retry }}
+      </button>
     </div>
   `,
   styles: `
@@ -34,6 +39,13 @@ export class LoadProblem {
   protected readonly t = inject(I18n).t;
   /** What stopped and why, in one sentence. */
   readonly text = input.required<string>();
-  /** Retry was pressed. */
+  /** The words of the button, named after the fix; Retry when absent. */
+  readonly fix = input<string | null>(null);
+  readonly kind = input<IconKind>('fail');
+  /** The word of the icon; the state's own when absent. */
+  readonly label = input<string>();
+  /** A state shown as the page opens, not the answer to what the user did: not announced. */
+  readonly quiet = input(false, { transform: booleanAttribute });
+  /** The button was pressed. */
   readonly retried = output();
 }

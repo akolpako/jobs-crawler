@@ -1,16 +1,19 @@
 .message {
+  display: block;
   margin-top: 12px;
 }
 .list-empty {
   margin-top: 16px;
 }
-.pane-empty {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  margin: 0;
+/* The period of a list beside its heading, as in the boxes of Digest. */
+.screen-head h2 small {
+  margin-left: 8px;
   color: var(--faint);
+  font-size: var(--t-meta);
+  font-weight: 400;
 }
-.screen-head code {
-  white-space: nowrap;
+/* A problem with the CV stands once, above the list. */
+.cv-problem {
+  display: block;
+  margin-top: 12px;
 }

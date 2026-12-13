@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -19,7 +20,11 @@ import { problemMessage } from '../api/problem';
 import { VacancyDetail, VacancySummary } from '../api/vacancy';
 import { CompareHost } from '../duplicates/compare-host';
 import { Similar, siteMarks } from '../duplicates/similar';
+import { AttentionItem, AttentionList } from '../digest/attention/attention';
+import { EvalList, EvalRow } from '../evaluate/eval-list';
 import { currentOf } from '../evaluate/list-keys';
+import { phoneWidth } from '../evaluate/phone';
+import { shownOnce } from '../evaluate/shown-once';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { shortDay } from '../review/review-view';
 import { injectCompareRoute } from '../routing/compare-route';
@@ -28,8 +33,8 @@ import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { KeyHint, KeyHints } from '../shared/key-hints/key-hints';
 import { ignoredKey } from '../shared/keys';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
-import { PickItem, PickList } from '../shared/pick-list/pick-list';
 import { ScreenNav, ScreenNavItem, ScreenNavLabel } from '../shared/screen-nav/screen-nav';
 import { Sheet } from '../shared/sheet/sheet';
 import { SidePanel } from '../shared/side-panel/side-panel';
@@ -64,6 +69,9 @@ function listKeys(w: Catalog['review']['keys'], closed: boolean): KeyHint[] {
   ];
 }
 
+/** Your CV is where a missing or unreadable CV is fixed. */
+const CV_QUERY = { list: CV_VIEW };
+
 /** The decisions of this visit in the open list; leaving the list forgets them. */
 interface Decisions {
   readonly list: PrepareListId | null;
@@ -72,10 +80,12 @@ interface Decisions {
 
 /**
  * The Prepare stage: Your CV, To apply (shortlisted, and the old preparations of the agent with a pill of their status)
- * and under "Other" those the employer closed while they waited here. The selected one shows its CV for this vacancy
- * and the Review pane; each is marked as applied after a question or rejected without Undo. A decided row stays,
- * dimmed, until the list is left, and `j` / `k` pass over it. The list and the current row are in the query
- * (`?list=apply&id=…`); without a list To apply opens, or Your CV when nothing waits and there is no CV.
+ * and, behind "Other" on a phone, those the employer closed while they waited here. The rows are Review's, with the
+ * score tile; the selected one shows its CV for this vacancy and the Review pane, under its row on a phone. A missing
+ * or unreadable CV is one problem row above To apply. Each vacancy is marked as applied after a question or rejected
+ * without Undo. A decided row stays, dimmed, until the list is left, and `j` / `k` pass over it. The list and the
+ * current row are in the query (`?list=apply&id=…`); without a list To apply opens, or Your CV when nothing waits and
+ * there is no CV. The side panel, the list and the pane show together once their reads answered, so nothing moves.
  */
 @Component({
   selector: 'app-prepare-page',
@@ -84,7 +94,10 @@ interface Decisions {
     ScreenNav,
     StageHint,
     Sheet,
-    PickList,
+    EvalList,
+    AttentionList,
+    LoadProblem,
+    NgTemplateOutlet,
     Pager,
     EmptyState,
     KeyHints,
@@ -107,6 +120,7 @@ export class PreparePage {
   private readonly compareRoute = injectCompareRoute();
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  protected readonly phone = phoneWidth();
 
   /** From the query; the first list with rows when absent or unknown. */
   readonly list = input<string>();
@@ -133,6 +147,43 @@ export class PreparePage {
   protected readonly cvLoadError = computed(() => {
     const error = this.cvRead.error();
     return error ? problemMessage(error, this.t().problem) : null;
+  });
+  /** `none` without a CV, `unread` for one without text, `ok`; `null` while it is read or when the read failed. */
+  protected readonly cvState = computed((): 'none' | 'unread' | 'ok' | null => {
+    const read = this.cvResponse();
+    if (read === null) return null;
+    if (read.cv === null) return 'none';
+    const unread = read.cv.findings.some(
+      (finding) => finding.key === 'extraction' && finding.level === 'none',
+    );
+    return unread ? 'unread' : 'ok';
+  });
+  /** No CV, or one without text: one row above To apply with the way to Your CV. */
+  protected readonly cvProblem = computed((): AttentionItem | null => {
+    if (this.open()?.id !== 'apply') return null;
+    const t = this.t();
+    switch (this.cvState()) {
+      case 'none':
+        return {
+          status: 'idle',
+          label: t.prepare.noCvLabel,
+          text: t.prepare.noCv,
+          fix: t.cv.add,
+          link: '/prepare',
+          queryParams: CV_QUERY,
+        };
+      case 'unread':
+        return {
+          status: 'fail',
+          label: t.cv.findings.notRead,
+          text: t.prepare.noText,
+          fix: t.prepare.uploadText,
+          link: '/prepare',
+          queryParams: CV_QUERY,
+        };
+      default:
+        return null;
+    }
   });
   /** The page of the pager in the open list; another list starts on its first. */
   protected readonly page = linkedSignal({ source: this.asked, computation: () => 0 });
@@ -199,7 +250,6 @@ export class PreparePage {
     const read = this.openRead();
     return read?.hasValue() ? read.value() : null;
   });
-  protected readonly loading = computed(() => this.openRead()?.isLoading() ?? true);
   protected readonly loadError = computed(() => {
     const error = this.openRead()?.error();
     return error ? problemMessage(error, this.t().problem) : null;
@@ -210,34 +260,19 @@ export class PreparePage {
     return [this.cvEntry(), ...this.listEntries(w)];
   });
 
-  /** Your CV with the name of its file, or the violet Add CV while there is none. */
+  /** Your CV; a missing one is the problem row above To apply, not a violet button here. */
   private cvEntry(): ScreenNavItem {
-    const w = this.t().cv;
-    const read = this.cvResponse();
-    const cv = read?.cv ?? null;
-    const missing = read !== null && cv === null;
-    return {
-      id: CV_VIEW,
-      name: missing ? w.add : w.view,
-      short: missing ? w.add : w.short,
-      count: null,
-      ...(cv ? { note: cv.fileName } : {}),
-      ...(missing ? { want: true } : {}),
-    };
+    return { id: CV_VIEW, name: this.t().cv.view, count: null };
   }
 
+  /** The lists with what is left in each, a zero not printed; Other heads only the menu of a phone. */
   private listEntries(w: Catalog['prepare']): (ScreenNavItem | ScreenNavLabel)[] {
     return ALL_LISTS.flatMap((list) => [
-      ...(list.other ? [{ label: w.other }] : []),
-      {
-        id: list.id,
-        name: w.lists[list.id].name,
-        short: w.lists[list.id].short,
-        count: this.counts()[list.id],
-      },
+      ...(list.other ? [{ label: w.other, menuOnly: true }] : []),
+      { id: list.id, name: w.lists[list.id].name, count: this.counts()[list.id] || null },
     ]);
   }
-  protected readonly rows = computed<PickItem[]>(() => {
+  protected readonly rows = computed<EvalRow[]>(() => {
     const closed = this.open()?.id === 'closed';
     return (this.result()?.items ?? []).map((vacancy) => this.row(vacancy, closed));
   });
@@ -254,6 +289,11 @@ export class PreparePage {
   );
   protected readonly keys = computed(() =>
     listKeys(this.t().review.keys, this.open()?.id === 'closed'),
+  );
+
+  /** Nothing to show beside the list: an empty list or one that did not load takes the width. */
+  protected readonly paneless = computed(
+    () => this.loadError() !== null || (this.result() !== null && this.rows().length === 0),
   );
 
   protected readonly detail = this.api.vacancy(this.current);
@@ -288,6 +328,31 @@ export class PreparePage {
     this.related.hasValue() ? this.related.value() : null,
   );
   private readonly similar = viewChild(Similar);
+
+  /**
+   * The side panel, the list and, beside it or under its first row, the pane with its company come together once
+   * their reads answered, so nothing moves on the page; a later read shows in its own place.
+   */
+  protected readonly ready = shownOnce(
+    () =>
+      Object.values(this.reads).every((read) => read.hasValue() || read.error() !== undefined) &&
+      (this.cvRead.error() !== undefined || this.cvResponse() !== null) &&
+      (this.cvShown() || this.listAnswered()),
+  );
+
+  private listAnswered(): boolean {
+    const read = this.openRead();
+    if (!read) return false;
+    if (read.error()) return true;
+    if (!read.hasValue()) return false;
+    return this.current() === null || this.paneAnswered();
+  }
+
+  private paneAnswered(): boolean {
+    if (this.detail.error()) return true;
+    if (this.vacancy() === null) return false;
+    return !this.vacancy()?.companyId || !this.companyRead.isLoading();
+  }
 
   constructor() {
     // Without a list in the address, the first list with rows goes into it once all are counted, so picking a row
@@ -499,14 +564,15 @@ export class PreparePage {
   private focusRow(at: number): void {
     queueMicrotask(() =>
       this.host.nativeElement
-        .querySelectorAll<HTMLElement>('app-pick-list .pick')
+        .querySelectorAll<HTMLElement>('app-eval-list .row')
         [at]?.focus({ preventScroll: true }),
     );
   }
 
-  private row(vacancy: VacancySummary, closed: boolean): PickItem {
+  /** Review's row: the score tile, the role, company, place and the day it was posted or closed. */
+  private row(vacancy: VacancySummary, closed: boolean): EvalRow {
     const w = this.t().prepare;
-    const posted = shortDay(this.i18n.formats(), vacancy.postedAt);
+    const f = this.i18n.formats();
     const outcome = this.decided()[vacancy.id];
     return {
       key: vacancy.id,
@@ -516,21 +582,15 @@ export class PreparePage {
       location: vacancy,
       date:
         closed && vacancy.closedAt
-          ? w.closedOn(shortDay(this.i18n.formats(), vacancy.closedAt))
-          : posted,
-      ...(closed && posted ? { dateHint: w.postedOn(posted) } : {}),
-      ...(OLD_STATUSES.has(vacancy.status) ? { pill: w.was[vacancy.status] } : {}),
+          ? w.closedOn(shortDay(f, vacancy.closedAt))
+          : shortDay(f, vacancy.postedAt),
+      pills: OLD_STATUSES.has(vacancy.status)
+        ? [{ text: w.was[vacancy.status], tone: 'neutral', hint: w.wasTip[vacancy.status] }]
+        : [],
       ...(vacancy.score !== null && vacancy.group
         ? { score: { value: vacancy.score, band: vacancy.group, breakdown: vacancy.breakdown } }
         : {}),
-      ...(outcome
-        ? {
-            outcome: {
-              text: outcomeText(w, outcome),
-              tone: outcome.kind === 'applied' ? 'ok' : 'no',
-            },
-          }
-        : {}),
+      ...(outcome ? { outcome: outcomeText(w, outcome) } : {}),
     };
   }
 

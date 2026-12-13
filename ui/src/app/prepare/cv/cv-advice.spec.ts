@@ -5,17 +5,25 @@ import { AdviceCall, CvAdvicePart } from './cv-advice';
 import { CAN_RUN, NOT_ASKED, REVIEWED } from './test-data';
 import { tipOf } from '../../shared/tip/tip-testing';
 
+const KEY_MISSING: CvAdvice = { canRun: false, blockedBy: 'key_missing', estimateUsd: null };
+
 describe('CvAdvicePart', () => {
   let fixture: ComponentFixture<CvAdvicePart>;
   let element: HTMLElement;
   let starts: number;
 
-  function render(call: AdviceCall, advice: CvAdvice = CAN_RUN, busy = false): void {
+  function render(
+    call: AdviceCall,
+    advice: CvAdvice = CAN_RUN,
+    busy = false,
+    target: 'cv' | 'vacancy' = 'cv',
+  ): void {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     fixture = TestBed.createComponent(CvAdvicePart);
     fixture.componentRef.setInput('call', call);
     fixture.componentRef.setInput('advice', advice);
     fixture.componentRef.setInput('busy', busy);
+    fixture.componentRef.setInput('target', target);
     starts = 0;
     fixture.componentInstance.start.subscribe(() => starts++);
     fixture.detectChanges();
@@ -26,35 +34,52 @@ describe('CvAdvicePart', () => {
     return text(element.querySelector('app-cv-line .words'));
   }
 
-  function icon(): string {
-    return tipOf(element.querySelector('app-cv-line .st')!) ?? '';
+  function icon(selector: string): string {
+    return tipOf(element.querySelector(`${selector} .st`)!) ?? '';
   }
 
   function button(): HTMLButtonElement | null {
     return element.querySelector('.foot button');
   }
 
+  function problem(): string {
+    return text(element.querySelector('app-load-problem .text, app-attention .text'));
+  }
+
+  function fix(): Element | null {
+    return element.querySelector('app-load-problem .btn, app-attention .btn');
+  }
+
   function text(el: Element | null): string {
     return el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
-  it('offers the first call with its price when nothing was asked', () => {
+  it('offers the first call alone, what it reads and its price in the bubble', () => {
     render(NOT_ASKED);
 
-    expect(line()).toBe('No recommendations yet.');
-    expect(icon()).toBe('Not asked');
-    expect(text(button())).toBe('Get recommendations');
+    expect(text(element)).toBe('Get recommendations');
     expect(button()!.classList).toContain('primary');
-    expect(button()!.title).toBe('About $0.04 (Settings → AI)');
+    expect(tipOf(button()!)).toBe('Claude reads your CV. About $0.04 (Settings → AI)');
 
     button()!.click();
     expect(starts).toBe(1);
   });
 
-  it('signs the done recommendations with the model, the price and the day, and asks again', () => {
+  it('says the call for a vacancy reads the vacancy next to the CV', () => {
+    render(NOT_ASKED, CAN_RUN, false, 'vacancy');
+
+    expect(tipOf(button()!)).toBe(
+      'Claude reads the vacancy next to your CV. About $0.04 (Settings → AI)',
+    );
+  });
+
+  it('dates the done recommendations, signs them in the bubble and asks again', () => {
     render(REVIEWED);
 
-    expect(text(element.querySelector('.foot span'))).toBe('Sonnet 5.5 · $0.04 · 6 Dec');
+    const checked = element.querySelector<HTMLElement>('.foot .checked')!;
+    expect(text(checked)).toBe('Checked 6 Dec');
+    expect(checked.tabIndex).toBe(0);
+    expect(tipOf(checked)).toBe('By Sonnet 5.5 for $0.04');
     expect(text(button())).toBe('Check again');
     expect(button()!.classList).not.toContain('primary');
   });
@@ -62,86 +87,87 @@ describe('CvAdvicePart', () => {
   it('signs the recommendations of the agent', () => {
     render({ ...REVIEWED, by: 'agent', model: 'claude-opus-5-5', costUsd: null });
 
-    expect(text(element.querySelector('.foot span'))).toBe('by the agent · 6 Dec');
+    expect(tipOf(element.querySelector('.foot .checked')!)).toBe('By the agent, /jobs prepare');
   });
 
-  it('says Claude reads the CV and keeps the button inactive while it runs', () => {
+  it('says Claude reads the CV while it runs, the time in the bubble, and offers no button', () => {
     render({ ...NOT_ASKED, state: 'running' });
 
-    expect(line()).toBe(
-      'Claude is reading your CV… It takes about half a minute; you can leave the page.',
-    );
-    expect(button()!.disabled).toBe(true);
+    expect(line()).toBe('Claude is reading your CV…');
+    expect(icon('app-cv-line')).toBe('Running: about half a minute; you can leave the page');
+    expect(element.querySelector('button')).toBeNull();
   });
 
   it('says a running call was started in another tab', () => {
     render({ ...NOT_ASKED, state: 'running' }, CAN_RUN, true);
 
-    expect(line()).toContain('Claude is reading your CV… Started in another tab.');
+    expect(line()).toBe('Claude is reading your CV, started in another tab…');
   });
 
   it.each([
-    ['interrupted', 'Interrupted', 'The server stopped during the check.', false],
     [
-      'key_rejected',
-      'Failed',
-      'Anthropic did not accept the key. Check it in Settings → AI.',
-      true,
+      'interrupted',
+      'Interrupted',
+      'Recommendations stopped: the server went down during the check.',
     ],
-    [
-      'billing',
-      'Failed',
-      "Anthropic refused because of billing. Check the credit of the key's account, then Settings → AI.",
-      true,
-    ],
-    ['unavailable', 'Failed', 'Anthropic is not available now. Try again later.', false],
+    ['unavailable', 'Failed', 'Recommendations stopped: Anthropic is not available now.'],
     [
       'rate_limited',
       'Limited',
-      'Anthropic limits the requests of this key now. Try again in a minute.',
-      false,
+      'Recommendations stopped: Anthropic limits the requests of this key.',
     ],
-    ['fault', 'Failed', 'The server failed during the check. Its log says why.', false],
-  ])('says the call ended by %s in words and offers Try again', (reason, label, words, link) => {
+    ['fault', 'Failed', 'Recommendations stopped: the server failed; its log says why.'],
+  ])('says the call ended by %s in one sentence and offers Try again', (reason, label, words) => {
     render({ ...NOT_ASKED, state: 'failed', reason: reason as AdviceCall['reason'] });
 
-    expect(icon()).toBe(label);
-    expect(line()).toBe(words);
-    expect(element.querySelector('app-cv-line a') !== null).toBe(link);
-    expect(text(button())).toBe('Try again');
+    expect(icon('app-load-problem')).toBe(label);
+    expect(problem()).toBe(words);
+    expect(text(fix())).toBe('Try again');
+
+    (fix() as HTMLButtonElement).click();
+    expect(starts).toBe(1);
   });
 
-  it('leads to Settings → AI without a key and offers no button', () => {
-    render(NOT_ASKED, { canRun: false, blockedBy: 'key_missing', estimateUsd: null });
+  it.each([
+    ['key_rejected', 'Recommendations stopped: Anthropic rejected the API key.', 'Replace key'],
+    ['billing', 'Recommendations stopped: Anthropic refused because of billing.', 'Check billing'],
+  ])('sends a call ended by %s to its fix in Settings → AI', (reason, words, button) => {
+    render({ ...NOT_ASKED, state: 'failed', reason: reason as AdviceCall['reason'] });
 
-    expect(line()).toBe(
-      'Recommendations need an API key in Settings → AI. The checks above work without one.',
-    );
-    expect(element.querySelector('app-cv-line a')?.getAttribute('href')).toBe('/settings/ai');
+    expect(problem()).toBe(words);
+    expect(text(fix())).toBe(button);
+    expect(fix()!.getAttribute('href')).toBe('/settings/ai');
+  });
+
+  it('asks for a key in Settings → AI without a key', () => {
+    render(NOT_ASKED, KEY_MISSING);
+
+    expect(problem()).toBe('Recommendations need an API key.');
+    expect(text(fix())).toBe('Add key');
+    expect(fix()!.getAttribute('href')).toBe('/settings/ai');
     expect(button()).toBeNull();
   });
 
-  it('says CV advice is off', () => {
+  it('says CV advice is off and leads to turn it on', () => {
     render(NOT_ASKED, { canRun: false, blockedBy: 'advice_off', estimateUsd: null });
 
-    expect(line()).toBe(
-      'CV advice is off in Settings → AI: the text of your CV is not sent anywhere.',
-    );
-    expect(button()).toBeNull();
+    expect(problem()).toBe('CV advice is off: your CV is sent nowhere.');
+    expect(text(fix())).toBe('Turn on');
   });
 
   it('says a CV without text gets no recommendations', () => {
     render(NOT_ASKED, { canRun: false, blockedBy: 'no_text', estimateUsd: null });
 
     expect(line()).toBe('Recommendations need the text of the CV.');
-    expect(button()).toBeNull();
+    expect(element.querySelector('button')).toBeNull();
   });
 
-  it('keeps the done recommendations signed once the key is gone, without a button', () => {
-    render(REVIEWED, { canRun: false, blockedBy: 'key_missing', estimateUsd: null });
+  it('keeps the done recommendations dated once the key is gone, without a button', () => {
+    render(REVIEWED, KEY_MISSING);
 
-    expect(text(element.querySelector('.foot span'))).toBe('Sonnet 5.5 · $0.04 · 6 Dec');
+    expect(text(element.querySelector('.foot .checked'))).toBe('Checked 6 Dec');
     expect(button()).toBeNull();
+    expect(element.querySelector('app-attention')).toBeNull();
   });
 
   it('shows the refusal of a start', () => {

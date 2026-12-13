@@ -185,5 +185,22 @@ describe('ScreenNav', () => {
       expect(picked).toEqual(['runs']);
       expect(menu.hidePopover).toHaveBeenCalled();
     });
+
+    it('heads the menu by a label the side panel does not print', () => {
+      const fixture = TestBed.createComponent(ScreenNav);
+      fixture.componentRef.setInput('entries', [
+        { id: 'apply', name: 'To apply', count: 2 },
+        { label: 'Other', menuOnly: true },
+        { id: 'closed', name: 'Closed by the employer', count: 1 },
+      ]);
+      fixture.componentRef.setInput('selected', 'apply');
+      fixture.componentRef.setInput('phoneMenu', true);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('.rows .label')).toBeNull();
+      expect(element.querySelectorAll('.rows button')).toHaveLength(2);
+      expect(element.querySelector('.menu .menu-label')?.textContent).toBe('Other');
+    });
   });
 });

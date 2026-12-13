@@ -17,7 +17,7 @@ describe('the words of Prepare', () => {
   it('asks before Mark applied without its files', () => {
     expect(applyQuestion(en, PREPARED)).toEqual({
       title: 'Mark as applied?',
-      text: 'Tech Lead Payments at Halden Pay AG moves to Applied with today as the day it was sent. This cannot be taken back.',
+      text: 'Tech Lead Payments at Halden Pay AG moves to Applied, dated today. This cannot be taken back.',
       confirm: 'Mark applied',
     });
   });
@@ -27,8 +27,8 @@ describe('the words of Prepare', () => {
       applyQuestion(ru, PREPARED).text,
       outcomeText(ru.prepare, { kind: 'rejected', label: 'Language', started: true }),
     ]).toEqual([
-      '«Tech Lead Payments» в Halden Pay AG переходит в Отклики с сегодняшним днём отправки. Это нельзя отменить.',
-      'Отклонена: language.',
+      '«Tech Lead Payments» в Halden Pay AG переходит в Отклики с сегодняшней датой. Это нельзя отменить.',
+      'Отклонена: language; в Просмотр она не вернётся.',
     ]);
   });
 });

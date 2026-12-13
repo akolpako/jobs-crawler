@@ -44,6 +44,8 @@ interface NavGroup {
 /** A heading between groups of items. */
 export interface ScreenNavLabel {
   readonly label: string;
+  /** Only the heading of the phone menu: the side panel prints no label (a screen of two or three lists). */
+  readonly menuOnly?: boolean;
 }
 
 /**
@@ -64,7 +66,9 @@ export interface ScreenNavLabel {
     >
       @for (entry of entries(); track $index) {
         @if (isLabel(entry)) {
-          <p class="label">{{ entry.label }}</p>
+          @if (!entry.menuOnly) {
+            <p class="label">{{ entry.label }}</p>
+          }
         } @else {
           @if (entry.want) {
             <button

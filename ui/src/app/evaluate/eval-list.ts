@@ -39,6 +39,8 @@ export interface EvalRow {
     readonly tone: PillTone;
     readonly hint?: string;
   }[];
+  /** What this visit did with the row, under its head, which dims; none while it waits. */
+  readonly outcome?: string;
 }
 
 const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
@@ -63,6 +65,7 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
         <li
           class="row"
           [class.is-current]="row.key === current()"
+          [class.decided]="row.outcome"
           [attr.data-id]="row.key"
           [attr.tabindex]="row.key === current() ? 0 : -1"
           [attr.aria-current]="row.key === current() ? 'true' : null"
@@ -100,6 +103,9 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
               </span>
             }
           </div>
+          @if (row.outcome; as outcome) {
+            <p class="outcome">{{ outcome }}</p>
+          }
           @if (row.key === current() && expansion(); as template) {
             <div class="details"><ng-container *ngTemplateOutlet="template" /></div>
           }
@@ -179,6 +185,15 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
       gap: 4px;
       max-width: 160px;
     }
+    .decided .head {
+      opacity: 0.55;
+    }
+    .outcome {
+      margin: -4px 0 0;
+      padding: 0 20px 12px 68px;
+      font-size: var(--t-body);
+      font-weight: 500;
+    }
     .details {
       padding: 0 16px 20px;
     }
@@ -186,6 +201,12 @@ const STEPS: Readonly<Record<string, number | 'first' | 'last'>> = {
       .head {
         grid-template-columns: 40px minmax(0, 1fr) auto;
         padding-inline: 16px;
+      }
+      .outcome {
+        padding-inline: 68px 16px;
+      }
+      .is-current .outcome {
+        display: none;
       }
     }
   `,

@@ -5,7 +5,12 @@ import { Sheet } from './sheet';
 @Component({
   imports: [Sheet],
   template: `
-    <app-sheet [variant]="variant()" [stackPane]="stack()" paneLabel="Selected run">
+    <app-sheet
+      [variant]="variant()"
+      [stackPane]="stack()"
+      [noPane]="noPane()"
+      paneLabel="Selected run"
+    >
       <p>one column</p>
       <ol list>
         runs
@@ -18,6 +23,7 @@ import { Sheet } from './sheet';
 class Host {
   readonly variant = signal<'split' | 'one' | 'wide'>('split');
   readonly stack = signal(false);
+  readonly noPane = signal(false);
 }
 
 describe('Sheet', () => {
@@ -47,6 +53,14 @@ describe('Sheet', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.pane').classList).toContain('stack');
+  });
+
+  it('lets the list take the width when there is nothing beside it', () => {
+    const fixture = TestBed.createComponent(Host);
+    fixture.componentInstance.noPane.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.sheet').classList).toContain('no-pane');
   });
 
   it('shows one column', () => {

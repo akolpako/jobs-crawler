@@ -1,6 +1,4 @@
 - list "To apply":
   - listitem:
-    - button /Staff Software Engineer, Customer Data Aare Data AG, Bern Score \d+ of \d+, green Prepared \d+ Nov/ [pressed]:
-      - text: Staff Software Engineer, Customer Data Aare Data AG, Bern
-      - img /Score \d+ of \d+, green/: /\d+/
-      - text: /Prepared \d+ Nov/
+    - img /Score \d+ of \d+, green/: /\d+/
+    - text: /Staff Software Engineer, Customer Data Aare Data AG, Bern · \d+ Nov Prepared/

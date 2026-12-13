@@ -16,9 +16,13 @@ import { problemMessage } from '../../api/problem';
 import { I18n } from '../../i18n/i18n';
 import { shortDay } from '../../review/review-view';
 import { Confirmation } from '../../shared/confirm/confirmation';
-import { Pill } from '../../shared/pill/pill';
+import { LoadProblem } from '../../shared/load-problem/load-problem';
+import { Tip } from '../../shared/tip/tip';
 import { CvAdvicePart } from './cv-advice';
+import { CvChecks } from './cv-checks';
 import { CvLine } from './cv-line';
+import { CvRecs, RecView } from './cv-recs';
+import { firstSentence } from './cv-text';
 import { CvTextDialog } from './cv-text-dialog';
 import { fileSize } from '../../shared/file-size';
 import { findingLine } from './cv-view';
@@ -26,15 +30,25 @@ import { findingLine } from './cv-view';
 /** How often the CV is read again while Claude reads it. */
 export const ADVICE_POLL_MS = 2000;
 
+/** Checks that only inform, with nothing to fix: they count as passed. */
+const QUIET_CHECKS: ReadonlySet<string> = new Set(['language', 'length', 'file_size']);
+
+/** What a change of the file met: its sentence, and whether choosing another file fixes it. */
+interface Failure {
+  readonly text: string;
+  readonly choose: boolean;
+}
+
 /**
- * Your CV: the one file of the user with what an ATS reads of it and the general recommendations of the model. It adds,
- * replaces (after a question) and deletes the file, opens it and shows its text as read. The page owns the read of
+ * Your CV: the one file of the user with what an ATS reads of it (what passed collapsed) and the general
+ * recommendations of the model; a CV without text is one problem row instead. It adds, replaces (after a question)
+ * and deletes the file, opens it and shows its text as read. The page owns the read of
  * `GET /api/cv`: an upload hands its answer back by `stored`, anything else that changed the CV asks for `reload`,
  * and so does every 2 seconds of a running call.
  */
 @Component({
   selector: 'app-cv-panel',
-  imports: [CvLine, CvAdvicePart, CvTextDialog, Pill],
+  imports: [CvLine, CvAdvicePart, CvChecks, CvRecs, CvTextDialog, LoadProblem, Tip],
   templateUrl: './cv-panel.html',
   styleUrl: './cv-panel.css',
 })
@@ -54,7 +68,7 @@ export class CvPanel {
 
   /** The name of the file being read. */
   protected readonly uploading = signal<string | null>(null);
-  protected readonly uploadError = signal<string | null>(null);
+  protected readonly failure = signal<Failure | null>(null);
   /** A replace or delete met a CV changed in another tab. */
   protected readonly changed = signal(false);
   protected readonly textOpen = signal(false);
@@ -65,13 +79,34 @@ export class CvPanel {
 
   private readonly picker = viewChild.required<ElementRef<HTMLInputElement>>('picker');
 
+  protected readonly quietChecks = QUIET_CHECKS;
   protected readonly cv = computed(() => this.response()?.cv ?? null);
-  protected readonly findings = computed(() =>
-    (this.cv()?.findings ?? []).map((finding) => {
-      const line = findingLine(this.t(), this.i18n.formats(), finding);
-      return { ...line, word: `${line.label} · ${this.t().cv.severity[line.kind] ?? line.kind}` };
-    }),
+  /** No text was read: the pages are pictures. */
+  protected readonly unread = computed(
+    () =>
+      this.cv()?.findings.some(
+        (finding) => finding.key === 'extraction' && finding.level === 'none',
+      ) ?? false,
   );
+  protected readonly findings = computed(() =>
+    (this.cv()?.findings ?? []).map((finding) =>
+      findingLine(this.t(), this.i18n.formats(), finding),
+    ),
+  );
+  protected readonly recs = computed((): RecView[] => {
+    const w = this.t().cv;
+    return (this.cv()?.review.recommendations ?? []).map((rec) => {
+      const [sentence, rest] = firstSentence(rec.suggestion);
+      return {
+        about: w.advice.areas[rec.area] ?? rec.area,
+        high: rec.priority === 'high',
+        priority: w.advice.priority(w.advice.priorities[rec.priority] ?? rec.priority),
+        sentence,
+        quotes: rec.cvQuote.trim() ? [{ from: w.advice.fromCv, text: rec.cvQuote }] : [],
+        rest: [rec.problem, rest].filter((line) => line.trim() !== ''),
+      };
+    });
+  });
   /** `PDF · 2 pages · 184 KB · added 4 Dec`. */
   protected readonly facts = computed(() => {
     const cv = this.cv();
@@ -115,7 +150,9 @@ export class CvPanel {
       await this.api.deleteCv(cv.version);
       this.said.set(w.deleted);
     } catch (error) {
-      if (!this.refused(error)) this.uploadError.set(problemMessage(error, this.t().problem));
+      if (!this.refused(error)) {
+        this.failure.set({ text: problemMessage(error, this.t().problem), choose: false });
+      }
     }
     this.reload.emit();
   }
@@ -148,7 +185,7 @@ export class CvPanel {
     try {
       this.stored.emit(await this.api.uploadCv(file, version));
     } catch (error) {
-      if (!this.refused(error)) this.uploadError.set(problemMessage(error, this.t().problem));
+      if (!this.refused(error)) this.failure.set(this.notTaken(error, version !== null));
     } finally {
       this.uploading.set(null);
     }
@@ -165,9 +202,18 @@ export class CvPanel {
   }
 
   private clearNotes(): void {
-    this.uploadError.set(null);
+    this.failure.set(null);
     this.changed.set(false);
     this.said.set('');
+  }
+
+  /** `Not replaced: …` over a stored CV, with the way to choose another file; `Not added: …` for the first. */
+  private notTaken(error: unknown, replacing: boolean): Failure {
+    const w = this.t().cv;
+    const message = problemMessage(error, this.t().problem);
+    return replacing
+      ? { text: w.notReplaced(message), choose: true }
+      : { text: w.notAdded(message), choose: false };
   }
 
   private factsOf(cv: Cv): string {

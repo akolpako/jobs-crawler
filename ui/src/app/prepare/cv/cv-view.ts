@@ -9,6 +9,8 @@ type FindingWords = CvWords['findings'];
 
 /** A line with a status icon: the word of the icon, the bold words that say the finding, then why. */
 export interface FindingLine {
+  /** The key of the finding, such as `language`. */
+  readonly key: string;
   readonly kind: IconKind;
   readonly label: string;
   readonly head: string;
@@ -30,6 +32,7 @@ export function findingLine(t: Catalog, f: Formats, finding: CvFinding): Finding
   const label = w.labels[finding.key] ?? finding.key;
   const [head, rest] = findingWords(t, f, finding);
   return {
+    key: finding.key,
     kind,
     label: finding.key === 'extraction' && finding.level === 'none' ? w.notRead : label,
     head,

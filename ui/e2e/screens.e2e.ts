@@ -82,16 +82,14 @@ const SCREENS: Screen[] = [
     async open(page) {
       await page.goto('/prepare?list=apply');
       await page
-        .locator('app-pick-list li', { hasText: 'Staff Software Engineer, Customer Data' })
-        .locator('.pick')
+        .locator('app-eval-list li', { hasText: 'Staff Software Engineer, Customer Data' })
+        .locator('.head')
         .click();
-      await expect(page.locator('app-prepare-pane app-cv-fit h4').first()).toBeVisible();
-      await expect(
-        page.getByRole('tab', { name: 'CV & recommendations', selected: true }),
-      ).toBeVisible();
+      await expect(page.locator('app-prepare-page .cv-problem')).toBeVisible();
+      await expect(page.locator('app-prepare-pane app-vacancy-text')).toBeVisible();
     },
     areas: {
-      list: 'app-prepare-page app-pick-list',
+      list: 'app-prepare-page app-eval-list',
       pane: 'app-prepare-page app-prepare-pane',
     },
   },

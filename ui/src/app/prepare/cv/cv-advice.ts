@@ -1,11 +1,13 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { CvAdvice } from '../../api/cv';
 import { usd } from '../../api/money';
 import { Schemas } from '../../api/schemas';
+import { AttentionItem, AttentionList } from '../../digest/attention/attention';
 import { I18n } from '../../i18n/i18n';
 import { shortDay } from '../../review/review-view';
-import { StatusKind } from '../../shared/status-icon/status-icon';
+import { LoadProblem } from '../../shared/load-problem/load-problem';
+import { IconKind } from '../../shared/status-icon/status-icon';
+import { Tip } from '../../shared/tip/tip';
 import { CvLine } from './cv-line';
 import { modelName } from './cv-view';
 
@@ -15,7 +17,7 @@ export type AdviceCall = Pick<
   'state' | 'reason' | 'at' | 'by' | 'model' | 'costUsd'
 >;
 
-/** Reasons the user fixes in Settings → AI: their line links there. */
+/** Reasons the user fixes in Settings → AI: their row's button goes there. */
 const FIXED_IN_SETTINGS: ReadonlySet<string> = new Set([
   'key_rejected',
   'billing',
@@ -25,77 +27,71 @@ const FIXED_IN_SETTINGS: ReadonlySet<string> = new Set([
 /** Reasons that pass by themselves: a warning, not a failure. */
 const PASSING: ReadonlySet<string> = new Set(['interrupted', 'unavailable', 'rate_limited']);
 
+const SETTINGS_AI = '/settings/ai';
+
+/** A failed call the user starts again here: the sentence of the row and the word of its icon. */
+interface Retry {
+  readonly kind: IconKind;
+  readonly label: string;
+  readonly text: string;
+}
+
 /**
- * The recommendations of the model in one of the states of their call: what stops it (no key, CV advice off, no text),
- * not asked yet, running, failed with its reason in words, or done with the recommendations (projected), the model,
- * the price and the day. A new call starts by `start`; while one runs the button is inactive.
+ * The recommendations of the model in one of the states of their call, each one phrase: what stops it (no key, CV
+ * advice off) as a row with the button to Settings → AI, not asked yet as the button alone, running as a line, failed
+ * as a row with the fix, and done as the recommendations (projected) with the day they were checked and Check again.
+ * Done ones stay when a blocker comes later, without the button. The price and who wrote them are in the bubbles.
  */
 @Component({
   selector: 'app-cv-advice',
-  imports: [CvLine, RouterLink],
+  imports: [AttentionList, CvLine, LoadProblem, Tip],
   template: `
     @let w = t().cv.advice;
     @let c = call();
     @if (c.state === 'done') {
       <ng-content />
-    }
-    @switch (advice().blockedBy) {
-      @case ('no_text') {
-        <app-cv-line kind="idle" [label]="w.noTextLabel">{{ w.noText }}</app-cv-line>
-      }
-      @case ('key_missing') {
-        <app-cv-line kind="idle" [label]="w.noKeyLabel"
-          >{{ w.noKey }} <a routerLink="/settings/ai">{{ w.settings }}</a>{{
-            w.noKeyRest
-          }}</app-cv-line
-        >
-      }
-      @case ('advice_off') {
-        <app-cv-line kind="idle" [label]="w.offLabel"
-          >{{ w.off }} <a routerLink="/settings/ai">{{ w.settings }}</a>{{ w.offRest }}</app-cv-line
-        >
-      }
-      @default {
-        @switch (c.state) {
-          @case ('none') {
-            <app-cv-line kind="idle" [label]="w.noneLabel">{{ noneText() ?? w.none }}</app-cv-line>
-          }
-          @case ('running') {
-            <app-cv-line kind="run" [label]="w.runningLabel" role="status"
-              ><b>{{ w.running }}</b
-              >{{ busy() ? w.busy : '' }}{{ w.runningRest }}</app-cv-line
-            >
-          }
-          @case ('failed') {
-            @let failure = failed();
-            <app-cv-line [kind]="failure.kind" [label]="failure.label"
-              ><b>{{ failure.head }}</b> {{ failure.rest }}
-              @if (failure.settings) {
-                <a routerLink="/settings/ai">{{ w.settings }}</a>.
-              }
-            </app-cv-line>
-          }
-        }
-      }
-    }
-    @if (footShown()) {
       <div class="foot">
-        @if (c.state === 'done') {
-          <span>{{ signature() }}</span>
-        }
+        <span class="checked" [appTip]="signature()" tipReach>{{ checked() }}</span>
         @if (advice().blockedBy === null) {
-          <button
-            type="button"
-            class="btn"
-            [class.primary]="c.state === 'none'"
-            [disabled]="c.state === 'running'"
-            [title]="price()"
-            (click)="start.emit()"
-          >
-            {{ buttonLabel() }}
+          <button type="button" class="btn" [appTip]="price()" (click)="start.emit()">
+            {{ w.again }}
           </button>
         }
       </div>
+    } @else if (blocked(); as item) {
+      <app-attention [items]="[item]" />
+    } @else if (advice().blockedBy === 'no_text') {
+      <app-cv-line kind="idle" [label]="w.noTextLabel">{{ w.noText }}</app-cv-line>
+    } @else {
+      @switch (c.state) {
+        @case ('running') {
+          <app-cv-line kind="run" [label]="w.runningTip" role="status">{{
+            busy() ? w.busy : w.running
+          }}</app-cv-line>
+        }
+        @case ('failed') {
+          @if (settingsFix(); as item) {
+            <app-attention [items]="[item]" />
+          } @else {
+            @let retry = retried();
+            <app-load-problem
+              quiet
+              [kind]="retry.kind"
+              [label]="retry.label"
+              [text]="retry.text"
+              [fix]="w.retry"
+              (retried)="start.emit()"
+            />
+          }
+        }
+        @default {
+          <div class="foot">
+            <button type="button" class="btn primary" [appTip]="askTip()" (click)="start.emit()">
+              {{ w.start }}
+            </button>
+          </div>
+        }
+      }
     }
     @if (error(); as message) {
       <p class="error" role="alert">{{ message }}</p>
@@ -114,9 +110,14 @@ const PASSING: ReadonlySet<string> = new Set(['interrupted', 'unavailable', 'rat
       color: var(--faint);
       font-size: var(--t-meta);
     }
-    .btn[disabled] {
-      opacity: 0.55;
+    .checked {
+      border-radius: var(--r-s);
       cursor: default;
+    }
+    app-attention,
+    app-load-problem {
+      display: block;
+      max-width: 76ch;
     }
     .error {
       margin: 10px 0 0;
@@ -130,61 +131,89 @@ export class CvAdvicePart {
   protected readonly t = this.i18n.t;
   readonly call = input.required<AdviceCall>();
   readonly advice = input.required<CvAdvice>();
+  /** What the model reads: the CV alone or a vacancy next to it; it names the call in the bubble of its button. */
+  readonly target = input<'cv' | 'vacancy'>('cv');
   /** The running call was started in another tab: the start answered 409. */
   readonly busy = input(false);
   /** The refusal of the last start, the server's sentence; `null` for none. */
   readonly error = input<string | null>(null);
-  /** What "not asked" says instead of the words of the general recommendations; `null` for those. */
-  readonly noneText = input<string | null>(null);
   readonly start = output<void>();
 
-  protected readonly footShown = computed(
-    () => this.call().state === 'done' || this.advice().blockedBy === null,
-  );
-
-  protected readonly buttonLabel = computed(() => {
+  /** No key or advice switched off: the row with the button to Settings → AI. */
+  protected readonly blocked = computed((): AttentionItem | null => {
     const w = this.t().cv.advice;
-    switch (this.call().state) {
-      case 'done':
-        return w.again;
-      case 'failed':
-        return w.retry;
+    switch (this.advice().blockedBy) {
+      case 'key_missing':
+        return {
+          status: 'idle',
+          label: w.noKeyLabel,
+          text: w.noKey,
+          fix: w.addKey,
+          link: SETTINGS_AI,
+        };
+      case 'advice_off':
+        return { status: 'idle', label: w.offLabel, text: w.off, fix: w.turnOn, link: SETTINGS_AI };
       default:
-        return w.start;
+        return null;
     }
   });
 
+  /** The price of a call, from Settings → AI; empty when the server has no estimate. */
   protected readonly price = computed(() => {
     const estimate = this.advice().estimateUsd;
     return estimate === null ? '' : this.t().cv.advice.price(usd(estimate));
   });
 
-  /** `Sonnet 5.5 · $0.04 · 6 Dec` or `by the agent · 6 Dec`. */
+  /** What the button does and what it costs. */
+  protected readonly askTip = computed(() => {
+    const w = this.t().cv.advice;
+    const reads = this.target() === 'vacancy' ? w.readsVacancy : w.readsCv;
+    return [reads, this.price()].filter(Boolean).join('. ');
+  });
+
+  /** `Checked 6 Dec`. */
+  protected readonly checked = computed(() => {
+    const at = this.call().at;
+    return this.t().cv.advice.checked(at ? shortDay(this.i18n.formats(), at) : '');
+  });
+
+  /** `By Sonnet 5.5 for $0.04` or `By the agent, /jobs prepare`. */
   protected readonly signature = computed(() => {
     const w = this.t().cv.advice;
     const call = this.call();
-    const day = call.at ? shortDay(this.i18n.formats(), call.at) : '';
-    if (call.by === 'agent') return w.byAgent(day);
-    return w.byModel(call.model ? modelName(call.model) : '', usd(call.costUsd), day);
+    if (call.by === 'agent') return w.byAgent;
+    return w.byModel(call.model ? modelName(call.model) : '', usd(call.costUsd));
   });
 
-  protected readonly failed = computed(() => {
+  private readonly reason = computed(() => this.call().reason ?? '');
+  private readonly stopped = computed(() => {
     const w = this.t().cv.advice;
-    const reason = this.call().reason ?? '';
-    const words = w.reasons[reason] ?? w.failedOther;
-    const kind: StatusKind = PASSING.has(reason) ? 'warn' : 'fail';
+    return w.stopped[this.reason()] ?? w.stoppedOther;
+  });
+
+  /** A failure fixed in Settings → AI, such as a rejected key. */
+  protected readonly settingsFix = computed((): AttentionItem | null => {
+    const reason = this.reason();
+    if (!FIXED_IN_SETTINGS.has(reason)) return null;
+    const w = this.t().cv.advice;
+    return {
+      status: 'fail',
+      label: w.failedLabel,
+      text: this.stopped(),
+      fix: w.fixes[reason] ?? w.settings,
+      link: SETTINGS_AI,
+    };
+  });
+
+  protected readonly retried = computed((): Retry => {
+    const w = this.t().cv.advice;
+    const reason = this.reason();
     const label =
       reason === 'interrupted'
         ? w.interruptedLabel
         : reason === 'rate_limited'
           ? w.limitedLabel
           : w.failedLabel;
-    return {
-      kind,
-      label,
-      head: words.head,
-      rest: words.rest,
-      settings: FIXED_IN_SETTINGS.has(reason),
-    };
+    return { kind: PASSING.has(reason) ? 'warn' : 'fail', label, text: this.stopped() };
   });
 }

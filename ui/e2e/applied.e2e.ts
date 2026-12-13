@@ -144,7 +144,7 @@ test.describe('Applied', () => {
   test('shows the application marked in Prepare', async ({ page }) => {
     const { current, pane } = screen(page);
     await page.goto('/prepare?list=apply');
-    await page.locator('app-pick-list li', { hasText: READY_ROLE }).locator('.pick').click();
+    await page.locator('app-eval-list li', { hasText: READY_ROLE }).locator('.head').click();
     const prepare = page.locator('app-prepare-pane');
     await expect(prepare.locator('h3')).toHaveText(READY_ROLE);
     await prepare.getByRole('button', { name: 'Mark applied' }).click();
@@ -153,7 +153,7 @@ test.describe('Applied', () => {
       .getByRole('button', { name: 'Mark applied' })
       .click();
 
-    await prepare.locator('.state-note').getByRole('link', { name: 'Applied' }).click();
+    await prepare.getByRole('link', { name: 'Show in Applied' }).click();
 
     await expect(page).toHaveURL(/\/applied\?id=[0-9a-f]{24}$/);
     await expect(current.locator('.role')).toHaveText(READY_ROLE);

@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { CriteriaVersion } from '../../api/criteria';
 import { StatusChange, VacancyDetail } from '../../api/vacancy';
 import { company, detail } from '../../review/test-data';
+import { tipOf } from '../../shared/tip/tip-testing';
 import { PreparePane } from './prepare-pane';
 
 const VERSION: CriteriaVersion = {
@@ -81,11 +82,15 @@ describe('PreparePane', () => {
     );
   }
 
-  it('shows the head, the facts, why its band, the company and the text', () => {
+  it('shows the head with the company, then why its band, the facts, the company and the text', () => {
     const element = render({ company: company(), version: VERSION, tab: 'vacancy' });
 
     expect(element.querySelector('h3')?.textContent).toBe('Tech Lead Payments');
-    expect(element.querySelector('.pane-head p')?.textContent).toBe('Halden Pay AG, Zurich');
+    expect(element.querySelector('.pane-head p')?.textContent).toBe('Halden Pay AG');
+    expect(texts(element, '.why h4')[0]).toContain('Why Yellow');
+    expect(tipOf(element.querySelector('.why app-score .score')!)).toBe(
+      'Shortlisted 18 Nov. +3 Lead scope, −1 Consulting = 2, 75/100',
+    );
     expect(texts(element, 'app-fact-grid dt')).toEqual([
       'Posted',
       'Location',
@@ -93,18 +98,10 @@ describe('PreparePane', () => {
       'Employment',
       'Source',
     ]);
-    expect(element.querySelector('app-rating-why h4')?.textContent).toContain('Why Yellow');
-    expect(element.querySelector('app-rating-why h4 small')?.textContent).toBe('Score 50 to 79');
-    expect(element.querySelector('app-rating-why .breakdown')?.textContent).toContain(
-      '+3 Lead scope, −1 Consulting',
-    );
     expect(texts(element, 'app-chip')).toEqual([
       'Plus: Lead scope',
       'Minus: Consulting. Show in the text',
     ]);
-    expect(element.querySelector('app-rating-why .summary')?.textContent).toBe(
-      'Leads six engineers.',
-    );
     expect(element.querySelector('app-company-card')?.textContent).toContain(
       'Card acquirer for Swiss merchants.',
     );
@@ -113,16 +110,13 @@ describe('PreparePane', () => {
     );
   });
 
-  it('offers Mark applied, Reject and Open on a shortlisted vacancy, then what comes next and its CV', () => {
+  it('offers Mark applied, Reject and Open on a shortlisted vacancy, then its CV', () => {
     const element = render();
 
     expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
-    expect(texts(element, '.next')).toEqual([
-      'Shortlisted 18 Nov. Send the application yourself, then mark it as applied.',
-    ]);
+    expect(element.querySelector('.next')).toBeNull();
     expect(element.querySelector('app-cv-fit')).not.toBeNull();
     expect(element.querySelector('app-files')).toBeNull();
-    expect(texts(element, 'h4')).not.toContain('Files');
 
     const [applied, reject, open] = element.querySelectorAll<HTMLButtonElement>('.actions button');
     applied.click();
@@ -131,17 +125,31 @@ describe('PreparePane', () => {
     expect(events).toEqual(['applied', 'reject', 'open']);
   });
 
-  it('shows no files of an old preparation and says nothing of them', () => {
+  it('offers the same on an old preparation and shows none of its files', () => {
     const element = render({
       vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
     });
 
     expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
-    expect(texts(element, '.next')).toEqual([
-      'Shortlisted 18 Nov; the agent had it prepared. Send the application yourself, then mark it as applied.',
-    ]);
     expect(element.querySelector('app-files')).toBeNull();
     expect(texts(element, 'h4')).not.toContain('Files');
+  });
+
+  it('shows the vacancy alone without tabs when there is no CV to compare', () => {
+    const element = render({ cvReadable: false, company: company() });
+
+    expect(element.querySelector('[role="tablist"]')).toBeNull();
+    expect(element.querySelector('app-cv-fit')).toBeNull();
+    expect(element.querySelector('app-vacancy-text')).not.toBeNull();
+  });
+
+  it('leaves the head to the row on a phone and puts the actions first', () => {
+    const element = render({ inline: true });
+
+    expect(element.querySelector('.pane-head')).toBeNull();
+    expect(element.querySelector('h3.sr-only')?.textContent).toBe('Tech Lead Payments');
+    expect(element.classList).toContain('inline');
+    expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
   });
 
   it('shows the reasons instead of the actions while rejecting', () => {
@@ -156,40 +164,41 @@ describe('PreparePane', () => {
     expect(events).toEqual(['reason commute']);
   });
 
-  it('shows what was done after Mark applied and a link to its application', () => {
+  it('says it was applied today and leads to its application', () => {
     const element = render({
       list: 'apply',
       vacancy: { ...SHORTLISTED, status: 'prepared', history: HISTORY, preparation: PREPARATION },
       outcome: { kind: 'applied' },
     });
 
-    expect(texts(element, '.state-note > span')).toEqual([
-      'Applied today. Applied shows the application.',
-    ]);
-    expect(texts(element, '.actions button')).toEqual(['Open o']);
-    expect(element.querySelector('.next')).toBeNull();
-
-    expect(element.querySelector('.state-note a')?.getAttribute('href')).toBe(
+    expect(texts(element, '.state-note > span')).toEqual(['Applied today.']);
+    expect(texts(element, '.actions .btn')).toEqual(['Show in Applied', 'Open o']);
+    expect(element.querySelector('.actions a')?.getAttribute('href')).toBe(
       `/applied?vacancy=${SHORTLISTED.id}`,
     );
   });
 
-  it.each([
-    [
-      false,
-      'Rejected: commute. Review → Rejected keeps it for 30 days; from there it can go back to Review.',
-    ],
-    [true, 'Rejected: commute. It does not come back: its application was started.'],
-  ])('says where a rejected vacancy went, started %s', (started, said) => {
-    const element = render({ outcome: { kind: 'rejected', label: 'Commute', started } });
+  it('says why it was rejected and leads to Review → Rejected', () => {
+    const element = render({ outcome: { kind: 'rejected', label: 'Commute', started: false } });
 
-    expect(texts(element, '.state-note > span')).toEqual([said]);
-    expect(texts(element, '.actions button')).toEqual(['Open o']);
+    expect(texts(element, '.state-note > span')).toEqual(['Rejected: commute.']);
+    expect(texts(element, '.actions .btn')).toEqual(['Show in Rejected', 'Open o']);
+    expect(element.querySelector('.actions a')?.getAttribute('href')).toBe('/review?list=rejected');
   });
 
-  it('offers Open alone on a closed vacancy and says what it was', () => {
+  it('says a rejected application that was started cannot go back', () => {
+    const element = render({ outcome: { kind: 'rejected', label: 'Commute', started: true } });
+
+    expect(texts(element, '.state-note > span')).toEqual([
+      'Rejected: commute; it cannot go back to Review.',
+    ]);
+    expect(texts(element, '.actions .btn')).toEqual(['Open o']);
+  });
+
+  it('offers Open alone on a closed vacancy and dates its closing in the bubble of the score', () => {
     const element = render({
       list: 'closed',
+      version: VERSION,
       vacancy: {
         ...SHORTLISTED,
         status: 'closed',
@@ -201,10 +210,9 @@ describe('PreparePane', () => {
       },
     });
 
-    expect(texts(element, '.actions button')).toEqual(['Open o']);
-    expect(texts(element, '.state-note > span')).toEqual([
-      'Closed by the employer · 22 Nov. It was in work; there is nothing to send.',
-    ]);
+    expect(texts(element, '.actions .btn')).toEqual(['Open o']);
+    expect(element.querySelector('.state-note')).toBeNull();
+    expect(tipOf(element.querySelector('.why app-score .score')!)).toMatch(/^Closed 22 Nov\. /);
     expect(element.querySelector('app-files')).toBeNull();
   });
 
@@ -231,14 +239,14 @@ describe('PreparePane', () => {
   it('shows the CV and its recommendations alone on the CV tab, under the head and the actions', () => {
     const element = render({ company: company(), version: VERSION });
 
-    expect(texts(element, '[role="tab"]')).toEqual(['CV & recommendations', 'Vacancy']);
+    expect(texts(element, '[role="tab"]')).toEqual(['CV for this vacancy', 'Vacancy']);
     expect(element.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe('prepare-tab-cv');
     expect(element.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(
       'prepare-tab-cv',
     );
     expect(element.querySelector('[role="tabpanel"] app-cv-fit')).not.toBeNull();
     expect(element.querySelector('app-fact-grid')).toBeNull();
-    expect(element.querySelector('app-rating-why')).toBeNull();
+    expect(element.querySelector('.why')).toBeNull();
     expect(element.querySelector('app-company-card')).toBeNull();
     expect(element.querySelector('app-vacancy-text')).toBeNull();
     expect(texts(element, '.actions button')).toEqual(['Mark applied', 'Reject x', 'Open o']);
@@ -290,7 +298,7 @@ describe('PreparePane', () => {
       tab: 'vacancy',
     });
 
-    expect(element.querySelector('app-rating-why')).toBeNull();
+    expect(element.querySelector('.why')).toBeNull();
     expect(element.querySelector('app-vacancy-text')).not.toBeNull();
   });
 });

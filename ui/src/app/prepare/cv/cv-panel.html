@@ -9,22 +9,13 @@
   (change)="picked()"
 />
 <p class="sr-only" role="status" aria-live="polite">{{ said() }}</p>
+<h2>{{ w.title }}</h2>
 @if (loadError(); as error) {
-  <h2>{{ w.title }}</h2>
-  <div class="load-error" role="alert">
-    <h3>{{ w.loadFailed }}</h3>
-    <p>{{ error }}</p>
-    <button type="button" class="btn primary" (click)="reload.emit()">
-      {{ t().common.retry }}
-    </button>
-  </div>
+  <app-load-problem class="load" [text]="error" (retried)="reload.emit()" />
 } @else if (response() === null) {
-  <h2>{{ w.title }}</h2>
   <p class="note" role="status">{{ t().common.loading }}</p>
 } @else {
   @if (cv(); as cv) {
-    <h2>{{ w.title }}</h2>
-    <p class="rule">{{ w.rule }}</p>
     <div class="file">
       <span class="doc" aria-hidden="true">{{ cv.format === 'docx' ? 'DOCX' : 'PDF' }}</span>
       <div>
@@ -34,96 +25,84 @@
     </div>
     <div class="acts">
       @if (cv.format === 'pdf') {
-        <a class="btn" href="/api/cv/file" target="_blank" rel="noopener" [title]="w.openTip">{{
+        <a class="btn" href="/api/cv/file" target="_blank" rel="noopener" [appTip]="w.openTip">{{
           w.open
         }}</a>
       } @else {
-        <a class="btn" href="/api/cv/file" download [title]="w.downloadTip">{{ w.download }}</a>
+        <a class="btn" href="/api/cv/file" download [appTip]="w.downloadTip">{{ w.download }}</a>
       }
-      <button type="button" class="btn" [title]="w.textTip" (click)="textOpen.set(true)">
-        {{ w.text }}
-      </button>
+      @if (!unread()) {
+        <button type="button" class="btn" (click)="textOpen.set(true)">{{ w.text }}</button>
+      }
       @if (uploading() === null) {
         <button type="button" class="btn" (click)="choose()">{{ w.replace }}</button>
       }
       <button type="button" class="btn" (click)="remove()">{{ w.delete }}</button>
     </div>
     @if (uploading(); as name) {
-      <app-cv-line class="note-line" kind="run" [label]="w.reading"
-        ><b>{{ w.readingFile(name) }}</b></app-cv-line
-      >
+      <app-cv-line class="note-line" kind="run" [label]="w.reading">{{
+        w.readingFile(name)
+      }}</app-cv-line>
     }
-    @if (uploadError(); as error) {
-      <p class="error" role="alert">{{ error }} {{ w.stays }}</p>
+    @if (failure(); as failed) {
+      @if (failed.choose) {
+        <app-load-problem
+          class="problem"
+          [label]="w.notReplacedLabel"
+          [text]="failed.text"
+          [fix]="w.chooseAnother"
+          (retried)="choose()"
+        />
+      } @else {
+        <p class="error" role="alert">{{ failed.text }}</p>
+      }
     }
     @if (changed()) {
-      <p class="changed" role="note">
-        <app-cv-line kind="warn" [label]="w.changedLabel"
-          ><b>{{ w.changed }}</b> {{ w.changedRest }}</app-cv-line
-        >
-      </p>
+      <app-cv-line class="note-line" kind="warn" [label]="w.changedLabel" role="note">{{
+        w.changed
+      }}</app-cv-line>
     }
     <section [attr.aria-label]="w.ats">
-      <h3>
-        {{ w.ats }}<small>{{ w.atsNote }}</small>
-      </h3>
-      <ul class="findings">
-        @for (finding of findings(); track $index) {
-          <li>
-            <app-cv-line [kind]="finding.kind" [label]="finding.word"
-              ><b>{{ finding.head }}</b> {{ finding.rest }}</app-cv-line
-            >
-          </li>
-        }
-      </ul>
+      <h3>{{ w.ats }}</h3>
+      @if (unread()) {
+        <app-load-problem
+          quiet
+          [label]="w.findings.notRead"
+          [text]="w.scan"
+          [fix]="t().prepare.uploadText"
+          (retried)="choose()"
+        />
+      } @else {
+        <app-cv-checks [lines]="findings()" [quiet]="quietChecks" />
+      }
     </section>
-    <section [attr.aria-label]="w.recommendations">
-      <h3>{{ w.recommendations }}</h3>
-      <app-cv-advice
-        [call]="cv.review"
-        [advice]="response()!.advice"
-        [busy]="busy()"
-        [error]="startError()"
-        (start)="startReview()"
-      >
-        <ol class="recs">
-          @for (rec of cv.review.recommendations; track $index) {
-            <li>
-              <div class="meta">
-                <app-pill
-                  [tone]="rec.priority === 'high' ? 'violet' : 'neutral'"
-                  [text]="w.advice.priorities[rec.priority] ?? rec.priority"
-                />
-                <app-pill [text]="w.advice.areas[rec.area] ?? rec.area" />
-              </div>
-              @if (rec.cvQuote) {
-                <q
-                  ><span class="from">{{ w.advice.fromCv }}</span
-                  >{{ rec.cvQuote }}</q
-                >
-              }
-              <p class="problem">{{ rec.problem }}</p>
-              <p class="suggestion">{{ rec.suggestion }}</p>
-            </li>
-          }
-        </ol>
-      </app-cv-advice>
-    </section>
+    @if (!unread()) {
+      <section [attr.aria-label]="w.recommendations">
+        <h3>{{ w.recommendations }}</h3>
+        <app-cv-advice
+          [call]="cv.review"
+          [advice]="response()!.advice"
+          [busy]="busy()"
+          [error]="startError()"
+          (start)="startReview()"
+        >
+          <app-cv-recs [recs]="recs()" />
+        </app-cv-advice>
+      </section>
+    }
   } @else {
-    <h2>{{ w.title }}</h2>
-    <p class="rule">{{ w.ruleEmpty }}</p>
     <div class="drop">
       <h3>{{ w.dropTitle }}</h3>
       <p>{{ w.dropText }}</p>
       @if (uploading(); as name) {
-        <app-cv-line class="reading" kind="run" [label]="w.reading"
-          ><b>{{ w.readingFile(name) }}</b></app-cv-line
-        >
+        <app-cv-line class="reading" kind="run" [label]="w.reading">{{
+          w.readingFile(name)
+        }}</app-cv-line>
       } @else {
-        <button type="button" class="btn primary" (click)="choose()">{{ w.add }}</button>
+        <button type="button" class="btn primary" (click)="choose()">{{ w.chooseFile }}</button>
       }
-      @if (uploadError(); as error) {
-        <p class="error" role="alert">{{ error }}</p>
+      @if (failure(); as failed) {
+        <p class="error" role="alert">{{ failed.text }}</p>
       }
     </div>
   }

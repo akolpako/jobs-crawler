@@ -1,14 +1,26 @@
 - heading "Staff Software Engineer, Customer Data" [level=3]
-- paragraph: Aare Data AG, Bern
+- paragraph: Aare Data AG
 - button "Mark applied"
 - button "Reject x"
 - button "Open o"
-- paragraph: /Shortlisted \d+ Nov; the agent had it prepared\. Send the application yourself, then mark it as applied\./
-- tablist "This vacancy":
-  - tab "CV & recommendations" [selected]
-  - tab "Vacancy"
-- tabpanel "CV & recommendations":
-  - heading "CV for this vacancy" [level=4]
-  - paragraph: Add your CV to see which words of this vacancy it has and what to stress.
-  - link "Add CV":
-    - /url: /prepare?list=cv
+- heading /Why Green Score \d+ of \d+, green/ [level=4]:
+  - text: Why Green
+  - img /Score \d+ of \d+, green/: /\d+/
+- text: "+ Plus: Staff scope + Plus: Java, Spring, Kafka + Plus: Regulated domain"
+- term: Posted
+- definition: /\d+ Nov/
+- term: Location
+- definition:
+  - link "Bern":
+    - /url: /settings/places?place=:id
+- term: Source
+- definition:
+  - link "jobs.ch":
+    - /url: https://www.jobs.ch/en/vacancies/detail/s1/
+- heading "Vacancy text" [level=4]
+- paragraph: Aare Data AG keeps the customer records of Swiss insurers.
+- paragraph: "What you will do:"
+- list:
+  - listitem: Own the customer data platform in Java and PostgreSQL
+  - listitem: Move its services to AWS with the team
+- paragraph: English is our working language.

@@ -16,4 +16,17 @@ describe('LoadProblem', () => {
     expect(problem.querySelector('button')?.textContent?.trim()).toBe('Retry');
     expect(retried).toBe(1);
   });
+
+  it('names its button after another fix and says a state found on opening without alerting', () => {
+    const fixture = TestBed.createComponent(LoadProblem);
+    fixture.componentRef.setInput('text', 'No text read: the pages are pictures.');
+    fixture.componentRef.setInput('fix', 'Upload a text PDF');
+    fixture.componentRef.setInput('kind', 'warn');
+    fixture.componentRef.setInput('quiet', true);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.querySelector('button')?.textContent?.trim()).toBe('Upload a text PDF');
+  });
 });

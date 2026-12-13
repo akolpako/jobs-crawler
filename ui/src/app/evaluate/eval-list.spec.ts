@@ -46,6 +46,18 @@ describe('EvalList', () => {
     expect(picked).toEqual(['c', 'a', 'a', 'c', 'c']);
   });
 
+  it('dims a decided row and says under it what was done', () => {
+    const fixture = TestBed.createComponent(EvalList);
+    fixture.componentRef.setInput('rows', [{ ...ROWS[0], outcome: 'Applied today.' }, ROWS[1]]);
+    fixture.componentRef.setInput('label', 'To apply');
+    fixture.detectChanges();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
+
+    expect(rows.map((row) => row.classList.contains('decided'))).toEqual([true, false]);
+    expect(rows[0].querySelector('.outcome')?.textContent).toBe('Applied today.');
+    expect(rows[1].querySelector('.outcome')).toBeNull();
+  });
+
   it('picks a row by a click', () => {
     const { rows, picked } = render('a');
 

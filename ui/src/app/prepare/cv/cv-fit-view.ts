@@ -22,10 +22,18 @@ function languageLine(t: Catalog, f: Formats, finding: CvFinding): FindingLine {
   const label = t.cv.findings.labels['language_match'];
   const vacancy = finding.vacancyLanguage;
   const cv = finding.language;
-  if (!vacancy || !cv) return { kind: 'info', label, head: w.languageUnknown, rest: '' };
+  if (!vacancy || !cv)
+    return { key: finding.key, kind: 'info', label, head: w.languageUnknown, rest: '' };
   if (vacancy === cv)
-    return { kind: 'ok', label, head: w.languageSame(f.languageName(cv)), rest: '' };
+    return {
+      key: finding.key,
+      kind: 'ok',
+      label,
+      head: w.languageSame(f.languageName(cv)),
+      rest: '',
+    };
   return {
+    key: finding.key,
     kind: 'info',
     label,
     head: w.languageOther(f.languageName(vacancy), f.languageName(cv)),
@@ -37,6 +45,12 @@ function headlineLine(t: Catalog, finding: CvFinding): FindingLine {
   const w = t.prepare.fit;
   const label = t.cv.findings.labels['headline'];
   return finding.severity === 'ok'
-    ? { kind: 'ok', label, head: w.headlineNamed, rest: '' }
-    : { kind: 'info', label, head: w.headlineMissing, rest: w.headlineRole(finding.role ?? '') };
+    ? { key: finding.key, kind: 'ok', label, head: w.headlineNamed, rest: '' }
+    : {
+        key: finding.key,
+        kind: 'info',
+        label,
+        head: w.headlineMissing,
+        rest: w.headlineRole(finding.role ?? ''),
+      };
 }

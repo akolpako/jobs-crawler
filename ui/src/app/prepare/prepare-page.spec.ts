@@ -14,7 +14,7 @@ import { company, detail, summary } from '../review/test-data';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { PreparePage } from './prepare-page';
 import { CvResponse } from '../api/cv';
-import { cvFit, cvResponse } from './cv/test-data';
+import { cvFit, cvResponse, finding, storedCv } from './cv/test-data';
 
 const REASONS = [
   { key: 'commute', label: 'Commute', recent: 2 },
@@ -89,6 +89,10 @@ describe('PreparePage', () => {
   /** What `GET /api/cv` answers. */
   let cv: CvResponse = cvResponse();
   let cvDown = false;
+  /** The CV for a vacancy is not answered yet: its reads wait in `heldFits`. */
+  let fitHeld = false;
+  let heldFits: TestRequest[] = [];
+  let fitReads: string[] = [];
 
   async function open(
     url: string,
@@ -97,6 +101,8 @@ describe('PreparePage', () => {
   ): Promise<void> {
     lists = shown;
     listReads = [];
+    fitReads = [];
+    heldFits = [];
     vacancyReads = [];
     group = similar;
     TestBed.configureTestingModule({
@@ -147,7 +153,9 @@ describe('PreparePage', () => {
       listReads.push(read.request.urlWithParams);
       read.flush(page(lists['closed'] ?? []));
     } else if (url.endsWith('/cv-fit')) {
-      read.flush(cvFit());
+      fitReads.push(url);
+      if (fitHeld) heldFits.push(read);
+      else read.flush(cvFit());
     } else if (url.endsWith('/related')) {
       read.flush({ id: url.split('/')[3], members: group });
     } else if (url.startsWith('/api/vacancies/')) {
@@ -227,19 +235,26 @@ describe('PreparePage', () => {
     failing = null;
     cv = cvResponse();
     cvDown = false;
+    fitHeld = false;
   });
 
-  it('opens To apply, the lists counted in the side panel, Closed under Other', async () => {
+  it('opens To apply, the lists counted in the side panel without labels, Closed behind Other on a phone', async () => {
     await open('/prepare', { apply: [HALDEN, SIHLTAL], closed: [LINDWURM] });
 
     expect(navRows()).toEqual(['Your CV', 'To apply 2', 'Closed by the employer 1']);
-    expect(texts('app-screen-nav .rows .note')).toEqual(['CV_Mira_Beispiel.pdf']);
-    expect(texts('app-screen-nav .rows .label')).toEqual(['Other']);
-    expect(texts('app-screen-nav .segments button')).toEqual(['CV', 'To apply 2', 'Closed 1']);
-    expect(element.querySelector('.screen-head h2')?.textContent).toBe('To apply');
-    expect(texts('.screen-head p')).toEqual([]);
+    expect(element.querySelector('app-screen-nav .rows .note')).toBeNull();
+    expect(element.querySelector('app-screen-nav .rows .label')).toBeNull();
+    expect(element.querySelector('app-screen-nav .rows .want')).toBeNull();
+    expect(texts('app-screen-nav .menu-mode .tile:not(.other)')).toEqual(['Your CV', 'To apply 2']);
+    expect(texts('app-screen-nav .menu-mode .menu-label')).toEqual(['Other']);
+    expect(texts('app-screen-nav .menu-mode [role=menuitemradio] .name')).toEqual([
+      'Closed by the employer',
+    ]);
+    expect(element.querySelector('.screen-head h2')?.textContent?.trim()).toBe('To apply');
+    expect(element.querySelector('app-attention')).toBeNull();
+    expect(texts('app-stage-hint h2, app-stage-hint .title').join(' ')).toContain('Your turn');
     expect(texts('app-stage-hint p')).toEqual([
-      'Add your CV here and get its checks. /jobs prepare in Claude Code does the same.',
+      'Send each application yourself, then mark it as applied. One CV serves every application: Your CV checks it without a model and, with an API key, Claude recommends what to change. The agent does the same with /jobs prepare.',
     ]);
   });
 
@@ -248,23 +263,23 @@ describe('PreparePage', () => {
       apply: [HALDEN, AAREBLICK, { ...ROTSEE, status: 'preparing' }],
     });
 
-    expect(texts('app-pick-list li app-pill')).toEqual(['Prepared', 'In work']);
+    expect(texts('app-eval-list li app-pill')).toEqual(['Prepared', 'In work']);
   });
 
-  it('lists the vacancies with their score, its breakdown and the day posted, no status pill', async () => {
+  it('lists the vacancies in the rows of Review: score, its breakdown and the day posted, no status pill', async () => {
     await open('/prepare?list=apply', { apply: [HALDEN, SIHLTAL] });
 
-    expect(texts('app-pick-list .role')).toEqual(['Tech Lead Payments', 'Senior Java Engineer']);
-    expect(texts('app-pick-list app-score')).toEqual(['88', '64']);
+    expect(texts('app-eval-list .role')).toEqual(['Tech Lead Payments', 'Senior Java Engineer']);
+    expect(texts('app-eval-list app-score')).toEqual(['88', '64']);
     expect(
-      element.querySelector('app-pick-list app-score .score')?.getAttribute('aria-description'),
+      element.querySelector('app-eval-list app-score .score')?.getAttribute('aria-description'),
     ).toBe('+4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100');
-    expect(texts('app-pick-list .date')).toEqual(['13 Nov', '11 Nov']);
-    expect(element.querySelector('app-pick-list app-pill')).toBeNull();
+    expect(texts('app-eval-list .when')).toEqual(['· 13 Nov', '· 11 Nov']);
+    expect(element.querySelector('app-eval-list app-pill')).toBeNull();
     expect(element.querySelector('app-pager')).toBeNull();
   });
 
-  it('shows the current row with its actions, what comes next, its CV and the Review pane', async () => {
+  it('shows the current row with its actions and the CV for this vacancy', async () => {
     await open('/prepare?list=apply', { apply: [HALDEN, SIHLTAL] });
 
     const pane = element.querySelector('app-prepare-pane') as HTMLElement;
@@ -274,16 +289,32 @@ describe('PreparePage', () => {
       'Reject x',
       'Open o',
     ]);
-    expect(texts('app-prepare-pane .next')).toEqual([
-      'Shortlisted 20 Nov. Send the application yourself, then mark it as applied.',
+    expect(texts('app-prepare-pane [role=tab][aria-selected=true]')).toEqual([
+      'CV for this vacancy',
     ]);
-    expect(pane.querySelector('app-cv-fit h4')?.textContent).toContain('CV for this vacancy');
+    expect(pane.querySelector('app-cv-fit .chip.found')?.textContent?.trim()).toBe('Kafka');
     expect(pane.querySelector('app-company-card')).toBeNull();
 
     button('Open o').click();
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/vacancy/v1');
+  });
+
+  it('shows the list once the CV for the current vacancy answered, which it reads once', async () => {
+    fitHeld = true;
+    await open('/prepare?list=apply', { apply: [HALDEN, SIHLTAL] });
+
+    expect(element.querySelector('app-eval-list')).toBeNull();
+    expect(texts('app-sheet .note')).toEqual(['Loading…']);
+
+    fitHeld = false;
+    heldFits.forEach((read) => read.flush(cvFit()));
+    await settle();
+
+    expect(texts('app-eval-list .role')).toEqual(['Tech Lead Payments', SIHLTAL.role]);
+    expect(element.querySelector('app-cv-fit .chip.found')?.textContent?.trim()).toBe('Kafka');
+    expect(fitReads).toEqual(['/api/vacancies/v1/cv-fit']);
   });
 
   it('offers the similar postings in the head of the pane and opens them with r', async () => {
@@ -315,7 +346,7 @@ describe('PreparePage', () => {
     expect(router.url).toBe('/prepare?list=apply&id=v2&tab=vacancy');
     expect(element.querySelector('app-prepare-pane app-vacancy-text')).not.toBeNull();
 
-    button('CV & recommendations').click();
+    button('CV for this vacancy').click();
     await settle();
 
     expect(router.url).toBe('/prepare?list=apply&id=v2');
@@ -345,7 +376,7 @@ describe('PreparePage', () => {
 
     expect(TestBed.inject(Router).url).toBe('/prepare?list=apply&id=v2');
     expect(listReads).toEqual([]);
-    expect(texts('app-pick-list .role')).toEqual(['Tech Lead Payments', 'Senior Java Engineer']);
+    expect(texts('app-eval-list .role')).toEqual(['Tech Lead Payments', 'Senior Java Engineer']);
   });
 
   describe('Mark applied', () => {
@@ -361,7 +392,7 @@ describe('PreparePage', () => {
       const question = await vi.waitFor(() => TestBed.inject(Confirmation).question()!);
       expect(question).toEqual({
         title: 'Mark as applied?',
-        text: 'Staff Software Engineer at Aareblick Health AG moves to Applied with today as the day it was sent. This cannot be taken back.',
+        text: 'Staff Software Engineer at Aareblick Health AG moves to Applied, dated today. This cannot be taken back.',
         confirm: 'Mark applied',
       });
       TestBed.inject(Confirmation).answer(true);
@@ -370,11 +401,9 @@ describe('PreparePage', () => {
       request.flush(detail({ id: 'v3', status: 'applied' }));
       await settle();
 
-      expect(texts('app-pick-list li.is-decided .outcome')).toEqual(['Applied today.']);
-      expect(texts('app-prepare-pane .state-note > span')).toEqual([
-        'Applied today. Applied shows the application.',
-      ]);
-      expect(element.querySelector('app-prepare-pane .state-note a')?.getAttribute('href')).toBe(
+      expect(texts('app-eval-list li.decided .outcome')).toEqual(['Applied today.']);
+      expect(texts('app-prepare-pane .state-note > span')).toEqual(['Applied today.']);
+      expect(element.querySelector('app-prepare-pane .actions a')?.getAttribute('href')).toBe(
         '/applied?vacancy=v3',
       );
       expect(navRows()[1]).toBe('To apply 1');
@@ -387,7 +416,7 @@ describe('PreparePage', () => {
       await settle();
 
       expect(http.match({ method: 'PATCH' })).toEqual([]);
-      expect(element.querySelector('app-pick-list li.is-decided')).toBeNull();
+      expect(element.querySelector('app-eval-list li.decided')).toBeNull();
     });
 
     it('says why the server refused on 409 and reads the vacancy and its list again', async () => {
@@ -406,7 +435,7 @@ describe('PreparePage', () => {
       expect(texts('.notice-error')).toEqual([
         'Staff Software Engineer: Vacancy v3 is APPLIED, expected [SHORTLISTED, PREPARING, PREPARED]',
       ]);
-      expect(element.querySelector('app-pick-list li.is-decided')).toBeNull();
+      expect(element.querySelector('app-eval-list li.decided')).toBeNull();
       expect(listReads).toEqual([
         '/api/vacancies?page=0&status=shortlisted&status=preparing&status=prepared',
       ]);
@@ -422,10 +451,8 @@ describe('PreparePage', () => {
       request.flush(detail({ id: 'v1', status: 'applied' }));
       await settle();
 
-      expect(texts('app-pick-list li.is-decided .outcome')).toEqual(['Applied today.']);
-      expect(texts('app-prepare-pane .state-note > span')).toEqual([
-        'Applied today. Applied shows the application.',
-      ]);
+      expect(texts('app-eval-list li.decided .outcome')).toEqual(['Applied today.']);
+      expect(texts('app-prepare-pane .actions .btn')).toEqual(['Show in Applied', 'Open o']);
     });
   });
 
@@ -482,11 +509,9 @@ describe('PreparePage', () => {
       request.flush(detail({ id: 'v1', status: 'rejected' }));
       await settle();
 
-      expect(texts('app-pick-list li.is-decided .outcome')).toEqual(['Rejected: commute.']);
-      expect(texts('app-prepare-pane .state-note > span')).toEqual([
-        'Rejected: commute. Review → Rejected keeps it for 30 days; from there it can go back to Review.',
-      ]);
-      expect(texts('app-prepare-pane .actions button')).toEqual(['Open o']);
+      expect(texts('app-eval-list li.decided .outcome')).toEqual(['Rejected: commute.']);
+      expect(texts('app-prepare-pane .state-note > span')).toEqual(['Rejected: commute.']);
+      expect(texts('app-prepare-pane .actions .btn')).toEqual(['Show in Rejected', 'Open o']);
 
       await press('j');
       await press('k');
@@ -506,16 +531,15 @@ describe('PreparePage', () => {
   });
 
   describe('Closed by the employer', () => {
-    it('lists the closed vacancies with the day of closing, the day posted in its hint, and Open alone', async () => {
+    it('lists the closed vacancies of 30 days with the day of closing, and Open alone', async () => {
       await open('/prepare?list=closed', { closed: [LINDWURM] });
 
       expect(listReads).toContain('/api/vacancies/closed?page=0');
-      expect(element.querySelector('.screen-head h2')?.textContent).toBe('Closed by the employer');
-      expect(texts('app-pick-list .date')).toEqual(['closed 14 Nov']);
-      expect(element.querySelector('app-pick-list .date')?.getAttribute('aria-description')).toBe(
-        'Posted 5 Nov',
-      );
-      expect(texts('app-prepare-pane .actions button')).toEqual(['Open o']);
+      expect(texts('.screen-head h2')).toEqual(['Closed by the employer last 30 days']);
+      expect(texts('app-eval-list .when')).toEqual(['· closed 14 Nov']);
+      expect(texts('app-prepare-pane .actions .btn')).toEqual(['Open o']);
+      expect(element.querySelector('app-prepare-pane [role=tablist]')).toBeNull();
+      expect(element.querySelector('app-attention')).toBeNull();
 
       await press('x');
 
@@ -535,9 +559,9 @@ describe('PreparePage', () => {
   it('leads to Review when nothing is shortlisted', async () => {
     await open('/prepare', {});
 
-    expect(element.querySelector('.screen-head h2')?.textContent).toBe('To apply');
+    expect(element.querySelector('.screen-head h2')?.textContent?.trim()).toBe('To apply');
     expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Nothing to apply to');
-    expect(element.querySelector('.pane-empty')?.textContent).toBe('Nothing selected');
+    expect(element.querySelector('app-sheet .sheet.no-pane')).not.toBeNull();
     const go = element.querySelector('app-empty-state button') as HTMLButtonElement;
     expect(go.textContent?.trim()).toBe('Go to Review');
 
@@ -553,30 +577,53 @@ describe('PreparePage', () => {
 
       expect(element.querySelector('app-cv-panel h2')?.textContent).toBe('Your CV');
       expect(texts('app-cv-panel .file b')).toEqual(['CV_Mira_Beispiel.pdf']);
-      expect(element.querySelector('app-pick-list')).toBeNull();
+      expect(element.querySelector('app-eval-list')).toBeNull();
       expect(
         element.querySelector('app-screen-nav .rows button[aria-current=page] .name')?.textContent,
       ).toContain('Your CV');
     });
 
-    it('opens by itself when nothing waits and there is no CV, Add CV violet', async () => {
+    it('opens by itself when nothing waits and there is no CV', async () => {
       cv = cvResponse(null);
 
       await open('/prepare', {});
 
       expect(TestBed.inject(Router).url).toBe('/prepare?list=cv');
-      expect(texts('app-screen-nav .rows button.want')).toEqual(['Add CV']);
-      expect(texts('app-screen-nav .segments button.want')).toEqual(['Add CV']);
+      expect(element.querySelector('app-screen-nav .want')).toBeNull();
       expect(texts('app-cv-panel .drop h3')).toEqual(['Add your CV']);
     });
 
-    it('leaves the lists first while a vacancy waits, even without a CV', async () => {
+    it('leaves the lists first while a vacancy waits without a CV, the CV one row above them', async () => {
       cv = cvResponse(null);
 
       await open('/prepare', { apply: [HALDEN] });
 
       expect(TestBed.inject(Router).url).toBe('/prepare?list=apply');
-      expect(texts('app-screen-nav .rows button')[0]).toBe('Add CV');
+      expect(navRows()[0]).toBe('Your CV');
+      expect(texts('app-attention .text')).toEqual([
+        'No CV yet: vacancies are not compared with it.',
+      ]);
+      expect(element.querySelector('app-attention a.btn')?.getAttribute('href')).toBe(
+        '/prepare?list=cv',
+      );
+      expect(element.querySelector('app-prepare-pane [role=tablist]')).toBeNull();
+      expect(element.querySelector('app-prepare-pane app-vacancy-text')).not.toBeNull();
+    });
+
+    it('says a CV of pictures has no text in one row above the list', async () => {
+      cv = cvResponse(
+        storedCv({
+          findings: [finding({ key: 'extraction', severity: 'fail', level: 'none', chars: 0 })],
+        }),
+      );
+
+      await open('/prepare?list=apply', { apply: [HALDEN] });
+
+      expect(texts('app-attention .text')).toEqual([
+        'Your CV has no text: vacancies are not compared with it.',
+      ]);
+      expect(texts('app-attention a.btn')).toEqual(['Upload a text PDF']);
+      expect(element.querySelector('app-prepare-pane app-cv-fit')).toBeNull();
     });
 
     it('opens the lists when the CV cannot be read', async () => {
@@ -593,6 +640,7 @@ describe('PreparePage', () => {
     failing = 'shortlisted';
     await open('/prepare?list=apply', {});
 
-    expect(texts('.notice-error')).toEqual(['The server failed; its log says why.']);
+    expect(texts('app-load-problem .text')).toEqual(['The server failed; its log says why.']);
+    expect(element.querySelector('app-sheet .sheet.no-pane')).not.toBeNull();
   });
 });

@@ -18,11 +18,14 @@ async function addCv(page: Page): Promise<void> {
 }
 
 test.describe('Your CV', () => {
-  test('without a CV offers Add CV, violet in the side panel', async ({ page }) => {
+  test('without a CV offers to choose a file and no violet button in the side panel', async ({
+    page,
+  }) => {
     await openCv(page);
 
     await expect(panel(page).locator('.drop h3')).toHaveText('Add your CV');
-    await expect(page.locator('app-screen-nav .rows button.want')).toHaveText('Add CV');
+    await expect(panel(page).getByRole('button', { name: 'Choose file' })).toBeVisible();
+    await expect(page.locator('app-screen-nav button.want')).toHaveCount(0);
     await expectAccessible(page, 'app-prepare-page');
   });
 
@@ -31,13 +34,14 @@ test.describe('Your CV', () => {
 
     await addCv(page);
 
-    await expect(page.locator('app-screen-nav .rows .note')).toHaveText(FILE_NAME);
     await expect(panel(page).locator('.file div span')).toContainText('PDF · 1 page');
-    const findings = panel(page).locator('.findings li');
-    await expect(findings.first()).toContainText('Read in full');
-    await expect(findings.filter({ hasText: 'Fonts not embedded' })).toContainText('Helvetica');
+    const checks = panel(page).locator('app-cv-checks');
+    await expect(checks.locator('app-more')).toContainText(/\d+ checks? passed/);
+    await expect(checks.locator('.lines li', { hasText: 'Fonts not embedded' })).toContainText(
+      'Helvetica',
+    );
     await expect(panel(page).locator('app-cv-advice')).toContainText(
-      'Recommendations need an API key in Settings → AI.',
+      'Recommendations need an API key.',
     );
     await expectAccessible(page, 'app-prepare-page');
   });
@@ -46,7 +50,7 @@ test.describe('Your CV', () => {
     await uploadElsewhere(request);
     await openCv(page);
 
-    await panel(page).getByRole('button', { name: 'Text', exact: true }).click();
+    await panel(page).getByRole('button', { name: 'Show parsed text' }).click();
 
     const window = page.getByRole('dialog', { name: 'Text of your CV as a parser reads it' });
     await expect(window.locator('pre')).toContainText('Designed the event model');
@@ -62,7 +66,7 @@ test.describe('Your CV', () => {
       .locator('input[type=file]')
       .setInputFiles({ name: 'cv.txt', mimeType: 'text/plain', buffer: Buffer.from('Mira') });
 
-    await expect(panel(page).locator('.drop [role=alert]')).toContainText('PDF');
+    await expect(panel(page).locator('.drop [role=alert]')).toContainText(/^Not added: .*PDF/);
     await expect(panel(page).locator('.drop h3')).toHaveText('Add your CV');
   });
 
@@ -79,8 +83,8 @@ test.describe('Your CV', () => {
     await expect(question).toContainText('Replace your CV?');
     await question.getByRole('button', { name: 'Replace' }).click();
 
-    await expect(panel(page).locator('.changed')).toContainText(
-      'Your CV changed in another tab; it shows as stored now.',
+    await expect(panel(page)).toContainText(
+      'Your CV changed in another tab: this is the stored one.',
     );
     await expectAccessible(page, 'app-prepare-page');
   });
@@ -92,9 +96,10 @@ test.describe('Your CV', () => {
     await addCv(page);
 
     const advice = panel(page).locator('app-cv-advice');
-    await expect(advice).toContainText('Anthropic limits the requests of this key now.', {
-      timeout: 15_000,
-    });
+    await expect(advice).toContainText(
+      'Recommendations stopped: Anthropic limits the requests of this key.',
+      { timeout: 15_000 },
+    );
     await expect(advice.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
@@ -112,7 +117,7 @@ test.describe('Your CV', () => {
     await addCv(page);
 
     await expect(panel(page).locator('app-cv-advice')).toContainText(
-      'CV advice is off in Settings → AI',
+      'CV advice is off: your CV is sent nowhere.',
     );
   });
 
@@ -147,7 +152,7 @@ for (const look of [
         fullPage: true,
         mask: await dayMasks(page, {
           'app-cv-panel .file div span': 260,
-          'app-cv-advice .foot span': 170,
+          'app-cv-advice .foot .checked': 170,
         }),
       });
       await expectStructure(panel(page), 'cv-panel.aria.yml');

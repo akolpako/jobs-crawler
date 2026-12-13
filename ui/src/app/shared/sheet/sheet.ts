@@ -19,6 +19,7 @@ import { KeyHints } from '../key-hints/key-hints';
       [class.early]="early()"
       [class.keys-off]="keysOff()"
       [class.empty-pane-hidden]="emptyPaneHidden()"
+      [class.no-pane]="noPane()"
     >
       @if (variant() === 'one') {
         <ng-content />
@@ -70,8 +71,10 @@ import { KeyHints } from '../key-hints/key-hints';
         display: none;
       }
     }
-    .keys:empty {
-      display: none;
+    .keys:empty,
+    .no-pane .pane,
+    .no-pane .keys {
+      display: none !important;
     }
     /* The "Keys" button of a hidden strip sits in the bottom right corner: the end of the scroll stays clear of it.
        The strip and its button are there only from 1180px and with a mouse. */
@@ -118,6 +121,12 @@ import { KeyHints } from '../key-hints/key-hints';
       }
       .wide {
         grid-template-columns: minmax(0, 1fr) var(--pane-width, 380px);
+      }
+      .split.no-pane {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .no-pane .listcol {
+        border-right: 0;
       }
       .listcol {
         overflow-y: auto;
@@ -170,6 +179,8 @@ export class Sheet {
   readonly stackPane = input(false);
   /** A pane under the list shows only when it has something: an empty one would move down as the list arrives. */
   readonly emptyPaneHidden = input(false);
+  /** Nothing to show beside the list, such as an empty list: the list takes the width and there is no pane. */
+  readonly noPane = input(false);
   /** Two columns, list and pane, from 900px rather than 1180px (Review: decided by the user 19 Nov 2026). */
   readonly early = input(false);
   /** Name of the reading pane for screen readers. */

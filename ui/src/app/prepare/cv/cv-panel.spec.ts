@@ -5,7 +5,7 @@ import { CvResponse } from '../../api/cv';
 import { flushProblem } from '../../api/problem-testing';
 import { Confirmation } from '../../shared/confirm/confirmation';
 import { ADVICE_POLL_MS, CvPanel } from './cv-panel';
-import { cvResponse, NOT_ASKED, storedCv } from './test-data';
+import { cvResponse, finding, NOT_ASKED, storedCv } from './test-data';
 import { tipOf } from '../../shared/tip/tip-testing';
 
 const NEW_FILE = new File(['%PDF-1.4 invented'], 'CV_Mira_Beispiel_2026.pdf', {
@@ -81,18 +81,20 @@ describe('CvPanel', () => {
   it('says the CV could not be read and reads again on Retry', () => {
     render(null, 'The server is not reachable.');
 
-    expect(texts('.load-error h3')).toEqual(['Could not read your CV']);
+    expect(texts('h2')).toEqual(['Your CV']);
+    expect(texts('app-load-problem .text')).toEqual(['The server is not reachable.']);
     button('Retry').click();
 
     expect(reloads).toBe(1);
   });
 
   describe('without a CV', () => {
-    it('offers Add CV in a dashed box', () => {
+    it('offers to choose a file in a dashed box', () => {
       render(cvResponse(null));
 
       expect(texts('.drop h3')).toEqual(['Add your CV']);
       expect(texts('.drop p')).toEqual(['PDF or Word (.docx), up to 5 MB.']);
+      expect(texts('.drop button')).toEqual(['Choose file']);
       expect(element.querySelector('input[type=file]')?.getAttribute('accept')).toBe('.pdf,.docx');
       expect(element.querySelector('section')).toBeNull();
     });
@@ -126,7 +128,7 @@ describe('CvPanel', () => {
       await settle();
 
       expect(texts('.drop [role=alert]')).toEqual([
-        'This file is not a PDF or a Word document (.docx).',
+        'Not added: This file is not a PDF or a Word document (.docx).',
       ]);
       expect(stored).toEqual([]);
     });
@@ -143,6 +145,8 @@ describe('CvPanel', () => {
       expect(open.getAttribute('href')).toBe('/api/cv/file');
       expect(open.target).toBe('_blank');
       expect(open.hasAttribute('download')).toBe(false);
+      expect(open.hasAttribute('title')).toBe(false);
+      expect(tipOf(open)).toBe('Opens the PDF in a new tab');
     });
 
     it('downloads a Word file instead of opening it', () => {
@@ -154,31 +158,76 @@ describe('CvPanel', () => {
       expect(texts('.file div span')).toEqual(['Word · 184 KB · added 4 Dec']);
     });
 
-    it('lists what an ATS sees, each with the word of its icon', () => {
+    it('lists what an ATS should know and collapses what passed', () => {
       render(cvResponse());
 
-      expect(texts('.findings li .words')).toEqual([
-        'Read in full: 4 812 characters.',
-        'Phone only in the header or footer, which many ATS skip. In the text: E-mail and LinkedIn.',
+      expect(texts('app-cv-checks > .lines .words')).toEqual([
+        'Phone only in the header or footer, which many ATS skip.',
       ]);
-      expect([...element.querySelectorAll('.findings .st')].map((icon) => tipOf(icon))).toEqual([
-        'Text · fine',
-        'Contacts · warning',
-      ]);
+      expect(texts('app-cv-checks summary')).toEqual(['1 check passed']);
+      expect(texts('app-cv-checks app-more .words')).toEqual(['Read in full: 4 812 characters.']);
+      expect(tipOf(element.querySelector('app-cv-checks > .lines .st')!)).toBe(
+        'Contacts: In the text: E-mail and LinkedIn.',
+      );
     });
 
-    it('shows the general recommendations with priority, area, quote, problem and advice', () => {
+    it('counts a check that only informs as passed and puts the rest of a line in its icon', () => {
+      render(
+        cvResponse(
+          storedCv({
+            findings: [
+              finding({ key: 'language', severity: 'info', language: 'en' }),
+              finding({ key: 'pictures', severity: 'warn', count: 1 }),
+              finding({ key: 'dates', severity: 'warn', formats: ['month_number', 'month_name'] }),
+            ],
+          }),
+        ),
+      );
+
+      expect(texts('app-cv-checks summary')).toEqual(['1 check passed']);
+      expect(texts('app-cv-checks > .lines .words')).toEqual([
+        '1 picture. ATS skip pictures; text in a picture is lost.',
+        '2 date formats: 03/2021 and March 2018.',
+      ]);
+      expect(tipOf(element.querySelectorAll('app-cv-checks > .lines .st')[1])).toBe(
+        'Dates: Dates newest first.',
+      );
+    });
+
+    it('says a CV of pictures has no text in one row and offers no recommendations', () => {
+      render(
+        cvResponse(
+          storedCv({
+            findings: [finding({ key: 'extraction', severity: 'fail', level: 'none', chars: 0 })],
+          }),
+          { canRun: false, blockedBy: 'no_text', estimateUsd: null },
+        ),
+      );
+
+      expect(texts('app-load-problem .text')).toEqual([
+        'No text read: the pages are pictures, so an ATS sees an empty file.',
+      ]);
+      expect(button('Upload a text PDF')).toBeDefined();
+      expect(button('Show parsed text')).toBeUndefined();
+      expect(element.querySelector('app-cv-advice')).toBeNull();
+    });
+
+    it('shows each general recommendation as its area and one sentence, the rest under More', () => {
       render(cvResponse());
 
       const first = element.querySelector('.recs li')!;
-      expect(texts('.recs li:first-child app-pill')).toEqual(['high', 'Headline']);
-      expect(text(first.querySelector('q .from'))).toBe('Your CV');
+      expect(texts('.recs li > p')).toEqual([
+        'Headline Name the role you apply for and your strongest area.',
+        'Layout One column keeps the order a parser reads the same as yours.',
+      ]);
+      expect(first.querySelectorAll('.pill.high .dot')).toHaveLength(1);
+      expect(text(first.querySelector('app-more q .from'))).toBe('Your CV');
       expect(first.querySelector('q')?.lastChild?.textContent).toBe(
         'Software Engineer with a passion for clean code',
       );
-      expect(text(first.querySelector('.problem'))).toBe(
+      expect(texts('.recs li:first-child app-more .said')).toEqual([
         'The headline names no level and no field.',
-      );
+      ]);
       expect(element.querySelectorAll('.recs li:last-child q')).toHaveLength(0);
     });
 
@@ -225,8 +274,8 @@ describe('CvPanel', () => {
       );
       await settle();
 
-      expect(texts('.changed .words')).toEqual([
-        'Your CV changed in another tab; it shows as stored now.',
+      expect(texts('app-cv-line[role=note] .words')).toEqual([
+        'Your CV changed in another tab: this is the stored one.',
       ]);
       expect(reloads).toBe(1);
     });
@@ -244,7 +293,15 @@ describe('CvPanel', () => {
       );
       await settle();
 
-      expect(texts('.error')).toEqual(['The file is larger than 5 MB. Your CV stays as it was.']);
+      expect(texts('app-load-problem .text')).toEqual([
+        'Not replaced: The file is larger than 5 MB.',
+      ]);
+      expect(texts('.file b')).toEqual(['CV_Mira_Beispiel.pdf']);
+
+      button('Choose another file').click();
+      expect(texts('app-load-problem .text')).toEqual([
+        'Not replaced: The file is larger than 5 MB.',
+      ]);
     });
 
     it('deletes after the question with the version it read', async () => {
@@ -289,8 +346,8 @@ describe('CvPanel', () => {
       );
       await settle();
 
-      expect(text(element.querySelector('app-cv-advice app-cv-line .words'))).toContain(
-        'Started in another tab.',
+      expect(text(element.querySelector('app-cv-advice app-cv-line .words'))).toBe(
+        'Claude is reading your CV, started in another tab…',
       );
     });
 
@@ -311,7 +368,7 @@ describe('CvPanel', () => {
     it('shows the text as read in a window, the lost characters marked', async () => {
       render(cvResponse());
 
-      button('Text').click();
+      button('Show parsed text').click();
       await settle();
       http
         .expectOne('/api/cv/text')
@@ -332,7 +389,7 @@ describe('CvPanel', () => {
     it('says in the window when the text cannot be read', async () => {
       render(cvResponse());
 
-      button('Text').click();
+      button('Show parsed text').click();
       await settle();
       flushProblem(http.expectOne('/api/cv/text'), 404, 'There is no CV.');
       await settle();

@@ -7,7 +7,9 @@ import {
   expectStructure,
   layoutShifts,
   LONG_ROLE,
+  lowControls,
   ReviewScreen,
+  scrollsSideways,
   shiftScore,
   stored,
   test,
@@ -218,33 +220,6 @@ test.describe('Prepare', () => {
   });
 });
 
-/** Whether the page, or a box around the pane that can scroll, scrolls sideways. */
-async function scrollsSideways(page: Page): Promise<boolean> {
-  return screen(page).pane.evaluate((pane) => {
-    const page = document.scrollingElement;
-    if (page && page.scrollWidth > page.clientWidth) {
-      return true;
-    }
-    for (let at: Element | null = pane; at; at = at.parentElement) {
-      const overflow = getComputedStyle(at).overflowX;
-      if ((overflow === 'auto' || overflow === 'scroll') && at.scrollWidth > at.clientWidth) {
-        return true;
-      }
-    }
-    return false;
-  });
-}
-
-/** The visible buttons, links and tabs of the page lower than 40px, by their text. */
-async function lowControls(page: Page): Promise<string[]> {
-  return page.locator('app-prepare-page').evaluate((host) =>
-    [...host.querySelectorAll<HTMLElement>('button, a.btn, [role=tab]')]
-      .filter((control) => control.offsetParent !== null)
-      .filter((control) => control.getBoundingClientRect().height < 40)
-      .map((control) => control.textContent?.trim() ?? ''),
-  );
-}
-
 test.describe('Prepare CV for a vacancy at narrow widths', () => {
   // At 1440px and 390px the tests of the look check it.
   test('stays inside the pane at 1024px', async ({ page, request }) => {
@@ -255,7 +230,7 @@ test.describe('Prepare CV for a vacancy at narrow widths', () => {
     await fit(page).getByRole('button', { name: 'Get recommendations' }).click();
 
     await expect(fit(page).locator('.recs li')).toHaveCount(1, { timeout: 15_000 });
-    expect(await scrollsSideways(page)).toBe(false);
+    expect(await scrollsSideways(screen(page).pane)).toBe(false);
   });
 });
 
@@ -294,8 +269,8 @@ test.describe('Prepare on a phone', () => {
     await expect(current).toContainText(READY_ROLE);
     await expect(current.locator('.details app-prepare-pane')).toBeVisible();
     await expect(page.locator('app-prepare-pane .pane-head')).toHaveCount(0);
-    expect(await scrollsSideways(page)).toBe(false);
-    expect(await lowControls(page)).toEqual([]);
+    expect(await scrollsSideways(screen(page).pane)).toBe(false);
+    expect(await lowControls(page.locator('app-prepare-page'))).toEqual([]);
 
     await nav.getByRole('button', { name: 'Other' }).click();
     await page.getByRole('menuitemradio', { name: /^Closed by the employer/ }).click();
@@ -366,7 +341,7 @@ for (const look of [
       await fit(page).getByRole('button', { name: 'Get recommendations' }).click();
       await expect(fit(page).locator('.recs li')).toHaveCount(1, { timeout: 15_000 });
 
-      expect(await scrollsSideways(page)).toBe(false);
+      expect(await scrollsSideways(screen(page).pane)).toBe(false);
       await expect(fit(page)).toHaveScreenshot(`prepare-cv-fit-${look.name}.png`, {
         mask: await dayMasks(page, { 'app-prepare-pane app-cv-advice .foot .checked': 170 }),
       });

@@ -48,10 +48,10 @@ export const NOTE_LIMIT = 500;
       (submit)="send($event)"
       (keydown.escape)="cancel($event)"
     >
-      <h4>
-        <span id="event-form-title">{{ name() }}</span>
+      <div class="form-head">
+        <h4 id="event-form-title">{{ name() }}</h4>
         <app-status-icon kind="info" [label]="hint()" reach />
-      </h4>
+      </div>
       @if (error(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       }

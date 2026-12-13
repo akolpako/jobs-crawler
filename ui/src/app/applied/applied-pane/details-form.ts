@@ -44,10 +44,10 @@ interface DetailsDraft {
       (submit)="save($event)"
       (keydown.escape)="cancel($event)"
     >
-      <h4>
-        <span id="details-form-title">{{ t().applied.details.title }}</span>
+      <div class="form-head">
+        <h4 id="details-form-title">{{ t().applied.details.title }}</h4>
         <app-status-icon kind="info" [label]="t().applied.details.hint" reach />
-      </h4>
+      </div>
       @if (error(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       }

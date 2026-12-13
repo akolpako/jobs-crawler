@@ -13,10 +13,10 @@ h4 {
   font-weight: 500;
 }
 /* The icon that carries the note of a form stands on the line of its heading. */
-h4 app-status-icon {
-  display: inline-block;
-  margin-left: 4px;
-  vertical-align: -3px;
+.form-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .row2 {
   display: grid;

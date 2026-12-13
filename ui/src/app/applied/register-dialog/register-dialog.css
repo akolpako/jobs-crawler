@@ -18,10 +18,10 @@ h2 {
   font-size: var(--t-head);
   font-weight: 500;
 }
-h2 app-status-icon {
-  display: inline-block;
-  margin-left: 4px;
-  vertical-align: -3px;
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .grid {
   display: grid;
@@ -126,4 +126,8 @@ summary {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
+/* The day takes its cell, as the fields beside it. */
+app-day-field ::ng-deep .day-field {
+  max-width: none;
 }

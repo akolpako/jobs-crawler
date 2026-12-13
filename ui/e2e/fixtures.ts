@@ -316,6 +316,33 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Whether the page, or a box around `inner` that can scroll, scrolls sideways. */
+export async function scrollsSideways(inner: Locator): Promise<boolean> {
+  return inner.evaluate((element) => {
+    const page = document.scrollingElement;
+    if (page && page.scrollWidth > page.clientWidth) {
+      return true;
+    }
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      const overflow = getComputedStyle(at).overflowX;
+      if ((overflow === 'auto' || overflow === 'scroll') && at.scrollWidth > at.clientWidth) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+/** The visible buttons, links and tabs inside `host` lower than 40px, by their text. */
+export async function lowControls(host: Locator): Promise<string[]> {
+  return host.evaluate((element) =>
+    [...element.querySelectorAll<HTMLElement>('button, a.btn, [role=tab]')]
+      .filter((control) => control.offsetParent !== null)
+      .filter((control) => control.getBoundingClientRect().height < 40)
+      .map((control) => control.textContent?.trim() ?? ''),
+  );
+}
+
 /** The layout shifts of the page so far that no input caused: the size of each and what moved. */
 export function layoutShifts(page: Page): Promise<string[]> {
   return page.evaluate(

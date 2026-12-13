@@ -1,7 +1,9 @@
 - form "Details":
   - heading "Details" [level=4]
-  - text: Sent
-  - textbox "Sent": /\d+-\d+-\d+/
+  - text: An empty field erases it. The note and the files are recorded by /jobs status in Claude Code. Applied
+  - textbox "Applied":
+    - /placeholder: /\d+ \S+/
+    - text: /\d+ Oct/
   - text: Channel
   - textbox "Channel":
     - /placeholder: Employer site, LinkedIn, a recruiter…
@@ -9,6 +11,5 @@
   - text: Salary
   - textbox "Salary":
     - /placeholder: What you asked or were offered
-  - text: An empty field erases it. Paths change in Claude Code.
   - button "Cancel Esc"
   - button "Save"

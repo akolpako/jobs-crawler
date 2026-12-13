@@ -69,7 +69,7 @@ describe('EventForm', () => {
   }
 
   function hint(): string | null | undefined {
-    return element.querySelector('h4 app-status-icon')?.textContent?.trim();
+    return element.querySelector('.form-head app-status-icon')?.textContent?.trim();
   }
 
   function addButton(): HTMLButtonElement {

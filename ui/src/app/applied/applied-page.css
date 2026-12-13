@@ -92,3 +92,15 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Phone: the four segments share one row, the counts in them. */
+@media (max-width: 899px) {
+  app-toolbar ::ng-deep .seg {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+  }
+  app-toolbar ::ng-deep .seg button {
+    flex: 1 1 auto;
+    padding: 4px 6px;
+  }
+}

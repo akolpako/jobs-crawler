@@ -5,7 +5,11 @@ import {
   expectAccessible,
   expectKeysClearOfPane,
   expectStructure,
+  layoutShifts,
+  lowControls,
+  scrollsSideways,
   SERVER,
+  shiftScore,
   test,
 } from './fixtures';
 
@@ -89,10 +93,11 @@ async function sixtyApplications(request: APIRequestContext): Promise<Stored[]> 
 
 function screen(page: Page) {
   return {
-    rows: page.locator('app-applied-page app-data-table tbody tr'),
+    rows: page.locator('app-applied-page app-data-table tbody tr[data-key]'),
     current: page.locator('app-applied-page app-data-table tr.is-current'),
     pager: page.locator('app-applied-page app-pager .dt-foot > span').first(),
     pane: page.locator('app-applied-pane'),
+    facts: page.locator('app-applied-pane app-fact-grid'),
   };
 }
 
@@ -103,7 +108,7 @@ test.describe('Applied', () => {
 
     await page.goto('/applied');
     await expect(rows).toHaveCount(50);
-    await expect(pager).toHaveText('1–50 of 59, newest sent first');
+    await expect(pager).toHaveText('1–50 of 59');
     await expect(page.locator('app-toolbar .seg button')).toHaveText([
       /Open\s*59/,
       /Follow up\s*\d+/,
@@ -116,7 +121,7 @@ test.describe('Applied', () => {
 
     await page.getByRole('button', { name: 'Next' }).click();
 
-    await expect(pager).toHaveText('51–59 of 59, newest sent first');
+    await expect(pager).toHaveText('51–59 of 59');
     await expect(rows).toHaveCount(9);
     await expect(current).toHaveCount(1);
     await expect(pane.locator('h3')).toHaveText(await current.locator('.role').innerText());
@@ -131,14 +136,17 @@ test.describe('Applied', () => {
 
     await page.goto(`/applied?id=${stored[2].id}`);
 
-    await expect(pager).toHaveText('51–59 of 59, newest sent first');
+    await expect(pager).toHaveText('51–59 of 59');
     await expect(current.locator('.role')).toHaveText(stored[2].role);
     await expect(pane.locator('h3')).toHaveText(stored[2].role);
 
     await page.goto(`/applied?id=${stored[58].id}`);
 
     await expect(page.locator('app-toolbar .seg button[aria-pressed="true"]')).toHaveText(/All/);
-    await expect(pane.locator('.state-note')).toContainText('Rejected is final.');
+    await expect(pane.getByRole('button', { name: 'Add note' })).toHaveAttribute(
+      'aria-description',
+      'Rejected is final: only notes can be added.',
+    );
   });
 
   test('shows the application marked in Prepare', async ({ page }) => {
@@ -157,15 +165,15 @@ test.describe('Applied', () => {
 
     await expect(page).toHaveURL(/\/applied\?id=[0-9a-f]{24}$/);
     await expect(current.locator('.role')).toHaveText(READY_ROLE);
-    await expect(pane.locator('app-kv dd').last()).toHaveText('from Prepare');
+    await expect(pane.getByRole('button', { name: 'Open vacancy' })).toBeVisible();
     await expect(pane.locator('app-files .path')).toHaveCount(4);
   });
 
-  test('says nothing was sent yet and leads to Prepare', async ({ page }) => {
+  test('says nothing was applied yet and leads to Prepare', async ({ page }) => {
     await page.goto('/applied');
 
-    await expect(page.locator('app-empty-state h3')).toHaveText('Nothing sent yet');
-    await expect(page.locator('app-metrics')).toHaveCount(0);
+    await expect(page.locator('app-empty-state h3')).toHaveText('Nothing applied yet');
+    await expect(screen(page).pane).toHaveCount(0);
     await expectAccessible(page, 'app-applied-page');
     await page.getByRole('button', { name: 'Go to Prepare' }).click();
     await expect(page).toHaveURL(/\/prepare/);
@@ -176,8 +184,9 @@ test.describe('Applied', () => {
     await page.route('**/api/applications?**', (route) => route.fulfill({ status: 503, body: '' }));
 
     await page.goto('/applied');
-    const error = page.locator('.load-error');
-    await expect(error.locator('h3')).toHaveText('Could not read the applications');
+    const error = page.locator('app-applied-page app-load-problem');
+    await expect(error.getByRole('alert')).toContainText('The applications did not load.');
+    await expect(screen(page).pane).toHaveCount(0);
     await expectAccessible(page, 'app-applied-page');
 
     await page.unroute('**/api/applications?**');
@@ -209,21 +218,20 @@ test.describe('Applied, changes', () => {
     await page.goto(`/applied?id=${stored[57].id}`);
     await expect(pane.locator('h3')).toHaveText(stored[57].role);
 
-    await pane.getByRole('button', { name: 'Add an event' }).click();
-    const form = pane.getByRole('form', { name: 'New event' });
+    await pane.getByRole('button', { name: 'Add event' }).click();
+    const form = pane.getByRole('form', { name: 'Add event' });
     await expectStructure(form, 'applied-event-form.aria.yml');
     await expectAccessible(page, 'app-applied-page');
     await form.getByLabel('Status').selectOption('rejected');
     await form.getByRole('textbox', { name: 'Note' }).fill('Position filled internally.');
-    await form.getByRole('button', { name: 'Add the event' }).click();
+    await form.getByRole('button', { name: 'Add event' }).click();
     const question = page.getByRole('alertdialog', { name: 'Mark as rejected?' });
     await expect(question).toContainText('afterwards only notes can be added');
-    await question.getByRole('button', { name: 'Add the event' }).click();
+    await question.getByRole('button', { name: 'Mark rejected' }).click();
 
     await expect(pane.locator('.done')).toHaveText(/^Added: Rejected, \d+ \w+\.$/);
     await expect(page.locator('app-toolbar .seg button[aria-pressed="true"]')).toHaveText(/All/);
-    await expect(pane.locator('.state-note')).toContainText('Rejected is final.');
-    await expect(pane.getByRole('button', { name: 'Add a note' })).toBeVisible();
+    await expect(pane.getByRole('button', { name: 'Add note' })).toBeVisible();
     await expect(pane.locator('app-timeline li').first()).toContainText(
       'Position filled internally.',
     );
@@ -244,8 +252,30 @@ test.describe('Applied, changes', () => {
     await form.getByRole('button', { name: 'Save' }).click();
 
     await expect(pane.locator('.done')).toHaveText('Saved.');
-    await expect(pane.locator('app-kv dd').nth(2)).toHaveText('not recorded');
-    await expect(pane.locator('app-kv dd').nth(3)).toHaveText('CHF 150k asked');
+    await expect(screen(page).facts.locator('dt')).toHaveText(['Applied', 'Salary']);
+    await expect(screen(page).facts.locator('dd').last()).toHaveText('CHF 150k asked');
+  });
+
+  test('dates a note yesterday as typed and writes the day back', async ({ page }) => {
+    const stored = await sixtyApplications(page.request);
+    const { pane } = screen(page);
+    await page.goto(`/applied?id=${stored[56].id}`);
+    await pane.getByRole('button', { name: 'Add event' }).click();
+    const form = pane.getByRole('form', { name: 'Add event' });
+    const day = form.getByRole('textbox', { name: 'Day' });
+
+    await day.fill('next week');
+    await expect(day).toHaveAttribute('aria-invalid', 'true');
+    await day.fill('yesterday');
+    await day.blur();
+    await expect(day).toHaveAttribute('aria-invalid', 'false');
+    await expect(day).toHaveValue(/^\d{1,2} \w{3}$/);
+    const written = await day.inputValue();
+    await form.getByRole('textbox', { name: 'Note' }).fill('Called the recruiter.');
+    await form.getByRole('button', { name: 'Add event' }).click();
+
+    await expect(pane.locator('.done')).toHaveText(`Note added, ${written}.`);
+    await expect(pane.locator('app-timeline li').first()).toContainText(written);
   });
 
   test('registers an application and finds it stored on the second try', async ({ page }) => {
@@ -264,7 +294,7 @@ test.describe('Applied, changes', () => {
 
     await expect(dialog).toBeHidden();
     await expect(page.locator('.line-msg')).toHaveText(
-      /^Registered: Grünwald & Söhne, Platform Engineer, sent \d+ \w+\.$/,
+      'Registered: Grünwald & Söhne, Platform Engineer.',
     );
     await expect(current.locator('.role')).toHaveText('Platform Engineer');
 
@@ -272,7 +302,7 @@ test.describe('Applied, changes', () => {
     await dialog.getByLabel('Company').fill('Grunwald & Sohne');
     await dialog.getByLabel('Role').fill('platform engineer');
     await dialog.getByRole('button', { name: 'Register' }).click();
-    await expect(dialog.locator('.state-note')).toContainText(
+    await expect(dialog.locator('.stored')).toContainText(
       'Stored already: Grünwald & Söhne, Platform Engineer',
     );
     await dialog.getByRole('button', { name: 'Show it' }).click();
@@ -286,25 +316,24 @@ test.describe('Applied, changes', () => {
     const { pane } = screen(page);
     await page.goto(`/applied?id=${stored[57].id}`);
     await expect(page.locator('app-toolbar .seg button[aria-pressed="true"]')).toHaveText(/Open/);
-    await pane.getByRole('button', { name: 'Add an event' }).click();
-    const form = pane.getByRole('form', { name: 'New event' });
+    await pane.getByRole('button', { name: 'Add event' }).click();
+    const form = pane.getByRole('form', { name: 'Add event' });
     await form.getByRole('textbox', { name: 'Note' }).fill('Called the recruiter.');
     await addEvent(page.request, stored[57], { status: 'rejected', note: null });
 
-    await form.getByRole('button', { name: 'Add the event' }).click();
+    await form.getByRole('button', { name: 'Add event' }).click();
 
-    await expect(form.getByRole('alert')).toContainText(
-      'The pane shows it as stored now; your note is kept.',
-    );
+    const kept = pane.getByRole('form', { name: 'Add note' });
+    await expect(kept.getByRole('alert')).toContainText('Your note is kept.');
     await expect(page.locator('app-toolbar .seg button[aria-pressed="true"]')).toHaveText(/All/);
-    await expect(form.getByRole('textbox', { name: 'Note' })).toHaveValue('Called the recruiter.');
-    await expect(form.getByLabel('Status').locator('option')).toHaveText(['Note only']);
-    await expect(pane.locator('app-kv')).toContainText('Rejected');
+    await expect(kept.getByRole('textbox', { name: 'Note' })).toHaveValue('Called the recruiter.');
+    await expect(kept.getByLabel('Status').locator('option')).toHaveText(['Note only']);
+    await expect(screen(page).facts).toContainText('Rejected');
   });
 });
 
-async function expectDaySentInThePaneAlone(page: Page): Promise<void> {
-  await expect(page.locator('app-data-table th', { hasText: 'Sent' })).toBeHidden();
+async function expectDayAppliedInThePaneAlone(page: Page): Promise<void> {
+  await expect(page.locator('app-data-table th', { hasText: 'Applied' })).toBeHidden();
   const frame = page.locator('app-applied-page .dt-wrap');
   expect(await frame.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 }
@@ -327,8 +356,8 @@ for (const look of FORM_LOOKS) {
       await expect(screen(page).rows).toHaveCount(50);
       const { pane } = screen(page);
 
-      await pane.getByRole('button', { name: 'Add an event' }).click();
-      const form = pane.getByRole('form', { name: 'New event' });
+      await pane.getByRole('button', { name: 'Add event' }).click();
+      const form = pane.getByRole('form', { name: 'Add event' });
       await form.getByLabel('Status').selectOption('interview');
       await expect(form).toHaveScreenshot(`applied-event-${look.name}.png`);
       await expectAccessible(page, 'app-applied-pane');
@@ -359,16 +388,15 @@ for (const look of LOOKS) {
 
       await page.goto('/applied');
       await expect(screen(page).rows).toHaveCount(50);
-      // Between 1180 and 1300px the day sent is left to the pane, so the table does not scroll in its frame.
-      if (look.name === 'narrow') await expectDaySentInThePaneAlone(page);
+      // Between 1180 and 1300px the day applied is left to the pane, so the table does not scroll in its frame.
+      if (look.name === 'narrow') await expectDayAppliedInThePaneAlone(page);
 
       const quiet = await dayMasks(page, {
         // Only the rows above the key hints: a mask is drawn over whatever covers its element.
         ...(look.viewport.width > 600
-          ? { 'app-applied-page tbody tr:nth-child(-n+9) .when': 130 }
+          ? { 'app-applied-page tbody tr:nth-child(-n+9) .when': 170 }
           : {}),
-        'app-applied-pane app-kv dd:nth-of-type(2)': 150,
-        'app-applied-pane .state-note b': 150,
+        'app-applied-pane .reminder .text': 150,
       });
       await expect(page).toHaveScreenshot(`applied-${look.name}.png`, { mask: quiet });
       await expectAccessible(page, 'app-applied-page');
@@ -391,3 +419,51 @@ test.describe('Applied at 1180px, keys hidden', () => {
     await expectKeysClearOfPane(page);
   });
 });
+
+test.describe('Applied on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('opens the pane under its row, scrolls nowhere sideways and keeps controls at 40px', async ({
+    page,
+  }) => {
+    await sixtyApplications(page.request);
+    await page.goto('/applied');
+    await expect(screen(page).rows).toHaveCount(50);
+
+    await screen(page).rows.nth(2).click();
+
+    await expect(page.locator('tr.pane-row app-applied-pane')).toHaveCount(1);
+    await expect(page.locator('tr.is-current + tr.pane-row')).toHaveCount(1);
+    await expect(page.locator('app-applied-pane .pane-head')).toHaveClass(/sr-only/);
+    expect(await scrollsSideways(page.locator('app-applied-pane'))).toBe(false);
+    expect(await lowControls(page.locator('app-applied-page'))).toEqual([]);
+    expect(await cutRoles(page)).toEqual([]);
+    await expectAccessible(page, 'app-applied-page');
+  });
+
+  test('moves nothing once its reads answer', async ({ page }) => {
+    await sixtyApplications(page.request);
+    await page.goto('/applied');
+    await expect(page.locator('tr.pane-row app-applied-pane')).toBeVisible();
+    expect(await screen(page).rows.count()).toBeGreaterThan(2);
+
+    const shifts = await layoutShifts(page);
+    expect(shiftScore(shifts), shifts.join('\n')).toBeLessThan(0.005);
+  });
+});
+
+/** The roles of the rows that wrap inside a word rather than between words. */
+function cutRoles(page: Page): Promise<string[]> {
+  return page.locator('app-applied-page app-data-table').evaluate((table) =>
+    [...table.querySelectorAll<HTMLElement>('.role')]
+      .filter((role) => {
+        const style = getComputedStyle(role);
+        return (
+          style.overflowWrap === 'anywhere' ||
+          style.wordBreak === 'break-all' ||
+          role.scrollWidth > role.clientWidth
+        );
+      })
+      .map((role) => role.textContent ?? ''),
+  );
+}

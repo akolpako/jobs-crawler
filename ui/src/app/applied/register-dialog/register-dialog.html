@@ -1,9 +1,9 @@
 @let r = t().applied.register;
 <dialog #dialog aria-modal="true" aria-labelledby="register-title" (cancel)="cancel($event)">
-  <h2>
-    <span id="register-title">{{ r.title }}</span>
+  <div class="dialog-head">
+    <h2 id="register-title">{{ r.title }}</h2>
     <app-status-icon kind="info" [label]="r.lead" reach />
-  </h2>
+  </div>
   @if (existing(); as found) {
     <div class="stored" role="status">
       <app-status-icon kind="ok" [label]="r.storedAlready" />

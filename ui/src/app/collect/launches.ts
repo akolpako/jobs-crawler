@@ -1,6 +1,7 @@
 import { isSkipped, Launch, Run, runMarkHint, runMarkWord } from '../api/run';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
+import type { AttentionItem } from '../digest/attention/attention';
 import { KvPair } from '../shared/kv/kv';
 import { RunDay, RunRow } from '../shared/run-list/run-list';
 import { StatusKind } from '../shared/status-icon/status-icon';
@@ -16,14 +17,14 @@ export type LaunchDay = RunDay;
 export interface SourceRow {
   readonly id: string;
   readonly source: string;
-  readonly status: StatusKind;
+  /** `null` for the total. */
+  readonly status: StatusKind | null;
   readonly result: string;
-  readonly found: number;
-  readonly fresh: number;
-  readonly titleRejected: number;
-  readonly fetched: number;
-  readonly closed: number;
-  readonly requests: number;
+  readonly found: number | '';
+  readonly fresh: number | '';
+  readonly titleRejected: number | '';
+  readonly fetched: number | '';
+  readonly requests: number | '';
 }
 
 /** `jobsch` reads as the name its adapter gives, such as `jobs.ch`. */
@@ -60,24 +61,23 @@ export function launchRow({ w, f }: LaunchWords, launch: Launch, names: SourceNa
   };
 }
 
+/** What came of a start in a few words: its new vacancies, or why it sent nothing; the problems are in its pane. */
 function summary(w: Words, launch: Launch, status: StatusKind, names: SourceNames): string {
   if (status === 'idle') {
-    const reason = launch.runs.find((run) => run.errors.length > 0)?.errors[0];
-    return reason ? w.skippedFor(reason) : w.result.skipped;
+    return launch.runs.find((run) => run.errors.length > 0)?.errors[0] ?? w.result.skipped;
   }
   const fresh = sum(launch.runs, (run) => run.counters.new);
-  const closed = sum(launch.runs, (run) => run.counters.closed);
-  const parts = [launch.dryRun ? w.nothingSaved(fresh) : w.fresh(fresh)];
-  for (const run of launch.runs) {
-    const name = names(run.source);
-    if (run.marks.includes('blocked')) parts.push(w.sourceBlocked(name));
-    else if (run.marks.includes('throttled')) parts.push(w.sourceThrottled(name));
-    else if (run.status === 'failed' && !isSkipped(run)) parts.push(w.sourceFailed(name));
-    if (run.marks.includes('budget')) parts.push(w.sourceBudget(name));
-  }
-  if (launch.runs.some((run) => run.marks.includes('limit'))) parts.push(w.textLimit);
-  if (closed > 0) parts.push(w.takenDown(closed));
-  return parts.join(', ');
+  if (launch.dryRun) return w.wouldBeNew(fresh);
+  if (fresh > 0 || status === 'ok' || status === 'run') return w.fresh(fresh);
+  const trouble = launch.runs.find((run) => runStatus(run) === 'fail' || runStatus(run) === 'warn');
+  return trouble ? troubleWords(w, trouble, names(trouble.source)) : w.fresh(fresh);
+}
+
+function troubleWords(w: Words, run: Run, name: string): string {
+  if (run.marks.includes('blocked')) return w.sourceBlocked(name);
+  if (run.marks.includes('throttled')) return w.sourceThrottled(name);
+  if (run.status === 'failed') return w.sourceFailed(name);
+  return w.sourceBudget(name);
 }
 
 /** Starts grouped by the day they began, in the order given. */
@@ -104,19 +104,39 @@ export function dayLabel({ w, f }: LaunchWords, date: Date, now: Date): string {
   return f.longDay(date);
 }
 
+/** The runs of a start by source, and their total when there are more than one; a zero is an empty cell. */
 export function sourceRows(w: Words, launch: Launch, names: SourceNames): SourceRow[] {
-  return launch.runs.map((run) => ({
+  const rows: SourceRow[] = launch.runs.map((run) => ({
     id: run.id,
     source: names(run.source),
     status: runStatus(run),
     result: runResult(w, run),
-    found: run.counters.found,
-    fresh: run.counters.new,
-    titleRejected: run.counters.titleRejected,
-    fetched: run.counters.fetched,
-    closed: run.counters.closed,
-    requests: run.counters.requests,
+    found: blank(run.counters.found),
+    fresh: blank(run.counters.new),
+    titleRejected: blank(run.counters.titleRejected),
+    fetched: blank(run.counters.fetched),
+    requests: blank(run.counters.requests),
   }));
+  if (launch.runs.length < 2) return rows;
+  const total = (count: (run: Run) => number) => blank(sum(launch.runs, count));
+  return [
+    ...rows,
+    {
+      id: 'total',
+      source: w.runs.total,
+      status: null,
+      result: '',
+      found: total((run) => run.counters.found),
+      fresh: total((run) => run.counters.new),
+      titleRejected: total((run) => run.counters.titleRejected),
+      fetched: total((run) => run.counters.fetched),
+      requests: total((run) => run.counters.requests),
+    },
+  ];
+}
+
+function blank(n: number): number | '' {
+  return n || '';
 }
 
 export function runStatus(run: Run): StatusKind {
@@ -153,14 +173,70 @@ export function markPairs(
   }));
 }
 
-/** The marks of all runs of a start with what they mean. */
-export function launchMarks(words: Catalog['shared']['runMarks'], launch: Launch): KvPair[] {
-  return markPairs(words, [...new Set(launch.runs.flatMap((run) => run.marks))]);
+/**
+ * What went wrong or is worth knowing about each run of a start, one sentence each with the button named after the
+ * fix; a run that went as it should says nothing.
+ */
+export function launchProblems(w: Words, launch: Launch, names: SourceNames): AttentionItem[] {
+  return launch.runs.flatMap((run) => runProblems(w, run, names(run.source)));
 }
 
-/** Errors of all runs, each with the source it came from. */
-export function launchErrors(launch: Launch, names: SourceNames): string[] {
-  return launch.runs.flatMap((run) => run.errors.map((error) => `${names(run.source)}: ${error}`));
+function runProblems(w: Words, run: Run, name: string): AttentionItem[] {
+  const p = w.runs.problems;
+  const fix = w.runs.fixes;
+  const settings = { fix: fix.sourceSettings, link: '/settings/sources' };
+  if (isSkipped(run)) {
+    const reason = run.errors[0];
+    return reason
+      ? [{ status: 'idle', label: w.runs.labels.idle, text: p.skipped(name, reason) }]
+      : [];
+  }
+  const code = refusedWith(run);
+  if (run.marks.includes('blocked')) {
+    return [
+      { status: 'warn', label: w.runs.labels.blocked, text: p.blocked(name, code), ...settings },
+    ];
+  }
+  if (run.marks.includes('throttled')) {
+    return [{ status: 'warn', text: p.throttled(name, code), ...settings }];
+  }
+  if (run.status === 'failed') {
+    return [
+      {
+        status: 'fail',
+        text: p.failed(name, run.errors[0] ?? null),
+        fix: fix.collectAgain,
+        act: 'collect',
+      },
+    ];
+  }
+  const items: AttentionItem[] = [];
+  if (run.marks.includes('budget'))
+    items.push({ status: 'warn', text: p.budget(name), ...settings });
+  if (run.marks.includes('empty')) items.push({ status: 'warn', text: p.empty(name), ...settings });
+  const info = { status: 'info' as const, label: w.runs.labels.info };
+  if (run.marks.includes('limit')) {
+    items.push({ ...info, text: p.limit(name), fix: fix.changeLimit, link: '/settings/sources' });
+  }
+  if (run.marks.includes('page_cap')) {
+    items.push({
+      ...info,
+      text: p.pageCap(name),
+      fix: fix.narrowSearch,
+      link: '/settings/sources',
+    });
+  }
+  return items;
+}
+
+/** The HTTP status of the last request the site refused, such as `999`; `null` when none says one. */
+function refusedWith(run: Run): string | null {
+  const refused = run.requests.filter(
+    (request) =>
+      (request.outcome === 'blocked' || request.outcome === 'throttled') && request.status !== null,
+  );
+  const status = refused.at(-1)?.status;
+  return status === undefined || status === null ? null : String(status);
 }
 
 export function duration(w: Words, from: string, to: string): string {

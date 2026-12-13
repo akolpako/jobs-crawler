@@ -5,87 +5,102 @@
     </div>
   </div>
 
-  <app-toolbar
-    [segments]="segments()"
-    [selected]="segment()"
-    (selectedChange)="chooseSegment($event)"
-    [(search)]="search"
-    [searchLabel]="t().collect.raw.search"
-  >
-    <label class="sr-only" for="raw-source">{{ t().collect.raw.source }}</label>
-    <select
-      #sourceField
-      id="raw-source"
-      class="field"
-      [value]="chosenSource()"
-      (change)="chooseSource(sourceField.value)"
+  <!-- The filters and the table come together once the reads that set their heights answer. -->
+  @if (ready()) {
+    <app-toolbar
+      [segments]="segments()"
+      [selected]="segment()"
+      (selectedChange)="chooseSegment($event)"
+      [(search)]="search"
+      [searchLabel]="t().collect.raw.search"
     >
-      <option value="">{{ t().collect.raw.allSources }}</option>
-      @for (option of sources.value(); track option.id) {
-        <option [value]="option.id" [selected]="option.id === chosenSource()">
-          {{ option.badge?.name ?? option.id }}
-        </option>
-      }
-    </select>
-    @if (run()) {
-      <span class="run-filter">
-        <span class="field-label">{{ t().collect.raw.oneRun }}</span>
-        <button type="button" class="btn" (click)="clearRun()">
-          {{ t().collect.raw.allRuns }}
-        </button>
-      </span>
-    }
-  </app-toolbar>
-
-  @if (error(); as message) {
-    <p class="notice-error message" role="alert">{{ message }}</p>
-  }
-
-  @if (vacancies.hasValue() && !pastTheEnd()) {
-    @let result = vacancies.value();
-    <app-data-table
-      [caption]="t().collect.raw.caption"
-      [emptyText]="t().collect.raw.empty"
-      [columns]="columns()"
-      [rows]="rows()"
-      [busy]="vacancies.isLoading()"
-    >
-      <ng-template appCell="vacancy" let-row>
-        <app-who [role]="row.role" [company]="row.company" [logo]="row.logo" [href]="row.url" />
-      </ng-template>
-      <ng-template appCell="place" let-row>
-        @if (row.location.city) {
-          <span class="place" [title]="row.place"><app-place [location]="row.location" /></span>
-        } @else {
-          —
+      <select
+        #sourceField
+        class="field"
+        [attr.aria-label]="t().collect.raw.source"
+        [value]="chosenSource()"
+        (change)="chooseSource(sourceField.value)"
+      >
+        <option value="">{{ t().collect.raw.allSources }}</option>
+        @for (option of sources.value(); track option.id) {
+          <option [value]="option.id" [selected]="option.id === chosenSource()">
+            {{ option.badge?.name ?? option.id }}
+          </option>
         }
-      </ng-template>
-      <ng-template appCell="sites" let-row>
-        <span class="sites">
-          @for (site of row.sites; track site.name) {
-            <app-site-badge [name]="site.name" [letter]="site.letter" [color]="site.color" />
-          }
+      </select>
+      @if (run()) {
+        <span class="run-filter">
+          <span class="field-label">{{ t().collect.raw.oneRun }}</span>
+          <button type="button" class="btn" (click)="clearRun()">
+            {{ t().collect.raw.allRuns }}
+          </button>
         </span>
-      </ng-template>
-      <ng-template appCell="status" let-row>
-        <span class="status">
-          <app-pill [text]="row.status" [tone]="row.tone" [hint]="row.hint ?? undefined" />
-          @if (row.word) {
-            <code [title]="t().collect.raw.matchedWord">{{ row.word }}</code>
-          } @else if (row.why) {
-            <span class="why" [title]="t().collect.raw.noPassWordHint">{{ row.why }}</span>
+      }
+    </app-toolbar>
+
+    @if (error(); as message) {
+      <app-load-problem class="message" [text]="message" (retried)="vacancies.reload()" />
+    } @else if (vacancies.hasValue() && !pastTheEnd()) {
+      @let result = vacancies.value();
+      <app-data-table
+        [caption]="t().collect.raw.caption"
+        [emptyText]="t().collect.raw.empty"
+        [columns]="columns()"
+        [rows]="rows()"
+        [busy]="vacancies.isLoading()"
+      >
+        <ng-template appCell="vacancy" let-row>
+          <app-who
+            [role]="row.role"
+            [company]="row.company"
+            [logo]="row.logo"
+            [href]="row.url"
+            [narrow]="row.narrow"
+          />
+        </ng-template>
+        <ng-template appCell="place" let-row>
+          @if (row.location.city) {
+            <span class="place" [appTip]="row.place" tipCut=""
+              ><app-place [location]="row.location"
+            /></span>
           }
-        </span>
-      </ng-template>
-    </app-data-table>
-    <app-pager
-      [(page)]="pageIndex"
-      [size]="result.size"
-      [total]="result.total"
-      [label]="t().collect.raw.pages"
-      [order]="t().collect.raw.newestFirst"
-    />
-  } @else if (vacancies.isLoading() || pastTheEnd()) {
+        </ng-template>
+        <ng-template appCell="sites" let-row>
+          <span class="sites">
+            @for (site of row.sites; track site.name) {
+              <app-site-badge [name]="site.name" [letter]="site.letter" [color]="site.color" />
+            }
+          </span>
+        </ng-template>
+        <ng-template appCell="status" let-row>
+          <span class="status">
+            <app-pill [text]="row.status" [tone]="row.tone" [hint]="row.hint ?? undefined" />
+            @if (row.word) {
+              <app-chip
+                kind="minus"
+                [text]="row.word"
+                [hint]="t().collect.raw.failWord(row.word)"
+              />
+            } @else if (row.why) {
+              <span class="why" [appTip]="t().collect.raw.noPassWordHint" tipReach>{{
+                row.why
+              }}</span>
+            }
+          </span>
+        </ng-template>
+      </app-data-table>
+      <app-pager
+        [(page)]="pageIndex"
+        [size]="result.size"
+        [total]="result.total"
+        [label]="t().collect.raw.pages"
+        [order]="t().collect.raw.newestFirst"
+        onePageQuiet
+      />
+    } @else {
+      <p class="note" role="status">{{ t().common.loading }}</p>
+    }
+  } @else {
     <p class="note" role="status">{{ t().common.loading }}</p>
   }
 </app-sheet>

@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { form, FormField, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { pageOf, pageWithin } from './raw-page';
@@ -22,35 +23,35 @@ import { Confirmation } from '../shared/confirm/confirmation';
 import { collectQuestionNow } from './collect-question';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EmptyState } from '../shared/empty-state/empty-state';
-import { Kv } from '../shared/kv/kv';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { Sheet } from '../shared/sheet/sheet';
-import { StatusIcon, StatusKind } from '../shared/status-icon/status-icon';
+import { StatusIcon } from '../shared/status-icon/status-icon';
+import { Tip } from '../shared/tip/tip';
+import { Who } from '../shared/who/who';
+import { AttentionList } from '../digest/attention/attention';
+import { shownOnce } from '../evaluate/shown-once';
+import { phoneWidth } from '../evaluate/phone';
+import { CompanyLogos } from '../api/company-logos';
 import {
   dayLabel,
-  duration,
   launchDays,
-  launchErrors,
-  launchMarks,
+  launchProblems,
   launchRow,
   SourceNames,
   SourceRow,
   sourceRows,
   sum,
 } from './launches';
+import { rawStatus } from './raw-page';
 import { RunList } from '../shared/run-list/run-list';
 
 /** How often the runs are read again while one is in progress. */
 export const RUNNING_POLL_MS = 2000;
 
-const PILL: Record<StatusKind, PillTone> = {
-  ok: 'ok',
-  warn: 'warn',
-  fail: 'red',
-  idle: 'neutral',
-  run: 'violet',
-};
+/** How many of the new vacancies of a start its pane shows; the rest are one link away. */
+const NEW_SHOWN = 3;
 
 /**
  * Every start of the collector with its runs by source, and starting one by hand, for one source or dry, once the user
@@ -61,15 +62,19 @@ const PILL: Record<StatusKind, PillTone> = {
   imports: [
     FormField,
     RouterLink,
+    NgTemplateOutlet,
     Sheet,
     RunList,
     Pager,
     Pill,
-    Kv,
     DataTable,
     CellTemplate,
     StatusIcon,
     EmptyState,
+    LoadProblem,
+    AttentionList,
+    Tip,
+    Who,
   ],
   templateUrl: './runs-page.html',
   styleUrl: './runs-page.css',
@@ -78,9 +83,11 @@ export class RunsPage {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
-  private readonly pipeline = inject(PipelineStore);
+  protected readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
   private readonly router = inject(Router);
+  protected readonly logos = inject(CompanyLogos);
+  protected readonly phone = phoneWidth();
 
   /** The page from the query (`?page=`), counted from 1; the first when absent. */
   readonly page = input<string>();
@@ -148,54 +155,90 @@ export class RunsPage {
     if (!launch) return null;
     const names = this.names();
     const words = this.words();
-    const w = words.w;
     const row = launchRow(words, launch, names);
-    const started = new Date(launch.startedAt);
+    const fresh = sum(launch.runs, (run) => run.counters.new);
+    const counted = launch.runs.some((run) => run.counters.found > 0 || run.counters.requests > 0);
+    const sources = counted ? sourceRows(words.w, launch, names) : [];
     return {
       launch,
-      title: `${dayLabel(words, started, new Date())} ${row.title.split(',')[0]}`,
-      startedLine:
-        w.runs.startedBy(w.startedBy[launch.trigger] ?? launch.trigger) +
-        (launch.dryRun ? w.dryRunSuffix : ''),
-      status: row.statusText,
-      tone: PILL[row.status],
-      facts: [
-        {
-          label: w.runs.duration,
-          value: launch.finishedAt
-            ? duration(w, launch.startedAt, launch.finishedAt)
-            : w.result.running,
-        },
-        {
-          label: launch.dryRun ? w.runs.wouldBeNew : w.runs.newVacancies,
-          value: this.i18n.formats().number(sum(launch.runs, (run) => run.counters.new)),
-        },
-        {
-          label: w.runs.requests,
-          value: this.i18n.formats().number(sum(launch.runs, (run) => run.counters.requests)),
-        },
-      ],
-      sources: sourceRows(w, launch, names).map((data): TableRow<SourceRow> => ({
-        key: data.id,
-        data,
-      })),
-      marks: launchMarks(this.t().shared.runMarks, launch),
-      errors: launchErrors(launch, names),
+      title: `${dayLabel(words, new Date(launch.startedAt), new Date())} ${row.title.split(',')[0]}`,
+      problems: launchProblems(words.w, launch, names),
+      sources,
+      table: sources.map((data): TableRow<SourceRow> => ({ key: data.id, data })),
+      fresh: launch.dryRun ? 0 : fresh,
     };
   });
 
+  /** The new vacancies of the start shown, its first few; nothing is read for a dry run or one that found none. */
+  private readonly freshOfLaunch = this.api.vacancies(() => {
+    const detail = this.detail();
+    if (!detail || detail.fresh === 0) return undefined;
+    return { status: [], launchId: detail.launch.launchId, source: '', q: '', page: 0 };
+  });
+
+  protected readonly freshRows = computed<TableRow<FreshRow>[]>(() => {
+    const detail = this.detail();
+    if (!detail || detail.fresh === 0 || !this.freshOfLaunch.hasValue()) return [];
+    return this.freshOfLaunch
+      .value()
+      .items.slice(0, NEW_SHOWN)
+      .map((vacancy) => {
+        const status = rawStatus(this.t(), vacancy);
+        return {
+          key: vacancy.id,
+          data: {
+            role: vacancy.role,
+            company: vacancy.company,
+            logo: this.logos.logo(vacancy.companyId),
+            status: status.text,
+            tone: status.tone,
+            hint: status.hint ?? null,
+          },
+        };
+      });
+  });
+
+  protected readonly freshColumns = computed<readonly Column[]>(() => {
+    const c = this.t().collect.raw.columns;
+    return [
+      { key: 'vacancy', header: c.vacancy },
+      { key: 'status', header: c.status },
+    ];
+  });
+
   protected readonly sourceColumns = computed<readonly Column[]>(() => {
-    const c = this.t().collect.runs.columns;
+    const w = this.t().collect.runs;
+    const c = w.columns;
+    const dry = this.detail()?.launch.dryRun ?? false;
     return [
       { key: 'source', header: c.source },
       { key: 'found', header: c.found, num: true },
-      { key: 'fresh', header: c.fresh, num: true },
-      { key: 'titleRejected', header: c.titleRejected, num: true },
-      { key: 'fetched', header: c.fetched, num: true },
-      { key: 'closed', header: c.closed, num: true },
+      { key: 'fresh', header: c.fresh, num: true, hint: dry ? w.hints.wouldBeNew : undefined },
+      { key: 'titleRejected', header: c.titleRejected, num: true, hint: w.hints.titleRejected },
+      { key: 'fetched', header: c.fetched, num: true, hint: w.hints.fetched },
       { key: 'requests', header: c.requests, num: true },
     ];
   });
+
+  /** A source on a phone: its numbers with their words, the empty ones left out. */
+  protected numbers(row: SourceRow): { label: string; value: number }[] {
+    const w = this.t().collect.runs.lineWords;
+    const cells = [
+      { label: w.found, value: row.found },
+      { label: w.fresh, value: row.fresh },
+      { label: w.titleRejected, value: row.titleRejected },
+      { label: w.fetched, value: row.fetched },
+      { label: w.requests, value: row.requests },
+    ];
+    return cells.filter((cell): cell is { label: string; value: number } => cell.value !== '');
+  }
+
+  /** The form, the list and the pane come together once the runs and the sources answer, so nothing moves. */
+  protected readonly ready = shownOnce(
+    () =>
+      (this.launches.hasValue() || this.launches.error() !== undefined) &&
+      (this.sources.hasValue() || this.sources.error() !== undefined),
+  );
 
   private readonly running = computed(() =>
     this.items().some((launch) => launch.status === 'running'),
@@ -263,6 +306,16 @@ export class RunsPage {
       this.pipeline.refresh();
     });
   }
+}
+
+/** A new vacancy of a start in its pane. */
+interface FreshRow {
+  readonly role: string;
+  readonly company: string | null;
+  readonly logo: string | null;
+  readonly status: string;
+  readonly tone: PillTone;
+  readonly hint: string | null;
 }
 
 interface CollectMessage {

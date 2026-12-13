@@ -18,6 +18,10 @@ import { Who } from '../shared/who/who';
 import { SiteBadge } from '../shared/site-badge/site-badge';
 import { placeText, shortDay } from '../review/review-view';
 import { I18n } from '../i18n/i18n';
+import { Chip } from '../shared/chip/chip';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { Tip } from '../shared/tip/tip';
+import { shownOnce } from '../evaluate/shown-once';
 
 /** How long the search waits for the user to stop typing. */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -61,8 +65,10 @@ export interface RawRow {
   /** The company's logo; `null` for the initials. */
   readonly logo: string | null;
   readonly location: VacancyLocation;
-  /** The place in words, whole in the tooltip of a cut one. */
+  /** The place in words, whole in the bubble of a cut one. */
   readonly place: string;
+  /** Place and day under the company where the table leaves out their columns. */
+  readonly narrow: string;
   readonly url: string | null;
   /** The sites of its postings, as their adapters show them. */
   readonly sites: readonly Site[];
@@ -107,7 +113,20 @@ export function titleWhy(t: Catalog, vacancy: VacancySummary): string {
 /** Every card the sources returned, before and after evaluation, with the status and the matched title word. */
 @Component({
   selector: 'app-raw-page',
-  imports: [Sheet, Toolbar, DataTable, CellTemplate, Who, Pill, Pager, PlaceName, SiteBadge],
+  imports: [
+    Sheet,
+    Toolbar,
+    DataTable,
+    CellTemplate,
+    Who,
+    Pill,
+    Pager,
+    PlaceName,
+    SiteBadge,
+    Chip,
+    Tip,
+    LoadProblem,
+  ],
   templateUrl: './raw-page.html',
   styles: `
     .run-filter {
@@ -137,9 +156,6 @@ export function titleWhy(t: Catalog, vacancy: VacancySummary): string {
     .sites {
       display: inline-flex;
       gap: 4px;
-    }
-    .status code {
-      overflow-wrap: anywhere;
     }
     .why {
       color: var(--muted);
@@ -204,9 +220,9 @@ export class RawPage {
     const c = this.t().collect.raw.columns;
     return [
       { key: 'vacancy', header: c.vacancy },
-      { key: 'place', header: c.place },
+      { key: 'place', header: c.place, wide: true },
       { key: 'sites', header: c.sites, nowrap: true },
-      { key: 'posted', header: c.posted, muted: true, nowrap: true },
+      { key: 'posted', header: c.posted, muted: true, nowrap: true, wide: true },
       { key: 'status', header: c.status },
     ];
   });
@@ -224,6 +240,8 @@ export class RawPage {
     };
     return this.vacancies.value().items.map((vacancy) => {
       const status = rawStatus(this.t(), vacancy);
+      const place = placeText(this.i18n.t().shared.place.remote, vacancy);
+      const posted = vacancy.postedAt ? shortDay(this.i18n.formats(), vacancy.postedAt) : '';
       return {
         key: vacancy.id,
         data: {
@@ -231,10 +249,11 @@ export class RawPage {
           company: vacancy.company,
           logo: this.logos.logo(vacancy.companyId),
           location: vacancy,
-          place: placeText(this.i18n.t().shared.place.remote, vacancy),
+          place,
+          narrow: [place, posted].filter(Boolean).join(' · '),
           url: vacancy.sources[0]?.url ?? null,
           sites: [...new Set(vacancy.sources.map((ref) => ref.source))].map(site),
-          posted: vacancy.postedAt ? shortDay(this.i18n.formats(), vacancy.postedAt) : '—',
+          posted,
           status: status.text,
           tone: status.tone,
           hint: status.hint ?? null,
@@ -251,6 +270,14 @@ export class RawPage {
     const { size, total } = this.vacancies.value();
     return pageWithin(this.pageIndex(), size, total) !== this.pageIndex();
   });
+
+  /** The filters and the table come together once the list, its sources and its counts answer. */
+  protected readonly ready = shownOnce(
+    () =>
+      !this.pipeline.loading() &&
+      (this.vacancies.hasValue() || this.vacancies.error() !== undefined) &&
+      (this.sources.hasValue() || this.sources.error() !== undefined),
+  );
 
   protected readonly error = computed(() => {
     const error = this.vacancies.error();

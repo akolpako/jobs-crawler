@@ -130,14 +130,14 @@ test.describe('Digest while it loads', () => {
 test.describe('Collect keeps its lists in the address', () => {
   test('Raw: the segment and the search survive a reload and Back', async ({ page }) => {
     await page.goto('/collect/raw');
-    await page.getByRole('button', { name: /Filtered by title/ }).click();
+    await page.getByRole('button', { name: /^Filtered/ }).click();
     await page.getByRole('searchbox').fill('java');
     await expect(page).toHaveURL(/view=title/);
     await expect(page).toHaveURL(/q=java/);
 
     await page.reload();
 
-    await expect(page.getByRole('button', { name: /Filtered by title/ })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: /^Filtered/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -150,18 +150,18 @@ test.describe('Collect keeps its lists in the address', () => {
   test('Runs: the picked start survives a reload and Back', async ({ page, request }) => {
     await request.post(`${SERVER}/e2e/runs`);
     await page.goto('/collect/runs');
-    const rows = page.locator('app-run-list button');
-    await rows.nth(1).click();
+    const rows = page.locator('app-run-list li.row');
+    await rows.nth(1).locator('.runrow').click();
     await expect(page).toHaveURL(/launch=/);
     const title = await page.locator('[pane] h2').textContent();
 
     await page.reload();
 
-    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
     await expect(page.locator('[pane] h2')).toHaveText(title!);
     await page.goto('/digest');
     await page.goBack();
-    await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
   });
 });
 

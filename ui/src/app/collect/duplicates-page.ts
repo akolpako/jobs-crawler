@@ -8,7 +8,6 @@ import {
   decidedBy,
   decisionDay,
   decisionNote,
-  decisionTime,
   percent,
   verdictPill,
 } from '../duplicates/duplicate-words';
@@ -20,6 +19,11 @@ import { shortDay } from '../review/review-view';
 import { injectCompareRoute } from '../routing/compare-route';
 import { SiteMarks } from '../shared/compare/compare';
 import { EmptyState } from '../shared/empty-state/empty-state';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { Pill } from '../shared/pill/pill';
+import { NgTemplateOutlet } from '@angular/common';
+import { phoneWidth } from '../evaluate/phone';
+import { shownOnce } from '../evaluate/shown-once';
 import { Pager } from '../shared/pager/pager';
 import { Sheet } from '../shared/sheet/sheet';
 import { statusPill } from '../shared/status-words';
@@ -31,17 +35,11 @@ import { Formats, I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
 
 type SegmentId =
-  'all' | 'merged' | 'doubtful' | 'parallel' | 'reposted' | 'not_duplicate' | 'split';
+  'all' | 'merged' | 'doubtful' | 'parallel' | 'reposted' | 'not_duplicate' | 'split' | 'none';
 
-const SEGMENTS: readonly SegmentId[] = [
-  'all',
-  'merged',
-  'doubtful',
-  'parallel',
-  'reposted',
-  'not_duplicate',
-  'split',
-];
+/** The segments of the toolbar; the other verdicts are in a select beside them. */
+const SEGMENTS: readonly SegmentId[] = ['all', 'merged', 'doubtful'];
+const OTHERS: readonly SegmentId[] = ['parallel', 'reposted', 'not_duplicate', 'split'];
 
 /** Every verdict but `none`: the checks that found no duplicate are shown only on demand. */
 const FOUND: readonly JournalVerdict[] = [
@@ -74,6 +72,7 @@ export function duplicateRow(
   const pill = verdictPill(t.duplicates, pair.decision.verdict);
   const w = t.collect.pairs;
   const day = decisionDay(f, pair.decision.at);
+  const share = signals ? percent(signals.containment) : null;
   return {
     key: pair.decision.pairKey,
     sites: [
@@ -87,7 +86,9 @@ export function duplicateRow(
     otherLocation: second && placeOf(second) !== placeOf(first) ? second : null,
     verdict: pill.text,
     tone: pill.tone,
-    numbers: signals ? w.contained(percent(signals.containment)) : w.byYou,
+    verdictHint: w.verdictHints[pair.decision.verdict],
+    numbers: share ?? w.byYou,
+    numbersHint: share ? w.share(share) : undefined,
     when: pair.decision.by === 'system' ? day : w.youOn(day),
   };
 }
@@ -107,7 +108,19 @@ function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacanc
  */
 @Component({
   selector: 'app-duplicates-page',
-  imports: [Sheet, Toolbar, DuplicateList, Pager, EmptyState, PostingBox, Timeline, CompareHost],
+  imports: [
+    Sheet,
+    Toolbar,
+    DuplicateList,
+    Pager,
+    EmptyState,
+    PostingBox,
+    Timeline,
+    CompareHost,
+    LoadProblem,
+    Pill,
+    NgTemplateOutlet,
+  ],
   templateUrl: './duplicates-page.html',
   styleUrls: ['./duplicates-pane.css', './duplicates-page.css'],
 })
@@ -118,6 +131,7 @@ export class DuplicatesPage {
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
   private readonly compareRoute = injectCompareRoute();
+  protected readonly phone = phoneWidth();
 
   /** The pair key from the query; the first row when absent or not on this page. */
   readonly pair = input<string>();
@@ -158,6 +172,24 @@ export class DuplicatesPage {
     })),
   );
 
+  /** The verdicts beyond the segments, `Different` among them while those pairs are shown. */
+  protected readonly others = computed(() =>
+    (this.withNone() ? [...OTHERS, 'none' as const] : OTHERS).map((id) => ({
+      id,
+      label: this.t().collect.pairs.segments[id],
+    })),
+  );
+  protected readonly other = computed(() =>
+    SEGMENTS.includes(this.segment()) ? '' : this.segment(),
+  );
+
+  /** The list, its filters and the pane come together once the pairs and the sources answer. */
+  protected readonly ready = shownOnce(
+    () =>
+      (this.pairs.hasValue() || this.pairs.error() !== undefined) &&
+      (this.sources.hasValue() || this.sources.error() !== undefined),
+  );
+
   private readonly group = this.api.related(() => this.selected()?.vacancy?.id ?? null);
   private readonly log = this.api.duplicateDecisions(() => {
     const pair = this.selected();
@@ -182,14 +214,17 @@ export class DuplicatesPage {
     return tie ? pairActions(tie) : [];
   });
 
+  /** The pane is headed by the pair's title; the verdict is its pill, who decided and when the log below. */
   protected readonly heading = computed(() => {
     const pair = this.selected();
     if (!pair) return null;
-    const w = this.t().collect.pairs;
-    const at = decisionTime(this.i18n.formats(), pair.decision.at);
+    const [first] = ordered(pair);
+    const pill = verdictPill(this.t().duplicates, pair.decision.verdict);
     return {
-      verdict: verdictPill(this.t().duplicates, pair.decision.verdict).text,
-      line: pair.decision.by === 'system' ? w.lastBySystem(at) : w.lastByYou(at),
+      title: first?.role ?? this.t().collect.pairs.noLongerStored,
+      verdict: pill.text,
+      tone: pill.tone,
+      hint: this.t().collect.pairs.verdictHints[pair.decision.verdict],
     };
   });
 
@@ -219,7 +254,13 @@ export class DuplicatesPage {
   });
 
   protected chooseSegment(id: string): void {
-    this.segment.set(id as SegmentId);
+    this.segment.set((id || 'all') as SegmentId);
+  }
+
+  /** Pairs found different leave the list, and their verdict the select, when they are hidden again. */
+  protected showNone(on: boolean): void {
+    this.withNone.set(on);
+    if (!on && this.segment() === 'none') this.segment.set('all');
   }
 
   protected pick(key: string): void {

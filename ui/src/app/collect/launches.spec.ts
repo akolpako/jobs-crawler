@@ -2,14 +2,13 @@ import {
   dayLabel,
   duration,
   launchDays,
-  launchErrors,
-  launchMarks,
+  launchProblems,
   markPairs,
   launchRow,
   sourceRows,
 } from './launches';
 import { en } from '../i18n/en';
-import { at, launch, run } from './test-data';
+import { at, launch, request, run } from './test-data';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
 
@@ -31,7 +30,7 @@ describe('launchRow', () => {
     });
   });
 
-  it('names a blocked source and a problem status', () => {
+  it('counts only the new vacancies of a start with a blocked source', () => {
     const row = launchRow(
       WORDS,
       launch({
@@ -51,10 +50,10 @@ describe('launchRow', () => {
 
     expect(row.status).toBe('warn');
     expect(row.title).toBe('06:00, Collect now');
-    expect(row.summary).toBe('11 new, LinkedIn blocked');
+    expect(row.summary).toBe('11 new');
   });
 
-  it('names a throttled source and a problem status', () => {
+  it('reads a throttled source as a problem status', () => {
     const row = launchRow(
       WORDS,
       launch({
@@ -74,7 +73,7 @@ describe('launchRow', () => {
 
     expect(row.status).toBe('warn');
     expect(row.statusText).toBe('Finished with a problem');
-    expect(row.summary).toBe('11 new, LinkedIn stopped by the site check');
+    expect(row.summary).toBe('11 new');
   });
 
   it('is failed when every run failed', () => {
@@ -85,7 +84,21 @@ describe('launchRow', () => {
     );
 
     expect(row.status).toBe('fail');
-    expect(row.summary).toBe('9 new, jobs.ch failed');
+    expect(row.summary).toBe('9 new');
+  });
+
+  it('names the source that stopped when nothing came of a start', () => {
+    const row = launchRow(
+      WORDS,
+      launch({
+        runs: [
+          run({ source: 'linkedin', marks: ['blocked'], counters: { ...run().counters, new: 0 } }),
+        ],
+      }),
+      names,
+    );
+
+    expect(row.summary).toBe('LinkedIn blocked');
   });
 
   it('succeeds when the other sources were skipped and only the text limit was reached', () => {
@@ -108,7 +121,7 @@ describe('launchRow', () => {
     );
 
     expect(row.status).toBe('ok');
-    expect(row.summary).toBe('9 new, text limit reached');
+    expect(row.summary).toBe('9 new');
   });
 
   it('is skipped with the reason when no run sent a request', () => {
@@ -124,10 +137,10 @@ describe('launchRow', () => {
 
     expect(row.status).toBe('idle');
     expect(row.statusText).toBe('Skipped');
-    expect(row.summary).toBe('skipped: jobs.ch ran 12 minutes ago');
+    expect(row.summary).toBe('jobs.ch ran 12 minutes ago');
   });
 
-  it('counts what a dry run would add and the budget, limit and taken down', () => {
+  it('counts what a dry run would add', () => {
     const row = launchRow(
       WORDS,
       launch({
@@ -139,9 +152,7 @@ describe('launchRow', () => {
 
     expect(row.title).toBe('06:00, schedule, dry run');
     expect(row.status).toBe('warn');
-    expect(row.summary).toBe(
-      'nothing saved, 9 would be new, jobs.ch out of budget, text limit reached, 2 taken down',
-    );
+    expect(row.summary).toBe('9 would be new');
   });
 
   it('is running until the last run ends', () => {
@@ -181,7 +192,7 @@ describe('dayLabel', () => {
 });
 
 describe('sourceRows', () => {
-  it('gives each run its source name, status and result', () => {
+  it('gives each run its source name, status and result, and adds their total', () => {
     const rows = sourceRows(
       en.collect,
       launch({
@@ -200,34 +211,101 @@ describe('sourceRows', () => {
       ['LinkedIn', 'warn', 'stopped'],
       ['—', 'idle', 'skipped'],
       ['LinkedIn', 'warn', 'stopped'],
+      ['Total', null, ''],
     ]);
-    expect(rows[0]).toMatchObject({
-      found: 251,
-      fresh: 9,
-      titleRejected: 6,
-      fetched: 3,
-      requests: 17,
+    expect(rows[4]).toMatchObject({
+      found: 1004,
+      fresh: 36,
+      titleRejected: 24,
+      fetched: 12,
+      requests: 68,
     });
+  });
+
+  it('leaves a zero empty and has no total for one source', () => {
+    const rows = sourceRows(
+      en.collect,
+      launch({ runs: [run({ counters: { ...run().counters, titleRejected: 0, fetched: 0 } })] }),
+      names,
+    );
+
+    expect(rows).toEqual([
+      {
+        id: 'r1',
+        source: 'jobs.ch',
+        status: 'ok',
+        result: 'ok',
+        found: 251,
+        fresh: 9,
+        titleRejected: '',
+        fetched: '',
+        requests: 17,
+      },
+    ]);
   });
 });
 
-describe('launchMarks and launchErrors', () => {
-  it('lists each mark once with its meaning and each error with its source', () => {
-    const value = launch({
-      runs: [
-        run({ marks: ['limit'] }),
-        run({ id: 'r2', source: 'linkedin', marks: ['limit'], errors: ['999'] }),
-      ],
+describe('launchProblems', () => {
+  it('says once what stopped a blocked source, with the code the site answered', () => {
+    const blocked = run({
+      source: 'linkedin',
+      marks: ['blocked'],
+      requests: [request('ok', 200), request('blocked', 999)],
     });
 
-    expect(launchMarks(en.shared.runMarks, value)).toEqual([
+    expect(launchProblems(en.collect, launch({ runs: [run(), blocked] }), names)).toEqual([
       {
-        label: 'Text budget ran out',
-        value: 'The text budget of the run ran out; the next run fetches the rest.',
-        hint: 'limit',
+        status: 'warn',
+        label: 'Blocked',
+        text: 'LinkedIn stopped: the site blocked the search (code 999).',
+        fix: 'Source settings',
+        link: '/settings/sources',
       },
     ]);
-    expect(launchErrors(value, names)).toEqual(['LinkedIn: 999']);
+  });
+
+  it('offers to collect again after a failed run', () => {
+    const failed = run({ status: 'failed', errors: ['search timed out three times'] });
+
+    expect(launchProblems(en.collect, launch({ runs: [failed] }), names)).toEqual([
+      {
+        status: 'fail',
+        text: 'jobs.ch failed (search timed out three times).',
+        fix: 'Collect again',
+        act: 'collect',
+      },
+    ]);
+  });
+
+  it('tells why a source did not run, without a button', () => {
+    const skipped = run({ status: 'failed', marks: ['skipped'], errors: ['ran 12 minutes ago'] });
+
+    expect(launchProblems(en.collect, launch({ runs: [skipped] }), names)).toEqual([
+      { status: 'idle', label: 'Did not run', text: 'jobs.ch did not run (ran 12 minutes ago).' },
+    ]);
+  });
+
+  it('notes the text limit and the page limit as worth knowing', () => {
+    const limited = run({ marks: ['limit', 'page_cap'] });
+
+    expect(
+      launchProblems(en.collect, launch({ runs: [limited] }), names).map((item) => [
+        item.status,
+        item.text,
+        item.fix,
+      ]),
+    ).toEqual([
+      [
+        'info',
+        'jobs.ch reached its limit of texts a run; the rest load with the next run.',
+        'Change limit',
+      ],
+      ['info', 'A jobs.ch search returned more pages than its limit.', 'Narrow search'],
+    ]);
+  });
+
+  it('says nothing about a run that went as it should', () => {
+    expect(launchProblems(en.collect, launch(), names)).toEqual([]);
   });
 });
 

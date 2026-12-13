@@ -69,9 +69,12 @@ export interface VacancyQuery {
 export class JobsApi {
   private readonly http = inject(HttpClient);
 
-  vacancies(query: () => VacancyQuery) {
+  /** A page of vacancies; nothing is read while the query is `undefined`. */
+  vacancies(query: () => VacancyQuery | undefined) {
     return httpResource<VacancyPage>(() => {
-      const { status, group, criterion, launchId, source, q, page } = query();
+      const asked = query();
+      if (asked === undefined) return undefined;
+      const { status, group, criterion, launchId, source, q, page } = asked;
       const params: Record<string, string | number | readonly string[]> = { page };
       if (status.length > 0) params['status'] = status;
       if (group) params['group'] = group;

@@ -10,10 +10,13 @@ import {
   TemplateRef,
 } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 export interface Column {
   readonly key: string;
   readonly header: string;
+  /** What the header means, in its bubble; none for a header that says it all. */
+  readonly hint?: string;
   /** Right-aligned with tabular figures. */
   readonly num?: boolean;
   readonly muted?: boolean;
@@ -46,7 +49,7 @@ export class CellTemplate {
  */
 @Component({
   selector: 'app-data-table',
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, Tip],
   host: { '[class.tight]': 'tight()' },
   template: `
     <div class="dt-wrap" tabindex="0" role="region" [attr.aria-label]="caption()">
@@ -65,7 +68,11 @@ export class CellTemplate {
                 [class.wide]="column.wide"
                 [class.beside-pane]="column.besidePane"
               >
-                {{ column.header }}
+                @if (column.hint; as hint) {
+                  <span class="th-tip" [appTip]="hint" tipReach>{{ column.header }}</span>
+                } @else {
+                  {{ column.header }}
+                }
               </th>
             }
           </tr>
@@ -137,6 +144,10 @@ export class CellTemplate {
       text-align: left;
       white-space: nowrap;
       border-bottom: 1px solid var(--line);
+    }
+    .th-tip {
+      text-decoration: underline dotted var(--line-strong);
+      text-underline-offset: 3px;
     }
     td {
       padding: 8px 12px;

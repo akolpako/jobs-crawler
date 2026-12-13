@@ -1,4 +1,9 @@
-<app-sheet variant="split" [stackPane]="true" [paneLabel]="t().collect.runs.pane">
+<app-sheet
+  variant="split"
+  [stackPane]="!phone()"
+  [emptyPaneHidden]="true"
+  [paneLabel]="t().collect.runs.pane"
+>
   <div list>
     <div class="screen-head">
       <div>
@@ -6,121 +11,178 @@
       </div>
     </div>
 
-    <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
-      <label class="field-group">
-        <span class="field-label">{{ t().collect.runs.source }}</span>
-        <select class="field" [formField]="collectForm.source">
+    <!-- The form, the list and the pane come together once the reads that set their heights answer. -->
+    @if (ready()) {
+      <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
+        <select
+          class="field"
+          [formField]="collectForm.source"
+          [attr.aria-label]="t().collect.runs.source"
+        >
           <option value="">{{ t().collect.runs.allEnabled }}</option>
           @for (source of sources.value(); track source.id) {
             <option [value]="source.id">
-              {{ source.id }}{{ source.enabled ? '' : t().collect.runs.disabled }}
+              {{ source.badge?.name ?? source.id
+              }}{{ source.enabled ? '' : t().collect.runs.disabled }}
             </option>
           }
         </select>
-      </label>
-      <label class="check" [title]="t().collect.runs.dryRunHint">
-        <input type="checkbox" [formField]="collectForm.dryRun" aria-describedby="dry-run-hint" />{{
-          t().collect.runs.dryRun
-        }}</label
-      >
-      <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
-      <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
-        {{ t().collect.runs.collectNow }}
-      </button>
-    </form>
-    <div aria-live="polite">
-      @if (collectMessage(); as message) {
-        <div class="message" [class]="'notice-' + message.kind">
-          <p>{{ message.text }}</p>
-          @if (message.skipped.length > 0) {
-            <ul>
-              @for (skip of message.skipped; track $index) {
-                <li>{{ skip.source }}: {{ skip.reason }}</li>
-              }
-            </ul>
-          }
-        </div>
-      }
-    </div>
-
-    @if (loadError(); as message) {
-      <p class="notice-error message" role="alert">{{ message }}</p>
-    }
-
-    @if (launches.hasValue() && !pastTheEnd()) {
-      @let result = launches.value();
-      <div class="list">
-        @if (result.items.length > 0) {
-          <app-run-list [days]="days()" [current]="current()" (picked)="pick($event)" />
-        } @else {
-          <app-empty-state
-            [title]="t().collect.runs.emptyTitle"
-            [text]="t().collect.runs.emptyText"
-          />
+        <label class="check" [appTip]="t().collect.runs.dryRunHint">
+          <input
+            type="checkbox"
+            [formField]="collectForm.dryRun"
+            aria-describedby="dry-run-hint"
+          />{{ t().collect.runs.dryRun }}</label
+        >
+        <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
+        <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
+          {{ t().collect.runs.collectNow }}
+        </button>
+      </form>
+      <div aria-live="polite">
+        @if (collectMessage(); as message) {
+          <div class="message" [class]="'notice-' + message.kind">
+            <p>{{ message.text }}</p>
+            @if (message.skipped.length > 0) {
+              <ul>
+                @for (skip of message.skipped; track $index) {
+                  <li>{{ skip.source }}: {{ skip.reason }}</li>
+                }
+              </ul>
+            }
+          </div>
         }
       </div>
-      <app-pager
-        [(page)]="pageIndex"
-        [size]="result.size"
-        [total]="result.total"
-        [label]="t().collect.runs.pages"
-      />
-    } @else if (launches.isLoading() || pastTheEnd()) {
+
+      @if (loadError(); as message) {
+        <app-load-problem class="message" [text]="message" (retried)="launches.reload()" />
+      } @else if (launches.hasValue() && !pastTheEnd()) {
+        @let result = launches.value();
+        @if (result.items.length > 0) {
+          <div class="list">
+            <app-run-list
+              oneStop
+              [days]="days()"
+              [current]="current()"
+              [expansion]="phone() ? pane : null"
+              (picked)="pick($event)"
+            />
+          </div>
+          <app-pager
+            [(page)]="pageIndex"
+            [size]="result.size"
+            [total]="result.total"
+            [label]="t().collect.runs.pages"
+          />
+        } @else {
+          <div class="list-empty">
+            <app-empty-state
+              [title]="t().collect.runs.emptyTitle"
+              [text]="t().collect.runs.emptyText"
+            />
+          </div>
+        }
+      } @else {
+        <p class="note" role="status">{{ t().common.loading }}</p>
+      }
+    } @else {
       <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>
 
   <div pane>
-    @if (detail(); as run) {
-      <div class="screen-head">
-        <div>
-          <h2>{{ run.title }}</h2>
-          <p>{{ run.startedLine }}</p>
-        </div>
-        <app-pill [text]="run.status" [tone]="run.tone" />
-      </div>
-      <section class="section">
-        <app-kv [pairs]="run.facts" />
-      </section>
-      <section class="section">
-        <h3>{{ t().collect.runs.bySource }}</h3>
-        <app-data-table
-          [caption]="t().collect.runs.tableCaption"
-          [columns]="sourceColumns()"
-          [rows]="run.sources"
-        >
-          <ng-template appCell="source" let-row>
-            <span class="cell-st"
-              ><app-status-icon [kind]="row.status" [label]="row.result" /><b>{{
-                row.source
-              }}</b></span
-            >
-          </ng-template>
-        </app-data-table>
-      </section>
-      @if (run.marks.length > 0) {
-        <section class="section">
-          <h3>{{ t().collect.runs.marks }}</h3>
-          <app-kv [pairs]="run.marks" />
-        </section>
-      }
-      @if (run.errors.length > 0) {
-        <section class="section">
-          <h3>{{ t().collect.runs.errors }}</h3>
-          @for (error of run.errors; track $index) {
-            <p class="notice-error message">{{ error }}</p>
-          }
-        </section>
-      }
-      @if (!run.launch.dryRun) {
-        <p class="note">
-          <a routerLink="/collect/raw" [queryParams]="{ run: run.launch.launchId }">{{
-            t().collect.runs.rawOfRun
-          }}</a>
-        </p>
-      }
-    } @else {
-      <p class="pane-empty">{{ t().collect.runs.pick }}</p>
+    @if (!phone()) {
+      <ng-container [ngTemplateOutlet]="pane" />
     }
   </div>
 </app-sheet>
+
+<ng-template #pane>
+  @if (ready() && detail(); as run) {
+    <div class="screen-head">
+      <div>
+        <h2>{{ run.title }}</h2>
+      </div>
+      @if (run.launch.dryRun) {
+        <span [appTip]="t().collect.runs.dryRunHint" tipReach>
+          <app-pill [text]="t().collect.runs.dryRun" tone="neutral" />
+        </span>
+      }
+    </div>
+    @if (run.problems.length > 0) {
+      <section class="problems">
+        <app-attention [items]="run.problems" (acted)="pipeline.act($event)" />
+      </section>
+    }
+    @if (run.sources.length > 0 && phone()) {
+      <ul class="by-source-lines" [attr.aria-label]="t().collect.runs.bySource">
+        @for (row of run.sources; track row.id) {
+          <li>
+            @if (row.status; as status) {
+              <span class="cell-st"
+                ><app-status-icon [kind]="status" [label]="row.result" /><b>{{
+                  row.source
+                }}</b></span
+              >
+            } @else {
+              <span class="total-line">{{ row.source }}</span>
+            }
+            <span class="nums">
+              @for (cell of numbers(row); track cell.label) {
+                <span
+                  >{{ cell.label }} <b>{{ cell.value }}</b></span
+                >
+              }
+            </span>
+          </li>
+        }
+      </ul>
+    } @else if (run.sources.length > 0) {
+      <section [attr.aria-label]="t().collect.runs.bySource">
+        <app-data-table
+          class="by-source"
+          [caption]="t().collect.runs.bySource"
+          [columns]="sourceColumns()"
+          [rows]="run.table"
+        >
+          <ng-template appCell="source" let-row>
+            @if (row.status; as status) {
+              <span class="cell-st"
+                ><app-status-icon [kind]="status" [label]="row.result" /><b>{{
+                  row.source
+                }}</b></span
+              >
+            } @else {
+              <span class="total">{{ row.source }}</span>
+            }
+          </ng-template>
+        </app-data-table>
+      </section>
+    }
+    @if (freshRows().length > 0) {
+      <section>
+        <h3>
+          {{ t().collect.runs.newVacancies
+          }}<small>{{ t().collect.runs.newOf(freshRows().length, run.fresh) }}</small>
+        </h3>
+        <app-data-table
+          [caption]="t().collect.runs.newVacancies"
+          [columns]="freshColumns()"
+          [rows]="freshRows()"
+        >
+          <ng-template appCell="vacancy" let-row>
+            <app-who [role]="row.role" [company]="row.company" [logo]="row.logo" />
+          </ng-template>
+          <ng-template appCell="status" let-row>
+            <app-pill [text]="row.status" [tone]="row.tone" [hint]="row.hint ?? undefined" />
+          </ng-template>
+        </app-data-table>
+        <p class="note">
+          <a routerLink="/collect/raw" [queryParams]="{ run: run.launch.launchId }">{{
+            t().collect.runs.allNew(run.fresh)
+          }}</a>
+        </p>
+      </section>
+    }
+  }
+</ng-template>

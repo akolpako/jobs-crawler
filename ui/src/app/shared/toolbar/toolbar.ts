@@ -133,6 +133,16 @@ export interface Segment {
       width: 16px;
       height: 16px;
     }
+    /* Phone: segments and the search are 40px tall, a finger hits them; the search takes a line of its own. */
+    @media (max-width: 899px) {
+      .seg button {
+        min-height: 40px;
+      }
+      .search {
+        flex: 1 1 100%;
+        min-height: 40px;
+      }
+    }
   `,
 })
 export class Toolbar {

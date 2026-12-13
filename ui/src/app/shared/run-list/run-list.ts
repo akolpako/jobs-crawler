@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterRenderEffect,
   booleanAttribute,
@@ -6,6 +7,7 @@ import {
   inject,
   input,
   output,
+  TemplateRef,
 } from '@angular/core';
 import { Pill, PillTone } from '../pill/pill';
 import { StatusIcon, StatusKind } from '../status-icon/status-icon';
@@ -38,7 +40,7 @@ export interface RunDay {
  */
 @Component({
   selector: 'app-run-list',
-  imports: [StatusIcon, Pill],
+  imports: [StatusIcon, Pill, NgTemplateOutlet],
   template: `
     @if (oneStop()) {
       @for (day of days(); track day.day; let d = $index) {
@@ -67,6 +69,9 @@ export interface RunDay {
                   <span class="took">{{ row.took }}</span>
                 </span>
               </div>
+              @if (row.id === current() && expansion(); as template) {
+                <div class="details"><ng-container *ngTemplateOutlet="template" /></div>
+              }
             </li>
           }
         </ol>
@@ -176,6 +181,10 @@ export interface RunDay {
       align-items: center;
       gap: 6px;
     }
+    .details {
+      padding: 0 20px 16px;
+      cursor: auto;
+    }
     .took {
       color: var(--faint);
       font-size: var(--t-meta);
@@ -191,6 +200,8 @@ export class RunList {
   readonly current = input<string | null>(null);
   /** The list is one Tab stop, the current row, and the arrows, Home and End move from it across the days. */
   readonly oneStop = input(false, { transform: booleanAttribute });
+  /** With `oneStop`, what the current row shows under itself, such as the pane on a phone; none for nothing. */
+  readonly expansion = input<TemplateRef<unknown> | null>(null);
   readonly picked = output<string>();
 
   /** The current row stays in view; with `oneStop` the focus follows it while it is in the list. */
@@ -204,7 +215,7 @@ export class RunList {
       if (this.oneStop() && moved) {
         row.focus({ preventScroll: true });
       }
-      row.scrollIntoView?.({ block: 'nearest' });
+      (row.querySelector<HTMLElement>('.runrow') ?? row).scrollIntoView?.({ block: 'nearest' });
     });
   }
 
@@ -218,7 +229,7 @@ export class RunList {
       End: ids.length - 1,
     };
     const to = next[event.key];
-    if (to === undefined) return;
+    if (to === undefined || event.target !== event.currentTarget) return;
     event.preventDefault();
     this.picked.emit(ids[to]);
   }

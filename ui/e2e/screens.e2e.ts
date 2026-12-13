@@ -46,7 +46,7 @@ const SCREENS: Screen[] = [
     async open(page, request) {
       await request.post(`${SERVER}/e2e/runs`);
       await page.goto('/collect/runs');
-      await expect(page.locator('app-sheet [pane] h2')).toBeVisible();
+      await expect(page.locator('app-sheet [pane] h2, app-run-list .details h2')).toBeVisible();
     },
     areas: {
       list: 'app-runs-page app-run-list',

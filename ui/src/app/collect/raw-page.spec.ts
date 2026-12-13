@@ -109,17 +109,17 @@ describe('RawPage', () => {
     await start();
     await answer(page([vacancy()]));
 
-    expect(cells()).toEqual([
-      'ASSenior Java EngineerAlpenblick Software AG',
+    expect(cells().slice(0, 4)).toEqual([
+      'ASSenior Java EngineerAlpenblick Software AG, Bern · 13 Nov',
       'Bern',
       'jobs.ch',
       '13 Nov',
-      'Filtered by titlepraktik*',
     ]);
-    expect(element.querySelector('tbody .status app-pill')?.textContent?.trim()).toBe(
-      'Filtered by title',
-    );
-    expect(element.querySelector('tbody .status code')?.textContent).toBe('praktik*');
+    expect(element.querySelector('tbody .status app-pill')?.textContent?.trim()).toBe('Filtered');
+    const chip = element.querySelector('tbody .status app-chip .chip');
+    expect(chip?.classList).toContain('minus');
+    expect(chip?.textContent).toContain('praktik*');
+    expect(chip?.getAttribute('aria-description')).toBe('Fail word of the title rules: praktik*');
     expect(element.querySelector('tbody app-site-badge .badge')?.getAttribute('data-letter')).toBe(
       'J',
     );
@@ -148,7 +148,9 @@ describe('RawPage', () => {
       ]),
     );
 
-    expect(element.querySelector('app-who .where')?.textContent).toBe('Hidden employer');
+    expect(element.querySelector('app-who .where')?.textContent).toBe(
+      'Hidden employer, Bern · 13 Nov',
+    );
     expect(cells()[4]).toBe('Blocked company');
   });
 
@@ -216,9 +218,11 @@ describe('RawPage', () => {
       '/api/vacancies?page=2&status=title_rejected&source=jobsch&q=java',
     );
     expect(element.querySelector('app-toolbar [aria-pressed=true]')?.textContent).toContain(
-      'Filtered by title',
+      'Filtered',
     );
-    expect((element.querySelector('#raw-source') as HTMLSelectElement).value).toBe('jobsch');
+    expect((element.querySelector('select[aria-label=Source]') as HTMLSelectElement).value).toBe(
+      'jobsch',
+    );
   });
 
   it('keeps the segment and the page in the address', async () => {

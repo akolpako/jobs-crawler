@@ -1,126 +1,145 @@
-<app-sheet variant="split" [stackPane]="true" [paneLabel]="t().collect.pairs.pane">
+<app-sheet
+  variant="split"
+  [stackPane]="!phone()"
+  [emptyPaneHidden]="true"
+  [paneLabel]="t().collect.pairs.pane"
+>
   <div list>
     <div class="screen-head">
       <div>
         <h2>{{ t().titles.duplicates }}</h2>
       </div>
     </div>
-    <app-toolbar
-      [segments]="segments()"
-      [selected]="segment()"
-      (selectedChange)="chooseSegment($event)"
-      [segmentsLabel]="t().collect.pairs.verdict"
-    >
-      @if (segment() === 'all') {
-        <label class="show-none">
-          <input
-            #none
-            type="checkbox"
-            [checked]="withNone()"
-            (change)="withNone.set(none.checked)"
-          />{{ t().collect.pairs.noDuplicate }}</label
+    <!-- The filters, the list and the pane come together once the reads that set their heights answer. -->
+    @if (ready()) {
+      <app-toolbar
+        [segments]="segments()"
+        [selected]="segment()"
+        (selectedChange)="chooseSegment($event)"
+        [segmentsLabel]="t().collect.pairs.verdict"
+      >
+        <select
+          #more
+          class="field"
+          [attr.aria-label]="t().collect.pairs.otherVerdicts"
+          (change)="chooseSegment(more.value)"
         >
-      }
-    </app-toolbar>
-    @if (loadError(); as error) {
-      <p class="notice-error message" role="alert">{{ error }}</p>
-    }
-    @if (pairs.hasValue()) {
-      @let result = pairs.value();
-      @if (result.items.length > 0) {
-        <app-duplicate-list
-          [label]="t().collect.pairs.list"
-          [rows]="rows()"
-          [current]="current()"
-          (picked)="pick($event)"
-        />
-        <app-pager
-          [(page)]="page"
-          [size]="result.size"
-          [total]="result.total"
-          [label]="t().collect.pairs.pages"
-          [order]="t().collect.raw.newestFirst"
-        />
-      } @else {
-        <div class="list-empty">
-          <app-empty-state
-            [title]="t().collect.pairs.emptyTitle"
-            [text]="t().collect.pairs.emptyText"
-            kind="empty"
+          <option value="" [selected]="other() === ''">
+            {{ t().collect.pairs.otherVerdicts }}
+          </option>
+          @for (option of others(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === other()">
+              {{ option.label }}
+            </option>
+          }
+        </select>
+      </app-toolbar>
+      <label class="show-none">
+        <input #none type="checkbox" [checked]="withNone()" (change)="showNone(none.checked)" />{{
+          t().collect.pairs.showDifferent
+        }}</label
+      >
+      @if (loadError(); as error) {
+        <app-load-problem class="message" [text]="error" (retried)="pairs.reload()" />
+      } @else if (pairs.hasValue()) {
+        @let result = pairs.value();
+        @if (result.items.length > 0) {
+          <app-duplicate-list
+            [label]="t().collect.pairs.list"
+            [rows]="rows()"
+            [current]="current()"
+            [expansion]="phone() ? pane : null"
+            (picked)="pick($event)"
           />
-        </div>
+          <app-pager
+            [(page)]="page"
+            [size]="result.size"
+            [total]="result.total"
+            [label]="t().collect.pairs.pages"
+            [order]="t().collect.raw.newestFirst"
+            onePageQuiet
+          />
+        } @else {
+          <div class="list-empty">
+            <app-empty-state
+              [title]="t().collect.pairs.emptyTitle"
+              [text]="t().collect.pairs.emptyText"
+              kind="empty"
+            />
+          </div>
+        }
+      } @else {
+        <p class="note" role="status">{{ t().common.loading }}</p>
       }
-    } @else if (pairs.isLoading()) {
+    } @else {
       <p class="note" role="status">{{ t().common.loading }}</p>
     }
   </div>
   <div pane>
-    @if (selected(); as pair) {
-      <div class="screen-head">
-        <div>
-          <h2>{{ heading()?.verdict }}</h2>
-          <p>{{ heading()?.line }}</p>
-        </div>
-      </div>
-      <div class="actions">
-        @for (action of actions(); track action; let first = $first) {
-          <button
-            type="button"
-            class="btn"
-            [class.primary]="first"
-            [disabled]="busy()"
-            (click)="act(action)"
-          >
-            @switch (action) {
-              @case ('split') {
-                {{ t().collect.pairs.split }}
-              }
-              @case ('merge') {
-                {{ t().collect.pairs.merge }}
-              }
-              @case ('keep') {
-                {{ t().collect.pairs.keep }}
-              }
-            }
-          </button>
-        }
-        @if (pair.vacancy && pair.other) {
-          <button type="button" class="btn" (click)="openCompare()">
-            {{ t().collect.pairs.compare }}
-          </button>
-        }
-      </div>
-      <div aria-live="polite">
-        @if (message(); as note) {
-          <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
-        }
-      </div>
-      <section>
-        <h3>{{ t().collect.pairs.twoPostings }}</h3>
-        <div class="postings">
-          @for (posting of postings(); track posting.id) {
-            <app-posting-box [posting]="posting" (opened)="openVacancy($event)" />
-          }
-        </div>
-      </section>
-      <section>
-        <h3>
-          {{ t().collect.pairs.decisions }}
-        </h3>
-        <app-timeline [events]="events()" />
-      </section>
-      @if (compare(); as other) {
-        @if (pair.vacancy) {
-          <app-compare-host
-            [base]="pair.vacancy.id === other ? pair.decision.otherId : pair.vacancy.id"
-            [other]="other"
-            (closed)="closeCompare()"
-            (changed)="reloadAll()"
-          />
-        }
-      }
-    } @else {
-      <p class="pane-empty">{{ t().collect.pairs.pick }}</p>
+    @if (!phone()) {
+      <ng-container [ngTemplateOutlet]="pane" />
     }
   </div>
 </app-sheet>
+
+<ng-template #pane>
+  @if (ready() && selected(); as pair) {
+    @if (heading(); as head) {
+      <div class="screen-head">
+        <div>
+          <h2>{{ head.title }}</h2>
+        </div>
+        <app-pill [text]="head.verdict" [tone]="head.tone" [hint]="head.hint" />
+      </div>
+    }
+    <div class="actions">
+      @if (pair.vacancy && pair.other) {
+        <button type="button" class="btn" (click)="openCompare()">
+          {{ t().collect.pairs.compare }}
+        </button>
+      }
+      @for (action of actions(); track action) {
+        <button type="button" class="btn" [disabled]="busy()" (click)="act(action)">
+          @switch (action) {
+            @case ('split') {
+              {{ t().collect.pairs.split }}
+            }
+            @case ('merge') {
+              {{ t().collect.pairs.merge }}
+            }
+            @case ('keep') {
+              {{ t().collect.pairs.keep }}
+            }
+          }
+        </button>
+      }
+    </div>
+    <div aria-live="polite">
+      @if (message(); as note) {
+        <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+      }
+    </div>
+    <section>
+      <h3>{{ t().collect.pairs.twoPostings }}</h3>
+      <div class="postings">
+        @for (posting of postings(); track posting.id) {
+          <app-posting-box [posting]="posting" (opened)="openVacancy($event)" />
+        }
+      </div>
+    </section>
+    <section>
+      <h3>{{ t().collect.pairs.decisions }}</h3>
+      <app-timeline [events]="events()" />
+    </section>
+    @if (compare(); as other) {
+      @if (pair.vacancy) {
+        <app-compare-host
+          [base]="pair.vacancy.id === other ? pair.decision.otherId : pair.vacancy.id"
+          [other]="other"
+          (closed)="closeCompare()"
+          (changed)="reloadAll()"
+        />
+      }
+    }
+  }
+</ng-template>

@@ -28,7 +28,14 @@ interface Row {
 class Host {
   readonly columns: Column[] = [
     { key: 'source', header: 'Source' },
-    { key: 'found', header: 'Found', num: true, wide: true, besidePane: true },
+    {
+      key: 'found',
+      header: 'Found',
+      hint: 'Postings the search returned',
+      num: true,
+      wide: true,
+      besidePane: true,
+    },
   ];
   readonly rows = signal<TableRow<Row>[]>([
     { key: 'today', group: 'Today' },
@@ -68,6 +75,15 @@ describe('DataTable', () => {
     expect(first.querySelector('td b')?.textContent).toBe('jobs.ch');
     expect(first.querySelectorAll('td')[1].textContent?.trim()).toBe('251');
     expect(first.querySelectorAll('td')[1].classList).toContain('num');
+  });
+
+  it('puts what a header means into its bubble', () => {
+    const { element } = render();
+
+    const tip = element.querySelectorAll('thead th')[1].querySelector('.th-tip');
+    expect(tip?.textContent?.trim()).toBe('Found');
+    expect(tip?.getAttribute('aria-description')).toBe('Postings the search returned');
+    expect(element.querySelectorAll('thead .th-tip')).toHaveLength(1);
   });
 
   it('marks a column that a phone leaves out, header and cells', () => {

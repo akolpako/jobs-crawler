@@ -2,21 +2,25 @@ import { Component, computed, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { injectPath } from '../routing/current-url';
+import { shownOnce } from '../evaluate/shown-once';
 import { ScreenNav } from '../shared/screen-nav/screen-nav';
 import { SideCard } from '../shared/side-card/side-card';
 import { SidePanel } from '../shared/side-panel/side-panel';
 import { StageHint } from '../shared/stage-hint/stage-hint';
-import { Usage } from '../shared/usage/usage';
+import { StatusIcon } from '../shared/status-icon/status-icon';
+import { Tip } from '../shared/tip/tip';
 import { scheduleWords } from './schedule-words';
+import { sourcesToday } from './source-today';
 import { I18n } from '../i18n/i18n';
 
 /**
- * The Collect stage: runs of the collector, the raw vacancies it found and the pairs of duplicates it decided on. The side panel holds the schedule and
- * the requests of each source today; the schedule is changed in Settings.
+ * The Collect stage: runs of the collector, the raw vacancies it found and the pairs of duplicates it decided on. The
+ * side panel holds the sources today, as Digest shows them, and the schedule folded to its next run; the schedule is
+ * changed in Settings.
  */
 @Component({
   selector: 'app-collect-page',
-  imports: [RouterOutlet, RouterLink, SidePanel, ScreenNav, StageHint, SideCard, Usage],
+  imports: [RouterOutlet, RouterLink, SidePanel, ScreenNav, StageHint, SideCard, StatusIcon, Tip],
   template: `
     <app-side-panel [title]="t().screens.collect">
       <app-screen-nav
@@ -25,41 +29,42 @@ import { I18n } from '../i18n/i18n';
         [selected]="view()"
         (picked)="open($event)"
       />
-      <app-stage-hint cards [title]="t().collect.schedule.title" [note]="scheduleNote()">
-        @if (schedule(); as words) {
-          @if (scheduleOn()) {
-            <p>
-              {{ t().collect.schedule.runs }} <b>{{ words.runs }}</b>.
-            </p>
-            @if (words.next) {
-              <p>
-                {{ t().collect.schedule.next }} <b>{{ words.next }}</b>.
-              </p>
-            }
-            <p>{{ t().collect.schedule.catchUp }}</p>
-          }
-          <p>
-            <a routerLink="/settings/schedule">{{ t().collect.schedule.change }}</a>
-          </p>
-        } @else {
-          <p>{{ t().collect.schedule.unknown }}</p>
-        }
-      </app-stage-hint>
-      @if (sources.value().length > 0) {
-        <app-side-card
-          cards
-          [title]="t().collect.requests.title"
-          [note]="t().collect.requests.note"
-        >
-          <ul class="usage">
-            @for (source of usage(); track source.id) {
+      @if (ready() && today().length > 0) {
+        <app-side-card cards [title]="t().digest.sourcesToday" [note]="t().collect.side.unit">
+          <ul class="today">
+            @for (source of today(); track source.id) {
               <li>
-                <span>{{ source.name }}</span>
-                <app-usage [used]="source.used" [limit]="source.limit" />
+                <app-status-icon [kind]="source.status" [label]="source.label" reach />
+                <span class="name">{{ source.name }}</span>
+                <span
+                  class="use"
+                  [class.full]="source.used >= source.limit"
+                  [appTip]="t().collect.side.usage(source.used, source.limit)"
+                  tipReach
+                  >{{ source.used }} / {{ source.limit }}</span
+                >
+                @if (source.note) {
+                  <span class="src-note">{{ source.note }}</span>
+                }
               </li>
             }
           </ul>
         </app-side-card>
+      }
+      @if (ready()) {
+        <app-stage-hint cards collapsible="collect" [title]="scheduleTitle()">
+          @if (schedule(); as words) {
+            @if (scheduleOn()) {
+              <p>{{ t().collect.schedule.runsLine(words.runs) }}</p>
+              <p>{{ t().collect.schedule.catchUp }}</p>
+            }
+            <p>
+              <a routerLink="/settings/schedule">{{ t().collect.schedule.change }}</a>
+            </p>
+          } @else {
+            <p>{{ t().collect.schedule.unknown }}</p>
+          }
+        </app-stage-hint>
       }
     </app-side-panel>
     <router-outlet />
@@ -69,17 +74,30 @@ import { I18n } from '../i18n/i18n';
     p {
       margin: 0;
     }
-    .usage {
+    .today {
       display: grid;
       gap: 8px;
       margin: 0;
       padding: 0;
       list-style: none;
     }
-    .usage li {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
+    .today li {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr) auto;
+      column-gap: 8px;
+      align-items: center;
+    }
+    .use {
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .use.full {
+      color: var(--minus);
+    }
+    .src-note {
+      grid-column: 2 / -1;
+      color: var(--muted);
+      font-size: var(--t-meta);
     }
   `,
 })
@@ -87,8 +105,9 @@ export class CollectPage {
   private readonly api = inject(JobsApi);
   private readonly router = inject(Router);
   private readonly path = injectPath();
+  private readonly i18n = inject(I18n);
 
-  protected readonly t = inject(I18n).t;
+  protected readonly t = this.i18n.t;
 
   protected readonly views = computed(() => [
     { id: 'runs', name: this.t().titles.runs },
@@ -97,8 +116,26 @@ export class CollectPage {
   ]);
   protected readonly view = computed(() => this.path()[1] ?? 'runs');
 
-  protected readonly sources = this.api.sources();
+  private readonly now = new Date();
+  private readonly sources = this.api.sources();
   private readonly settings = this.api.settings();
+  private readonly launches = this.api.launches(() => 0);
+
+  /** The side shows once its reads answer, so its cards do not push each other in. */
+  protected readonly ready = shownOnce(() =>
+    [this.sources, this.settings, this.launches].every(answered),
+  );
+
+  protected readonly today = computed(() =>
+    this.sources.hasValue()
+      ? sourcesToday(
+          { t: this.t(), f: this.i18n.formats() },
+          this.sources.value(),
+          this.launches.hasValue() ? this.launches.value().items : [],
+          this.now,
+        )
+      : [],
+  );
 
   protected readonly schedule = computed(() =>
     this.settings.hasValue()
@@ -108,24 +145,21 @@ export class CollectPage {
   protected readonly scheduleOn = computed(
     () => this.settings.hasValue() && this.settings.value().schedule.enabled,
   );
-  protected readonly scheduleNote = computed(() => {
-    if (!this.settings.hasValue()) return undefined;
-    const words = this.t().collect.schedule;
-    return this.settings.value().schedule.enabled ? words.on : words.off;
+  /** `Next run tomorrow 06:00` while the schedule is on; else whether it is off. */
+  protected readonly scheduleTitle = computed(() => {
+    const w = this.t().collect.schedule;
+    const words = this.schedule();
+    if (words === null) return w.title;
+    if (!this.scheduleOn()) return w.offTitle;
+    return words.next ? w.nextTitle(words.next) : w.title;
   });
-  protected readonly usage = computed(() =>
-    this.sources
-      .value()
-      .filter((source) => source.enabled && source.adapter)
-      .map((source) => ({
-        id: source.id,
-        name: source.badge?.name ?? source.id,
-        used: source.requestsToday,
-        limit: source.limits.requestsPerDay,
-      })),
-  );
 
   protected open(view: string): void {
     void this.router.navigate(['/collect', view]);
   }
+}
+
+/** A read that has its value or has failed. */
+function answered(read: { hasValue(): boolean; error(): unknown }): boolean {
+  return read.hasValue() || read.error() !== undefined;
 }

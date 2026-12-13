@@ -15,7 +15,8 @@ const ROW: DuplicateRow = {
   otherLocation: unrecognised('Bern-Mittelland'),
   verdict: 'Possible duplicate',
   tone: 'warn',
-  numbers: '74% contained',
+  numbers: '74%',
+  numbersHint: '74% of its text is in the other posting',
   when: 'you, 13 Nov',
 };
 
@@ -41,7 +42,10 @@ describe('DuplicateList', () => {
       'Brunnmatt Systems AG · Bern and Bern-Mittelland',
     );
     expect(row.querySelector('app-pill')?.textContent?.trim()).toBe('Possible duplicate');
-    expect(row.querySelector('.nums')?.textContent).toBe('74% contained · you, 13 Nov');
+    expect(row.querySelector('.nums')?.textContent?.replace(/\s+/g, ' ')).toBe('74% · you, 13 Nov');
+    expect(row.querySelector('.share')?.getAttribute('aria-description')).toBe(
+      '74% of its text is in the other posting',
+    );
   });
 
   it('leaves out the other role and place when they are the same', () => {
@@ -54,8 +58,18 @@ describe('DuplicateList', () => {
   it('picks a row by a click', () => {
     const { element, picked } = render([ROW]);
 
-    element.querySelector<HTMLButtonElement>('button.pick')!.click();
+    element.querySelector<HTMLElement>('.pick')!.click();
 
     expect(picked).toEqual(['v1:v2']);
+  });
+
+  it('is one Tab stop, the current row, and moves with the arrows', () => {
+    const { element, picked } = render([ROW, { ...ROW, key: 'v3:v4' }], 'v1:v2');
+    const rows = [...element.querySelectorAll<HTMLElement>('li.row')];
+
+    rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+
+    expect(rows.map((row) => row.tabIndex)).toEqual([0, -1]);
+    expect(picked).toEqual(['v3:v4']);
   });
 });

@@ -34,6 +34,7 @@ const LAUNCHES = {
           },
           marks: [],
           errors: [],
+          requests: [],
           startedAt: STARTED,
           finishedAt: FINISHED,
         },
@@ -47,8 +48,13 @@ const LAUNCHES = {
 
 test('a link whose chunk the server no longer has loads the page anew', async ({ page }) => {
   await page.route('**/api/runs?*', (route) => route.fulfill({ json: LAUNCHES }));
+  await page.route('**/api/vacancies?*launchId=launch-1*', async (route) =>
+    route.fulfill({
+      response: await route.fetch({ url: route.request().url().replace('launchId=launch-1', '') }),
+    }),
+  );
   await page.goto('/collect/runs');
-  const link = page.getByRole('link', { name: 'Raw vacancies of this run' });
+  const link = page.getByRole('link', { name: 'All 1' });
   await expect(link).toBeVisible();
   await page.route('**/*.js', (route) => route.fulfill({ status: 404 }), { times: 1 });
   const reload = page.waitForEvent('load');

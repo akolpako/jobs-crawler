@@ -43,6 +43,17 @@ describe('AttentionList', () => {
     ]);
   });
 
+  it('has no button for an item with nothing to fix', () => {
+    const element = render([
+      { status: 'idle', label: 'Did not run', text: 'jobs.ch did not run (ran 12 minutes ago).' },
+    ]);
+
+    expect(element.querySelector('li .text')?.textContent).toBe(
+      'jobs.ch did not run (ran 12 minutes ago).',
+    );
+    expect(element.querySelector('.btn')).toBeNull();
+  });
+
   it('starts the run again from a button that has an act', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(AttentionList);

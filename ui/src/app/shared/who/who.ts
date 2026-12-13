@@ -24,7 +24,8 @@ import { Tip } from '../tip/tip';
         <b class="role" [appTip]="role()" tipCut="">{{ role() }}</b>
       }
       <span class="where"
-        >{{ company() ?? t().shared.hiddenEmployer }}{{ city() ? ', ' + city() : '' }}</span
+        >{{ company() ?? t().shared.hiddenEmployer }}{{ city() ? ', ' + city() : ''
+        }}<span class="narrow">{{ narrow() ? ', ' + narrow() : '' }}</span></span
       >
     </span>
   `,
@@ -52,6 +53,20 @@ import { Tip } from '../tip/tip';
     a.role:hover {
       color: var(--accent-strong);
     }
+    .narrow {
+      display: none;
+    }
+    @media (max-width: 599px) {
+      :host {
+        min-width: 0;
+      }
+      .narrow {
+        display: inline;
+      }
+      .where:has(.narrow:not(:empty)) {
+        white-space: normal;
+      }
+    }
     .where {
       display: block;
       overflow: hidden;
@@ -70,6 +85,8 @@ export class Who {
   readonly city = input<string | null>(null);
   /** The company's logo; `null` for the initials. */
   readonly logo = input<string | null>(null);
+  /** Words that stand after the company only under 600px, where a table leaves out their own columns. */
+  readonly narrow = input<string | null>(null);
   /** The posting; the role is plain text without it. */
   readonly href = input<string | null>(null);
 }

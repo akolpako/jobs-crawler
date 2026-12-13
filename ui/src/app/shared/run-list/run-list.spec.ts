@@ -1,3 +1,4 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RunDay, RunList } from './run-list';
 import { tipOf } from '../tip/tip-testing';
@@ -83,4 +84,27 @@ describe('RunList', () => {
     rows[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     expect(selected).toEqual(['b', 'c']);
   });
+
+  it('as one Tab stop shows the expansion under the current row only', () => {
+    const fixture = TestBed.createComponent(Expanding);
+    fixture.detectChanges();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('li')];
+
+    expect(rows.map((row) => row.querySelector('.details')?.textContent?.trim() ?? null)).toEqual([
+      null,
+      'The pane of the run',
+      null,
+    ]);
+  });
 });
+
+@Component({
+  imports: [RunList],
+  template: `
+    <app-run-list oneStop [days]="days" current="b" [expansion]="pane" />
+    <ng-template #pane>The pane of the run</ng-template>
+  `,
+})
+class Expanding {
+  readonly days = DAYS;
+}

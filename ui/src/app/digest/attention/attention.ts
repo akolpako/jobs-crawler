@@ -11,8 +11,8 @@ export interface AttentionItem {
   readonly label?: string;
   /** One sentence; an error the server sends stands in brackets at its end. */
   readonly text: string;
-  /** The button, named after the fix. */
-  readonly fix: string;
+  /** The button, named after the fix; none when there is nothing to fix. */
+  readonly fix?: string;
   readonly link?: string;
   readonly queryParams?: Readonly<Record<string, string>>;
   /** Pressing the button starts this instead of opening a screen. */
@@ -30,9 +30,9 @@ export interface AttentionItem {
           <li>
             <app-status-icon [kind]="item.status" [label]="item.label" reach />
             <span class="text">{{ item.text }}</span>
-            @if (item.act; as act) {
+            @if (item.fix && item.act; as act) {
               <button type="button" class="btn" (click)="acted.emit(act)">{{ item.fix }}</button>
-            } @else {
+            } @else if (item.fix) {
               <a class="btn" [routerLink]="item.link" [queryParams]="item.queryParams ?? null">{{
                 item.fix
               }}</a>

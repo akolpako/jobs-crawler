@@ -2,23 +2,19 @@ import { Component, computed, inject } from '@angular/core';
 import { OnboardingNotice } from '../onboarding/onboarding-notice';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
-import { Run } from '../api/run';
-import { SourceConfig } from '../api/source';
-import { timeWords } from '../collect/cooldown-words';
-import { runResult, runStatus } from '../collect/launches';
+import { SourceToday, sourcesToday } from '../collect/source-today';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Bar, BarList } from '../shared/bar-list/bar-list';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pipeline } from '../shell/pipeline/pipeline';
 import { Sheet } from '../shared/sheet/sheet';
-import { StatusIcon, StatusKind } from '../shared/status-icon/status-icon';
+import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Usage } from '../shared/usage/usage';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionList } from './attention/attention';
 import { Funnel } from './funnel/funnel';
 import { attentionItems } from './attention-view';
-import type { Catalog } from '../i18n/en';
-import { Formats, I18n } from '../i18n/i18n';
+import { I18n } from '../i18n/i18n';
 import { reasonLabel } from '../shared/mark-words';
 
 /** The zone of the pipeline on a server without settings, as there. */
@@ -28,19 +24,6 @@ const DEFAULT_ZONE = 'UTC';
 export function isoDay(now: Date, zone: string, days = 0): string {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone: zone });
   return format.format(new Date(now.getTime() - days * 86_400_000));
-}
-
-interface SourceToday {
-  readonly name: string;
-  readonly status: StatusKind;
-  /** The word of the icon where the status's own would not say it, such as `Blocked`. */
-  readonly label: string | undefined;
-  /** How the last run stopped and when the source may run again; `null` for a healthy source. */
-  readonly note: string | null;
-  readonly found: number | string;
-  readonly fresh: number | string;
-  readonly used: number;
-  readonly limit: number;
 }
 
 /**
@@ -131,22 +114,14 @@ export class DigestPage {
     ];
   });
 
-  protected readonly sourceRows = computed<TableRow<SourceToday>[]>(() => {
-    const launches = this.launches.hasValue() ? this.launches.value().items : [];
-    const runs = launches.flatMap((launch) => launch.runs);
-    return this.sources
-      .value()
-      .filter((source) => source.enabled && source.adapter)
-      .map((source) => ({
-        key: source.id,
-        data: sourceToday(
-          { t: this.t(), f: this.i18n.formats() },
-          source,
-          runs.find((run) => run.source === source.id),
-          this.now,
-        ),
-      }));
-  });
+  protected readonly sourceRows = computed<TableRow<SourceToday>[]>(() =>
+    sourcesToday(
+      { t: this.t(), f: this.i18n.formats() },
+      this.sources.value(),
+      this.launches.hasValue() ? this.launches.value().items : [],
+      this.now,
+    ).map((data) => ({ key: data.id, data })),
+  );
 
   private statsPeriod(daysBefore: number): { from: string; to: string } | undefined {
     const zone = this.zone();
@@ -176,42 +151,4 @@ export class DigestPage {
 /** A read that has its value or has failed. */
 function answered(read: { hasValue(): boolean; status(): string }): boolean {
   return read.hasValue() || read.status() === 'error';
-}
-
-/** A source with its last run: a healthy one says nothing but its numbers, a zero is an empty cell. */
-function sourceToday(
-  { t, f }: { t: Catalog; f: Formats },
-  source: SourceConfig,
-  last: Run | undefined,
-  now: Date,
-): SourceToday {
-  const usage = {
-    name: source.badge?.name ?? source.id,
-    used: source.requestsToday,
-    limit: source.limits.requestsPerDay,
-  };
-  if (!last) {
-    return { ...usage, status: 'idle', label: undefined, note: null, found: '', fresh: '' };
-  }
-  const status = runStatus(last);
-  const quiet = status === 'ok' || status === 'run';
-  const blocked = last.marks.includes('blocked');
-  const result = blocked ? t.digest.blocked : runResult(t.collect, last);
-  return {
-    ...usage,
-    status,
-    label: blocked ? t.digest.marks.blocked : undefined,
-    note: quiet ? null : t.digest.sourceNote(result, nextRun(t, f, source, now)),
-    found: last.counters.found || '',
-    fresh: last.counters.new || '',
-  };
-}
-
-/** When a held source may run again; `null` when it may run now. */
-function nextRun(t: Catalog, f: Formats, source: SourceConfig, now: Date): string | null {
-  const at = source.nextRunAt;
-  if (at === null || Date.parse(at) <= now.getTime()) return null;
-  const date = new Date(at);
-  const words = timeWords(f, date, now);
-  return date.toDateString() === now.toDateString() ? t.digest.after(words) : words;
 }

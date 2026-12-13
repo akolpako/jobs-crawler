@@ -24,8 +24,16 @@ describe('Formats.parseDay', () => {
     ['ru', '9 дек.', '2026-12-09'],
     ['ru', '1 мая', '2026-05-01'],
     ['ru', '1 май', '2026-05-01'],
+    ['ru', '10 дек. 2025 г.', '2025-12-10'],
+    ['ru', '10 дек 2025', '2025-12-10'],
   ])('reads %s "%s" as %s', (locale, text, day) => {
     expect(new Formats(locale).parseDay(text, TODAY)).toBe(day);
+  });
+
+  it.each(['en-GB', 'de', 'ru'])('reads a day of an earlier year as %s writes it', (locale) => {
+    const formats = new Formats(locale);
+
+    expect(formats.parseDay(formats.date('2025-12-10'), TODAY)).toBe('2025-12-10');
   });
 
   it.each(['', 'soon', '31 Feb', '9 Xyz', '32.12.', '2026-02-30'])(
@@ -97,5 +105,19 @@ describe('DayField', () => {
 
     expect(fixture.componentInstance.day()).toBe('');
     expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('takes again a day refused before once the first day taken moves before it', () => {
+    const { fixture, input, type } = setUp();
+    fixture.componentInstance.min.set('2026-12-05');
+    fixture.detectChanges();
+    type('4 Dec');
+
+    fixture.componentInstance.min.set('2026-12-01');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.day()).toBe('2026-12-04');
+    expect(input.value).toBe('4 Dec');
+    expect(input.getAttribute('aria-invalid')).toBe('false');
   });
 });

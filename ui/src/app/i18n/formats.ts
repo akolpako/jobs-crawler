@@ -146,7 +146,7 @@ export class Formats {
 
   /**
    * The ISO day a person typed, as the app writes it or shorter: `today`, `yesterday` in the language, `10 Dec`,
-   * `10. Dez.`, `10 дек 2026`, `10.12.`, `2026-12-10`. A day without a year is the last such day up to `today`.
+   * `10. Dez.`, `10 дек. 2025 г.`, `10.12.`, `2026-12-10`. A day without a year is the last such day up to `today`.
    * `null` for text that names no day.
    */
   parseDay(text: string, today: string): string | null {
@@ -157,7 +157,7 @@ export class Formats {
     if (/^\d{4}-\d{2}-\d{2}$/.test(typed)) return validDay(typed);
     const numeric = /^(\d{1,2})[./](\d{1,2})[./]?(\d{4})?$/.exec(typed);
     if (numeric) return this.dayIn(Number(numeric[1]), Number(numeric[2]), numeric[3], today);
-    const named = /^(\d{1,2})\.? ?(\p{L}+)\.?,? ?(\d{4})?$/u.exec(typed);
+    const named = /^(\d{1,2})\.? ?(\p{L}+)\.?,? ?(?:(\d{4})(?: ?г\.?)?)?$/u.exec(typed);
     if (!named) return null;
     const month = this.monthOf(named[2]);
     return month === null ? null : this.dayIn(Number(named[1]), month, named[3], today);

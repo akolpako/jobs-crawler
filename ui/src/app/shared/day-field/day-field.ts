@@ -1,4 +1,13 @@
-import { Component, computed, inject, input, linkedSignal, model } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  model,
+  untracked,
+} from '@angular/core';
 import { Formats, I18n } from '../../i18n/i18n';
 
 /** `10 Dec` in the year of `today`, `10 Dec 2025` before it. */
@@ -63,6 +72,13 @@ export class DayField {
   protected readonly invalid = computed(
     () => this.text().trim() !== '' && this.dayOf(this.text()) === null,
   );
+
+  constructor() {
+    effect(() => {
+      const day = this.dayOf(untracked(this.text)) ?? '';
+      if (untracked(this.value) !== day) this.value.set(day);
+    });
+  }
 
   protected typed(text: string): void {
     this.text.set(text);

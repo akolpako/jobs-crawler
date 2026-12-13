@@ -38,6 +38,7 @@ export function applicationPage(
     q: null,
     selected: null,
     counts: { open: 6, follow_up: 2, closed: 4, all: 10 },
+    reminders: { follow_up: 1, no_answer: 1 },
     metrics: {
       sentThisMonth: 1,
       statuses: { applied: 4, interview: 1, offer: 1, rejected: 2, withdrawn: 1, no_response: 1 },

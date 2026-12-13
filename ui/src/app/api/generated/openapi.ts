@@ -1126,6 +1126,12 @@ export interface components {
             /** Format: int32 */
             readonly page: number;
             readonly q: string | null;
+            readonly reminders: {
+                /** Format: int64 */
+                readonly follow_up: number;
+                /** Format: int64 */
+                readonly no_answer: number;
+            };
             readonly segment: components["schemas"]["ApplicationSegment"];
             readonly selected: string | null;
             /** Format: int32 */

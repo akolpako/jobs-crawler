@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateAppl
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationEvent;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
@@ -126,11 +127,12 @@ class ApplicationControllerTest {
                         ApplicationSegment.OPEN,
                         1L,
                         ApplicationSegment.FOLLOW_UP,
-                        0L,
+                        1L,
                         ApplicationSegment.CLOSED,
                         2L,
                         ApplicationSegment.ALL,
                         3L),
+                Map.of(ApplicationReminder.NO_ANSWER, 1L),
                 1,
                 Map.of(ApplicationStatus.APPLIED, 1L, ApplicationStatus.REJECTED, 2L));
     }
@@ -173,7 +175,8 @@ class ApplicationControllerTest {
                       "reminder": null, "quietDays": 11}],
                      "page": 0, "size": 50, "total": 1,
                      "segment": "open", "q": null, "selected": null,
-                     "counts": {"open": 1, "follow_up": 0, "closed": 2, "all": 3},
+                     "counts": {"open": 1, "follow_up": 1, "closed": 2, "all": 3},
+                     "reminders": {"follow_up": 0, "no_answer": 1},
                      "metrics": {"sentThisMonth": 1,
                        "statuses": {"applied": 1, "interview": 0, "offer": 0, "rejected": 2, "withdrawn": 0,
                                     "no_response": 0}}}""");

@@ -2610,6 +2610,18 @@ components:
           type:
           - string
           - "null"
+        reminders:
+          type: object
+          properties:
+            follow_up:
+              type: integer
+              format: int64
+            no_answer:
+              type: integer
+              format: int64
+          required:
+          - follow_up
+          - no_answer
         segment:
           $ref: "#/components/schemas/ApplicationSegment"
         selected:
@@ -2628,6 +2640,7 @@ components:
       - metrics
       - page
       - q
+      - reminders
       - segment
       - selected
       - size

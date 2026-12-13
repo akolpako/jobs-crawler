@@ -146,9 +146,7 @@ describe('DigestPage before the first collection', () => {
 
     element.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
     TestBed.tick();
-    http
-      .expectOne((request) => request.url === '/api/stats')
-      .flush(stats({ rejectReasons: [] }));
+    http.expectOne((request) => request.url === '/api/stats').flush(stats({ rejectReasons: [] }));
     await settled();
 
     expect(element.querySelector('[role=alert]')).toBeNull();
@@ -209,6 +207,7 @@ describe('DigestPage', () => {
               id: 'r2',
               source: 'swissdevjobs',
               marks: ['blocked'],
+              refusal: { request: 2, secondsFromStart: 4, headers: [], searchPage: 2 },
               counters: { ...run().counters, found: 20, new: 0 },
             }),
           ],
@@ -275,7 +274,7 @@ describe('DigestPage', () => {
     expect(rows).toEqual([
       ['Succeededjobs.ch', '251', '9', '212 / 400 requests today'],
       [
-        expect.stringMatching(/^Blockedswissdevjobsblocked · retry 1 Jan 2099/),
+        expect.stringMatching(/^Blockedswissdevjobsblocked on page 2 · retry 1 Jan 2099/),
         '20',
         '',
         expect.stringContaining('requests today'),

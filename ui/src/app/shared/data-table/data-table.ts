@@ -205,6 +205,11 @@ export class CellTemplate {
     :host(.tight) td:first-child:not(.empty) {
       padding-left: 0;
     }
+    /* Headers of many number columns, which may take two lines before the table scrolls sideways. */
+    :host(.wrap-heads) th {
+      white-space: normal;
+      vertical-align: bottom;
+    }
     .empty {
       padding: 0;
       color: var(--muted);

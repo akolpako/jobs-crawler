@@ -37,6 +37,7 @@ test.describe('Collect, runs', () => {
       'Found',
       'New',
       'Filtered',
+      'Merged',
       'Fully loaded',
       'Requests',
     ]);
@@ -45,6 +46,7 @@ test.describe('Collect, runs', () => {
       '141',
       '35',
       '10',
+      '',
       '33',
       '48',
     ]);

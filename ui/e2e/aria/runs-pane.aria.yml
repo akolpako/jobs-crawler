@@ -13,11 +13,12 @@
     - table "By source":
       - caption: By source
       - rowgroup:
-        - row "Source Found New Filtered Fully loaded Requests":
+        - row "Source Found New Filtered Merged Fully loaded Requests":
           - columnheader "Source"
           - columnheader "Found"
           - columnheader "New"
           - columnheader "Filtered"
+          - columnheader "Merged"
           - columnheader "Fully loaded"
           - columnheader "Requests"
       - rowgroup:
@@ -26,6 +27,7 @@
           - cell /\d+/
           - cell /\d+/
           - cell "9"
+          - cell
           - cell /\d+/
           - cell /\d+/
         - row /ok swissdevjobs \d+ 4 1 3 7/:
@@ -33,6 +35,7 @@
           - cell /\d+/
           - cell "4"
           - cell "1"
+          - cell
           - cell "3"
           - cell "7"
         - row /Total \d+ \d+ \d+ \d+ \d+/:
@@ -40,5 +43,6 @@
           - cell /\d+/
           - cell /\d+/
           - cell /\d+/
+          - cell
           - cell /\d+/
           - cell /\d+/

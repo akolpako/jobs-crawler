@@ -23,6 +23,7 @@ export interface SourceRow {
   readonly found: number | '';
   readonly fresh: number | '';
   readonly titleRejected: number | '';
+  readonly merged: number | '';
   readonly fetched: number | '';
   readonly requests: number | '';
 }
@@ -114,6 +115,7 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
     found: blank(run.counters.found),
     fresh: blank(run.counters.new),
     titleRejected: blank(run.counters.titleRejected),
+    merged: blank(run.counters.merged),
     fetched: blank(run.counters.fetched),
     requests: blank(run.counters.requests),
   }));
@@ -129,6 +131,7 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
       found: total((run) => run.counters.found),
       fresh: total((run) => run.counters.new),
       titleRejected: total((run) => run.counters.titleRejected),
+      merged: total((run) => run.counters.merged),
       fetched: total((run) => run.counters.fetched),
       requests: total((run) => run.counters.requests),
     },

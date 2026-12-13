@@ -44,8 +44,15 @@ test.describe('Duplicates', () => {
     await expectAccessible(page, 'app-duplicates-page');
   });
 
-  test('narrows the pairs by a verdict', async ({ page }) => {
+  test('counts every filter and narrows the pairs by a verdict', async ({ page }) => {
     await openDuplicates(page);
+
+    await expect(page.locator('app-toolbar .seg button')).toHaveText([
+      /^\s*All\s*2\s*$/,
+      /^\s*Merged\s*1\s*$/,
+      /^\s*Possible duplicate\s*$/,
+    ]);
+    await expect(page.locator('app-toolbar select option')).toContainText(['Not a duplicate (1)']);
 
     await page.getByRole('button', { name: /^Possible/ }).click();
 

@@ -215,6 +215,7 @@ export class RunsPage {
       { key: 'found', header: c.found, num: true },
       { key: 'fresh', header: c.fresh, num: true, hint: dry ? w.hints.wouldBeNew : undefined },
       { key: 'titleRejected', header: c.titleRejected, num: true, hint: w.hints.titleRejected },
+      { key: 'merged', header: c.merged, num: true, hint: w.hints.merged },
       { key: 'fetched', header: c.fetched, num: true, hint: w.hints.fetched },
       { key: 'requests', header: c.requests, num: true },
     ];
@@ -227,6 +228,7 @@ export class RunsPage {
       { label: w.found, value: row.found },
       { label: w.fresh, value: row.fresh },
       { label: w.titleRejected, value: row.titleRejected },
+      { label: w.merged, value: row.merged },
       { label: w.fetched, value: row.fetched },
       { label: w.requests, value: row.requests },
     ];

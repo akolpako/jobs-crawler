@@ -15,6 +15,8 @@ import { Router, RouterLink } from '@angular/router';
 import { CompanyLogos } from '../api/company-logos';
 import { CriteriaVersion } from '../api/criteria';
 import { JobsApi } from '../api/jobs-api';
+import { Pipeline } from '../api/pipeline';
+import { WATCH_LIST } from '../api/review';
 import { problemMessage } from '../api/problem';
 import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -54,6 +56,8 @@ export const RATED_STATUSES = [
   'applied',
   'closed',
 ];
+/** The group of every rated vacancy: without it a closed one that was never rated is listed too. */
+const RATED_GROUP = 'rated';
 const SEGMENTS: Record<string, readonly string[]> = {
   all: RATED_STATUSES,
   new: ['new'],
@@ -68,6 +72,25 @@ export function bandRule(
 ): string | null {
   const found = version?.bands.find((item) => item.key === band);
   return found ? range(found.from, found.to) : null;
+}
+
+/**
+ * How many vacancies each segment holds, of a band, the watch list or, for `null`, all; still new is what Review
+ * counts, and the rest of the rated ones are decided.
+ */
+export function ratedCounts(
+  pipeline: Pipeline,
+  group: string | null,
+): Record<'all' | 'new' | 'decided', number> {
+  const { evaluate, review } = pipeline;
+  const all = group === null ? evaluate.rated : (evaluate.ratedByGroup[group] ?? 0);
+  const still =
+    group === null
+      ? Object.values(review.byGroup).reduce((sum, n) => sum + n, review.watched)
+      : group === WATCH_LIST
+        ? review.watched
+        : (review.byGroup[group] ?? 0);
+  return { all, new: still, decided: all - still };
 }
 
 /**
@@ -286,7 +309,7 @@ export class RatedView {
 
   protected readonly vacancies = this.api.vacancies(() => ({
     status: SEGMENTS[this.segment()],
-    group: this.group() ?? '',
+    group: this.group() ?? RATED_GROUP,
     source: '',
     q: this.q(),
     page: this.page(),
@@ -323,13 +346,16 @@ export class RatedView {
     return !this.detail.value().companyId || !this.company.isLoading();
   }
 
+  /** The counts of the whole group, whatever the search; a zero is not printed. */
   protected readonly segments = computed<readonly Segment[]>(() => {
     const w = this.t().evaluate.rated.segments;
-    return [
-      { id: 'all', label: w.all },
-      { id: 'new', label: w.new },
-      { id: 'decided', label: w.decided },
-    ];
+    const pipeline = this.pipeline.value();
+    const counts = pipeline ? ratedCounts(pipeline, this.group()) : null;
+    return (['all', 'new', 'decided'] as const).map((id) => ({
+      id,
+      label: w[id],
+      count: counts?.[id] || null,
+    }));
   });
 
   /** The version the selected vacancy was rated by. */

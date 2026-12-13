@@ -247,6 +247,13 @@ export class JobsApi {
     return firstValueFrom(this.http.post<void>('/api/evaluation/skipped/reset', null));
   }
 
+  /** As `resetSkipped` for one vacancy; a 409 also when it is not skipped. */
+  resetSkippedOne(vacancyId: string): Promise<void> {
+    return firstValueFrom(
+      this.http.post<void>(`/api/evaluation/skipped/${encodeURIComponent(vacancyId)}/reset`, null),
+    );
+  }
+
   /** Asks the built-in run to stop after the call under way; rejects with a 409 when it no longer runs. */
   stopBuiltIn(id: string): Promise<Run> {
     return firstValueFrom(

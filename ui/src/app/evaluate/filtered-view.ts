@@ -15,7 +15,7 @@ import { CompanyLogos } from '../api/company-logos';
 import { CriteriaVersion } from '../api/criteria';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
-import { VacancyDetail } from '../api/vacancy';
+import { VacancyDetail, VacancySummary } from '../api/vacancy';
 import type { Catalog } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -31,7 +31,8 @@ import { Pager } from '../shared/pager/pager';
 import { PlaceName } from '../shared/place/place';
 import { Quote } from '../shared/quote/quote';
 import { Sheet } from '../shared/sheet/sheet';
-import { byBuiltIn, decidedBy, filterQuotes, rulesBadge } from '../shared/status-words';
+import { chipText } from '../shared/score/score';
+import { byBuiltIn, decidedBy, filterQuotes, namesBadge } from '../shared/status-words';
 import { Tip } from '../shared/tip/tip';
 import { VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { markChip } from '../vacancy/vacancy-view';
@@ -43,8 +44,9 @@ import { phoneWidth } from './phone';
 import { shownOnce } from './shown-once';
 
 /**
- * Vacancies a hard rule took out, all or of one rule, as Review's rows; the pane says why once: the rule as a chip
- * with its text in the bubble, the sentence it rests on, then the facts and the text with that sentence marked.
+ * Vacancies a hard rule took out, all or of one rule, as Review's rows; the pane says why once: a chip of what was
+ * found, or of the rule, with the rule in the bubble, the sentence it rests on, then the facts and the text with that
+ * sentence marked.
  * "Return to the queue" sends one back to the filters.
  */
 @Component({
@@ -156,7 +158,7 @@ import { shownOnce } from './shown-once';
           <section>
             <h4>{{ t().evaluate.filtered.why }}</h4>
             <div class="chips">
-              @for (chip of ruleChips(); track chip.text) {
+              @for (chip of ruleChips(); track $index) {
                 <app-chip kind="minus" [text]="chip.text" [hint]="chip.hint" touch />
               }
             </div>
@@ -272,9 +274,7 @@ export class FilteredView {
     return this.latest()?.hardRules.find((rule) => rule.key === key)?.label ?? keyLabel(key);
   }
 
-  /** A list of one rule does not repeat the rule on every row. */
   protected readonly rows = computed<EvalRow[]>(() => {
-    const all = this.criterion() === null;
     const f = this.i18n.formats();
     return this.items().map((vacancy) => ({
       key: vacancy.id,
@@ -283,16 +283,24 @@ export class FilteredView {
       logo: this.logos.logo(vacancy.companyId),
       location: vacancy,
       date: shortDay(f, vacancy.postedAt),
-      pills: all ? [{ text: this.rulesText(vacancy.rules), tone: 'warn' as const }] : [],
+      pills: this.rowTexts(vacancy).map((text) => ({ text, tone: 'warn' as const })),
     }));
   });
 
-  private rulesText(rules: readonly string[]): string {
-    const names = rules.map((key) => this.ruleName(key));
-    return rulesBadge(this.t().shared, names.length > 0 ? names : rules);
+  /**
+   * What the pills of a row say: what was found for each rule, else its name. A list of one rule does not repeat the
+   * rule on every row, so there only a finding is said. Two findings take a pill each, not to be cut.
+   */
+  private rowTexts(vacancy: VacancySummary): string[] {
+    const found = vacancy.rulesFound;
+    const only = this.criterion();
+    if (only !== null) return found[only] ? [found[only]] : [];
+    const names = vacancy.rules.map((key) => found[key] ?? this.ruleName(key));
+    const apart = names.length === 2 && Object.keys(found).length > 0;
+    return apart ? names : [namesBadge(this.t().shared, names)];
   }
 
-  /** One chip per rule that took the vacancy out: its name, and the rule as the user wrote it in the bubble. */
+  /** One chip per rule that took the vacancy out: what was found, else its name; the rule itself in the bubble. */
   protected readonly ruleChips = computed<ChipText[]>(() => {
     if (!this.detail.hasValue()) return [];
     const rules = this.detail.value().filter?.rules ?? [];
@@ -304,7 +312,7 @@ export class FilteredView {
       const name = known?.label ?? keyLabel(rule.criterion);
       return {
         kind: 'minus',
-        text: name,
+        text: chipText({ label: name, text: name }, rule.found),
         hint: known?.fail ? w.ruleTip(name, known.fail) : name,
       };
     });

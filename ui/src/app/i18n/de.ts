@@ -2002,6 +2002,8 @@ export const de: Catalog = {
       skippedLine: (n: number) => `Von der eingebauten Bewertung übersprungen: ${vacancies(n)}.`,
       skippedWhy: (reason: string) => `Übersprungen: ${reason}`,
       evaluateAgainAll: EVALUATE_AGAIN,
+      evaluateAgainOne: 'Diese neu bewerten',
+      resetDoneOne: 'Der nächste eingebaute Lauf nimmt diese Stelle wieder.',
       resetDone: 'Der nächste eingebaute Lauf nimmt sie wieder.',
       resetConflict:
         'Inzwischen hat ein eingebauter Lauf begonnen; bewerten Sie sie neu, wenn er beendet ist.',

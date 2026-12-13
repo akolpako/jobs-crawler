@@ -277,6 +277,29 @@ class MongoVacancyFinderTest {
     }
 
     @Test
+    void search_ratedGroup_leavesOutVacanciesWithoutRating() {
+        storedAsIs(VacancyFixture.create()
+                .withIdAndSource("x1")
+                .withRole("Open")
+                .withPostedAt(LocalDate.of(2026, 11, 10))
+                .rated(Band.GREEN, 1));
+        storedAsIs(VacancyFixture.create()
+                .withIdAndSource("x2")
+                .withRole("Watched")
+                .withPostedAt(LocalDate.of(2026, 11, 12))
+                .rated(Band.YELLOW, 1)
+                .watched());
+        storedAsIs(VacancyFixture.create()
+                .withIdAndSource("x3")
+                .withRole("Closed before its text")
+                .closedBeforeText());
+
+        List<String> roles = roles(build(search().group(VacancySearch.RATED_GROUP)));
+
+        assertThat(roles).containsExactly("Watched", "Open");
+    }
+
+    @Test
     void search_byBand_leavesOutVacanciesWatchedByUser() {
         storedAsIs(
                 VacancyFixture.create().withIdAndSource("x1").withRole("Open").rated(Band.GREEN, 1));

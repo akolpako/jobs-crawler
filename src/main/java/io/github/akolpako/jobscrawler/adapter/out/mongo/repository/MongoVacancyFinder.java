@@ -123,10 +123,11 @@ public class MongoVacancyFinder implements VacancyFinder {
         return new ResultPage<>(items, paging, total);
     }
 
-    /** Newest first; within one group the best score first. */
+    /** Newest first; within one band or the watch list the best score first. */
     private static Sort order(VacancySearch search) {
         Sort newest = Sort.by(Sort.Order.desc("postedAt"), Sort.Order.desc("_id"));
-        return search.group() == null
+        String group = search.group();
+        return group == null || VacancySearch.RATED_GROUP.equals(group)
                 ? newest
                 : Sort.by(Sort.Order.desc("rating.score")).and(newest);
     }
@@ -179,6 +180,9 @@ public class MongoVacancyFinder implements VacancyFinder {
         }
         if (group == null) {
             return Optional.empty();
+        }
+        if (VacancySearch.RATED_GROUP.equals(group)) {
+            return Optional.of(where("rating").ne(null));
         }
         return Optional.of(
                 where("rating.group").is(group).and(VacancyDocument.WATCHED).ne(true));

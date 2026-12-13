@@ -14,8 +14,8 @@ import org.jspecify.annotations.Nullable;
  * The query parameters of the vacancy search; every absent or blank one matches everything.
  *
  * @param status    any of these statuses, repeat the parameter for several; {@code null} for every status
- * @param group     only those rated into this band, without those on the watch list, or {@code watch} for the rated
- *                  ones on the watch list; {@code null} for any
+ * @param group     only those rated into this band, without those on the watch list, {@code watch} for the rated
+ *                  ones on the watch list, or {@code rated} for every rated one; {@code null} for any
  * @param companyId only those of this company; {@code null} for any
  * @param source    only those found on this source; {@code null} for any
  * @param criterion only those this hard filter filtered out, {@code company_blocked} included; {@code null} for any

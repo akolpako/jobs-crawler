@@ -370,15 +370,21 @@ public record VacancyDocument(
         }
     }
 
-    /** @param quote absent for a blocked company and for a rule the agent gave no quote for */
-    record RuleDocument(String criterion, @Nullable String quote) {
+    /**
+     * @param quote absent for a blocked company and for a rule the agent gave no quote for
+     * @param found absent when the rater gave none, and in documents stored before it was asked for
+     */
+    public record RuleDocument(
+            String criterion,
+            @Nullable String quote,
+            @Nullable String found) {
 
         /** {@code null} for no rules: an empty list is not written. */
         static @Nullable List<RuleDocument> listOf(List<RuleBreach> rules) {
             return rules.isEmpty()
                     ? null
                     : rules.stream()
-                            .map(rule -> new RuleDocument(rule.criterion(), rule.quote()))
+                            .map(rule -> new RuleDocument(rule.criterion(), rule.quote(), rule.found()))
                             .toList();
         }
 
@@ -389,7 +395,8 @@ public record VacancyDocument(
                             .map(rule -> new RuleDocument(
                                     Objects.requireNonNull(
                                             rule.getString("criterion"), "filter rule without criterion"),
-                                    rule.getString("quote")))
+                                    rule.getString("quote"),
+                                    rule.getString("found")))
                             .toList();
         }
 
@@ -397,7 +404,7 @@ public record VacancyDocument(
             return stored == null
                     ? List.of()
                     : stored.stream()
-                            .map(rule -> new RuleBreach(rule.criterion(), rule.quote()))
+                            .map(rule -> new RuleBreach(rule.criterion(), rule.quote(), rule.found()))
                             .toList();
         }
     }

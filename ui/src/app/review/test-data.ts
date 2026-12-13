@@ -165,6 +165,7 @@ export function summary(overrides: Partial<VacancySummary> = {}): VacancySummary
     score: null,
     breakdown: null,
     rules: ['language'],
+    rulesFound: {},
     titleMatch: null,
     watched: false,
     closedAt: null,

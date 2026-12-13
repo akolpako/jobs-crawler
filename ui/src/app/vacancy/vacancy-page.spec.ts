@@ -573,10 +573,10 @@ describe('VacancyPage', () => {
         filter: {
           verdict: 'reject',
           rules: [
-            { criterion: 'level', quote: 'Junior' },
-            { criterion: 'language', quote: 'Deutsch zwingend' },
+            { criterion: 'level', quote: 'Junior', found: null },
+            { criterion: 'language', quote: 'Deutsch zwingend', found: null },
           ],
-          unconfirmed: [{ criterion: 'office', quote: 'Remote' }],
+          unconfirmed: [{ criterion: 'office', quote: 'Remote', found: null }],
           step: 'filter',
         },
         history: [

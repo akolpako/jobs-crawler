@@ -48,7 +48,8 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
                             id,
                             new RatingRejection(
                                     ReplyFields.nonBlank(rejection.criterion(), "reject.criterion"),
-                                    ReplyFields.nonBlank(rejection.quote(), "reject.quote")));
+                                    ReplyFields.nonBlank(rejection.quote(), "reject.quote"),
+                                    rejection.found()));
                 }
                 return new RatingSubmission(
                         id,
@@ -86,7 +87,10 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
         }
     }
 
-    record RejectJson(@Nullable String criterion, @Nullable String quote) {}
+    record RejectJson(
+            @Nullable String criterion,
+            @Nullable String quote,
+            @Nullable String found) {}
 
     record QuoteJson(@Nullable Integer n, @Nullable String quote) {
 

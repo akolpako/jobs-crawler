@@ -6383,12 +6383,17 @@ components:
       properties:
         criterion:
           type: string
+        found:
+          type:
+          - string
+          - "null"
         quote:
           type:
           - string
           - "null"
       required:
       - criterion
+      - found
       - quote
     RuleProposalResponse:
       type: object
@@ -7829,6 +7834,10 @@ components:
           type: array
           items:
             type: string
+        rulesFound:
+          type: object
+          additionalProperties:
+            type: string
         score:
           type:
           - integer
@@ -7860,6 +7869,7 @@ components:
       - remoteSpelling
       - role
       - rules
+      - rulesFound
       - score
       - sources
       - status

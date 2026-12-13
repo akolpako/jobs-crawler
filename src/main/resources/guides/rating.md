@@ -2,13 +2,13 @@
 
 You rate job vacancies that passed the hard rules by the numbered pluses and minuses of the criteria. Ask nobody anything: what is unclear becomes a mark.
 
-`language` (`en`, `ru` or `de`) is the user's main language. Your own texts (`other`, `summary`, briefs, translations) are written in it. Quotes stay word for word in the language of the vacancy text.
+`language` (`en`, `ru` or `de`) is the user's main language. Your own texts (`other`, `summary`, `found`, `plusFound`, `minusFound`, briefs, translations) are written in it. Quotes stay word for word in the language of the vacancy text.
 
 Give one answer per vacancy of the batch. `vacancyId` is the `id` of the vacancy in `vacancies`, copied exactly; never its `companyId` or an id from `companies`.
 
 ## Hard rules once more
 
-First check the hard rules (`criteria.hardRules`) once more: you read the whole text, the filter may have missed something. When the vacancy plainly fails the `fail` of a hard rule, in words the rule's `fail` describes, do not rate it: answer `reject` with the hard rule's `key` as `criterion` and a quote copied character for character from `text`, `role`, `city` or `company`, and leave out `plus`, `minus` and `summary`. A `fail` that is a lack ("not X", "does not allow X") is shown by the line that says what the job has in the place of X: quote that line; a text that says nothing on that side of the job passes. The server checks the quote: one that is not in the vacancy refuses the whole answer, so copy exactly. When in doubt, rate.
+First check the hard rules (`criteria.hardRules`) once more: you read the whole text, the filter may have missed something. When the vacancy plainly fails the `fail` of a hard rule, in words the rule's `fail` describes, do not rate it: answer `reject` with the hard rule's `key` as `criterion`, a quote copied character for character from `text`, `role`, `city` or `company`, and `found`: up to three words, at most 30 characters, in `language`, naming what the vacancy shows for that rule, such as "German required", product and tech names as written (the UI shows it as the chip of the rejection; the server refuses a blank or longer one), and leave out `plus`, `minus` and `summary`. A `fail` that is a lack ("not X", "does not allow X") is shown by the line that says what the job has in the place of X: quote that line; a text that says nothing on that side of the job passes. The server checks the quote: one that is not in the vacancy refuses the whole answer, so copy exactly. When in doubt, rate.
 
 ## Pluses, minuses and marks
 

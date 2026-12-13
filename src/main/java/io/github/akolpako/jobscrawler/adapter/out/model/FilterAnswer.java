@@ -65,7 +65,8 @@ record FilterAnswer(
             return given == null
                     ? List.of()
                     : given.stream()
-                            .map(rule -> new RuleBreach(nonBlank(rule.criterion(), "criterion"), rule.quote()))
+                            .map(rule ->
+                                    new RuleBreach(nonBlank(rule.criterion(), "criterion"), rule.quote(), rule.found()))
                             .toList();
         }
 
@@ -85,7 +86,10 @@ record FilterAnswer(
         }
     }
 
-    record RuleJson(@Nullable String criterion, @Nullable String quote) {}
+    record RuleJson(
+            @Nullable String criterion,
+            @Nullable String quote,
+            @Nullable String found) {}
 
     record PlaceJson(
             @Nullable String key,

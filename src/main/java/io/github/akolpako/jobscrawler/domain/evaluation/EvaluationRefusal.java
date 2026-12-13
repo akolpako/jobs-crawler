@@ -16,6 +16,7 @@ public enum EvaluationRefusal implements MessageKey {
     MINUS_FOUND_TWICE,
     FOUND_TOO_LONG,
     FOUND_BLANK,
+    RULE_FOUND_BLANK,
     UNKNOWN_MARKS,
     UNKNOWN_REJECTING_RULE,
     DUPLICATE_HARD_RULE,

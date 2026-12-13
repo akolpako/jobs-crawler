@@ -155,8 +155,8 @@ describe('EvaluatePage', () => {
         filter: {
           verdict: 'reject',
           rules: [
-            { criterion: 'level', quote: 'Junior' },
-            { criterion: 'language', quote: 'Deutsch zwingend' },
+            { criterion: 'level', quote: 'Junior', found: null },
+            { criterion: 'language', quote: 'Deutsch zwingend', found: null },
           ],
           unconfirmed: [],
           step: 'filter',
@@ -262,7 +262,7 @@ describe('EvaluatePage', () => {
         status: 'filtered',
         filter: {
           verdict: 'reject',
-          rules: [{ criterion: 'language', quote: 'Deutsch zwingend' }],
+          rules: [{ criterion: 'language', quote: 'Deutsch zwingend', found: null }],
           unconfirmed: [],
           step: 'filter',
         },
@@ -287,7 +287,7 @@ describe('EvaluatePage', () => {
         criteriaVersion: 2,
         filter: {
           verdict: 'reject',
-          rules: [{ criterion: 'language', quote: 'Deutsch zwingend' }],
+          rules: [{ criterion: 'language', quote: 'Deutsch zwingend', found: null }],
           unconfirmed: [],
           step: 'filter',
         },
@@ -341,7 +341,7 @@ describe('EvaluatePage', () => {
         city: 'Bangalore',
         filter: {
           verdict: 'reject',
-          rules: [{ criterion: 'country', quote: 'Bangalore' }],
+          rules: [{ criterion: 'country', quote: 'Bangalore', found: null }],
           unconfirmed: [],
           step: 'rating',
         },
@@ -364,7 +364,7 @@ describe('EvaluatePage', () => {
         status: 'filtered',
         filter: {
           verdict: 'reject',
-          rules: [{ criterion: 'country', quote: 'Bangalore' }],
+          rules: [{ criterion: 'country', quote: 'Bangalore', found: null }],
           unconfirmed: [],
           step: 'rating',
         },

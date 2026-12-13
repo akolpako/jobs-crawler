@@ -123,7 +123,7 @@ class VacancyToolsTest {
                 LocalDate.of(2026, 11, 13),
                 null,
                 null,
-                List.of("language"),
+                List.of(FilterResultFixture.rule("language", "Fluent German required", "German required")),
                 List.of("salary"),
                 List.of("quote_not_found"),
                 null,
@@ -289,7 +289,7 @@ class VacancyToolsTest {
                 .filteredBy(
                         List.of(
                                 FilterResultFixture.rule("employment", "Contract for 6 months"),
-                                FilterResultFixture.rule("language", "German C1")),
+                                FilterResultFixture.rule("language", "German C1", "German C1")),
                         3)
                 .build();
         vacancy.addDecision("Ask about the team", Instant.parse("2026-11-14T10:00:00Z"));
@@ -304,7 +304,7 @@ class VacancyToolsTest {
                  "attrs": {},
                  "filter": {"verdict": "reject",
                             "rules": [{"criterion": "employment", "quote": "Contract for 6 months"},
-                                      {"criterion": "language", "quote": "German C1"}],
+                                      {"criterion": "language", "quote": "German C1", "found": "German C1"}],
                             "unconfirmed": [], "step": "filter"},
                  "marks": [], "flags": [], "criteriaVersion": 3, "evaluatedAt": "2026-11-14T09:00:00Z",
                  "decisions": [{"at": "2026-11-14T10:00:00Z", "text": "Ask about the team"}],

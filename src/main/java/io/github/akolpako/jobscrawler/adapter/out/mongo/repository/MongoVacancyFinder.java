@@ -107,7 +107,7 @@ public class MongoVacancyFinder implements VacancyFinder {
                                 "criteriaVersion",
                                 "flags",
                                 CLOSED_AT)
-                        .and("filter.rules.criterion")
+                        .and("filter.rules")
                         .as("rules")
                         .and("marks.key")
                         .as("markKeys"),
@@ -206,7 +206,7 @@ public class MongoVacancyFinder implements VacancyFinder {
             @Nullable String postedAt,
             VacancyDocument.@Nullable RatingDocument rating,
             @Nullable Integer criteriaVersion,
-            @Nullable List<String> rules,
+            @Nullable List<VacancyDocument.RuleDocument> rules,
             @Nullable List<String> markKeys,
             @Nullable List<String> flags,
             @Nullable String titleMatch,
@@ -232,7 +232,7 @@ public class MongoVacancyFinder implements VacancyFinder {
                     date == null ? null : LocalDate.parse(date),
                     rated == null ? null : rated.toDomain(),
                     criteriaVersion,
-                    rules == null ? List.of() : rules,
+                    VacancyDocument.RuleDocument.toDomain(rules),
                     markKeys == null ? List.of() : markKeys,
                     flags == null ? List.of() : flags,
                     titleMatch,

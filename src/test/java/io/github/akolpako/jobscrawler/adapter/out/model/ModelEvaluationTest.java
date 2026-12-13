@@ -32,6 +32,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
@@ -208,6 +209,23 @@ class ModelEvaluationTest {
         }
 
         @Test
+        void filter_ruleWithFound_readsItIntoTheBreach() {
+            FilterReply reply = answering("""
+                    {"verdicts": [{"vacancyId": "v1", "role": "Senior Software Engineer", "verdict": "reject",
+                      "rules": [{"criterion": "level", "quote": "Junior role", "found": "Junior level"}]}],
+                     "places": []}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            FilterReply.Answered.class,
+                            answered -> assertThat(answered.verdicts())
+                                    .extracting(
+                                            submission -> submission.verdict().rules())
+                                    .containsExactly(
+                                            List.of(FilterResultFixture.rule("level", "Junior role", "Junior level"))));
+        }
+
+        @Test
         void filter_noToolCall_isMalformedWithText() {
             FilterReply reply = answering(null);
 
@@ -271,7 +289,12 @@ class ModelEvaluationTest {
                     Arguments.of(
                             "{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\","
                                     + " \"rules\": [{\"criterion\": \" \", \"quote\": \"q\"}]}",
-                            "Vacancy v1: The field criterion is blank"));
+                            "Vacancy v1: The field criterion is blank"),
+                    Arguments.of(
+                            "{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\","
+                                    + " \"rules\": [{\"criterion\": \"level\", \"quote\": \"q\","
+                                    + " \"found\": \"Junior role with no ownership\"}]}",
+                            "Vacancy v1: The finding \"Junior role with no ownership\" is too long"));
         }
     }
 
@@ -418,6 +441,20 @@ class ModelEvaluationTest {
                                                     List.of(),
                                                     List.of(new Finding(1, "Staff scope")),
                                                     List.of(new Finding(3, "German required"))))));
+        }
+
+        @Test
+        void rate_rejectWithFound_readsItIntoTheRejection() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v2",
+                      "reject": {"criterion": "level", "quote": "Junior role", "found": "Junior level"}}]}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            RatingReply.Answered.class,
+                            answered -> assertThat(answered.ratings())
+                                    .containsExactly(new RatingSubmission(
+                                            "v2", new RatingRejection("level", "Junior role", "Junior level"))));
         }
 
         @Test

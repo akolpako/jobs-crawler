@@ -137,14 +137,7 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
             if (!named.add(found.n())) {
                 throw new InvalidValueException(twice.with(found.n()));
             }
-            if (!found.fits()) {
-                throw new InvalidValueException(EvaluationRefusal.FOUND_TOO_LONG.with(
-                        found.words(),
-                        found.wordCount(),
-                        found.words().length(),
-                        Finding.MAX_WORDS,
-                        Finding.MAX_LENGTH));
-            }
+            Finding.requireFits(found.words());
         }
         return given.stream().sorted(Comparator.comparingInt(Finding::n)).toList();
     }

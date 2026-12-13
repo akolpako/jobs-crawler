@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -20,6 +21,8 @@ import org.jspecify.annotations.Nullable;
  * @param group          the band of the score; {@code null} until rated
  * @param score          the score from 0 to 100; {@code null} until rated
  * @param rules          the hard rules that filtered it out; empty otherwise
+ * @param rulesFound     what the vacancy shows for the rules that filtered it out, in a few words, by rule key; a rule
+ *                       the rater gave no words for is not in it, empty for a vacancy not filtered out
  * @param titleMatch     the fail word that rejected the title; {@code null} otherwise
  * @param breakdown      the score and its parts, {@code +2 Role scope, -1 Commute = 1, 58/100}, by the criteria
  *                       version it was rated by; {@code null} without a score
@@ -42,6 +45,7 @@ record VacancySummaryResponse(
         @Nullable Integer score,
         @Nullable String breakdown,
         List<String> rules,
+        Map<String, String> rulesFound,
         @Nullable String titleMatch,
         boolean watched,
         @Nullable Instant closedAt) {
@@ -62,7 +66,8 @@ record VacancySummaryResponse(
                 vacancy.group(),
                 vacancy.score(),
                 breakdown,
-                vacancy.rules(),
+                vacancy.ruleKeys(),
+                vacancy.rulesFound(),
                 vacancy.titleMatch(),
                 vacancy.watched(),
                 vacancy.closedAt());

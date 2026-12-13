@@ -23,8 +23,8 @@ class FilterInputTest {
 
     @Test
     void toSubmission_ruleOfNulls_refusesWithInvalidValue() {
-        FilterInput input =
-                new FilterInput("v1", "Java Engineer", "reject", List.of(new RuleInput(null, null)), List.of(), null);
+        FilterInput input = new FilterInput(
+                "v1", "Java Engineer", "reject", List.of(new RuleInput(null, null, null)), List.of(), null);
 
         assertThatThrownBy(input::toSubmission)
                 .isInstanceOf(InvalidValueException.class)

@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -65,5 +66,43 @@ class FilterVerdictTest {
         assertThatThrownBy(() -> new FilterVerdict(Verdict.REJECT, rules, List.of()))
                 .isInstanceOf(InvalidValueException.class)
                 .hasMessage("Rule 'language' is named twice");
+    }
+
+    @Test
+    void new_ruleWithFound_keepsItStripped() {
+        List<RuleBreach> rules = List.of(FilterResultFixture.rule("language", "German C1 required", " German C1 "));
+
+        FilterVerdict verdict = new FilterVerdict(Verdict.REJECT, rules, List.of());
+
+        assertThat(verdict.rules())
+                .containsExactly(FilterResultFixture.rule("language", "German C1 required", "German C1"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  "})
+    void new_ruleWithBlankFound_throws(String found) {
+        List<RuleBreach> rules = List.of(LANGUAGE, FilterResultFixture.rule("employment", "Contract", found));
+
+        assertThatThrownBy(() -> new FilterVerdict(Verdict.REJECT, rules, List.of()))
+                .isInstanceOf(InvalidValueException.class)
+                .hasMessage("The finding of rule 'employment' is blank: name what the vacancy shows in a few words, "
+                        + "or leave found out");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "Fluent German at C1 level|The finding \"Fluent German at C1 level\" is too long: words: 5, "
+                        + "characters: 25; allowed are words: 3, characters: 30",
+                "Deutschkenntnisse-Verhandlungssicher|The finding \"Deutschkenntnisse-Verhandlungssicher\" is too "
+                        + "long: words: 1, characters: 36; allowed are words: 3, characters: 30"
+            })
+    void new_ruleWithFoundTooLong_throws(String found, String message) {
+        List<RuleBreach> rules = List.of(FilterResultFixture.rule("language", "German C1 required", found));
+
+        assertThatThrownBy(() -> new FilterVerdict(Verdict.REJECT, rules, List.of()))
+                .isInstanceOf(InvalidValueException.class)
+                .hasMessage(message);
     }
 }

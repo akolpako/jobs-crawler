@@ -390,11 +390,8 @@ public final class Vacancy {
         if (!quoted(rejection.quote())) {
             throw new InvalidValueException(VacancyRefusal.QUOTE_NOT_FOUND.with(rejection.quote()));
         }
-        FilterResult filter = new FilterResult(
-                Verdict.REJECT,
-                List.of(new RuleBreach(rejection.criterion(), rejection.quote())),
-                List.of(),
-                FilterResult.Step.RATING);
+        FilterResult filter =
+                new FilterResult(Verdict.REJECT, List.of(rejection.breach()), List.of(), FilterResult.Step.RATING);
         evaluation = new Evaluation.Screened(filter, evaluation.marks(), filterFlags(), judged.criteriaVersion(), now);
         moveTo(VacancyStatus.FILTERED, by, now);
     }

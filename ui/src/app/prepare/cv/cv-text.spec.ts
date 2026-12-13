@@ -11,6 +11,9 @@ describe('firstSentence', () => {
     ],
     ['Nennen Sie z.B. Kafka. Dann den Rest.', 'Nennen Sie z.B. Kafka.', 'Dann den Rest.'],
     ['Назовите, т.е. Kafka. Потом остальное.', 'Назовите, т.е. Kafka.', 'Потом остальное.'],
+    ['Nennen Sie z. B. Kafka. Dann den Rest.', 'Nennen Sie z. B. Kafka.', 'Dann den Rest.'],
+    ['Назовите, т. е. Kafka. Потом остальное.', 'Назовите, т. е. Kafka.', 'Потом остальное.'],
+    ['Name it, i. e. Kafka. Then the rest.', 'Name it, i. e. Kafka.', 'Then the rest.'],
     ['  One sentence only.  ', 'One sentence only.', ''],
     ['No full stop at the end', 'No full stop at the end', ''],
   ])('splits %j', (text, first, rest) => {

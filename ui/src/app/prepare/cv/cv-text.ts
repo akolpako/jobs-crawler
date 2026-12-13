@@ -1,6 +1,9 @@
-/** Abbreviations whose full stop does not end a sentence, as they end the text before it. */
+/**
+ * Abbreviations whose full stop does not end a sentence, as they end the text before it. A lone letter is the first half
+ * of a spaced one, such as the `z.` of `z. B.` or the `т.` of `т. е.`.
+ */
 const ABBREVIATION =
-  /(?<!\p{L})(?:e\.g|i\.e|z\.\s?B|d\.\s?h|u\.\s?a|bzw|т\.\s?е|т\.\s?к|напр)\.$/iu;
+  /(?<!\p{L})(?:e\.g|i\.e|z\.\s?B|d\.\s?h|u\.\s?a|bzw|т\.\s?е|т\.\s?к|напр|\p{L})\.$/iu;
 
 /**
  * The first sentence of a text and the rest, both trimmed; the rest is empty for a text of one sentence. A full stop of

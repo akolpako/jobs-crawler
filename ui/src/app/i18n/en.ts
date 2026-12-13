@@ -5,7 +5,7 @@ import { plural } from './plural';
 import type { RunMark } from '../api/run';
 import type { VacancyStatus } from '../api/vacancy';
 import type { JournalVerdict } from '../api/duplicate';
-import type { ApplicationStatus } from '../api/application';
+import type { ApplicationReminder, ApplicationStatus } from '../api/application';
 
 const formats = new Formats(LOCALES.en);
 /** A count as the formats of the language write it: `1,200`, `1 200`, `1.200`. */
@@ -2282,6 +2282,10 @@ export const en = {
     } satisfies Record<ApplicationStatus, string>,
     followUp: 'Follow up',
     noAnswer: 'No answer',
+    reminderCounts: {
+      follow_up: 'To follow up',
+      no_answer: 'No answer after a follow-up',
+    } satisfies Record<ApplicationReminder, string>,
     today: 'today',
     yesterday: 'yesterday',
     noNewsFor: (n: number) => `no news for ${num(n)} ${n === 1 ? 'day' : 'days'}`,

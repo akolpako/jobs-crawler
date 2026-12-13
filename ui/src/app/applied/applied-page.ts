@@ -172,7 +172,7 @@ export class AppliedPage {
       id,
       label: w.page.segments[id],
       count: found?.counts[id] ?? null,
-      hint: id === 'open' || id === 'closed' ? hints[id] : undefined,
+      hint: hints[id],
     }));
   });
   protected readonly empty = computed(() =>

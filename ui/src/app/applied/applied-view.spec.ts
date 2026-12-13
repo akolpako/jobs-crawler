@@ -71,11 +71,23 @@ describe('Applied view', () => {
     expect(reminderPill(en.applied, application())).toBeNull();
   });
 
-  it('tells what the counts of Open and Closed hold', () => {
+  it('tells what the counts of Open, Follow up and Closed hold', () => {
     expect(segmentHints(en.applied, F, applicationPage([]))).toEqual({
       open: 'Applied: 4, Interview: 1, Offer: 1',
+      follow_up: 'To follow up: 1, No answer after a follow-up: 1',
       closed: 'Rejected: 2, Withdrawn: 1, No answer: 1',
     });
+  });
+
+  it.each([
+    [{ follow_up: 3, no_answer: 2 }, 'To follow up: 3, No answer after a follow-up: 2'],
+    [{ follow_up: 3, no_answer: 0 }, 'To follow up: 3'],
+    [{ follow_up: 0, no_answer: 2 }, 'No answer after a follow-up: 2'],
+    [{ follow_up: 0, no_answer: 0 }, undefined],
+  ])('prints no zero of the reminders %o', (reminders, expected) => {
+    const found = applicationPage([], { reminders });
+
+    expect(segmentHints(en.applied, F, found).follow_up).toBe(expected);
   });
 
   it('leaves out statuses without applications and a segment without any', () => {
@@ -86,7 +98,11 @@ describe('Applied view', () => {
       },
     });
 
-    expect(segmentHints(en.applied, F, found)).toEqual({ open: 'Applied: 1', closed: undefined });
+    expect(segmentHints(en.applied, F, found)).toEqual({
+      open: 'Applied: 1',
+      follow_up: 'To follow up: 1, No answer after a follow-up: 1',
+      closed: undefined,
+    });
   });
 
   it.each([

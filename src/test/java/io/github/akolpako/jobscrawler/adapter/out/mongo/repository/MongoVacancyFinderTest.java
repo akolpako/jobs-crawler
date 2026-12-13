@@ -144,8 +144,27 @@ class MongoVacancyFinderTest {
 
         assertThat(page.items())
                 .singleElement()
-                .extracting(VacancySummary::rules, VacancySummary::marks, VacancySummary::flags)
+                .extracting(VacancySummary::ruleKeys, VacancySummary::marks, VacancySummary::flags)
                 .containsExactly(List.of("language"), List.of("salary", "other"), List.of("quote_not_found"));
+    }
+
+    @Test
+    void search_filteredWithFoundForOneOfTwoRules_returnsTheRulesWithTheirFound() {
+        storedAsIs(VacancyFixture.create()
+                .filteredBy(
+                        List.of(
+                                FilterResultFixture.rule("employment", "Contract for 6 months"),
+                                FilterResultFixture.rule("language", "Deutsch C1", "German C1")),
+                        1));
+
+        ResultPage<VacancySummary> page = finder.search(VacancySearch.ALL, FIRST_PAGE);
+
+        assertThat(page.items())
+                .singleElement()
+                .extracting(VacancySummary::rules)
+                .isEqualTo(List.of(
+                        FilterResultFixture.rule("employment", "Contract for 6 months"),
+                        FilterResultFixture.rule("language", "Deutsch C1", "German C1")));
     }
 
     @Test
@@ -305,7 +324,7 @@ class MongoVacancyFinderTest {
                 finder.search(build(search().criterion("language")), FIRST_PAGE).items();
 
         assertThat(items)
-                .extracting(VacancySummary::role, VacancySummary::rules)
+                .extracting(VacancySummary::role, VacancySummary::ruleKeys)
                 .containsExactly(tuple("German", List.of("language")));
     }
 
@@ -327,7 +346,7 @@ class MongoVacancyFinderTest {
                 finder.search(build(search().criterion(criterion)), FIRST_PAGE).items();
 
         assertThat(items)
-                .extracting(VacancySummary::role, VacancySummary::rules)
+                .extracting(VacancySummary::role, VacancySummary::ruleKeys)
                 .containsExactly(tuple("Contract in German", List.of("employment", "language")));
     }
 

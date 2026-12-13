@@ -110,7 +110,9 @@ class VacancyControllerTest {
                 LocalDate.of(2026, 11, 13),
                 null,
                 null,
-                List.of("language"),
+                List.of(
+                        FilterResultFixture.rule("language", "Fluent German required", "German required"),
+                        FilterResultFixture.rule("employment", "Contract for 6 months")),
                 List.of(),
                 List.of(),
                 null,
@@ -130,7 +132,8 @@ class VacancyControllerTest {
                                         "path": ["Switzerland"]}],
                             "remoteSpelling": null, "status": "filtered", "sources": %s,
                             "attrs": %s, "postedAt": "2026-11-13", "group": null, "score": null,
-                            "breakdown": null, "rules": ["language"],
+                            "breakdown": null, "rules": ["language", "employment"],
+                            "rulesFound": {"language": "German required"},
                             "titleMatch": null, "watched": false, "closedAt": null}],
                  "page": 0, "size": 50, "total": 1}""".formatted(
                         SOURCES_JSON, ATTRS_JSON));
@@ -366,15 +369,16 @@ class VacancyControllerTest {
                         .filteredBy(
                                 List.of(
                                         FilterResultFixture.rule("employment", "Contract for 6 months"),
-                                        FilterResultFixture.rule("language", "German C1 required")),
+                                        FilterResultFixture.rule("language", "German C1 required", "German C1")),
                                 3)
                         .build()));
 
         assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"status": "filtered",
                  "filter": {"verdict": "reject",
-                            "rules": [{"criterion": "employment", "quote": "Contract for 6 months"},
-                                      {"criterion": "language", "quote": "German C1 required"}],
+                            "rules": [{"criterion": "employment", "quote": "Contract for 6 months", "found": null},
+                                      {"criterion": "language", "quote": "German C1 required",
+                                       "found": "German C1"}],
                             "unconfirmed": [], "step": "filter"},
                  "history": [{"to": "discovered", "rules": []},
                              {"from": "discovered", "to": "filtered", "rules": ["employment", "language"]}]}""");

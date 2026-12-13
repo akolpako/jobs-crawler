@@ -1,13 +1,16 @@
 package io.github.akolpako.jobscrawler.application.port.out.vacancy;
 
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
@@ -21,7 +24,8 @@ import org.jspecify.annotations.Nullable;
  * @param postedAt   the earliest date of its sources; {@code null} when no source gives one
  * @param rating          the rating; {@code null} until the vacancy is rated
  * @param criteriaVersion the criteria version of its last evaluation; {@code null} until the agent judged it
- * @param rules      the hard rules that filtered it out, {@code company_blocked} included; empty otherwise
+ * @param rules      the hard rules that filtered it out, {@code company_blocked} included, each with its quote and what
+ *                   the rater found; empty otherwise
  * @param marks      keys of the agent's marks, {@code other} for its own words; empty when there are none
  * @param flags      keys of the system flags; empty when there are none
  * @param titleMatch the fail word that rejected the title; {@code null} otherwise
@@ -41,7 +45,7 @@ public record VacancySummary(
         @Nullable LocalDate postedAt,
         @Nullable Rating rating,
         @Nullable Integer criteriaVersion,
-        List<String> rules,
+        List<RuleBreach> rules,
         List<String> marks,
         List<String> flags,
         @Nullable String titleMatch,
@@ -58,6 +62,26 @@ public record VacancySummary(
         marks = List.copyOf(marks);
         flags = List.copyOf(flags);
         Objects.requireNonNull(attrs, "attrs");
+    }
+
+    /** The keys of the hard rules that filtered it out. */
+    public List<String> ruleKeys() {
+        return rules.stream().map(RuleBreach::criterion).toList();
+    }
+
+    /**
+     * What the rater found for each hard rule that filtered it out, by the rule's key, in the order of the rules; a
+     * rule without words is left out.
+     */
+    public Map<String, String> rulesFound() {
+        Map<String, String> found = new LinkedHashMap<>();
+        for (RuleBreach rule : rules) {
+            String words = rule.found();
+            if (words != null) {
+                found.put(rule.criterion(), words);
+            }
+        }
+        return found;
     }
 
     /** The band of the score; {@code null} until the vacancy is rated. */

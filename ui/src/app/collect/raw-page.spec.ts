@@ -38,6 +38,7 @@ function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
     score: null,
     breakdown: null,
     rules: [],
+    rulesFound: {},
     titleMatch: 'praktik*',
     watched: false,
     closedAt: null,

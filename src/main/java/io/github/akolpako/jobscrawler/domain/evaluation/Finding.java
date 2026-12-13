@@ -30,13 +30,24 @@ public record Finding(int n, String words) {
         }
     }
 
+    /**
+     * Refuses {@code words} of a new finding past {@value #MAX_WORDS} words or {@value #MAX_LENGTH} characters.
+     *
+     * @throws InvalidValueException when they do not fit
+     */
+    static void requireFits(String words) {
+        if (!fits(words)) {
+            throw new InvalidValueException(EvaluationRefusal.FOUND_TOO_LONG.with(
+                    words, wordCount(words), words.length(), MAX_WORDS, MAX_LENGTH));
+        }
+    }
+
     /** The whitespace-separated tokens: {@code Java, Spring, Kafka} has 3, a hyphenated compound counts as 1. */
-    public int wordCount() {
+    private static int wordCount(String words) {
         return SPACE.split(words).length;
     }
 
-    /** Whether the finding is within {@value #MAX_WORDS} words and {@value #MAX_LENGTH} characters. */
-    boolean fits() {
-        return wordCount() <= MAX_WORDS && words.length() <= MAX_LENGTH;
+    private static boolean fits(String words) {
+        return wordCount(words) <= MAX_WORDS && words.length() <= MAX_LENGTH;
     }
 }

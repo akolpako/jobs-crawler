@@ -400,7 +400,7 @@ final class E2eData {
                 LocalDate.of(2026, 11, 14),
                 JUNIOR_GERMAN_TEXT,
                 FilterResultFixture.rule("level", "Junior Java Developer"),
-                FilterResultFixture.rule("language", "Fliessend Deutsch (C1) ist Pflicht"));
+                FilterResultFixture.rule("language", "Fliessend Deutsch (C1) ist Pflicht", "German C1"));
         seedPrepare(data, mobility);
         seedDuplicates(settlement, payments, leadJava, javaEngineer);
     }

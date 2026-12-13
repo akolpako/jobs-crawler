@@ -164,6 +164,26 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
     }
 
     @Test
+    void update_filteredWithFoundForOneOfTwoRules_storesOnlyThatFoundAndReadsBothBack() {
+        Vacancy stored =
+                repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));
+        Vacancy filtered = repository.update(VacancyFixture.create()
+                .withId(stored.id())
+                .filteredBy(
+                        List.of(
+                                FilterResultFixture.rule("employment", "Contract for 6 months"),
+                                FilterResultFixture.rule("language", "German C1 required", "German C1")),
+                        3)
+                .build());
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, stored.id())
+                .hasField("filter.rules[1].found", "German C1")
+                .hasNoFields("filter.rules[0].found");
+        assertThat(repository.findById(stored.id())).get(VacancyAssert.VACANCY).hasSameStateAs(filtered);
+    }
+
+    @Test
     void update_passedWithUnconfirmedRule_storesItWithoutRules() {
         Vacancy stored =
                 repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));

@@ -325,6 +325,55 @@ class EvaluationToolsTest {
     }
 
     @Test
+    void submitFilter_ruleWithFound_isSubmittedAndAnsweredWithIt() {
+        given(evaluate.submitFilter(eq("b1"), anyList(), anyList(), anySet()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create()
+                                .filteredBy(List.of(FilterResultFixture.rule("language", "German C1", "German C1")), 3)
+                                .build()),
+                        List.of(),
+                        0));
+
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_filter",
+                        Map.of(
+                                "batchId",
+                                "b1",
+                                "verdicts",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "role",
+                                        "Java Engineer",
+                                        "verdict",
+                                        "reject",
+                                        "rules",
+                                        List.of(Map.of(
+                                                "criterion",
+                                                "language",
+                                                "quote",
+                                                "German C1",
+                                                "found",
+                                                "German C1")))))))
+                .containsJson("""
+                        {"accepted": [{"filter": {"rules": [{"criterion": "language", "quote": "German C1",
+                                                             "found": "German C1"}]}}]}""");
+
+        verify(evaluate)
+                .submitFilter(
+                        eq("b1"),
+                        eq(List.of(new FilterSubmission(
+                                "v1",
+                                "Java Engineer",
+                                new FilterVerdict(
+                                        Verdict.REJECT,
+                                        List.of(FilterResultFixture.rule("language", "German C1", "German C1")),
+                                        List.of())))),
+                        eq(List.of()),
+                        eq(Set.of()));
+    }
+
+    @Test
     void nextBatch_filterWithPlaces_returnsSpellingsAndKnownPlaces() {
         Place switzerland = PlaceFixture.country().build();
         SpellingTask cham = new SpellingTask(
@@ -611,6 +660,36 @@ class EvaluationToolsTest {
                                 "quote",
                                 "German C1"),
                         "Stelle v1: Eine Ablehnung nennt in rules jede harte Regel, die nicht erfüllt ist"),
+                Arguments.of(
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(Map.of("criterion", "language", "quote", "German C1", "found", " "))),
+                        "Stelle v1: Der Befund zu Regel „language“ ist leer: nennen Sie in wenigen Wörtern, "
+                                + "was die Stelle zeigt, oder lassen Sie found weg"),
+                Arguments.of(
+                        Map.of(
+                                "vacancyId",
+                                "v1",
+                                "role",
+                                "Java Engineer",
+                                "verdict",
+                                "reject",
+                                "rules",
+                                List.of(Map.of(
+                                        "criterion",
+                                        "language",
+                                        "quote",
+                                        "German C1",
+                                        "found",
+                                        "Fluent German at C1 level"))),
+                        "Stelle v1: Der Befund „Fluent German at C1 level“ ist zu lang: Wörter: 5, "
+                                + "Zeichen: 25; erlaubt sind Wörter: 3, Zeichen: 30"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "pass"),
                         "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema "
@@ -1000,6 +1079,35 @@ class EvaluationToolsTest {
 
         verify(evaluate)
                 .submitRating("b2", List.of(new RatingSubmission("v1", new RatingRejection("role", "Stack: Django."))));
+    }
+
+    @Test
+    void submitRating_rejectWithFound_isSubmittedWithIt() {
+        given(evaluate.submitRating(eq("b2"), anyList()))
+                .willReturn(new Submitted(
+                        List.of(VacancyFixture.create()
+                                .filteredBy("role", "Stack: Django.", 3)
+                                .build()),
+                        List.of(),
+                        0));
+
+        mcp.call(
+                "evaluation_submit_rating",
+                Map.of(
+                        "batchId",
+                        "b2",
+                        "ratings",
+                        List.of(Map.of(
+                                "vacancyId",
+                                "v1",
+                                "reject",
+                                Map.of("criterion", "role", "quote", "Stack: Django.", "found", "Python, Django")))));
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1", new RatingRejection("role", "Stack: Django.", "Python, Django"))));
     }
 
     @Test

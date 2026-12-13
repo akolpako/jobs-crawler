@@ -2366,6 +2366,7 @@ export interface components {
         };
         readonly RuleBody: {
             readonly criterion: string;
+            readonly found: string | null;
             readonly quote: string | null;
         };
         readonly RuleProposalResponse: {
@@ -2852,6 +2853,9 @@ export interface components {
             readonly remoteSpelling: string | null;
             readonly role: string;
             readonly rules: readonly string[];
+            readonly rulesFound: {
+                readonly [key: string]: string;
+            };
             /** Format: int32 */
             readonly score: number | null;
             readonly sources: readonly components["schemas"]["VacancySourceBody"][];

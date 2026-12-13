@@ -388,6 +388,22 @@ class VacancyTest {
         }
 
         @Test
+        void acceptFilter_ruleWithFound_keepsItInTheFilter() {
+            Vacancy vacancy =
+                    VacancyFixture.create().withText(TWO_RULES_TEXT).fetched().build();
+
+            vacancy.acceptFilter(
+                    reject(FilterResultFixture.rule("language", "Fliessend Deutsch (C1)", "German C1")),
+                    CRITERIA,
+                    LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .evaluation()
+                    .hasFilter(FilterResultFixture.rejected(
+                            FilterResultFixture.rule("language", "Fliessend Deutsch (C1)", "German C1")));
+        }
+
+        @Test
         void acceptFilter_rejectWithQuoteInText_isFiltered() {
             Vacancy vacancy = VacancyFixture.create()
                     .withText("Fliessend Deutsch (C1) ist Pflicht.")
@@ -787,6 +803,18 @@ class VacancyTest {
                     .hasLastChange(LATER, VacancyStatus.PASSED, VacancyStatus.FILTERED, Actor.AGENT, List.of("role"))
                     .evaluation()
                     .hasFilter(FilterResultFixture.rejectedAtRating("role", "Stack: Python, Django, FastAPI."));
+        }
+
+        @Test
+        void rejectAtRating_withFound_keepsItInTheFilter() {
+            Vacancy vacancy = VacancyFixture.create().passed(1).build();
+
+            vacancy.rejectAtRating(new RatingRejection("role", "Bern", "Office in Bern"), CRITERIA, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .evaluation()
+                    .hasFilter(FilterResultFixture.rejectedAtRating(
+                            FilterResultFixture.rule("role", "Bern", "Office in Bern")));
         }
 
         @Test

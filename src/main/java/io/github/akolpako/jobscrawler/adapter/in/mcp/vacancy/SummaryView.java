@@ -31,7 +31,7 @@ record SummaryView(
                 McpKeys.of(vacancy.status()),
                 vacancy.sources().stream().map(SourceView::from).toList(),
                 AttrsView.from(vacancy.attrs()),
-                vacancy.rules(),
+                vacancy.ruleKeys(),
                 vacancy.marks(),
                 vacancy.flags());
     }

@@ -17,6 +17,11 @@ public final class FilterResultFixture {
         return new RuleBreach(criterion, quote);
     }
 
+    /** A rule with the phrase that shows it and the rater's words for what the vacancy shows. */
+    public static RuleBreach rule(String criterion, String quote, String found) {
+        return new RuleBreach(criterion, quote, found);
+    }
+
     /** Filtered out by the filter step for one rule. */
     public static FilterResult rejected(String criterion, String quote) {
         return rejected(rule(criterion, quote));
@@ -34,7 +39,12 @@ public final class FilterResultFixture {
 
     /** Filtered out by the rating for one rule. */
     public static FilterResult rejectedAtRating(String criterion, String quote) {
-        return new FilterResult(Verdict.REJECT, List.of(rule(criterion, quote)), List.of(), Step.RATING);
+        return rejectedAtRating(rule(criterion, quote));
+    }
+
+    /** Filtered out by the rating for {@code rule}. */
+    public static FilterResult rejectedAtRating(RuleBreach rule) {
+        return new FilterResult(Verdict.REJECT, List.of(rule), List.of(), Step.RATING);
     }
 
     /** Passed: the one rule the agent named did not count, as its quote is not in the vacancy. */

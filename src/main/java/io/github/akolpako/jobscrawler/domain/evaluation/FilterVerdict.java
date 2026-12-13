@@ -11,15 +11,16 @@ import java.util.Set;
 /**
  * What the filter agent says about one vacancy, before the server checks the quotes.
  *
- * @param rules every hard rule a rejection fails, each with the phrase that shows it, in the agent's order; empty
- *              exactly with {@link Verdict#PASS}
+ * @param rules every hard rule a rejection fails, each with the phrase that shows it and optionally what it shows
+ *              ({@link RuleBreach#found}, refused when blank or too long), in the agent's order; empty exactly with
+ *              {@link Verdict#PASS}
  * @param marks hard rules the text leaves unclear about, and {@value Criteria#OTHER} with the agent's text
  */
 public record FilterVerdict(Verdict verdict, List<RuleBreach> rules, List<Mark> marks) {
 
     public FilterVerdict {
         Objects.requireNonNull(verdict, "verdict");
-        rules = List.copyOf(rules);
+        rules = rules.stream().map(FilterVerdict::checked).toList();
         marks = List.copyOf(marks);
         if (verdict == Verdict.REJECT && rules.isEmpty()) {
             throw new InvalidValueException(EvaluationRefusal.REJECT_WITHOUT_RULES.with());
@@ -28,6 +29,10 @@ public record FilterVerdict(Verdict verdict, List<RuleBreach> rules, List<Mark> 
             throw new InvalidValueException(EvaluationRefusal.PASS_WITH_RULES.with());
         }
         requireQuotedOnce(rules);
+    }
+
+    private static RuleBreach checked(RuleBreach rule) {
+        return new RuleBreach(rule.criterion(), rule.quote(), RuleBreach.checkedFound(rule.criterion(), rule.found()));
     }
 
     private static void requireQuotedOnce(List<RuleBreach> rules) {

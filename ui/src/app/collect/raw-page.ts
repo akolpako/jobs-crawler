@@ -9,6 +9,7 @@ import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pager } from '../shared/pager/pager';
+import { phoneWidth } from '../evaluate/phone';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { Sheet } from '../shared/sheet/sheet';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
@@ -146,6 +147,13 @@ export function titleWhy(t: Catalog, vacancy: VacancySummary): string {
       align-items: center;
       gap: 4px 6px;
     }
+    /* On a phone a short status keeps one line and a long one wraps once, so the role keeps its room. */
+    @media (max-width: 599px) {
+      .status {
+        width: max-content;
+        max-width: 96px;
+      }
+    }
     .place {
       display: block;
       max-width: 84px;
@@ -167,6 +175,7 @@ export class RawPage {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  protected readonly phone = phoneWidth();
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
   protected readonly logos = inject(CompanyLogos);

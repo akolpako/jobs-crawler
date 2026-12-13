@@ -79,6 +79,11 @@ test.describe('Collect on a phone', () => {
       .evaluate((wrap) => wrap.scrollWidth - wrap.clientWidth);
     expect(overflow).toBe(0);
     await expect(table.locator('tbody tr').first().locator('app-pill')).toBeInViewport();
+    expect(
+      await table
+        .locator('app-who .role')
+        .evaluateAll((roles) => Math.min(...roles.map((role) => role.clientWidth))),
+    ).toBeGreaterThanOrEqual(120);
   });
 
   test('a run opens under its row with its sources as lines of numbers', async ({

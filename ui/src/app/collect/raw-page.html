@@ -48,6 +48,7 @@
         [columns]="columns()"
         [rows]="rows()"
         [busy]="vacancies.isLoading()"
+        [class.tight]="phone()"
       >
         <ng-template appCell="vacancy" let-row>
           <app-who
@@ -74,7 +75,12 @@
         </ng-template>
         <ng-template appCell="status" let-row>
           <span class="status">
-            <app-pill [text]="row.status" [tone]="row.tone" [hint]="row.hint ?? undefined" />
+            <app-pill
+              class="wrap"
+              [text]="row.status"
+              [tone]="row.tone"
+              [hint]="row.hint ?? undefined"
+            />
             @if (row.word) {
               <app-chip
                 kind="minus"

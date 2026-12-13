@@ -73,6 +73,11 @@ public class DuplicateQueryService implements QueryDuplicatesUseCase {
     }
 
     @Override
+    public Map<JournalVerdict, Long> pairCounts() {
+        return decisions.countLatestOfPairs();
+    }
+
+    @Override
     public List<DuplicateDecision> decisions(String vacancyId, @Nullable String otherId) {
         if (otherId == null) {
             return decisions.findByVacancy(vacancyId);

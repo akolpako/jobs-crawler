@@ -421,24 +421,32 @@ public record RunDocument(
         }
     }
 
-    /** The answer that blocked a run; {@code headers} holds names only. */
+    /**
+     * The answer that blocked a run; {@code headers} holds names only.
+     *
+     * @param searchPage absent when the refused request was not a search and in runs stored before it existed
+     */
     record RefusalDocument(
-            int request, long secondsFromStart, @Nullable List<String> headers) {
+            int request,
+            long secondsFromStart,
+            @Nullable List<String> headers,
+            @Nullable Integer searchPage) {
 
         static @Nullable RefusalDocument from(@Nullable RunRefusal refusal) {
             return refusal == null
                     ? null
-                    : new RefusalDocument(refusal.request(), refusal.secondsFromStart(), refusal.headers());
+                    : new RefusalDocument(
+                            refusal.request(), refusal.secondsFromStart(), refusal.headers(), refusal.searchPage());
         }
 
         RunRefusal toDomain() {
             List<String> names = headers;
-            return new RunRefusal(request, secondsFromStart, names == null ? List.of() : names);
+            return new RunRefusal(request, secondsFromStart, names == null ? List.of() : names, searchPage);
         }
     }
 
     /**
-     * A collection run stores {@code found} to {@code closed}, an evaluation run {@code taken} and {@code submitted}
+     * A collection run stores {@code found} to {@code merged}, an evaluation run {@code taken} and {@code submitted}
      *; a counter not stored reads as 0, including {@code requests} of runs stored before it existed.
      */
     record CountersDocument(
@@ -449,6 +457,7 @@ public record RunDocument(
             @Nullable Integer fetched,
             @Nullable Integer requests,
             @Nullable Integer closed,
+            @Nullable Integer merged,
             @Nullable Integer taken,
             @Nullable Integer submitted) {
 
@@ -463,11 +472,12 @@ public record RunDocument(
                         counters.fetched(),
                         counters.requests(),
                         counters.closed(),
+                        counters.merged(),
                         null,
                         null);
             }
             return new CountersDocument(
-                    null, null, null, null, null, null, null, counters.taken(), counters.submitted());
+                    null, null, null, null, null, null, null, null, counters.taken(), counters.submitted());
         }
 
         RunCounters toDomain() {
@@ -479,6 +489,7 @@ public record RunDocument(
                     zero(fetched),
                     zero(requests),
                     zero(closed),
+                    zero(merged),
                     zero(taken),
                     zero(submitted));
         }

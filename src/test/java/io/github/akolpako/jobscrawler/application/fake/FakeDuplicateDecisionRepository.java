@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** The journal of duplicates in memory; {@link #all()} lists every entry in the order written. */
 public final class FakeDuplicateDecisionRepository implements DuplicateDecisionRepository {
@@ -42,17 +43,27 @@ public final class FakeDuplicateDecisionRepository implements DuplicateDecisionR
 
     @Override
     public synchronized ResultPage<DuplicateDecision> findLatestOfPairs(Set<JournalVerdict> verdicts, Paging paging) {
-        Map<String, DuplicateDecision> latest = new LinkedHashMap<>();
-        decisions.stream()
-                .sorted(Comparator.comparing(DuplicateDecision::at))
-                .forEach(decision -> latest.put(decision.pairKey(), decision));
-        List<DuplicateDecision> listed = latest.values().stream()
+        List<DuplicateDecision> listed = latestOfPairs().stream()
                 .filter(decision -> verdicts.isEmpty() || verdicts.contains(decision.verdict()))
                 .sorted(Comparator.comparing(DuplicateDecision::at).reversed())
                 .toList();
         List<DuplicateDecision> page =
                 listed.stream().skip(paging.offset()).limit(paging.size()).toList();
         return new ResultPage<>(page, paging, listed.size());
+    }
+
+    @Override
+    public synchronized Map<JournalVerdict, Long> countLatestOfPairs() {
+        return latestOfPairs().stream()
+                .collect(Collectors.groupingBy(DuplicateDecision::verdict, Collectors.counting()));
+    }
+
+    private Collection<DuplicateDecision> latestOfPairs() {
+        Map<String, DuplicateDecision> latest = new LinkedHashMap<>();
+        decisions.stream()
+                .sorted(Comparator.comparing(DuplicateDecision::at))
+                .forEach(decision -> latest.put(decision.pairKey(), decision));
+        return latest.values();
     }
 
     public synchronized List<DuplicateDecision> all() {

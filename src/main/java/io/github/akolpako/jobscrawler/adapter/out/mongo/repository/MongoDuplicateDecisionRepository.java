@@ -12,7 +12,9 @@ import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
 import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.bson.Document;
 import org.springframework.data.domain.Sort;
@@ -27,6 +29,8 @@ public class MongoDuplicateDecisionRepository implements DuplicateDecisionReposi
 
     private static final Sort OLDEST_FIRST = Sort.by("at", "_id");
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "at", "_id");
+    private static final Sort LATEST_OF_PAIR_FIRST =
+            Sort.by(Sort.Order.asc("pairKey"), Sort.Order.desc("at"), Sort.Order.desc("_id"));
 
     private final MongoOperations mongo;
 
@@ -69,7 +73,7 @@ public class MongoDuplicateDecisionRepository implements DuplicateDecisionReposi
     @Override
     public ResultPage<DuplicateDecision> findLatestOfPairs(Set<JournalVerdict> verdicts, Paging paging) {
         List<AggregationOperation> latest = new ArrayList<>(List.of(
-                Aggregation.sort(Sort.by(Sort.Order.asc("pairKey"), Sort.Order.desc("at"), Sort.Order.desc("_id"))),
+                Aggregation.sort(LATEST_OF_PAIR_FIRST),
                 Aggregation.group("pairKey").first(Aggregation.ROOT).as("entry"),
                 Aggregation.replaceRoot("entry")));
         if (!verdicts.isEmpty()) {
@@ -95,5 +99,19 @@ public class MongoDuplicateDecisionRepository implements DuplicateDecisionReposi
                 .getUniqueMappedResult();
         long total = counted == null ? 0 : counted.get("total", Number.class).longValue();
         return new ResultPage<>(items, paging, total);
+    }
+
+    @Override
+    public Map<JournalVerdict, Long> countLatestOfPairs() {
+        Aggregation counting = Aggregation.newAggregation(
+                Aggregation.sort(LATEST_OF_PAIR_FIRST),
+                Aggregation.group("pairKey").first("verdict").as("verdict"),
+                Aggregation.group("verdict").count().as("total"));
+        Map<JournalVerdict, Long> counts = new EnumMap<>(JournalVerdict.class);
+        mongo.aggregate(counting, DuplicateDecisionDocument.COLLECTION, Document.class)
+                .forEach(counted -> counts.put(
+                        Keys.parse(JournalVerdict.class, counted.getString("_id")),
+                        counted.get("total", Number.class).longValue()));
+        return counts;
     }
 }

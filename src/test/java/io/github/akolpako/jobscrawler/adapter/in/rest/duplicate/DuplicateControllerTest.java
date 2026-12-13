@@ -117,6 +117,27 @@ class DuplicateControllerTest {
     }
 
     @Test
+    void pairs_counts_nameEveryVerdictWhateverTheOnesAsked() {
+        given(duplicates.pairs(Set.of(JournalVerdict.DOUBTFUL), FIRST_PAGE))
+                .willReturn(new ResultPage<>(List.of(), FIRST_PAGE, 0));
+        given(duplicates.pairCounts()).willReturn(Map.of(JournalVerdict.MERGED, 13L, JournalVerdict.NOT_DUPLICATE, 1L));
+
+        assertThat(mvc.get().uri("/api/duplicates?verdict=doubtful"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.counts")
+                .isEqualTo(Map.of(
+                        "merged", 13,
+                        "merged_hidden", 0,
+                        "parallel", 0,
+                        "reposted", 0,
+                        "doubtful", 0,
+                        "none", 0,
+                        "not_duplicate", 1,
+                        "split", 0));
+    }
+
+    @Test
     void pairs_vacancyNoLongerStored_isNull() {
         given(duplicates.pairs(Set.of(), FIRST_PAGE))
                 .willReturn(new ResultPage<>(

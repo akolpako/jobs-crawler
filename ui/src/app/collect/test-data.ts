@@ -24,6 +24,7 @@ export function run(overrides: Partial<Run> = {}): Run {
       fetched: 3,
       requests: 17,
       closed: 0,
+      merged: 0,
       taken: 0,
       submitted: 0,
     },

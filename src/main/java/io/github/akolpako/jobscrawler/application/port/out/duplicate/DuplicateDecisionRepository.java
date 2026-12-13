@@ -6,6 +6,7 @@ import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
 import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** The journal of duplicates: entries are added and never changed. */
@@ -26,4 +27,7 @@ public interface DuplicateDecisionRepository {
      * @param verdicts the verdicts of the latest entries to list; empty for all
      */
     ResultPage<DuplicateDecision> findLatestOfPairs(Set<JournalVerdict> verdicts, Paging paging);
+
+    /** The number of pairs by the verdict of their latest entry; a verdict no pair has is left out. */
+    Map<JournalVerdict, Long> countLatestOfPairs();
 }

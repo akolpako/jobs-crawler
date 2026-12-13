@@ -1682,6 +1682,33 @@ export interface components {
         };
         /** @enum {string} */
         readonly DuplicateLinkKind: "doubtful" | "parallel" | "reposted";
+        readonly DuplicatePageResponse: {
+            readonly counts: {
+                /** Format: int64 */
+                readonly doubtful: number;
+                /** Format: int64 */
+                readonly merged: number;
+                /** Format: int64 */
+                readonly merged_hidden: number;
+                /** Format: int64 */
+                readonly none: number;
+                /** Format: int64 */
+                readonly not_duplicate: number;
+                /** Format: int64 */
+                readonly parallel: number;
+                /** Format: int64 */
+                readonly reposted: number;
+                /** Format: int64 */
+                readonly split: number;
+            };
+            readonly items: readonly components["schemas"]["DuplicatePairBody"][];
+            /** Format: int32 */
+            readonly page: number;
+            /** Format: int32 */
+            readonly size: number;
+            /** Format: int64 */
+            readonly total: number;
+        };
         readonly DuplicatePairBody: {
             readonly checked: components["schemas"]["DecisionBody"] | null;
             readonly decision: components["schemas"]["DecisionBody"];
@@ -2078,15 +2105,6 @@ export interface components {
             readonly fail?: readonly string[] | null;
             readonly pass?: readonly string[] | null;
         };
-        readonly PageResponseDuplicatePairBody: {
-            readonly items: readonly components["schemas"]["DuplicatePairBody"][];
-            /** Format: int32 */
-            readonly page: number;
-            /** Format: int32 */
-            readonly size: number;
-            /** Format: int64 */
-            readonly total: number;
-        };
         readonly PageResponseObject: {
             readonly items: readonly (components["schemas"]["LaunchResponse"] | components["schemas"]["RunResponse"])[];
             /** Format: int32 */
@@ -2414,6 +2432,8 @@ export interface components {
             /** Format: int32 */
             readonly found: number;
             /** Format: int32 */
+            readonly merged: number;
+            /** Format: int32 */
             readonly new: number;
             /** Format: int32 */
             readonly requests: number;
@@ -2437,6 +2457,8 @@ export interface components {
             readonly headers: readonly string[];
             /** Format: int32 */
             readonly request: number;
+            /** Format: int32 */
+            readonly searchPage: number | null;
             /** Format: int64 */
             readonly secondsFromStart: number;
         };
@@ -3757,7 +3779,7 @@ export interface operations {
                     readonly [name: string]: unknown;
                 };
                 content: {
-                    readonly "application/json": components["schemas"]["PageResponseDuplicatePairBody"];
+                    readonly "application/json": components["schemas"]["DuplicatePageResponse"];
                 };
             };
             /** @description Refused by the server */

@@ -164,7 +164,7 @@ class CollectServiceThrottleTest extends CollectHarness {
                     .singleElement()
                     .hasStatus(RunStatus.OK)
                     .hasMarks(RunMark.THROTTLED)
-                    .hasRefusal(new RunRefusal(4, 137, CHECK_HEADERS))
+                    .hasRefusal(new RunRefusal(4, 137, CHECK_HEADERS, null))
                     .hasErrors("text a1: HTTP 429");
         }
 

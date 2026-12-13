@@ -61,6 +61,14 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return hasErrors();
     }
 
+    public RunAssert hasMerged(int expected) {
+        isNotNull();
+        Assertions.assertThat(actual.counters().merged())
+                .as("merged of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
     /** Failed, and its errors are exactly these, in this order. */
     public RunAssert hasFailedWith(String... errors) {
         hasStatus(RunStatus.FAILED);

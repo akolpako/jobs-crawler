@@ -297,20 +297,20 @@ class RunTest {
     void blocked_withRefusal_keepsRefusal() {
         Run run = RunFixture.collect().startedAt(STARTED_AT).build();
 
-        run.blocked(null, new RunRefusal(1, 0, List.of("Retry-After")));
+        run.blocked(null, new RunRefusal(1, 0, List.of("Retry-After"), null));
 
         RunAssert.assertThat(run)
                 .hasMarks(RunMark.BLOCKED)
                 .hasRetryAfter(null)
-                .hasRefusal(new RunRefusal(1, 0, List.of("Retry-After")));
+                .hasRefusal(new RunRefusal(1, 0, List.of("Retry-After"), null));
     }
 
     @ParameterizedTest
-    @CsvSource({"0, 5", "1, -1"})
-    void refusal_outOfRange_throws(int request, long seconds) {
+    @CsvSource({"0, 5, 1", "1, -1, 1", "1, 5, 0"})
+    void refusal_outOfRange_throws(int request, long seconds, int searchPage) {
         List<String> headers = List.of();
 
-        assertThatThrownBy(() -> new RunRefusal(request, seconds, headers))
+        assertThatThrownBy(() -> new RunRefusal(request, seconds, headers, searchPage))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -319,7 +319,7 @@ class RunTest {
         Run run = RunFixture.collect().startedAt(STARTED_AT).build();
         run.succeed(FINISHED_AT);
 
-        assertThatThrownBy(() -> run.count(new RunCounters(1, 1, 0, 1, 0, 2, 0, 0, 0)))
+        assertThatThrownBy(() -> run.count(new RunCounters(1, 1, 0, 1, 0, 2, 0, 0, 0, 0)))
                 .isInstanceOf(IllegalTransitionException.class);
     }
 }

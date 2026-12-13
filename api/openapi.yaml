@@ -650,7 +650,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PageResponseDuplicatePairBody"
+                $ref: "#/components/schemas/DuplicatePageResponse"
           description: OK
         "4XX":
           content:
@@ -4381,6 +4381,64 @@ components:
       - doubtful
       - parallel
       - reposted
+    DuplicatePageResponse:
+      type: object
+      properties:
+        counts:
+          type: object
+          properties:
+            doubtful:
+              type: integer
+              format: int64
+            merged:
+              type: integer
+              format: int64
+            merged_hidden:
+              type: integer
+              format: int64
+            none:
+              type: integer
+              format: int64
+            not_duplicate:
+              type: integer
+              format: int64
+            parallel:
+              type: integer
+              format: int64
+            reposted:
+              type: integer
+              format: int64
+            split:
+              type: integer
+              format: int64
+          required:
+          - doubtful
+          - merged
+          - merged_hidden
+          - none
+          - not_duplicate
+          - parallel
+          - reposted
+          - split
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DuplicatePairBody"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - counts
+      - items
+      - page
+      - size
+      - total
     DuplicatePairBody:
       type: object
       properties:
@@ -5554,27 +5612,6 @@ components:
           - "null"
           items:
             type: string
-    PageResponseDuplicatePairBody:
-      type: object
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/DuplicatePairBody"
-        page:
-          type: integer
-          format: int32
-        size:
-          type: integer
-          format: int32
-        total:
-          type: integer
-          format: int64
-      required:
-      - items
-      - page
-      - size
-      - total
     PageResponseObject:
       type: object
       properties:
@@ -6499,6 +6536,9 @@ components:
         found:
           type: integer
           format: int32
+        merged:
+          type: integer
+          format: int32
         new:
           type: integer
           format: int32
@@ -6521,6 +6561,7 @@ components:
       - closed
       - fetched
       - found
+      - merged
       - new
       - requests
       - saved
@@ -6559,12 +6600,18 @@ components:
         request:
           type: integer
           format: int32
+        searchPage:
+          type:
+          - integer
+          - "null"
+          format: int32
         secondsFromStart:
           type: integer
           format: int64
       required:
       - headers
       - request
+      - searchPage
       - secondsFromStart
     RunRefusedBody:
       type: object

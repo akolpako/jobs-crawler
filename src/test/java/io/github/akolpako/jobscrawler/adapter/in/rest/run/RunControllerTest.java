@@ -53,7 +53,7 @@ class RunControllerTest {
             "launch-1",
             RunTrigger.SCHEDULE,
             new RunState.Finished(RunStatus.OK, FINISHED_AT),
-            new RunCounters(40, 12, 3, 9, 7, 25, 0, 0, 0),
+            new RunCounters(40, 12, 3, 9, 7, 25, 0, 4, 0, 0),
             Set.of(RunMark.LIMIT),
             List.of("Text of a2: jobs.ch answered 503"),
             STARTED_AT,
@@ -70,7 +70,7 @@ class RunControllerTest {
             {"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
              "trigger": "schedule", "status": "ok",
              "counters": {"found": 40, "new": 12, "titleRejected": 3, "saved": 9, "fetched": 7, "requests": 25,
-                          "closed": 0, "taken": 0, "submitted": 0},
+                          "closed": 0, "merged": 4, "taken": 0, "submitted": 0},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
              "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null,
@@ -146,7 +146,7 @@ class RunControllerTest {
                 STARTED_AT,
                 null,
                 null,
-                new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")),
+                new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid"), 2),
                 null,
                 null,
                 null,
@@ -164,7 +164,8 @@ class RunControllerTest {
                             "runs": [{"id": "r1", "refusal": null},
                                      {"id": "r3", "status": "failed",
                                       "refusal": {"request": 2, "secondsFromStart": 14,
-                                                  "headers": ["Retry-After", "X-Li-Uuid"]}}]}],
+                                                  "headers": ["Retry-After", "X-Li-Uuid"],
+                                                  "searchPage": 2}}]}],
                  "total": 1}""");
     }
 

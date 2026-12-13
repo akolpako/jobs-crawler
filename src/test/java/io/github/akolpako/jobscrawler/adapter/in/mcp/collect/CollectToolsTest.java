@@ -80,7 +80,7 @@ class CollectToolsTest {
         Run running = stored(RunFixture.collect()
                 .withTrigger(RunTrigger.AGENT)
                 .startedAt(STARTED_AT)
-                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 0, 0, 0))
+                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 0, 4, 0, 0))
                 .withMarks(RunMark.LIMIT));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(running), paging, 1));
@@ -89,7 +89,7 @@ class CollectToolsTest {
                 [{"id": "r1", "stage": "collect", "source": "jobsch", "dryRun": false, "launchId": "launch-1",
                   "trigger": "agent", "status": "running",
                   "counters": {"found": 40, "new": 12, "titleRejected": 3, "saved": 9, "fetched": 7,
-                               "requests": 25, "closed": 0, "taken": 0, "submitted": 0},
+                               "requests": 25, "closed": 0, "merged": 4, "taken": 0, "submitted": 0},
                   "marks": ["limit"], "errors": [], "startedAt": "2026-11-15T08:00:00Z", "requests": []}]""");
     }
 
@@ -112,14 +112,15 @@ class CollectToolsTest {
                 .withSource("linkedin")
                 .startedAt(STARTED_AT)
                 .withErrors("LinkedIn search 'java' page 1: HTTP 429, blocked")
-                .blockedBy(new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid")))
+                .blockedBy(new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid"), 2))
                 .succeededAt(STARTED_AT.plusSeconds(30)));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(blocked), paging, 1));
 
         ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
                 [{"id": "r1", "marks": ["blocked"],
-                  "refusal": {"request": 2, "secondsFromStart": 14, "headers": ["Retry-After", "X-Li-Uuid"]}}]""");
+                  "refusal": {"request": 2, "secondsFromStart": 14, "headers": ["Retry-After", "X-Li-Uuid"],
+                              "searchPage": 2}}]""");
     }
 
     @Test

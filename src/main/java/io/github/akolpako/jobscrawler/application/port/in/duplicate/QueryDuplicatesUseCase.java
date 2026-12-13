@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateDecision;
 import io.github.akolpako.jobscrawler.domain.duplicate.JournalVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,12 @@ public interface QueryDuplicatesUseCase {
      * @param verdicts the verdicts of the latest entries to list; empty for all
      */
     ResultPage<DuplicatePair> pairs(Set<JournalVerdict> verdicts, Paging paging);
+
+    /**
+     * The number of all pairs of the journal by the verdict of their latest entry, to number the filters of
+     * {@link #pairs}; a verdict no pair has is left out.
+     */
+    Map<JournalVerdict, Long> pairCounts();
 
     /**
      * The entries with vacancy {@code vacancyId}, oldest first.

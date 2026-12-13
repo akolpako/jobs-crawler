@@ -20,7 +20,7 @@ export type DuplicateVacancy = Schemas['DuplicateVacancyBody'];
 export type DuplicatePair = Schemas['DuplicatePairBody'];
 
 /** One page of the duplicates; `page` is zero-based, `total` counts pairs on all pages. */
-export type DuplicatePage = Schemas['PageResponseDuplicatePairBody'];
+export type DuplicatePage = Schemas['DuplicatePageResponse'];
 
 /** A vacancy of a group of similar ones and its tie to the group. */
 export type RelatedMember = Schemas['RelatedBody'];

@@ -71,6 +71,11 @@ module.exports = defineConfig([
       '@angular-eslint/template/prefer-class-binding': 'error',
       '@angular-eslint/template/prefer-style-binding': 'error',
       '@angular-eslint/template/no-any': 'error',
+      // A day field holds the input its label names.
+      '@angular-eslint/template/label-has-associated-control': [
+        'error',
+        { controlComponents: ['app-day-field'] },
+      ],
     },
   },
 ]);

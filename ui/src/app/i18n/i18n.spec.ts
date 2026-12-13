@@ -130,7 +130,11 @@ describe('a date at the end of a sentence', () => {
   it.each([
     ['ru', CATALOGS.ru.prepare.pane.shortlistedOn('21 нояб.'), 'В шорт-листе с 21 нояб.'],
     ['ru', CATALOGS.ru.review.rejectedOn('дубль', '4 дек.'), 'Отклонена: дубль, 4 дек.'],
-    ['ru', CATALOGS.ru.applied.page.registeredText('A', 'B', '4 дек.'), 'A, B, отправлен 4 дек.'],
+    [
+      'ru',
+      CATALOGS.ru.applied.register.storedText('A', 'B', '4 дек.'),
+      'Уже записан: A, B, отправлен 4 дек.',
+    ],
     ['de', CATALOGS.de.prepare.pane.shortlistedOn('21. Nov.'), 'Ausgewählt 21. Nov.'],
     ['ru', CATALOGS.ru.prepare.pane.shortlistedOn('21 мая'), 'В шорт-листе с 21 мая.'],
     ['de', CATALOGS.de.prepare.pane.closedOn('3. Dez.'), 'Geschlossen 3. Dez.'],

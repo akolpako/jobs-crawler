@@ -71,14 +71,13 @@ describe('RegisterDialog', () => {
     return http.expectOne({ method: 'POST', url: '/api/applications' });
   }
 
-  it('opens modal with the focus on the company and today as the day sent', () => {
+  it('opens modal with the focus on the company and today as the day applied', () => {
     const dialog = element.querySelector('dialog')!;
 
     expect(dialog.hasAttribute('open')).toBe(true);
     expect(dialog.getAttribute('aria-labelledby')).toBe('register-title');
     expect(document.activeElement).toBe(field('Company'));
-    expect(field('Sent').value).toBe(TODAY);
-    expect(field('Sent').max).toBe(TODAY);
+    expect(field('Applied').value).toBe('1 Dec');
     expect(element.querySelector('details')?.open).toBe(false);
   });
 
@@ -92,9 +91,18 @@ describe('RegisterDialog', () => {
     expect(registerButton().disabled).toBe(false);
   });
 
+  it('waits for a day up to today', async () => {
+    await fill();
+
+    await type(field('Applied'), 'tomorrow');
+
+    expect(field('Applied').getAttribute('aria-invalid')).toBe('true');
+    expect(registerButton().disabled).toBe(true);
+  });
+
   it('sends what is filled, nothing for what is not, and the files with a path', async () => {
     await fill();
-    await type(field('Sent'), '2026-11-28');
+    await type(field('Applied'), '28 Nov');
     await type(field('Salary'), 'CHF 140k');
     await type(field('Note'), '/Users/me/Arvenholz.md');
     const paths = () => [...element.querySelectorAll<HTMLInputElement>('.filerow .path')];
@@ -156,12 +164,10 @@ describe('RegisterDialog', () => {
     await answered();
 
     expect(registered).toEqual([]);
-    expect(
-      element.querySelector('.state-note > div')?.textContent?.replace(/\s+/g, ' ').trim(),
-    ).toBe(
-      'Stored already: Arvenholz, Java Lead, sent 6 Nov. Nothing was written; change it in its pane.Show it',
+    expect(element.querySelector('.stored > span')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Stored already: Arvenholz, Java Lead, applied 6 Nov.',
     );
-    element.querySelector<HTMLButtonElement>('.state-note button')!.click();
+    element.querySelector<HTMLButtonElement>('.stored button')!.click();
     expect(shown).toEqual([STORED]);
   });
 

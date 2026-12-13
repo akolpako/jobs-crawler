@@ -1,10 +1,11 @@
 import {
-  ago,
   appliedDay,
-  appliedMetrics,
   emptyText,
   lastActivity,
   reminderPill,
+  rowStatusPill,
+  segmentHints,
+  when,
 } from './applied-view';
 import { application, applicationPage } from './test-data';
 import { en } from '../i18n/en';
@@ -26,19 +27,19 @@ describe('Applied view', () => {
   it.each([
     ['2026-12-01', 'today'],
     ['2026-11-30', 'yesterday'],
-    ['2026-11-06', '25 days ago'],
-  ])('says %s was %s', (iso, said) => {
-    expect(ago(en.applied, iso, TODAY)).toBe(said);
+    ['2026-11-06', '6 Nov'],
+  ])('says the day %s as %s', (iso, said) => {
+    expect(when(en.applied, F, iso, TODAY)).toBe(said);
   });
 
   it.each([
-    [application(), { what: 'Sent', when: '6 Nov · 25 days quiet' }],
+    [application(), { what: '', when: 'no news for 25 days' }],
     [
       application({
         events: [{ at: '2026-11-30', status: 'interview', note: null }],
         quietDays: 1,
       }),
-      { what: 'Interview', when: '30 Nov · 1 day quiet' },
+      { what: 'Interview', when: 'yesterday · no news for 1 day' },
     ],
     [
       application({
@@ -48,9 +49,15 @@ describe('Applied view', () => {
       }),
       { what: 'After the round.', when: '20 Nov' },
     ],
-    [application({ quietDays: 0, appliedAt: TODAY }), { what: 'Sent', when: '1 Dec' }],
+    [application({ reminder: 'follow_up', quietDays: 25 }), { what: '', when: '' }],
+    [application({ quietDays: 0, appliedAt: TODAY }), { what: '', when: '' }],
   ])('tells the last activity of %o', (app, said) => {
     expect(lastActivity({ w: en.applied, f: F }, app, TODAY)).toEqual(said);
+  });
+
+  it('prints no tag for Applied, the default', () => {
+    expect(rowStatusPill(en.applied, 'applied')).toBeNull();
+    expect(rowStatusPill(en.applied, 'offer')).toEqual({ text: 'Offer', tone: 'violet' });
   });
 
   it.each([
@@ -64,68 +71,51 @@ describe('Applied view', () => {
     expect(reminderPill(en.applied, application())).toBeNull();
   });
 
-  it('counts the metrics from the answer', () => {
-    expect(appliedMetrics(en.applied, F, applicationPage([]))).toEqual([
-      { label: 'Sent', value: 10, context: '1 this month' },
-      { label: 'Waiting for an answer', value: 4 },
-      { label: 'Interviews', value: 1, context: 'and 1 offer' },
-      { label: 'Closed', value: 4, context: '2 rejected, 1 withdrawn, 1 no response' },
-    ]);
+  it('tells what the counts of Open and Closed hold', () => {
+    expect(segmentHints(en.applied, F, applicationPage([]))).toEqual({
+      open: 'Applied: 4, Interview: 1, Offer: 1',
+      closed: 'Rejected: 2, Withdrawn: 1, No answer: 1',
+    });
   });
 
-  it('leaves out the context line where the metrics have no offer and nothing closed', () => {
+  it('leaves out statuses without applications and a segment without any', () => {
     const found = applicationPage([], {
-      counts: { open: 1, follow_up: 0, closed: 0, all: 1 },
       metrics: {
         sentThisMonth: 0,
         statuses: { applied: 1, interview: 0, offer: 0, rejected: 0, withdrawn: 0, no_response: 0 },
       },
     });
 
-    expect(appliedMetrics(en.applied, F, found).map((metric) => metric.context)).toEqual([
-      '0 this month',
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect(segmentHints(en.applied, F, found)).toEqual({ open: 'Applied: 1', closed: undefined });
   });
 
   it.each([
-    ['open', null, 'Nothing open'],
-    ['follow_up', null, 'Nothing to follow up'],
-    ['closed', null, 'Nothing closed'],
-    ['open', 'pay', 'Nothing matches “pay”'],
-  ])('names the empty segment %s with search %s', (segment, q, title) => {
-    expect(emptyText(en.applied, segment, q).title).toBe(title);
+    ['open', null, { title: 'Nothing open' }],
+    [
+      'follow_up',
+      null,
+      {
+        title: 'Nothing to follow up',
+        text: 'An application waits for a follow-up after 14 quiet days.',
+      },
+    ],
+    ['closed', null, { title: 'Nothing closed' }],
+    ['follow_up', 'pay', { title: 'Nothing matches “pay”' }],
+  ])('names the empty segment %s with search %s', (segment, q, said) => {
+    expect(emptyText(en.applied, segment, q)).toEqual(said);
   });
 });
 
 describe('Applied view in Russian', () => {
   const RU = new Formats('ru');
 
-  it('counts the metrics in the forms of their numbers', () => {
-    expect(appliedMetrics(ru.applied, RU, applicationPage([]))).toEqual([
-      { label: 'Отправлено', value: 10, context: '1 в этом месяце' },
-      { label: 'Ждут ответа', value: 4 },
-      { label: 'Собеседования', value: 1, context: 'и 1 оффер' },
-      {
-        label: 'Закрыто',
-        value: 4,
-        context: 'отказов: 2, отозвано: 1, без ответа: 1',
-      },
-    ]);
-  });
-
   it.each([
-    [1, '6 нояб. · 1 день тишины'],
-    [3, '6 нояб. · 3 дня тишины'],
-    [25, '6 нояб. · 25 дней тишины'],
-  ])('says %s quiet days as %s', (quietDays, when) => {
+    [1, 'без новостей 1 день'],
+    [3, 'без новостей 3 дня'],
+    [25, 'без новостей 25 дней'],
+  ])('says %s quiet days as %s', (quietDays, said) => {
     const quiet = application({ appliedAt: '2026-11-06', events: [], quietDays });
 
-    expect(lastActivity({ w: ru.applied, f: RU }, quiet, TODAY)).toEqual({
-      what: 'Отправлен',
-      when,
-    });
+    expect(lastActivity({ w: ru.applied, f: RU }, quiet, TODAY)).toEqual({ what: '', when: said });
   });
 });

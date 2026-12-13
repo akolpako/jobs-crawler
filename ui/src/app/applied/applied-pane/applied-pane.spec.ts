@@ -76,98 +76,101 @@ describe('AppliedPane', () => {
     expect(texts(element, '.pane-head p')).toEqual(['BRISAGO AG']);
   });
 
-  it('lists the information, a missing value in grey', () => {
+  it('shows the facts recorded, the status when it is not Applied', () => {
     const element = render(INTERVIEWED);
 
-    expect(texts(element, 'app-kv dd')).toEqual([
-      'Interview since 9 Nov',
-      '6 Nov · 25 days ago',
+    expect(texts(element, 'app-fact-grid dt')).toEqual([
+      'Status',
+      'Applied',
+      'Channel',
+      'Salary',
+      'Posting',
+    ]);
+    expect(texts(element, 'app-fact-grid dd')).toEqual([
+      'Interview',
+      '6 Nov',
       'jobs.ch',
       'CHF 150k asked',
       'jobs.ch ↗',
-      'from Prepare',
     ]);
   });
 
-  it('says what is not recorded for an application registered without a link', () => {
+  it('leaves out what is not recorded and Applied, the default status', () => {
     const element = render(
       application({ vacancyId: null, link: null, channel: null, companyId: null }),
     );
 
-    expect(texts(element, 'app-kv dd')).toEqual([
-      'Applied',
-      '6 Nov · 25 days ago',
-      'not recorded',
-      'not recorded',
-      'no link',
-      'registered by you',
-    ]);
-    expect(texts(element, '.actions button')).toEqual(['Add an event', 'Edit details']);
+    expect(texts(element, 'app-fact-grid dt')).toEqual(['Applied']);
+    expect(texts(element, '.actions button')).toEqual(['Add event', 'Edit details']);
   });
 
-  it('lists the events newest first and closes with the day sent', () => {
+  it('leaves the status to the row above the pane opened under it', () => {
     const element = render(INTERVIEWED);
 
+    fixture.componentRef.setInput('inline', true);
+    fixture.detectChanges();
+
+    expect(texts(element, 'app-fact-grid dt')[0]).toBe('Applied');
+    expect(element.querySelector('.pane-head')?.classList).toContain('sr-only');
+  });
+
+  it('lists the events newest first, without the day applied', () => {
+    const element = render(INTERVIEWED);
+
+    expect(texts(element, 'h4')).toEqual(['Events', 'Files']);
     expect(texts(element, 'app-timeline li')).toEqual([
       '19 Nov note Technical interview.',
       '9 Nov Interview Recruiter call.',
-      '6 Nov sent Sent through jobs.ch.',
     ]);
   });
 
-  it('lists the note first, then the files, and copies a path on a click', () => {
+  it('names the note first, then the files, with the whole path in the bubble', () => {
     const element = render(INTERVIEWED);
 
-    expect(texts(element, 'app-files .kind')).toEqual(['note', 'CV', 'letter']);
+    expect(texts(element, 'app-files .kind')).toEqual(['Note', 'CV', 'Letter']);
     expect(texts(element, 'app-files .path')).toEqual([
-      `${DIR}/BRISAGO.md`,
-      `${DIR}/CV_Andrea_Muster.pdf`,
-      `${DIR}/Letter.pdf`,
+      'BRISAGO.md',
+      'CV_Andrea_Muster.pdf',
+      'Letter.pdf',
     ]);
+    expect(element.querySelector('app-files .path')?.getAttribute('aria-description')).toBe(
+      `Click to copy: ${DIR}/BRISAGO.md`,
+    );
   });
 
-  it('says how files get recorded when there are none', () => {
+  it('leaves out events and files when there are none', () => {
     const element = render(application());
 
-    expect(texts(element, '.no-files')).toEqual([
-      'No note or files recorded. /jobs status in Claude Code records them with the application.',
-    ]);
+    expect(texts(element, 'h4')).toEqual([]);
   });
 
   it.each([
-    [
-      'follow_up' as const,
-      'No answer for 25 days. Time for a follow-up: send it yourself, then note it here.',
-      'Note a follow-up',
-    ],
-    [
-      'no_answer' as const,
-      'No answer 25 days after the follow-up. You may close it as No response.',
-      'Mark no response…',
-    ],
+    ['follow_up' as const, 'Quiet for 25 days.', 'Note a follow-up'],
+    ['no_answer' as const, 'No answer 25 days after the follow-up.', 'Mark no answer'],
   ])('says what waits by the reminder %s, with its button', (reminder, said, button) => {
     const element = render(application({ reminder }));
 
-    expect(texts(element, '.state-note > div')).toEqual([`${said}${button}`]);
+    expect(texts(element, '.reminder .text')).toEqual([said]);
+    expect(texts(element, '.reminder button')).toEqual([button]);
   });
 
   it.each([
     ['follow_up' as const, { note: 'Follow-up sent ' }],
     [
       'no_answer' as const,
-      { status: 'no_response', note: 'No response 25 days after the follow-up' },
+      { status: 'no_response', note: 'No answer 25 days after the follow-up' },
     ],
   ])('opens the event form with the note of the reminder %s', (reminder, preset) => {
     const element = render(application({ reminder }));
 
-    click(element, '.state-note button');
+    click(element, '.reminder button');
 
     expect(form()?.preset()).toEqual(preset);
     expect(element.querySelector('.actions')).toBeNull();
-    expect(element.querySelector('.state-note')).toBeNull();
+    expect(element.querySelector('.reminder')).toBeNull();
   });
 
-  it('says a final status is final', () => {
+  it('says in the bubble of Add note that a final status takes notes only', () => {
     const element = render(
       application({
         status: 'rejected',
@@ -177,14 +180,14 @@ describe('AppliedPane', () => {
       }),
     );
 
-    expect(texts(element, '.state-note > span')).toEqual([
-      'Rejected is final. Only notes can be added now.',
-    ]);
     expect(texts(element, '.actions button')).toEqual([
-      'Add a note',
+      'Add note',
       'Edit details',
       'Open vacancy o',
     ]);
+    expect(element.querySelector('.actions button')?.getAttribute('aria-description')).toBe(
+      'Rejected is final: only notes can be added.',
+    );
   });
 
   it('asks to open the vacancy', () => {
@@ -206,7 +209,7 @@ describe('AppliedPane', () => {
     fixture.detectChanges();
 
     expect(form()).toBeNull();
-    expect(texts(element, '.actions button')[0]).toBe('Add an event');
+    expect(texts(element, '.actions button')[0]).toBe('Add event');
   });
 
   it('edits the details in place of the information', () => {
@@ -215,7 +218,7 @@ describe('AppliedPane', () => {
     click(element, '.actions button:nth-child(2)');
 
     expect(element.querySelector('app-details-form')).not.toBeNull();
-    expect(element.querySelector('app-kv')).toBeNull();
+    expect(element.querySelector('app-fact-grid')).toBeNull();
     expect(element.querySelector('.actions')).toBeNull();
   });
 

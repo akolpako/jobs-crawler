@@ -12,9 +12,16 @@ h4 {
   font-size: var(--t-body);
   font-weight: 500;
 }
+/* The icon that carries the note of a form stands on the line of its heading. */
+h4 app-status-icon {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: -3px;
+}
 .row2 {
   display: grid;
   grid-template-columns: minmax(0, 260px) 180px;
+  align-items: end;
   gap: 12px;
 }
 @media (max-width: 599px) {
@@ -33,9 +40,6 @@ h4 {
 input.field {
   max-width: 420px;
 }
-input.field[type='date'] {
-  max-width: 180px;
-}
 textarea.field {
   min-height: 72px;
   resize: vertical;
@@ -51,11 +55,6 @@ textarea.field {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-.hint {
-  flex: 1 1 100%;
-  color: var(--muted);
-  font-size: var(--t-meta);
 }
 .foot .btn:first-of-type {
   margin-left: auto;

@@ -1,11 +1,14 @@
 import { Component, inject, input, model } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { Tip } from '../tip/tip';
 
 export interface Segment {
   readonly id: string;
   readonly label: string;
   /** `null` to show no count. */
   readonly count?: number | null;
+  /** What the count holds, in the bubble of the segment; none for a count that says it all. */
+  readonly hint?: string;
 }
 
 /**
@@ -14,6 +17,7 @@ export interface Segment {
  */
 @Component({
   selector: 'app-toolbar',
+  imports: [Tip],
   template: `
     <div class="toolbar">
       @if (segments().length > 0) {
@@ -26,6 +30,7 @@ export interface Segment {
             <button
               type="button"
               [attr.aria-pressed]="segment.id === selected()"
+              [appTip]="segment.hint"
               (click)="selected.set(segment.id)"
             >
               {{ segment.label }}

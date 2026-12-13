@@ -4,6 +4,7 @@ import {
   computed,
   contentChildren,
   Directive,
+  ElementRef,
   inject,
   input,
   output,
@@ -11,6 +12,13 @@ import {
 } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
+
+/** The row an arrow, Home or End moves to from the row at `at`; `null` for another key or no move. */
+function rovingTarget(key: string, at: number, count: number): number | null {
+  const target = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: count - 1 }[key] ?? null;
+  if (target === null || target < 0 || target >= count || target === at) return null;
+  return target;
+}
 
 export interface Column {
   readonly key: string;
@@ -87,10 +95,13 @@ export class CellTemplate {
               <tr
                 [class.selectable]="selectable()"
                 [class.is-current]="row.key === current()"
-                [attr.tabindex]="selectable() ? 0 : null"
+                [class.opened]="row.key === current() && expansion()"
+                [attr.data-key]="row.key"
+                [attr.tabindex]="tabStop(row.key)"
                 [attr.aria-selected]="selectable() ? row.key === current() : null"
                 (click)="pick(row.key)"
                 (keydown.enter)="pick(row.key)"
+                (keydown)="onKey($event, row.key)"
               >
                 @for (column of columns(); track column.key) {
                   <td
@@ -108,6 +119,13 @@ export class CellTemplate {
                   </td>
                 }
               </tr>
+              @if (row.key === current() && expansion(); as template) {
+                <tr class="pane-row">
+                  <td [attr.colspan]="columns().length">
+                    <ng-container *ngTemplateOutlet="template" />
+                  </td>
+                </tr>
+              }
             }
           } @empty {
             <tr>
@@ -176,6 +194,20 @@ export class CellTemplate {
     .is-current {
       background: var(--accent-soft);
     }
+    tr.selectable:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+    /* The pane under its row, in the colour of the current row. */
+    .opened td {
+      border-bottom: 0;
+    }
+    .pane-row > td {
+      padding: 0 12px 20px;
+      border-top: 0;
+      background: var(--accent-soft);
+      cursor: auto;
+    }
     .group th {
       padding: 6px 12px;
       border-bottom: 0;
@@ -227,6 +259,7 @@ export class CellTemplate {
 })
 export class DataTable {
   private readonly i18n = inject(I18n);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly t = this.i18n.t;
   readonly columns = input.required<readonly Column[]>();
   readonly rows = input.required<readonly TableRow<unknown>[]>();
@@ -239,6 +272,13 @@ export class DataTable {
   /** Narrow cells, for a table that has to fit one column of a page, even on a phone. */
   readonly tight = input(false);
   readonly emptyText = input<string>();
+  /**
+   * The table is one Tab stop, the current row: the arrows, Home and End pick the row they reach. Without it each
+   * selectable row takes Tab.
+   */
+  readonly roving = input(false);
+  /** Shown in a row of its own under the current row, such as the pane on a phone; `null` for none. */
+  readonly expansion = input<TemplateRef<unknown> | null>(null);
   protected readonly empty = computed(() => this.emptyText() ?? this.t().shared.table.empty);
   /** Key of the row chosen by a click or Enter. */
   readonly picked = output<string>();
@@ -256,5 +296,30 @@ export class DataTable {
 
   protected pick(key: string): void {
     if (this.selectable()) this.picked.emit(key);
+  }
+
+  protected tabStop(key: string): number | null {
+    if (!this.selectable()) return null;
+    if (!this.roving()) return 0;
+    const current = this.current();
+    const first = this.rows().find((row) => row.group === undefined)?.key;
+    return key === (current ?? first) ? 0 : -1;
+  }
+
+  protected onKey(event: KeyboardEvent, key: string): void {
+    if (!this.roving() || event.target !== event.currentTarget) return;
+    const keys = this.rows()
+      .filter((row) => row.group === undefined)
+      .map((row) => row.key);
+    const at = keys.indexOf(key);
+    const next = rovingTarget(event.key, at, keys.length);
+    if (next === null) return;
+    event.preventDefault();
+    this.picked.emit(keys[next]);
+    queueMicrotask(() =>
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`tr[data-key="${CSS.escape(keys[next])}"]`)
+        ?.focus({ preventScroll: false }),
+    );
   }
 }

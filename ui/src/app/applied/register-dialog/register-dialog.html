@@ -1,21 +1,14 @@
 @let r = t().applied.register;
-<dialog
-  #dialog
-  aria-modal="true"
-  aria-labelledby="register-title"
-  aria-describedby="register-text"
-  (cancel)="cancel($event)"
->
-  <h2 id="register-title">{{ t().applied.register.title }}</h2>
-  <p id="register-text" class="lead">{{ t().applied.register.lead }}</p>
+<dialog #dialog aria-modal="true" aria-labelledby="register-title" (cancel)="cancel($event)">
+  <h2>
+    <span id="register-title">{{ r.title }}</span>
+    <app-status-icon kind="info" [label]="r.lead" reach />
+  </h2>
   @if (existing(); as found) {
-    <div class="state-note" role="status">
-      <app-status-icon kind="ok" [label]="t().applied.register.storedAlready" />
-      <div>
-        <b>{{ t().applied.register.storedAlreadyColon }}</b>
-        {{ t().applied.register.storedText(found.company, found.role, existingDay()) }}<br />
-        <button #showIt type="button" class="btn" (click)="show()">{{ r.showIt }}</button>
-      </div>
+    <div class="stored" role="status">
+      <app-status-icon kind="ok" [label]="r.storedAlready" />
+      <span>{{ r.storedText(found.company, found.role, existingDay()) }}</span>
+      <button #showIt type="button" class="btn" (click)="show()">{{ r.showIt }}</button>
     </div>
   }
   <form (submit)="send($event)">
@@ -39,14 +32,11 @@
         <input class="field" type="url" placeholder="https://" [formField]="registration.link" />
       </label>
       <label class="field-group">
-        <span class="field-label">{{ t().applied.register.sent }}</span>
-        <input
-          #sent
-          class="field"
-          type="date"
+        <span class="field-label">{{ r.applied }}</span>
+        <app-day-field
           [value]="draft().appliedAt"
-          [max]="today()"
-          (input)="setSent(sent.value)"
+          (valueChange)="setSent($event)"
+          [today]="today()"
         />
       </label>
       <label class="field-group">
@@ -59,10 +49,7 @@
       </label>
     </div>
     <details>
-      <summary>
-        {{ t().applied.register.noteAndFiles
-        }}<small>{{ t().applied.register.noteAndFilesHint }}</small>
-      </summary>
+      <summary>{{ r.noteAndFiles }}</summary>
       <label class="field-group note">
         <span class="field-label">{{ t().applied.register.note }}</span>
         <input class="field mono-in" [formField]="registration.notePath" />

@@ -2,40 +2,13 @@
 :host {
   --pane-width: clamp(380px, 30vw, 720px);
 }
-.metrics {
-  margin-top: 18px;
-}
-/* A phone: the four numbers in two rows of two. */
-@media (max-width: 599px) {
-  .metrics ::ng-deep .metrics {
-    grid-template-columns: 1fr 1fr;
-  }
-  .metrics ::ng-deep .metrics > div:nth-child(odd) {
-    padding-left: 0;
-    box-shadow: none;
-  }
-  .metrics ::ng-deep .metrics > div:nth-child(n + 3) {
-    border-top: 1px solid var(--line);
-  }
-}
 .list-empty {
   margin-top: 16px;
 }
-.load-error {
+.message {
+  display: block;
   margin-top: 20px;
-  padding: 36px 20px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-l);
-  text-align: center;
-}
-.load-error h3 {
-  margin: 0;
-  font-size: var(--t-head);
-}
-.load-error p {
-  margin: 4px auto 14px;
-  color: var(--muted);
-  font-size: var(--t-body);
+  border-block: 1px solid var(--line);
 }
 .who {
   display: grid;
@@ -60,7 +33,7 @@
   color: var(--muted);
   font-size: var(--t-meta);
 }
-.sent-narrow {
+.applied-narrow {
   display: none;
 }
 .status {
@@ -83,24 +56,20 @@
   color: var(--muted);
   font-size: var(--t-meta);
 }
-.pane-empty {
-  display: grid;
-  place-items: center;
-  height: 100%;
-  margin: 0;
-  color: var(--faint);
-}
-/* A phone keeps the application and its status; the day sent goes under the company, the tag under the status. */
+/* A phone keeps the application and its status; the day applied goes under the company, the tag under the status. */
 @media (max-width: 599px) {
   .who {
     min-width: 0;
   }
-  .sent-narrow {
+  .applied-narrow {
     display: inline;
   }
   .status {
     flex-direction: column;
     align-items: flex-end;
+  }
+  .role {
+    overflow-wrap: normal;
   }
 }
 .line-msg {

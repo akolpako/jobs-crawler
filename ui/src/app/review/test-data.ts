@@ -169,6 +169,10 @@ export function summary(overrides: Partial<VacancySummary> = {}): VacancySummary
     titleMatch: null,
     watched: false,
     closedAt: null,
+    plus: [],
+    minus: [],
+    marks: [],
+    shortlistedAt: null,
     ...overrides,
   };
 }

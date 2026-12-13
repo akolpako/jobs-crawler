@@ -5027,6 +5027,31 @@ components:
       - none
       - not_duplicate
       - split
+    JudgedRuleBody:
+      type: object
+      properties:
+        found:
+          type:
+          - string
+          - "null"
+        label:
+          type:
+          - string
+          - "null"
+        "n":
+          type: integer
+          format: int32
+        text:
+          type: string
+        weight:
+          type: integer
+          format: int32
+      required:
+      - found
+      - label
+      - "n"
+      - text
+      - weight
     KeyCheckOutcome:
       type: string
       enum:
@@ -6299,7 +6324,7 @@ components:
         minus:
           type: array
           items:
-            $ref: "#/components/schemas/ReviewRuleBody"
+            $ref: "#/components/schemas/JudgedRuleBody"
         places:
           type: array
           items:
@@ -6307,7 +6332,7 @@ components:
         plus:
           type: array
           items:
-            $ref: "#/components/schemas/ReviewRuleBody"
+            $ref: "#/components/schemas/JudgedRuleBody"
         postedAt:
           type:
           - string
@@ -6371,31 +6396,6 @@ components:
       - sources
       - summary
       - watched
-    ReviewRuleBody:
-      type: object
-      properties:
-        found:
-          type:
-          - string
-          - "null"
-        label:
-          type:
-          - string
-          - "null"
-        "n":
-          type: integer
-          format: int32
-        text:
-          type: string
-        weight:
-          type: integer
-          format: int32
-      required:
-      - found
-      - label
-      - "n"
-      - text
-      - weight
     ReviewStageBody:
       type: object
       properties:
@@ -7888,10 +7888,22 @@ components:
           - "null"
         id:
           type: string
+        marks:
+          type: array
+          items:
+            type: string
+        minus:
+          type: array
+          items:
+            $ref: "#/components/schemas/JudgedRuleBody"
         places:
           type: array
           items:
             $ref: "#/components/schemas/VacancyPlaceBody"
+        plus:
+          type: array
+          items:
+            $ref: "#/components/schemas/JudgedRuleBody"
         postedAt:
           type:
           - string
@@ -7916,6 +7928,11 @@ components:
           - integer
           - "null"
           format: int32
+        shortlistedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
         sources:
           type: array
           items:
@@ -7937,13 +7954,17 @@ components:
       - companyId
       - group
       - id
+      - marks
+      - minus
       - places
+      - plus
       - postedAt
       - remoteSpelling
       - role
       - rules
       - rulesFound
       - score
+      - shortlistedAt
       - sources
       - status
       - titleMatch

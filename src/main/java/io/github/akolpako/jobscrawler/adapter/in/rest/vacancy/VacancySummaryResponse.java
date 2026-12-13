@@ -2,7 +2,9 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.vacancy;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
+import io.github.akolpako.jobscrawler.application.port.in.vacancy.EvaluationWords;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
+import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
@@ -28,6 +30,11 @@ import org.jspecify.annotations.Nullable;
  *                       version it was rated by; {@code null} without a score
  * @param watched        the vacancy is on the watch list
  * @param closedAt       when it was closed; {@code null} unless it is {@code closed}
+ * @param plus           the rating's pluses, as in its review row; empty until rated
+ * @param minus          the rating's minuses, the server's ones included, as in its review row; empty until rated
+ * @param marks          the agent's marks in words, the ones its review row counts; empty when there are none
+ * @param shortlistedAt  when the user last shortlisted it, also after they took that back; {@code null} when they never
+ *                       did
  */
 record VacancySummaryResponse(
         String id,
@@ -48,9 +55,14 @@ record VacancySummaryResponse(
         Map<String, String> rulesFound,
         @Nullable String titleMatch,
         boolean watched,
-        @Nullable Instant closedAt) {
+        @Nullable Instant closedAt,
+        List<JudgedRuleBody> plus,
+        List<JudgedRuleBody> minus,
+        List<String> marks,
+        @Nullable Instant shortlistedAt) {
 
-    static VacancySummaryResponse from(VacancySummary vacancy, CityPlaces places, @Nullable String breakdown) {
+    static VacancySummaryResponse from(VacancySummary vacancy, CityPlaces places, EvaluationWords words) {
+        Rating rating = vacancy.rating();
         return new VacancySummaryResponse(
                 vacancy.id(),
                 vacancy.company(),
@@ -65,11 +77,15 @@ record VacancySummaryResponse(
                 vacancy.postedAt(),
                 vacancy.group(),
                 vacancy.score(),
-                breakdown,
+                words.breakdown(),
                 vacancy.ruleKeys(),
                 vacancy.rulesFound(),
                 vacancy.titleMatch(),
                 vacancy.watched(),
-                vacancy.closedAt());
+                vacancy.closedAt(),
+                JudgedRuleBody.listOf(words.plus(), rating, Rating::foundOfPlus),
+                JudgedRuleBody.listOf(words.minus(), rating, Rating::foundOfMinus),
+                words.marks(),
+                vacancy.shortlistedAt());
     }
 }

@@ -182,14 +182,10 @@ public record Review(
         }
 
         private static ReviewFlag markFlag(Mark mark, @Nullable Criteria ratedBy) {
-            String text = mark.text();
-            if (text != null) {
-                return new ReviewFlag(mark.key(), text, false);
-            }
             Optional<HardRule> rule = ratedBy == null ? Optional.empty() : ratedBy.hardRule(mark.key());
             return new ReviewFlag(
                     mark.key(),
-                    rule.map(HardRule::label).orElse(mark.key()),
+                    mark.label(ratedBy),
                     false,
                     rule.map(HardRule::unclear).orElse(null));
         }

@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.review;
 
 import io.github.akolpako.jobscrawler.adapter.in.rest.company.RedFlagBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.AttrsBody;
+import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.JudgedRuleBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.VacancyPlaceBody;
 import io.github.akolpako.jobscrawler.adapter.in.rest.vacancy.VacancySourceBody;
 import io.github.akolpako.jobscrawler.application.port.in.review.Review.DuplicatePair;
@@ -52,8 +53,8 @@ record ReviewRowBody(
         @Nullable Integer raw,
         @Nullable Integer score,
         @Nullable String breakdown,
-        List<ReviewRuleBody> plus,
-        List<ReviewRuleBody> minus,
+        List<JudgedRuleBody> plus,
+        List<JudgedRuleBody> minus,
         List<ReviewFlagBody> flags,
         @Nullable String summary,
         List<RedFlagBody> redFlags,
@@ -103,8 +104,8 @@ record ReviewRowBody(
                 scored == null ? null : scored.raw(),
                 scored == null ? null : scored.value(),
                 row.breakdown(),
-                ReviewRuleBody.listOf(row.plus(), rating, Rating::foundOfPlus),
-                ReviewRuleBody.listOf(row.minus(), rating, Rating::foundOfMinus),
+                JudgedRuleBody.listOf(row.plus(), rating, Rating::foundOfPlus),
+                JudgedRuleBody.listOf(row.minus(), rating, Rating::foundOfMinus),
                 row.flags().stream()
                         .map(flag -> new ReviewFlagBody(flag.key(), flag.label(), flag.system(), flag.unclear()))
                         .toList(),

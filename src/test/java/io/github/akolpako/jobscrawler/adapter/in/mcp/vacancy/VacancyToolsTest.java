@@ -29,6 +29,7 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySearch
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancySummary;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
@@ -124,10 +125,11 @@ class VacancyToolsTest {
                 null,
                 null,
                 List.of(FilterResultFixture.rule("language", "Fluent German required", "German required")),
-                List.of("salary"),
+                List.of(new Mark("salary", null)),
                 List.of("quote_not_found"),
                 null,
                 false,
+                null,
                 null);
         given(query.search(search, paging)).willReturn(new ResultPage<>(List.of(summary), paging, 51));
 

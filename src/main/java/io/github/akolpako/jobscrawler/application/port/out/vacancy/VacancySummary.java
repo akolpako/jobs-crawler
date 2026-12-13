@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.out.vacancy;
 
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
@@ -26,11 +27,13 @@ import org.jspecify.annotations.Nullable;
  * @param criteriaVersion the criteria version of its last evaluation; {@code null} until the agent judged it
  * @param rules      the hard rules that filtered it out, {@code company_blocked} included, each with its quote and what
  *                   the rater found; empty otherwise
- * @param marks      keys of the agent's marks, {@code other} for its own words; empty when there are none
+ * @param marks      the agent's marks; empty when there are none
  * @param flags      keys of the system flags; empty when there are none
  * @param titleMatch the fail word that rejected the title; {@code null} otherwise
  * @param watched    the vacancy is on the watch list
  * @param closedAt   when the vacancy was closed; {@code null} unless it is {@code closed}
+ * @param shortlistedAt when the user last shortlisted it, also after they took that back; {@code null} when they never
+ *                      did
  */
 public record VacancySummary(
         String id,
@@ -46,11 +49,12 @@ public record VacancySummary(
         @Nullable Rating rating,
         @Nullable Integer criteriaVersion,
         List<RuleBreach> rules,
-        List<String> marks,
+        List<Mark> marks,
         List<String> flags,
         @Nullable String titleMatch,
         boolean watched,
-        @Nullable Instant closedAt) {
+        @Nullable Instant closedAt,
+        @Nullable Instant shortlistedAt) {
 
     public VacancySummary {
         Objects.requireNonNull(id, "id");
@@ -67,6 +71,11 @@ public record VacancySummary(
     /** The keys of the hard rules that filtered it out. */
     public List<String> ruleKeys() {
         return rules.stream().map(RuleBreach::criterion).toList();
+    }
+
+    /** The keys of the agent's marks, {@code other} for its own words. */
+    public List<String> markKeys() {
+        return marks.stream().map(Mark::key).toList();
     }
 
     /**

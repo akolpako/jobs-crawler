@@ -32,7 +32,7 @@ record SummaryView(
                 vacancy.sources().stream().map(SourceView::from).toList(),
                 AttrsView.from(vacancy.attrs()),
                 vacancy.ruleKeys(),
-                vacancy.marks(),
+                vacancy.markKeys(),
                 vacancy.flags());
     }
 }

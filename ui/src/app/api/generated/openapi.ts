@@ -1909,6 +1909,15 @@ export interface components {
         };
         /** @enum {string} */
         readonly JournalVerdict: "merged" | "merged_hidden" | "parallel" | "reposted" | "doubtful" | "none" | "not_duplicate" | "split";
+        readonly JudgedRuleBody: {
+            readonly found: string | null;
+            readonly label: string | null;
+            /** Format: int32 */
+            readonly n: number;
+            readonly text: string;
+            /** Format: int32 */
+            readonly weight: number;
+        };
         /** @enum {string} */
         readonly KeyCheckOutcome: "accepted" | "rejected" | "unreachable";
         /** @enum {string} */
@@ -2352,9 +2361,9 @@ export interface components {
             readonly flags: readonly components["schemas"]["ReviewFlagBody"][];
             readonly group: string | null;
             readonly id: string;
-            readonly minus: readonly components["schemas"]["ReviewRuleBody"][];
+            readonly minus: readonly components["schemas"]["JudgedRuleBody"][];
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
-            readonly plus: readonly components["schemas"]["ReviewRuleBody"][];
+            readonly plus: readonly components["schemas"]["JudgedRuleBody"][];
             /** Format: date */
             readonly postedAt: string | null;
             /** Format: int32 */
@@ -2368,15 +2377,6 @@ export interface components {
             readonly sources: readonly components["schemas"]["VacancySourceBody"][];
             readonly summary: string | null;
             readonly watched: boolean;
-        };
-        readonly ReviewRuleBody: {
-            readonly found: string | null;
-            readonly label: string | null;
-            /** Format: int32 */
-            readonly n: number;
-            readonly text: string;
-            /** Format: int32 */
-            readonly weight: number;
         };
         readonly ReviewStageBody: {
             readonly byGroup: {
@@ -2885,7 +2885,10 @@ export interface components {
             readonly companyId: string | null;
             readonly group: string | null;
             readonly id: string;
+            readonly marks: readonly string[];
+            readonly minus: readonly components["schemas"]["JudgedRuleBody"][];
             readonly places: readonly components["schemas"]["VacancyPlaceBody"][];
+            readonly plus: readonly components["schemas"]["JudgedRuleBody"][];
             /** Format: date */
             readonly postedAt: string | null;
             readonly remoteSpelling: string | null;
@@ -2896,6 +2899,8 @@ export interface components {
             };
             /** Format: int32 */
             readonly score: number | null;
+            /** Format: date-time */
+            readonly shortlistedAt: string | null;
             readonly sources: readonly components["schemas"]["VacancySourceBody"][];
             readonly status: components["schemas"]["VacancyStatus"];
             readonly titleMatch: string | null;

@@ -42,6 +42,10 @@ function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
     titleMatch: 'praktik*',
     watched: false,
     closedAt: null,
+    plus: [],
+    minus: [],
+    marks: [],
+    shortlistedAt: null,
     ...overrides,
   };
 }

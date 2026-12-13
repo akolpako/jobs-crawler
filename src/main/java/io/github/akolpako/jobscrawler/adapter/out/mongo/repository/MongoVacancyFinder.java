@@ -39,28 +39,11 @@ public class MongoVacancyFinder implements VacancyFinder {
     private static final List<VacancyStatus> IN_PREPARATION =
             List.of(VacancyStatus.SHORTLISTED, VacancyStatus.PREPARING, VacancyStatus.PREPARED);
 
-    /** The latest move of the history to {@code closed}; {@code null} for a vacancy that never closed. */
-    private static final Document CLOSED_AT_EXPRESSION = new Document(
-            "$max",
-            new Document(
-                    "$map",
-                    new Document()
-                            .append(
-                                    "input",
-                                    new Document(
-                                            "$filter",
-                                            new Document()
-                                                    .append("input", "$history")
-                                                    .append("as", "change")
-                                                    .append(
-                                                            "cond",
-                                                            new Document(
-                                                                    "$eq",
-                                                                    List.of(
-                                                                            "$$change.to",
-                                                                            Keys.of(VacancyStatus.CLOSED))))))
-                            .append("as", "change")
-                            .append("in", "$$change.at")));
+    private static final Document CLOSED_AT_EXPRESSION = lastMoveTo(VacancyStatus.CLOSED);
+
+    private static final String SHORTLISTED_AT = "shortlistedAt";
+
+    private static final Document SHORTLISTED_AT_EXPRESSION = lastMoveTo(VacancyStatus.SHORTLISTED);
 
     private final MongoOperations mongo;
 
@@ -91,7 +74,10 @@ public class MongoVacancyFinder implements VacancyFinder {
         long total = mongo.count(Query.query(criteria), VacancyDocument.COLLECTION);
         Aggregation page = Aggregation.newAggregation(
                 Aggregation.match(criteria),
-                context -> new Document("$addFields", new Document(CLOSED_AT, CLOSED_AT_EXPRESSION)),
+                context -> new Document(
+                        "$addFields",
+                        new Document(CLOSED_AT, CLOSED_AT_EXPRESSION)
+                                .append(SHORTLISTED_AT, SHORTLISTED_AT_EXPRESSION)),
                 Aggregation.project(
                                 "company",
                                 "companyId",
@@ -105,12 +91,12 @@ public class MongoVacancyFinder implements VacancyFinder {
                                 VacancyDocument.WATCHED,
                                 "rating",
                                 "criteriaVersion",
+                                "marks",
                                 "flags",
-                                CLOSED_AT)
+                                CLOSED_AT,
+                                SHORTLISTED_AT)
                         .and("filter.rules")
-                        .as("rules")
-                        .and("marks.key")
-                        .as("markKeys"),
+                        .as("rules"),
                 context ->
                         new Document("$addFields", new Document("postedAt", new Document("$min", "$sources.postedAt"))),
                 Aggregation.sort(order),
@@ -121,6 +107,24 @@ public class MongoVacancyFinder implements VacancyFinder {
                         .map(SummaryDocument::toSummary)
                         .toList();
         return new ResultPage<>(items, paging, total);
+    }
+
+    /** When the history last moved to {@code status}; {@code null} for a vacancy that never did. */
+    private static Document lastMoveTo(VacancyStatus status) {
+        Document moves = new Document(
+                "$filter",
+                new Document()
+                        .append("input", "$history")
+                        .append("as", "change")
+                        .append("cond", new Document("$eq", List.of("$$change.to", Keys.of(status)))));
+        return new Document(
+                "$max",
+                new Document(
+                        "$map",
+                        new Document()
+                                .append("input", moves)
+                                .append("as", "change")
+                                .append("in", "$$change.at")));
     }
 
     /** Newest first; within one band or the watch list the best score first. */
@@ -193,9 +197,10 @@ public class MongoVacancyFinder implements VacancyFinder {
      * @param postedAt ISO date string, as the sources store it
      * @param watched  absent unless the user watches the vacancy
      * @param rules    absent unless the vacancy was filtered out
-     * @param markKeys absent unless the agent marked the vacancy
+     * @param marks    absent unless the agent marked the vacancy
      * @param flags    absent unless the vacancy has system flags
      * @param closedAt {@code null} for a vacancy that never closed
+     * @param shortlistedAt {@code null} for a vacancy the user never shortlisted
      */
     record SummaryDocument(
             String id,
@@ -211,16 +216,18 @@ public class MongoVacancyFinder implements VacancyFinder {
             VacancyDocument.@Nullable RatingDocument rating,
             @Nullable Integer criteriaVersion,
             @Nullable List<VacancyDocument.RuleDocument> rules,
-            @Nullable List<String> markKeys,
+            @Nullable List<VacancyDocument.MarkDocument> marks,
             @Nullable List<String> flags,
             @Nullable String titleMatch,
             @Nullable Boolean watched,
-            @Nullable Instant closedAt) {
+            @Nullable Instant closedAt,
+            @Nullable Instant shortlistedAt) {
 
         VacancySummary toSummary() {
             String date = postedAt;
             List<String> places = placeIds;
             VacancyDocument.RatingDocument rated = rating;
+            List<VacancyDocument.MarkDocument> marked = marks;
             return new VacancySummary(
                     id,
                     company,
@@ -237,11 +244,16 @@ public class MongoVacancyFinder implements VacancyFinder {
                     rated == null ? null : rated.toDomain(),
                     criteriaVersion,
                     VacancyDocument.RuleDocument.toDomain(rules),
-                    markKeys == null ? List.of() : markKeys,
+                    marked == null
+                            ? List.of()
+                            : marked.stream()
+                                    .map(VacancyDocument.MarkDocument::toDomain)
+                                    .toList(),
                     flags == null ? List.of() : flags,
                     titleMatch,
                     Boolean.TRUE.equals(watched),
-                    closedAt);
+                    closedAt,
+                    shortlistedAt);
         }
     }
 }

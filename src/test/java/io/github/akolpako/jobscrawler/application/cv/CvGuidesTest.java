@@ -18,6 +18,13 @@ class CvGuidesTest {
     }
 
     @Test
+    void fit_recommendations_askForAFirstSentenceThatReadsOnItsOwn() {
+        String guide = guides.fit();
+
+        assertThat(guide).contains("Make that first sentence a whole piece of advice that reads on its own");
+    }
+
+    @Test
     void fit_readByAgentAndModel_namesNoTool() {
         String guide = guides.fit();
 

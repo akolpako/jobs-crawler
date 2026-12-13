@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { DuplicatePair, DuplicateVacancy, JournalVerdict } from '../api/duplicate';
+import { DuplicatePage, DuplicatePair, DuplicateVacancy, JournalVerdict } from '../api/duplicate';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
 import { CompareHost } from '../duplicates/compare-host';
@@ -56,6 +56,18 @@ const FOUND: readonly JournalVerdict[] = [
 export function segmentVerdicts(segment: SegmentId, withNone: boolean): JournalVerdict[] {
   if (segment === 'all') return withNone ? [] : [...FOUND];
   return segment === 'merged' ? ['merged', 'merged_hidden'] : [segment];
+}
+
+/** The pairs a segment lists, counted by the verdicts of their latest decision. */
+export function segmentCount(
+  counts: DuplicatePage['counts'],
+  segment: SegmentId,
+  withNone: boolean,
+): number {
+  const listed = segmentVerdicts(segment, withNone);
+  // `All` with the pairs found different asks for no verdict: every one of them is listed.
+  const verdicts = listed.length > 0 ? listed : (Object.keys(counts) as JournalVerdict[]);
+  return verdicts.reduce((total, verdict) => total + counts[verdict], 0);
 }
 
 /** A pair as a row of the list. */
@@ -163,12 +175,26 @@ export class DuplicatesPage {
   });
   protected readonly current = computed(() => this.selected()?.decision.pairKey ?? null);
 
-  /** Counts only on the segment shown: the server counts the pages of one filter. */
+  /** The counts of all verdicts, kept while another filter loads so the filters do not change their width. */
+  private readonly counts = linkedSignal<
+    DuplicatePage['counts'] | null,
+    DuplicatePage['counts'] | null
+  >({
+    source: () => (this.pairs.hasValue() ? this.pairs.value().counts : null),
+    computation: (counts, previous) => counts ?? previous?.value ?? null,
+  });
+
+  /** The pairs of a segment; `null` while not known and for none, as a zero is not printed. */
+  private countOf(segment: SegmentId): number | null {
+    const counts = this.counts();
+    return counts ? segmentCount(counts, segment, this.withNone()) || null : null;
+  }
+
   protected readonly segments = computed<Segment[]>(() =>
     SEGMENTS.map((id) => ({
       id,
       label: this.t().collect.pairs.segments[id],
-      count: id === this.segment() && this.pairs.hasValue() ? this.pairs.value().total : null,
+      count: this.countOf(id),
     })),
   );
 
@@ -176,8 +202,12 @@ export class DuplicatesPage {
   protected readonly others = computed(() =>
     (this.withNone() ? [...OTHERS, 'none' as const] : OTHERS).map((id) => ({
       id,
-      label: this.t().collect.pairs.segments[id],
+      label: this.counted(this.t().collect.pairs.segments[id], this.countOf(id)),
     })),
+  );
+  /** `Show pairs found different (3)`. */
+  protected readonly showDifferent = computed(() =>
+    this.counted(this.t().collect.pairs.showDifferent, this.counts()?.none || null),
   );
   protected readonly other = computed(() =>
     SEGMENTS.includes(this.segment()) ? '' : this.segment(),
@@ -252,6 +282,10 @@ export class DuplicatesPage {
     const error = this.pairs.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+
+  private counted(label: string, count: number | null): string {
+    return count === null ? label : this.t().collect.pairs.counted(label, count);
+  }
 
   protected chooseSegment(id: string): void {
     this.segment.set((id || 'all') as SegmentId);

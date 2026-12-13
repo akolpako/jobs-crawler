@@ -130,7 +130,7 @@ describe('RunsPage', () => {
     await answerLaunches([
       launch({
         runs: [
-          run({ counters: { ...run().counters, titleRejected: 0 } }),
+          run({ counters: { ...run().counters, titleRejected: 0, merged: 2 } }),
           run({
             id: 'r2',
             source: 'linkedin',
@@ -150,9 +150,9 @@ describe('RunsPage', () => {
       ),
     );
     expect(cells).toEqual([
-      ['jobs.ch', '251', '9', '', '3', '17'],
-      ['linkedin', '251', '9', '6', '3', '17'],
-      ['Total', '502', '18', '6', '6', '34'],
+      ['jobs.ch', '251', '9', '', '2', '3', '17'],
+      ['linkedin', '251', '9', '6', '', '3', '17'],
+      ['Total', '502', '18', '6', '2', '6', '34'],
     ]);
     expect(
       [...pane().querySelectorAll('app-data-table tbody .st')].map((icon) => tipOf(icon)),

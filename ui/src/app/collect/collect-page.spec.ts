@@ -87,7 +87,12 @@ describe('CollectPage', () => {
   });
 
   it('shows the requests of each enabled source today, a blocked one with when it may run again', async () => {
-    const blocked = run({ id: 'r2', source: 'linkedin', marks: ['blocked'] });
+    const blocked = run({
+      id: 'r2',
+      source: 'linkedin',
+      marks: ['blocked'],
+      refusal: { request: 5, secondsFromStart: 40, headers: [], searchPage: 2 },
+    });
     await load(SETTINGS, [launch({ runs: [run(), blocked] })]);
 
     const rows = [...element.querySelectorAll('.today li')];
@@ -99,7 +104,11 @@ describe('CollectPage', () => {
       ]),
     ).toEqual([
       ['jobs.ch', '212 / 400', null],
-      ['LinkedIn', '38 / 400', expect.stringMatching(/^blocked · retry after \d\d:\d\d$/)],
+      [
+        'LinkedIn',
+        '38 / 400',
+        expect.stringMatching(/^blocked on page 2 · retry after \d\d:\d\d$/),
+      ],
     ]);
     expect(rows[0].querySelector('.use')?.getAttribute('aria-description')).toBe(
       '212 of 400 requests today; the count starts again at midnight',

@@ -140,7 +140,7 @@
     } @else if (run.sources.length > 0) {
       <section [attr.aria-label]="t().collect.runs.bySource">
         <app-data-table
-          class="by-source"
+          class="by-source tight wrap-heads"
           [caption]="t().collect.runs.bySource"
           [columns]="sourceColumns()"
           [rows]="run.table"

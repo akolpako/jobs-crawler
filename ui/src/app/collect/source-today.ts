@@ -67,15 +67,27 @@ export function sourceToday(
   const status = runStatus(last);
   const quiet = status === 'ok' || status === 'run';
   const blocked = last.marks.includes('blocked');
-  const result = blocked ? t.digest.blocked : runResult(t.collect, last);
   return {
     ...usage,
     status,
     label: blocked ? t.digest.marks.blocked : undefined,
-    note: quiet ? null : t.digest.sourceNote(result, nextRun(t, f, source, now)),
+    note: quiet ? null : stoppedNote(t, last, nextRun(t, f, source, now)),
     found: last.counters.found || '',
     fresh: last.counters.new || '',
   };
+}
+
+/**
+ * How the last run stopped and when the source may run again. A blocked search names its page; a block the server
+ * gives no page for says only when to retry, and that it is blocked once nothing holds the source.
+ */
+function stoppedNote(t: Catalog, last: Run, next: string | null): string {
+  if (!last.marks.includes('blocked')) {
+    return t.digest.sourceNote(runResult(t.collect, last), next);
+  }
+  const page = last.refusal?.searchPage ?? null;
+  if (page !== null) return t.digest.sourceNote(t.digest.blockedOnPage(page), next);
+  return next === null ? t.digest.blocked : t.digest.retry(next);
 }
 
 /** When a held source may run again; `null` when it may run now. */

@@ -217,6 +217,7 @@ describe('sourceRows', () => {
       found: 1004,
       fresh: 36,
       titleRejected: 24,
+      merged: '',
       fetched: 12,
       requests: 68,
     });
@@ -238,10 +239,26 @@ describe('sourceRows', () => {
         found: 251,
         fresh: 9,
         titleRejected: '',
+        merged: '',
         fetched: '',
         requests: 17,
       },
     ]);
+  });
+
+  it('counts the merged vacancies of each run and in the total', () => {
+    const rows = sourceRows(
+      en.collect,
+      launch({
+        runs: [
+          run({ counters: { ...run().counters, merged: 2 } }),
+          run({ id: 'r2', source: 'linkedin' }),
+        ],
+      }),
+      names,
+    );
+
+    expect(rows.map((row) => row.merged)).toEqual([2, '', 2]);
   });
 });
 

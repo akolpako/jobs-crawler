@@ -11,7 +11,7 @@ import {
   systemDecision,
   userDecision,
 } from '../duplicates/test-data';
-import { DuplicatesPage, segmentVerdicts } from './duplicates-page';
+import { DuplicatesPage, segmentCount, segmentVerdicts } from './duplicates-page';
 import { Formats } from '../i18n/i18n';
 
 const F = new Formats('en-GB');
@@ -39,8 +39,19 @@ const NO_COUNTS: DuplicatePage['counts'] = {
   split: 0,
 };
 
-function page(items: DuplicatePair[]): DuplicatePage {
-  return { items, page: 0, size: 50, total: items.length, counts: NO_COUNTS };
+const COUNTS: DuplicatePage['counts'] = {
+  merged: 4,
+  merged_hidden: 1,
+  parallel: 2,
+  reposted: 0,
+  doubtful: 3,
+  none: 7,
+  not_duplicate: 1,
+  split: 0,
+};
+
+function page(items: DuplicatePair[], counts = COUNTS): DuplicatePage {
+  return { items, page: 0, size: 50, total: items.length, counts };
 }
 
 describe('segmentVerdicts', () => {
@@ -55,12 +66,27 @@ describe('segmentVerdicts', () => {
   });
 });
 
+describe('segmentCount', () => {
+  it('adds a hidden merge to the merges', () => {
+    expect(segmentCount(COUNTS, 'merged', false)).toBe(5);
+  });
+
+  it('counts every verdict in All, the pairs found different only while shown', () => {
+    expect(segmentCount(COUNTS, 'all', false)).toBe(11);
+    expect(segmentCount(COUNTS, 'all', true)).toBe(18);
+  });
+});
+
 describe('DuplicatesPage', () => {
   let http: HttpTestingController;
   let harness: RouterTestingHarness;
   let element: HTMLElement;
 
-  async function open(url = '/collect/duplicates', pairs = [MERGED, KEPT_APART]): Promise<void> {
+  async function open(
+    url = '/collect/duplicates',
+    pairs = [MERGED, KEPT_APART],
+    counts = COUNTS,
+  ): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
         provideHttpClientTesting(),
@@ -76,7 +102,7 @@ describe('DuplicatesPage', () => {
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
     void harness.navigateByUrl(url);
-    await vi.waitFor(() => listRequest().flush(page(pairs)));
+    await vi.waitFor(() => listRequest().flush(page(pairs, counts)));
     http
       .expectOne('/api/sources')
       .flush([{ id: 'linkedin', badge: { name: 'LinkedIn', letter: 'in', color: '#0a66c2' } }]);
@@ -87,6 +113,14 @@ describe('DuplicatesPage', () => {
   function listRequest() {
     return http.expectOne((r) => r.url === '/api/duplicates');
   }
+
+  const segments = () =>
+    [...element.querySelectorAll('app-toolbar .seg button')].map((b) =>
+      b.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+  const options = () =>
+    [...element.querySelectorAll('app-toolbar select option')].map((o) => o.textContent?.trim());
+  const showDifferent = () => element.querySelector('.show-none')?.textContent?.trim();
 
   async function settle(): Promise<void> {
     for (let round = 0; round < 6; round++) {
@@ -229,6 +263,40 @@ describe('DuplicatesPage', () => {
     await settle();
   });
 
+  it('counts the pairs of every segment, not only of the one shown', async () => {
+    await open();
+
+    expect(segments()).toEqual(['All 11', 'Merged 5', 'Possible duplicate 3']);
+    expect(showDifferent()).toBe('Show pairs found different (7)');
+  });
+
+  it('keeps the counts while another filter loads, and adds the pairs found different to All', async () => {
+    await open();
+
+    element.querySelector<HTMLInputElement>('.show-none input')!.click();
+    const request = await vi.waitFor(() => listRequest());
+    harness.detectChanges();
+    expect(segments()).toEqual(['All 18', 'Merged 5', 'Possible duplicate 3']);
+
+    request.flush(page([]));
+    await settle();
+  });
+
+  it('prints no zero count', async () => {
+    await open('/collect/duplicates', [], NO_COUNTS);
+
+    expect(segments()).toEqual(['All', 'Merged', 'Possible duplicate']);
+    expect(options()).toEqual([
+      'Other verdicts',
+      'Parallel',
+      'Reposted',
+      'Not a duplicate',
+      'Split',
+    ]);
+    expect(showDifferent()).toBe('Show pairs found different');
+    expect(element.querySelector('app-empty-state')?.textContent).toContain('No pairs here');
+  });
+
   it('narrows the list by a verdict', async () => {
     await open();
 
@@ -243,20 +311,18 @@ describe('DuplicatesPage', () => {
 
   it('keeps the other verdicts in a select, and Different among them only while shown', async () => {
     await open();
-    const options = () =>
-      [...element.querySelectorAll('app-toolbar select option')].map((o) => o.textContent?.trim());
     expect(options()).toEqual([
       'Other verdicts',
-      'Parallel',
+      'Parallel (2)',
       'Reposted',
-      'Not a duplicate',
+      'Not a duplicate (1)',
       'Split',
     ]);
 
     element.querySelector<HTMLInputElement>('.show-none input')!.click();
     (await vi.waitFor(() => listRequest())).flush(page([]));
     await settle();
-    expect(options()).toContain('Different');
+    expect(options()).toContain('Different (7)');
 
     const select = element.querySelector<HTMLSelectElement>('app-toolbar select')!;
     select.value = 'none';

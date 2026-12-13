@@ -1094,6 +1094,11 @@ export const ru: Catalog = {
     sheet: { pane: 'Подробности' },
     table: { empty: 'Здесь пусто.' },
     toolbar: { segments: 'Показать' },
+    dayField: {
+      notDay: (example: string) => `Это не день. Напишите его так: ${example}, сегодня или вчера.`,
+      between: (first: string, last: string) => `Выберите день с ${first} по ${last}.`,
+      upTo: (last: string) => `Выберите день не позже ${last}.`,
+    },
     files: {
       copy: 'Скопировать путь',
       copyPath: (path: string) => `Нажмите, чтобы скопировать: ${path}`,

@@ -6,6 +6,7 @@ import {
   expectStructure,
   FRIDAY_13_NOV_ZURICH,
   SERVER,
+  speaking,
   test,
 } from './fixtures';
 
@@ -111,14 +112,6 @@ for (const [look, options] of Object.entries(LOOKS)) {
 
 /** The reads of the Digest's own boxes; the shell keeps its settings. */
 const DIGEST_READS = /\/api\/(pipeline|stats|sources|runs)(\?.*)?$/;
-
-/** The interface in `language`, as if the settings said so; nothing is saved. */
-async function speaking(page: Page, language: 'en' | 'ru' | 'de'): Promise<void> {
-  await page.route('**/api/settings', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), language } });
-  });
-}
 
 /** Every source of the seed collects and has sent 212 of its 400 requests today. */
 async function everySourceBusy(page: Page): Promise<void> {

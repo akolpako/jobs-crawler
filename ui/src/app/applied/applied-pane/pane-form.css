@@ -21,7 +21,7 @@ h4 {
 .row2 {
   display: grid;
   grid-template-columns: minmax(0, 260px) 180px;
-  align-items: end;
+  align-items: start;
   gap: 12px;
 }
 @media (max-width: 599px) {

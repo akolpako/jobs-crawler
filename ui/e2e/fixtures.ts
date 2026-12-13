@@ -115,6 +115,14 @@ export async function expectRunsRead(
   );
 }
 
+/** The interface in `language`, as if the settings said so; nothing is saved. */
+export async function speaking(page: Page, language: 'en' | 'ru' | 'de'): Promise<void> {
+  await page.route('**/api/settings', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), language } });
+  });
+}
+
 /** The text of `element` is neither cut nor hidden behind an ellipsis: it fits its box. */
 export async function expectReadsInFull(element: Locator): Promise<void> {
   await expect(element).toBeVisible();

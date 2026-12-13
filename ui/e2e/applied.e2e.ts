@@ -10,6 +10,7 @@ import {
   scrollsSideways,
   SERVER,
   shiftScore,
+  speaking,
   test,
 } from './fixtures';
 
@@ -265,10 +266,16 @@ test.describe('Applied, changes', () => {
     const day = form.getByRole('textbox', { name: 'Day' });
 
     await day.fill('next week');
+    await day.blur();
     await expect(day).toHaveAttribute('aria-invalid', 'true');
+    await expect(day).toHaveAccessibleDescription(
+      /^Not a day\. Write it as \d{1,2} \w{3}, today or yesterday\.$/,
+    );
+    await expect(form.locator('.day-problem')).toBeVisible();
     await day.fill('yesterday');
     await day.blur();
     await expect(day).toHaveAttribute('aria-invalid', 'false');
+    await expect(day).toHaveAccessibleDescription('');
     await expect(day).toHaveValue(/^\d{1,2} \w{3}$/);
     const written = await day.inputValue();
     await form.getByRole('textbox', { name: 'Note' }).fill('Called the recruiter.');
@@ -440,6 +447,21 @@ test.describe('Applied on a phone', () => {
     expect(await cutRoles(page)).toEqual([]);
     await expectAccessible(page, 'app-applied-page');
   });
+
+  for (const language of ['ru', 'de'] as const) {
+    test(`keeps every segment on the screen in ${language}`, async ({ page }) => {
+      await speaking(page, language);
+      await sixtyApplications(page.request);
+      await page.goto('/applied');
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(screen(page).rows).toHaveCount(50);
+
+      expect(await scrollsSideways(page.locator('app-applied-page app-toolbar'))).toBe(false);
+      await expect(page.locator('app-applied-page .seg button').last()).toBeInViewport({
+        ratio: 1,
+      });
+    });
+  }
 
   test('moves nothing once its reads answer', async ({ page }) => {
     await sixtyApplications(page.request);

@@ -1096,6 +1096,12 @@ export const de: Catalog = {
     sheet: { pane: 'Details' },
     table: { empty: 'Hier ist nichts.' },
     toolbar: { segments: 'Anzeigen' },
+    dayField: {
+      notDay: (example: string) =>
+        `Kein Tag. Schreiben Sie ihn als ${example}, heute oder gestern.`,
+      between: (first: string, last: string) => `Wählen Sie einen Tag vom ${first} bis ${last}.`,
+      upTo: (last: string) => `Wählen Sie einen Tag bis ${last}.`,
+    },
     files: {
       copy: 'Pfad kopieren',
       copyPath: (path: string) => `Zum Kopieren klicken: ${path}`,

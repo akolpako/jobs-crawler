@@ -1117,6 +1117,11 @@ export const en = {
     sheet: { pane: 'Details' },
     table: { empty: 'Nothing here.' },
     toolbar: { segments: 'Show' },
+    dayField: {
+      notDay: (example: string) => `Not a day. Write it as ${example}, today or yesterday.`,
+      between: (first: string, last: string) => `Pick a day from ${first} to ${last}.`,
+      upTo: (last: string) => `Pick a day up to ${last}.`,
+    },
     files: {
       copy: 'Copy the path',
       copyPath: (path: string) => `Click to copy: ${path}`,

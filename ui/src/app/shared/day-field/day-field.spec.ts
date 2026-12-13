@@ -64,8 +64,15 @@ describe('DayField', () => {
       input.dispatchEvent(new Event('input'));
       fixture.detectChanges();
     };
-    return { fixture, input, type };
+    const leave = () => {
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    };
+    const problem = () => fixture.nativeElement.querySelector('.day-problem') as HTMLElement | null;
+    return { fixture, input, type, leave, problem };
   }
+
+  afterEach(() => vi.useRealTimers());
 
   it('shows the day as the app writes it, today as its placeholder', () => {
     const { input } = setUp();
@@ -119,5 +126,53 @@ describe('DayField', () => {
     expect(fixture.componentInstance.day()).toBe('2026-12-04');
     expect(input.value).toBe('4 Dec');
     expect(input.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('says under the field why its text names no day once the field is left', () => {
+    const { input, type, leave, problem } = setUp();
+
+    type('31 Feb');
+    leave();
+
+    expect(problem()?.textContent).toBe('Not a day. Write it as 10 Dec, today or yesterday.');
+    expect(input.getAttribute('aria-describedby')).toBe(problem()?.id);
+  });
+
+  it('names the days taken when the day lies outside them', () => {
+    const { fixture, type, leave, problem } = setUp();
+    fixture.componentInstance.min.set('2026-12-05');
+    fixture.detectChanges();
+
+    type('1 Dec');
+    leave();
+
+    expect(problem()?.textContent).toBe('Pick a day from 5 Dec to 10 Dec.');
+  });
+
+  it('says what is wrong once typing pauses, and nothing for a day taken', () => {
+    vi.useFakeTimers();
+    const { fixture, input, type, problem } = setUp();
+
+    type('abc');
+    const whileTyping = problem();
+    vi.advanceTimersByTime(800);
+    fixture.detectChanges();
+    const afterPause = problem()?.textContent;
+    type('9 Dec');
+
+    expect(whileTyping).toBeNull();
+    expect(afterPause).toBe('Not a day. Write it as 10 Dec, today or yesterday.');
+    expect(problem()).toBeNull();
+    expect(input.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('keeps the message out of the name the label gives the field', () => {
+    const { input, type, leave, problem } = setUp();
+
+    type('abc');
+    leave();
+
+    expect(problem()?.getAttribute('aria-hidden')).toBe('true');
+    expect(input.closest('label')).not.toBeNull();
   });
 });

@@ -22,6 +22,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPar
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
@@ -50,8 +51,10 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.IntStream;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -205,6 +208,37 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             return runs.findLatest(stage).orElseThrow();
         }
 
+        private Run step(RunStage stage, @Nullable String builtInRunId) {
+            return runs.findRecent(stage, new Paging(0, 10)).items().stream()
+                    .filter(record -> Objects.equals(record.builtInRunId(), builtInRunId))
+                    .findFirst()
+                    .orElseThrow();
+        }
+
+        private FilterReply agentFiltersTwoMeanwhile(FilterCall call) {
+            Batch batch =
+                    agent().nextBatch(EvaluationStage.FILTER, 2, AGENT_MODEL).orElseThrow();
+            agent().submitFilter(
+                            batch.id(),
+                            batch.vacancies().stream().map(taken -> pass(taken)).toList(),
+                            List.of());
+            return FakeEvaluationModel.passingAll(call);
+        }
+
+        @Test
+        void run_agentFiltersMeanwhile_eachCountsInItsOwnRecord() {
+            fetched(3);
+            settings.save(ModelSettingsFixture.create().withLimits(2, "2.00").build());
+            model.then(this::agentFiltersTwoMeanwhile);
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER, run.id())).hasCounters(RunCounters.evaluation(2, 2));
+            RunAssert.assertThat(step(RunStage.FILTER, null))
+                    .hasCounters(RunCounters.evaluation(2, 2))
+                    .hasModel(AGENT_MODEL);
+        }
+
         @Test
         void run_stepRecords_belongToRun() {
             Run run = startedAndRun();
@@ -265,7 +299,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             startedAndRun();
 
-            RunAssert.assertThat(step(RunStage.FILTER)).hasBuiltInRunId(null).hasStatus(RunStatus.RUNNING);
+            RunAssert.assertThat(step(RunStage.FILTER, null)).hasStatus(RunStatus.RUNNING);
         }
 
         @Test
@@ -280,11 +314,11 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(step(RunStage.FILTER))
+            RunAssert.assertThat(step(RunStage.FILTER, null))
                     .isOk()
-                    .hasBuiltInRunId(null)
                     .hasCounters(RunCounters.evaluation(2, 2))
                     .hasModel(AGENT_MODEL);
+            RunAssert.assertThat(step(RunStage.FILTER, run.id())).isOk().hasCounters(RunCounters.evaluation(2, 2));
             RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 4, 0, 0, 0, 4, 2));
         }
 

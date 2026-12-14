@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 
 public abstract class RunRepositoryContract {
 
+    private static final String BUILT_IN_RUN_ID = "built-in-1";
     private static final Instant STARTED_AT = Instant.parse("2026-11-14T08:00:00Z");
     private static final Instant FINISHED_AT = Instant.parse("2026-11-14T08:10:00Z");
     private static final String UNKNOWN_ID = "0123456789abcdef01234567";
@@ -306,6 +307,38 @@ public abstract class RunRepositoryContract {
 
         assertThatThrownBy(() -> repository()
                         .insert(RunFixture.evaluation(RunStage.FILTER)
+                                .startedAt(FINISHED_AT)
+                                .build()))
+                .isInstanceOf(DuplicateRunException.class);
+    }
+
+    @Test
+    void insert_runningOfAgentWhileBuiltInRecordOfStageRuns_isStored() {
+        repository()
+                .insert(RunFixture.evaluation(RunStage.FILTER)
+                        .withBuiltInRunId(BUILT_IN_RUN_ID)
+                        .startedAt(STARTED_AT)
+                        .build());
+
+        assertThat(repository()
+                        .insert(RunFixture.evaluation(RunStage.FILTER)
+                                .startedAt(FINISHED_AT)
+                                .build())
+                        .id())
+                .isNotBlank();
+    }
+
+    @Test
+    void insert_secondRunningOfSameStageAndBuiltInRun_throwsDuplicate() {
+        repository()
+                .insert(RunFixture.evaluation(RunStage.FILTER)
+                        .withBuiltInRunId(BUILT_IN_RUN_ID)
+                        .startedAt(STARTED_AT)
+                        .build());
+
+        assertThatThrownBy(() -> repository()
+                        .insert(RunFixture.evaluation(RunStage.FILTER)
+                                .withBuiltInRunId(BUILT_IN_RUN_ID)
                                 .startedAt(FINISHED_AT)
                                 .build()))
                 .isInstanceOf(DuplicateRunException.class);

@@ -57,6 +57,7 @@ import org.junit.jupiter.api.Test;
 
 class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
+    private static final String AGENT_MODEL = "claude-code-agent";
     private static final TokenUsage TWO_CALLS = FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE);
     private static final TokenUsage THREE_CALLS = TWO_CALLS.plus(FakeEvaluationModel.USAGE);
     private static final TokenUsage FOUR_CALLS = THREE_CALLS.plus(FakeEvaluationModel.USAGE);
@@ -265,6 +266,26 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             startedAndRun();
 
             RunAssert.assertThat(step(RunStage.FILTER)).hasBuiltInRunId(null).hasStatus(RunStatus.RUNNING);
+        }
+
+        @Test
+        void run_recordOfAgentOpen_keepsCountsAndModelOfAgent() {
+            fetched(3);
+            Batch batch =
+                    agent().nextBatch(EvaluationStage.FILTER, 2, AGENT_MODEL).orElseThrow();
+            agent().submitFilter(
+                            batch.id(),
+                            batch.vacancies().stream().map(taken -> pass(taken)).toList(),
+                            List.of());
+
+            Run run = startedAndRun();
+
+            RunAssert.assertThat(step(RunStage.FILTER))
+                    .isOk()
+                    .hasBuiltInRunId(null)
+                    .hasCounters(RunCounters.evaluation(2, 2))
+                    .hasModel(AGENT_MODEL);
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 4, 0, 0, 0, 4, 2));
         }
 
         @Test

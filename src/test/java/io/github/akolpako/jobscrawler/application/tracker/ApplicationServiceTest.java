@@ -463,7 +463,7 @@ class ApplicationServiceTest {
 
             assertThatThrownBy(() -> service.update(application.id(), MOVED_PATHS, 0L))
                     .isInstanceOf(IllegalTransitionException.class)
-                    .hasMessage("Vacancy '" + vacancy.id() + "' is closed: its preparation is not moved");
+                    .hasMessage("Vacancy '" + vacancy.id() + "' is Closed: its preparation is not moved");
             assertThat(applications.findById("a1"))
                     .get()
                     .extracting(Application::notePath)

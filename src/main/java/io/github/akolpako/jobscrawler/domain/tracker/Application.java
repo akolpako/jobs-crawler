@@ -331,10 +331,11 @@ public record Application(
             return;
         }
         if (current.isFinal()) {
-            throw new IllegalTransitionException(TrackerRefusal.STATUS_FINAL.with(String.valueOf(id), current.key()));
+            throw new IllegalTransitionException(
+                    TrackerRefusal.STATUS_FINAL.with(String.valueOf(id), ApplicationStatusName.of(current)));
         }
-        throw new IllegalTransitionException(
-                TrackerRefusal.TRANSITION.with(String.valueOf(id), current.key(), next.key()));
+        throw new IllegalTransitionException(TrackerRefusal.TRANSITION.with(
+                String.valueOf(id), ApplicationStatusName.of(current), ApplicationStatusName.of(next)));
     }
 
     private Optional<StatusChange> lastStatusChange() {

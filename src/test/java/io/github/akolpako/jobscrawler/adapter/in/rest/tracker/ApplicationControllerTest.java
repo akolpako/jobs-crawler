@@ -424,8 +424,8 @@ class ApplicationControllerTest {
                             "Nothing to change: send an event, appliedAt, channel, salary, notePath or files"),
                     Arguments.of(
                             "{\"version\": 3, \"event\": {\"status\": \"applied\"}}",
-                            "applied is where an application starts; an event takes interview, offer, rejected, "
-                                    + "withdrawn or no_response"),
+                            "Applied is where an application starts; an event takes: Interview, Offer, Rejected, "
+                                    + "Withdrawn, No answer"),
                     Arguments.of(
                             "{\"version\": 3, \"event\": {\"status\": \"hired\"}}",
                             "Unknown status 'hired', use one of: interview, offer, rejected, withdrawn, "
@@ -502,12 +502,12 @@ class ApplicationControllerTest {
                             refusalOf(() -> in(ApplicationStatus.OFFER)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
                             HttpStatus.CONFLICT,
-                            "Application 'a1' is offer and cannot become interview"),
+                            "Application 'a1' has the status Offer and cannot change to Interview"),
                     Arguments.of(
                             refusalOf(() -> in(ApplicationStatus.REJECTED)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
                             HttpStatus.CONFLICT,
-                            "Application 'a1' is rejected: its status no longer changes, record a note instead"),
+                            "Application 'a1' is Rejected: its status no longer changes, record a note instead"),
                     Arguments.of(
                             new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with("a1")),
                             HttpStatus.CONFLICT,

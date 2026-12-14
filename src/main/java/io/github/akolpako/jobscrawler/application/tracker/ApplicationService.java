@@ -26,9 +26,9 @@ import io.github.akolpako.jobscrawler.domain.tracker.TrackerRefusal;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatusName;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -170,8 +170,8 @@ public class ApplicationService implements TrackApplicationsUseCase {
         Vacancy vacancy = vacancies.findById(vacancyId).orElseThrow(() -> new UnknownVacancyException(vacancyId));
         VacancyStatus status = vacancy.status();
         if (status != VacancyStatus.APPLIED) {
-            throw new IllegalTransitionException(TrackerRefusal.PREPARATION_NOT_MOVED.with(
-                    vacancyId, status.name().toLowerCase(Locale.ROOT)));
+            throw new IllegalTransitionException(
+                    TrackerRefusal.PREPARATION_NOT_MOVED.with(vacancyId, VacancyStatusName.of(status)));
         }
         if (vacancy.preparation().isEmpty()) {
             return;

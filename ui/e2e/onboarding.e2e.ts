@@ -2,6 +2,7 @@ import { type APIRequestContext, type Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
+  expectReadsInFull,
   expectStructure,
   layoutShifts,
   SERVER,
@@ -393,6 +394,7 @@ test.describe('Onboarding on a phone', () => {
         await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
       }
       for (const at of READING) {
+        await page.locator('.rail .cap').click();
         await page
           .locator('.rail li')
           .nth(at - 1)
@@ -414,3 +416,44 @@ test.describe('Onboarding on a phone', () => {
     });
   }
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`Onboarding steps by name on a phone, ${colorScheme}`, () => {
+    test.use({ ...LOOKS.phone, colorScheme, reducedMotion: 'reduce' });
+
+    test('open from the caption over the page, each 40px tall', async ({ page, request }) => {
+      await emptyDatabase(request);
+      await open(page);
+      await page.locator('app-language-step label', { hasText: SPOKEN.de.language }).click();
+      const heading = page.getByRole('heading', { level: 1 });
+      await page.getByRole('button', { name: SPOKEN.de.next, exact: true }).click();
+      await expect(heading).toBeFocused();
+      const caption = page.getByRole('button', { name: /^Schritt 2 von 10/ });
+      const names = page.locator('.rail .nm');
+      await expect(names.first()).toBeHidden();
+      expect((await caption.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+      const below = await heading.boundingBox();
+
+      await caption.click();
+
+      await expect(caption).toHaveAttribute('aria-expanded', 'true');
+      await expect(names).toHaveCount(10);
+      for (const step of await page.locator('.rail .step').all()) {
+        await expect(step).toBeInViewport({ ratio: 1 });
+        expect((await step.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+      }
+      for (const name of await names.all()) await expectReadsInFull(name);
+      expect(await heading.boundingBox()).toEqual(below);
+      await expectAccessible(page, 'app-onboarding-page');
+      await expect(page).toHaveScreenshot(`onboarding-steps-phone-${colorScheme}.png`);
+
+      await page.keyboard.press('Escape');
+      await expect(names.first()).toBeHidden();
+      await expect(caption).toBeFocused();
+      await caption.click();
+      await page.locator('.rail a.step').click();
+      await expect(names.first()).toBeHidden();
+      await expect(page.getByRole('button', { name: /^Schritt 1 von 10/ })).toBeVisible();
+    });
+  });
+}

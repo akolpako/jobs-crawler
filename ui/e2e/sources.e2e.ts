@@ -218,6 +218,8 @@ test.describe('Settings, sources, 390px', () => {
     const buttonBox = (await reset.boundingBox())!;
     expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
     expect(cardBox.x + cardBox.width - (buttonBox.x + buttonBox.width)).toBeLessThan(20);
+    expect(buttonBox.width).toBeGreaterThanOrEqual(40);
+    expect(buttonBox.height).toBeGreaterThanOrEqual(40);
 
     await expect(jobsch).toHaveScreenshot('sources-reset-phone.png');
   });

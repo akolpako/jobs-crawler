@@ -35,6 +35,23 @@ function cutLabels(host: Locator): Promise<string[]> {
   );
 }
 
+/** The visible fields and disclosure lines of `host` lower than 40px, by what names them. */
+function lowFields(host: Locator): Promise<string[]> {
+  return host.evaluate((element) =>
+    [
+      ...element.querySelectorAll<HTMLElement>(
+        'summary, input:not([type=radio]):not([type=checkbox]):not([type=file]), select, textarea',
+      ),
+    ]
+      .filter((field) => field.offsetParent !== null)
+      .filter((field) => field.getBoundingClientRect().height < 40)
+      .map(
+        (field) =>
+          `${field.tagName.toLowerCase()} ${field.getAttribute('placeholder') ?? field.textContent?.trim() ?? ''}`,
+      ),
+  );
+}
+
 async function openPart(page: Page, part: string, ready: string): Promise<void> {
   await page.goto(`/settings/${part}`);
   await expect(page.locator(ready).first()).toBeVisible();
@@ -66,8 +83,22 @@ test.describe('Settings on a phone', () => {
           )
           .toBe(0);
         expect.soft(await lowControls(host), `${part} has controls under 40px`).toEqual([]);
+        expect.soft(await lowFields(host), `${part} has fields under 40px`).toEqual([]);
         expect.soft(await cutLabels(host), `${part} cuts a label`).toEqual([]);
       }
+    });
+  }
+
+  for (const language of ['en', 'ru', 'de'] as const) {
+    test(`keeps the mark of the default tier in one line in ${language}`, async ({ page }) => {
+      await speaking(page, language);
+      await openPart(page, 'ai', 'app-ai-page .tier');
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+
+      const mark = page.locator('app-ai-page .tname .pill');
+
+      await expect(mark).toBeVisible();
+      expect((await mark.boundingBox())?.height).toBeLessThan(30);
     });
   }
 

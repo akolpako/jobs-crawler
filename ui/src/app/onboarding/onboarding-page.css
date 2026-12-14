@@ -88,14 +88,6 @@
 .main {
   min-width: 0;
 }
-.cap {
-  margin: 8px 0 0;
-  color: var(--muted);
-  font-size: var(--t-meta);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .draft {
   display: flex;
   flex-wrap: wrap;
@@ -123,43 +115,148 @@
   list-style: none;
 }
 
-/* The steps as a bar: a page seen is a link; the bar stays 4px, the link around it 24px high (44px on a phone). */
+/* The steps: number and name. Seen is a tick and a link, the current a tint. */
+.step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: var(--r-m);
+  color: var(--muted);
+  text-decoration: none;
+}
+.n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-s);
+  background: var(--panel);
+  color: var(--faint);
+  font: 500 var(--t-meta) / 1 var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+.tick {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar li.done .step {
+  color: var(--text);
+}
+.bar li.done .n {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+.bar a.step:hover {
+  background: var(--panel-2);
+}
+.bar a.step:active {
+  background: var(--nav-active);
+}
+.bar li[aria-current] .step {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 500;
+}
+.bar li[aria-current] .n {
+  border-color: var(--btn);
+  background: var(--btn);
+  color: #fff;
+}
+
+/* Under 960px: ten segments of progress, and the caption that opens the names of the steps over the page. */
 @media (max-width: 959.98px) {
-  .bar {
+  .rail {
+    position: relative;
+  }
+  .segs {
     display: grid;
     grid-template-columns: repeat(10, 1fr);
     gap: 4px;
   }
-  .bar li {
-    position: relative;
+  .segs i {
     height: 4px;
     border-radius: 2px;
     background: var(--line);
   }
-  .bar li.done {
+  .segs i.done {
     background: var(--accent-line);
   }
-  .bar li:has(a:hover),
-  .bar li[aria-current] {
+  .segs i.now {
     background: var(--accent);
   }
-  .bar a.step {
-    position: absolute;
-    inset: -10px 0;
-    border-radius: 2px;
-  }
-  .n,
-  .nm {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  :host([data-motion='on']) .bar.moved li[aria-current] {
+  :host([data-motion='on']) .segs.moved i.now {
     animation: seg 0.4s var(--ease);
     transform-origin: left;
+  }
+  /* 40px for a finger in the room of one line: the margins give the rest back. */
+  .cap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-height: 40px;
+    margin: -3px 0 -11px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-m);
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--t-meta);
+    cursor: pointer;
+  }
+  .cap:hover {
+    color: var(--text);
+  }
+  .cap span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cap svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .cap[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .bar {
+    display: none;
+  }
+  .bar.open {
+    display: block;
+    position: absolute;
+    top: calc(100% + 11px);
+    left: var(--pad);
+    right: var(--pad);
+    z-index: 5;
+    padding: 4px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-l);
+    background: var(--panel);
+    box-shadow: var(--float);
   }
 }
 @keyframes seg {
@@ -168,7 +265,7 @@
   }
 }
 
-/* The steps as a rail: number, name, one thread through the marks. Seen is a tick and a link, the current a tint. */
+/* The steps as a rail: one thread through the marks. */
 @media (min-width: 960px) {
   .ob {
     --rail: 224px;
@@ -186,6 +283,7 @@
     top: 16px;
     padding-top: 16px;
   }
+  .segs,
   .cap {
     display: none;
   }
@@ -205,67 +303,6 @@
     width: 1px;
     height: 16px;
     background: var(--line-strong);
-  }
-  .step {
-    display: grid;
-    grid-template-columns: 24px minmax(0, 1fr);
-    align-items: center;
-    column-gap: 12px;
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: var(--r-m);
-    color: var(--muted);
-    text-decoration: none;
-  }
-  .n {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--r-s);
-    background: var(--panel);
-    color: var(--faint);
-    font: 500 var(--t-meta) / 1 var(--font-num);
-    font-variant-numeric: tabular-nums;
-  }
-  .tick {
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .nm {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .bar li.done .step {
-    color: var(--text);
-  }
-  .bar li.done .n {
-    border-color: var(--accent-line);
-    color: var(--accent);
-  }
-  .bar a.step:hover {
-    background: var(--panel-2);
-  }
-  .bar a.step:active {
-    background: var(--nav-active);
-  }
-  .bar li[aria-current] .step {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
-    font-weight: 500;
-  }
-  .bar li[aria-current] .n {
-    border-color: var(--btn);
-    background: var(--btn);
-    color: #fff;
   }
 }
 
@@ -365,9 +402,6 @@
   }
   .main {
     padding-top: 12px;
-  }
-  .bar a.step {
-    inset: -12px 0 -28px;
   }
   .page {
     padding-top: 24px;

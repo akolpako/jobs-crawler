@@ -527,6 +527,40 @@ describe('SourcesPage', () => {
       expect(card('jobs.ch').querySelector('app-source-card .actions')).toBeNull();
     });
 
+    it('asks to reset with the stored numbers while the typed draft is older', async () => {
+      await refused();
+
+      await click(element.querySelector('button[aria-label="Reset limits of jobs.ch"]')!);
+      http.expectOne('/api/sources').flush([{ ...THEIRS, requestsToday: 7 }, LINKEDIN]);
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+
+      expect(TestBed.inject(Confirmation).question()?.text).toContain('from 7 to 0');
+      expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'quarkus']);
+      TestBed.inject(Confirmation).answer(false);
+      await settle();
+    });
+
+    it('removes a source that lost its adapter with the version stored now', async () => {
+      await refused();
+      await click(element.querySelector('button[aria-label="Reset limits of jobs.ch"]')!);
+      const gone = { ...THEIRS, adapter: false, requestsToday: 7 };
+      http.expectOne('/api/sources').flush([gone, LINKEDIN]);
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      TestBed.inject(Confirmation).answer(false);
+      await settle();
+
+      await click(button('Remove source', card('jobs.ch')));
+      TestBed.inject(Confirmation).answer(true);
+      await new Promise((resolve) => setTimeout(resolve));
+
+      const request = http.expectOne((r) => r.method === 'DELETE');
+      expect(request.request.urlWithParams).toContain('version=5');
+      request.flush(null);
+      await settle();
+    });
+
     it('reads the stored source on Discard', async () => {
       await refused();
 

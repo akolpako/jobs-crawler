@@ -165,6 +165,14 @@ export class SourcesPage implements HasUnsavedChanges {
   /** The sources asked about or being removed: their button does nothing meanwhile. */
   private readonly removing = new Set<string>();
 
+  /**
+   * The source as last read. A draft the user typed in may still hold an older one in `saved`: that is what its words
+   * are merged against, not what the server has.
+   */
+  protected stored(draft: SourceDraft): SourceConfig {
+    return this.sources.value().find((source) => source.id === draft.id) ?? draft.saved;
+  }
+
   protected name(draft: SourceDraft): string {
     return draft.saved.badge?.name ?? draft.id;
   }
@@ -223,23 +231,24 @@ export class SourcesPage implements HasUnsavedChanges {
 
   /** When a held source may run again; `null` when it may run now, which goes unsaid. */
   protected nextRun(draft: SourceDraft): string | null {
-    const at = draft.saved.nextRunAt;
+    const at = this.stored(draft).nextRunAt;
     const now = new Date();
     if (!at || Date.parse(at) <= now.getTime()) return null;
     return timeWords(this.formats(), new Date(at), now);
   }
 
   protected limitsReset(draft: SourceDraft): string | null {
-    const at = draft.saved.limitsResetAt;
+    const at = this.stored(draft).limitsResetAt;
     return at ? this.formats().dateTime(at) : null;
   }
 
   /** `blocked on page 2 · retry 12:00` while blocks hold the source; `blocked 2× in a row` when no page is known. */
   protected blocked(draft: SourceDraft): string | null {
     const t = this.i18n.t();
-    const words = blockedWords(t.collect, draft.saved);
+    const source = this.stored(draft);
+    const words = blockedWords(t.collect, source);
     if (!words) return null;
-    const page = draft.saved.blockedSearchPage;
+    const page = source.blockedSearchPage;
     return t.digest.sourceNote(
       page === null ? words : t.digest.blockedOnPage(page),
       this.nextRun(draft),
@@ -494,8 +503,7 @@ export class SourcesPage implements HasUnsavedChanges {
     const draft = this.draftOf(source);
     if (!draft) return;
     if (this.editing()?.source === source) this.editing.set(null);
-    const latest = this.sources.value().find((it) => it.id === source) ?? draft.saved;
-    this.change(source, () => toDraft(latest));
+    this.change(source, () => toDraft(this.stored(draft)));
     if (source in this.conflicts()) {
       this.settle(source);
       void this.readAgain(source);
@@ -583,7 +591,7 @@ export class SourcesPage implements HasUnsavedChanges {
     try {
       if (!(await this.confirmation.ask(removeQuestion(this.w(), name)))) return;
       this.unsay(source);
-      await this.api.removeSource(source, draft.saved.version);
+      await this.api.removeSource(source, this.stored(draft).version);
       this.sources.value.update((list) => list.filter((it) => it.id !== source));
       this.pipeline.reload();
       this.removed.set(name);
@@ -621,7 +629,8 @@ export class SourcesPage implements HasUnsavedChanges {
     const fresh = await this.readFresh(source);
     if (!fresh) return;
     const name = this.name(fresh);
-    if (nothingToReset(fresh.saved)) {
+    const stored = this.stored(fresh);
+    if (nothingToReset(stored)) {
       this.say(source, {
         kind: 'ok',
         text: this.w().nothingToReset(name),
@@ -629,7 +638,7 @@ export class SourcesPage implements HasUnsavedChanges {
       this.focusReset(source);
       return;
     }
-    const question = resetQuestion(this.w(), this.formats(), fresh.saved, name);
+    const question = resetQuestion(this.w(), this.formats(), stored, name);
     if (!(await this.confirmation.ask(question))) return;
     this.resetting.set(source);
     try {

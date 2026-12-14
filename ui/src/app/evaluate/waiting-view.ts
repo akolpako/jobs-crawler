@@ -18,6 +18,7 @@ import { CompanyLogos } from '../api/company-logos';
 import { JobsApi } from '../api/jobs-api';
 import { EvaluateStage } from '../api/pipeline';
 import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
 import { VacancyDetail } from '../api/vacancy';
 import type { Catalog } from '../i18n/en';
 import { Formats, I18n } from '../i18n/i18n';
@@ -131,9 +132,10 @@ export function batchText(
               <p class="note message">{{ w().resetDone }}</p>
             }
           </div>
-          @if (error(); as message) {
-            <app-load-problem class="message" [text]="message" (retried)="vacancies.reload()" />
-          } @else if (vacancies.hasValue()) {
+          @if (failed.message(); as message) {
+            <app-load-problem class="message" [text]="message" (retried)="failed.retry()" />
+          }
+          @if (vacancies.hasValue()) {
             @let result = vacancies.value();
             @if (result.items.length > 0) {
               <app-eval-list
@@ -226,6 +228,8 @@ export function batchText(
           <ng-template #placeFact>
             <app-place [location]="vacancy" mode="fact" />
           </ng-template>
+        } @else if (detailFailed.message(); as message) {
+          <app-load-problem [text]="message" (retried)="detailFailed.retry()" />
         } @else if (current()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
@@ -418,7 +422,7 @@ export class WaitingView {
     if (!vacancy) return [];
     const t = this.t();
     const f = this.i18n.formats();
-    const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
+    const names = new Map(readList(this.sources).map((s) => [s.id, s.badge?.name ?? s.id]));
     const batch = batchText(t, f, vacancy, new Date());
     return [
       ...(vacancy.postedAt
@@ -439,10 +443,15 @@ export class WaitingView {
   });
   protected readonly start = computed(() => textStart(this.loaded()?.text ?? null));
 
-  protected readonly error = computed(() => {
-    const error = this.vacancies.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.vacancies, this.sources, this.skipped],
+  );
+  /** The selected vacancy has a problem line of its own, in the pane. */
+  protected readonly detailFailed = failedReads(
+    () => this.t().problem,
+    () => [this.detail],
+  );
 
   protected reset(): Promise<void> {
     return this.takeAgain(

@@ -291,4 +291,24 @@ describe('RawPage', () => {
     await answer(page([vacancy({ id: 'v2' })], 120), '/api/vacancies?page=1');
     expect(element.querySelector('app-pager nav')?.textContent).toContain('51–100 of 120');
   });
+
+  it('draws the cards without the sources, and Retry reads only them', async () => {
+    TestBed.tick();
+    http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Down' });
+    await answer(page([vacancy()]));
+    expect(cells()).toContain('jobsch');
+    expect(element.querySelector('app-load-problem .text')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+    http
+      .expectOne('/api/sources')
+      .flush([source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#000' } })]);
+    http.expectNone('/api/vacancies?page=0');
+    answerPipeline();
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(cells()).toContain('jobs.ch');
+  });
 });

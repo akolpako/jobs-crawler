@@ -1,10 +1,10 @@
-@if (loadError(); as error) {
+@if (failed.message(); as error) {
   <div class="screen-head">
     <div>
       <h2>{{ w().title }}</h2>
     </div>
   </div>
-  <app-load-problem [text]="error" (retried)="places.reload()" />
+  <app-load-problem [text]="error" (retried)="failed.retry()" />
 } @else if (shown()) {
   <div class="page">
     <div class="screen-head">

@@ -5,7 +5,7 @@ import { JobsApi, VacancyQuery } from '../api/jobs-api';
 import { COMPANY_BLOCKED, VacancySummary } from '../api/vacancy';
 import { statusPill } from '../shared/status-words';
 import type { Catalog } from '../i18n/en';
-import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pager } from '../shared/pager/pager';
@@ -23,6 +23,7 @@ import { Chip } from '../shared/chip/chip';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Tip } from '../shared/tip/tip';
 import { shownOnce } from '../evaluate/shown-once';
+import { SideReads } from './side-reads';
 
 /** How long the search waits for the user to stop typing. */
 export const SEARCH_DEBOUNCE_MS = 300;
@@ -198,6 +199,8 @@ export class RawPage {
   protected readonly pageIndex = linkedSignal(() => pageOf(this.page()));
 
   protected readonly sources = this.api.sources();
+  protected readonly sourceList = computed(() => readList(this.sources));
+  private readonly side = inject(SideReads, { optional: true })?.sideReads ?? [];
   protected readonly vacancies = this.api.vacancies(() => ({
     ...SEGMENT_QUERY[this.segment()],
     launchId: this.run() ?? '',
@@ -238,7 +241,7 @@ export class RawPage {
 
   protected readonly rows = computed<TableRow<RawRow>[]>(() => {
     if (!this.vacancies.hasValue()) return [];
-    const badges = new Map(this.sources.value().map((s) => [s.id, s.badge]));
+    const badges = new Map(this.sourceList().map((s) => [s.id, s.badge]));
     const site = (id: string): Site => {
       const badge = badges.get(id);
       return {
@@ -288,10 +291,10 @@ export class RawPage {
       (this.sources.hasValue() || this.sources.error() !== undefined),
   );
 
-  protected readonly error = computed(() => {
-    const error = this.vacancies.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.vacancies, this.sources, ...this.side],
+  );
 
   constructor() {
     // A page past the end, from an old link or a list that has shrunk, turns into the last page that has rows.

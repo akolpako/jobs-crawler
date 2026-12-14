@@ -22,7 +22,7 @@
         (change)="chooseSource(sourceField.value)"
       >
         <option value="">{{ t().collect.raw.allSources }}</option>
-        @for (option of sources.value(); track option.id) {
+        @for (option of sourceList(); track option.id) {
           <option [value]="option.id" [selected]="option.id === chosenSource()">
             {{ option.badge?.name ?? option.id }}
           </option>
@@ -38,9 +38,10 @@
       }
     </app-toolbar>
 
-    @if (error(); as message) {
-      <app-load-problem class="message" [text]="message" (retried)="vacancies.reload()" />
-    } @else if (vacancies.hasValue() && !pastTheEnd()) {
+    @if (failed.message(); as message) {
+      <app-load-problem class="message" [text]="message" (retried)="failed.retry()" />
+    }
+    @if (vacancies.hasValue() && !pastTheEnd()) {
       @let result = vacancies.value();
       <app-data-table
         [caption]="t().collect.raw.caption"
@@ -103,7 +104,7 @@
         [order]="t().collect.raw.newestFirst"
         onePageQuiet
       />
-    } @else {
+    } @else if (!vacancies.error()) {
       <p class="note" role="status">{{ t().common.loading }}</p>
     }
   } @else {

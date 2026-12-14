@@ -932,4 +932,20 @@ describe('PlacesPage', () => {
       );
     });
   });
+
+  it('reads only the unrecognised spellings again when only they failed', async () => {
+    start();
+    http.expectOne('/api/places').flush(PLACES);
+    http.expectOne('/api/places/unresolved').flush(null, { status: 503, statusText: 'Down' });
+    await settle();
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/places/unresolved').flush(WAITING);
+    http.expectNone('/api/places');
+    await settle();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(element.textContent).toContain('Zürich und/oder Mägenwil');
+  });
 });

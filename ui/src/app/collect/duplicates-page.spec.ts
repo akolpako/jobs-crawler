@@ -86,6 +86,7 @@ describe('DuplicatesPage', () => {
     url = '/collect/duplicates',
     pairs = [MERGED, KEPT_APART],
     counts = COUNTS,
+    sourcesDown = false,
   ): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
@@ -103,9 +104,12 @@ describe('DuplicatesPage', () => {
     harness = await RouterTestingHarness.create();
     void harness.navigateByUrl(url);
     await vi.waitFor(() => listRequest().flush(page(pairs, counts)));
-    http
-      .expectOne('/api/sources')
-      .flush([{ id: 'linkedin', badge: { name: 'LinkedIn', letter: 'in', color: '#0a66c2' } }]);
+    const sources = http.expectOne('/api/sources');
+    if (sourcesDown) sources.flush(null, { status: 503, statusText: 'Down' });
+    else
+      sources.flush([
+        { id: 'linkedin', badge: { name: 'LinkedIn', letter: 'in', color: '#0a66c2' } },
+      ]);
     await settle();
     element = harness.routeNativeElement as HTMLElement;
   }
@@ -174,6 +178,20 @@ describe('DuplicatesPage', () => {
     ]);
     request.flush(page([]));
     http.match('/api/sources').forEach((r) => r.flush([]));
+  });
+
+  it('draws the pairs without the sources, and Retry reads only them', async () => {
+    await open('/collect/duplicates', [MERGED, KEPT_APART], COUNTS, true);
+    expect(element.querySelectorAll('app-duplicate-list li')).toHaveLength(2);
+    expect(element.querySelector('app-load-problem .text')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/sources').flush([]);
+    http.expectNone((request) => request.url === '/api/duplicates');
+    await settle();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
   });
 
   it('lists the pairs with the first one selected', async () => {

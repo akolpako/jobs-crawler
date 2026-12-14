@@ -14,6 +14,7 @@ import { I18n } from '../i18n/i18n';
 import { JobsApi } from '../api/jobs-api';
 import { CriteriaVersion } from '../api/criteria';
 import { problemMessage } from '../api/problem';
+import { failedReads } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
@@ -106,10 +107,31 @@ export class CriteriaPage implements HasUnsavedChanges {
     const error = this.criteria.error();
     return error instanceof HttpErrorResponse && error.status === 404;
   });
-  protected readonly loadError = computed(() => {
-    const error = this.criteria.error();
-    return error && !this.notConfigured() ? problemMessage(error, this.t().problem) : null;
+  /** The active criteria as a read that failed; none saved yet is not a failure. */
+  private readonly activeRead = {
+    error: computed(() => (this.notConfigured() ? undefined : this.criteria.error())),
+    reload: () => this.criteria.reload(),
+  };
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.activeRead, this.versions],
+  );
+  /**
+   * The versions as last read, kept when a later read fails; `null` until the first answer. The page needs them
+   * before an edit: a number removed in any of them is not given again.
+   */
+  protected readonly knownVersions = linkedSignal<
+    CriteriaVersion[] | null,
+    CriteriaVersion[] | null
+  >({
+    source: () =>
+      this.versions.isLoading() || !this.versions.hasValue() ? null : this.versions.value(),
+    computation: (read, previous) => read ?? previous?.value ?? null,
   });
+  private readonly history = computed(() => this.knownVersions() ?? []);
+  protected readonly ready = computed(
+    () => (this.criteria.hasValue() || this.notConfigured()) && this.knownVersions() !== null,
+  );
   protected readonly active = computed(() =>
     this.criteria.hasValue() ? this.criteria.value() : null,
   );
@@ -136,15 +158,13 @@ export class CriteriaPage implements HasUnsavedChanges {
   /** The number the server gives the next version. */
   protected readonly nextVersion = computed(
     () =>
-      Math.max(
-        this.active()?.version ?? 0,
-        ...this.versions.value().map((version) => version.version),
-      ) + 1,
+      Math.max(this.active()?.version ?? 0, ...this.history().map((version) => version.version)) +
+      1,
   );
   /** The highest number of a plus and of a minus in any version: a removed number is not given again. */
   private readonly usedNumbers = computed(() => {
     const highest = (side: 'plus' | 'minus') =>
-      Math.max(0, ...this.versions.value().flatMap((version) => version[side].map((r) => r.n)));
+      Math.max(0, ...this.history().flatMap((version) => version[side].map((r) => r.n)));
     return { plus: highest('plus'), minus: highest('minus') };
   });
 
@@ -185,7 +205,7 @@ export class CriteriaPage implements HasUnsavedChanges {
     ];
   });
   protected readonly versionRows = computed<TableRow<VersionRow>[]>(() =>
-    this.versions.value().map((version) => ({
+    this.history().map((version) => ({
       key: String(version.version),
       data: {
         version: version.version,
@@ -365,7 +385,7 @@ export class CriteriaPage implements HasUnsavedChanges {
   }
 
   protected useVersion(number: number): void {
-    const version = this.versions.value().find((v) => v.version === number);
+    const version = this.history().find((v) => v.version === number);
     if (!version) return;
     const active = this.active();
     this.editing.set(null);

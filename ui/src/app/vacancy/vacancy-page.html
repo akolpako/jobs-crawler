@@ -1,7 +1,7 @@
 <app-sheet variant="wide" [paneLabel]="t().vacancy.paneLabel" [stackPane]="true">
   <div list>
-    @if (loadError(); as error) {
-      <p class="notice-error" role="alert">{{ error }}</p>
+    @if (failed.message(); as error) {
+      <app-load-problem [text]="error" (retried)="failed.retry()" />
     }
     <a class="back" [routerLink]="back.url">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>

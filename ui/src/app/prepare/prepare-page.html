@@ -49,17 +49,15 @@
         @if (cvProblem(); as item) {
           <app-attention class="cv-problem" [items]="[item]" />
         }
-        @if (cvLineError(); as message) {
-          <app-load-problem class="message" [text]="message" (retried)="cvReload()" />
-        }
         <div aria-live="polite">
           @if (error(); as message) {
             <p class="notice-error message" role="alert">{{ message }}</p>
           }
         </div>
-        @if (loadError(); as message) {
-          <app-load-problem class="message" [text]="message" (retried)="readAgain()" />
-        } @else if (result(); as found) {
+        @if (failed.message(); as message) {
+          <app-load-problem class="message" [text]="message" (retried)="failed.retry()" />
+        }
+        @if (result(); as found) {
           @if (rows().length > 0) {
             <app-eval-list
               [label]="words.name"
@@ -87,7 +85,7 @@
               />
             </div>
           }
-        } @else {
+        } @else if (loadError() === null) {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
       }
@@ -135,6 +133,8 @@
         (compared)="compareWith($event)"
       />
     </app-prepare-pane>
+  } @else if (detailFailed.message(); as message) {
+    <app-load-problem [text]="message" (retried)="detailFailed.retry()" />
   } @else if (current()) {
     <p class="note" role="status">{{ t().common.loading }}</p>
   }

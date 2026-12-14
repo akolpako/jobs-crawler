@@ -8,6 +8,7 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { RelatedMember } from '../api/duplicate';
 import { flushProblem } from '../api/problem-testing';
+import { en } from '../i18n/en';
 import { VacancyDetail, VacancyPage, VacancySummary } from '../api/vacancy';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, summary } from '../review/test-data';
@@ -93,6 +94,8 @@ describe('PreparePage', () => {
   let fitHeld = false;
   let heldFits: TestRequest[] = [];
   let fitReads: string[] = [];
+  /** The addresses the server fails to read. */
+  let down: string[] = [];
   /** The similar postings are not answered yet: their reads wait in `heldRelated`. */
   let relatedHeld = false;
   let heldRelated: TestRequest[] = [];
@@ -127,12 +130,18 @@ describe('PreparePage', () => {
     void harness.navigateByUrl(url);
     await vi.waitFor(() => {
       TestBed.tick();
-      http.expectOne('/api/criteria/versions').flush([]);
+      respond('/api/criteria/versions', []);
     });
-    http.expectOne('/api/sources').flush([]);
-    http.expectOne('/api/reject-reasons').flush(REASONS);
+    respond('/api/sources', []);
+    respond('/api/reject-reasons', REASONS);
     await settle();
     element = harness.routeNativeElement as HTMLElement;
+  }
+
+  function respond(url: string, body: object): void {
+    const request = http.expectOne(url);
+    if (down.includes(url)) flushProblem(request, 503, 'Down');
+    else request.flush(body);
   }
 
   /** Answers the lists, the vacancy of the current row, its group and its company until nothing more is asked. */
@@ -142,7 +151,10 @@ describe('PreparePage', () => {
       TestBed.tick();
       await new Promise((resolve) => setTimeout(resolve));
       const reads = http.match((r) => r.method === 'GET');
-      for (const read of reads.filter((r) => !r.cancelled)) answer(read.request.url, read);
+      for (const read of reads.filter((r) => !r.cancelled)) {
+        if (down.includes(read.request.url)) flushProblem(read, 503, 'Down');
+        else answer(read.request.url, read);
+      }
     }
     harness.detectChanges();
   }
@@ -765,5 +777,49 @@ describe('PreparePage', () => {
     expect(texts('app-prepare-pane [role=tab][aria-selected=true]')).toEqual([
       'CV for this vacancy',
     ]);
+  });
+
+  describe('a failed read', () => {
+    const APPLY = { apply: [HALDEN, SIHLTAL] };
+    const URL = '/prepare?list=apply&id=v1&tab=vacancy';
+
+    afterEach(() => (down = []));
+
+    async function retry(): Promise<void> {
+      element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+      await settle();
+    }
+
+    it('says why the vacancy of the row is missing, and Retry reads it', async () => {
+      down = ['/api/vacancies/v1'];
+      await open(URL, APPLY);
+      expect(texts('app-load-problem .text')).toEqual([en.problem.serverFailed]);
+      expect(element.querySelector('app-prepare-pane')).toBeNull();
+      expect(element.textContent).not.toContain('Loading');
+
+      down = [];
+      await retry();
+
+      expect(texts('app-load-problem .text')).toEqual([]);
+      expect(element.querySelector('app-prepare-pane h3')?.textContent).toBe('Tech Lead Payments');
+    });
+
+    it('keeps the list and the pane without the criteria, sources and reasons', async () => {
+      down = ['/api/criteria/versions', '/api/sources', '/api/reject-reasons'];
+      await open(URL, APPLY);
+      expect(texts('app-load-problem .text')).toEqual([en.problem.serverFailed]);
+      expect(element.querySelectorAll('app-eval-list li')).toHaveLength(2);
+      expect(element.querySelector('app-prepare-pane')).not.toBeNull();
+
+      down = [];
+      element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+      TestBed.tick();
+
+      for (const url of ['/api/criteria/versions', '/api/sources', '/api/reject-reasons']) {
+        http.expectOne(url).flush([]);
+      }
+      await settle();
+      expect(texts('app-load-problem .text')).toEqual([]);
+    });
   });
 });

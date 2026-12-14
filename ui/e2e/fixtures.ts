@@ -348,6 +348,25 @@ export async function scrollsSideways(inner: Locator): Promise<boolean> {
   });
 }
 
+/**
+ * How tall the target of a finger on `element` is: the points above and below its middle that a press gives to it, on
+ * its own box or on a touch area around it.
+ */
+export async function touchHeight(element: Locator): Promise<number> {
+  return element.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const middle = box.top + box.height / 2;
+    const reaches = (y: number) => el.contains(document.elementFromPoint(x, y));
+    let top = middle;
+    while (middle - top < 40 && reaches(top - 0.5)) top -= 0.5;
+    let bottom = middle;
+    while (bottom - middle < 40 && reaches(bottom + 0.5)) bottom += 0.5;
+    return Math.round(bottom - top);
+  });
+}
+
 /** The visible buttons, links and tabs inside `host` lower than 40px, by their text. */
 export async function lowControls(host: Locator): Promise<string[]> {
   return host.evaluate((element) =>

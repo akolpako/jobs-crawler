@@ -69,6 +69,7 @@ export interface ChipText {
       font: inherit;
       font-size: var(--t-meta);
       font-weight: 500;
+      line-height: 24px;
       cursor: pointer;
     }
     button.chip.minus {

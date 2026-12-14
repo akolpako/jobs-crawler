@@ -1,4 +1,14 @@
-import { expect, expectAccessible, layoutShifts, SERVER, shiftScore, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  layoutShifts,
+  lowControls,
+  scrollsSideways,
+  SERVER,
+  shiftScore,
+  speaking,
+  test,
+} from './fixtures';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -70,6 +80,35 @@ test.describe('Collect on a phone', () => {
       expect(shiftScore(shifts), shifts.join('\n')).toBeLessThan(0.005);
     });
   }
+
+  for (const language of ['en', 'ru', 'de'] as const) {
+    test(`the view tabs are 40px tall and all on the screen, ${language}`, async ({ page }) => {
+      await speaking(page, language);
+      await page.goto('/collect/duplicates');
+      const tabs = page.locator('app-collect-page app-screen-nav');
+      await expect(tabs.locator('.tab')).toHaveCount(3);
+
+      expect(await lowControls(tabs)).toEqual([]);
+      expect(await scrollsSideways(tabs.locator('.tab').first())).toBe(false);
+    });
+  }
+
+  test('the link to all new vacancies of a run is 40px tall', async ({ page, request }) => {
+    expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);
+    // The stored runs brought no vacancies of their own, so the new ones of a run are those of the worker's data.
+    await page.route('**/api/vacancies?*launchId=*', async (route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.delete('launchId');
+      await route.fulfill({ response: await route.fetch({ url: url.href }) });
+    });
+    await page.goto('/collect/runs');
+    const row = page.locator('app-run-list li.row').filter({ hasText: '6 new' });
+    await row.locator('.runrow').click();
+
+    const link = page.locator('app-runs-page').getByRole('link', { name: /^All \d+$/ });
+    await expect(link).toBeVisible();
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+  });
 
   test('raw vacancies show their status without scrolling the table sideways', async ({ page }) => {
     await page.goto('/collect/raw');

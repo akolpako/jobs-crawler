@@ -82,6 +82,20 @@ test.describe('Duplicates', () => {
     await expect(page).not.toHaveURL(/compare=/);
   });
 
+  test('gives the verdict segments and the other verdicts the whole width of a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDuplicates(page);
+    const toolbar = page.locator('app-duplicates-page app-toolbar .toolbar');
+
+    const whole = (await toolbar.boundingBox())?.width;
+    expect((await toolbar.locator('.seg').boundingBox())?.width).toBe(whole);
+    expect((await toolbar.locator('select').boundingBox())?.width).toBe(whole);
+    expect(await lowControls(toolbar)).toEqual([]);
+    expect(await scrollsSideways(toolbar)).toBe(false);
+  });
+
   test('shows one text at a time on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openDuplicates(page);

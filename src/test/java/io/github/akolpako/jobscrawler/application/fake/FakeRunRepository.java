@@ -220,7 +220,8 @@ public final class FakeRunRepository implements RunRepository {
                 .map(Map.Entry::getValue)
                 .anyMatch(other -> other.status() == RunStatus.RUNNING
                         && other.stage() == run.stage()
-                        && Objects.equals(other.source(), run.source()));
+                        && Objects.equals(other.source(), run.source())
+                        && Objects.equals(other.builtInRunId(), run.builtInRunId()));
         if (twin) {
             throw new DuplicateRunException(
                     StoreRefusal.DUPLICATE_RUN_OF_SOURCE.with(run.stage().toString(), String.valueOf(run.source())));

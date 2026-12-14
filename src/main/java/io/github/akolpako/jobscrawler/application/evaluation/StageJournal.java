@@ -14,16 +14,18 @@ import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The running record of an evaluation stage, one on all instances. Nobody tells the server when an evaluation
- * starts or ends, so the first batch opens the record and every call of the use case looks whether it is over: it
- * ends {@code ok} when nothing waits and no lease is live, {@code failed} when the last lease ran out while
- * vacancies still wait, and {@code ok} when the agent stopped with everything submitted.
+ * The running records of an evaluation stage: one of the agent and one of the built-in run going, on all instances,
+ * each counting only the batches and verdicts of its own. Nobody tells the server when an evaluation starts or ends,
+ * so the first batch opens the record and every call of the use case looks whether it is over: it ends {@code ok}
+ * when nothing waits and no lease is live, {@code failed} when the last lease ran out while vacancies still wait, and
+ * {@code ok} when the agent stopped with everything submitted.
  */
 final class StageJournal {
 
@@ -43,31 +45,23 @@ final class StageJournal {
         this.queue = queue;
     }
 
-    /** Changes the stage's running record, opening it when there is none. */
+    /** Changes the agent's running record of the stage, opening it when there is none. */
     Run change(EvaluationStage stage, Instant now, UnaryOperator<Run> action) {
         return OptimisticRetry.call(() -> runs.update(action.apply(open(stage, null, now))));
     }
 
     /**
-     * Counts a batch the built-in run took in the stage's running record, opening it when there is none. A record the
-     * agent opened is left as it is: the run counts what it does in its own record, and counted in both it would show
-     * twice.
+     * Counts a batch in the running record of the one who took it, opening it when there is none.
      *
-     * @param builtInRunId the run of the built-in evaluation that took the batch; {@code null} for the agent, whose
-     *     batches are counted in whatever record is running
+     * @param builtInRunId the run of the built-in evaluation that took the batch; {@code null} for the agent
      */
     void countTaken(EvaluationStage stage, Instant now, @Nullable String builtInRunId, UnaryOperator<Run> action) {
-        OptimisticRetry.run(() -> {
-            Run record = open(stage, builtInRunId, now);
-            if (builtInRunId == null || record.builtInRunId() != null) {
-                runs.update(action.apply(record));
-            }
-        });
+        OptimisticRetry.run(() -> runs.update(action.apply(open(stage, builtInRunId, now))));
     }
 
     /**
-     * Counts submitted verdicts as {@link #countTaken} counts a batch. The verdicts of the built-in run open no
-     * record: their batch did when it was theirs to open.
+     * Counts submitted verdicts in the running record of the one who submitted them. The verdicts of the built-in run
+     * open no record: their batch did, and only one built-in run goes at a time.
      *
      * @return the record as stored; empty when the verdicts are not counted in one
      */
@@ -75,8 +69,9 @@ final class StageJournal {
         if (by != Actor.BUILT_IN) {
             return Optional.of(change(stage, now, action));
         }
-        return OptimisticRetry.call(() -> findOpen(stage)
+        return OptimisticRetry.call(() -> openOf(stage).stream()
                 .filter(record -> record.builtInRunId() != null)
+                .findFirst()
                 .map(record -> runs.update(action.apply(record))));
     }
 
@@ -86,7 +81,7 @@ final class StageJournal {
      * opened for the correction.
      */
     void recount(Run counted, int more, Instant now) {
-        String id = Objects.requireNonNull(counted.id(), "stored run has no id");
+        String id = idOf(counted);
         try {
             OptimisticRetry.run(() -> {
                 Run run = runs.findById(id).orElse(null);
@@ -102,25 +97,26 @@ final class StageJournal {
     }
 
     /**
-     * Ends the stage's running record when no live lease of the stage is out and the stage is over: nothing is
-     * left to hand out, a lease taken while it ran has run out, or nothing was submitted for {@link #QUIET}
+     * Ends each running record of the stage when no live lease of the stage is out and the stage is over for it:
+     * nothing is left to hand out, a lease taken while it ran has run out, or nothing was submitted for {@link #QUIET}
      * (counted from the start when nothing was).
      */
     void settle(EvaluationStage stage, CriteriaVersion active, Instant now) {
-        Run open = findOpen(stage).orElse(null);
-        if (open == null) {
+        List<Run> open = openOf(stage);
+        if (open.isEmpty() || leased(stage, active, now)) {
             return;
         }
-        if (vacancies.countLeased(new Waiting(stage.queue(), active.version(), now)) > 0) {
-            return;
-        }
-        boolean expired = vacancies.anyLeaseRanOut(stage.queue(), open.startedAt(), now);
-        boolean stopped = agentStopped(open, now);
         boolean empty = queue.nothingToHandOut(stage, active, now);
-        if (!empty && !expired && !stopped) {
-            return;
+        for (Run record : open) {
+            boolean expired = vacancies.anyLeaseRanOut(stage.queue(), record.startedAt(), now);
+            if (empty || expired || agentStopped(record, now)) {
+                end(idOf(record), stage, active, empty || !expired, now);
+            }
         }
-        end(stage, active, empty || !expired, now);
+    }
+
+    private boolean leased(EvaluationStage stage, CriteriaVersion active, Instant now) {
+        return vacancies.countLeased(new Waiting(stage.queue(), active.version(), now)) > 0;
     }
 
     private static boolean agentStopped(Run open, Instant now) {
@@ -134,11 +130,13 @@ final class StageJournal {
      * A batch counts its verdicts while its leases are live, so a count meanwhile fails this write instead of landing
      * in a new record.
      */
-    private void end(EvaluationStage stage, CriteriaVersion active, boolean ok, Instant now) {
+    private void end(String id, EvaluationStage stage, CriteriaVersion active, boolean ok, Instant now) {
         try {
             OptimisticRetry.run(() -> {
-                Run run = findOpen(stage).orElse(null);
-                if (run == null || vacancies.countLeased(new Waiting(stage.queue(), active.version(), now)) > 0) {
+                Run run = runs.findById(id)
+                        .filter(found -> found.status() == RunStatus.RUNNING)
+                        .orElse(null);
+                if (run == null || leased(stage, active, now)) {
                     return;
                 }
                 if (ok) {
@@ -154,18 +152,29 @@ final class StageJournal {
     }
 
     private Run open(EvaluationStage stage, @Nullable String builtInRunId, Instant now) {
-        return findOpen(stage).orElseGet(() -> {
+        return findOpen(stage, builtInRunId).orElseGet(() -> {
             try {
                 return runs.insert(Run.startStage(stage.runStage(), builtInRunId, now));
             } catch (DuplicateRunException e) {
-                return findOpen(stage).orElseThrow(() -> e);
+                return findOpen(stage, builtInRunId).orElseThrow(() -> e);
             }
         });
     }
 
-    private Optional<Run> findOpen(EvaluationStage stage) {
+    /** The running record of the agent ({@code builtInRunId} {@code null}) or of one built-in run. */
+    private Optional<Run> findOpen(EvaluationStage stage, @Nullable String builtInRunId) {
+        return openOf(stage).stream()
+                .filter(run -> Objects.equals(run.builtInRunId(), builtInRunId))
+                .findFirst();
+    }
+
+    private List<Run> openOf(EvaluationStage stage) {
         return runs.findByStatus(RunStatus.RUNNING).stream()
                 .filter(run -> run.stage() == stage.runStage())
-                .findFirst();
+                .toList();
+    }
+
+    private static String idOf(Run run) {
+        return Objects.requireNonNull(run.id(), "stored run has no id");
     }
 }

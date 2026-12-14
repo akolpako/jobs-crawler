@@ -21,7 +21,8 @@ public interface RunRepository {
      *
      * @return the stored run with its id and first version
      * @throws IllegalArgumentException when the run already has an id
-     * @throws DuplicateRunException    when the run is running and a running run of its stage and source is stored
+     * @throws DuplicateRunException    when the run is running and a running run of its stage, source and built-in
+     *     run is stored
      */
     Run insert(Run run);
 

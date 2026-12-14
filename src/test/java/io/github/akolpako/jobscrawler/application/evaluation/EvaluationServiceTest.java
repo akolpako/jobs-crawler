@@ -39,6 +39,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
@@ -64,6 +65,7 @@ import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Lease;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -928,13 +930,33 @@ class EvaluationServiceTest {
             Batch batch = builtIn.nextBatch(EvaluationStage.FILTER, 10, null, Set.of(), BUILT_IN_RUN_ID)
                     .orElseThrow();
 
-            builtIn.submitFilter(batch.id(), List.of(pass(id)));
+            builtIn.submitFilter(batch.id(), List.of(pass(id)), List.of(), Actor.BUILT_IN);
 
             RunsAssert.assertThat(journal())
                     .singleElement()
                     .hasBuiltInRunId(BUILT_IN_RUN_ID)
                     .hasCounters(RunCounters.evaluation(1, 1))
                     .isOk();
+        }
+
+        @Test
+        void submitFilter_agentWhileBuiltInRecordOpen_countsOnlyInAgentRecord() {
+            fetched(LocalDate.of(2026, 11, 13));
+            String agentsOwn = fetched(LocalDate.of(2026, 11, 12));
+            service.nextBatch(EvaluationStage.FILTER, 1, null, Set.of(), BUILT_IN_RUN_ID)
+                    .orElseThrow();
+            Batch batch = batch(EvaluationStage.FILTER, 1);
+
+            service.submitFilter(batch.id(), List.of(pass(agentsOwn)));
+
+            RunsAssert.assertThat(journal())
+                    .satisfiesExactlyInAnyOrder(
+                            builtIn -> RunAssert.assertThat(builtIn)
+                                    .hasBuiltInRunId(BUILT_IN_RUN_ID)
+                                    .hasCounters(RunCounters.evaluation(1, 0)),
+                            agent -> RunAssert.assertThat(agent)
+                                    .hasBuiltInRunId(null)
+                                    .hasCounters(RunCounters.evaluation(1, 1)));
         }
 
         @Test

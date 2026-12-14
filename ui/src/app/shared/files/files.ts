@@ -1,4 +1,12 @@
-import { Component, DestroyRef, inject, input, output, signal } from '@angular/core';
+import {
+  booleanAttribute,
+  Component,
+  DestroyRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../tip/tip';
 
@@ -29,10 +37,10 @@ export const COPIED_MS = 1200;
             class="mono path"
             [class.copied]="copied() === file.path"
             [attr.data-copied]="t().shared.files.copied"
-            [appTip]="t().shared.files.copy"
+            [appTip]="names() ? t().shared.files.copyPath(file.path) : t().shared.files.copy"
             (click)="copy(file.path)"
           >
-            {{ file.path }}
+            {{ names() ? fileName(file.path) : file.path }}
           </button>
         </li>
       }
@@ -87,6 +95,8 @@ export const COPIED_MS = 1200;
 export class Files {
   protected readonly t = inject(I18n).t;
   readonly files = input.required<readonly FileRef[]>();
+  /** Only the name of each file, the whole path in its bubble. */
+  readonly names = input(false, { transform: booleanAttribute });
   /** The path just copied. */
   readonly pathCopied = output<string>();
 
@@ -95,6 +105,11 @@ export class Files {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  /** `CV_Mira.pdf` of `/Users/mira/Jobs/CV_Mira.pdf` or `C:\\Jobs\\CV_Mira.pdf`. */
+  protected fileName(path: string): string {
+    return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
   }
 
   protected copy(path: string): void {

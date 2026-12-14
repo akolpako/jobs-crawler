@@ -115,6 +115,14 @@ export async function expectRunsRead(
   );
 }
 
+/** The interface in `language`, as if the settings said so; nothing is saved. */
+export async function speaking(page: Page, language: 'en' | 'ru' | 'de'): Promise<void> {
+  await page.route('**/api/settings', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), language } });
+  });
+}
+
 /** The text of `element` is neither cut nor hidden behind an ellipsis: it fits its box. */
 export async function expectReadsInFull(element: Locator): Promise<void> {
   await expect(element).toBeVisible();
@@ -314,6 +322,33 @@ export async function stored(
 
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Whether the page, or a box around `inner` that can scroll, scrolls sideways. */
+export async function scrollsSideways(inner: Locator): Promise<boolean> {
+  return inner.evaluate((element) => {
+    const page = document.scrollingElement;
+    if (page && page.scrollWidth > page.clientWidth) {
+      return true;
+    }
+    for (let at: Element | null = element; at; at = at.parentElement) {
+      const overflow = getComputedStyle(at).overflowX;
+      if ((overflow === 'auto' || overflow === 'scroll') && at.scrollWidth > at.clientWidth) {
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+/** The visible buttons, links and tabs inside `host` lower than 40px, by their text. */
+export async function lowControls(host: Locator): Promise<string[]> {
+  return host.evaluate((element) =>
+    [...element.querySelectorAll<HTMLElement>('button, a.btn, [role=tab]')]
+      .filter((control) => control.offsetParent !== null)
+      .filter((control) => control.getBoundingClientRect().height < 40)
+      .map((control) => control.textContent?.trim() ?? ''),
+  );
 }
 
 /** The layout shifts of the page so far that no input caused: the size of each and what moved. */

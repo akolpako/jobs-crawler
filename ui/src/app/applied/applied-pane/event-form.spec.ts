@@ -59,7 +59,17 @@ describe('EventForm', () => {
   }
 
   function day(): HTMLInputElement {
-    return element.querySelector('input[type=date]')!;
+    return element.querySelector('app-day-field input')!;
+  }
+
+  async function typeDay(text: string): Promise<void> {
+    day().value = text;
+    day().dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  }
+
+  function hint(): string | null | undefined {
+    return element.querySelector('.form-head app-status-icon')?.textContent?.trim();
   }
 
   function addButton(): HTMLButtonElement {
@@ -112,43 +122,59 @@ describe('EventForm', () => {
       'Offer',
       'Rejected',
       'Withdrawn',
-      'No response',
+      'No answer',
     ]);
-    expect(element.querySelector('.hint')?.textContent).toBe(
-      'Events cannot be removed. A planned interview is a note of today.',
-    );
+    expect(element.querySelector('#event-form-title')?.textContent).toBe('Add event');
+    expect(addButton().textContent?.trim()).toBe('Add event');
+    expect(hint()).toBe('Events cannot be removed. A planned interview is a note of today.');
   });
 
   it('offers only a note once the status is final', async () => {
     await render(REJECTED);
 
     expect(optionTexts()).toEqual(['Note only']);
-    expect(element.querySelector('.hint')?.textContent).toBe('A note does not change the status.');
+    expect(element.querySelector('#event-form-title')?.textContent).toBe('Add note');
+    expect(addButton().textContent?.trim()).toBe('Add note');
+    expect(hint()).toBe('A note does not change the status.');
   });
 
-  it('dates a note from the day sent to today, today by default', async () => {
+  it('dates a note today by default, written as the app writes days', async () => {
     await render(INTERVIEWED);
 
-    expect(day().value).toBe(TODAY);
-    expect(day().min).toBe('2026-11-06');
-    expect(day().max).toBe(TODAY);
+    expect(day().value).toBe('1 Dec');
+  });
+
+  it.each([
+    ['yesterday', '2026-11-30'],
+    ['6 Nov', '2026-11-06'],
+  ])('takes "%s" for a note', async (text, at) => {
+    await render(INTERVIEWED);
+    await type('Called back');
+
+    await typeDay(text);
+    await submit();
+
+    expect(patch().request.body.event.at).toBe(at);
+  });
+
+  it.each(['5 Nov', '2 Dec', 'soon'])('refuses "%s" for a note', async (text) => {
+    await render(INTERVIEWED);
+    await type('Called back');
+
+    await typeDay(text);
+
+    expect(day().getAttribute('aria-invalid')).toBe('true');
+    expect(addButton().disabled).toBe(true);
   });
 
   it('dates a status change from the last change of status', async () => {
     await render(INTERVIEWED);
-
     await choose('offer');
 
-    expect(day().min).toBe('2026-11-09');
-    expect(day().max).toBe(TODAY);
-  });
-
-  it('dates a first status change from the day sent', async () => {
-    await render(application());
-
-    await choose('interview');
-
-    expect(day().min).toBe('2026-11-06');
+    await typeDay('8 Nov');
+    expect(addButton().disabled).toBe(true);
+    await typeDay('9 Nov');
+    expect(addButton().disabled).toBe(false);
   });
 
   it('waits for a status or a note, and counts the note', async () => {
@@ -159,7 +185,9 @@ describe('EventForm', () => {
     expect(addButton().disabled).toBe(true);
     await type('Second round');
     expect(addButton().disabled).toBe(false);
-    expect(element.querySelector('.count')?.textContent).toBe('12 / 500');
+    expect(element.querySelector('.count')).toBeNull();
+    await type('x'.repeat(400));
+    expect(element.querySelector('.count')?.textContent).toBe('400 / 500');
 
     await type('');
     await choose('offer');
@@ -218,8 +246,9 @@ describe('EventForm', () => {
       const dialog = element.querySelector('app-confirm dialog');
       expect(dialog?.querySelector('h2')?.textContent).toBe(`Mark as ${status}?`);
       expect(dialog?.querySelector('p')?.textContent).toBe(
-        `Senior Software Engineer at BRISAGO AG becomes ${status}. That is final: afterwards only notes can be added, and events cannot be removed.`,
+        `Senior Software Engineer at BRISAGO AG becomes ${status}. That is final: afterwards only notes can be added.`,
       );
+      expect(dialog?.querySelectorAll('button')[1]?.textContent?.trim()).toBe(`Mark ${status}`);
       dialog?.querySelector<HTMLButtonElement>('button')?.click();
       await fixture.whenStable();
 
@@ -282,9 +311,7 @@ describe('EventForm', () => {
     );
     await fixture.whenStable();
 
-    expect(errorText()).toBe(
-      'The application changed meanwhile. The pane shows it as stored now; your note is kept.',
-    );
+    expect(errorText()).toBe('The application changed meanwhile. Your note is kept.');
     expect(stale).toBe(1);
     expect(optionTexts()).toEqual(['Note only']);
     expect(element.querySelector('textarea')?.value).toBe('Offer by phone');

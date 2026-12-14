@@ -109,26 +109,21 @@ describe('AppliedPage', () => {
 
   afterEach(() => http.verify());
 
-  it('opens Open on its first page with the metrics, the counts and the pager', async () => {
+  it('opens Open on its first page with the counts in the segments and the pager', async () => {
     await open('/applied');
 
     expect(asked).toEqual(['segment=open&page=0']);
-    expect(texts('app-metrics dt')).toEqual([
-      'Sent',
-      'Waiting for an answer',
-      'Interviews',
-      'Closed',
-    ]);
     expect(texts('app-toolbar .seg button')).toEqual([
       'Open 77',
       'Follow up 0',
       'Closed 3',
       'All 80',
     ]);
+    expect(element.querySelector('app-toolbar .seg button')?.getAttribute('aria-description')).toBe(
+      'Applied: 4, Interview: 1, Offer: 1',
+    );
     expect(element.querySelectorAll('app-data-table tbody tr')).toHaveLength(50);
-    expect(texts('app-pager .dt-foot > span:first-child')).toEqual([
-      '1–50 of 77, newest sent first',
-    ]);
+    expect(texts('app-pager .dt-foot > span:first-child')).toEqual(['1–50 of 77']);
     expect(texts('tr.is-current .role')).toEqual(['Engineer 0']);
     expect(texts('app-applied-pane h3')).toEqual(['Engineer 0']);
   });
@@ -139,9 +134,7 @@ describe('AppliedPage', () => {
     await click('Next');
 
     expect(asked.at(-1)).toBe('segment=open&page=1');
-    expect(texts('app-pager .dt-foot > span:first-child')).toEqual([
-      '51–77 of 77, newest sent first',
-    ]);
+    expect(texts('app-pager .dt-foot > span:first-child')).toEqual(['51–77 of 77']);
     expect(texts('tr.is-current .role')).toEqual(['Engineer 50']);
     expect(url()).toBe('/applied');
   });
@@ -175,9 +168,7 @@ describe('AppliedPage', () => {
 
     expect(asked).toEqual(['segment=open&around=a60']);
     expect(texts('tr.is-current .role')).toEqual(['Engineer 60']);
-    expect(texts('app-pager .dt-foot > span:first-child')).toEqual([
-      '51–77 of 77, newest sent first',
-    ]);
+    expect(texts('app-pager .dt-foot > span:first-child')).toEqual(['51–77 of 77']);
     expect(url()).toBe('/applied?id=a60');
   });
 
@@ -210,6 +201,56 @@ describe('AppliedPage', () => {
     expect(texts('tr.is-current .role')).toEqual(['Engineer 0']);
   });
 
+  it('prints a row in words that differ from the default', async () => {
+    await open('/applied', () =>
+      applicationPage(
+        [
+          application({ id: 'q', role: 'Quiet one', quietDays: 25 }),
+          application({
+            id: 'i',
+            role: 'Interviewed',
+            status: 'interview',
+            events: [{ at: '2026-11-09', status: 'interview', note: 'Recruiter call.' }],
+            quietDays: 3,
+            reminder: null,
+          }),
+          application({ id: 'f', role: 'To follow up', reminder: 'follow_up', quietDays: 25 }),
+        ],
+        { counts: COUNTS },
+      ),
+    );
+
+    expect(texts('app-data-table th')).toEqual([
+      'Application',
+      'Applied',
+      'Status',
+      'Last activity',
+    ]);
+    expect(texts('app-data-table tbody tr td:nth-child(3)')).toEqual([
+      '',
+      'Interview',
+      'Follow up',
+    ]);
+    expect(texts('app-data-table tbody tr td:nth-child(4)')).toEqual([
+      'no news for 25 days',
+      'Recruiter call.9 Nov · no news for 3 days',
+      '',
+    ]);
+  });
+
+  it('is one Tab stop and moves with the arrows', async () => {
+    await open('/applied');
+    const rows = () => [...element.querySelectorAll<HTMLElement>('app-data-table tbody tr')];
+
+    expect(rows().filter((row) => row.tabIndex === 0)).toHaveLength(1);
+    rows()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await settle();
+
+    expect(url()).toBe('/applied?id=a1');
+    expect(rows()[1].tabIndex).toBe(0);
+    expect(rows()[0].tabIndex).toBe(-1);
+  });
+
   it('moves with j and k within the page and opens the vacancy with o', async () => {
     await open('/applied');
 
@@ -233,16 +274,16 @@ describe('AppliedPage', () => {
     expect(asked).toEqual(['segment=open&page=0']);
   });
 
-  it('says nothing was sent yet and leads to Prepare', async () => {
+  it('says nothing was applied yet and leads to Prepare, without a pane', async () => {
     await open('/applied', () =>
       applicationPage([], { counts: { open: 0, follow_up: 0, closed: 0, all: 0 } }),
     );
 
-    expect(texts('app-empty-state h3')).toEqual(['Nothing sent yet']);
-    expect(element.querySelector('app-metrics')).toBeNull();
+    expect(texts('app-empty-state h3')).toEqual(['Nothing applied yet']);
     expect(element.querySelector('app-toolbar')).toBeNull();
-    expect(texts('.pane-empty')).toEqual(['Nothing selected']);
-    expect(texts('app-empty-state button')).toEqual(['Go to Prepare', 'Register an application']);
+    expect(element.querySelector('app-applied-pane')).toBeNull();
+    expect(element.querySelector('.sheet')?.classList).toContain('no-pane');
+    expect(texts('app-empty-state button')).toEqual(['Go to Prepare']);
 
     await click('Go to Prepare');
     expect(url()).toBe('/prepare');
@@ -253,19 +294,25 @@ describe('AppliedPage', () => {
     await click('Follow up');
 
     expect(texts('app-empty-state h3')).toEqual(['Nothing to follow up']);
+    expect(texts('app-empty-state p')).toEqual([
+      'An application waits for a follow-up after 14 quiet days.',
+    ]);
   });
 
   it('says the list did not load and reads it again on Try again', async () => {
     let fail = true;
     await open('/applied', (params) => (fail ? null : openPages(params)));
 
-    expect(texts('.load-error h3')).toEqual(['Could not read the applications']);
-    expect(element.querySelector('.load-error')?.getAttribute('role')).toBe('alert');
+    expect(texts('app-load-problem .text')).toEqual([
+      'The applications did not load. The server failed; its log says why.',
+    ]);
+    expect(element.querySelector('app-load-problem [role=alert]')).not.toBeNull();
+    expect(element.querySelector('.sheet')?.classList).toContain('no-pane');
 
     fail = false;
     await click('Try again');
 
-    expect(element.querySelector('.load-error')).toBeNull();
+    expect(element.querySelector('app-load-problem')).toBeNull();
     expect(element.querySelectorAll('app-data-table tbody tr')).toHaveLength(50);
   });
 
@@ -333,7 +380,7 @@ describe('AppliedPage', () => {
       expect(dialog()).toBeNull();
       expect(asked.at(-1)).toBe('segment=open&around=a70');
       expect(url()).toBe('/applied?id=a70');
-      expect(texts('.line-msg')).toEqual(['Registered: BRISAGO AG, Engineer 70, sent 6 Nov.']);
+      expect(texts('.line-msg')).toEqual(['Registered: BRISAGO AG, Engineer 70.']);
       expect(texts('tr.is-current .role')).toEqual(['Engineer 70']);
     });
 

@@ -16,6 +16,8 @@ import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { Confirm } from '../../shared/confirm/confirm';
 import { Question } from '../../shared/confirm/question';
+import { DayField } from '../../shared/day-field/day-field';
+import { StatusIcon } from '../../shared/status-icon/status-icon';
 import { appliedDay, FINAL_STATUSES } from '../applied-view';
 import { I18n } from '../../i18n/i18n';
 
@@ -38,7 +40,7 @@ export const NOTE_LIMIT = 500;
  */
 @Component({
   selector: 'app-event-form',
-  imports: [FormField, Confirm],
+  imports: [FormField, Confirm, DayField, StatusIcon],
   template: `
     <form
       class="pane-form"
@@ -46,7 +48,10 @@ export const NOTE_LIMIT = 500;
       (submit)="send($event)"
       (keydown.escape)="cancel($event)"
     >
-      <h4 id="event-form-title">{{ t().applied.event.title }}</h4>
+      <div class="form-head">
+        <h4 id="event-form-title">{{ name() }}</h4>
+        <app-status-icon kind="info" [label]="hint()" reach />
+      </div>
       @if (error(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       }
@@ -62,24 +67,21 @@ export const NOTE_LIMIT = 500;
         </label>
         <label class="field-group">
           <span class="field-label">{{ t().applied.event.day }}</span>
-          <input
-            #day
-            class="field"
-            type="date"
+          <app-day-field
             [value]="draft().at"
+            (valueChange)="setDay($event)"
+            [today]="today()"
             [min]="from()"
-            [max]="today()"
-            (input)="setDay(day.value)"
           />
         </label>
       </div>
       <label class="field-group">
         <span class="field-label"
-          >{{ t().applied.event.note
-          }}<span class="count" aria-hidden="true"
-            >{{ draft().note.length }} / {{ limit }}</span
-          ></span
-        >
+          >{{ t().applied.event.note }}
+          @if (draft().note.length >= countFrom) {
+            <span class="count" aria-hidden="true">{{ draft().note.length }} / {{ limit }}</span>
+          }
+        </span>
         <textarea
           #note
           class="field"
@@ -88,12 +90,11 @@ export const NOTE_LIMIT = 500;
         ></textarea>
       </label>
       <div class="foot">
-        <span class="hint">{{ hint() }}</span>
         <button type="button" class="btn" (click)="cancelled.emit()">
           {{ t().applied.event.cancel }} <kbd>Esc</kbd>
         </button>
         <button type="submit" class="btn primary" [disabled]="!ready() || busy()">
-          {{ t().applied.event.add }}
+          {{ name() }}
         </button>
       </div>
     </form>
@@ -120,6 +121,8 @@ export class EventForm {
   readonly cancelled = output();
 
   protected readonly limit = NOTE_LIMIT;
+  /** The counter shows near the limit only. */
+  protected readonly countFrom = NOTE_LIMIT - 100;
   protected readonly draft = signal<EventDraft>({ status: '', at: '', note: '' });
   protected readonly eventForm = form(this.draft, (path) => {
     maxLength(path.note, NOTE_LIMIT);
@@ -147,13 +150,18 @@ export class EventForm {
     if (this.status() === null) return app.appliedAt;
     return app.events.filter((event) => event.status !== null).at(-1)?.at ?? app.appliedAt;
   });
+  /** A day is typed and a status is chosen or a note written. */
   protected readonly ready = computed(
-    () => this.status() !== null || this.draft().note.trim() !== '',
+    () =>
+      this.draft().at >= this.from() && (this.status() !== null || this.draft().note.trim() !== ''),
+  );
+  private readonly final = computed(() => FINAL_STATUSES.includes(this.application().status));
+  /** One name for the button that opened the form, its heading and its submit. */
+  protected readonly name = computed(() =>
+    this.final() ? this.t().applied.pane.addNote : this.t().applied.pane.addEvent,
   );
   protected readonly hint = computed(() =>
-    FINAL_STATUSES.includes(this.application().status)
-      ? this.t().applied.event.noteKeepsStatus
-      : this.t().applied.event.cannotRemove,
+    this.final() ? this.t().applied.event.noteKeepsStatus : this.t().applied.event.cannotRemove,
   );
 
   constructor() {
@@ -201,7 +209,7 @@ export class EventForm {
     this.question.set({
       title: w.event.markAs(word),
       text: w.event.becomes(app.role, app.company, word),
-      confirm: w.event.add,
+      confirm: w.event.mark(word),
     });
   }
 

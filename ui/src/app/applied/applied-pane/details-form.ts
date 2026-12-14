@@ -14,6 +14,8 @@ import { form, FormField, maxLength } from '@angular/forms/signals';
 import { Application } from '../../api/application';
 import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
+import { DayField } from '../../shared/day-field/day-field';
+import { StatusIcon } from '../../shared/status-icon/status-icon';
 import { I18n } from '../../i18n/i18n';
 
 /** The longest channel or salary the server takes. */
@@ -34,7 +36,7 @@ interface DetailsDraft {
  */
 @Component({
   selector: 'app-details-form',
-  imports: [FormField],
+  imports: [FormField, DayField, StatusIcon],
   template: `
     <form
       class="pane-form"
@@ -42,19 +44,20 @@ interface DetailsDraft {
       (submit)="save($event)"
       (keydown.escape)="cancel($event)"
     >
-      <h4 id="details-form-title">{{ t().applied.details.title }}</h4>
+      <div class="form-head">
+        <h4 id="details-form-title">{{ t().applied.details.title }}</h4>
+        <app-status-icon kind="info" [label]="t().applied.details.hint" reach />
+      </div>
       @if (error(); as message) {
         <p class="notice-error" role="alert">{{ message }}</p>
       }
       <label class="field-group">
-        <span class="field-label">{{ t().applied.details.sent }}</span>
-        <input
-          #sent
-          class="field"
-          type="date"
+        <span class="field-label">{{ t().applied.details.applied }}</span>
+        <app-day-field
           [value]="draft().appliedAt"
+          (valueChange)="setSent($event)"
+          [today]="today()"
           [max]="latest()"
-          (input)="setSent(sent.value)"
         />
       </label>
       <label class="field-group">
@@ -75,11 +78,10 @@ interface DetailsDraft {
         />
       </label>
       <div class="foot">
-        <span class="hint">{{ t().applied.details.hint }}</span>
         <button type="button" class="btn" (click)="cancelled.emit()">
           {{ t().applied.details.cancel }} <kbd>Esc</kbd>
         </button>
-        <button type="submit" class="btn primary" [disabled]="busy()">
+        <button type="submit" class="btn primary" [disabled]="busy() || draft().appliedAt === ''">
           {{ t().applied.details.save }}
         </button>
       </div>
@@ -124,7 +126,7 @@ export class DetailsForm {
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.busy()) return;
+    if (this.busy() || this.draft().appliedAt === '') return;
     const app = this.application();
     const { appliedAt, channel, salary } = this.draft();
     this.busy.set(true);
@@ -154,7 +156,7 @@ export class DetailsForm {
 
   private refused(error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.error.set(`${problemMessage(error, this.t().problem)} ${this.t().applied.event.kept}`);
+      this.error.set(`${problemMessage(error, this.t().problem)} ${this.t().applied.details.kept}`);
       this.stale.emit();
       return;
     }

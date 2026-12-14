@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 import {
   Application,
@@ -22,26 +23,28 @@ import { problemMessage } from '../api/problem';
 import { SEARCH_DEBOUNCE_MS } from '../collect/raw-page';
 import { isoDay } from '../digest/digest-page';
 import { currentOf } from '../evaluate/list-keys';
+import { phoneWidth } from '../evaluate/phone';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { KeyHint, KeyHints } from '../shared/key-hints/key-hints';
 import { I18n } from '../i18n/i18n';
 import { ignoredKey } from '../shared/keys';
-import { Metrics } from '../shared/metrics/metrics';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { Sheet } from '../shared/sheet/sheet';
+import { Tip } from '../shared/tip/tip';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { AppliedPane } from './applied-pane/applied-pane';
 import { RegisterDialog } from './register-dialog/register-dialog';
 import {
-  appliedDay,
-  appliedMetrics,
   emptyText,
   lastActivity,
   reminderPill,
-  statusPill,
+  rowStatusPill,
+  segmentHints,
+  when,
 } from './applied-view';
 
 /** The zone of the pipeline on a server without settings, as there. */
@@ -55,13 +58,15 @@ export interface AppliedRow {
   readonly company: string;
   /** The company's logo; `null` for the initials. */
   readonly logo: string | null;
-  readonly sent: string;
-  /** ` · sent 6 Nov`, after the company on a narrow screen. */
-  readonly sentNarrow: string;
-  readonly status: { readonly text: string; readonly tone: PillTone };
+  /** `6 Nov`, `today`: in its column, and after the company on a narrow screen. */
+  readonly applied: string;
+  /** `null` for Applied, which is not printed. */
+  readonly status: { readonly text: string; readonly tone: PillTone } | null;
   /** Follow up or No answer; `null` for none. */
   readonly reminder: { readonly text: string; readonly tone: PillTone } | null;
+  /** The last thing that happened; empty when nothing did. */
   readonly what: string;
+  /** Its day and the quiet days; empty for none. */
   readonly when: string;
 }
 
@@ -74,8 +79,10 @@ export interface AppliedRow {
 @Component({
   selector: 'app-applied-page',
   imports: [
+    NgTemplateOutlet,
     Sheet,
-    Metrics,
+    LoadProblem,
+    Tip,
     Toolbar,
     DataTable,
     CellTemplate,
@@ -150,15 +157,23 @@ export class AppliedPage {
     return isoDay(new Date(), zone);
   });
 
-  protected readonly nothingSent = computed(() => this.found()?.counts.all === 0);
-  protected readonly metrics = computed(() => {
-    const found = this.found();
-    return found ? appliedMetrics(this.t().applied, this.i18n.formats(), found) : [];
-  });
+  /** Under 900px the pane opens under the current row. */
+  protected readonly phone = phoneWidth();
+  /** The list and the settings answered: the page shows its blocks together, so nothing moves after. */
+  protected readonly ready = computed(
+    () => (this.found() !== null || this.loadError() !== null) && !this.settings.isLoading(),
+  );
+  protected readonly nothingApplied = computed(() => this.found()?.counts.all === 0);
   protected readonly segments = computed<Segment[]>(() => {
-    const counts = this.found()?.counts;
-    const w = this.t().applied.page.segments;
-    return SEGMENTS.map((id) => ({ id, label: w[id], count: counts?.[id] ?? null }));
+    const found = this.found();
+    const w = this.t().applied;
+    const hints = found ? segmentHints(w, this.i18n.formats(), found) : {};
+    return SEGMENTS.map((id) => ({
+      id,
+      label: w.page.segments[id],
+      count: found?.counts[id] ?? null,
+      hint: id === 'open' || id === 'closed' ? hints[id] : undefined,
+    }));
   });
   protected readonly empty = computed(() =>
     emptyText(this.t().applied, this.segment(), this.q() || null),
@@ -168,7 +183,14 @@ export class AppliedPage {
     const c = this.t().applied.page.columns;
     return [
       { key: 'application', header: c.application },
-      { key: 'sent', header: c.sent, muted: true, nowrap: true, wide: true, besidePane: true },
+      {
+        key: 'applied',
+        header: c.applied,
+        muted: true,
+        nowrap: true,
+        wide: true,
+        besidePane: true,
+      },
       { key: 'status', header: c.status },
       { key: 'last', header: c.last, wide: true },
     ];
@@ -195,9 +217,8 @@ export class AppliedPage {
           role: item.role,
           company: item.company,
           logo: this.logos.logo(item.companyId),
-          sent: appliedDay(f, item.appliedAt, today),
-          sentNarrow: ` · ${w.page.sentOn(appliedDay(f, item.appliedAt, today))}`,
-          status: statusPill(w, item.status),
+          applied: when(w, f, item.appliedAt, today),
+          status: rowStatusPill(w, item.status),
           reminder: reminderPill(w, item),
           what: last.what,
           when: last.when,
@@ -205,12 +226,16 @@ export class AppliedPage {
       };
     });
   });
+  /** A form is open in the pane: Esc closes it. */
+  protected readonly formShown = signal(false);
+  /** The keys that do something now. */
   protected readonly keys = computed<readonly KeyHint[]>(() => {
     const w = this.t().applied.page.keys;
-    return [
-      { keys: ['j', 'k'], label: w.move },
-      { keys: ['o'], label: w.open },
-    ];
+    const hints: KeyHint[] = [];
+    if (this.rows().length > 1) hints.push({ keys: ['j', 'k'], label: w.move });
+    if (this.formShown()) return [...hints, { keys: ['Esc'], label: w.closeForm }];
+    if (this.selected()?.vacancyId) hints.push({ keys: ['o'], label: w.open });
+    return hints;
   });
   protected readonly registering = signal(false);
   /** The line above the table after a registration; `null` for none. */
@@ -271,9 +296,8 @@ export class AppliedPage {
 
   protected onRegistered(application: Application): void {
     this.registering.set(false);
-    const day = appliedDay(this.i18n.formats(), application.appliedAt, this.today());
     this.registered.set(
-      this.t().applied.page.registeredText(application.company, application.role, day),
+      this.t().applied.page.registeredText(application.company, application.role),
     );
     this.show(application.id);
   }
@@ -344,7 +368,7 @@ export class AppliedPage {
     this.select(ids[at]);
     queueMicrotask(() =>
       this.host.nativeElement
-        .querySelectorAll<HTMLElement>('app-data-table tbody tr')
+        .querySelectorAll<HTMLElement>('app-data-table tbody tr[data-key]')
         [at]?.focus({ preventScroll: true }),
     );
   }

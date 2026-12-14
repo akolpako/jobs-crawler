@@ -18,10 +18,10 @@ h2 {
   font-size: var(--t-head);
   font-weight: 500;
 }
-.lead {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: var(--t-body);
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .grid {
   display: grid;
@@ -57,12 +57,6 @@ summary {
   font-size: var(--t-body);
   font-weight: 500;
 }
-summary small {
-  margin-left: 6px;
-  color: var(--muted);
-  font-size: var(--t-meta);
-  font-weight: 400;
-}
 .note {
   margin-top: 10px;
 }
@@ -76,23 +70,16 @@ summary small {
 .add {
   margin-top: 8px;
 }
-.state-note {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
+/* Stored already: the row of a problem, a sentence and its button. */
+.stored {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
   margin-top: 16px;
-  padding: 10px 12px;
-  border-radius: var(--r-m);
-  background: var(--panel-2);
-  color: var(--muted);
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
   font-size: var(--t-body);
-}
-.state-note b {
-  color: var(--text);
-  font-weight: 500;
-}
-.state-note .btn {
-  margin-top: 8px;
 }
 .notice-error {
   margin: 16px 0 0;
@@ -106,6 +93,11 @@ summary small {
   margin-top: 20px;
 }
 /* A phone: the dialog takes the screen, the fields one under another. */
+@media (max-width: 899px) {
+  summary {
+    padding-block: 10px;
+  }
+}
 @media (max-width: 599px) {
   dialog {
     width: 100vw;
@@ -122,8 +114,20 @@ summary small {
   .filerow {
     grid-template-columns: 1fr auto;
   }
+  .stored {
+    grid-template-columns: 18px minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .stored .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
   .filerow .path {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+}
+/* The day takes its cell, as the fields beside it. */
+app-day-field ::ng-deep .day-field {
+  max-width: none;
 }

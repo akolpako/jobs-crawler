@@ -107,7 +107,7 @@ describe('CollectPage', () => {
       [
         'LinkedIn',
         '38 / 400',
-        expect.stringMatching(/^blocked on page 2 · retry after \d\d:\d\d$/),
+        expect.stringMatching(/^blocked on page 2 · retry (after \d\d:\d\d|.+, \d\d:\d\d)$/),
       ],
     ]);
     expect(rows[0].querySelector('.use')?.getAttribute('aria-description')).toBe(

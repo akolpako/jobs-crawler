@@ -15,6 +15,7 @@ import { form, FormField, maxLength } from '@angular/forms/signals';
 import { Application, ApplicationFile } from '../../api/application';
 import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
+import { DayField } from '../../shared/day-field/day-field';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
 import { appliedDay } from '../applied-view';
 import { I18n } from '../../i18n/i18n';
@@ -48,13 +49,13 @@ interface FileRow {
 
 /**
  * The registration of an application sent outside the pipeline, modal and on the whole screen under 600px: company
- * and role, the posting link, the day sent (today by default, no later), channel, salary, and folded the note path
+ * and role, the posting link, the day applied (today by default, no later), channel, salary, and folded the note path
  * and the files. A new application closes it (`registered`). One stored already, which the server answers with 200
  * and leaves unchanged, is named in the dialog with Show it (`shown`). A refusal is the server's sentence in it.
  */
 @Component({
   selector: 'app-register-dialog',
-  imports: [FormField, StatusIcon],
+  imports: [FormField, StatusIcon, DayField],
   templateUrl: './register-dialog.html',
   styleUrl: './register-dialog.css',
 })
@@ -95,8 +96,8 @@ export class RegisterDialog {
     return found ? appliedDay(this.i18n.formats(), found.appliedAt, this.today()) : '';
   });
   protected readonly ready = computed(() => {
-    const { company, role } = this.draft();
-    return company.trim() !== '' && role.trim() !== '';
+    const { company, role, appliedAt } = this.draft();
+    return company.trim() !== '' && role.trim() !== '' && appliedAt !== '';
   });
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
@@ -192,7 +193,7 @@ export class RegisterDialog {
       company: draft.company.trim(),
       role: draft.role.trim(),
       link: draft.link.trim() || null,
-      appliedAt: draft.appliedAt || this.today(),
+      appliedAt: draft.appliedAt,
       channel: draft.channel.trim() || null,
       salary: draft.salary.trim() || null,
       notePath: draft.notePath.trim() || null,

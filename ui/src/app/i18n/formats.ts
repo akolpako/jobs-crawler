@@ -8,6 +8,37 @@ function startOfDay(at: Date): number {
   return new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 }
 
+/** The day `days` after the ISO day `iso`. */
+function shiftDay(iso: string, days: number): string {
+  const date = new Date(`${iso}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The ISO day itself when the calendar has it (no 31 Feb); `null` otherwise. */
+function validDay(iso: string): string | null {
+  const date = new Date(`${iso}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** The names of a month in a locale, lower case without dots: alone and in a date, short and long. */
+function monthNames(locale: string, month: number): string[] {
+  const date = new Date(Date.UTC(2026, month - 1, 15, 12));
+  const names = new Set<string>();
+  for (const style of ['short', 'long'] as const) {
+    names.add(new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' }).format(date));
+    const inDate = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      month: style,
+      timeZone: 'UTC',
+    })
+      .formatToParts(date)
+      .find((part) => part.type === 'month')?.value;
+    if (inDate) names.add(inDate);
+  }
+  return [...names].map((name) => name.toLocaleLowerCase(locale).replace(/\./g, ''));
+}
+
 /** The formats of dates, numbers and names of languages in one language of the interface. */
 export class Formats {
   private readonly dateTimeFormat: Intl.DateTimeFormat;
@@ -111,6 +142,54 @@ export class Formats {
   /** `Nov 2026`. */
   month(at: string | Date): string {
     return this.monthFormat.format(toDate(at));
+  }
+
+  /**
+   * The ISO day a person typed, as the app writes it or shorter: `today`, `yesterday` in the language, `10 Dec`,
+   * `10. Dez.`, `10 дек. 2025 г.`, `10.12.`, `2026-12-10`. A day without a year is the last such day up to `today`.
+   * `null` for text that names no day.
+   */
+  parseDay(text: string, today: string): string | null {
+    const typed = text.trim().toLocaleLowerCase(this.locale).replace(/\s+/g, ' ');
+    if (!typed) return null;
+    if (typed === this.relativeWord(0)) return today;
+    if (typed === this.relativeWord(-1)) return shiftDay(today, -1);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(typed)) return validDay(typed);
+    const numeric = /^(\d{1,2})[./](\d{1,2})[./]?(\d{4})?$/.exec(typed);
+    if (numeric) return this.dayIn(Number(numeric[1]), Number(numeric[2]), numeric[3], today);
+    const named = /^(\d{1,2})\.? ?(\p{L}+)\.?,? ?(?:(\d{4})(?: ?г\.?)?)?$/u.exec(typed);
+    if (!named) return null;
+    const month = this.monthOf(named[2]);
+    return month === null ? null : this.dayIn(Number(named[1]), month, named[3], today);
+  }
+
+  private relativeWord(days: number): string {
+    return this.relativeDay.format(days, 'day').toLocaleLowerCase(this.locale);
+  }
+
+  /** The month 1–12 whose name starts with the first three letters typed, in its short or long form. */
+  private monthOf(word: string): number | null {
+    if (word.length < 3) return null;
+    const start = word.slice(0, 3);
+    for (let month = 1; month <= 12; month++) {
+      const names = monthNames(this.locale, month);
+      if (names.some((name) => name.startsWith(start))) return month;
+    }
+    return null;
+  }
+
+  private dayIn(
+    day: number,
+    month: number,
+    year: string | undefined,
+    today: string,
+  ): string | null {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const thisYear = Number(today.slice(0, 4));
+    const iso = (y: number) => validDay(`${y}-${pad(month)}-${pad(day)}`);
+    if (year) return iso(Number(year));
+    const found = iso(thisYear);
+    return found !== null && found > today ? iso(thisYear - 1) : found;
   }
 
   /** `a, b and c`. */

@@ -70,22 +70,40 @@ describe('DetailsForm', () => {
     return http.expectOne({ method: 'PATCH', url: `/api/applications/${WITH_EVENTS.id}` });
   }
 
-  it('starts with the stored day sent, channel and salary', async () => {
+  it('starts with the stored day applied, channel and salary', async () => {
     await render(WITH_EVENTS);
 
-    expect(inputs().map((field) => field.value)).toEqual(['2026-11-06', 'jobs.ch', 'CHF 150k']);
+    expect(inputs().map((field) => field.value)).toEqual(['6 Nov', 'jobs.ch', 'CHF 150k']);
   });
 
-  it('ends the day sent at the first event', async () => {
+  it('ends the day applied at the first event', async () => {
     await render(WITH_EVENTS);
 
-    expect(inputs()[0].max).toBe('2026-11-09');
+    await type(0, '10 Nov');
+    expect(inputs()[0].getAttribute('aria-invalid')).toBe('true');
+    await type(0, '9 Nov');
+    await save();
+
+    expect(patch().request.body.appliedAt).toBe('2026-11-09');
   });
 
-  it('ends the day sent today without events', async () => {
+  it('ends the day applied today without events', async () => {
     await render(application());
 
-    expect(inputs()[0].max).toBe(TODAY);
+    await type(0, 'today');
+    await save();
+
+    expect(patch().request.body.appliedAt).toBe(TODAY);
+  });
+
+  it('saves nothing while the day names no day', async () => {
+    await render(application());
+
+    await type(0, 'last week');
+    await save();
+
+    http.expectNone({ method: 'PATCH' });
+    expect(element.querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
   });
 
   it('sends an emptied channel and salary as empty strings', async () => {
@@ -133,7 +151,7 @@ describe('DetailsForm', () => {
     await answered();
 
     expect(element.querySelector('.notice-error')?.textContent?.trim()).toBe(
-      'The application changed meanwhile. The pane shows it as stored now; your note is kept.',
+      'The application changed meanwhile. What you typed is kept.',
     );
     expect(inputs()[1].value).toBe('A recruiter');
     expect(stale).toBe(1);

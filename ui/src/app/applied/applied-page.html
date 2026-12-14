@@ -1,6 +1,11 @@
 <!-- The screen has no side panel to name it: its title for a screen reader, above the visible h2 of the list. -->
 <h1 class="screen-title">{{ t().screens.applied }}</h1>
-<app-sheet variant="wide" [stackPane]="selected() !== null" [paneLabel]="t().applied.page.pane">
+<app-sheet
+  variant="wide"
+  [stackPane]="!phone()"
+  [noPane]="selected() === null || phone()"
+  [paneLabel]="t().applied.page.pane"
+>
   <div list>
     <div class="screen-head">
       <div>
@@ -11,28 +16,27 @@
       </button>
     </div>
 
-    @if (loadError(); as message) {
-      <div class="load-error" role="alert">
-        <h3>{{ t().applied.page.readFailed }}</h3>
-        <p>{{ message }}</p>
-        <button type="button" class="btn" (click)="tryAgain()">
-          {{ t().applied.page.tryAgain }}
-        </button>
-      </div>
-    } @else if (nothingSent()) {
+    <!-- The list and the pane come together once the reads that set their heights answer. -->
+    @if (!ready()) {
+      <p class="note" role="status">{{ t().common.loading }}</p>
+    } @else if (loadError(); as message) {
+      <app-load-problem
+        class="message"
+        [text]="t().applied.page.readFailed(message)"
+        [fix]="t().applied.page.tryAgain"
+        (retried)="tryAgain()"
+      />
+    } @else if (nothingApplied()) {
       <div class="list-empty">
         <app-empty-state
           kind="empty"
-          [title]="t().applied.page.nothingSentTitle"
-          [text]="t().applied.page.nothingSentText"
+          [title]="t().applied.page.nothingAppliedTitle"
+          [text]="t().applied.page.nothingAppliedText"
           [actionLabel]="t().applied.page.goToPrepare"
           (action)="goToPrepare()"
-          [secondaryLabel]="t().applied.page.register"
-          (secondary)="register()"
         />
       </div>
     } @else if (found(); as result) {
-      <div class="metrics"><app-metrics [metrics]="metrics()" /></div>
       <app-toolbar
         [segments]="segments()"
         [selected]="segment()"
@@ -50,24 +54,28 @@
           [columns]="columns()"
           [rows]="rows()"
           [selectable]="true"
+          [roving]="true"
           [current]="current()"
           [busy]="read.isLoading()"
+          [expansion]="phone() ? paneTemplate : null"
           (picked)="select($event)"
         >
           <ng-template appCell="application" let-row>
             <span class="who">
               <app-company-avatar [name]="row.company" [size]="28" [logo]="row.logo" />
               <span class="text">
-                <b class="role" [title]="row.role">{{ row.role }}</b>
+                <b class="role" [appTip]="row.role" tipCut="">{{ row.role }}</b>
                 <span class="company"
-                  >{{ row.company }}<span class="sent-narrow">{{ row.sentNarrow }}</span></span
+                  >{{ row.company }}<span class="applied-narrow"> · {{ row.applied }}</span></span
                 >
               </span>
             </span>
           </ng-template>
           <ng-template appCell="status" let-row>
             <span class="status">
-              <app-pill [text]="row.status.text" [tone]="row.status.tone" />
+              @if (row.status; as status) {
+                <app-pill [text]="status.text" [tone]="status.tone" />
+              }
               @if (row.reminder; as reminder) {
                 <app-pill [text]="reminder.text" [tone]="reminder.tone" />
               }
@@ -75,26 +83,29 @@
           </ng-template>
           <ng-template appCell="last" let-row>
             <span class="last">
-              <span class="what" [title]="row.what">{{ row.what }}</span>
-              <span class="when">{{ row.when }}</span>
+              @if (row.what) {
+                <span class="what" [appTip]="row.what" tipCut="">{{ row.what }}</span>
+              }
+              @if (row.when) {
+                <span class="when">{{ row.when }}</span>
+              }
             </span>
           </ng-template>
         </app-data-table>
-        <app-pager
-          [page]="result.page"
-          (pageChange)="turnPage($event)"
-          [size]="result.size"
-          [total]="result.total"
-          [label]="t().applied.page.pages"
-          [order]="t().applied.page.newestSentFirst"
-        />
+        @if (result.total > result.size) {
+          <app-pager
+            [page]="result.page"
+            (pageChange)="turnPage($event)"
+            [size]="result.size"
+            [total]="result.total"
+            [label]="t().applied.page.pages"
+          />
+        }
       } @else {
         <div class="list-empty">
           <app-empty-state kind="empty" [title]="empty().title" [text]="empty().text" />
         </div>
       }
-    } @else {
-      <p class="note" role="status">{{ t().common.loading }}</p>
     }
     @if (registering()) {
       <app-register-dialog
@@ -106,17 +117,23 @@
     }
   </div>
   <div pane>
-    @if (selected(); as application) {
-      <app-applied-pane
-        [application]="application"
-        [today]="today()"
-        [logo]="selectedLogo()"
-        (open)="openVacancy()"
-        (changed)="readAgain()"
-      />
-    } @else {
-      <p class="pane-empty">{{ t().applied.page.nothingSelected }}</p>
+    @if (!phone()) {
+      <ng-container [ngTemplateOutlet]="paneTemplate" />
     }
   </div>
   <app-key-hints keys [hints]="keys()" />
 </app-sheet>
+
+<ng-template #paneTemplate>
+  @if (ready() && selected(); as application) {
+    <app-applied-pane
+      [application]="application"
+      [today]="today()"
+      [logo]="selectedLogo()"
+      [inline]="phone()"
+      (open)="openVacancy()"
+      (changed)="readAgain()"
+      (formShown)="formShown.set($event)"
+    />
+  }
+</ng-template>

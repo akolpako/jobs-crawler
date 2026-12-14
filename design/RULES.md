@@ -1,8 +1,7 @@
-# House rules of the lean mockups
+# House rules
 
-Decisions of the owner for the reworked mockups in `design/lean/`. They apply to every page. Where
-they differ from `design/README.md`, they win, and the difference is listed at the end so the README can be
-updated with the product change.
+Decisions of the owner for the look and the words of every page and mockup. `README.md` beside this file says how a
+mockup becomes Angular code; where the two differ, these rules win.
 
 ## Rules for every page
 
@@ -92,11 +91,11 @@ updated with the product change.
 
 ## Every other page
 
-- The reworked Digest and Review in `design/lean/` are the reference: a pattern solved there
+- Digest and Review are the reference: a pattern solved there
   (collapsed hint, "Keys ?", chips with a bubble, the company brief, a problem row with its button, the
   bubble itself) is reused as it is, not solved again in another way.
 - A pane that shows a rated vacancy (Evaluate → Rated, the Vacancy page) is the Review pane.
-- Numbers are the same on every page: Found 452, Fully loaded 166, Rated 15, 2 to evaluate (both skipped),
+- Numbers are the same on every mockup: Found 455, Fully loaded 169, Rated 18, 2 to evaluate (both skipped),
   5 new in Review, 2 to apply. Applied lists 8 applications, 2 of them from the pipeline (the funnel's 2).
 - A page without stage counters has no metric strip: the segments of the list carry the counts.
 - A section with nothing in it is left out, not printed empty ("not recorded", "no link", "—").
@@ -115,20 +114,3 @@ updated with the product change.
   with the overflow menu and full names; what only opens a bubble has a 40px touch area.
 - Meaning never by colour alone (a dot marks "required" and a high priority).
 - Mock data: today is 10 Dec 2026, one CV owner, one vacancy in one state on all pages.
-
-## Differences from design/README.md
-
-- Digest sub-line (README: open vacancies; the last collection under the Collect tile).
-- Funnel of all time (README: funnel of the week) and its shape.
-- No captions under stage tiles.
-- Status of a healthy source without text (README: icon plus text).
-- Score in the heading instead of "score and its breakdown above the chips".
-- Bubble instead of `title` for Score, Site badge, Status icon, row counts.
-- Touch sizes under 900px (README: 28px buttons).
-- Digest on a phone: stages in one row (README: large tiles).
-- Applied without the metric strip; "Sent" is "Applied".
-- Settings: save bar for Schedule and AI, select on a phone, limits line without values, shape of a
-  proposal card, tier rows without description, no "not set" tag.
-- Prepare: one problem row for a missing CV instead of the violet "Add CV"; side panel without group labels.
-- Evaluate: no separate Skipped list; the list is one Tab stop.
-- Pipeline sheet drawn by the shared strip and tiles, without captions.

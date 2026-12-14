@@ -6,173 +6,111 @@
 <title>Pipeline pictures</title>
 <link rel="stylesheet" href="app.css">
 <style>
-  /* The pictures, the flow, its marks and the facts of Digest are in app.css; this page lays them out alone. */
+  /* The pictures, the strip, the flow and its marks are in app.css; this page lays them out alone: the strip on the
+     app background and the tiles on the sheet, as the screens draw them. */
   body { padding: 24px 16px 64px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   h1 { font-size: var(--t-title); font-weight: 500; }
-  .lead { max-width: 70ch; margin-top: 4px; color: var(--muted); }
 
   /* Demo controls */
-  .states { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 8px; }
-  .states button { padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-m); background: var(--panel); cursor: pointer; }
-  .states button[aria-pressed="true"] { border-color: var(--btn); background: var(--btn); color: #fff; }
+  .states.seg { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin: 16px 0 8px; }
 
   .option { margin-top: 16px; padding: 20px 20px 22px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--panel); }
-  .option h2 { font-size: var(--t-head); font-weight: 500; }
-  .option .note { max-width: 70ch; margin-top: 2px; }
+  .option h2 { margin-bottom: 12px; font-size: var(--t-head); font-weight: 500; }
   .option .bdg, .option .run { border-color: var(--panel); }
-  .scroll { overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
-  .flow { padding-top: 22px; }
-  .tile { cursor: pointer; }
-  .stage[aria-current] .tile { box-shadow: none; }
 
-  /* The small flow: the strip of an earlier draft, kept for the pictures at that size */
-  .flow.small { --tile: 56px; min-width: 560px; max-width: 720px; padding: 14px 0 0; }
-  .flow.small .stage { width: 84px; }
-  .flow.small .name { margin-top: 4px; font-weight: 500; }
-  .flow.small .bdg { min-width: 20px; height: 20px; padding: 0 4px; }
-  .flow.small .bdg.you, .flow.small .bdg.warn { top: -8px; right: -8px; }
-  .flow.small .bdg.ai { top: -8px; left: -8px; }
-  .flow.small .run { right: -8px; bottom: -8px; width: 24px; height: 24px; border-width: 2px; }
-  .flow.small .run svg { width: 9px; height: 9px; }
+  .sheet-strip { display: flex; align-items: center; min-height: var(--top); margin: 0 -20px -22px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-l) var(--r-l); background: var(--bg); }
+  .sheet-strip .topbar { position: static; flex: 1; min-width: 0; }
+  .option .sheet-strip .run { border-color: var(--bg); }
+  .flow { padding-top: 12px; }
 
-  /* Legend */
-  .legend { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin-top: 14px; }
-  .legend dt { display: flex; justify-content: center; }
-  .legend .bdg, .legend .run { position: static; }
+  /* Marks: the mark and a word or two; the bubble says the rest. */
+  .legend { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+  .legend > div { display: flex; align-items: center; gap: 8px; border-radius: var(--r-s); }
   .legend dd { color: var(--muted); }
+  .legend .bdg { position: static; }
+  /* Relative, so the touch area of app.css stays around the mark. */
+  .legend .run { position: relative; right: auto; bottom: auto; cursor: default; }
+
+  @media (max-width: 899px) {
+    .states.seg button { min-height: 40px; }
+    .option { padding: 16px 12px 18px; }
+    .sheet-strip { margin: 0 -12px -18px; }
+    .legend > div { min-height: 40px; }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>Pipeline pictures</h1>
-  <p class="lead">Five stages a vacancy goes through, with invented numbers. Switch the state to see what moves; nothing moves while the pipeline is idle.</p>
-
-  <div class="states" role="group" aria-label="Demo state">
-    <button data-set="idle">Idle</button>
-    <button data-set="collect">Collect is running</button>
-    <button data-set="evaluate">Evaluate is running</button>
-    <button data-set="blocked">A source is blocked</button>
-    <button data-set="clear">Nothing waits</button>
-  </div>
+  <div class="states seg" role="group" aria-label="Demo state"></div>
 
   <section class="option">
-    <h2>Strip, on top of every screen</h2>
-    <p class="note">Navigation between the stages. A picture, one word and marks on the corners; the details are in the tooltip and on the stage's screen. Review is the open screen here.</p>
-    <div class="scroll"><ol class="flow small" id="strip"></ol></div>
+    <h2>Strip</h2>
+    <div class="sheet-strip"><nav id="rail" hidden></nav><header class="topbar"><ol class="strip" id="strip"></ol></header></div>
   </section>
 
   <section class="option">
-    <h2>On Digest, with numbers</h2>
-    <p class="note">The same flow, larger, with what waits at each stage and what dropped out there.</p>
-    <div class="scroll"><ol class="flow" id="digest"></ol></div>
+    <h2>Digest</h2>
+    <ol class="flow" id="flow"></ol>
   </section>
 
   <section class="option">
     <h2>Marks</h2>
-    <dl class="legend">
-      <dt><span class="bdg you">12</span></dt><dd>Waiting for you: vacancies to review, applications ready to send.</dd>
-      <dt><span class="bdg ai has">AI<b>9</b></span></dt><dd>The agent works at this stage and this many vacancies wait for it. It starts from the chat, not from here.</dd>
-      <dt><span class="bdg ai">AI</span></dt><dd>The agent works at this stage, nothing waits.</dd>
-      <dt><span class="bdg warn">!</span></dt><dd>A problem: a source is blocked, the daily budget ran out, a run failed.</dd>
-      <dt><button class="run" aria-label="Collect now"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z"/></svg></button></dt><dd>Start collecting now. Grey while a run is in progress.</dd>
-    </dl>
+    <dl class="legend"></dl>
   </section>
 </div>
 
+<script src="app.js"></script>
 <script>
-  // 48 x 48 drawings. Class "f" takes the second tone (the Collect spider is solid like the logo mark); "reel", "thread" and "fall" move while the stage runs.
-  const PICS = {
-    collect: `
-      <g class="spider" transform="translate(0 -3.375) scale(1.5)">
-        <path class="thread" d="M16 2.25 V11"/>
-        <path class="thread src" d="M21.5 29 Q22.5 30.5 24 30.25"/>
-        <path d="M12.5 17.5 L8 16 L5 12.5 M12.5 20 L8 21 L5.5 25 M13.5 22 L11 25.5 L10.5 29"/>
-        <path d="M19.5 17.5 L24 16 L27 12.5 M19.5 20 L24 21 L26.5 25 M18.5 22 L21 25.5 L21.5 29"/>
-        <path class="reel-l" d="M13 15.5 L9.5 12 L8 7.5"/>
-        <path class="reel-r" d="M19 15.5 L22.5 12 L24 7.5"/>
-        <ellipse class="body" cx="16" cy="19.8" rx="3.9" ry="4.9"/>
-        <circle class="body" cx="16" cy="13.2" r="2.6"/>
-      </g>
-      <g class="src">
-        <rect x="36" y="36" width="12" height="12" rx="3"/>
-        <text x="42" y="45.2">L</text>
-      </g>`,
-    evaluate: `
-      <circle class="dot fall" cx="17" cy="7" r="1.8"/>
-      <circle class="dot fall" cx="25" cy="5" r="1.8"/>
-      <circle class="dot fall" cx="32" cy="8" r="1.8"/>
-      <path class="f" d="M8 15 H40 L28 29 V40 L20 43 V29 Z"/>`,
-    review: `
-      <path class="f" d="M6 28 L12 10 H36 L42 28 V38 A2 2 0 0 1 40 40 H8 A2 2 0 0 1 6 38 Z"/>
-      <path d="M6 28 H16 L18 33 H30 L32 28 H42 M17 16 H31 M15 21.5 H33"/>`,
-    prepare: `
-      <path class="f" d="M10 5 H26 L34 13 V43 H10 Z"/>
-      <path d="M26 5 V13 H34 M15 21 H29 M15 27 H27 M15 33 H22"/>
-      <path class="f" d="M28 44 L30 36.5 L40.5 26 L45 30.5 L34.5 41 Z"/>`,
-    applied: `
-      <path class="f" d="M44 6 L4 22 L19 28 L25 43 Z"/>
-      <path d="M44 6 L19 28"/>
-      <path d="M5 36 L11 33 M9 43 L14 39"/>`,
-  };
-  const pic = key => `<svg class="pic" viewBox="0 0 48 48" aria-hidden="true">${PICS[key]}</svg>`;
-
-  // you: waiting for the user; ai: waiting for the agent (null when the agent has no part in the stage)
-  const BASE = [
-    { key: 'collect',  name: 'Collect',  you: 0,  ai: null, run: true,
-      facts: ['<b>14</b> waiting for text', 'last run 06:00, 3 sources ok'], drop: '187 dropped by title' },
-    { key: 'evaluate', name: 'Evaluate', you: 0,  ai: 9,
-      facts: ['<b>9</b> waiting for the agent'], drop: '31 filtered out' },
-    { key: 'review',   name: 'Review',   you: 12, ai: null,
-      facts: ['<b>12</b> new: A 3, B 5, C 4'], drop: '9 rejected by you' },
-    { key: 'prepare',  name: 'Prepare',  you: 4,  ai: null,
-      facts: ['<b>4</b> to apply'], drop: '1 closed by the employer' },
-    { key: 'applied',  name: 'Applied',  you: 0,  ai: null,
-      facts: ['<b>4</b> sent', '1 interview, 3 waiting'] },
+  // Demo state (the hash): id, name of the button, the state of the built-in run and what it changes on the stages of
+  // Digest (app.js). The open stage of the strip is Review.
+  const CALM = { collect: { warn: false, cls: '', state: '' } };
+  const STATES = [
+    ['idle', 'Idle', 'idle', CALM],
+    ['collect', 'Collect runs', 'idle', { collect: { warn: false, cls: 'running', state: 'LinkedIn, page 2 of 10' } }],
+    ['evaluate', 'Evaluate runs', 'running', CALM],
+    ['blocked', 'Source blocked', 'idle', { collect: { state: 'LinkedIn blocked on page 2 · next after 12:00' } }],
+    ['failed', 'Evaluation stopped', 'key-error', CALM],
+    ['clear', 'Nothing waits', 'empty', {
+      collect: { ...CALM.collect, tip: ['last collected today 06:00', '145 filtered by title, 13 merged with an earlier posting'] },
+      evaluate: { ai: 0, tip: ['149 filtered by hard rules'] },
+      review: { you: 0, tip: ['6 rejected by you'] },
+      prepare: { you: 0, tip: [] },
+    }],
   ];
-  const STATES = {
-    idle: {},
-    collect:  { collect:  { cls: 'running', state: 'LinkedIn, page 2 of 10' } },
-    evaluate: { evaluate: { cls: 'running', state: 'rating, 5 of 9' } },
-    blocked:  { collect:  { cls: 'warned', warn: true, state: 'LinkedIn blocked, 2 sources ok' } },
-    clear:    { review:   { you: 0, facts: ['nothing new'] }, prepare: { you: 0, facts: ['<b>0</b> to apply'] }, evaluate: { ai: 0, facts: ['nothing waits'] } },
-  };
-  const plain = html => html.replace(/<[^>]+>/g, '');
+  // The marks: a word or two beside each, the rest in the bubble.
+  const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z"/></svg>';
+  const STOP = '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="2" width="8" height="8" rx="1"/></svg>';
+  const MARKS = [
+    ['<span class="bdg you">5</span>', 'wait for you', 'Vacancies to review, applications to send'],
+    ['<span class="bdg ai has">AI<b>2</b></span>', 'wait for evaluation', 'By the agent or by the built-in evaluation'],
+    ['<span class="bdg ai">AI</span>', 'nothing to evaluate', 'AI evaluates at this stage; no vacancy waits for it now'],
+    ['<span class="bdg warn">!</span>', 'a problem', 'A source is blocked, the daily budget ran out or a run failed'],
+    [`<span class="run">${PLAY}</span>`, 'start', 'Collect now, or evaluate with the built-in evaluation; grey while nothing can start'],
+    [`<span class="run stop">${STOP}</span>`, 'stop', 'Stop the built-in evaluation'],
+  ];
 
-  function stage(base, over, withFacts) {
-    const s = { ...base, ...over };
-    const tip = [s.state, ...s.facts.map(plain)].filter(Boolean).join('; ');
-    const marks = [
-      s.warn ? '<span class="bdg warn">!</span>' : s.you > 0 ? `<span class="bdg you">${s.you}</span>` : '',
-      s.ai === null ? '' : `<span class="bdg ai ${s.ai > 0 ? 'has' : ''}">AI${s.ai > 0 ? `<b>${s.ai}</b>` : ''}</span>`,
-      s.run ? `<button class="run" data-set="collect" title="Collect now" aria-label="Collect now" ${s.cls === 'running' ? 'disabled' : ''}><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z"/></svg></button>` : '',
-    ].join('');
-    const facts = withFacts ? `
-          <span class="stage-facts">${s.state ? `<span class="state">${s.state}</span><br>` : ''}${s.facts.join('<br>')}</span>
-          ${s.drop ? `<span class="drop">${s.drop}</span>` : ''}` : '';
-    return `
-        <li class="stage ${s.cls || ''}" ${!withFacts && s.key === 'review' ? 'aria-current="page"' : ''}>
-          <span class="tilewrap">
-            <button class="tile" title="${tip}" aria-label="${s.name}: ${tip}">${pic(s.key)}</button>
-            ${marks}
-          </span>
-          <span class="name">${s.name}</span>${facts}
-        </li>`;
-  }
+  const seg = document.querySelector('.states');
+  const current = () => STATES.find(([id]) => id === location.hash.slice(1)) ?? STATES[0];
+  seg.innerHTML = STATES.map(([id, name]) => `<button type="button" data-state="${id}">${name}</button>`).join('');
+  document.querySelector('.legend').innerHTML =
+    MARKS.map(([mark, word, tip]) => `<div tabindex="0" data-tip="${tip}"><dt>${mark}</dt><dd>${word}</dd></div>`).join('');
 
-  function render(state) {
-    const over = STATES[state] || {};
-    const arrow = '<li class="arrow" aria-hidden="true"><i></i><i></i><i></i></li>';
-    const flow = withFacts => BASE.map(s => stage(s, over[s.key], withFacts)).join(arrow);
-    document.getElementById('strip').innerHTML = flow(false);
-    document.getElementById('digest').innerHTML = flow(true);
-    for (const b of document.querySelectorAll('.states button')) b.setAttribute('aria-pressed', String(b.dataset.set === state));
+  function show() {
+    const [id, , run, stages] = current();
+    for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.state === id));
+    App.demo(run, stages);
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-set]');
-    if (b) render(b.dataset.set);
+  // The large flow of Digest has no open stage, unlike the strip.
+  document.addEventListener('evalchange', () => { document.getElementById('flow').innerHTML = App.flow(); });
+  addEventListener('hashchange', show);
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-state]');
+    if (b) location.hash = b.dataset.state;
   });
-  render(STATES[location.hash.slice(1)] ? location.hash.slice(1) : 'idle');
+  App.shell('review');
+  show();
 </script>
 </body>
 </html>

@@ -46,6 +46,7 @@ const App = (() => {
     { key: 'prepare', name: 'Prepare', you: 2, ai: null, tip: ['2 to apply'] },
     { key: 'applied', name: 'Applied', you: 0, ai: null, tip: ['8 applied, 2 of them from the pipeline'] },
   ];
+  const AS_DRAWN = PIPE.map((s) => ({ ...s }));
   const EVAL_TIP = 'Start the built-in evaluation';
 
   const PLAY = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z"/></svg>';
@@ -89,7 +90,7 @@ const App = (() => {
   // The round button on a stage: Collect always plays; Evaluate plays, stops or stays grey.
   function runButton(s) {
     if (!s.run) return '';
-    if (s.key === 'collect') return `<button class="run" type="button" data-run="collect" ${hint('Collect now')} aria-label="Collect now">${PLAY}</button>`;
+    if (s.key === 'collect') return `<button class="run" type="button" data-run="collect" ${s.cls === 'running' ? 'disabled' : ''} ${hint('Collect now')} aria-label="Collect now">${PLAY}</button>`;
     const r = evalRun();
     if (r.act === 'stop') return `<button class="run stop" type="button" data-run="stop" ${hint(r.tip)} aria-label="${r.tip}">${STOP}</button>`;
     if (r.act === 'stopping') return `<button class="run stop" type="button" disabled ${hint(r.tip)} aria-label="${r.tip}">${STOP}</button>`;
@@ -104,7 +105,7 @@ const App = (() => {
     return { ...s, warn: !!r.warn, cls: [r.warn ? 'warned' : '', r.running ? 'running' : ''].join(' '), state: EVAL_FAILED[evalState] || r.state || s.state };
   }
   // What the bubble of a stage says: the name once, the state of the run, then the details.
-  const tipOf = (s) => `${s.name}: ${[s.state, ...s.tip].filter(Boolean).join('; ')}`;
+  const tipOf = (s) => [s.name, [s.state, ...s.tip].filter(Boolean).join('; ')].filter(Boolean).join(': ');
 
   function flow(current) {
     const arrow = '<li class="arrow" aria-hidden="true"><i></i><i></i><i></i></li>';
@@ -175,6 +176,13 @@ const App = (() => {
     const big = document.getElementById('flow');
     if (big) big.innerHTML = flow(shellCurrent);
     document.dispatchEvent(new CustomEvent('evalchange', { detail: state }));
+  }
+  // A demo state of pipeline.html: the state of the built-in run and, by stage key, what differs from the stages of
+  // Digest.
+  function demo(run, stages = {}) {
+    clearInterval(evalTimer);
+    PIPE.forEach((s, i) => Object.assign(s, { warn: false, cls: '', state: '' }, AS_DRAWN[i], stages[s.key]));
+    evalChanged(run);
   }
   // The question before a built-in run (app-confirm), with the limits and the provider from Settings → AI.
   let askDlg;
@@ -521,5 +529,5 @@ const App = (() => {
   }
   document.addEventListener('DOMContentLoaded', bubbles);
 
-  return { spider, shell, flow, evalState: () => evalState, evalRun, evalAttention, toast, startEvaluate, stopEvaluate, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
+  return { spider, shell, flow, demo, evalState: () => evalState, evalRun, evalAttention, toast, startEvaluate, stopEvaluate, pic, avatar, who, pill, st, dt, use, seg, bars, kv, steps, search, files, sideNav, SITES, site, placeRow, placeFact, relatedButton, related, compare };
 })();

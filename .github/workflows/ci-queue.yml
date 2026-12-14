@@ -1,16 +1,16 @@
 name: CI
 
 # Starts the jobs of ci.yml and decides when they start.
-# Mockups and Markdown are read by nobody in the build or the image: a change of only those runs nothing,
+# Nothing in the build or the image reads Markdown: a change of only *.md files runs nothing,
 # a pull request run costs about 22 billed minutes (each job is rounded up to a whole minute).
 # A push to main runs every job but e2e: the pull request runs it before the merge.
 on:
   push:
     branches: [main]
-    paths-ignore: ['design/**', '**/*.md']
+    paths-ignore: ['**/*.md']
   # Dependabot's PRs are checked before they are merged.
   pull_request:
-    paths-ignore: ['design/**', '**/*.md']
+    paths-ignore: ['**/*.md']
   workflow_dispatch:
 
 # A newer push makes the older run of its branch pointless: it is cancelled, whether it is running or still waits

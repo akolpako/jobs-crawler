@@ -9,7 +9,7 @@ export interface SourceMark {
 }
 
 /**
- * The 48 by 48 drawing of a stage (`design/app.js`). While the stage runs it moves: the spider of Collect reels
+ * The 48 by 48 drawing of a stage. While the stage runs it moves: the spider of Collect reels
  * threads from the badge of the current source, dots fall into the funnel of Evaluate. Still under
  * `prefers-reduced-motion`.
  */

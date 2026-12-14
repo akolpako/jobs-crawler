@@ -1,5 +1,13 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
-import { expect, expectAccessible, expectStructure, SERVER, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  expectStructure,
+  layoutShifts,
+  SERVER,
+  shiftScore,
+  test,
+} from './fixtures';
 
 /**
  * Onboarding on a database without settings, sources and criteria, as on a new installation (`/e2e/reset-empty`).
@@ -24,7 +32,7 @@ const NAMES = [
   'Title filter',
   'Hard rules',
   'Pluses and minuses',
-  'Sites',
+  'Sources',
   'Evaluation',
   'Prepare and CV',
   'How it works',
@@ -152,8 +160,8 @@ test.describe('Onboarding', () => {
       }
       await nextByKeyboard(page, at + 1);
     }
-    await expect(page.locator('.warn').first()).toHaveText(
-      /The collection finds nothing: no site is switched on\./,
+    await expect(page.locator('app-summary-step app-load-problem').first()).toContainText(
+      'A collection will find nothing: no source is on.',
     );
     await page.getByRole('button', { name: 'Open the app' }).focus();
     await page.keyboard.press('Enter');
@@ -247,7 +255,9 @@ test.describe('Onboarding', () => {
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-    await expect(page.locator('.warn a').first()).toHaveCSS('text-decoration-line', 'underline');
+    await expect(page.locator('app-summary-step app-load-problem button').first()).toHaveText(
+      'Switch on sources',
+    );
   });
 
   test('the agent console plays without moving anything around it', async ({ page, request }) => {
@@ -333,3 +343,74 @@ for (const [look, options] of Object.entries(LOOKS)) {
     });
   });
 }
+
+const SPOKEN = {
+  en: { language: 'English', next: 'Next', builtin: 'Built-in evaluation' },
+  ru: { language: 'Русский', next: 'Дальше', builtin: 'Встроенная оценка' },
+  de: { language: 'Deutsch', next: 'Weiter', builtin: 'Eingebaute Bewertung' },
+} as const;
+
+/** The pages that read from the server as they open; page 8 and 10 with the built-in evaluation read the key. */
+const READING = [2, 3, 7, 8, 10];
+
+/** What a finger presses that is under 40px tall, and a control whose words do not fit it. */
+function smallOrCut(page: Page): Promise<string[]> {
+  return page.locator('app-onboarding-page').evaluate((root) =>
+    [
+      ...root.querySelectorAll<HTMLElement>(
+        'button, a[href], input:not([type=radio]):not([type=checkbox]), textarea, summary, label.switch',
+      ),
+    ]
+      .filter((el) => el.getClientRects().length > 0 && el.getBoundingClientRect().width > 1)
+      .filter((el) => !el.closest('.sr, .rail, .top'))
+      .flatMap((el) => {
+        const name = `${el.tagName.toLowerCase()}.${[...el.classList].join('.')} ${el.textContent?.trim().slice(0, 24) ?? ''}`;
+        const out: string[] = [];
+        if (el.getBoundingClientRect().height < 40) out.push(`small: ${name}`);
+        if (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth) out.push(`cut: ${name}`);
+        return out;
+      }),
+  );
+}
+
+test.describe('Onboarding on a phone', () => {
+  test.use({ ...LOOKS.phone, reducedMotion: 'reduce' });
+
+  for (const [language, spoken] of Object.entries(SPOKEN)) {
+    test(`moves nothing once its reads answer and fits the width, ${language}`, async ({
+      page,
+      request,
+    }) => {
+      await emptyDatabase(request);
+      await open(page);
+      await page.locator('app-language-step label', { hasText: spoken.language }).click();
+      const next = page.getByRole('button', { name: spoken.next, exact: true });
+      for (let at = 1; at < 10; at++) {
+        if (at === 8) {
+          await page.locator('app-evaluate-step .mode label', { hasText: spoken.builtin }).click();
+        }
+        await next.click();
+        await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+      }
+      for (const at of READING) {
+        await page
+          .locator('.rail li')
+          .nth(at - 1)
+          .locator('a, span.step')
+          .first()
+          .click();
+        await page.reload();
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        const shifts = await layoutShifts(page);
+        expect(shiftScore(shifts), `page ${at}: ${shifts.join('\n')}`).toBeLessThan(0.005);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+          `page ${at}`,
+        ).toBe(0);
+        expect(await smallOrCut(page), `page ${at}`).toEqual([]);
+      }
+    });
+  }
+});

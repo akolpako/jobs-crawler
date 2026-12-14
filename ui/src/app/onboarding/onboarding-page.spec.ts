@@ -208,7 +208,7 @@ describe('OnboardingPage', () => {
       await open(240);
 
       expect(words(element.querySelector('.warn'))).toBe(
-        'The database already holds data: 240 vacancies. They stay; Onboarding sets only the settings.',
+        'The 240 vacancies in the database stay: Onboarding sets only the settings.',
       );
     });
 
@@ -334,10 +334,10 @@ describe('OnboardingPage', () => {
         'Spain · ES',
       ]);
       expect(pressed()).toEqual(['Switzerland · CH']);
-      expect(words(element.querySelector('app-country-step .note'))).toBe(
-        'Sites of the whole world search in every chosen country; a site of one country shows only when it is chosen.',
+      expect(words(element.querySelector('app-country-step .lead'))).toBe(
+        'Choose one country or several.',
       );
-      expect(button('Next').disabled).toBe(false);
+      expect(button('Next').getAttribute('aria-disabled')).toBe(null);
     });
 
     it('chooses the country of the region of the browser', async () => {
@@ -360,18 +360,18 @@ describe('OnboardingPage', () => {
       tile('ES').click();
       await turn();
       expect(pressed()).toEqual([]);
-      expect(button('Next').disabled).toBe(true);
-      expect(words(element.querySelector('#why'))).toBe('Choose at least one country.');
+      expect(button('Next').getAttribute('aria-disabled')).toBe('true');
+      expect(button('Next').getAttribute('aria-description')).toBe('Choose at least one country.');
     });
 
     it('says when the countries could not be read and reads them again', async () => {
       await open(0, ['en-GB'], (r) => r.flush(null, { status: 503, statusText: 'Down' }));
       await toPage2();
 
-      expect(words(element.querySelector('app-country-step [role=alert] h2'))).toBe(
-        'The countries could not be read',
+      expect(words(element.querySelector('app-country-step [role=alert] .text'))).toBe(
+        'The countries did not load: the server did not answer.',
       );
-      expect(button('Next').disabled).toBe(true);
+      expect(button('Next').getAttribute('aria-disabled')).toBe('true');
       button('Retry').click();
       TestBed.tick();
       http.expectOne('/api/onboarding/countries').flush(PRESETS);
@@ -386,7 +386,7 @@ describe('OnboardingPage', () => {
       expect(words(element.querySelector('app-country-step [role=group] .note'))).toBe(
         'The server offers no country.',
       );
-      expect(button('Next').disabled).toBe(true);
+      expect(button('Next').getAttribute('aria-disabled')).toBe('true');
     });
   });
 

@@ -2,7 +2,9 @@ import { Component, computed, inject } from '@angular/core';
 import { I18n } from '../i18n/i18n';
 import { byCode, countryName } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 
 /**
  * Page 2: the countries, one tile for each country with a preset, by code. Several may be chosen; a choice moves
@@ -10,22 +12,17 @@ import { StepIcon } from './step-icon';
  */
 @Component({
   selector: 'app-country-step',
-  imports: [StepIcon],
+  imports: [LoadProblem, StepIcon, StepMore],
   template: `
     <header class="head">
       <app-step-icon [page]="2" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body">
       @if (presets.error()) {
-        <div class="load-error" role="alert">
-          <h2>{{ w().loadFailed }}</h2>
-          <p>{{ t().problem.unreachable }}</p>
-          <button type="button" class="btn" (click)="presets.reload()">
-            {{ t().common.retry }}
-          </button>
-        </div>
+        <app-load-problem [text]="w().loadFailed" (retried)="presets.reload()" />
       } @else if (presets.isLoading()) {
         <p class="note" role="status">{{ t().common.loading }}</p>
       } @else {
@@ -50,7 +47,6 @@ import { StepIcon } from './step-icon';
             <p class="note">{{ w().none }}</p>
           }
         </div>
-        <p class="note">{{ w().note }}</p>
       }
     </div>
   `,
@@ -94,15 +90,6 @@ import { StepIcon } from './step-icon';
     }
     .country.on .check {
       visibility: visible;
-    }
-    .load-error h2 {
-      margin: 0 0 4px;
-      font-size: var(--t-head);
-      font-weight: 500;
-    }
-    .load-error p {
-      margin: 0 0 8px;
-      color: var(--muted);
     }
     .check {
       width: 18px;

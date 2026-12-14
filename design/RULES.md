@@ -66,6 +66,17 @@ mockup becomes Angular code; where the two differ, these rules win.
 | Run pills | Limit / Stopped |
 | Funnel columns | Found / Fully loaded / Rated / Shortlisted / Applied (states, not stage names) |
 
+Russian and German name these things one way each, on every screen and in Onboarding:
+
+| English | Russian | German |
+|---|---|---|
+| waits for evaluation | ждёт оценки | wartet auf die Bewertung |
+| filtered | отсеяна | aussortiert |
+| skipped | пропущена | übersprungen |
+| let through (by the title filter) | прошла фильтр (названий) | durchgelassen |
+| Collect / Evaluate / Review / Prepare / Applied (the stages) | Сбор / Оценка / Просмотр / Подготовка / Отклики | Sammeln / Bewerten / Sichten / Vorbereiten / Beworben |
+| Title filter | Фильтр названий | Titelfilter |
+
 ## Digest
 
 - Sub-line: "Last collected today 06:00" only.

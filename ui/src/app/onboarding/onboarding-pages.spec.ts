@@ -87,6 +87,8 @@ describe('OnboardingPage, pages 3 to 6', () => {
     TestBed.tick();
     http.expectOne('/api/onboarding/countries').flush(presets);
     TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve));
+    TestBed.tick();
     if (page === 3) sources(http.expectOne('/api/sources'));
     await turn();
   }
@@ -98,7 +100,9 @@ describe('OnboardingPage, pages 3 to 6', () => {
 
   const text = (part: Element | null | undefined) =>
     part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const why = () => text(element.querySelector('#why'));
+  const why = () => element.querySelector('.foot .primary')!.getAttribute('aria-description') ?? '';
+  const skipNote = () =>
+    element.querySelector('.foot .link')?.getAttribute('aria-description') ?? '';
   const next = () => [...element.querySelectorAll<HTMLButtonElement>('.foot .primary')][0];
   const chip = (word: string) =>
     [...element.querySelectorAll<HTMLButtonElement>('app-chip-picker button')].find(
@@ -128,34 +132,32 @@ describe('OnboardingPage, pages 3 to 6', () => {
     it('counts the searches on the sites with an adapter and rewrites only the numbers', async () => {
       await openSearch();
 
-      expect(count()).toContain('Chosen3');
-      expect(count()).toContain('Searches per collection on 2 sites6');
+      expect(count()).toContain('Searches per collection in 2 sources6');
       await click(chip('kotlin'));
 
       expect(chip('kotlin').getAttribute('aria-pressed')).toBe('true');
-      expect(count()).toContain('Chosen4');
-      expect(count()).toContain('8');
-      expect(next().disabled).toBe(false);
+      expect(count()).toContain('Searches per collection in 2 sources8');
+      expect(next().getAttribute('aria-disabled')).toBe(null);
     });
 
     it('counts per site when the sources cannot be read', async () => {
       await openOn(3, null, (r) => r.flush(null, { status: 503, statusText: 'Down' }));
 
-      expect(count()).toContain('Searches per collection on each site3');
+      expect(count()).toContain('Searches per collection in each source3');
     });
 
     it('blocks without a word', async () => {
       await openSearch({ keywords: [] });
 
       expect(why()).toBe('Choose at least one word.');
-      expect(next().disabled).toBe(true);
+      expect(next().getAttribute('aria-disabled')).toBe('true');
     });
 
     it('warns from eight words without blocking', async () => {
       await openSearch({ keywords: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] });
 
       expect(element.querySelector('.count')?.classList).toContain('much');
-      expect(next().disabled).toBe(false);
+      expect(next().getAttribute('aria-disabled')).toBe(null);
     });
 
     it('refuses a word over 80 characters in the field and in the foot', async () => {
@@ -187,16 +189,26 @@ describe('OnboardingPage, pages 3 to 6', () => {
   });
 
   describe('page 4', () => {
-    const example = () => text(element.querySelector('.try'));
+    const verdicts = () => [...element.querySelectorAll('.try .why')].map(text);
 
     it('starts from the search words, all chosen, and shows what happens to three titles', async () => {
       await openOn(4);
 
       const group = element.querySelector('app-chip-picker');
-      expect(text(group)).toBe('Taken from the search words developer java spring boot');
-      expect(example()).toContain('Passed: has “developer”');
-      expect(example()).toContain('Dropped: stop word “junior”, although “developer” is there');
-      expect(example()).toContain('Dropped: no required word');
+      expect(text(group)).toBe('From the search words developer java spring boot');
+      expect(verdicts()).toEqual(['Passed', 'Filtered', 'Filtered: no pass word']);
+    });
+
+    it('keeps the second cloud of pass words folded until one of its words is chosen', async () => {
+      await openOn(4);
+      const fold = () => element.querySelector<HTMLDetailsElement>('section.need details.fold')!;
+
+      expect(text(fold().querySelector('summary'))).toBe('More words');
+      expect(fold().open).toBe(false);
+      await type(field(0), 'Engineer');
+
+      expect(fold().open).toBe(true);
+      expect(chip('engineer').getAttribute('aria-pressed')).toBe('true');
     });
 
     it('shows a word of the English list and of the preset once', async () => {
@@ -234,7 +246,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
     it('blocks without a required word', async () => {
       await openOn(4, { keywords: [] });
 
-      expect(why()).toBe('Add at least one required word.');
+      expect(why()).toBe('Add at least one pass word.');
     });
 
     it('draws a word in both lists in amber and names it: the conflict', async () => {
@@ -243,9 +255,9 @@ describe('OnboardingPage, pages 3 to 6', () => {
 
       expect(chip('developer').classList).toContain('warned');
       expect(text(element.querySelector('.clash'))).toBe(
-        '“developer” is in both lists: the stop word wins.',
+        '“developer” is in both lists: it counts as a fail word.',
       );
-      expect(example()).toContain('Dropped: stop word “developer”');
+      expect(verdicts()).toEqual(['Filtered', 'Filtered', 'Filtered: no pass word']);
     });
 
     it('refuses a star inside a word', async () => {
@@ -261,7 +273,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
       await click(chip('java'));
       await click(chip('spring boot'));
 
-      expect(why()).toBe('Add at least one required word.');
+      expect(why()).toBe('Add at least one pass word.');
     });
   });
 
@@ -282,7 +294,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
         'Role',
         'Domain',
       ]);
-      expect(why()).toBe('Skip: the default rules stay.');
+      expect(skipNote()).toBe('The default rules stay.');
       await click(switchOf(2));
 
       expect(why()).toBe('');
@@ -294,9 +306,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
       for (const i of [0, 1, 2, 3, 4]) await click(switchOf(i));
 
       expect(element.querySelector('.warn')?.classList).not.toContain('quiet');
-      expect(text(element.querySelector('.warn'))).toContain(
-        'Without rules the AI rejects nothing',
-      );
+      expect(text(element.querySelector('.warn'))).toContain('Without rules nothing is filtered');
     });
 
     it('blocks Role on without its text and shows why in its row', async () => {
@@ -304,10 +314,10 @@ describe('OnboardingPage, pages 3 to 6', () => {
       await click(switchOf(6));
       await click(rows()[6].querySelector<HTMLButtonElement>('.line')!);
 
-      expect(why()).toBe('“Role”: write what to reject, or switch it off.');
+      expect(why()).toBe('“Role”: write what to filter, or switch it off.');
       expect(rows()[6].querySelector('.rule')?.classList).toContain('bad');
       expect(text(rows()[6].querySelector('.msg'))).toBe(
-        'Write what to reject, or switch the rule off.',
+        'Write what to filter, or switch the rule off.',
       );
     });
 
@@ -337,7 +347,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
       await click(element.querySelector<HTMLButtonElement>('.plus')!);
 
       const own = rows()[8];
-      expect(why()).toBe('Own rule: write what to reject.');
+      expect(why()).toBe('Own rule: write what to filter.');
       expect(own.querySelector('.rule')?.classList).not.toContain('bad');
       await click(own.querySelector<HTMLButtonElement>('.acts .btn')!);
 
@@ -369,7 +379,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
         'All pluses and the minus “Consulting”80',
         'Half of the pluses, no minus70',
       ]);
-      expect(why()).toBe('Skip: the default pluses and minuses stay.');
+      expect(skipNote()).toBe('The default pluses and minuses stay.');
     });
 
     it('rewrites the score when a minus is switched off or a weight changes', async () => {
@@ -399,9 +409,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
         if (r.checked) await click(r);
       }
 
-      expect(live()).toBe(
-        'At least one plus or minus is needed: without them no score is counted.',
-      );
+      expect(live()).toBe('No score.');
       expect(why()).toBe('At least one plus or minus is needed.');
     });
 
@@ -465,7 +473,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
       await toPage(3);
 
       expect(text(element.querySelector('.count'))).toContain(
-        'Searches per collection on 2 sites9',
+        'Searches per collection in 2 sources9',
       );
     });
 
@@ -488,11 +496,11 @@ describe('OnboardingPage, pages 3 to 6', () => {
 
       it('lets Next go with one sum in the one currency', async () => {
         await openSalaryTarget();
-        expect(next().disabled).toBe(true);
+        expect(next().getAttribute('aria-disabled')).toBe('true');
 
         await type(sum(), '120000');
 
-        expect(next().disabled).toBe(false);
+        expect(next().getAttribute('aria-disabled')).toBe(null);
         expect(sum().getAttribute('inputmode')).toBe('numeric');
       });
 
@@ -501,7 +509,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
 
         await type(sum(), '120000 CHF, 90000 EUR');
 
-        expect(next().disabled).toBe(false);
+        expect(next().getAttribute('aria-disabled')).toBe(null);
         expect(sum().getAttribute('aria-invalid')).toBeNull();
         expect(sum().getAttribute('inputmode')).toBe('text');
       });
@@ -513,7 +521,7 @@ describe('OnboardingPage, pages 3 to 6', () => {
 
           await type(sum(), typed);
 
-          expect(next().disabled).toBe(true);
+          expect(next().getAttribute('aria-disabled')).toBe('true');
           expect(why()).toBe('Write the sum or switch the point off.');
           expect(sum().getAttribute('aria-invalid')).toBe('true');
         },

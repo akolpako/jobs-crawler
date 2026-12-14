@@ -3,6 +3,7 @@ import { I18n } from '../i18n/i18n';
 import { union } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 import { starInside, titleParts, verdict } from './title-match';
 import { WordGroup, WordList } from './word-list';
 import {
@@ -21,18 +22,18 @@ import {
  */
 @Component({
   selector: 'app-title-filter-step',
-  imports: [StepIcon, WordList],
+  imports: [StepIcon, StepMore, WordList],
   template: `
     <header class="head">
       <app-step-icon [page]="4" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
-    <p class="lead">{{ w().leadStart }}<code>*</code>{{ w().leadEnd }}</p>
+    <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body split">
       <section class="list need" aria-labelledby="h-pass">
         <div class="list-h">
           <h2 id="h-pass">{{ w().need }}</h2>
-          <p>{{ w().needText }}</p>
         </div>
         <app-word-list
           name="add-pass"
@@ -71,7 +72,6 @@ import {
         <div class="list-h">
           <h2 id="h-fail">{{ w().stop }}</h2>
           <span class="opt">{{ w().optional }}</span>
-          <p>{{ w().stopText }}</p>
         </div>
         <app-word-list
           name="add-fail"
@@ -85,16 +85,11 @@ import {
           (removed)="removeFail($event)"
           (refused)="answers.refuse('fail', $event)"
         />
-        <p class="note">{{ w().whole }}</p>
       </section>
     </div>
   `,
   styleUrls: ['./step.css'],
   styles: `
-    .lead code {
-      font-family: var(--font-num);
-      font-size: 0.875em;
-    }
     .list {
       display: flex;
       flex-direction: column;
@@ -114,11 +109,6 @@ import {
       margin: 0;
       font-size: var(--t-head);
       font-weight: 500;
-    }
-    .list-h p {
-      flex-basis: 100%;
-      margin: 0;
-      color: var(--muted);
     }
     .need h2 {
       color: var(--plus);
@@ -185,7 +175,7 @@ import {
       color: var(--red);
     }
     .why {
-      min-height: 2lh;
+      min-height: 1lh;
       color: var(--red);
       font-size: var(--t-meta);
     }
@@ -199,6 +189,9 @@ import {
       border-top: 1px solid var(--line);
       color: var(--muted);
       font-size: var(--t-meta);
+    }
+    .clash:not(.on) {
+      visibility: hidden;
     }
     .clash.on {
       color: var(--minus);
@@ -225,7 +218,11 @@ export class TitleFilterStep {
   protected readonly passGroups = computed<WordGroup[]>(() => {
     const from = this.answers.fromSearch();
     const all = union([PASS_WORDS, this.answers.merged().passWords]);
-    const more = { label: this.w().more, words: all.filter((w) => !from.includes(norm(w))) };
+    const more = {
+      label: this.w().more,
+      words: all.filter((w) => !from.includes(norm(w))),
+      folded: true,
+    };
     return from.length ? [{ label: this.w().fromSearch, words: from }, more] : [more];
   });
   protected readonly failGroups = computed<WordGroup[]>(() => [
@@ -233,23 +230,19 @@ export class TitleFilterStep {
       label: this.w().level,
       words: union([FAIL_LEVEL_WORDS, this.answers.merged().levelFailWords]),
     },
-    { label: this.w().other, words: FAIL_OTHER_WORDS },
+    { label: this.w().other, words: FAIL_OTHER_WORDS, folded: true },
   ]);
   protected readonly rows = computed(() => {
     const w = this.w();
     return EXAMPLE_TITLES.map((title) => {
       const v = verdict(title, this.answers.pass(), this.answers.fail());
-      const why = v.stop
-        ? w.cut(v.stop.word, v.need?.word ?? null)
-        : v.need
-          ? w.kept(v.need.word)
-          : w.none;
+      const why = v.stop ? w.cut : v.need ? w.kept : w.none;
       return { title, kept: !v.stop && !!v.need, parts: titleParts(v), why };
     });
   });
   protected readonly clash = computed(() => {
     const both = this.answers.both();
-    return both.length ? this.w().both(both[0]) : this.w().wins;
+    return both.length ? this.w().both(both[0]) : '';
   });
   protected readonly check = (word: string) => (starInside(word) ? this.w().star : '');
 

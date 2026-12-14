@@ -56,13 +56,6 @@ describe('placeLines', () => {
     ]);
   });
 
-  it('says what a possible duplicate looks like', () => {
-    expect([line('cham2').looksLike, line('cham').looksLike]).toEqual([
-      'Looks like Cham in Zug',
-      '',
-    ]);
-  });
-
   it('lists the spellings with who marked them and the other places of a shared one', () => {
     expect(line('zurich').spellings.map((it) => [it.raw, it.note, it.marked])).toEqual([
       ['Zürich', '', `agent, ${DAY.format(new Date('2026-11-15T08:00:00Z'))}`],
@@ -102,7 +95,7 @@ describe('townsLine', () => {
   it('says a file downloaded with its count and day, and offers Update', () => {
     expect(townsLine(WORDS, TOWNS_READY, 'Switzerland')).toEqual({
       icon: 'ok',
-      text: `13 200 towns · downloaded ${DAY.format(new Date('2026-11-19T08:00:00Z'))}`,
+      text: '13 200 towns',
       title: `13 200 towns of Switzerland are known, downloaded ${DAY.format(new Date('2026-11-19T08:00:00Z'))}`,
       action: 'Update',
     });

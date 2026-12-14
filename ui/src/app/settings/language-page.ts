@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { problemMessage } from '../api/problem';
 import { I18n } from '../i18n/i18n';
 import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
@@ -11,21 +13,15 @@ import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
  */
 @Component({
   selector: 'app-language-page',
+  imports: [LoadProblem],
   template: `
     <div class="screen-head">
       <div>
         <h2>{{ t().settings.parts.language }}</h2>
-        <p>{{ words().lead }}</p>
       </div>
     </div>
     @if (loadError(); as error) {
-      <div class="load-error" role="alert">
-        <h3>{{ words().loadFailed }}</h3>
-        <p>{{ error }}</p>
-        <button type="button" class="btn" (click)="settings.reload()">
-          {{ t().common.retry }}
-        </button>
-      </div>
+      <app-load-problem [text]="words().loadFailed + ': ' + error" (retried)="settings.reload()" />
     } @else if (settings.isLoading() && !settings.hasValue()) {
       <p class="note" role="status">{{ t().common.loading }}</p>
     } @else {
@@ -52,22 +48,21 @@ import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
           }
         </div>
       </section>
+      <p class="follow">{{ words().followLine }}</p>
+      @if (missing()) {
+        <app-load-problem
+          kind="warn"
+          quiet
+          [text]="words().noSettings"
+          [fix]="words().importConfig"
+          (retried)="importConfig()"
+        />
+      }
       <div aria-live="polite">
-        @if (missing()) {
-          <p class="note">{{ words().noSettings }}</p>
-        }
         @if (message(); as note) {
           <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
         }
       </div>
-      <ul class="notes">
-        <li>
-          <b>{{ words().follow }}</b> {{ words().followText }}
-        </li>
-        <li>
-          <b>{{ words().stay }}</b> {{ words().stayText }}
-        </li>
-      </ul>
     }
   `,
   styles: `
@@ -121,36 +116,26 @@ import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
     .note {
       margin-top: 12px;
     }
-    .notes {
-      display: grid;
-      gap: 6px;
-      margin: 12px 0 0;
-      padding: 0;
-      list-style: none;
+    .follow {
+      margin: 8px 0 0;
       color: var(--muted);
-      font-size: var(--t-body);
+      font-size: var(--t-meta);
       line-height: 1.5;
     }
-    .notes b {
-      color: var(--text);
-      font-weight: 500;
+    app-load-problem {
+      margin-top: 12px;
     }
-    .load-error {
-      margin-top: 20px;
-      padding: 36px 20px;
-      border: 1px dashed var(--line-strong);
-      border-radius: var(--r-l);
-      text-align: center;
-    }
-    .load-error p {
-      margin: 4px auto 14px;
-      color: var(--muted);
-      font-size: var(--t-body);
+    @media (max-width: 899px) {
+      .row {
+        min-height: 44px;
+        padding-block: 6px;
+      }
     }
   `,
 })
 export class LanguagePage {
   private readonly api = inject(JobsApi);
+  private readonly router = inject(Router);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly language = this.i18n.language;
@@ -181,6 +166,10 @@ export class LanguagePage {
     });
   });
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  protected importConfig(): void {
+    void this.router.navigate(['/settings', 'export']);
+  }
 
   protected async pick(language: Language): Promise<void> {
     if (!this.settings.hasValue()) return;

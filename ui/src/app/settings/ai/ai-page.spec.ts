@@ -74,6 +74,16 @@ describe('AiPage', () => {
     return [...element.querySelectorAll('.tier')].map(text);
   }
 
+  function tierTips(): (string | null)[] {
+    return [...element.querySelectorAll('.tier')].map((row) =>
+      row.getAttribute('aria-description'),
+    );
+  }
+
+  function saveButton(): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>('.savebar button.primary')!;
+  }
+
   function notes(): string[] {
     return [...element.querySelectorAll('.note.quiet')].map(text);
   }
@@ -89,7 +99,7 @@ describe('AiPage', () => {
   }
 
   function checkbox(label: string): HTMLInputElement {
-    return [...element.querySelectorAll<HTMLInputElement>('.check input')].find((input) =>
+    return [...element.querySelectorAll<HTMLInputElement>('.switch input')].find((input) =>
       text(input.parentElement).startsWith(label),
     )!;
   }
@@ -120,20 +130,23 @@ describe('AiPage', () => {
       await open(EXPECTED, NO_KEY);
 
       expect(tierRows()).toEqual([
-        'Economy The fast model on every step; Prepare on the strong one of the tier above. Cheapest; the rating is rougher. Filter Haiku 5.5 · Rating Haiku 5.5 · Prepare Sonnet 5.5 · expected ≈ $0.71 per 100 vacancies',
-        'Balanced default The fast model for the filter and translation, the strong one for the rating and briefs; Prepare on the strong one of the tier above. Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5 · expected ≈ $1.70 per 100 vacancies',
-        'Better Stronger on every step, Prepare included. About twice the price. Filter Sonnet 5.5 · Rating Opus 5.5 · Prepare Opus 5.5 · expected ≈ $3.84 per 100 vacancies',
-        'Manual Choose the two models yourself; the strong one also does Prepare.',
+        'Economy Haiku 5.5 ≈ $0.71',
+        'Balanced default Haiku 5.5 · Sonnet 5.5 ≈ $1.70',
+        'Better Sonnet 5.5 · Opus 5.5 ≈ $3.84',
+        'Manual',
       ]);
-      expect(notes()).toEqual(['The server picks the models once the key is saved and checked.']);
+      expect(notes()).toEqual(['Expected models: the server picks them once a key is saved.']);
       expect(radio('balanced').checked).toBe(true);
     });
 
-    it('names the ids in the tooltip of a tier', async () => {
+    it('names what a tier does and the expected ids of its steps in its bubble', async () => {
       await open(EXPECTED, NO_KEY);
 
-      expect(element.querySelectorAll('.mods')[2].getAttribute('title')).toBe(
-        `${SONNET} · ${OPUS} · ${OPUS}`,
+      expect(tierTips()[2]).toBe(
+        `Stronger on every step, Prepare included. About twice the price. Filter ${SONNET} · Rating ${OPUS} · Prepare ${OPUS} · expected`,
+      );
+      expect(tierTips()[3]).toBe(
+        'Choose the two models yourself; the strong one also does Prepare.',
       );
     });
   });
@@ -141,18 +154,15 @@ describe('AiPage', () => {
   it('asks for a check while the key is set but not checked', async () => {
     await open(EXPECTED, KEY);
 
-    expect(notes()).toEqual([
-      'The key is not checked yet, so the server does not know which models it may use. A check spends no tokens.',
-    ]);
-    expect(tierRows()[1]).toContain('· expected');
+    expect(notes()).toEqual(['Models not confirmed yet.']);
+    expect(tierTips()[1]).toContain('· expected');
   });
 
   it('shows the models of the check without “expected”', async () => {
     await open();
 
-    expect(tierRows()[1]).toContain(
-      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5 ≈ $1.70',
-    );
+    expect(tierRows()[1]).toBe('Balanced default Haiku 5.5 · Sonnet 5.5 ≈ $1.70');
+    expect(tierTips()[1]).not.toContain('expected');
     expect(notes()).toEqual([]);
   });
 
@@ -169,11 +179,9 @@ describe('AiPage', () => {
     );
 
     expect(tierRows()[1]).toContain(
-      'Filter Haiku 5.5 · Rating Sonnet 5 · Prepare Opus 5.5 instead of Sonnet 5.5: not available to this key · Sonnet 5 costs more',
+      'Haiku 5.5 · Sonnet 5 instead of Sonnet 5.5: not available to this key · Sonnet 5 costs more',
     );
-    expect(tierRows()[2]).toContain(
-      'Filter Sonnet 5 · Rating Opus 5.5 · Prepare Opus 5.5 instead of Sonnet 5.5',
-    );
+    expect(tierRows()[2]).toContain('Sonnet 5 · Opus 5.5 instead of Sonnet 5.5');
   });
 
   it('names the model Prepare stands in for once, as the rating of its tier does', async () => {
@@ -189,7 +197,7 @@ describe('AiPage', () => {
     );
 
     expect(tierRows()[1]).toContain(
-      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Sonnet 5.5 instead of Opus 5.5: not available to this key ≈',
+      'Haiku 5.5 · Sonnet 5.5 instead of Opus 5.5: not available to this key ≈',
     );
     expect(element.querySelectorAll('.tier')[2].querySelectorAll('.instead').length).toBe(1);
   });
@@ -202,7 +210,7 @@ describe('AiPage', () => {
       ),
     );
 
-    expect(tierRows()[0]).toContain('Prepare no model available');
+    expect(tierTips()[0]).toContain('Prepare no model available');
   });
 
   it('says which models of the provider the server does not know and marks them in Manual', async () => {
@@ -322,9 +330,7 @@ describe('AiPage', () => {
 
       await type('Up to … vacancies a step', '1.5');
 
-      expect(element.querySelector<HTMLButtonElement>('.foot button[type=submit]')!.disabled).toBe(
-        true,
-      );
+      expect(saveButton().disabled).toBe(true);
     });
 
     it('drop the explanation once the value is valid again', async () => {
@@ -343,8 +349,9 @@ describe('AiPage', () => {
     it('says the spend of the last 30 days beside the prices', async () => {
       await open();
 
-      expect(foot()).toBe(
-        'Last 30 days: $4.12, 7 runs. At the prices of 5 Dec 2026; the bill is in the Anthropic console.',
+      expect(foot()).toBe('Last 30 days: $4.12, 7 runs.');
+      expect(element.querySelector('.foot .what')!.getAttribute('aria-description')).toBe(
+        'At the prices of 5 Dec 2026; the bill is in the Anthropic console.',
       );
     });
 
@@ -360,7 +367,7 @@ describe('AiPage', () => {
       expect(foot()).toContain('Last 30 days: —, 7 runs.');
     });
 
-    it('leaves the spend out when it cannot be read', async () => {
+    it('leaves the foot out when the spend cannot be read', async () => {
       TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
       http = TestBed.inject(HttpTestingController);
       fixture = TestBed.createComponent(AiPage);
@@ -372,7 +379,7 @@ describe('AiPage', () => {
       http.expectOne('/api/model/usage').flush(null, { status: 503, statusText: 'Unavailable' });
       await fixture.whenStable();
 
-      expect(foot()).toBe('At the prices of 5 Dec 2026; the bill is in the Anthropic console.');
+      expect(element.querySelector('.foot')).toBeNull();
       expect(element.querySelector('[role=alert]')).toBeNull();
     });
   });
@@ -386,7 +393,7 @@ describe('AiPage', () => {
 
       expect(element.querySelector<HTMLSelectElement>('#ai-small')!.value).toBe(SONNET);
       expect(element.querySelector<HTMLSelectElement>('#ai-large')!.value).toBe(OPUS);
-      expect(text(element.querySelector('.manualrow'))).toContain('≈ $3.84 per 100 vacancies');
+      expect(text(element.querySelector('.manualrow'))).toBe('Manual ≈ $3.84');
     });
 
     it('offers fields for the ids before a check', async () => {
@@ -426,14 +433,14 @@ describe('AiPage', () => {
       await pick('economy');
 
       await save();
-      expect(text(element.querySelector('button[type=submit]'))).toBe('Saving…');
+      expect(text(saveButton())).toBe('Saving…');
       expect(element.querySelector('fieldset')!.disabled).toBe(true);
       const put = http.expectOne({ method: 'PUT', url: '/api/model/settings' });
       expect(put.request.body).toEqual({ ...SETTINGS, tier: 'economy' });
       put.flush({ ...SETTINGS, tier: 'economy', version: 5 });
       await vi.waitFor(() => expect(text(element.querySelector('.notice-ok'))).toBe('Saved.'));
 
-      expect(text(element.querySelector('form .sec-head small'))).toBe('version 5');
+      expect(element.querySelector('.savebar .bar')).toBeNull();
       pipelineReads().forEach((read) => read.flush(PIPELINE));
     });
 
@@ -468,7 +475,7 @@ describe('AiPage', () => {
       await open(CHECKED, ACCEPTED_KEY, { ...SETTINGS, cvAdvice: false });
 
       expect(checkbox('CV advice').checked).toBe(false);
-      expect(text(element.querySelector('#ai-cv-advice-why'))).toBe(
+      expect(checkbox('CV advice').parentElement!.getAttribute('aria-description')).toBe(
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
       );
     });
@@ -557,8 +564,8 @@ describe('AiPage', () => {
     http.expectOne('/api/model/usage').flush(USAGE);
     await fixture.whenStable();
 
-    expect(text(element.querySelector('[role=alert] h3'))).toBe(
-      'Could not read the settings of AI',
+    expect(text(element.querySelector('[role=alert] .text'))).toMatch(
+      /^Could not read the settings of AI: /,
     );
     element.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
     TestBed.tick();
@@ -595,7 +602,7 @@ describe('AiPage', () => {
     pipelineReads().forEach((read) => read.flush(PIPELINE));
     await fixture.whenStable();
 
-    expect(tierRows()[1]).not.toContain('expected');
+    expect(tierTips()[1]).not.toContain('expected');
   });
 
   it('reads the pipeline again once the key is saved, so the play button follows it', async () => {

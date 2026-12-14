@@ -1,11 +1,15 @@
 @if (loadError(); as error) {
-  <p class="notice-error" role="alert">{{ error }}</p>
-} @else if (places.hasValue()) {
+  <div class="screen-head">
+    <div>
+      <h2>{{ w().title }}</h2>
+    </div>
+  </div>
+  <app-load-problem [text]="error" (retried)="places.reload()" />
+} @else if (shown()) {
   <div class="page">
     <div class="screen-head">
       <div>
         <h2>{{ w().title }}</h2>
-        <p>{{ w().lead }}</p>
       </div>
     </div>
 
@@ -74,16 +78,14 @@
           <div class="items">
             @for (row of rows(); track row.key) {
               <div class="uline">
-                <span class="raw" [class.with-example]="row.example" [title]="row.example">{{
-                  row.raw
-                }}</span>
-                <span class="uplaces">
-                  @if (row.places.length > 0) {
-                    {{ row.places.join(', ') }}
-                  } @else {
-                    <span class="nolink">{{ w().notSet }}</span>
-                  }
-                </span>
+                <span
+                  class="raw"
+                  [class.with-example]="row.example"
+                  [appTip]="row.example || null"
+                  [tipReach]="!!row.example"
+                  >{{ row.raw }}</span
+                >
+                <span class="uplaces">{{ row.places.join(', ') }}</span>
                 <app-icon-button
                   icon="edit"
                   [label]="

@@ -8,7 +8,7 @@ import { DraftChanges, SaveBar } from './save-bar';
   template: `
     <app-save-bar
       [changes]="changes()"
-      context="from version 3"
+      [context]="context()"
       saveLabel="Save as version 4"
       [busy]="busy()"
       [holdSave]="hold()"
@@ -21,6 +21,7 @@ import { DraftChanges, SaveBar } from './save-bar';
 })
 class Host {
   readonly changes = signal<DraftChanges>({ changed: 0, added: 0, removed: 0 });
+  readonly context = signal('from version 3');
   readonly busy = signal(false);
   readonly hold = signal(false);
   readonly events: string[] = [];
@@ -72,6 +73,16 @@ describe('SaveBar', () => {
 
     expect(element.querySelector('.what b')?.textContent).toBe('1 unsaved change');
     expect(element.querySelector('.what span')?.textContent).toBe('1 removed, from version 3');
+  });
+
+  it('says only the count when it holds changed items alone and no context', async () => {
+    host.context.set('');
+    host.changes.set({ changed: 2, added: 0, removed: 0 });
+    await fixture.whenStable();
+
+    expect(element.querySelector('.what')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '2 unsaved changes',
+    );
   });
 
   it('holds the save while a question waits and both buttons while a save runs', async () => {

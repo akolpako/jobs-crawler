@@ -4,6 +4,7 @@ import { I18n } from '../i18n/i18n';
 import { covers, languageName, searchesPerWord } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 import { WordGroup, WordList } from './word-list';
 import { holds, MANY_KEYWORDS, MAX_WORD, ROLE_WORDS, TECH_WORDS, without } from './words';
 
@@ -13,13 +14,14 @@ import { holds, MANY_KEYWORDS, MAX_WORD, ROLE_WORDS, TECH_WORDS, without } from 
  */
 @Component({
   selector: 'app-search-words-step',
-  imports: [StepIcon, WordList],
+  imports: [StepIcon, StepMore, WordList],
   template: `
     <header class="head">
       <app-step-icon [page]="3" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body split">
       <app-word-list
         name="add-keywords"
@@ -33,9 +35,6 @@ import { holds, MANY_KEYWORDS, MAX_WORD, ROLE_WORDS, TECH_WORDS, without } from 
         (refused)="answers.refuse('keywords', $event)"
       />
       <p class="count aside" [class.much]="much()" role="status">
-        <span
-          >{{ w().chosen }}<b class="n">{{ chosen() }}</b></span
-        >
         <span
           >{{ perCollection() }}<b class="n wide">{{ searches() }}</b></span
         >
@@ -101,7 +100,7 @@ export class SearchWordsStep {
     if (!merged.searchWords.length) return groups;
     const language = this.i18n.language();
     const names = merged.languages.map((code) => languageName(code, language));
-    return [...groups, { label: this.w().local(names), words: merged.searchWords }];
+    return [...groups, { label: this.w().local(names), words: merged.searchWords, folded: true }];
   });
   protected readonly chosen = computed(() => this.answers.keywords().length);
   /** The sites page 7 shows; `null` while unknown, and then the count is per site. */

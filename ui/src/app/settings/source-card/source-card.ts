@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { SourceBadge } from '../../api/source';
-import { Pill } from '../../shared/pill/pill';
 
 /** What a save of the card said: done, or what went wrong. */
 export interface CardMessage {
@@ -10,15 +9,14 @@ export interface CardMessage {
 }
 
 /**
- * One source in Settings: a bordered card with the badge, the name (the id in its tooltip), the pill No adapter for a
- * source without one and the switch "Collect", which alone says on or off, in its head. The lists are projected into
+ * One source in Settings: a bordered card with the badge, the name and the switch "Collect", which alone says on or
+ * off, in its head. The lists are projected into
  * the body, the limits into `[limits]` across the whole card under it, the summary into `[foot]`. While
  * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot
  * be switched on. The card keeps no draft: the page does.
  */
 @Component({
   selector: 'app-source-card',
-  imports: [Pill],
   template: `
     <section class="src" [class.dirty]="dirty()" [attr.aria-label]="name()">
       <div class="head">
@@ -29,10 +27,7 @@ export interface CardMessage {
         } @else {
           <span class="badge none" aria-hidden="true">?</span>
         }
-        <h3 [title]="id()">{{ name() }}</h3>
-        @if (!adapter()) {
-          <app-pill [text]="w().noAdapter" tone="warn" />
-        }
+        <h3>{{ name() }}</h3>
         <span class="grow"></span>
         <label class="switch">
           <input
@@ -80,6 +75,7 @@ export interface CardMessage {
       </div>
     </section>
   `,
+  styleUrl: '../switch.css',
   styles: `
     :host {
       display: block;
@@ -126,59 +122,14 @@ export interface CardMessage {
     .grow {
       flex: 1;
     }
-    .switch {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: var(--t-body);
-      cursor: pointer;
-    }
-    .switch input {
-      appearance: none;
-      position: relative;
-      width: 34px;
-      height: 20px;
-      margin: 0;
-      border-radius: var(--r-l);
-      background: var(--line-strong);
-      cursor: pointer;
-      transition: background 150ms var(--ease);
-    }
-    .switch input::after {
-      content: '';
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-      transition: left 150ms var(--ease);
-    }
-    .switch input:checked {
-      background: var(--btn);
-    }
-    .switch input:checked::after {
-      left: 16px;
-    }
-    .switch input:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .switch input:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    .switch:has(input:disabled) {
-      color: var(--muted);
-      cursor: not-allowed;
-    }
     .body {
       padding: 0 14px 12px;
     }
     .msg {
       margin: 12px 14px;
+    }
+    .foot:empty {
+      display: none;
     }
     .foot {
       display: flex;

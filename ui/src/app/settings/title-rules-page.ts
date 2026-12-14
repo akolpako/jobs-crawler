@@ -5,6 +5,8 @@ import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
 import { Settings, TitleRules } from '../api/settings';
 import { TitleAudit } from './title-audit/title-audit';
+import { SaveBar } from '../shared/save-bar/save-bar';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { problemMessage } from '../api/problem';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 
@@ -49,8 +51,18 @@ export function titleRulesChanges(text: TitleRulesText, saved: TitleRules): numb
  */
 @Component({
   selector: 'app-title-rules-page',
-  imports: [FormField, TitleAudit],
+  imports: [FormField, TitleAudit, SaveBar, LoadProblem],
   templateUrl: './title-rules-page.html',
+  styles: `
+    .savebar {
+      margin: 24px -28px 0;
+    }
+    @media (max-width: 899px) {
+      .savebar {
+        margin: 24px -16px 0;
+      }
+    }
+  `,
 })
 export class TitleRulesPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
@@ -101,6 +113,17 @@ export class TitleRulesPage implements HasUnsavedChanges {
 
   protected countChange(): void {
     this.previewed.set(this.unsavedChanges() > 0 ? toRules(this.rules()) : undefined);
+  }
+
+  protected saveNow(): void {
+    this.save(new Event('submit'));
+  }
+
+  /** Back to the saved words. */
+  protected discard(): void {
+    this.rules.set(toText(this.settings.hasValue() ? this.settings.value().titleRules : undefined));
+    this.rulesForm().reset();
+    this.previewed.set(undefined);
   }
 
   protected save(event: Event): void {

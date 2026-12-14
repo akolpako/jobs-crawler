@@ -12,10 +12,13 @@ import org.jspecify.annotations.Nullable;
  * longer the pause: without it a long ban would be knocked on every {@code minIntervalMinutes} from the user's IP.
  * The steps are the same for every source and are not settings.
  *
- * @param inARow how many attempts in a row ended blocked, the latest included
- * @param until  when the source may be asked again
+ * @param inARow     how many attempts in a row ended blocked, the latest included
+ * @param until      when the source may be asked again
+ * @param searchPage the search page the refused request of the latest block asked for
+ *                   ({@link RunRefusal#searchPage()}); {@code null} when it was not a search or is not known
  */
-public record BlockStreak(int inARow, Instant until) {
+public record BlockStreak(
+        int inARow, Instant until, @Nullable Integer searchPage) {
 
     /** Attempts read back: a fourth block in a row already gives the longest pause. */
     public static final int ATTEMPTS_READ = 4;
@@ -58,7 +61,13 @@ public record BlockStreak(int inARow, Instant until) {
         Run latest = sent.getFirst();
         Instant blockedAt = latest.finishedAt().orElse(latest.startedAt());
         Instant stepEnd = blockedAt.plus(STEPS.get(Math.min(inARow, STEPS.size()) - 1));
-        return Optional.of(new BlockStreak(inARow, later(stepEnd, retryAfter(latest.retryAfter(), blockedAt))));
+        Instant until = later(stepEnd, retryAfter(latest.retryAfter(), blockedAt));
+        return Optional.of(new BlockStreak(inARow, until, searchPage(latest)));
+    }
+
+    private static @Nullable Integer searchPage(Run blocked) {
+        RunRefusal refusal = blocked.refusal();
+        return refusal == null ? null : refusal.searchPage();
     }
 
     /** A blocked run always sent a request: the block came with an answer, even when an old run did not count it. */

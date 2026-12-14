@@ -1,11 +1,17 @@
 @if (loadError(); as error) {
-  <p class="notice-error" role="alert">{{ error }}</p>
+  <div class="page">
+    <div class="screen-head">
+      <div>
+        <h2>{{ w().title }}</h2>
+      </div>
+    </div>
+    <app-load-problem [text]="error" (retried)="reload()" />
+  </div>
 } @else if (sources.hasValue() && places.hasValue()) {
   <div class="page">
     <div class="screen-head">
       <div>
         <h2>{{ w().title }}</h2>
-        <p>{{ w().lead }}</p>
       </div>
     </div>
 
@@ -69,8 +75,6 @@
                       /></label>
                     }
                   </app-edit-line>
-                } @empty {
-                  <p class="empty-list">{{ w().noKeywords }}</p>
                 }
               </div>
             </div>
@@ -103,98 +107,117 @@
                     (remove)="removeLocation(draft.id, item)"
                     (undo)="undoLocation(draft.id, item)"
                   >
-                    <span line class="word"
-                      ><span [attr.title]="line.hint">{{ line.name }}</span>
-                      @if (!line.linked) {
-                        &ngsp;<span class="nolink">{{ w().notLinked }}</span>
+                    <span line class="word">
+                      @if (line.linked) {
+                        <span [appTip]="line.hint" [tipReach]="!!line.hint">{{ line.name }}</span>
+                      } @else {
+                        {{ line.name }}: <span class="muted">{{ w().noPlace }}</span>
                       }
                     </span>
                   </app-edit-line>
-                } @empty {
-                  <p class="empty-list">{{ w().noLocations }}</p>
                 }
               </div>
             </div>
           </div>
-          <details
-            limits
-            class="lim"
-            [open]="openLimits().has(draft.id)"
-            (toggle)="limitsToggled(draft.id, $event)"
-          >
-            <summary>
-              <span class="lab">{{ w().limits }}</span>&ngsp;
-              @for (limit of limits; track limit.key) {
-                @let changed = limitState(draft, limit.key) === 'changed';
-                <span [class.ch]="changed"
-                  >{{ show(limit.key, draft.limits[limit.key]) }} {{ w().limit[limit.key].short }}
-                  @if (changed) {
-                    <span class="sr-only">{{ w().changed }}</span>
+          @if (!adapter) {
+            <app-load-problem
+              limits
+              class="skipped"
+              kind="warn"
+              quiet
+              [label]="w().skippedIcon"
+              [text]="w().skipped(name(draft))"
+              [fix]="w().removeSource"
+              (retried)="remove(draft.id)"
+            />
+          } @else {
+            <details
+              limits
+              class="lim"
+              [open]="openLimits().has(draft.id)"
+              (toggle)="limitsToggled(draft.id, $event)"
+            >
+              <summary>
+                <span class="lab">{{ w().more }}</span>
+                <svg class="i chev" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 6l4 4 4-4" />
+                </svg>
+                @for (limit of limits; track limit.key) {
+                  @if (limitState(draft, limit.key) === 'changed') {
+                    <span class="ch"
+                      >{{ show(limit.key, draft.limits[limit.key]) }}
+                      {{ w().limit[limit.key].short }}
+                      <span class="sr-only">{{ w().changed }}</span>
+                    </span>
                   }
-                </span>
-              }
-              <svg class="i chev" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </summary>
-            <div class="items">
-              @for (limit of limits; track limit.key) {
-                <app-edit-line
-                  [name]="w().limit[limit.key].label"
-                  [state]="limitState(draft, limit.key)"
-                  [editing]="isEditingLimit(draft.id, limit.key)"
-                  [readonly]="!adapter"
-                  [removable]="false"
-                  [hint]="w().esc"
-                  (edit)="openLimit(draft.id, limit.key)"
-                  (closed)="close($event)"
-                  (cancelled)="cancel()"
-                >
-                  <span line class="limit"
-                    ><span>{{ w().limit[limit.key].label }}</span
-                    >&ngsp;<b>{{ show(limit.key, draft.limits[limit.key]) }}</b></span
-                  >
-                  @if (isEditingLimit(draft.id, limit.key)) {
-                    <label fields class="fg"
-                      ><span>{{ w().limit[limit.key].field }}</span
-                      ><input
-                        class="f num"
-                        type="number"
-                        [min]="limit.min"
-                        [value]="before()"
-                        (input)="set($event)"
-                    /></label>
-                  }
-                </app-edit-line>
-              }
-            </div>
-          </details>
-          <p foot class="foot">
-            @if (adapter) {
-              @let reach = reachLine(draft);
-              <span class="reach"
-                >{{ reach.words }}{{ w().upTo }} <b>{{ formats().number(reach.pages) }}</b>
-                {{ w().pages(reach.pages) }}</span
-              >
-              <span class="today"
-                >{{ w().requestsToday }}
-                <app-usage
-                  [used]="draft.saved.requestsToday"
-                  [limit]="draft.saved.limits.requestsPerDay"
-              /></span>
-              <span
-                >{{ w().nextRun }} <b>{{ nextRun(draft) }}</b>
-                @if (blocked(draft); as blocked) {
-                  <span class="blocked">({{ blocked }})</span>
                 }
-              </span>
+              </summary>
+              <div class="items">
+                @for (limit of limits; track limit.key) {
+                  <app-edit-line
+                    [name]="w().limit[limit.key].label"
+                    [state]="limitState(draft, limit.key)"
+                    [editing]="isEditingLimit(draft.id, limit.key)"
+                    [readonly]="!adapter"
+                    [removable]="false"
+                    [hint]="w().esc"
+                    (edit)="openLimit(draft.id, limit.key)"
+                    (closed)="close($event)"
+                    (cancelled)="cancel()"
+                  >
+                    <span line class="limit"
+                      ><span>{{ w().limit[limit.key].label }}</span
+                      >&ngsp;<b>{{ show(limit.key, draft.limits[limit.key]) }}</b></span
+                    >
+                    @if (isEditingLimit(draft.id, limit.key)) {
+                      <label fields class="fg"
+                        ><span>{{ w().limit[limit.key].field }}</span
+                        ><input
+                          class="f num"
+                          type="number"
+                          [min]="limit.min"
+                          [value]="before()"
+                          (input)="set($event)"
+                      /></label>
+                    }
+                  </app-edit-line>
+                }
+              </div>
+            </details>
+          }
+          @if (adapter) {
+            <p foot class="foot">
+              @let reach = reachLine(draft);
+              <span class="reach" [appTip]="reach.tip" tipReach
+                ><b>{{ formats().number(reach.searches) }}</b>
+                {{ w().searchesWord(reach.searches) }} · {{ w().pagesARun(reach.pages) }}</span
+              >
+              @if (draft.saved.requestsToday > 0) {
+                <span class="today"
+                  >{{ w().requestsToday }}
+                  <app-usage
+                    [used]="draft.saved.requestsToday"
+                    [limit]="draft.saved.limits.requestsPerDay"
+                /></span>
+              }
+              @if (blocked(draft); as blocked) {
+                <span class="blocked">
+                  <app-status-icon kind="warn" [label]="w().blockedIcon" />
+                  {{ blocked }}
+                </span>
+              } @else if (nextRun(draft); as next) {
+                <span
+                  >{{ w().nextRun }} <b>{{ next }}</b></span
+                >
+              }
               @if (limitsReset(draft); as resetAt) {
                 <span class="reset-at">{{ w().limitsReset(resetAt) }}</span>
               }
               <button
                 type="button"
                 class="btn small reset"
-                [title]="w().resetLimits"
+                [appTip]="w().resetLimits"
+                tipSilent
                 [attr.data-reset]="draft.id"
                 [attr.aria-label]="w().resetLimitsOf(name(draft))"
                 [disabled]="resetting() === draft.id || saving() === draft.id"
@@ -204,13 +227,16 @@
                   <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />
                 </svg>
               </button>
-            } @else {
-              <span>{{ w().noAdapter }}</span>
-            }
-          </p>
+            </p>
+          }
         </app-source-card>
       } @empty {
         <p class="note">{{ w().noSources }}</p>
+      }
+    </div>
+    <div role="status">
+      @if (removed(); as source) {
+        <p class="removed notice-ok" tabindex="-1">{{ w().removed(source) }}</p>
       }
     </div>
   </div>

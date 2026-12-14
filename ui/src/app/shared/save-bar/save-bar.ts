@@ -1,4 +1,15 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DestroyRef,
+  DOCUMENT,
+  ElementRef,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 
 /** What a draft changes: items changed, added and removed. */
@@ -11,13 +22,14 @@ export interface DraftChanges {
 /**
  * The one save of a draft: a bar stuck to the bottom of its scroller while the draft differs from what is saved, with
  * the count of changes, Discard and the save. Nothing shows while the draft is as saved. A question before the save
- * (such as whether to evaluate again) is projected under the buttons.
+ * (such as whether to evaluate again) is projected under the buttons. Under 900px, where the window scrolls, a sticky
+ * bar stands at the foot of the window and keeps its room there, so a field reached by Tab scrolls clear of it.
  */
 @Component({
   selector: 'app-save-bar',
   template: `
     @if (total() > 0) {
-      <div class="bar" role="region" [attr.aria-label]="label() ?? t().shared.saveBar.label">
+      <div #bar class="bar" role="region" [attr.aria-label]="label() ?? t().shared.saveBar.label">
         <div class="top">
           <p class="what">
             <b>{{ t().shared.saveBar.unsaved(total()) }}</b>&ngsp;<span>{{ parts() }}</span>
@@ -80,7 +92,14 @@ export interface DraftChanges {
     }
     @media (max-width: 899px) {
       .bar {
-        padding: 12px 16px;
+        padding: 10px 16px;
+      }
+      :host(.stuck) .bar {
+        position: fixed;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 20;
       }
     }
   `,
@@ -104,12 +123,35 @@ export class SaveBar {
   readonly save = output<void>();
   readonly discard = output<void>();
 
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+  private readonly document = inject(DOCUMENT);
+
+  constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const root = this.document.documentElement;
+    const room = (height: string) => {
+      host.style.minHeight = height;
+      root.style.scrollPaddingBottom = height;
+    };
+    afterRenderEffect(() => {
+      this.total();
+      this.holdSave();
+      const bar = this.bar()?.nativeElement;
+      const fixed =
+        bar !== undefined && this.document.defaultView?.getComputedStyle(bar).position === 'fixed';
+      room(fixed ? `${bar.offsetHeight + 8}px` : '');
+    });
+    inject(DestroyRef).onDestroy(() => room(''));
+  }
+
   protected readonly total = computed(() => {
     const changes = this.changes();
     return changes.changed + changes.added + changes.removed;
   });
+  /** What the count is made of; nothing when it holds only changed items and no context, as the count says that. */
   protected readonly parts = computed(() => {
     const { changed, added, removed } = this.changes();
+    if (added === 0 && removed === 0 && this.context() === '') return '';
     const words = this.t().shared.saveBar;
     const parts = [
       changed ? words.changed(changed) : '',

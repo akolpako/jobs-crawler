@@ -113,7 +113,10 @@ describe('ProposalsPage', () => {
       'Change the hard rule Language',
       'Remove “fullstack” from the pass words',
     ]);
-    expect(words(card('Change the hard rule Language').querySelector('.foot .what'))).toBe(
+    expect(
+      [...card('Change the hard rule Language').querySelectorAll('.facts > div')].map(words),
+    ).toEqual(['Accept saves criteria version 8', 'Evaluated again 86 vacancies']);
+    expect(words(card('Change the hard rule Language').querySelector('app-more'))).toContain(
       'Accepting saves criteria version 8: 86 evaluated vacancies go back to the checks and are evaluated again by the next /jobs evaluate.',
     );
   });
@@ -135,7 +138,7 @@ describe('ProposalsPage', () => {
       'Изменить жёсткое правило Language',
       'Убрать «fullstack» из списка: слова пропуска',
     ]);
-    expect(words(card('Изменить жёсткое правило Language').querySelector('.foot .what'))).toBe(
+    expect(words(card('Изменить жёсткое правило Language').querySelector('app-more'))).toContain(
       'Принятие сохраняет версию критериев 8: оценённые вакансии вернутся к проверкам и будут оценены заново следующим /jobs evaluate, их: 86.',
     );
   });
@@ -147,7 +150,7 @@ describe('ProposalsPage', () => {
     await fixture.whenStable();
 
     expect(titles()).toEqual(['Remove “fullstack” from the pass words']);
-    expect(parts(element.querySelector('.foot'))).toMatch(
+    expect(parts(element.querySelector('.answered'))).toMatch(
       /^Rejected Rejected in the chat on .+: Not yet$/,
     );
   });
@@ -173,7 +176,7 @@ describe('ProposalsPage', () => {
     expect(words(accepted.querySelector('.notice-ok'))).toBe(
       'Accepted. Title filter saved as settings version 4.',
     );
-    expect(words(accepted.querySelector('.foot'))).toMatch(/saved as settings version 4\.$/);
+    expect(words(accepted.querySelector('.answered'))).toMatch(/saved as settings version 4\.$/);
     expect(words(element.querySelector('.seg button'))).toBe('Waiting 1');
   });
 
@@ -225,7 +228,10 @@ describe('ProposalsPage', () => {
   it('accepts a weight at once, as it only rescores', async () => {
     await open([COMMUTE]);
 
-    expect(words(element.querySelector('.foot .what'))).toBe(
+    expect([...element.querySelectorAll('.facts > div')].map(words)).not.toContain(
+      expect.stringMatching(/^Evaluated again/),
+    );
+    expect(words(element.querySelector('app-more'))).toContain(
       'Accepting saves criteria version 8. Only a weight or a label changes: scores are counted again, nothing goes back to the checks.',
     );
     button('Accept').click();
@@ -246,7 +252,7 @@ describe('ProposalsPage', () => {
     );
   });
 
-  it('says a rule changed since the proposal in a red line, the foot short', async () => {
+  it('says a rule changed since the proposal in a red line, the answer short', async () => {
     await open([COMMUTE]);
 
     button('Accept').click();
@@ -264,7 +270,7 @@ describe('ProposalsPage', () => {
     expect(words(element.querySelector('.notice-error'))).toBe(
       'Not applied: the minus changed since the proposal. Make the change in Criteria if you still want it.',
     );
-    expect(parts(element.querySelector('.foot'))).toMatch(/^Outdated \d\d? Nov, \d\d:\d\d$/);
+    expect(parts(element.querySelector('.answered'))).toMatch(/^Outdated \d\d? Nov, \d\d:\d\d$/);
   });
 
   it('says when the rules held the change already', async () => {

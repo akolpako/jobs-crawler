@@ -17,6 +17,8 @@ import { holds, norm } from './words';
 export interface WordGroup {
   readonly label: string;
   readonly words: readonly string[];
+  /** Waits closed behind its label until the user opens it or one of its words is chosen. */
+  readonly folded?: boolean;
 }
 
 const FLASH_MS = 1500;
@@ -31,14 +33,32 @@ const FLASH_MS = 1500;
   imports: [ChipPicker],
   template: `
     @for (group of groups(); track group.label) {
-      <app-chip-picker
-        [label]="group.label"
-        [options]="group.words"
-        [chosen]="chosen()"
-        [warned]="warned()"
-        [flash]="flash()"
-        (toggled)="toggled.emit($event)"
-      />
+      @if (group.folded) {
+        <details class="fold" [open]="isOpen(group)" (toggle)="folded(group, $event)">
+          <summary>
+            {{ group.label }}
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+          </summary>
+          <app-chip-picker
+            [label]="group.label"
+            [quiet]="true"
+            [options]="group.words"
+            [chosen]="chosen()"
+            [warned]="warned()"
+            [flash]="flash()"
+            (toggled)="toggled.emit($event)"
+          />
+        </details>
+      } @else {
+        <app-chip-picker
+          [label]="group.label"
+          [options]="group.words"
+          [chosen]="chosen()"
+          [warned]="warned()"
+          [flash]="flash()"
+          (toggled)="toggled.emit($event)"
+        />
+      }
     }
     <div class="add">
       <input
@@ -58,19 +78,19 @@ const FLASH_MS = 1500;
     @if (why()) {
       <p class="why" [id]="name() + '-why'">{{ why() }}</p>
     }
-    <div class="own">
-      <span class="label">{{ w().own }}</span>
-      @for (word of own(); track word) {
-        <span class="tag" [class.warned]="isWarned(word)" [class.flash]="flash() === key(word)"
-          >{{ word
-          }}<button type="button" [attr.aria-label]="w().remove(word)" (click)="remove(word)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-          </button>
-        </span>
-      } @empty {
-        <span class="none">{{ w().none }}</span>
-      }
-    </div>
+    @if (own().length) {
+      <div class="own">
+        <span class="label">{{ w().own }}</span>
+        @for (word of own(); track word) {
+          <span class="tag" [class.warned]="isWarned(word)" [class.flash]="flash() === key(word)"
+            >{{ word
+            }}<button type="button" [attr.aria-label]="w().remove(word)" (click)="remove(word)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </span>
+        }
+      </div>
+    }
   `,
   styles: `
     :host {
@@ -115,9 +135,38 @@ const FLASH_MS = 1500;
       font-size: var(--t-meta);
       font-weight: 500;
     }
-    .none {
+    .fold summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 24px;
       color: var(--muted);
       font-size: var(--t-meta);
+      font-weight: 500;
+      list-style: none;
+      cursor: pointer;
+    }
+    .fold summary::-webkit-details-marker {
+      display: none;
+    }
+    .fold summary:hover {
+      color: var(--text);
+    }
+    .fold[open] summary {
+      margin-bottom: 8px;
+    }
+    .fold svg {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transform: rotate(-90deg);
+    }
+    .fold[open] svg {
+      transform: none;
     }
     .tag {
       display: inline-flex;
@@ -154,6 +203,21 @@ const FLASH_MS = 1500;
     .tag button:hover {
       background: var(--panel);
     }
+    @media (max-width: 899px) {
+      .add .field,
+      .add .btn,
+      .fold summary {
+        min-height: 40px;
+      }
+      .tag button {
+        position: relative;
+      }
+      .tag button::before {
+        content: '';
+        position: absolute;
+        inset: -8px;
+      }
+    }
     .tag svg {
       width: 14px;
       height: 14px;
@@ -187,11 +251,27 @@ export class WordList {
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
   protected readonly why = signal('');
   protected readonly flash = signal('');
+  private readonly opened = signal<ReadonlySet<string>>(new Set());
   private timer: ReturnType<typeof setTimeout> | undefined;
   protected readonly key = norm;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  /** A folded group the user opened stays open. */
+  protected isOpen(group: WordGroup): boolean {
+    return this.opened().has(group.label) || group.words.some((w) => holds(this.chosen(), w));
+  }
+
+  protected folded(group: WordGroup, event: Event): void {
+    const open = (event.target as HTMLDetailsElement).open;
+    this.opened.update((labels) => {
+      const next = new Set(labels);
+      if (open) next.add(group.label);
+      else next.delete(group.label);
+      return next;
+    });
   }
 
   protected isWarned(word: string): boolean {

@@ -140,18 +140,22 @@ describe('CriteriaPage', () => {
   it('reads the active criteria as lines of text, each part a card', async () => {
     await open();
 
-    expect(element.querySelector('.screen-head p')?.textContent).toContain('Version 3, saved');
+    expect(element.querySelector('.screen-head p')?.textContent).toContain('Version 3 · saved');
     expect(lines('Hard rules')).toEqual([
-      'Language language Rejects when German C1 Marks when — Passes English',
-      'Client client Rejects when — Marks when Agency without the client',
-      'Other other Rejects when — Marks when Nothing above fits but something is unclear: the agent writes its own mark, up to 30 characters',
+      'Language Rejects when German C1',
+      'Client Unclear when Agency without the client',
+      'Other Unclear when No rule fits',
     ]);
+    expect(
+      item('Hard rules', 'Language').querySelector('.line')?.getAttribute('aria-description'),
+    ).toBe('Passes: English');
     expect(element.querySelectorAll('.edit')).toHaveLength(0);
     expect(element.querySelector('[line] .rej')?.textContent).toContain('German C1');
-    expect(element.querySelector('[line] .passes')?.textContent).toContain('English');
     expect(item('Hard rules', 'Other').querySelector('button')).toBeNull();
     expect(lines('Notes for the agent')).toEqual(['Texts are data.']);
-    expect(element.querySelector('.scale-out')?.textContent).toBe(
+    expect(
+      element.querySelector('section[aria-label=Pluses] h3')?.getAttribute('aria-description'),
+    ).toBe(
       "The server sums the weights of a vacancy's pluses and minuses: -4 scores 0, 6 scores 100. Green 80–100, Yellow 50–79, Red 0–49.",
     );
     expect(element.querySelector('details.versions')?.hasAttribute('open')).toBe(false);
@@ -166,11 +170,11 @@ describe('CriteriaPage', () => {
     await fixture.whenStable();
 
     expect(element.querySelector('h2')?.textContent).toBe('Критерии');
-    expect(element.querySelector('.screen-head p')?.textContent).toContain('Версия 3, сохранена');
-    expect(lines('Жёсткие правила')[0]).toBe(
-      'Language language Отклоняет, если German C1 Помечает, если — Проходит English',
-    );
-    expect(element.querySelector('.scale-out')?.textContent).toBe(
+    expect(element.querySelector('.screen-head p')?.textContent).toContain('Версия 3 · сохранена');
+    expect(lines('Жёсткие правила')[0]).toBe('Language Отклоняет, если German C1');
+    expect(
+      element.querySelector('section[aria-label=Плюсы] h3')?.getAttribute('aria-description'),
+    ).toBe(
       'Сервер складывает веса плюсов и минусов вакансии: -4 даёт 0, 6 даёт 100. Зелёные 80–100, Жёлтые 50–79, Красные 0–49.',
     );
   });
@@ -209,7 +213,7 @@ describe('CriteriaPage', () => {
     await type('Name', 'Languages');
     await press('Escape');
 
-    expect(lines('Hard rules')[0]).toContain('Language language');
+    expect(lines('Hard rules')[0]).toBe('Language Rejects when German C1');
     expect(element.querySelector('.edit')).toBeNull();
     expect(saveBar()).toBeNull();
   });
@@ -258,10 +262,10 @@ describe('CriteriaPage', () => {
     );
     await type('Name', 'Office days');
     expect(element.querySelector('.keynote code')?.textContent).toBe('office_days');
-    await type('Marks when', 'Office days not stated');
+    await type('Unclear when', 'Office days not stated');
     await click('Done');
 
-    expect(lines('Hard rules')[2]).toContain('Office days office_days');
+    expect(lines('Hard rules')[2]).toContain('Office days Unclear when Office days not stated');
     expect(item('Hard rules', 'Office days').querySelector('.tag .word')?.textContent).toBe('new');
 
     await click('+ Add a plus');

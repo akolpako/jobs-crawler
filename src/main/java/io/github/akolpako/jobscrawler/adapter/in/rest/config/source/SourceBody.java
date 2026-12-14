@@ -28,6 +28,9 @@ import org.jspecify.annotations.Nullable;
  *                      ({@code limits.minIntervalMinutes}) or {@code blocked} (the cooldown after blocks);
  *                      {@code null} when it may run now
  * @param blockedInARow attempts in a row the site blocked, for {@code blocked}; {@code null} otherwise
+ * @param blockedSearchPage the search page the latest of these blocks refused, counted from 1 within its query;
+ *                      {@code null} when {@code nextRunReason} is not {@code blocked}, the refused request was not a
+ *                      search or the page was not recorded
  * @param limitsResetAt when the source's limits were last reset by hand; {@code null} when they never were
  * @param version       the version to send back with a change
  */
@@ -45,6 +48,7 @@ record SourceBody(
         @Nullable Instant nextRunAt,
         @KeysOf(values = {"interval", "blocked"}) @Nullable String nextRunReason,
         @Nullable Integer blockedInARow,
+        @Nullable Integer blockedSearchPage,
         @Nullable Instant limitsResetAt,
         long version) {
 
@@ -66,6 +70,7 @@ record SourceBody(
                 next == null ? null : next.at(),
                 next == null ? null : reason(next),
                 next instanceof NextRun.Blocked blocked ? blocked.inARow() : null,
+                next instanceof NextRun.Blocked blocked ? blocked.searchPage() : null,
                 overview.limitsResetAt(),
                 Objects.requireNonNull(config.version(), "stored source config has no version"));
     }

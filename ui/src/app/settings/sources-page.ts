@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { Formats, I18n } from '../i18n/i18n';
-import { blockedWords } from '../collect/cooldown-words';
+import { blockedWords, timeWords } from '../collect/cooldown-words';
 import { SourceConfig } from '../api/source';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -21,6 +21,9 @@ import { EditLine, EditLineTools } from '../shared/edit-line/edit-line';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
 import { Usage } from '../shared/usage/usage';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { StatusIcon } from '../shared/status-icon/status-icon';
+import { Tip } from '../shared/tip/tip';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
 import { ItemState, newId, totalOf } from './criteria-draft';
@@ -36,7 +39,6 @@ import {
   moveLocation,
   newLocation,
   reachOf,
-  reachWords,
   showLimit,
   SourceWords,
   SourceDraft,
@@ -86,11 +88,11 @@ const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
  * The sources: a card per source with its switch, keywords, locations and limits in read mode. A keyword is edited in
  * place by its pencil; a location is chosen as a place in the place dialog, which can also store a place the server
  * knows. Each source saves on its own with its version; a 409 reads the source again and says so. A source without
- * an adapter is read only.
+ * an adapter is read only and can be removed.
  */
 @Component({
   selector: 'app-sources-page',
-  imports: [SourceCard, EditLine, Usage, PlaceDialog],
+  imports: [SourceCard, EditLine, Usage, PlaceDialog, LoadProblem, StatusIcon, Tip],
   templateUrl: './sources-page.html',
   styleUrl: './sources-page.css',
 })
@@ -153,6 +155,10 @@ export class SourcesPage implements HasUnsavedChanges {
   protected readonly saving = signal<string | null>(null);
   protected readonly resetting = signal<string | null>(null);
   protected readonly messages = signal<Readonly<Record<string, CardMessage>>>({});
+  /** The name of the source removed last, said under the list; `null` when none was. */
+  protected readonly removed = signal<string | null>(null);
+  /** The sources asked about or being removed: their button does nothing meanwhile. */
+  private readonly removing = new Set<string>();
 
   protected name(draft: SourceDraft): string {
     return draft.saved.badge?.name ?? draft.id;
@@ -194,16 +200,28 @@ export class SourcesPage implements HasUnsavedChanges {
 
   protected reachLine(draft: SourceDraft) {
     const reach = reachOf(draft);
-    return { words: reachWords(this.w(), reach), pages: reach.pages };
+    return {
+      searches: reach.searches,
+      pages: reach.pages,
+      tip: this.w().reachTip(reach.keywords, reach.locations, draft.limits.pagesPerQuery),
+    };
+  }
+
+  protected reload(): void {
+    this.sources.reload();
+    this.places.reload();
   }
 
   protected show(key: LimitKey, value: number): string {
     return showLimit(this.w(), key, value);
   }
 
-  protected nextRun(draft: SourceDraft): string {
+  /** When a held source may run again; `null` when it may run now, which goes unsaid. */
+  protected nextRun(draft: SourceDraft): string | null {
     const at = draft.saved.nextRunAt;
-    return at ? this.formats().dateTime(at) : this.w().now;
+    const now = new Date();
+    if (!at || Date.parse(at) <= now.getTime()) return null;
+    return timeWords(this.formats(), new Date(at), now);
   }
 
   protected limitsReset(draft: SourceDraft): string | null {
@@ -211,8 +229,16 @@ export class SourcesPage implements HasUnsavedChanges {
     return at ? this.formats().dateTime(at) : null;
   }
 
+  /** `blocked on page 2 · retry 12:00` while blocks hold the source; `blocked 2× in a row` when no page is known. */
   protected blocked(draft: SourceDraft): string | null {
-    return blockedWords(this.i18n.t().collect, draft.saved);
+    const t = this.i18n.t();
+    const words = blockedWords(t.collect, draft.saved);
+    if (!words) return null;
+    const page = draft.saved.blockedSearchPage;
+    return t.digest.sourceNote(
+      page === null ? words : t.digest.blockedOnPage(page),
+      this.nextRun(draft),
+    );
   }
 
   protected isEditingWord(source: string, item: WordItem): boolean {
@@ -248,7 +274,8 @@ export class SourcesPage implements HasUnsavedChanges {
     this.drafts.update((drafts) =>
       drafts.map((draft) => (draft.id === id ? change(draft) : draft)),
     );
-    this.messages.update(({ [id]: _, ...rest }) => rest);
+    this.unsay(id);
+    this.removed.set(null);
   }
 
   private changeWords(
@@ -493,6 +520,45 @@ export class SourcesPage implements HasUnsavedChanges {
     }
   }
 
+  /** Asks first. The source leaves the list once the server forgot it; a refusal is said in its card. */
+  protected async remove(source: string): Promise<void> {
+    const draft = this.draftOf(source);
+    if (!draft || this.removing.has(source)) return;
+    const name = this.name(draft);
+    this.removing.add(source);
+    try {
+      if (!(await this.confirmation.ask(removeQuestion(this.w(), name)))) return;
+      this.unsay(source);
+      await this.api.removeSource(source, draft.saved.version);
+      this.sources.value.update((list) => list.filter((it) => it.id !== source));
+      this.pipeline.reload();
+      this.removed.set(name);
+      this.focusRemoved();
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) await this.readAgain(source);
+      this.say(source, { kind: 'error', text: problemMessage(error, this.t().problem) });
+    } finally {
+      this.removing.delete(source);
+    }
+  }
+
+  /** Takes this one source as the server has it now, so the next try carries its version; the drafts of others stay. */
+  private async readAgain(source: string): Promise<void> {
+    try {
+      const stored = (await this.api.readSources()).find((it) => it.id === source);
+      if (!stored) return;
+      this.sources.value.update((list) => list.map((it) => (it.id === source ? stored : it)));
+    } catch {
+      // The refusal that led here is said all the same; the next try is refused again and reads again.
+    }
+  }
+
+  private focusRemoved(): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('.removed')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
   /**
    * Reads the sources first, as the card's numbers may be stale; asks with the fresh ones, or says there is nothing to
    * reset. The focus goes back to the button whatever the answer.
@@ -561,6 +627,10 @@ export class SourcesPage implements HasUnsavedChanges {
     );
   }
 
+  private unsay(source: string): void {
+    this.messages.update(({ [source]: _, ...rest }) => rest);
+  }
+
   private say(source: string, message: CardMessage): void {
     this.messages.update((messages) => ({ ...messages, [source]: message }));
   }
@@ -574,6 +644,10 @@ function cooldownEnd(formats: Formats, source: SourceConfig): string | null {
 function nothingToReset(source: SourceConfig): boolean {
   const at = source.nextRunAt;
   return source.requestsToday === 0 && (!at || new Date(at).getTime() <= Date.now());
+}
+
+function removeQuestion(w: SourceWords, name: string): Question {
+  return { title: w.removeTitle(name), text: w.removeText, confirm: w.removeSource };
 }
 
 function resetQuestion(

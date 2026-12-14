@@ -103,7 +103,7 @@ describe('TitleRulesPage', () => {
 
   /** `whenStable` waits for open requests, so the caller answers the request first. */
   function save(): Promise<TestRequest> {
-    (element.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    element.querySelector<HTMLButtonElement>('app-save-bar button.primary')!.click();
     return vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' }));
   }
 
@@ -125,8 +125,8 @@ describe('TitleRulesPage', () => {
 
     expect(element.querySelector('h2')?.textContent).toBe('Фильтр названий');
     expect([...element.querySelectorAll('.field-label')].map((l) => l.textContent)).toEqual([
-      'Пропуск',
-      'Отказ',
+      'Слова пропуска',
+      'Слова отказа',
       'Исключения',
     ]);
     expect(element.querySelector('app-title-audit h3')?.textContent).toBe('Что делают слова');

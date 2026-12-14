@@ -93,6 +93,13 @@ describe('AppliedPage', () => {
     )!;
   }
 
+  function segmentHint(label: string): string | null {
+    const segment = [...element.querySelectorAll('app-toolbar .seg button')].find((button) =>
+      button.textContent?.trim().startsWith(label),
+    );
+    return segment!.getAttribute('aria-description');
+  }
+
   async function click(label: string): Promise<void> {
     buttonNamed(label).click();
     await settle();
@@ -287,6 +294,26 @@ describe('AppliedPage', () => {
 
     await click('Go to Prepare');
     expect(url()).toBe('/prepare');
+  });
+
+  it('tells in the bubble of Follow up what waits for what, whatever is searched', async () => {
+    await open('/applied', () =>
+      applicationPage([], {
+        q: 'brisago',
+        counts: { ...COUNTS, follow_up: 3 },
+        reminders: { follow_up: 2, no_answer: 1 },
+      }),
+    );
+
+    expect(segmentHint('Follow up')).toBe('To follow up: 2, No answer after a follow-up: 1');
+  });
+
+  it('gives Follow up no bubble when nothing waits', async () => {
+    await open('/applied', () =>
+      applicationPage([], { counts: COUNTS, reminders: { follow_up: 0, no_answer: 0 } }),
+    );
+
+    expect(segmentHint('Follow up')).toBeNull();
   });
 
   it('says what an empty segment waits for', async () => {

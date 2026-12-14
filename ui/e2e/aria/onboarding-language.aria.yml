@@ -7,14 +7,15 @@
     - listitem: Title filter
     - listitem: Hard rules
     - listitem: Pluses and minuses
-    - listitem: Sites
+    - listitem: Sources
     - listitem: Evaluation
     - listitem: Prepare and CV
     - listitem: How it works
 - main "Welcome to jobs-crawler":
   - heading "Welcome to jobs-crawler" [level=1]
   - paragraph: Choose your language
-  - paragraph: The interface, the server's messages, translations of vacancies and the texts of the evaluation will be in this language. Change it any time in Settings → Language.
+  - paragraph: The interface, the server's messages, translations of vacancies and the texts of the evaluation will be in this language.
+  - group: More
   - radiogroup "Choose your language":
     - radio "English" [checked]
     - text: English
@@ -24,7 +25,7 @@
     - text: Русский Russian
   - region "Already have a configuration?":
     - heading "Already have a configuration?" [level=2]
-    - paragraph: An export from another installation (Settings → Export / import). Import replaces the settings, sources and criteria.
+    - paragraph: Importing an export of another installation replaces the settings, sources and criteria.
     - button "Choose a file (.zip)"
     - text: Choose a file (.zip) A .zip from Export. Nothing changes before you confirm.
 - button "Next"

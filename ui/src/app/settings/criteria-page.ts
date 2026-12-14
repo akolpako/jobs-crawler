@@ -18,6 +18,7 @@ import { PipelineStore } from '../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EditLine } from '../shared/edit-line/edit-line';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { SaveBar } from '../shared/save-bar/save-bar';
 import { signed } from '../shared/score/score';
 import {
@@ -71,7 +72,7 @@ interface VersionRow {
  */
 @Component({
   selector: 'app-criteria-page',
-  imports: [DataTable, CellTemplate, EditLine, SaveBar, CriteriaPart],
+  imports: [DataTable, CellTemplate, EditLine, SaveBar, CriteriaPart, LoadProblem],
   templateUrl: './criteria-page.html',
   styleUrl: './criteria-page.css',
 })
@@ -114,7 +115,7 @@ export class CriteriaPage implements HasUnsavedChanges {
   );
   protected readonly savedAt = computed(() => {
     const active = this.active();
-    return active ? this.i18n.formats().dateTime(active.createdAt) : '';
+    return active ? this.i18n.formats().moment(active.createdAt, new Date()) : '';
   });
 
   /** The criteria being edited, item by item against the active version. */
@@ -188,10 +189,14 @@ export class CriteriaPage implements HasUnsavedChanges {
       key: String(version.version),
       data: {
         version: version.version,
-        created: this.i18n.formats().dateTime(version.createdAt),
+        created: this.i18n.formats().moment(version.createdAt, new Date()),
         current: version.version === this.active()?.version,
       },
     })),
+  );
+
+  protected readonly versionCount = computed(() =>
+    this.i18n.formats().number(this.versionRows().length),
   );
 
   protected stateOf(list: ListKey, item: DraftItem<Fields>): ItemState {

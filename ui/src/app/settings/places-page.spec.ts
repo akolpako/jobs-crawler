@@ -72,7 +72,10 @@ describe('PlacesPage', () => {
     await settle();
   }
 
+  const scrollIntoView = Element.prototype.scrollIntoView;
+
   afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
     document.documentElement.setAttribute('lang', 'en');
     http.verify();
     element.remove();
@@ -80,6 +83,12 @@ describe('PlacesPage', () => {
 
   function words(part: Element | null | undefined): string {
     return part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  }
+
+  function townsLine(): string {
+    return [...element.querySelectorAll('[data-towns=ch] > :not(app-status-icon)')]
+      .map(words)
+      .join(' ');
   }
 
   function sourceLinks(part: Element | null): (string | null)[][] {
@@ -189,6 +198,35 @@ describe('PlacesPage', () => {
   }
 
   describe('reading', () => {
+    it('shows no section until the spellings waiting for the user answer too, so nothing moves', async () => {
+      start();
+      http.expectOne('/api/places').flush(PLACES);
+      await turn();
+
+      expect(element.querySelectorAll('section')).toHaveLength(0);
+      expect(words(element.querySelector('.note'))).toBe('Loading…');
+
+      http.expectOne('/api/places/unresolved').flush(WAITING);
+      await settle();
+
+      expect(element.querySelectorAll('section').length).toBeGreaterThan(0);
+    });
+
+    it('brings the place a link names into view once the spellings answered too', async () => {
+      const scrolled: Element[] = [];
+      Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+        scrolled.push(this);
+      });
+      start();
+      fixture.componentRef.setInput('place', 'winterthur');
+      http.expectOne('/api/places').flush(PLACES);
+      await turn();
+      http.expectOne('/api/places/unresolved').flush(WAITING);
+      await settle();
+
+      expect(scrolled).toEqual([element.querySelector('.prow[data-place=winterthur]')]);
+    });
+
     it('shows the look-alikes, the spellings waiting for the user and all places, no counts of vacancies', async () => {
       await open();
 
@@ -206,8 +244,8 @@ describe('PlacesPage', () => {
         'Merge into Cham, Zug Different places',
       ]);
       expect(rows()).toEqual([
-        ['Zürich und/oder Mägenwil', 'not set', 'Set the place of Zürich und/oder Mägenwil'],
-        ['Buchs', 'not set', 'Set the place of Buchs'],
+        ['Zürich und/oder Mägenwil', '', 'Set the place of Zürich und/oder Mägenwil'],
+        ['Buchs', '', 'Set the place of Buchs'],
       ]);
       expect(element.textContent).not.toMatch(/vacanc/);
       expect(element.querySelector('.pdetail')).toBeNull();
@@ -229,9 +267,7 @@ describe('PlacesPage', () => {
           .slice(0, 4)
           .map((row) => words(row.querySelector('.pkind'))),
       ).toEqual(['страна', 'город', 'город', 'город · Zug']);
-      expect(words(element.querySelector('[data-towns=ch] > span'))).toMatch(
-        /^13 200 населённых пунктов · скачано \d+ нояб\. Обновить$/,
-      );
+      expect(townsLine()).toMatch(/^13 200 населённых пунктов Обновить$/);
     });
 
     it('lists the places by country, flat and by name, with their kind and where they stand', async () => {
@@ -260,17 +296,15 @@ describe('PlacesPage', () => {
     it('says under the country that its towns are downloaded', async () => {
       await open();
 
-      expect(words(element.querySelector('[data-towns=ch] > span'))).toMatch(
-        /^13 200 towns · downloaded \d+ Nov Update$/,
-      );
+      expect(townsLine()).toMatch(/^13 200 towns Update$/);
     });
 
     it('gives an example vacancy of a spelling in its tooltip', async () => {
       await open();
 
-      expect(section('Unrecognised places').querySelector('.raw')?.getAttribute('title')).toBe(
-        'For example: Senior Java Consultant, Tannwald IT Services AG',
-      );
+      expect(
+        section('Unrecognised places').querySelector('.raw')?.getAttribute('aria-description'),
+      ).toBe('For example: Senior Java Consultant, Tannwald IT Services AG');
     });
 
     it('leaves out the parts with nothing in them', async () => {
@@ -323,7 +357,7 @@ describe('PlacesPage', () => {
       http.expectOne('/api/places/unresolved').flush([]);
       await settle();
 
-      expect(words(element.querySelector('[role=alert]'))).toBe('No places here');
+      expect(words(element.querySelector('[role=alert] .text'))).toBe('No places here');
       expect(element.querySelector('section')).toBeNull();
     });
 
@@ -333,7 +367,9 @@ describe('PlacesPage', () => {
       http.expectOne('/api/places/unresolved').flush([]);
       await settle();
 
-      expect(words(element.querySelector('[role=alert]'))).toBe('The server is not reachable.');
+      expect(words(element.querySelector('[role=alert] .text'))).toBe(
+        'The server is not reachable.',
+      );
     });
   });
 
@@ -541,7 +577,7 @@ describe('PlacesPage', () => {
       await reread();
 
       expect(words(dialog().querySelector('[role=alert]'))).toBe('No place bern');
-      expect(rows()[1][1]).toBe('not set');
+      expect(rows()[1][1]).toBe('');
     });
 
     it('changes nothing on Cancel', async () => {
@@ -552,7 +588,7 @@ describe('PlacesPage', () => {
       await click(button('Cancel', dialog()));
 
       expect(element.querySelector('dialog')).toBeNull();
-      expect(rows()[1][1]).toBe('not set');
+      expect(rows()[1][1]).toBe('');
     });
   });
 
@@ -823,7 +859,7 @@ describe('PlacesPage', () => {
       await click(delete_);
 
       expect(delete_.getAttribute('aria-disabled')).toBe('true');
-      expect(delete_.getAttribute('title')).toBe(
+      expect(delete_.getAttribute('aria-description')).toBe(
         'Switzerland cannot be deleted: it has places in it and is used by a location of LinkedIn',
       );
       expect(words(element.querySelector('.whynot'))).toBe(
@@ -861,7 +897,7 @@ describe('PlacesPage', () => {
         ),
       };
       await open(loading);
-      const said = words(element.querySelector('[data-towns=ch] > span'));
+      const said = townsLine();
 
       vi.advanceTimersByTime(3000);
       await reread();
@@ -891,7 +927,7 @@ describe('PlacesPage', () => {
       };
       await open(failed);
 
-      expect(words(element.querySelector('[data-towns=ch] > span'))).toBe(
+      expect(townsLine()).toBe(
         'Its towns were not downloaded: download.geonames.org did not answer. Only its larger cities are found. Retry',
       );
     });

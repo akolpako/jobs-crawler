@@ -120,11 +120,15 @@ test.describe('Settings, places', () => {
       'Zürich und/oder Mägenwil',
     ]);
     await expect(screen.row('Buchs').locator('.raw')).toHaveAttribute(
-      'title',
+      'aria-description',
       'For example: Java Developer, Rheintal Mechatronik AG',
     );
     await expect(screen.line('Switzerland').locator('.pkind')).toHaveText('country');
-    await expect(screen.towns()).toContainText('13 200 towns · downloaded 19 Nov');
+    await expect(screen.towns()).toContainText('13 200 towns');
+    await expect(screen.towns().locator('[aria-description]')).toHaveAttribute(
+      'aria-description',
+      /downloaded 19 Nov/,
+    );
     await expect(screen.line('Zürich').locator('.pkind')).toHaveText('city and region');
     await expect(screen.line('Zürich').locator('code')).toHaveText('CH-ZH');
     await expect(screen.line('Winterthur').locator('.pkind')).toHaveText('city · Zürich');
@@ -182,7 +186,7 @@ test.describe('Settings, places', () => {
     await screen.row('Buchs').getByRole('button').click();
     await screen.option('Remote').click();
     await screen.dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(screen.row('Buchs').locator('.uplaces')).toHaveText('not set');
+    await expect(screen.row('Buchs').locator('.uplaces')).toHaveText('');
 
     await screen.row('Buchs').getByRole('button').click();
     await screen.option(/^Bern/).click();
@@ -260,7 +264,11 @@ test.describe('Settings, places', () => {
 
     await screen.towns().getByRole('button', { name: 'Update the towns of Switzerland' }).click();
 
-    await expect(screen.towns()).toContainText('13 200 towns · downloaded', { timeout: 20_000 });
+    await expect(screen.towns().locator('[aria-description]')).toHaveAttribute(
+      'aria-description',
+      /13 200 towns of Switzerland are known, downloaded/,
+      { timeout: 20_000 },
+    );
     await expect
       .poll(async () => (await storedPlace(request, 'Switzerland', 'country')).towns?.state)
       .toBe('ready');
@@ -308,11 +316,9 @@ test.describe('Settings, places', () => {
 
   test('keeps two places that only look alike', async ({ request }) => {
     await screen.open();
-    await expect(screen.tree.locator('.flag')).toHaveAttribute('title', 'Looks like Cham in Zug');
     await screen.duplicates.getByRole('button', { name: 'Different places' }).click();
 
     await expect(screen.duplicates).toHaveCount(0);
-    await expect(screen.tree.locator('.flag')).toHaveCount(0);
     await expect(screen.line('Cham')).toHaveCount(2);
     const pipeline = await (await request.get(`${SERVER}/api/pipeline`)).json();
     expect(pipeline.attention).toContainEqual(
@@ -377,7 +383,7 @@ test.describe('Settings, places', () => {
     await screen.open();
     await screen
       .line('Cham')
-      .filter({ has: screen.page.locator('.flag') })
+      .filter({ has: screen.page.locator('.pkind').getByText('city', { exact: true }) })
       .getByRole('button')
       .click();
     await expect(screen.detail.locator('.bar .meta')).toContainText('city in CH,');
@@ -470,6 +476,26 @@ test.describe('Settings, places', () => {
 
     await expect(page).toHaveURL(/\/settings\/places$/);
     await expect(page.getByRole('heading', { name: 'Places', exact: true })).toBeVisible();
+  });
+
+  test.describe('by touch at 390px', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('a tap on Update downloads the towns, not the bubble of their count', async ({ page }) => {
+      await screen.open();
+      const update = screen
+        .towns()
+        .getByRole('button', { name: 'Update the towns of Switzerland' });
+      const box = await update.boundingBox();
+      const sent = page.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith('/towns'),
+      );
+
+      await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+
+      await sent;
+      await expect(page.locator('.tip-bubble')).toBeHidden();
+    });
   });
 
   test.describe('on a phone', () => {

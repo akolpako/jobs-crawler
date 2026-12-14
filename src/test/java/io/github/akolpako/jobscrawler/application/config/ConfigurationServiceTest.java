@@ -30,7 +30,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
-import io.github.akolpako.jobscrawler.domain.run.RunMark;
+import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.net.URI;
@@ -439,7 +439,7 @@ class ConfigurationServiceTest {
         Instant blockedAt = HALF_PAST_MIDNIGHT_16_NOV_ZURICH.minus(Duration.ofHours(2));
         runs.insert(RunFixture.collect()
                 .withRequests(1)
-                .withMarks(RunMark.BLOCKED)
+                .blockedBy(new RunRefusal(1, 2, List.of(), 2))
                 .startedAt(blockedAt.minusSeconds(60))
                 .succeededAt(blockedAt)
                 .build());
@@ -448,6 +448,6 @@ class ConfigurationServiceTest {
                 .singleElement()
                 .extracting(SourceOverview::nextRun)
                 .isEqualTo(
-                        new NextRun.Blocked(blockedAt.plus(Duration.ofHours(6)).minus(NextRun.SLACK), 1));
+                        new NextRun.Blocked(blockedAt.plus(Duration.ofHours(6)).minus(NextRun.SLACK), 1, 2));
     }
 }

@@ -18,6 +18,8 @@ import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { IconButton } from '../shared/icon-button/icon-button';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { Tip } from '../shared/tip/tip';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
 import { PlaceList } from './place-list/place-list';
@@ -62,7 +64,7 @@ const POLL_MS = 3000;
  */
 @Component({
   selector: 'app-places-page',
-  imports: [PlaceDialog, PlaceList, IconButton, EmptyState],
+  imports: [PlaceDialog, PlaceList, IconButton, EmptyState, LoadProblem, Tip],
   templateUrl: './places-page.html',
   styleUrl: './places-page.css',
 })
@@ -94,6 +96,8 @@ export class PlacesPage {
     const error = this.places.error() ?? this.waiting.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+  /** The page shows its sections once both reads answered, so nothing moves in after them. */
+  protected readonly shown = computed(() => this.places.hasValue() && !this.waiting.isLoading());
   private readonly entries = computed(() =>
     this.places.hasValue() ? this.places.value().places : [],
   );
@@ -179,7 +183,7 @@ export class PlacesPage {
     });
     let revealed = false;
     effect(() => {
-      if (revealed || !this.places.hasValue()) return;
+      if (revealed || !this.shown()) return;
       revealed = true;
       if (!this.open()) return;
       afterNextRender(

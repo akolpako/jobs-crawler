@@ -33,7 +33,7 @@ test.describe('Settings, language', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveText('Язык');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
     await expect(page.getByRole('link', { name: 'Настройки' })).toBeVisible();
-    await expect(page.locator('app-settings-page nav')).toContainText('Общие');
+    await expect(page.getByRole('navigation', { name: 'Настройки' })).toContainText('Общие');
     await expect(page.locator('body')).toHaveAttribute('data-loaded-once', '');
     await expect(radio(page, /^English · Английский/)).not.toBeChecked();
     await expect(radio(page, /^Русский/)).toBeChecked();
@@ -62,7 +62,8 @@ test.describe('Settings, language', () => {
     await page.goto('/settings/language');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    await expect(page.getByText('Nothing to choose yet: there are no settings.')).toBeVisible();
+    await expect(page.getByText('Nothing to choose: there are no settings yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Import a configuration' })).toBeVisible();
     await expect(radio(page, /^English/)).toBeDisabled();
     await expectAccessible(page, 'app-language-page');
   });

@@ -36,6 +36,7 @@ import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationEvent.Note;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationEvent.StatusChange;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationReminder;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationSegment;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
@@ -664,6 +665,24 @@ class ApplicationServiceTest {
                             entry(ApplicationStatus.REJECTED, 1L),
                             entry(ApplicationStatus.WITHDRAWN, 0L),
                             entry(ApplicationStatus.NO_RESPONSE, 0L));
+        }
+
+        @Test
+        void reminders_followUpSegmentSplitByWhatIsAsked() {
+            storedThree();
+            applications.insert(ApplicationFixture.create()
+                    .outsidePipeline()
+                    .withCompany("Talblick")
+                    .withLink(LINK + "/unanswered")
+                    .withAppliedAt(SENT_2_OCT)
+                    .withEvents(new Note(SENT_2_OCT.plusDays(20), Application.FOLLOW_UP_SENT))
+                    .build());
+
+            ApplicationPage page = service.page(query(ApplicationSegment.CLOSED, "nothing like it", 0, null));
+
+            assertThat(page.reminders())
+                    .containsOnly(entry(ApplicationReminder.FOLLOW_UP, 1L), entry(ApplicationReminder.NO_ANSWER, 1L));
+            assertThat(page.segments()).containsEntry(ApplicationSegment.FOLLOW_UP, 2L);
         }
 
         @Test

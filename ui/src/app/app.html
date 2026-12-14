@@ -1,7 +1,7 @@
 @if (!onboarding()) {
   <a class="skip-link" href="#main" (click)="skipToMain($event)">{{ t().shell.skip }}</a>
 }
-<div class="app" [class.bare]="onboarding()">
+<div class="app" [class.bare]="onboarding()" [class.pending]="target() === null">
   @if (!onboarding()) {
     <app-rail [items]="menu()" [current]="railItem()" home="/digest" />
   }

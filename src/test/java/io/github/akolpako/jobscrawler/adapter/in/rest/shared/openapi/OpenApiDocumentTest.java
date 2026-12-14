@@ -68,7 +68,7 @@ class OpenApiDocumentTest {
     void operationIds_withoutCounterSuffix() {
         List<String> ids = json().read("$.paths.*.*.operationId");
 
-        assertThat(ids).hasSize(83).doesNotHaveDuplicates().noneMatch(id -> id.matches(".*_\\d+$"));
+        assertThat(ids).hasSize(84).doesNotHaveDuplicates().noneMatch(id -> id.matches(".*_\\d+$"));
     }
 
     @Test
@@ -156,8 +156,8 @@ class OpenApiDocumentTest {
         List<String> serverErrors =
                 json.read("$.paths.*.*.responses.5XX.content['application/problem+json'].schema['$ref']");
 
-        assertThat(clientErrors).hasSize(83).containsOnly(PROBLEM);
-        assertThat(serverErrors).hasSize(83).containsOnly(PROBLEM);
+        assertThat(clientErrors).hasSize(84).containsOnly(PROBLEM);
+        assertThat(serverErrors).hasSize(84).containsOnly(PROBLEM);
     }
 
     @Test

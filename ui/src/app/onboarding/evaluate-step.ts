@@ -7,7 +7,9 @@ import { AiKeyCard } from '../settings/ai/ai-key-card';
 import { TIERS, tierView } from '../settings/ai/model-choice';
 import { StageKey, StagePicture } from '../shared/stage-picture/stage-picture';
 import { EvaluationMode, OnboardingAnswers, Tier } from './onboarding-answers';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 import { AgentConsole } from './agent-console';
 
 /** Where the `/jobs` skill and how to install it are described. */
@@ -23,13 +25,14 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
  */
 @Component({
   selector: 'app-evaluate-step',
-  imports: [AgentConsole, AiKeyCard, StagePicture, StepIcon],
+  imports: [AgentConsole, AiKeyCard, LoadProblem, StagePicture, StepIcon, StepMore],
   template: `
     <header class="head">
       <app-step-icon [page]="8" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body split">
       <div class="mode" role="radiogroup" [attr.aria-label]="w().who">
         @for (mode of modes; track mode) {
@@ -52,7 +55,6 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
           <section class="part aside" aria-labelledby="h-ex">
             <h2 id="h-ex">{{ w().inClaude }}</h2>
             <app-agent-console class="con" [lines]="w().console" [still]="still()" />
-            <p class="note">{{ w().agentNote }}</p>
             <p class="note">
               <a [href]="skillUrl" target="_blank" rel="noopener">{{ w().install }}</a>
             </p>
@@ -64,7 +66,6 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
             <button type="button" class="btn" (click)="copy()">
               {{ copied() ? w().copied : w().copy }}
             </button>
-            <p class="note">{{ w().subscription }}</p>
           </section>
         }
         @case ('builtin') {
@@ -87,51 +88,48 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
                       <span class="cntr">3</span>
                     }
                   </span>
-                  <span
-                    ><b>{{ t().pipeline.stages[stage] }}</b
-                    ><span class="cap">{{ w().stages[stageCaption(stage)] }}</span></span
-                  >
+                  <b>{{ t().pipeline.stages[stage] }}</b>
                 </li>
               }
             </ol>
           </section>
-          @if (key.hasValue()) {
-            <app-ai-key-card [key]="key.value()" [models]="0" (changed)="key.set($event)" />
-          } @else if (key.error()) {
-            <p class="notice-error" role="alert">{{ t().problem.unreachable }}</p>
-          }
-          <p class="note">
-            <button type="button" class="linkish" (click)="later.emit()">{{ w().later }}</button>
-          </p>
-          <section class="part" aria-labelledby="h-tier">
-            <h2 id="h-tier">{{ w().models }}</h2>
-            <div class="tiers" role="radiogroup" aria-labelledby="h-tier">
-              @for (row of tiers(); track row.tier) {
-                <label [class.on]="row.chosen">
-                  <input
-                    type="radio"
-                    name="ob-tier"
-                    [value]="row.tier"
-                    [checked]="row.chosen"
-                    (change)="pickTier(row.tier)"
-                  />
-                  {{ t().settings.ai.tiers[row.tier] }}
-                  @if (row.tier === 'balanced') {
-                    · {{ t().settings.ai.byDefault }}
-                  }
-                  @if (row.price) {
-                    <span class="cost"
-                      >≈ <b>{{ row.price }}</b> {{ t().settings.ai.perHundred }}</span
-                    >
-                  }
-                </label>
+          @if (read()) {
+            @if (key.hasValue()) {
+              <app-ai-key-card [key]="key.value()" [models]="0" (changed)="key.set($event)" />
+            } @else if (key.error()) {
+              <app-load-problem [text]="t().problem.unreachable" (retried)="key.reload()" />
+            }
+            <p class="note">
+              <button type="button" class="linkish" (click)="later.emit()">{{ w().later }}</button>
+            </p>
+            <section class="part" aria-labelledby="h-tier">
+              <h2 id="h-tier">{{ w().models }} · {{ t().settings.ai.perHundred }}</h2>
+              @if (modelsFailed()) {
+                <app-load-problem [text]="w().modelsFailed" (retried)="reloadModels()" />
               }
-            </div>
-            <p class="note">{{ w().sent }}</p>
-          </section>
-        }
-        @default {
-          <p class="note">{{ w().choose }}</p>
+              <div class="tiers" role="radiogroup" aria-labelledby="h-tier">
+                @for (row of tiers(); track row.tier) {
+                  <label [class.on]="row.chosen">
+                    <input
+                      type="radio"
+                      name="ob-tier"
+                      [value]="row.tier"
+                      [checked]="row.chosen"
+                      (change)="pickTier(row.tier)"
+                    />
+                    {{ t().settings.ai.tiers[row.tier] }}
+                    @if (row.tier === 'balanced') {
+                      · {{ t().settings.ai.byDefault }}
+                    }
+                    @if (row.price) {
+                      <span class="cost">≈ {{ row.price }}</span>
+                    }
+                  </label>
+                }
+              </div>
+              <p class="note">{{ w().sent }}</p>
+            </section>
+          }
         }
       }
     </div>
@@ -202,26 +200,16 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
     }
     .stages {
       display: flex;
-      flex-direction: column;
+      gap: 32px;
       margin: 0;
       padding: 0;
       list-style: none;
     }
     .stages li {
-      position: relative;
       display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 8px 0;
-    }
-    .stages li:not(:last-child)::after {
-      content: '';
-      position: absolute;
-      left: 28px;
-      top: 64px;
-      width: 1px;
-      height: 16px;
-      background: var(--line-strong);
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 0 0;
     }
     .tilewrap {
       position: relative;
@@ -277,11 +265,6 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
     .stages b {
       font-weight: 500;
     }
-    .cap {
-      display: block;
-      color: var(--muted);
-      font-size: var(--t-body);
-    }
     .tiers {
       border: 1px solid var(--line-strong);
       border-radius: var(--r-l);
@@ -313,10 +296,6 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
       font-size: var(--t-meta);
       white-space: nowrap;
     }
-    .cost b {
-      font-family: var(--font-num);
-      font-weight: 400;
-    }
     .linkish {
       padding: 0;
       min-height: 32px;
@@ -326,6 +305,19 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
       font: inherit;
       text-decoration: underline;
       cursor: pointer;
+    }
+    @media (max-width: 899px) {
+      .mode label,
+      .part .btn,
+      .tiers label,
+      .linkish,
+      .note a {
+        min-height: 40px;
+      }
+      .note a {
+        display: inline-flex;
+        align-items: center;
+      }
     }
   `,
 })
@@ -358,13 +350,25 @@ export class EvaluateStep {
     this.builtin() ? '/api/model/choices' : undefined,
   );
 
+  /** The key, the settings and the choices are read: the block below the example shows at once, in its place. */
+  protected readonly read = computed(
+    () => !this.key.isLoading() && !this.settings.isLoading() && !this.choices.isLoading(),
+  );
+
   /** The tier chosen here, or the one the server keeps. */
   private readonly tier = computed<Tier>(
-    () => this.answers.tier() ?? this.settings.value()?.tier ?? 'balanced',
+    () => this.answers.tier() ?? this.storedSettings()?.tier ?? 'balanced',
+  );
+  /** A failed read keeps the tier names without prices and offers to read again. */
+  protected readonly modelsFailed = computed(
+    () => !!this.settings.error() || !!this.choices.error(),
+  );
+  private readonly storedSettings = computed(() =>
+    this.settings.hasValue() ? this.settings.value() : undefined,
   );
   protected readonly tiers = computed(() => {
-    const choices = this.choices.value();
-    const settings = this.settings.value();
+    const choices = this.choices.hasValue() ? this.choices.value() : undefined;
+    const settings = this.storedSettings();
     return TIERS.map((tier) => {
       const choice = choices?.tiers.find((c) => c.tier === tier);
       const view = choices && choice && settings ? tierView(choices, choice, settings) : null;
@@ -377,8 +381,9 @@ export class EvaluateStep {
     });
   });
 
-  protected stageCaption(stage: StageKey): 'collect' | 'evaluate' | 'review' {
-    return stage === 'collect' || stage === 'evaluate' ? stage : 'review';
+  protected reloadModels(): void {
+    if (this.settings.error()) this.settings.reload();
+    if (this.choices.error()) this.choices.reload();
   }
 
   protected pickTier(tier: Tier): void {

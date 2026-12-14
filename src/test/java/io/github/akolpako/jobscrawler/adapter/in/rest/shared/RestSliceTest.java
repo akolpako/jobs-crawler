@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.port.in.config.ExportConfigUse
 import io.github.akolpako.jobscrawler.application.port.in.config.ExportFullUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ImportArchiveUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQuery;
+import io.github.akolpako.jobscrawler.application.port.in.config.RemoveSourceUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.AdviseCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.cv.CheckCvUseCase;
@@ -89,6 +90,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ImportArchiveUseCase.class,
             TrackApplicationsUseCase.class,
             ResetSourceLimitsUseCase.class,
+            RemoveSourceUseCase.class,
             QueryDuplicatesUseCase.class,
             RecheckDuplicatesUseCase.class,
             ReviewUseCase.class,

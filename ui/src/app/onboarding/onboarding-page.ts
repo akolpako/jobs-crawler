@@ -32,6 +32,7 @@ import { OnboardingWrite } from './onboarding-write';
 import { SitesStep } from './sites-step';
 import { SummaryStep, WriteRefusal } from './summary-step';
 import { Spider } from '../shared/spider/spider';
+import { Tip } from '../shared/tip/tip';
 import { PointsStep } from './points-step';
 import { SearchWordsStep } from './search-words-step';
 import { TitleFilterStep } from './title-filter-step';
@@ -61,6 +62,7 @@ type Arrival = '' | 'fwd' | 'back';
     Spider,
     SummaryStep,
     TitleFilterStep,
+    Tip,
   ],
   providers: [OnboardingAnswers, OnboardingWrite],
   templateUrl: './onboarding-page.html',
@@ -97,6 +99,8 @@ export class OnboardingPage {
   protected readonly greeted = signal(!this.motion);
   protected readonly spiderPose = signal<SpiderPose>('idle');
   protected readonly live = signal('');
+  /** The language of the draft or of the browser is loaded: the frame shows in it at once, not first in another. */
+  protected readonly ready = signal(false);
   protected readonly vacancies = signal(0);
   /** "Открыть приложение" was pressed and the write is under way. */
   protected readonly saving = signal(false);
@@ -124,6 +128,8 @@ export class OnboardingPage {
   protected readonly optional = computed(() => OPTIONAL.has(this.page()));
   /** The summary was seen: an earlier page offers the way back to it. */
   protected readonly seenAll = computed(() => this.reached() === PAGES && this.page() < PAGES);
+  /** "Дальше" waits for a fix or for the write: it stays in the Tab order and its bubble says why. */
+  protected readonly waits = computed(() => !!this.blocker() || this.saving());
   /** What "Пропустить" leaves, while the page passes and is as proposed. */
   protected readonly skipNote = computed(() => {
     const page = this.page();
@@ -139,8 +145,8 @@ export class OnboardingPage {
   });
   protected readonly last = computed(() => this.page() === PAGES);
 
-  private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
-  private readonly pageView = viewChild.required<ElementRef<HTMLElement>>('pageView');
+  private readonly foot = viewChild<ElementRef<HTMLElement>>('foot');
+  private readonly pageView = viewChild<ElementRef<HTMLElement>>('pageView');
 
   constructor() {
     const draft = readDraft(this.storage);
@@ -150,10 +156,9 @@ export class OnboardingPage {
       this.resumed.set(true);
       this.greeted.set(true);
       this.answers.restore(draft.answers ?? null, draft.countries);
-      void this.i18n.use(draft.language);
-    } else {
-      void this.i18n.use(preferredLanguage(globalThis.navigator?.languages ?? []));
     }
+    const language = draft?.language ?? preferredLanguage(globalThis.navigator?.languages ?? []);
+    void this.i18n.use(language).finally(() => this.ready.set(true));
     this.gate.read().then(
       (status) => this.vacancies.set(status.vacancies),
       () => this.vacancies.set(0),
@@ -193,7 +198,7 @@ export class OnboardingPage {
 
   /** On page 1 the spider climbs out first, and page 2 comes when it is gone. */
   protected next(): void {
-    if (this.blocker()) return;
+    if (this.waits()) return;
     if (this.last()) {
       void this.finish();
       return;
@@ -296,7 +301,7 @@ export class OnboardingPage {
   private slideIn(arrival: Arrival): void {
     if (!this.motion || arrival === '') return;
     const from = arrival === 'fwd' ? 24 : -24;
-    this.pageView().nativeElement.animate?.(
+    this.pageView()?.nativeElement.animate?.(
       [
         { opacity: 0, transform: `translateX(${from}px)` },
         { opacity: 1, transform: 'none' },
@@ -318,13 +323,15 @@ export class OnboardingPage {
   /** A control reached with Tab scrolls out from under the foot, which sticks to the bottom (WCAG 2.4.11). */
   private keepFootClear(): void {
     const root = this.document.documentElement;
-    let observer: ResizeObserver | null = null;
-    afterNextRender(() => {
-      if (typeof ResizeObserver === 'undefined') return;
-      observer = new ResizeObserver(([entry]) => {
-        root.style.scrollPaddingBottom = `${Math.ceil(entry.contentRect.height) + 8}px`;
-      });
-      observer.observe(this.foot().nativeElement);
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(([entry]) => {
+            root.style.scrollPaddingBottom = `${Math.ceil(entry.contentRect.height) + 8}px`;
+          });
+    effect(() => {
+      const foot = this.foot();
+      if (foot) observer?.observe(foot.nativeElement);
     });
     inject(DestroyRef).onDestroy(() => {
       observer?.disconnect();

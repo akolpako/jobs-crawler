@@ -5,7 +5,10 @@ import { I18n } from '../i18n/i18n';
 import { SiteBadge } from '../shared/site-badge/site-badge';
 import { andList, byCode, countryName, CountryPreset, covers } from './country-presets';
 import { OnboardingAnswers } from './onboarding-answers';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { Tip } from '../shared/tip/tip';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 
 /** The zone of the browser, which the write sends and the schedule runs in; empty leaves it to the server. */
 export function browserZone(): string {
@@ -40,22 +43,17 @@ interface SiteView {
  */
 @Component({
   selector: 'app-sites-step',
-  imports: [SiteBadge, StepIcon],
+  imports: [LoadProblem, SiteBadge, StepIcon, StepMore, Tip],
   template: `
     <header class="head">
       <app-step-icon [page]="7" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body">
       @if (sources.error()) {
-        <div class="load-error" role="alert">
-          <h2>{{ w().loadFailed }}</h2>
-          <p>{{ t().problem.unreachable }}</p>
-          <button type="button" class="btn" (click)="sources.reload()">
-            {{ t().common.retry }}
-          </button>
-        </div>
+        <app-load-problem [text]="w().loadFailed" (retried)="sources.reload()" />
       } @else if (sources.isLoading()) {
         <p class="note" role="status">{{ t().common.loading }}</p>
       } @else {
@@ -68,7 +66,7 @@ interface SiteView {
               [name]="site.name"
             />
             <b>{{ site.name }}</b>
-            <span class="reach">{{ site.reach }}</span>
+            <span class="reach" [appTip]="site.limits" tipReach>{{ site.reach }}</span>
             @if (site.terms) {
               <a
                 class="terms"
@@ -79,7 +77,6 @@ interface SiteView {
                 >{{ w().terms }}</a
               >
             }
-            <span class="lim">{{ site.limits }}</span>
             <label class="switch">
               <input
                 type="checkbox"
@@ -94,7 +91,6 @@ interface SiteView {
         } @empty {
           <p class="note">{{ w().noSources }}</p>
         }
-        <p class="note">{{ w().limitsNote }}</p>
         <div class="sched">
           <label class="switch">
             <input
@@ -116,7 +112,7 @@ interface SiteView {
     .src {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto auto;
-      grid-template-areas: 'letter name terms switch' 'letter reach terms switch' 'letter lim terms switch';
+      grid-template-areas: 'letter name terms switch' 'letter reach terms switch';
       align-items: center;
       gap: 0 16px;
       padding: 12px 16px;
@@ -142,13 +138,11 @@ interface SiteView {
     }
     .reach {
       grid-area: reach;
+      justify-self: start;
+      border-radius: var(--r-s);
+      cursor: default;
       color: var(--muted);
       font-size: var(--t-body);
-    }
-    .lim {
-      grid-area: lim;
-      color: var(--faint);
-      font-size: var(--t-meta);
     }
     .src > .switch {
       grid-area: switch;
@@ -171,10 +165,15 @@ interface SiteView {
     @media (max-width: 640px) {
       .src {
         grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas: 'letter name switch' 'letter reach terms' 'letter lim lim';
+        grid-template-areas: 'letter name switch' 'letter reach terms';
       }
       .terms {
         min-height: 44px;
+      }
+      .reach {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
       }
     }
     .sched {
@@ -191,15 +190,6 @@ interface SiteView {
     }
     .warn.quiet {
       visibility: hidden;
-    }
-    .load-error h2 {
-      margin: 0 0 4px;
-      font-size: var(--t-head);
-      font-weight: 500;
-    }
-    .load-error p {
-      margin: 0 0 8px;
-      color: var(--muted);
     }
   `,
 })

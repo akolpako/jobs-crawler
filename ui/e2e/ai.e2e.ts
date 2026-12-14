@@ -1,5 +1,5 @@
 import { type APIRequestContext, type Page } from '@playwright/test';
-import { dayMasks, expect, expectAccessible, SERVER, test } from './fixtures';
+import { dayMasks, expect, expectAccessible, SERVER, test, withoutBubble } from './fixtures';
 
 /**
  * Settings → AI on the provider of the end-to-end server (`E2eModelClient`): the word a key ends with picks how the
@@ -49,13 +49,17 @@ test.describe('Settings, AI', () => {
   test('without a key the tiers show the expected models and can be saved', async ({ page }) => {
     await open(page);
 
-    await expect(page.getByText('The server picks the models once the key is saved')).toBeVisible();
-    await expect(tier(page, /^Balanced/)).toContainText(
-      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5 · expected',
+    await expect(
+      page.getByText('Expected models: the server picks them once a key is saved.'),
+    ).toBeVisible();
+    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText('Haiku 5.5 · Sonnet 5.5');
+    await expect(tier(page, /^Balanced/)).toHaveAttribute(
+      'aria-description',
+      /Filter claude-haiku-5-5 · Rating claude-sonnet-5-5 · Prepare claude-opus-5-5 · expected$/,
     );
     await page.getByRole('radio', { name: /^Economy/ }).check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole('radio', { name: /^Economy/ })).toBeChecked();
@@ -69,15 +73,17 @@ test.describe('Settings, AI', () => {
 
     await expect(result(page)).toContainText('Accepted · models: 4');
     await expect(page.locator('app-ai-key-card')).toContainText('Set · …Xq7d');
-    await expect(tier(page, /^Balanced/)).not.toContainText('expected');
-    await expect(tier(page, /^Economy/).locator('.mods')).toHaveText(
-      'Filter Haiku 5.5 · Rating Haiku 5.5 · Prepare Sonnet 5.5',
+    await expect(tier(page, /^Balanced/)).not.toHaveAttribute('aria-description', /expected/);
+    await expect(tier(page, /^Economy/).locator('.mods')).toHaveText('Haiku 5.5');
+    await expect(tier(page, /^Economy/)).toHaveAttribute(
+      'aria-description',
+      /Filter claude-haiku-5-5 · Rating claude-haiku-5-5 · Prepare claude-sonnet-5-5$/,
     );
-    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText(
-      'Filter Haiku 5.5 · Rating Sonnet 5.5 · Prepare Opus 5.5',
-    );
-    await expect(tier(page, /^Better/).locator('.mods')).toHaveText(
-      'Filter Sonnet 5.5 · Rating Opus 5.5 · Prepare Opus 5.5',
+    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText('Haiku 5.5 · Sonnet 5.5');
+    await expect(tier(page, /^Better/).locator('.mods')).toHaveText('Sonnet 5.5 · Opus 5.5');
+    await expect(tier(page, /^Better/)).toHaveAttribute(
+      'aria-description',
+      /Filter claude-sonnet-5-5 · Rating claude-opus-5-5 · Prepare claude-opus-5-5$/,
     );
     await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toHaveCount(0);
   });
@@ -87,13 +93,13 @@ test.describe('Settings, AI', () => {
 
     await saveKey(page, 'sk-ant-e2e-invented-rejected');
     await expect(result(page)).toHaveText('Anthropic did not accept the key. Replace it.');
-    await expect(tier(page, /^Balanced/)).toContainText('expected');
+    await expect(tier(page, /^Balanced/)).toHaveAttribute('aria-description', /expected$/);
 
     await page.getByRole('button', { name: 'Replace' }).click();
     await page.getByLabel('New API key').fill('sk-ant-e2e-invented-offline');
     await page.getByRole('button', { name: 'Save key' }).click();
     await expect(result(page)).toHaveText('Anthropic could not be reached. Try again later.');
-    await expect(page.getByText('The key is not checked yet')).toBeVisible();
+    await expect(page.getByText('Models not confirmed yet.')).toBeVisible();
     await expectAccessible(page, 'app-ai-page');
   });
 
@@ -102,9 +108,7 @@ test.describe('Settings, AI', () => {
 
     await saveKey(page, 'sk-ant-e2e-invented-fallback');
 
-    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText(
-      'Filter Haiku 5.5 · Rating Sonnet 5 · Prepare Opus 5.5',
-    );
+    await expect(tier(page, /^Balanced/).locator('.mods')).toHaveText('Haiku 5.5 · Sonnet 5');
     await expect(tier(page, /^Balanced/).locator('.instead')).toHaveText(
       'instead of Sonnet 5.5: not available to this key',
     );
@@ -163,7 +167,10 @@ test.describe('Settings, AI', () => {
     await open(page);
 
     await expect(foot(page)).toContainText(/Last 30 days: \$\d+\.\d\d, 1 run\./);
-    await expect(foot(page)).toContainText('the bill is in the Anthropic console');
+    await expect(foot(page).locator('.what')).toHaveAttribute(
+      'aria-description',
+      /the bill is in the Anthropic console/,
+    );
   });
 
   test('deletes the key after the question', async ({ page }) => {
@@ -213,6 +220,7 @@ test.describe('Settings, AI', () => {
       await expect(result(page)).toContainText('Accepted');
       await expect(tier(page, /^Better/)).toContainText('instead of');
       await page.getByRole('radio', { name: /^Manual/ }).check();
+      await withoutBubble(page);
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -247,6 +255,7 @@ test.describe('Settings, AI', () => {
         await expect(result(page)).toContainText('Accepted');
         await expect(tier(page, /^Better/)).not.toContainText('expected');
         await page.getByRole('radio', { name: /^Better/ }).check();
+        await withoutBubble(page);
 
         await expect(page).toHaveScreenshot(`ai-${theme}.png`, {
           mask: await dayMasks(page, {

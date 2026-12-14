@@ -20,4 +20,12 @@ public interface SourceConfigRepository {
      * @throws ConcurrentUpdateException when the config is stored already (creating) or with another version
      */
     SourceConfig save(SourceConfig config);
+
+    /**
+     * Deletes the config stored with {@code config.version()}; does nothing when none is stored with its id.
+     *
+     * @throws IllegalArgumentException  when the config has no version
+     * @throws ConcurrentUpdateException when the stored config has another version
+     */
+    void delete(SourceConfig config);
 }

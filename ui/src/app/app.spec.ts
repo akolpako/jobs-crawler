@@ -190,6 +190,26 @@ describe('App', () => {
     expect(element.querySelector('app-confirm')).toBeNull();
   });
 
+  it('shows the frame only once the first screen is known', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClientTesting(), provideRouter([{ path: '**', component: Blank }])],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(App);
+    TestBed.tick();
+    const frame = fixture.nativeElement.querySelector('.app') as HTMLElement;
+
+    expect(frame.classList).toContain('pending');
+
+    await TestBed.inject(Router).navigateByUrl('/onboarding');
+    TestBed.tick();
+
+    expect(frame.classList).not.toContain('pending');
+    expect(frame.classList).toContain('bare');
+    flushLogos();
+    http.match('/api/pipeline').forEach((request) => request.flush(PIPELINE));
+  });
+
   it('has no strip on the Digest', async () => {
     const element = await open('/digest');
 

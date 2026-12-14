@@ -8,25 +8,33 @@
 <!--
   Onboarding (Setup Wizard): ten pages shown while the database has no `settings` document. Invented data only.
 
+  Every page: one sentence under the heading, the rest behind "More"; a second cloud of chips waits folded until one
+  of its words is chosen. What "Пропустить" leaves is its bubble; why "Дальше" waits is the bubble of "Дальше", which
+  stays in the Tab order. An error stands once, at its field; a problem is a sentence with the button that fixes it.
+  Words: sources, pass words and fail words, the agent and the built-in evaluation. Under 900px what a finger presses
+  is at least 40px tall.
+
   ?step=1…10        the page
   &state=           (empty)   defaults as a new user sees them
                     empty     nothing chosen: page 3 no words, 4 no required word, 5 all rules off, 6 nothing on,
-                              7 no site, 8 no mode chosen, 9 "Без CV"; "Дальше" inactive with its reason where the page is required
+                              7 no site, 8 no mode chosen, 9 "Без CV"; "Дальше" inactive with its reason in its bubble
                     warn      page 1 the database already has vacancies, 3 eight words, 4 a word in both lists,
                               5 all rules off, 7 no site enabled, 10 no site enabled (with &mode=builtin no key either):
-                              what will not work stands on top of the page and in its row of the summary
+                              on page 10 what will not work is a problem row with its button, and its row of the
+                              summary is left out
                     invalid   a check failed: 3 a word over 80 characters, 4 "*" inside a word, 5 "Роль" on without text
                               (its card open), 6 a salary point on without a sum, 8 a key not in the key format,
                               9 a file over 5 MB, 10 the server refused the CV ("Выбрать другой файл")
                     own       page 5 with a new own rule open, left and still without its "Отсеять, если…"
                     server    the server failed: 1 the archive could not be read, 7 GET /api/sources failed,
-                              8 the provider refused the key, 10 POST /api/onboarding refused a part (link to its page)
+                              8 the provider refused the key, 10 POST /api/onboarding refused a part (button to its page)
                     conflict  10: 409 onboarding.already_configured (another tab saved first)
                     draft     the draft of localStorage: "Продолжаем с того места…" on any page; 9 "Выберите файл снова"
                     reduced   prefers-reduced-motion as if the system asked for it (the real media query works too):
                               the greeting of page 1 stands still, pages do not slide, the spider does not climb
   &mode=agent|builtin   the switch of page 8 (agent by default); pages 9 and 10 follow it
-  &lang=en              page 1, page 4 and the frame in English (the language switch redraws them as well)
+  &lang=en              the frame and the texts of every page in English where the mockup has them; the rest of
+                        pages 2, 3 and 5 to 10 stays Russian (the language switch redraws them as well)
   &theme=dark|light     forces the theme; by default it follows the system
 -->
 <link rel="stylesheet" href="app.css">
@@ -160,8 +168,8 @@
   .ob-foot-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 640px; padding-block: 12px; }
   .ob-foot .btn { padding: 8px 16px; white-space: nowrap; }
   /* The reason "Дальше" is inactive has its place in the foot all the time, so the foot never changes its height */
-  .ob-foot .ob-why { flex: 1; min-width: 0; min-height: 20px; padding: 0 8px; color: var(--muted); font-size: var(--t-body); line-height: 20px; text-align: right; text-wrap: balance; }
-  .ob-foot-row:has([data-next]:disabled) .ob-why { color: var(--text); }
+  /* The gap between Back and Skip, Next: why Next waits and what Skip leaves are their bubbles. */
+  .ob-foot .ob-why { flex: 1; min-width: 0; }
   @media (min-width: 960px) {
     .ob-foot-in, .ob-mock { padding-left: calc(var(--pad) + var(--rail) + var(--gapx)); }
   }
@@ -468,10 +476,59 @@
     .ob-sum .lack { padding-bottom: 8px; }
     .ob-foot-row { justify-content: flex-end; }
     .ob-foot [data-back] { margin-right: auto; }
-    .ob-foot .ob-why { order: 3; flex: none; width: 100%; padding: 0; font-size: var(--t-meta); line-height: 16px; min-height: 16px; }
-    .ob-foot .ob-why:empty { display: none; }
-    .ob-foot.checks .ob-why:empty { display: block; }
   }
+
+/* One sentence a page, the rest behind "More"; a second cloud of chips folded; a problem as a sentence with its button. */
+.ob-moreinfo { max-width: 62ch; margin-top: 8px; }
+.ob-moreinfo .brief-points { color: var(--muted); }
+.ob-moreinfo code { font-family: var(--font-num); font-size: var(--t-meta); }
+.ob-fold { margin-top: 0; }
+.ob-fold[open] summary { margin-bottom: 8px; }
+
+/* Nothing typed yet: no line that says so. */
+.ob-mine:has(> .ob-note) { display: none; }
+/* The line of a word in both lists keeps its place and shows only when there is one. */
+.ob-try .ob-clash:not(.on) { visibility: hidden; }
+
+/* A problem: the sentence, then the button named after the fix. */
+.ob-fix { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.ob-fix span { flex: 1 1 240px; }
+.ob-fix .btn { flex: none; color: var(--text); text-decoration: none; }
+
+/* Page 7: the limits of a source are the bubble of its scope. */
+.ob-src .scope[data-tip] { justify-self: start; border-radius: var(--r-s); cursor: default; }
+/* Page 8: the three stages of the example in a row, names under the tiles, no captions. */
+.ob-stages.ob-row { flex-direction: row; gap: 32px; }
+.ob-stages.ob-row li { flex-direction: column; gap: 8px; padding: 8px 0 0; }
+.ob-stages.ob-row li::after { content: none; }
+.ob-part > h2 .st { margin-left: 4px; vertical-align: -3px; cursor: default; }
+[data-skip][data-tip] { cursor: pointer; }
+
+/* Phone: what is pressed or typed into is at least 40px tall. */
+@media (max-width: 899px) {
+  .ob-chip, .ob-opts .ob-chip, .ob-link, .ob-more, .ob-line, .ob .field, .ob-item .field,
+  details.ob-notes summary, .ob-acts .btn, .ob-mcp .btn, .ob-drop .btn { min-height: 40px; }
+  details.ob-notes summary { display: flex; align-items: center; }
+  .ob-draft button { min-height: 40px; }
+  .ob-draft { align-items: center; }
+  .ob-tag button { position: relative; }
+  .ob-tag button::before { content: ""; position: absolute; inset: -8px; }
+  .ob-rule-n .field { min-height: 40px; }
+}
+
+/* A problem is the row of Needs attention on Digest. */
+.ob-attn { max-width: 76ch; }
+.ob-lacks { display: grid; gap: 0; }
+.ob-attn a.btn { color: var(--text); text-decoration: none; }
+/* Next waits: it looks inactive and its bubble says why. */
+.ob-foot [data-next][aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+/* Prices are not mono. */
+.ob-tiers .cost b { font-family: inherit; }
+
+@media (max-width: 899px) {
+  label.ob-switch, .ob-rule > .ob-switch, .ob-item > .ob-switch { min-height: 40px; }
+  .ob-attn .btn { min-height: 40px; }
+}
 </style>
 </head>
 <body>
@@ -490,6 +547,157 @@
 </div>
 
 <script src="app.js"></script>
+<script>
+// The texts of the lean look: one sentence a page, the rest behind "More"; the words of the app (sources, pass and fail
+// words, hard rules, agent, built-in evaluation). Every text here stands in both languages of the mockup; the rest of
+// pages 2, 3 and 5 to 10 is Russian only.
+window.OBL = (() => {
+  const TEXT = {
+    ru: {
+      names: ['Язык', 'Страна', 'Слова поиска', 'Фильтр по названию', 'Жёсткие правила', 'Плюсы и минусы', 'Источники', 'Как оценивать', 'Prepare и CV', 'Как всё работает'],
+      moreLabel: 'Подробнее',
+      lead: {
+        1: 'На этом языке будут интерфейс, сообщения сервера, переводы вакансий и тексты оценки.',
+        2: 'Выберите одну или несколько стран.',
+        3: 'Слова для поиска в источниках, не фильтр: хватит двух–пяти.',
+        4: 'Вакансия проходит, если в названии есть слово пропуска и нет слова отказа.',
+        5: 'Вакансия отсеивается, если в её тексте прямо сказано то, что стоит в правиле.',
+        6: 'Плюсы и минусы с весами дают балл от 0 до 100.',
+        7: 'Включите источники, условия которых разрешают вам автоматический доступ: за их соблюдение отвечаете вы.',
+        8: 'Агент работает в чате на вашей подписке Claude; встроенная оценка работает на сервере с вашим ключом API.',
+        9: 'Prepare необязателен: с CV приложение покажет, что увидит система отбора (ATS), и сравнит его с вакансией.',
+        10: 'Вакансии проходят пять этапов; ваше дело это Review и отклики.',
+      },
+      more: {
+        1: ['Поменять язык можно в любой момент в Настройках → Язык.'],
+        2: ['По каждой стране сервер скачивает список её городов, чтобы узнавать места в вакансиях.',
+          'Источники всего мира ищут в каждой выбранной стране; источник одной страны показывается, только если она выбрана.'],
+        3: ['Каждое слово это отдельный поиск в каждом источнике.', 'Лишнее потом отсеют фильтр по названию и жёсткие правила.'],
+        4: ['Сервер смотрит только на название и не скачивает текст вакансий, которые не прошли.',
+          'Слово пропуска ищется в любом месте названия, слово отказа только целиком: «intern» не задевает «International».',
+          '<code>*</code> на конце слова значит «начинается с».', 'Слово в обоих списках считается словом отказа.'],
+        5: ['Когда из текста неясно, вакансия проходит.', 'Правила проверяет агент или встроенная оценка.'],
+        6: ['Зелёная от 80, жёлтая от 50, ниже красная.', 'Вес это насколько пункт для вас важен.',
+          'Пункты отмечает агент или встроенная оценка у вакансий, прошедших жёсткие правила; балл считает сервер.'],
+        7: ['Все источники выключены, пока вы не включите их сами.', 'Лимиты запросов меняются в Настройках → Источники.'],
+        8: ['Второй способ не теряется: агент работает всегда, а ключ можно ввести потом в Настройках → ИИ.'],
+        9: ['Отобранную вакансию можно сразу отметить отправленной.', 'Проверка CV работает без агента и без встроенной оценки.'],
+      },
+      p1: { hasP: 'Импорт архива из другой установки заменяет настройки, источники и критерии.',
+        data: 'Вакансии в базе останутся (240): Onboarding задаёт только настройки.' },
+      p3: { searches: 'Поисков за сбор в 2 источниках:', much: 'Это много', fold: 'По-немецки и по-французски' },
+      p4: { need: 'Слова пропуска', stop: 'Слова отказа', from: 'Из слов поиска', more: 'Ещё слова', wins: '',
+        both: (w) => `«${w}» стоит в обоих списках: считается словом отказа.`,
+        tryH: 'Три названия для примера', kept: () => 'Прошла', cut: () => 'Отсеяна', none: 'Отсеяна: нет слова пропуска',
+        noNeed: 'Добавьте хотя бы одно слово пропуска.' },
+      p5: { mark: 'Пометить:', srFail: 'Отсеять, если', noRules: 'Без правил ничего не отсеется: вакансии только получат балл.' },
+      p6: { notes: 'Заметки для агента', none: 'Балл не считается.' },
+      p7: { noSites: 'Без источников сбор ничего не найдёт.', on: (n) => `Источников включено: ${n}`,
+        fail: 'Источники не загрузились: сервер не ответил.', retry: 'Повторить' },
+      p8: { agent: ['Агент', 'Claude Code со скилом <code>/jobs</code> оценивает по вашей команде.'],
+        builtin: ['Встроенная оценка', 'Сервер оценивает сам, когда вы нажимаете кнопку запуска на этапе Evaluate, на вашем ключе API Anthropic.'],
+        keyTip: 'Ключ остаётся на этом сервере: его не видно и он не выгружается.', later: 'Ввести ключ позже',
+        refused: 'Anthropic отклонил ключ API (invalid x-api-key).',
+        tiersH: 'Модели, цена за 100 вакансий', tiers: ['Экономно', 'Сбалансировано', 'Лучше'],
+        goes: 'В Anthropic уходят тексты вакансий, критерии и названия компаний; CV, письма и отклики не уходят.' },
+      p9: { file: 'Загрузить CV', none: 'Без CV', noneP: 'Загрузить можно потом в Prepare.',
+        agent: 'Агент сверит CV с вакансией по команде <code>/jobs prepare</code>.',
+        advice: 'Рекомендации встроенной оценки к CV', goes: 'В Anthropic уходят имя и текст CV; адреса, телефоны и ссылки заменяются.',
+        big: 'Файл больше 5 МБ: 7.4 МБ.' },
+      p10: {
+        phrase: { collect: 'Источники по расписанию или по кнопке; лишнее отсеивает фильтр по названию.',
+          builtin: 'Встроенная оценка проверяет жёсткие правила, ставит плюсы и минусы по кнопке запуска.',
+          agent: 'Агент проверяет жёсткие правила, ставит плюсы и минусы по вашей команде.',
+          review: 'Вы берёте или отклоняете.', prepare: 'Проверка CV под вакансию, если нужно.', applied: 'Отклики и ответы.' },
+        sum: { words: 'Слов поиска', rules: 'Правил', plus: 'Плюсов', minus: 'Минусов', sources: 'Источников', by: 'Оценивает', key: 'Ключ API', cv: 'CV' },
+        builtin: 'встроенная оценка', agent: 'агент', keyOk: 'есть', cvYes: 'выбрано', cvNo: 'нет', change: 'Изменить',
+        noSources: ['Сбор ничего не найдёт: ни один источник не включён.', 'Включить источники'],
+        noKey: ['Встроенная оценка не запустится: нет ключа API.', 'Ввести ключ'],
+        server: ['Не сохранено: у правила «Роль» нет текста «Отсеять, если».', 'Исправить правило'],
+        conflict: ['Настройки уже заданы в другой вкладке.', 'Открыть приложение'],
+        invalid: ['CV не принято: в файле 14 страниц, можно до 10.', 'Выбрать другой файл'] },
+      skip: { 5: 'Останутся правила по умолчанию.', 6: 'Останутся плюсы и минусы по умолчанию.', 7: 'Источники останутся выключенными.',
+        9: 'Без CV: загрузить его можно потом в Prepare.' },
+    },
+    en: {
+      names: ['Language', 'Country', 'Search words', 'Title filter', 'Hard rules', 'Pluses and minuses', 'Sources', 'Evaluation', 'Prepare and CV', 'How it works'],
+      moreLabel: 'More',
+      lead: {
+        1: 'The interface, the server\'s messages, translations of vacancies and the texts of the evaluation will be in this language.',
+        2: 'Choose one country or several.',
+        3: 'Words to search the sources by, not a filter: two to five are enough.',
+        4: 'A vacancy passes when its title has a pass word and no fail word.',
+        5: 'A vacancy is filtered when its text says outright what a rule names.',
+        6: 'Pluses and minuses with their weights make a score from 0 to 100.',
+        7: 'Switch on the sources whose terms allow you automated access: keeping them is on you.',
+        8: 'The agent works in the chat on your Claude subscription; the built-in evaluation runs on the server with your API key.',
+        9: 'Prepare is optional: with a CV the app shows what an applicant tracking system (ATS) sees and compares it with the vacancy.',
+        10: 'Vacancies go through five stages; your part is Review and the applications.',
+      },
+      more: {
+        1: ['Change the language any time in Settings → Language.'],
+        2: ['For each country the server downloads the list of its towns, to recognise the places of vacancies.',
+          'Worldwide sources search in every chosen country; a source of one country is offered only when that country is chosen.'],
+        3: ['Each word is a search of its own in every source.', 'The title filter and the hard rules drop the rest later.'],
+        4: ['The server looks at the title only and does not download the text of the vacancies that did not pass.',
+          'A pass word is found anywhere in the title, a fail word only as a whole word: "intern" does not touch "International".',
+          '<code>*</code> at the end of a word means "starts with".', 'A word in both lists counts as a fail word.'],
+        5: ['When the text is unclear, the vacancy passes.', 'The agent or the built-in evaluation checks the rules.'],
+        6: ['Green from 80, Yellow from 50, Red below.', 'A weight is how much the point matters to you.',
+          'The agent or the built-in evaluation marks the points on vacancies that passed the hard rules; the server counts the score.'],
+        7: ['Every source is off until you switch it on yourself.', 'The request limits are changed in Settings → Sources.'],
+        8: ['The other way stays open: the agent always works, and the key can be set later in Settings → AI.'],
+        9: ['A shortlisted vacancy can be marked applied at once.', 'The CV check works without the agent and without the built-in evaluation.'],
+      },
+      p1: { hasP: 'Importing an export of another installation replaces the settings, sources and criteria.',
+        data: 'The 240 vacancies in the database stay: Onboarding sets only the settings.' },
+      p3: { searches: 'Searches per collection in 2 sources:', much: 'That is a lot', fold: 'In German and French' },
+      p4: { need: 'Pass words', stop: 'Fail words', from: 'From the search words', more: 'More words', wins: '',
+        both: (w) => `"${w}" is in both lists: it counts as a fail word.`,
+        tryH: 'Three titles as an example', kept: () => 'Passed', cut: () => 'Filtered', none: 'Filtered: no pass word',
+        noNeed: 'Add at least one pass word.' },
+      p5: { mark: 'Mark:', srFail: 'Filter if', noRules: 'Without rules nothing is filtered: vacancies only get a score.' },
+      p6: { notes: 'Notes for the agent', none: 'No score.' },
+      p7: { noSites: 'Without sources a collection finds nothing.', on: (n) => `Sources on: ${n}`,
+        fail: 'The sources did not load: the server did not answer.', retry: 'Try again' },
+      p8: { agent: ['Agent', 'Claude Code with the <code>/jobs</code> skill evaluates at your command.'],
+        builtin: ['Built-in evaluation', 'The server evaluates by itself when you press the play button of Evaluate, with your Anthropic API key.'],
+        keyTip: 'The key stays on this server: it is never shown and never exported.', later: 'Set the key later',
+        refused: 'Anthropic rejected the API key (invalid x-api-key).',
+        tiersH: 'Models, price per 100 vacancies', tiers: ['Economy', 'Balanced', 'Better'],
+        goes: 'Vacancy texts, your criteria and company names go to Anthropic; CVs, letters and applications do not.' },
+      p9: { file: 'Upload a CV', none: 'No CV', noneP: 'You can upload it later in Prepare.',
+        agent: 'The agent checks the CV against a vacancy at <code>/jobs prepare</code>.',
+        advice: 'CV recommendations by the built-in evaluation', goes: 'Your name and the text of the CV go to Anthropic; addresses, phone numbers and links are replaced.',
+        big: 'The file is over 5 MB: 7.4 MB.' },
+      p10: {
+        phrase: { collect: 'The sources, on schedule or at the button; the title filter drops the rest.',
+          builtin: 'The built-in evaluation checks the hard rules and marks pluses and minuses at the start button.',
+          agent: 'The agent checks the hard rules and marks pluses and minuses at your command.',
+          review: 'You shortlist or reject.', prepare: 'A check of the CV against the vacancy, if you want it.', applied: 'Applications and answers.' },
+        sum: { words: 'Search words', rules: 'Rules', plus: 'Pluses', minus: 'Minuses', sources: 'Sources', by: 'Evaluated by', key: 'API key', cv: 'CV' },
+        builtin: 'built-in evaluation', agent: 'agent', keyOk: 'set', cvYes: 'chosen', cvNo: 'none', change: 'Change',
+        noSources: ['A collection will find nothing: no source is on.', 'Switch on sources'],
+        noKey: ['The built-in evaluation will not start: no API key.', 'Set the key'],
+        server: ['Not saved: the rule "Role" has no "Filter if" text.', 'Fix the rule'],
+        conflict: ['The settings were already saved in another tab.', 'Open the app'],
+        invalid: ['The CV was refused: 14 pages, up to 10 allowed.', 'Choose another file'] },
+      skip: { 5: 'The default rules stay.', 6: 'The default pluses and minuses stay.', 7: 'The sources stay off.',
+        9: 'No CV: you can upload it later in Prepare.' },
+    },
+  };
+  const CHEV = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+  // The disclosure of the Review pane ("More on the company"): what the one sentence of the page does not say.
+  const more = (items, label) => items?.length
+    ? `<details class="brief-more ob-moreinfo"><summary>${label}${CHEV}</summary><ul class="brief-points">${items.map((t) => `<li>${t}</li>`).join('')}</ul></details>` : '';
+  // A second cloud of chips waits folded; it opens by itself while one of its words is chosen.
+  const fold = (label, inner, open) => `<details class="brief-more ob-fold" ${open ? 'open' : ''}><summary>${label}${CHEV}</summary>${inner}</details>`;
+  // A problem: one sentence and one button named after the fix.
+  // The row of Needs attention on Digest: the icon, the sentence, the button; no filled banner.
+  const fix = (kind, text, label, attrs, tag = 'a') => `<ul class="attn ob-attn"><li>${App.st(kind === 'err' ? 'fail' : 'warn', kind === 'err' ? 'Failed' : 'Attention')}<span${kind === 'err' ? ' role="alert"' : ''}>${text}</span><${tag} class="btn" ${tag === 'button' ? 'type="button" ' : ''}${attrs}>${label}</${tag}></li></ul>`;
+  return { TEXT, more, fold, fix };
+})();
+</script>
 <script>
   const Q = new URLSearchParams(location.search);
   const STATES = ['', 'empty', 'warn', 'invalid', 'own', 'server', 'conflict', 'draft', 'reduced'];
@@ -550,7 +758,9 @@
       has: 'Already have a configuration?', hasP: 'An export from another installation (Settings → Export / import). Import replaces the settings, sources and criteria.', file: 'Choose a file (.zip)',
       data: 'The database already holds data: 240 vacancies. They stay; Onboarding sets only the settings.' },
   };
-  const t = () => T[d.lang === 'en' ? 'en' : 'ru'];
+  // The names of the steps and the texts of the pages, in the language of the page (OBL).
+  const lx = () => OBL.TEXT[d.lang === 'en' ? 'en' : 'ru'];
+  const t = () => { const x = T[d.lang === 'en' ? 'en' : 'ru']; return { ...x, names: lx().names, ...lx().p1 }; };
   const REQUIRED = { 1: true, 2: true, 3: true, 4: true, 5: false, 6: false, 7: false, 8: true, 9: false, 10: true };
   const en = () => d.lang === 'en';
 
@@ -593,7 +803,8 @@
   const PASS = ['developer', 'entwickler', 'engineer', 'ingenieur', 'ingénieur', 'développeur', 'software', 'programmer', 'architect', 'architekt', 'lead'];
   const FAIL_LEVEL = ['junior', 'intern', 'internship', 'praktik*', 'trainee', 'werkstudent*', 'lehrstelle', 'stagiaire', 'apprenti*'];
   const FAIL_OTHER = ['sales', 'support', 'helpdesk', 'hardware', 'mechanical', 'electrical', 'sap', 'salesforce'];
-  const head = (n, title, lead) => `<header class="ob-hd">${icon(n)}<h1 id="ob-h" tabindex="-1">${title}</h1></header><p class="ob-lead">${lead}</p>`;
+  // One sentence under the heading, the rest behind "More".
+  const head = (n, title) => `<header class="ob-hd">${icon(n)}<h1 id="ob-h" tabindex="-1">${title}</h1></header>${lx().lead[n] ? `<p class="ob-lead">${lx().lead[n]}</p>` : ''}${OBL.more(lx().more[n], lx().moreLabel)}`;
 
   // Page 1: language and import
   // The greeting turns by itself through four words and comes to rest on the greeting of the language the page
@@ -616,7 +827,7 @@
       ${icon(1)}
       <h1 id="ob-h" tabindex="-1"><span class="ob-sr">${x.welcome}</span><span class="ob-hello" aria-hidden="true"><span class="ob-word" id="word"></span></span></h1>
       <p class="ob-sub">${x.choose}</p>
-      <p class="ob-lead">${x.p1}</p>
+      <p class="ob-lead">${lx().lead[1]}</p>${OBL.more(lx().more[1], lx().moreLabel)}
       <div class="ob-body split">
         ${STATE === 'warn' ? `<p class="ob-warn">${x.data}</p>` : ''}
         <div class="ob-langs" role="radiogroup" aria-label="${x.choose}">${rows}</div>
@@ -652,13 +863,12 @@
 
   // Page 2: country
   function page2() {
-    return `${head(2, 'Где вы ищете работу?', 'По каждой стране сервер скачивает список её городов, чтобы узнавать места в вакансиях. Выберите одну или несколько.')}
+    return `${head(2, 'Где вы ищете работу?')}
       <div class="ob-body">
         <div class="ob-tiles" role="group" aria-label="Страны">
           <button type="button" class="ob-pick" aria-pressed="true"><span><b>Швейцария</b> <span class="ob-code">· CH</span></span><svg class="i ob-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button>
           <button type="button" class="ob-pick" aria-pressed="false"><span><b>Испания</b> <span class="ob-code">· ES</span></span><svg class="i ob-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></button>
         </div>
-        <p class="ob-note">Сайты всего мира ищут в каждой выбранной стране; сайты одной страны показываются, только если она выбрана.</p>
       </div>`;
   }
 
@@ -666,11 +876,11 @@
   function page3() {
     const bad = STATE === 'invalid' ? 'Слово длиннее 80 символов: 94. Сократите его.' : '';
     const val = STATE === 'invalid' ? 'senior software engineer with deep knowledge of distributed systems and event driven design' : '';
-    return `${head(3, 'Что искать на сайтах?', 'Это просто слова для поиска на сайтах вакансий, не фильтр. Хватит двух–пяти: лишнее потом отсеют название и правила. Каждое слово это отдельный поиск на каждом сайте.')}
+    return `${head(3, 'Что искать в источниках?')}
       <div class="ob-body split" data-list="keywords">
         ${group('g-role', 'Роль', ROLE, d.keywords)}
         ${group('g-tech', 'Технологии', TECH, d.keywords)}
-        ${group('g-local', 'По-немецки и по-французски', LOCAL, d.keywords)}
+        ${OBL.fold(lx().p3.fold, `<div class="ob-chips" role="group" aria-label="${lx().p3.fold}">${chips(LOCAL, d.keywords)}</div>`, LOCAL.some((w) => d.keywords.some((k) => norm(k) === norm(w))))}
         ${add('keywords', val, bad)}
         ${mine('keywords')}
         ${count()}
@@ -680,6 +890,8 @@
   const MANY = 8;
   function count() {
     const n = d.keywords.length;
+    // The chosen chips say how many are chosen; the strip keeps what follows from them.
+    return `<p class="ob-count ob-aside ${n >= MANY ? 'much' : ''}" id="count" role="status"><span>${lx().p3.searches} <b style="min-width:3ch">${n * 2}</b></span><span class="ob-much">${lx().p3.much}</span></p>`;
     return `<p class="ob-count ob-aside ${n >= MANY ? 'much' : ''}" id="count" role="status"><span>Выбрано: <b>${n}</b></span><span>Поисков за сбор на 2 сайтах: <b style="min-width:3ch">${n * 2}</b></span><span class="ob-much">Это много: хватит двух–пяти слов</span></p>`;
   }
 
@@ -702,7 +914,7 @@
       tryH: 'What happens to three titles', kept: (w) => `Passed: has "${w}"`, cut: (w, n) => `Dropped: stop word "${w}"${n ? `, although "${n}" is there` : ''}`, none: 'Dropped: no required word',
       noNeed: 'Add at least one required word.', starWhy: 'The asterisk stands only at the end of a word.' },
   };
-  const p4 = () => P4[en() ? 'en' : 'ru'];
+  const p4 = () => { const x = P4[en() ? 'en' : 'ru']; return { ...x, ...lx().p4 }; };
   const TITLES = ['Senior Java Developer', 'Junior Java Developer', 'Sales Manager'];
   const LETTER = '[\\p{L}\\p{N}]';
   // Where a word of a list stands in a title: [start, length] or null. A required word is found anywhere,
@@ -751,26 +963,30 @@
     syncPass();
     const both = bothWords(), x = p4(), from = fromSearch();
     const bad = STATE === 'invalid' ? x.star : '';
-    return `${head(4, x.h, x.lead)}
+    // The words of Settings (pass and fail words), one cloud of chips a list, the second one folded.
+    {
+      const more = PASS.filter((w) => !from.includes(w)), chosen = (list, sel) => list.some((w) => sel.some((k) => norm(k) === norm(w)));
+      const cloud = (label, list, sel) => OBL.fold(label, `<div class="ob-chips" role="group" aria-label="${label}">${chips(list, sel, both)}</div>`, chosen(list, sel));
+      return `${head(4, x.h)}
       <div class="ob-body split">
         <section class="ob-list need" data-list="pass" aria-labelledby="h-pass">
-          <div class="ob-list-h"><h2 id="h-pass">${x.need}</h2><p>${x.needP}</p></div>
+          <div class="ob-list-h"><h2 id="h-pass">${x.need}</h2></div>
           ${from.length ? group('g-from', x.from, from, d.pass, both) : ''}
-          ${group('g-more', x.more, PASS.filter((w) => !from.includes(w)), d.pass, both)}
+          ${cloud(x.more, more, d.pass)}
           ${add('pass')}
           ${mine('pass', both)}
         </section>
         <section class="ob-try ob-aside" aria-labelledby="h-try" aria-live="polite"><h2 id="h-try">${x.tryH}</h2><ul id="try">${tryRows()}</ul>
           <p class="ob-clash ${both.length ? 'on' : ''}" id="clash">${esc(clash(both))}</p></section>
         <section class="ob-list stop" data-list="fail" aria-labelledby="h-fail">
-          <div class="ob-list-h"><h2 id="h-fail">${x.stop}</h2><span class="ob-opt">${x.opt}</span><p>${x.stopP}</p></div>
+          <div class="ob-list-h"><h2 id="h-fail">${x.stop}</h2><span class="ob-opt">${x.opt}</span></div>
           ${group('g-lvl', x.level, FAIL_LEVEL, d.fail, both)}
-          ${group('g-oth', x.other, FAIL_OTHER, d.fail, both)}
+          ${cloud(x.other, FAIL_OTHER, d.fail)}
           ${add('fail', bad ? 'pr*ktikum' : '', bad)}
           ${mine('fail', both)}
-          <p class="ob-note">${x.whole}</p>
         </section>
       </div>`;
+    }
   }
 
   // Page 5: hard rules. Onboarding shows of a rule only what it rejects; "Подходит:" is never shown or asked here:
@@ -828,7 +1044,11 @@
     const words = fail ? `<b class="ob-k">Отсеять, если…</b> ${esc(fail)}`
       : flag && !r.need && !isOwn(r) ? `<b class="ob-k">Пометить, если…</b> ${esc(flag)}`
       : `<b class="ob-k">Отсеять, если…</b> <span class="todo">${r.pick ? 'ничего: подходят все языки' : 'впишите, что отсеять'}</span>`;
-    return `<button type="button" class="ob-line ${fail || !flag || r.need || isOwn(r) ? '' : 'flag'}" data-open="${i}" aria-expanded="false"><span>${words}<span class="ob-sr">. Изменить правило</span></span>${CHEVRON}</button>`;
+    // The sentence of the page says "is filtered when"; a line says it again only to a screen reader, and in words only
+    // where the rule marks instead.
+    const said = fail ? `<span class="ob-sr">${lx().p5.srFail} </span>${esc(fail)}`
+      : flag && !r.need && !isOwn(r) ? `<b class="ob-k">${lx().p5.mark}</b> ${esc(flag)}` : words.replace(/<b class="ob-k">[^<]*<\/b> /, `<span class="ob-sr">${lx().p5.srFail} </span>`);
+    return `<button type="button" class="ob-line ${fail || !flag || r.need || isOwn(r) ? '' : 'flag'}" data-open="${i}" aria-expanded="false"><span>${said}<span class="ob-sr">. Изменить правило</span></span>${CHEVRON}</button>`;
   }
   function ruleEdit(r, i) {
     const msg = ruleMsg(r, i);
@@ -837,11 +1057,12 @@
         <p class="ob-derived" aria-live="polite"><b class="ob-k">Отсеять, если…</b> <span id="dv-${i}">${esc(failText(r)) || 'ничего: подходят все языки'}</span></p>`
       : `<label class="ob-k fail" for="rf-${i}">Отсеять, если${r.pre ? ' ' + r.pre : ''}…</label>
         <input class="field" id="rf-${i}" data-rf="${i}" data-k="fail" placeholder="${r.hint ?? (isOwn(r) ? 'например: командировки больше половины времени' : 'что в тексте вакансии для вас недопустимо')}" value="${esc(r.fail)}" ${r.need || isOwn(r) ? `aria-describedby="rmsg-${i}"` : ''}>`;
+    // What a mark does is the bubble of the field or of the link that adds it.
     const mark = r.markOpen
       ? `<label class="ob-k" for="rg-${i}">Пометить, если…</label>
-        <input class="field" id="rg-${i}" data-rf="${i}" data-k="flag" placeholder="например: об этом в тексте ничего не сказано" value="${esc(flagText(r))}" aria-describedby="rh-${i}">
-        <p class="ob-markrow"><span class="ob-note" id="rh-${i}">${MARK_HINT}</span><button type="button" class="ob-more" data-unmark="${i}">Не помечать</button></p>`
-      : `<p class="ob-markrow"><button type="button" class="ob-more" data-mark="${i}" aria-expanded="false" aria-describedby="rh-${i}">+ если не указано — пометить</button><span class="ob-note" id="rh-${i}">${MARK_HINT}</span></p>`;
+        <input class="field" id="rg-${i}" data-rf="${i}" data-k="flag" placeholder="например: об этом в тексте ничего не сказано" value="${esc(flagText(r))}" data-tip="${MARK_HINT}">
+        <p class="ob-markrow"><button type="button" class="ob-more" data-unmark="${i}">Не помечать</button></p>`
+      : `<p class="ob-markrow"><button type="button" class="ob-more" data-mark="${i}" aria-expanded="false" data-tip="${MARK_HINT}">+ если не указано — пометить</button></p>`;
     return `<div class="ob-edit">${what}${r.need || isOwn(r) ? `<p class="ob-rmsg" id="rmsg-${i}" ${shown(r, i) ? 'role="alert"' : ''}>${msg}</p>` : ''}${mark}
       <div class="ob-acts"><button type="button" class="btn" data-close="${i}">Готово</button>${isOwn(r) ? `<button type="button" class="ob-link" data-delrule="${i}">Удалить правило</button>` : ''}</div></div>`;
   }
@@ -855,14 +1076,14 @@
       <label class="ob-switch"><input type="checkbox" role="switch" data-rule="${i}" ${r.on ? 'checked' : ''} aria-label="Использовать правило ${esc(r.name)}"></label></div>`;
   }
   const newOwnRule = (touched = false) => ({ own: true, key: '', name: 'Своё правило', on: true, open: true, fail: '', flag: '', touched });
-  const NO_RULES = 'Без правил ИИ ничего не отсеет, только оценит.';
+  const noRules = () => lx().p5.noRules;
   function page5() {
     if (!d.rules) { d.rules = defaultRules(); if (STATE === 'own' && step === 5) d.rules.push(newOwnRule(true)); }
     const on = d.rules.some((r) => r.on);
-    return `${head(5, 'Что для вас недопустимо?', 'ИИ читает текст вакансии и отсеивает её, если правило нарушено. Отсеивается только то, что в тексте сказано прямо: когда из текста неясно, вакансия проходит.')}
+    return `${head(5, 'Что для вас недопустимо?')}
       <div class="ob-body"><div class="ob-rules" id="rules">${d.rules.map(rule).join('')}</div>
         <button type="button" class="btn ob-plus" data-newrule>+ Своё правило</button>
-        <p class="ob-warn ${on ? 'quiet' : ''}" id="norules">${NO_RULES}</p></div>`;
+        <p class="ob-warn ${on ? 'quiet' : ''}" id="norules">${noRules()}</p></div>`;
   }
 
   // Page 6: pluses and minuses with the live score (Score.of: round(100 · (raw − min) / (max − min)))
@@ -890,7 +1111,7 @@
   function item(p, side, i) {
     const bad = p.on && p.sum !== undefined && !/^[\d ]+$/.test(p.sum);
     return `<div class="ob-item ${p.on ? '' : 'off'} ${bad ? 'bad' : ''}" data-item="${side}${i}"><label class="ob-switch"><input type="checkbox" role="switch" data-pm="${side}${i}" ${p.on ? 'checked' : ''} aria-label="${p.short}"></label>
-      <div class="ob-item-t"><span class="txt ed" tabindex="0" role="textbox" aria-label="Текст пункта «${p.short}»" data-txt="${side}${i}">${p.text}</span><svg class="i pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>${p.label ? `<br><span class="lbl">подпись: ${p.label}</span>` : ''}${p.sum !== undefined ? `<input class="field ${bad ? 'bad' : ''}" inputmode="numeric" data-sum="${side}${i}" placeholder="${p.sumLabel}, CHF" aria-label="${p.sumLabel}" value="${p.sum}">` : ''}</div>
+      <div class="ob-item-t"><span class="txt ed" tabindex="0" role="textbox" aria-label="Текст пункта «${p.short}»" data-txt="${side}${i}">${p.text}</span><svg class="i pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/></svg>${p.sum !== undefined ? `<input class="field ${bad ? 'bad' : ''}" inputmode="numeric" data-sum="${side}${i}" placeholder="${p.sumLabel}, CHF" aria-label="${p.sumLabel}" value="${p.sum}">` : ''}</div>
       <div class="row2"><span class="lbl" aria-hidden="true">Вес</span><span class="ob-w" role="group" aria-label="Вес"><button type="button" data-w="${side}${i}" data-d="-1" aria-label="Меньше" aria-disabled="${p.w <= 1}">−</button><output>${side === 'm' ? '−' : ''}${p.w}</output><button type="button" data-w="${side}${i}" data-d="1" aria-label="Больше" aria-disabled="${p.w >= 5}">+</button></span></div></div>`;
   }
   // Two invented vacancies and their scores: a strong one with one minus and a middling one, each in the colour of its band.
@@ -907,17 +1128,17 @@
   const band = (n) => n >= 80 ? 'green' : n >= 50 ? 'yellow' : '';
   function live() {
     const s = scores();
-    if (!s) return '<p class="none">Нужен хотя бы один плюс или минус: без них балл не считается.</p>';
+    if (!s) return `<p class="none">${lx().p6.none}</p>`;
     return s.map(([what, n]) => `<p><span>${esc(what)}</span><b class="rank sm ${band(n)}">${n}</b></p>`).join('');
   }
   function page6() {
     if (!d.plus) defaultPm();
-    return `${head(6, 'Что делает вакансию лучше или хуже?', 'Прошедшие правила вакансии ИИ отмечает плюсами и минусами, а сервер считает балл от 0 до 100 по их весам. Зелёная полоса от 80, жёлтая от 50. Вес это насколько пункт для вас важен.')}
+    return `${head(6, 'Что делает вакансию лучше или хуже?')}
       <div class="ob-body split">
         <div class="ob-pm"><section aria-labelledby="h-p"><div class="ob-pm-h"><h2 class="p" id="h-p">Плюсы</h2><span class="lbl" aria-hidden="true">Вес</span></div><div class="ob-pm-list">${d.plus.map((p, i) => item(p, 'p', i)).join('')}</div><button type="button" class="btn" data-newpm="p">+ Свой пункт</button></section>
           <section aria-labelledby="h-m"><div class="ob-pm-h"><h2 class="m" id="h-m">Минусы</h2><span class="lbl" aria-hidden="true">Вес</span></div><div class="ob-pm-list">${d.minus.map((p, i) => item(p, 'm', i)).join('')}</div><button type="button" class="btn" data-newpm="m">+ Свой пункт</button></section></div>
         <div class="ob-live ob-aside" id="live6" aria-live="polite">${live()}</div>
-        <details class="ob-notes"><summary>Заметки для ИИ</summary><textarea class="field" data-notes aria-label="Заметки для ИИ">${d.notes}</textarea></details>
+        <details class="ob-notes"><summary>${lx().p6.notes}</summary><textarea class="field" data-notes aria-label="${lx().p6.notes}">${d.notes}</textarea></details>
       </div>`;
   }
 
@@ -927,18 +1148,18 @@
     { id: 'swissdevjobs', name: 'swissdevjobs', scope: 'Только Швейцария', lim: 'до 200 запросов в день · раз в час' },
     { id: 'linkedin', name: 'LinkedIn', scope: 'По всему миру: будет искать в Швейцарии', lim: 'до 150 запросов в день · раз в 2 часа' },
   ];
-  const NO_SITES = 'Без сайтов сбор ничего не найдёт. Включить их можно потом в Настройках → Источники.';
+  const noSites = () => lx().p7.noSites;
   function page7() {
-    const h = head(7, 'Где искать?', 'Все сайты выключены, пока вы не включите их сами. Некоторые сайты запрещают автоматический доступ в своих условиях: прочитайте их по ссылке «Условия» до включения. За соблюдение отвечаете вы.');
+    const h = head(7, 'Где искать?');
+    if (STATE === 'server') return `${h}<div class="ob-body">${OBL.fix('err', lx().p7.fail, lx().p7.retry, '', 'button')}</div>`;
     if (STATE === 'server') return `${h}<div class="ob-body"><div class="xload" role="alert"><h2>Не удалось загрузить сайты</h2><p>Сервер не ответил.</p><button type="button" class="btn">Повторить</button></div></div>`;
     const any = Object.values(d.sources).some(Boolean);
     return `${h}<div class="ob-body">
       ${SRC.map((s) => `<div class="ob-src" data-src="${s.id}"><span class="ob-letter">${App.site(s.name)}</span><b>${s.name}</b>
         <label class="ob-switch"><input type="checkbox" role="switch" data-site="${s.id}" ${d.sources[s.id] ? 'checked' : ''} aria-label="Собирать с ${s.name}"> Собирать</label>
-        <span class="scope">${s.scope}</span><a class="terms" href="#" data-terms aria-label="Условия ${s.name}">Условия</a><span class="lim">${s.lim}</span></div>`).join('')}
-      <p class="ob-note">Лимиты меняются в Настройках → Источники.</p>
+        <span class="scope" tabindex="0" data-tip="${s.lim}">${s.scope}</span><a class="terms" href="#" data-terms aria-label="Условия ${s.name}">Условия</a></div>`).join('')}
       <div class="ob-sched"><label class="ob-switch"><input type="checkbox" role="switch" data-sched ${d.schedule ? 'checked' : ''}> Собирать каждый день в 07:00</label><span class="zone">по времени Europe/Zurich</span></div>
-      <p class="ob-warn ${any ? 'quiet' : ''}" id="nosites">${NO_SITES}</p>
+      <p class="ob-warn ${any ? 'quiet' : ''}" id="nosites">${noSites()}</p>
     </div>`;
   }
 
@@ -973,44 +1194,44 @@
   function keyForm() {
     if (d.key) return `<p class="ob-note">Ключ сохранён · …Xq7d</p>${d.keyCheck === 'ok' ? '<p class="ob-note" style="color:var(--plus)">Ключ работает: доступны Haiku 5.5, Sonnet 5.5, Opus 5.5.</p>' : d.keyCheck === 'run' ? '<p class="ob-note" role="status">Проверяю…</p>' : ''}`;
     const bad = STATE === 'invalid' ? 'Ключ не похож на ключ API: нужно от 20 до 300 печатных символов ASCII.' : '';
-    const refused = STATE === 'server' ? '<p class="ob-err" role="alert">Anthropic не принял ключ: invalid x-api-key. Замените его или идите дальше: ключ можно ввести потом в Настройках → ИИ.</p>' : '';
+    const refused = STATE === 'server' ? `<p class="ob-err" role="alert">${lx().p8.refused}</p>` : '';
     return `<div class="ob-add"><input class="field ${bad ? 'bad' : ''}" type="password" autocomplete="off" aria-label="Ключ API Anthropic" placeholder="Ключ API Anthropic" value="${bad ? 'ключ-123' : STATE === 'server' ? 'sk-ant-example-0000000000000000' : ''}" id="key"><button type="button" class="btn" data-savekey>Сохранить ключ</button></div>
       ${bad ? `<p class="ob-fielderr" style="margin-top:0">${bad}</p>` : ''}${refused}
-      <p class="ob-note">Ключ остаётся на этом сервере: его не видно и он не выгружается. <a href="#" data-later>Ввести ключ позже</a></p>`;
+      <p class="ob-note"><a href="#" data-later>${lx().p8.later}</a></p>`;
   }
   const MODES = {
     agent: ['Агент', 'Claude Code со скилом <code>/jobs</code> оценивает по вашей команде через MCP.'],
     builtin: ['Встроенная', 'Приложение оценивает само по зелёной кнопке на вашем ключе API Anthropic.'],
   };
+  const modes = () => ({ agent: lx().p8.agent, builtin: lx().p8.builtin });
   function modeAgent() {
     const json = `{"mcpServers": {"jobs": {"type": "http", "url": "${origin}/mcp"}}}`;
     return `<section class="ob-part ob-aside" id="demo" aria-labelledby="h-ex"><h2 id="h-ex">Так это выглядит в Claude Code</h2>
         <div class="ob-con" aria-hidden="true" id="con">${CON.map(([c, l]) => `<p class="${c}">${c === 'prompt' ? '› ' : ''}${l}</p>`).join('')}</div>
-        <p class="ob-note">Оценку запускает <code>/jobs evaluate</code>. Подготовка отобранной вакансии это отдельная команда, <code>/jobs prepare</code>: о ней на следующем шаге.</p>
         <p class="ob-note"><a href="#">Установить скил</a> <code>/jobs</code> для Claude Code.</p></section>
       <section class="ob-part ob-mcp" aria-labelledby="h-set"><h2 id="h-set">Подключение</h2>
         <p>Добавьте в <code>.mcp.json</code> проекта, где работает Claude Code:</p>
         <pre>{"mcpServers": {"jobs": {"type": "http",
   "url": "${origin}/mcp"}}}</pre><button type="button" class="btn" data-copy='${json}'>Копировать</button>
-        <p class="ob-note">Модель и расход на вашей подписке Claude.</p></section>`;
+</section>`;
   }
   function modeBuiltin() {
-    const CAP = { collect: 'Сайты собраны, вакансии ждут оценки', evaluate: 'Зелёная кнопка запускает оценку', review: 'Лучшие приходят к вам на решение' };
-    const stage = (k) => `<li><span class="tilewrap"><span class="tile ${k === 'review' ? 'lit' : ''}">${App.pic(k)}</span>${k === 'evaluate' ? `<span class="run"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg></span>` : ''}${k === 'review' ? '<span class="bdg you cntr">3</span>' : ''}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${CAP[k]}</span></span></li>`;
+    const stage = (k) => `<li><span class="tilewrap"><span class="tile ${k === 'review' ? 'lit' : ''}">${App.pic(k)}</span>${k === 'evaluate' ? `<span class="run"><svg viewBox="0 0 12 12"><path d="M2 1 L11 6 L2 11 Z"/></svg></span>` : ''}${k === 'review' ? '<span class="bdg you cntr">3</span>' : ''}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b></span></li>`;
+    // The stages without captions (page 10 explains them once), the price in the heading of the models.
     return `<section class="ob-part ob-aside" id="demo" aria-labelledby="h-ex"><h2 id="h-ex">Так это выглядит в приложении</h2>
-        <ol class="ob-stages" aria-hidden="true" id="stg">${['collect', 'evaluate', 'review'].map(stage).join('')}</ol></section>
-      <section class="ob-part" aria-labelledby="h-set"><h2 id="h-set">Ключ API Anthropic</h2>
+        <ol class="ob-stages ob-row" aria-hidden="true" id="stg">${['collect', 'evaluate', 'review'].map(stage).join('')}</ol></section>
+      <section class="ob-part" aria-labelledby="h-set"><h2 id="h-set">Ключ API Anthropic ${App.st('info', lx().p8.keyTip)}</h2>
         <div class="ob-key">${keyForm()}</div></section>
-      <section class="ob-part" aria-labelledby="h-tier"><h2 id="h-tier">Модели</h2>
-        <div class="ob-tiers" role="radiogroup" aria-labelledby="h-tier">${[['economy', 'Экономно', '0.40'], ['balanced', 'Сбалансировано · по умолчанию', '1.70'], ['quality', 'Лучше', '3.60']].map(([id, n, c]) => `<label><input type="radio" name="tier" value="${id}" ${d.tier === id ? 'checked' : ''}>${n}<span class="cost">≈ <b>$${c}</b> за 100 вакансий</span></label>`).join('')}</div>
-        <p class="ob-note">Тексты вакансий, ваши критерии и названия компаний уходят в Anthropic. CV, письма и отклики не уходят.</p></section>`;
+      <section class="ob-part" aria-labelledby="h-tier"><h2 id="h-tier">${lx().p8.tiersH}</h2>
+        <div class="ob-tiers" role="radiogroup" aria-labelledby="h-tier">${[['economy', '0.71'], ['balanced', '1.70'], ['quality', '3.84']].map(([id, c], i) => `<label><input type="radio" name="tier" value="${id}" ${d.tier === id ? 'checked' : ''}>${lx().p8.tiers[i]}<span class="cost">≈ <b>$${c}</b></span></label>`).join('')}</div>
+        <p class="ob-note">${lx().p8.goes}</p></section>`;
   }
-  const modeBody = () => !d.mode ? '<p class="ob-note">Выберите, кто будет оценивать: ниже появятся пример и настройки.</p>'
-    : `<p class="ob-what">${MODES[d.mode][1]}</p>${d.mode === 'agent' ? modeAgent() : modeBuiltin()}`;
+  const modeBody = () => !d.mode ? ''
+    : `<p class="ob-what">${modes()[d.mode][1]}</p>${d.mode === 'agent' ? modeAgent() : modeBuiltin()}`;
   function page8() {
-    return `${head(8, 'Кто будет оценивать вакансии?', 'Оценивает ИИ по вашим правилам. Это может делать агент в чате, Claude Code, по вашей команде, или само приложение по кнопке на вашем ключе API. Второй способ не теряется: агент работает всегда, а ключ можно ввести потом в Настройках → ИИ.')}
+    return `${head(8, 'Кто будет оценивать вакансии?')}
       <div class="ob-body split"><div class="ob-mode" role="radiogroup" aria-label="Кто оценивает">
-          ${Object.entries(MODES).map(([id, [name]]) => `<label><input class="ob-sr" type="radio" name="mode" value="${id}" ${d.mode === id ? 'checked' : ''}>${name}</label>`).join('')}</div>
+          ${Object.entries(modes()).map(([id, [name]]) => `<label><input class="ob-sr" type="radio" name="mode" value="${id}" ${d.mode === id ? 'checked' : ''}>${name}</label>`).join('')}</div>
         <div class="ob-modebody" id="modebody">${modeBody()}</div></div>`;
   }
   // The switch stays in the page: only what is under it is drawn again, at once.
@@ -1025,53 +1246,47 @@
     if (d.cv !== 'file') return '';
     const tooBig = STATE === 'invalid';
     const file = d.cvFile
-      ? `<div class="ob-drop has"><b>${tooBig ? 'cv-long.pdf · 7.4 МБ' : d.cvFile + ' · 182 КБ'}</b><button type="button" class="btn" data-pickcv>Выбрать другой файл</button></div>${tooBig ? '<p class="ob-err" role="alert">Файл больше 5 МБ: 7.4 МБ. Выберите файл до 5 МБ.</p>' : ''}`
+      ? `<div class="ob-drop has"><b>${tooBig ? 'cv-long.pdf · 7.4 МБ' : d.cvFile + ' · 182 КБ'}</b><button type="button" class="btn" data-pickcv>Выбрать другой файл</button></div>${tooBig ? `<p class="ob-err" role="alert">${lx().p9.big}</p>` : ''}`
       : `<div class="ob-drop"><span>${STATE === 'draft' ? 'Выберите файл снова: браузер не сохраняет его в черновике.' : 'Перетащите файл сюда'}</span><span class="ob-note">PDF или .docx, до 5 МБ и 10 страниц</span><button type="button" class="btn" data-pickcv>Выбрать файл</button></div>`;
     const extra = d.mode === 'builtin'
-      ? `<label class="ob-switch"><input type="checkbox" role="switch" ${d.cvAdvice ? 'checked' : ''}> Рекомендации ИИ к CV</label><p class="ob-note">Провайдеру уходят имя и текст CV; адреса, телефоны и ссылки заменяются.</p>`
-      : '<p class="ob-note">Агент проверит CV под вакансию по команде <code>/jobs prepare</code> в Claude Code: файл он читает с сервера через MCP.</p>';
+      ? `<label class="ob-switch"><input type="checkbox" role="switch" ${d.cvAdvice ? 'checked' : ''}> ${lx().p9.advice}</label><p class="ob-note">${lx().p9.goes}</p>`
+      : `<p class="ob-note">${lx().p9.agent}</p>`;
     return file + extra;
   }
   function page9() {
-    return `${head(9, 'Нужна ли помощь с CV?', 'Prepare необязателен: отобранную вакансию можно сразу отметить отправленной. Если загрузить CV, приложение без ИИ покажет, что увидит система отбора (ATS), и сравнит CV с вакансией.')}
+    return `${head(9, 'Нужна ли помощь с CV?')}
       <div class="ob-body"><div class="ob-radios" role="radiogroup" aria-label="CV">
-        <label class="ob-radio"><input type="radio" name="cv" value="file" ${d.cv === 'file' ? 'checked' : ''}><b>Загрузить CV</b><span>Проверка CV под вакансию в Prepare.</span></label>
-        <label class="ob-radio"><input type="radio" name="cv" value="none" ${d.cv === 'none' ? 'checked' : ''}><b>Без CV</b><span>Загрузить можно потом в Prepare. Отклик можно отметить и без CV.</span></label>
+        <label class="ob-radio"><input type="radio" name="cv" value="file" ${d.cv === 'file' ? 'checked' : ''}><b>${lx().p9.file}</b></label>
+        <label class="ob-radio"><input type="radio" name="cv" value="none" ${d.cv === 'none' ? 'checked' : ''}><b>${lx().p9.none}</b><span>${lx().p9.noneP}</span></label>
       </div>
       <div class="ob-cvmore" id="cvmore">${cvMore()}</div></div>`;
   }
 
   // Page 10: how it works and the one write
-  const PHRASE = {
-    collect: 'Сайты по расписанию или по кнопке; лишнее отсеивается по названию.',
-    evaluate: () => `ИИ проверяет правила, ставит плюсы и минусы ${d.mode === 'builtin' ? 'по кнопке запуска' : 'по команде агенту'}.`,
-    review: 'Вы берёте или отклоняете.', prepare: 'Проверка CV под вакансию, если нужно.', applied: 'Отклики и ответы.',
-  };
   let saveState = '';
   // A link to another page keeps the mode and the theme of the mockup and drops its state.
   const pageUrl = (to) => { const q = new URLSearchParams(Q); q.set('step', to); q.delete('state'); return '?' + q; };
+  // A part that will not work is said once, as a sentence with the button that fixes it; its row of the
+  // summary, which would say the same, is left out.
   function page10() {
-    const rules = d.rules ?? defaultRules();
+    const x = lx().p10, rules = d.rules ?? defaultRules();
     const sites = Object.values(d.sources).filter(Boolean).length, builtin = d.mode === 'builtin', key = d.keyCheck === 'ok';
-    // A row: name, value, its page and, when that part will not work as it is, why.
     const sum = [
-      ['Слов поиска', d.keywords.length, 3], ['Правил', rules.filter((r) => r.on).length, 5],
-      ['Плюсов', d.plus ? d.plus.filter((p) => p.on).length : 3, 6], ['Минусов', d.minus ? d.minus.filter((p) => p.on).length : 2, 6],
-      ['Сайтов', sites, 7, sites ? '' : 'сбор ничего не найдёт'],
-      ['Оценивает', builtin ? 'приложение' : 'агент в Claude Code', 8],
-      ...(builtin ? [['Ключ API', key ? 'есть' : 'нет', 8, key ? '' : 'без ключа приложение не оценит']] : []),
-      ['CV', d.cv === 'file' ? 'выбрано' : 'нет', 9],
+      [x.sum.words, d.keywords.length, 3], [x.sum.rules, rules.filter((r) => r.on).length, 5],
+      [x.sum.plus, d.plus ? d.plus.filter((p) => p.on).length : 3, 6], [x.sum.minus, d.minus ? d.minus.filter((p) => p.on).length : 2, 6],
+      ...(sites ? [[x.sum.sources, sites, 7]] : []),
+      [x.sum.by, builtin ? x.builtin : x.agent, 8],
+      ...(builtin && key ? [[x.sum.key, x.keyOk, 8]] : []),
+      [x.sum.cv, d.cv === 'file' ? x.cvYes : x.cvNo, 9],
     ];
-    const lacks = [
-      sites ? '' : `Сбор ничего не найдёт: ни один сайт не включён. <a href="${pageUrl(7)}" data-goto="7">Сайты</a>`,
-      builtin && !key ? `Приложение не оценит вакансии: нет ключа API. <a href="${pageUrl(8)}" data-goto="8">Как оценивать</a>` : '',
-    ].filter(Boolean);
-    const err = saveState === 'server' ? '<p class="ob-err" role="alert">Не сохранено: критерии: у правила «Роль» нет текста «Отсеять, если». <a href="?step=5&state=invalid">Жёсткие правила</a></p>'
-      : saveState === 'conflict' ? '<p class="ob-warn" role="alert">Настройки уже заданы, например в другой вкладке. <a href="digest.html">Открыть приложение</a></p>'
-      : saveState === 'invalid' ? '<p class="ob-err" role="alert">CV не принято: в файле 14 страниц, можно до 10. <a href="?step=9">Выбрать другой файл</a></p>' : '';
-    return `${head(10, 'Готово. Вот как это работает', 'Каждый день вакансии проходят пять этапов. Ваше дело это Review и отклики, остальное делают сервер и ИИ.')}
-      <div class="ob-body split">${err}${lacks.length ? `<div class="ob-lacks">${lacks.map((l) => `<p class="ob-warn">${l}</p>`).join('')}</div>` : ''}<ol class="ob-stages ob-five">${['collect', 'evaluate', 'review', 'prepare', 'applied'].map((k) => `<li><span class="tile">${App.pic(k)}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${typeof PHRASE[k] === 'function' ? PHRASE[k]() : PHRASE[k]}</span></span></li>`).join('')}</ol>
-        <ul class="ob-sum ob-aside">${sum.map(([n, v, s, lack]) => `<li><span>${n}: ${typeof v === 'number' ? `<span class="n">${v}</span>` : v}</span>${lack ? `<b class="ob-k lack">${lack}</b>` : ''}<a href="${pageUrl(s)}" data-goto="${s}" aria-label="Изменить: ${n}">Изменить</a></li>`).join('')}</ul>
+    const to = (n) => `href="${pageUrl(n)}" data-goto="${n}"`;
+    const lacks = [sites ? '' : OBL.fix('warn', ...x.noSources, to(7)), builtin && !key ? OBL.fix('warn', ...x.noKey, to(8)) : ''].filter(Boolean);
+    const err = saveState === 'server' ? OBL.fix('err', ...x.server, 'href="?step=5&state=invalid"')
+      : saveState === 'conflict' ? OBL.fix('warn', ...x.conflict, 'href="digest.html"')
+      : saveState === 'invalid' ? OBL.fix('err', ...x.invalid, 'href="?step=9"') : '';
+    return `${head(10, 'Готово. Вот как это работает')}
+      <div class="ob-body split">${err}${lacks.length ? `<div class="ob-lacks">${lacks.join('')}</div>` : ''}<ol class="ob-stages ob-five">${['collect', 'evaluate', 'review', 'prepare', 'applied'].map((k) => `<li><span class="tile">${App.pic(k)}</span><span><b>${k[0].toUpperCase() + k.slice(1)}</b><span class="cap">${k === 'evaluate' ? x.phrase[builtin ? 'builtin' : 'agent'] : x.phrase[k]}</span></span></li>`).join('')}</ol>
+        <ul class="ob-sum ob-aside">${sum.map(([n, v, s]) => `<li><span>${n}: ${typeof v === 'number' ? `<span class="n">${v}</span>` : v}</span><a href="${pageUrl(s)}" data-goto="${s}" aria-label="${x.change}: ${n}">${x.change}</a></li>`).join('')}</ul>
         </div>`;
   }
 
@@ -1110,7 +1325,6 @@
 
   // ---------- Frame ----------
   const PAGES = { 1: page1, 2: page2, 3: page3, 4: page4, 5: page5, 6: page6, 7: page7, 8: page8, 9: page9, 10: page10 };
-  const CHECKED = [3, 4, 5, 6, 8];
   const TICK = '<svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
   function frame(moved) {
     const x = t();
@@ -1128,20 +1342,21 @@
   function foot() {
     const x = t(), why = blocker(), note = skipNote(why);
     const last = step === 10;
+    // The error stands at its field; why "Next" waits is the bubble of "Next", which stays in the Tab order.
     const el = document.getElementById('foot');
     const peek = el.querySelector('#peek')?.innerHTML ?? '';
-    el.className = 'ob-foot ' + (CHECKED.includes(step) || !REQUIRED[step] || why ? 'checks' : '');
-    el.innerHTML = `<div class="ob-foot-in"><div class="ob-foot-row">${last ? `<div class="ob-peek" id="peek">${peek}</div>` : ''}${step > 1 ? `<button type="button" class="btn" data-back>${x.back}</button>` : ''}<span class="ob-why" id="why" aria-live="polite">${why || note}</span>
+    el.className = 'ob-foot';
+    el.innerHTML = `<div class="ob-foot-in"><div class="ob-foot-row">${last ? `<div class="ob-peek" id="peek">${peek}</div>` : ''}${step > 1 ? `<button type="button" class="btn" data-back>${x.back}</button>` : ''}<span class="ob-why" id="why"></span>
       ${seenAll() ? `<button type="button" class="ob-link ${why ? 'gone' : ''}" data-summary>${x.summary}</button>`
-        : REQUIRED[step] ? '' : `<button type="button" class="ob-link ${note ? '' : 'gone'}" data-skip aria-describedby="why">${x.skip}</button>`}
-      <button type="button" class="btn primary" data-next ${why || saveState === 'saving' ? 'disabled' : ''} ${why ? 'aria-describedby="why"' : ''}>${last ? (saveState === 'saving' ? x.saving : x.open) : x.next}</button></div></div>`;
+        : REQUIRED[step] ? '' : `<button type="button" class="ob-link ${note ? '' : 'gone'}" data-skip data-tip="${lx().skip[step]}">${x.skip}</button>`}
+      <button type="button" class="btn primary" data-next ${why || saveState === 'saving' ? 'aria-disabled="true"' : ''} ${why ? `data-tip="${esc(why)}"` : ''}>${last ? (saveState === 'saving' ? x.saving : x.open) : x.next}</button></div></div>`;
   }
   // After a choice only the line and the buttons change: the foot is not drawn again, and "Пропустить" keeps its place.
   function why() {
-    const reason = blocker(), note = skipNote(reason), el = document.getElementById('why'), next = document.querySelector('[data-next]');
-    if (el.textContent !== (reason || note)) el.textContent = reason || note;
-    next.disabled = !!reason || saveState === 'saving';
-    if (reason) next.setAttribute('aria-describedby', 'why'); else next.removeAttribute('aria-describedby');
+    const reason = blocker(), note = skipNote(reason), next = document.querySelector('[data-next]');
+    // What skipping leaves is the bubble of "Skip"; why "Next" waits is the bubble of "Next".
+    if (reason || saveState === 'saving') next.setAttribute('aria-disabled', 'true'); else next.removeAttribute('aria-disabled');
+    if (reason) next.dataset.tip = reason; else delete next.dataset.tip;
     document.querySelector('[data-skip]')?.classList.toggle('gone', !note);
     document.querySelector('[data-summary]')?.classList.toggle('gone', !!reason);
   }
@@ -1226,6 +1441,7 @@
     const tag = inList(key, '[data-tag]').find((x) => norm(x.dataset.tag) === norm(w));
     input.value = '';
     if (chip) {
+      chip.closest('details')?.setAttribute('open', '');
       if (chip.getAttribute('aria-pressed') !== 'true') { toggleWord(key, chip.dataset.chip); chip.setAttribute('aria-pressed', 'true'); }
       flash(chip); return wordsChanged();
     }
@@ -1246,7 +1462,7 @@
     el.classList.toggle('bad', !!shown(r, i));
     if (msg && msg.textContent !== ruleMsg(r, i)) msg.textContent = ruleMsg(r, i);
     const none = !d.rules.some((x) => x.on), warn = document.getElementById('norules');
-    if (none && warn.classList.contains('quiet')) say(NO_RULES);
+    if (none && warn.classList.contains('quiet')) say(noRules());
     warn.classList.toggle('quiet', !none);
     why();
   }
@@ -1297,6 +1513,7 @@
     const b = e.target.closest('button, a');
     if (!b) return;
     if (b.matches('.ob-pick')) return b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    if (b.matches('[data-next][aria-disabled="true"]')) return;
     if (b.matches('[data-next]')) return step === 10 ? finish() : go(step + 1, 'fwd');
     if (b.matches('[data-skip]')) return go(step + 1, 'fwd');
     if (b.matches('[data-back]')) return go(step - 1, 'back');
@@ -1362,7 +1579,7 @@
       d.sources[el.dataset.site] = el.checked;
       const on = Object.values(d.sources).filter(Boolean).length;
       document.getElementById('nosites').classList.toggle('quiet', on > 0);
-      say(on ? `Сайтов включено: ${on}` : NO_SITES);
+      say(on ? lx().p7.on(on) : noSites());
       return why();
     }
     if (el.matches('[data-sched]')) { d.schedule = el.checked; return why(); }

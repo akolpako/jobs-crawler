@@ -8,6 +8,7 @@ import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { ArchiveImport, Imported, RELOAD_MS } from './archive-import/archive-import';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 
 export { RELOAD_MS };
 
@@ -26,7 +27,7 @@ function today(zone: string | undefined): string {
  */
 @Component({
   selector: 'app-export-page',
-  imports: [ArchiveImport],
+  imports: [ArchiveImport, LoadProblem],
   templateUrl: './export-page.html',
   styleUrl: './export-page.css',
 })

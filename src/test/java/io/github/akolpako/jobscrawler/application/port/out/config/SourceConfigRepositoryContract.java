@@ -71,6 +71,40 @@ public abstract class SourceConfigRepositoryContract {
     }
 
     @Test
+    void delete_storedVersion_removesOnlyThatConfig() {
+        SourceConfig jobsch = repository().save(JOBSCH);
+        SourceConfig linkedin = repository().save(LINKEDIN);
+
+        repository().delete(jobsch);
+
+        assertThat(repository().findAll()).containsExactly(linkedin);
+    }
+
+    @Test
+    void delete_staleVersion_throwsConcurrentUpdateAndKeepsIt() {
+        SourceConfig saved = repository().save(JOBSCH);
+        SourceConfig replaced = repository().save(saved);
+
+        assertThatThrownBy(() -> repository().delete(saved)).isInstanceOf(ConcurrentUpdateException.class);
+        assertThat(repository().findAll()).containsExactly(replaced);
+    }
+
+    @Test
+    void delete_alreadyGone_doesNothing() {
+        SourceConfig saved = repository().save(JOBSCH);
+        repository().delete(saved);
+
+        repository().delete(saved);
+
+        assertThat(repository().findAll()).isEmpty();
+    }
+
+    @Test
+    void delete_neverStored_throwsIllegalArgument() {
+        assertThatThrownBy(() -> repository().delete(JOBSCH)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void save_sameId_replacesConfig() {
         SourceConfig saved = repository().save(JOBSCH);
         SourceConfig disabled = SourceConfigFixture.create()

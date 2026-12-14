@@ -64,8 +64,9 @@ export class App {
   /**
    * The first segment of the address being opened, known before its page is activated, so the strip and the page
    * come in one pass; `null` before the first navigation, when the address is `/` whatever the screen will be.
+   * Until then the frame is drawn but not shown: a rail drawn before Onboarding takes it away would move the page.
    */
-  private readonly target = toSignal(
+  protected readonly target = toSignal(
     this.router.events.pipe(
       filter((event) => event instanceof ResolveEnd),
       map(

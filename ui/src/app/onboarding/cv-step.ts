@@ -3,6 +3,7 @@ import { I18n } from '../i18n/i18n';
 import { fileSize } from '../shared/file-size';
 import { CvChoice, OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 
 /** What the browser checks before the server does: the extension and 5 MB. */
 export const CV_MAX_BYTES = 5 * 1024 * 1024;
@@ -22,13 +23,14 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
  */
 @Component({
   selector: 'app-cv-step',
-  imports: [StepIcon],
+  imports: [StepIcon, StepMore],
   template: `
     <header class="head">
       <app-step-icon [page]="9" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body">
       <div class="radios" role="radiogroup" [attr.aria-label]="t().onboarding.finish.rows.cv">
         @for (option of options(); track option.value) {
@@ -41,7 +43,9 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
               (change)="answers.change(answers.cv, option.value)"
             />
             <b>{{ option.name }}</b>
-            <span>{{ option.what }}</span>
+            @if (option.what) {
+              <span>{{ option.what }}</span>
+            }
           </label>
         }
       </div>
@@ -110,6 +114,7 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
     }
     .radio input {
       grid-row: span 2;
+      align-self: start;
       width: 16px;
       height: 16px;
       margin: 4px 0 0;
@@ -141,6 +146,11 @@ export function cvProblem(file: File, words: { tooBig: string; wrongType: string
       border-color: var(--line-strong);
       color: var(--text);
     }
+    @media (max-width: 899px) {
+      .drop .btn {
+        min-height: 40px;
+      }
+    }
     .err {
       margin: 0;
       padding: 8px 12px;
@@ -161,7 +171,7 @@ export class CvStep {
   protected readonly draftAgain = computed(() => this.resumed() && !this.answers.cvFile());
   protected readonly refused = computed(() => this.answers.typed()[CV_FIELD] ?? '');
   protected readonly options = computed<{ value: CvChoice; name: string; what: string }[]>(() => [
-    { value: 'file', name: this.w().upload, what: this.w().uploadWhat },
+    { value: 'file', name: this.w().upload, what: '' },
     { value: 'none', name: this.w().none, what: this.w().noneWhat },
   ]);
 

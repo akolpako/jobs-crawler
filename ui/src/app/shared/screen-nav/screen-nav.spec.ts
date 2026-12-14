@@ -203,4 +203,86 @@ describe('ScreenNav', () => {
       expect(element.querySelector('.menu .menu-label')?.textContent).toBe('Other');
     });
   });
+
+  it('offers every item in one select on a phone and a button for each other item where something waits', () => {
+    const fixture = TestBed.createComponent(ScreenNav);
+    fixture.componentRef.setInput('entries', [
+      { id: 'proposals', name: 'Proposals', count: 2 },
+      { label: 'Data' },
+      { id: 'places', name: 'Places', count: 3 },
+      { id: 'export', name: 'Export', count: 0 },
+    ]);
+    fixture.componentRef.setInput('phoneSelect', true);
+    fixture.componentRef.setInput('selected', 'proposals');
+    const selected: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const select = element.querySelector<HTMLSelectElement>('.select-mode select')!;
+
+    expect([...select.options].map((option) => option.textContent?.trim())).toEqual([
+      'Proposals · 2',
+      'Places · 3',
+      'Export',
+    ]);
+    expect(select.querySelector('optgroup')?.getAttribute('label')).toBe('Data');
+    expect(select.value).toBe('proposals');
+    const waits = [...element.querySelectorAll<HTMLButtonElement>('.waits button')];
+    expect(waits.map((button) => button.textContent?.trim())).toEqual(['Places3']);
+
+    select.value = 'export';
+    select.dispatchEvent(new Event('change'));
+    waits[0].click();
+    expect(selected).toEqual(['export', 'places']);
+  });
+
+  describe('in one select on a phone', () => {
+    function phoneSelect(): {
+      fixture: ReturnType<typeof TestBed.createComponent<ScreenNav>>;
+      select: HTMLSelectElement;
+      picked: string[];
+    } {
+      const fixture = TestBed.createComponent(ScreenNav);
+      fixture.componentRef.setInput('entries', [
+        { id: 'sources', name: 'Sources' },
+        { id: 'schedule', name: 'Schedule' },
+        { id: 'language', name: 'Language' },
+      ]);
+      fixture.componentRef.setInput('phoneSelect', true);
+      fixture.componentRef.setInput('selected', 'sources');
+      const picked: string[] = [];
+      fixture.componentInstance.picked.subscribe((id) => picked.push(id));
+      fixture.detectChanges();
+      const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        '.select-mode select',
+      )!;
+      return { fixture, select, picked };
+    }
+
+    function pick(select: HTMLSelectElement, id: string): void {
+      select.value = id;
+      select.dispatchEvent(new Event('change'));
+    }
+
+    it('keeps naming the open item when the parent does not follow a pick, so the same pick works again', () => {
+      const { fixture, select, picked } = phoneSelect();
+
+      pick(select, 'schedule');
+      fixture.detectChanges();
+
+      expect(select.value).toBe('sources');
+      pick(select, 'schedule');
+      expect(picked).toEqual(['schedule', 'schedule']);
+    });
+
+    it('names the item the parent opens after a pick', () => {
+      const { fixture, select } = phoneSelect();
+
+      pick(select, 'language');
+      fixture.componentRef.setInput('selected', 'language');
+      fixture.detectChanges();
+
+      expect(select.value).toBe('language');
+    });
+  });
 });

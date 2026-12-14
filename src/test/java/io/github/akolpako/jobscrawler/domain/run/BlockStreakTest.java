@@ -25,7 +25,7 @@ class BlockStreakTest {
         List<Run> attempts = blocksInARow(blocks);
 
         assertThat(BlockStreak.of(attempts, null))
-                .contains(new BlockStreak(blocks, LAST_BLOCK.plus(Duration.ofHours(hours))));
+                .contains(new BlockStreak(blocks, LAST_BLOCK.plus(Duration.ofHours(hours)), null));
     }
 
     @Test
@@ -88,7 +88,7 @@ class BlockStreakTest {
 
         assertThat(BlockStreak.of(attempts, null))
                 .contains(
-                        new BlockStreak(2, LAST_BLOCK.minus(Duration.ofHours(1)).plus(Duration.ofHours(12))));
+                        new BlockStreak(2, LAST_BLOCK.minus(Duration.ofHours(1)).plus(Duration.ofHours(12)), null));
     }
 
     @Test
@@ -100,7 +100,7 @@ class BlockStreakTest {
                 .build();
 
         assertThat(BlockStreak.of(List.of(storedBeforeRequestsWereCounted), null))
-                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6))));
+                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6)), null));
     }
 
     @Test
@@ -108,7 +108,7 @@ class BlockStreakTest {
         Instant retryAfter = LAST_BLOCK.plus(Duration.ofHours(30));
         Run blocked = blockedBy(RunFixture.collect().blockedWithRetryAfter(retryAfter));
 
-        assertThat(BlockStreak.of(List.of(blocked), null)).contains(new BlockStreak(1, retryAfter));
+        assertThat(BlockStreak.of(List.of(blocked), null)).contains(new BlockStreak(1, retryAfter, null));
     }
 
     @Test
@@ -116,7 +116,7 @@ class BlockStreakTest {
         Run blocked = blockedBy(RunFixture.collect().blockedWithRetryAfter(LAST_BLOCK.plus(Duration.ofMinutes(5))));
 
         assertThat(BlockStreak.of(List.of(blocked), null))
-                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6))));
+                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6)), null));
     }
 
     @Test
@@ -124,7 +124,7 @@ class BlockStreakTest {
         Run blocked = blockedBy(RunFixture.collect().blockedWithRetryAfter(LAST_BLOCK.plus(Duration.ofDays(30))));
 
         assertThat(BlockStreak.of(List.of(blocked), null))
-                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofDays(7))));
+                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofDays(7)), null));
     }
 
     @Test
@@ -137,7 +137,7 @@ class BlockStreakTest {
                 .build();
 
         assertThat(BlockStreak.of(List.of(blocked(LAST_BLOCK), earlier), null))
-                .contains(new BlockStreak(2, LAST_BLOCK.plus(Duration.ofHours(12))));
+                .contains(new BlockStreak(2, LAST_BLOCK.plus(Duration.ofHours(12)), null));
     }
 
     @Test
@@ -149,7 +149,7 @@ class BlockStreakTest {
                 .build();
 
         assertThat(BlockStreak.of(List.of(running), null))
-                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6))));
+                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6)), null));
     }
 
     @Test
@@ -162,7 +162,30 @@ class BlockStreakTest {
         Instant resetBetween = LAST_BLOCK.minus(Duration.ofHours(1));
 
         assertThat(BlockStreak.of(blocksInARow(3), resetBetween))
-                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6))));
+                .contains(new BlockStreak(1, LAST_BLOCK.plus(Duration.ofHours(6)), null));
+    }
+
+    @Test
+    void of_latestBlockOnASearchPage_namesThatPage() {
+        Run latest = blockedBy(RunFixture.collect().blockedBy(new RunRefusal(3, 21, List.of(), 2)));
+        Run earlier = RunFixture.collect()
+                .withRequests(3)
+                .blockedBy(new RunRefusal(9, 90, List.of(), 7))
+                .startedAt(EARLIER)
+                .succeededAt(EARLIER.plusSeconds(60))
+                .build();
+
+        assertThat(BlockStreak.of(List.of(latest, earlier), null))
+                .map(BlockStreak::searchPage)
+                .contains(2);
+    }
+
+    @Test
+    void of_latestBlockNotOnASearchPage_namesNoPage() {
+        Run latest = blockedBy(RunFixture.collect().blockedBy(new RunRefusal(3, 21, List.of(), null)));
+
+        assertThat(BlockStreak.of(List.of(latest), null))
+                .hasValueSatisfying(streak -> assertThat(streak.searchPage()).isNull());
     }
 
     private static List<Run> blocksInARow(int blocks) {

@@ -520,6 +520,13 @@ export class JobsApi {
     );
   }
 
+  /** 409 while the server has the source's adapter, a collect run of it goes, or someone saved it in between. */
+  removeSource(id: string, version: number): Promise<void> {
+    return firstValueFrom(
+      this.http.delete<void>(`/api/sources/${encodeURIComponent(id)}`, { params: { version } }),
+    );
+  }
+
   resetSourceLimits(id: string): Promise<SourceConfig> {
     return firstValueFrom(
       this.http.post<SourceConfig>(`/api/sources/${encodeURIComponent(id)}/reset-limits`, null),

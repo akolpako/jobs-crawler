@@ -811,6 +811,10 @@ export const en = {
           confirm: 'Accept and evaluate again',
         },
         rejected: 'Rejected. The agent proposes it again only when the evidence has doubled.',
+        changedMeanwhile:
+          'This proposal changed meanwhile, in the chat or in another tab. Your reason is still here.',
+        reasonNotSaved:
+          'This proposal is answered already, so your reason was not saved. Copy it if you still need it.',
         answeredInChat:
           'This proposal was answered in the chat meanwhile. The page shows it as stored now.',
         outdated: (kind: string, title: boolean) =>
@@ -1701,7 +1705,8 @@ export const en = {
     needsName: 'A company needs a name.',
     saved:
       'Saved. A block carries over to its vacancies; a watch applies to vacancies rated from now on.',
-    conflict: 'The company changed since you opened it. It is read again; make your change again.',
+    conflict: 'The company changed since you opened it.',
+    gone: 'The company is no longer stored: it may have been merged into another one. Your input is still in the form.',
     mergeTitle: (name: string, into: string) => `Merge ${name} into ${into}?`,
     mergeText: (name: string, into: string) =>
       `${name} will be removed: its name becomes an alias, its vacancies and applications move to ${into}.`,

@@ -350,6 +350,10 @@ export class JobsApi {
     });
   }
 
+  readCompanies(): Promise<Company[]> {
+    return firstValueFrom(this.http.get<Company[]>('/api/companies'));
+  }
+
   companies() {
     return httpResource<Company[]>(() => '/api/companies', { defaultValue: [] });
   }
@@ -546,6 +550,10 @@ export class JobsApi {
   }
 
   /** All proposals to change the rules, newest first, with the answers. */
+  readRuleProposals(): Promise<RuleProposal[]> {
+    return firstValueFrom(this.http.get<RuleProposal[]>('/api/rule-proposals'));
+  }
+
   ruleProposals() {
     return httpResource<RuleProposal[]>(() => '/api/rule-proposals', { defaultValue: [] });
   }

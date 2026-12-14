@@ -252,6 +252,7 @@
     [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
     [busy]="saving()"
     [holdSave]="aiForm().invalid() || conflict() !== null"
+    [refused]="conflict() !== null"
     [saveLabel]="saving() ? w().saving : w().save"
     (save)="save()"
     (discard)="discard()"

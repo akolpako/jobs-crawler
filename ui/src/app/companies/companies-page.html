@@ -83,7 +83,7 @@
   <div pane>
     <div aria-live="polite">
       @if (message(); as note) {
-        <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+        <p class="message" tabindex="-1" [class]="'notice-' + note.kind">{{ note.text }}</p>
       }
     </div>
     @if (selected(); as company) {
@@ -200,11 +200,14 @@
             </span>
           }
         </section>
+        @if (conflict(); as text) {
+          <app-save-conflict [text]="text" (reloaded)="reloadKeeping()" />
+        }
         <div class="actions">
           <button
             type="submit"
             class="btn primary"
-            [disabled]="editForm().invalid() || editForm().submitting()"
+            [disabled]="editForm().invalid() || editForm().submitting() || conflict() !== null"
           >
             {{ t().shared.actions.save }}
           </button>

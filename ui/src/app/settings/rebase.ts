@@ -13,3 +13,19 @@ export function rebaseWords(
   const added = mine.filter((word) => !was.includes(word) && !now.includes(word));
   return [...now.filter((word) => !removed.has(word)), ...added];
 }
+
+/** Lines become words: trimmed, blank lines dropped. */
+export function toWords(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '');
+}
+
+/** A text of one word per line, typed against `was`, put on top of `now`: left alone it takes the stored words. */
+export function rebaseLines(was: readonly string[], mine: string, now: readonly string[]): string {
+  const words = toWords(mine);
+  if (words.join('\n') === was.join('\n')) return now.join('\n');
+  if (now.join('\n') === was.join('\n')) return mine;
+  return rebaseWords(was, words, now).join('\n');
+}

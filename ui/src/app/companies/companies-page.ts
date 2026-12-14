@@ -23,6 +23,8 @@ import { reviewsText } from '../review/vacancy-preview/vacancy-preview';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { CompanyCard } from '../shared/company-card/company-card';
 import { LoadProblem } from '../shared/load-problem/load-problem';
+import { SaveConflict } from '../shared/save-conflict/save-conflict';
+import { focusWhenRendered } from '../shared/focus';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pill, PillTone } from '../shared/pill/pill';
@@ -32,7 +34,7 @@ import { Sheet } from '../shared/sheet/sheet';
 import { SidePanel } from '../shared/side-panel/side-panel';
 import { Toolbar } from '../shared/toolbar/toolbar';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
-import { formChanges, toEdit, toForm } from './company-form';
+import { formChanges, rebaseForm, toEdit, toForm } from './company-form';
 import { I18n } from '../i18n/i18n';
 
 type Filter = 'all' | 'target' | 'watch' | 'blocked';
@@ -97,6 +99,7 @@ export function companyMarks(
     CompanyAvatar,
     CompanyCard,
     LoadProblem,
+    SaveConflict,
     RedFlag,
     FormField,
     RouterLink,
@@ -168,8 +171,20 @@ export class CompaniesPage implements HasUnsavedChanges {
     })),
   );
 
-  /** The company of the query, else the first of all companies, so a filter or a search does not swap it. */
-  protected readonly current = computed(() => this.id() ?? this.listed()[0]?.id ?? null);
+  /**
+   * The company of the query, else the first of all companies, so a filter or a search does not swap it. That first
+   * one stays while it is listed: a list read again may order the companies differently.
+   */
+  protected readonly current = linkedSignal<
+    { id: string | undefined; all: readonly Company[] },
+    string | null
+  >({
+    source: () => ({ id: this.id(), all: this.listed() }),
+    computation: ({ id, all }, previous) => {
+      const shown = previous && previous.source.id === undefined ? previous.value : null;
+      return id ?? all.find((company) => company.id === shown)?.id ?? all[0]?.id ?? null;
+    },
+  });
   protected readonly selected = computed(
     () => this.listed().find((company) => company.id === this.current()) ?? null,
   );
@@ -213,6 +228,11 @@ export class CompaniesPage implements HasUnsavedChanges {
   });
   readonly unsavedChanges = unsavedChanges(() => formChanges(this.edit(), this.selected()));
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The words of a save refused as stale; `null` once the company is read again or another one is shown. */
+  protected readonly conflict = linkedSignal<string | null, string | null>({
+    source: () => this.current(),
+    computation: () => null,
+  });
   /** The panel may be scrolled down to Merge: a new message is brought into sight. */
   private readonly revealMessage = effect(() => {
     if (!this.message()) return;
@@ -286,6 +306,7 @@ export class CompaniesPage implements HasUnsavedChanges {
     if (!company) return;
     submit(this.editForm, async () => {
       this.message.set(null);
+      this.conflict.set(null);
       try {
         this.replace(await this.api.saveCompany(company.id, toEdit(this.edit(), company.version)));
         this.editForm().reset();
@@ -296,21 +317,45 @@ export class CompaniesPage implements HasUnsavedChanges {
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
           // A taken name is named by the server's detail, in the main language, and the input stays to be fixed;
-          // any other 409 is a stale version, read again.
+          // any other 409 is a stale version, which the user reads again without losing the input.
           if (isProblemOfType(error, NAME_TAKEN)) {
             this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
             return;
           }
-          this.companies.reload();
-          this.message.set({
-            kind: 'error',
-            text: this.t().companies.conflict,
-          });
+          this.conflict.set(this.t().companies.conflict);
           return;
         }
         this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
       }
     });
+  }
+
+  /** Reads the stored companies and puts the user's unsaved changes of the shown one back on top. */
+  protected async reloadKeeping(): Promise<void> {
+    let stored: Company[];
+    try {
+      stored = await this.api.readCompanies();
+    } catch (error) {
+      this.conflict.set(problemMessage(error, this.t().problem));
+      return;
+    }
+    const was = this.selected();
+    if (!was) return;
+    const now = stored.find((company) => company.id === was.id);
+    if (!now) {
+      this.conflict.set(this.t().companies.gone);
+      return;
+    }
+    const rebased = rebaseForm(was, this.edit(), now);
+    this.companies.value.set(stored);
+    this.edit.set(rebased);
+    this.conflict.set(null);
+    const words = this.t().settings;
+    const changed = formChanges(rebased, now) > 0;
+    this.message.set({ kind: 'ok', text: changed ? words.rebased : words.alreadyStored });
+    focusWhenRendered(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>('[aria-live] > .message'),
+    );
   }
 
   /** Merges the picked record into the selected company once the user agreed with both named. */

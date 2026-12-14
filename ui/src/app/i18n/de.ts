@@ -790,6 +790,10 @@ export const de: Catalog = {
         },
         rejected:
           'Abgelehnt. Der Agent schlägt es erst wieder vor, wenn sich die Belege verdoppelt haben.',
+        changedMeanwhile:
+          'Dieser Vorschlag hat sich inzwischen geändert, im Chat oder in einem anderen Tab. Ihre Begründung steht noch hier.',
+        reasonNotSaved:
+          'Dieser Vorschlag ist schon beantwortet, deshalb wurde Ihre Begründung nicht gespeichert. Kopieren Sie sie, falls Sie sie noch brauchen.',
         answeredInChat:
           'Dieser Vorschlag wurde inzwischen im Chat beantwortet. Die Seite zeigt ihn, wie er jetzt gespeichert ist.',
         outdated: (kind, title) =>
@@ -1664,8 +1668,8 @@ export const de: Catalog = {
     needsName: 'Eine Firma braucht einen Namen.',
     saved:
       'Gespeichert. Eine Sperre gilt für ihre Stellen; eine Beobachtung für Stellen, die ab jetzt bewertet werden.',
-    conflict:
-      'Die Firma hat sich geändert, seit Sie sie geöffnet haben. Sie wird neu gelesen; ändern Sie sie noch einmal.',
+    conflict: 'Die Firma hat sich geändert, seit Sie sie geöffnet haben.',
+    gone: 'Die Firma ist nicht mehr gespeichert: Vielleicht wurde sie mit einer anderen zusammengeführt. Ihre Eingabe steht noch im Formular.',
     mergeTitle: (name, into) => `${name} mit ${into} zusammenführen?`,
     mergeText: (name, into) =>
       `${name} wird entfernt: ihr Name wird ein Alias, ihre Stellen und Bewerbungen gehen an ${into}.`,

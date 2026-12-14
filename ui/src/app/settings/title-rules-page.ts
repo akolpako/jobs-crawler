@@ -20,7 +20,7 @@ import { problemMessage } from '../api/problem';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { SaveConflict } from '../shared/save-conflict/save-conflict';
 import { focusWhenRendered } from '../shared/focus';
-import { rebaseWords } from './rebase';
+import { rebaseLines, toWords } from './rebase';
 
 /** One word per line, as the text areas show the lists. */
 interface TitleRulesText {
@@ -35,14 +35,6 @@ export function toText(rules: TitleRules | undefined): TitleRulesText {
     fail: rules?.fail.join('\n') ?? '',
     overrides: rules?.overrides.join('\n') ?? '',
   };
-}
-
-/** Lines become words: trimmed, blank lines dropped. */
-export function toWords(text: string): string[] {
-  return text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
 }
 
 export function toRules(text: TitleRulesText): TitleRules {
@@ -62,12 +54,7 @@ export function rebaseRules(
   mine: TitleRulesText,
   now: TitleRules,
 ): TitleRulesText {
-  const list = (key: keyof TitleRules): string => {
-    const words = toWords(mine[key]);
-    if (words.join('\n') === was[key].join('\n')) return now[key].join('\n');
-    if (now[key].join('\n') === was[key].join('\n')) return mine[key];
-    return rebaseWords(was[key], words, now[key]).join('\n');
-  };
+  const list = (key: keyof TitleRules) => rebaseLines(was[key], mine[key], now[key]);
   return { pass: list('pass'), fail: list('fail'), overrides: list('overrides') };
 }
 

@@ -12,6 +12,7 @@ import { DraftChanges, SaveBar } from './save-bar';
       saveLabel="Save as version 4"
       [busy]="busy()"
       [holdSave]="hold()"
+      [refused]="refused()"
       (save)="events.push('save')"
       (discard)="events.push('discard')"
     >
@@ -24,6 +25,7 @@ class Host {
   readonly context = signal('from version 3');
   readonly busy = signal(false);
   readonly hold = signal(false);
+  readonly refused = signal(false);
   readonly events: string[] = [];
 }
 
@@ -47,6 +49,15 @@ describe('SaveBar', () => {
   it('shows nothing while the draft is as saved', () => {
     expect(element.querySelector('[role="region"]')).toBeNull();
     expect(element.querySelector('.question')).toBeNull();
+  });
+
+  it('stays after a refused save with nothing changed, without the count and the buttons', async () => {
+    host.refused.set(true);
+    await fixture.whenStable();
+
+    expect(element.querySelector('.question')?.textContent).toBe('Evaluate again?');
+    expect(element.querySelector('.what')).toBeNull();
+    expect(element.querySelector('button')).toBeNull();
   });
 
   it('counts the changes and offers Discard and the save', async () => {

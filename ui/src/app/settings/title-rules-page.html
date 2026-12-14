@@ -87,6 +87,7 @@
     [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
     [busy]="rulesForm().submitting()"
     [holdSave]="conflict() !== null"
+    [refused]="conflict() !== null"
     (save)="saveNow()"
     (discard)="discard()"
   >

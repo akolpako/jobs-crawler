@@ -236,31 +236,109 @@ describe('CompaniesPage', () => {
     expect(element.querySelectorAll('app-data-table tbody tr')[0].textContent).toContain('Blocked');
   });
 
-  it('reads the companies again when one changed in between, even after a rename', async () => {
-    await open('/companies?id=c1');
-    const name = element.querySelector(
-      'form[aria-label="Your marks of the company"] input.field',
-    ) as HTMLInputElement;
-    name.value = 'Halden Payments';
-    name.dispatchEvent(new Event('input'));
-    await render();
+  describe('when the company changed in between', () => {
+    const form = () => element.querySelector('form[aria-label="Your marks of the company"]')!;
+    const nameField = () => form().querySelector<HTMLInputElement>('input.field')!;
+    const aliases = () => form().querySelector('textarea')!;
+    const saveButton = () => form().querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const reloadKeeping = () =>
+      form().querySelector<HTMLButtonElement>('app-save-conflict button')!.click();
+    const message = () => element.querySelector('[aria-live] > .message')?.textContent?.trim();
 
-    (
-      element.querySelector(
-        'form[aria-label="Your marks of the company"] button[type=submit]',
-      ) as HTMLButtonElement
-    ).click();
-    flushProblem(
-      await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' })),
-      409,
-      'Company c1 changed',
-    );
-    await vi.waitFor(() => http.expectOne('/api/companies').flush(COMPANIES));
-    await render();
+    function type(field: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+    }
 
-    expect(element.querySelector('.notice-error')?.textContent).toContain(
-      'changed since you opened it',
-    );
+    async function refusedSave(): Promise<void> {
+      await open('/companies?id=c1');
+      type(nameField(), 'Halden Pay Group');
+      await render();
+      saveButton().click();
+      flushProblem(
+        await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/companies/c1' })),
+        409,
+        'Company c1 changed since it was read, or is gone',
+      );
+      await render();
+    }
+
+    async function read(stored: object[]): Promise<void> {
+      reloadKeeping();
+      await vi.waitFor(() => http.expectOne('/api/companies').flush(stored));
+      await new Promise((resolve) => setTimeout(resolve));
+      await render();
+    }
+
+    const elsewhere = company({ aliases: ['Halden Pay', 'HP'], watch: true, version: 9 });
+
+    it('keeps the typed name and holds Save until the company is read again', async () => {
+      await refusedSave();
+
+      expect(form().querySelector('app-save-conflict')?.textContent).toContain(
+        'The company changed since you opened it.',
+      );
+      expect(nameField().value).toBe('Halden Pay Group');
+      expect(saveButton().disabled).toBe(true);
+      http.expectNone('/api/companies');
+    });
+
+    it('puts the typed name on the stored company and saves it with its version', async () => {
+      await refusedSave();
+
+      await read([elsewhere, ...COMPANIES.slice(1)]);
+
+      expect(form().querySelector('app-save-conflict')).toBeNull();
+      expect(nameField().value).toBe('Halden Pay Group');
+      expect(aliases().value).toBe('Halden Pay\nHP');
+      expect(message()).toContain('The stored version is loaded with your unsaved changes');
+
+      saveButton().click();
+      const save = await vi.waitFor(() =>
+        http.expectOne({ method: 'PUT', url: '/api/companies/c1' }),
+      );
+      expect(save.request.body).toMatchObject({
+        name: 'Halden Pay Group',
+        aliases: ['Halden Pay', 'HP'],
+        watch: true,
+        version: 9,
+      });
+      save.flush(company({ name: 'Halden Pay Group', version: 10 }));
+      await render();
+    });
+
+    it('keeps the way on when the typed text is undone', async () => {
+      await refusedSave();
+
+      type(nameField(), company().name);
+      await render();
+
+      expect(form().querySelector('app-save-conflict button')).not.toBeNull();
+      await read([elsewhere, ...COMPANIES.slice(1)]);
+      expect(aliases().value).toBe('Halden Pay\nHP');
+      expect(message()).toBe('The stored version is loaded. It already holds your changes.');
+    });
+
+    it('keeps the input and says so when the company is gone', async () => {
+      await refusedSave();
+
+      await read(COMPANIES.slice(1));
+
+      expect(form().querySelector('app-save-conflict')?.textContent).toContain('no longer stored');
+      expect(nameField().value).toBe('Halden Pay Group');
+    });
+
+    it('keeps the input and the reason when the read fails too', async () => {
+      await refusedSave();
+
+      reloadKeeping();
+      flushProblem(await vi.waitFor(() => http.expectOne('/api/companies')), 503, 'Down');
+      await new Promise((resolve) => setTimeout(resolve));
+      await render();
+
+      expect(form().querySelector('app-save-conflict')?.textContent).toContain('The server failed');
+      expect(nameField().value).toBe('Halden Pay Group');
+    });
   });
 
   it('shows the server why a new name is refused', async () => {

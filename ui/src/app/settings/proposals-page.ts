@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
 import { problemMessage } from '../api/problem';
@@ -52,6 +52,8 @@ const SEGMENTS: readonly Filter[] = ['pending', 'accepted', 'rejected', 'outdate
             [note]="notes()[proposal.id] ?? null"
             [busy]="busy() === proposal.id"
             [rejecting]="rejecting() === proposal.id"
+            [conflict]="rejecting() === proposal.id ? conflict() : null"
+            (reloaded)="reloadKeeping(proposal.id)"
             (rejectingChange)="rejecting.set($event ? proposal.id : null)"
             (accepted)="accept(proposal)"
             (rejected)="reject(proposal, $event)"
@@ -100,6 +102,11 @@ export class ProposalsPage {
   protected readonly notes = signal<Readonly<Record<string, ProposalNote>>>({});
   protected readonly busy = signal<string | null>(null);
   protected readonly rejecting = signal<string | null>(null);
+  /** The words of a rejection refused as the proposal changed meanwhile; `null` once it is read again. */
+  protected readonly conflict = linkedSignal<string | null, string | null>({
+    source: () => this.rejecting(),
+    computation: () => null,
+  });
   /** How many evaluated vacancies a new version of the criteria sends back; `null` until read. */
   private readonly reevaluated = signal<number | null>(null);
 
@@ -199,12 +206,32 @@ export class ProposalsPage {
     }));
   }
 
+  /**
+   * Reads the stored proposals after a refused rejection. The field keeps the reason; a proposal answered meanwhile
+   * takes none any more, and says so.
+   */
+  protected async reloadKeeping(id: string): Promise<void> {
+    let stored: RuleProposal[];
+    try {
+      stored = await this.api.readRuleProposals();
+    } catch (error) {
+      this.conflict.set(problemMessage(error, this.t().problem));
+      return;
+    }
+    if (stored.find((p) => p.id === id)?.status !== 'pending') {
+      this.note(id, { kind: 'error', text: this.w().reasonNotSaved });
+    }
+    this.proposals.value.set(stored);
+    this.conflict.set(null);
+  }
+
   private async answer(
     proposal: RuleProposal,
     answer: { decision: 'accepted' | 'rejected'; reason: string | null },
     noteOf: (stored: RuleProposal) => ProposalNote,
   ): Promise<void> {
     this.busy.set(proposal.id);
+    this.conflict.set(null);
     try {
       const stored = await this.api.decideProposal(proposal.id, answer);
       this.proposals.value.update((list) => list.map((p) => (p.id === stored.id ? stored : p)));
@@ -214,13 +241,18 @@ export class ProposalsPage {
       if (stored.status === 'accepted' && !isTitleChange(stored.change)) this.criteria.reload();
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) {
+        this.pipeline.reload();
+        // A typed reason stays in its field until the user reads the proposal again.
+        if (answer.decision === 'rejected' && this.rejecting() === proposal.id) {
+          this.conflict.set(this.w().changedMeanwhile);
+          return;
+        }
         this.rejecting.set(null);
         this.note(proposal.id, {
           kind: 'error',
           text: this.w().answeredInChat,
         });
         this.proposals.reload();
-        this.pipeline.reload();
         return;
       }
       this.note(proposal.id, { kind: 'error', text: problemMessage(error, this.t().problem) });

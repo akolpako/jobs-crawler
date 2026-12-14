@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
@@ -44,17 +45,39 @@ final class StageJournal {
 
     /** Changes the stage's running record, opening it when there is none. */
     Run change(EvaluationStage stage, Instant now, UnaryOperator<Run> action) {
-        return change(stage, now, null, action);
+        return OptimisticRetry.call(() -> runs.update(action.apply(open(stage, null, now))));
     }
 
     /**
-     * Changes the stage's running record, opening it when there is none.
+     * Counts a batch the built-in run took in the stage's running record, opening it when there is none. A record the
+     * agent opened is left as it is: the run counts what it does in its own record, and counted in both it would show
+     * twice.
      *
-     * @param builtInRunId the run of the built-in evaluation a record it opens belongs to; {@code null} for the agent
-     * @return the record as stored
+     * @param builtInRunId the run of the built-in evaluation that took the batch; {@code null} for the agent, whose
+     *     batches are counted in whatever record is running
      */
-    Run change(EvaluationStage stage, Instant now, @Nullable String builtInRunId, UnaryOperator<Run> action) {
-        return OptimisticRetry.call(() -> runs.update(action.apply(open(stage, builtInRunId, now))));
+    void countTaken(EvaluationStage stage, Instant now, @Nullable String builtInRunId, UnaryOperator<Run> action) {
+        OptimisticRetry.run(() -> {
+            Run record = open(stage, builtInRunId, now);
+            if (builtInRunId == null || record.builtInRunId() != null) {
+                runs.update(action.apply(record));
+            }
+        });
+    }
+
+    /**
+     * Counts submitted verdicts as {@link #countTaken} counts a batch. The verdicts of the built-in run open no
+     * record: their batch did when it was theirs to open.
+     *
+     * @return the record as stored; empty when the verdicts are not counted in one
+     */
+    Optional<Run> countSubmitted(EvaluationStage stage, Instant now, Actor by, UnaryOperator<Run> action) {
+        if (by != Actor.BUILT_IN) {
+            return Optional.of(change(stage, now, action));
+        }
+        return OptimisticRetry.call(() -> findOpen(stage)
+                .filter(record -> record.builtInRunId() != null)
+                .map(record -> runs.update(action.apply(record))));
     }
 
     /**

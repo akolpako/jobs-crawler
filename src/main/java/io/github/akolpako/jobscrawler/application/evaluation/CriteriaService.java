@@ -90,13 +90,13 @@ public class CriteriaService implements ManageCriteriaUseCase {
     }
 
     @Override
-    public CriteriaSaved saveOver(int over, Criteria changed) {
+    public CriteriaSaved saveOver(int over, Criteria changed, boolean reevaluate) {
         CriteriaVersion active = criteria.findActive().orElse(null);
         if ((active == null ? 0 : active.version()) != over) {
-            throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_NOT_ACTIVE.with(over));
+            throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_CHANGED.with());
         }
         try {
-            return save(active, changed, true, reevaluateDays());
+            return save(active, changed, reevaluate, reevaluateDays());
         } catch (DuplicateCriteriaVersionException e) {
             throw new ConcurrentUpdateException(StoreRefusal.CRITERIA_SAVED_FIRST.with(), e);
         }

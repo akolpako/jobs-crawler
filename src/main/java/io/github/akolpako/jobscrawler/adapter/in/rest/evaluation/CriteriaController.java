@@ -48,7 +48,8 @@ class CriteriaController {
     }
 
     /**
-     * Saves the criteria as a new version.
+     * Saves the criteria as a new version, while the version they were made from is still the active one; 409
+     * otherwise.
      *
      * @param reevaluate {@code false} to keep the evaluated vacancies as they are, for a change of wording; ignored
      *                   when only the weights changed
@@ -56,7 +57,7 @@ class CriteriaController {
     @PutMapping
     CriteriaSavedResponse save(
             @RequestBody CriteriaRequest request, @RequestParam(defaultValue = "true") boolean reevaluate) {
-        CriteriaSaved saved = criteria.save(request.toDomain(), reevaluate);
+        CriteriaSaved saved = criteria.saveOver(request.over(), request.toDomain(), reevaluate);
         return new CriteriaSavedResponse(CriteriaResponse.from(saved.version()), saved.reevaluated(), saved.rescored());
     }
 }

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationEvent.Note;
 import io.github.akolpako.jobscrawler.domain.tracker.ApplicationEvent.StatusChange;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
@@ -22,6 +23,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class ApplicationTest {
 
     private static final String ID = "application-1";
+    private static final String APPLIED_IN_EVENT =
+            "Applied is where an application starts; an event takes: Interview, Offer, Rejected, Withdrawn, No answer";
     private static final LocalDate SENT = LocalDate.of(2026, 11, 10);
     private static final LocalDate SCREENING_DAY = LocalDate.of(2026, 11, 14);
     private static final LocalDate INTERVIEW_DAY = LocalDate.of(2026, 11, 18);
@@ -111,8 +114,7 @@ class ApplicationTest {
         void ofEvent_applied_throws() {
             assertThatThrownBy(() -> ApplicationStatus.ofEvent("applied"))
                     .isInstanceOf(InvalidValueException.class)
-                    .hasMessage("applied is where an application starts; an event takes interview, offer, rejected, "
-                            + "withdrawn or no_response");
+                    .hasMessage(APPLIED_IN_EVENT);
         }
 
         @Test
@@ -165,23 +167,23 @@ class ApplicationTest {
         @CsvSource(
                 delimiter = '|',
                 value = {
-                    "OFFER | INTERVIEW | Application 'application-1' is offer and cannot become interview",
-                    "OFFER | NO_RESPONSE | Application 'application-1' is offer and cannot become no_response",
-                    "REJECTED | INTERVIEW | Application 'application-1' is rejected: its status no longer changes, "
+                    "OFFER | INTERVIEW | Application 'application-1' has the status Offer and cannot change to Interview",
+                    "OFFER | NO_RESPONSE | Application 'application-1' has the status Offer and cannot change to No answer",
+                    "REJECTED | INTERVIEW | Application 'application-1' is Rejected: its status no longer changes, "
                             + "record a note instead",
-                    "REJECTED | OFFER | Application 'application-1' is rejected: its status no longer changes, "
+                    "REJECTED | OFFER | Application 'application-1' is Rejected: its status no longer changes, "
                             + "record a note instead",
-                    "REJECTED | WITHDRAWN | Application 'application-1' is rejected: its status no longer changes, "
+                    "REJECTED | WITHDRAWN | Application 'application-1' is Rejected: its status no longer changes, "
                             + "record a note instead",
-                    "REJECTED | NO_RESPONSE | Application 'application-1' is rejected: its status no longer changes, "
+                    "REJECTED | NO_RESPONSE | Application 'application-1' is Rejected: its status no longer changes, "
                             + "record a note instead",
-                    "WITHDRAWN | INTERVIEW | Application 'application-1' is withdrawn: its status no longer changes, "
+                    "WITHDRAWN | INTERVIEW | Application 'application-1' is Withdrawn: its status no longer changes, "
                             + "record a note instead",
-                    "WITHDRAWN | OFFER | Application 'application-1' is withdrawn: its status no longer changes, "
+                    "WITHDRAWN | OFFER | Application 'application-1' is Withdrawn: its status no longer changes, "
                             + "record a note instead",
-                    "WITHDRAWN | REJECTED | Application 'application-1' is withdrawn: its status no longer changes, "
+                    "WITHDRAWN | REJECTED | Application 'application-1' is Withdrawn: its status no longer changes, "
                             + "record a note instead",
-                    "WITHDRAWN | NO_RESPONSE | Application 'application-1' is withdrawn: its status no longer changes, "
+                    "WITHDRAWN | NO_RESPONSE | Application 'application-1' is Withdrawn: its status no longer changes, "
                             + "record a note instead"
                 })
         void withEvent_notInTable_throws(ApplicationStatus current, ApplicationStatus next, String message) {
@@ -193,14 +195,31 @@ class ApplicationTest {
         }
 
         @ParameterizedTest
+        @CsvSource(
+                delimiter = '|',
+                value = {
+                    "EN | Application 'application-1' has the status Offer and cannot change to No answer",
+                    "RU | Отклик «application-1» в статусе Оффер: перейти в статус Нет ответа нельзя",
+                    "DE | Bewerbung „application-1“ hat den Status Angebot und kann nicht zu Keine Antwort wechseln"
+                })
+        void withEvent_notInTable_namesStatusesInLanguage(MainLanguage language, String text) {
+            Application application = in(ApplicationStatus.OFFER);
+
+            assertThatThrownBy(() -> application.withEvent(INTERVIEW_DAY, ApplicationStatus.NO_RESPONSE, null, TODAY))
+                    .isInstanceOfSatisfying(
+                            IllegalTransitionException.class,
+                            refusal ->
+                                    assertThat(refusal.message().in(language)).isEqualTo(text));
+        }
+
+        @ParameterizedTest
         @EnumSource(ApplicationStatus.class)
         void withEvent_applied_throws(ApplicationStatus current) {
             Application application = in(current);
 
             assertThatThrownBy(() -> application.withEvent(INTERVIEW_DAY, ApplicationStatus.APPLIED, null, TODAY))
                     .isInstanceOf(InvalidValueException.class)
-                    .hasMessage("applied is where an application starts; an event takes interview, offer, rejected, "
-                            + "withdrawn or no_response");
+                    .hasMessage(APPLIED_IN_EVENT);
         }
 
         @ParameterizedTest

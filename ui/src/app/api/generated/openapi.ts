@@ -1460,6 +1460,8 @@ export interface components {
             readonly minus?: readonly components["schemas"]["CriteriaRuleRequest"][] | null;
             readonly notes?: string | null;
             readonly plus?: readonly components["schemas"]["CriteriaRuleRequest"][] | null;
+            /** Format: int32 */
+            readonly version?: number | null;
         };
         readonly CriteriaResponse: {
             readonly bands: readonly components["schemas"]["BandBody"][];

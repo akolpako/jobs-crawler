@@ -393,6 +393,7 @@ describe('CriteriaPage', () => {
       weight: 5,
       label: 'Role scope',
     });
+    expect(put.request.body.version).toBe(3);
     put.flush({ version: { ...ACTIVE, version: 4 }, reevaluated: 0, rescored: 7 });
     await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
     await settle();
@@ -412,6 +413,34 @@ describe('CriteriaPage', () => {
     expect(item('Pluses', 'Lead').querySelector('.tag .word')?.textContent).toBe('changed');
     expect(item('Minuses', 'Commute').querySelector('.tag .word')?.textContent).toBe('new');
     expect(saveBar()?.textContent).toContain('1 changed, 1 new, from version 2');
+  });
+
+  it('saves an older version in the draft over the active one', async () => {
+    await open();
+    await click('Edit from it');
+
+    await click('Save as version 4');
+    (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 3 });
+    await settle();
+    await click('Save and evaluate again');
+    const put = await vi.waitFor(() => http.expectOne((r) => r.method === 'PUT'));
+
+    expect(put.request.body.version).toBe(3);
+  });
+
+  it('saves the first criteria as made from no version', async () => {
+    await open(null);
+    await click('+ Add a rule');
+    await type('Name', 'Visa');
+    await click('Done');
+
+    await click('Save as version 1');
+    (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 0 });
+    await settle();
+    await click('Save', element.querySelector('.confirm')!);
+    const put = await vi.waitFor(() => http.expectOne((r) => r.method === 'PUT'));
+
+    expect(put.request.body.version).toBe(0);
   });
 
   it('starts empty before criteria are saved', async () => {

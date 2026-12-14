@@ -124,7 +124,7 @@ public class EvaluationService implements EvaluateUseCase {
         if (taken.isEmpty()) {
             return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places));
         }
-        journal.change(stage, now, builtInRunId, run -> {
+        journal.countTaken(stage, now, builtInRunId, run -> {
             run.count(RunCounters.evaluation(
                     run.counters().taken() + taken.size(), run.counters().submitted()));
             if (named != null) {
@@ -186,6 +186,7 @@ public class EvaluationService implements EvaluateUseCase {
                 ? placesOnly(batchId)
                 : submit(
                         batchId,
+                        by,
                         verdicts,
                         new Verdicts<>(
                                 EvaluationStage.FILTER,
@@ -248,6 +249,7 @@ public class EvaluationService implements EvaluateUseCase {
     public Submitted submitRating(String batchId, List<RatingSubmission> ratings, Actor by) {
         return submit(
                 batchId,
+                by,
                 ratings,
                 new Verdicts<>(
                         EvaluationStage.RATING,
@@ -270,7 +272,7 @@ public class EvaluationService implements EvaluateUseCase {
         }
     }
 
-    private <S> Submitted submit(String batchId, List<S> submissions, Verdicts<S> verdicts) {
+    private <S> Submitted submit(String batchId, Actor by, List<S> submissions, Verdicts<S> verdicts) {
         Instant now = clock.instant();
         EvaluationStage stage = verdicts.stage();
         List<Vacancy> members = liveMembers(batchId, stage, now);
@@ -281,10 +283,11 @@ public class EvaluationService implements EvaluateUseCase {
         int expected = expectedToStore(submissions, verdicts, members);
         Run counted = expected == 0
                 ? null
-                : journal.change(stage, now, run -> {
-                    run.submitted(expected, now);
-                    return run;
-                });
+                : journal.countSubmitted(stage, now, by, run -> {
+                            run.submitted(expected, now);
+                            return run;
+                        })
+                        .orElse(null);
         List<Vacancy> accepted = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
         for (S submission : submissions) {
@@ -295,7 +298,7 @@ public class EvaluationService implements EvaluateUseCase {
                 accepted.add(stored);
             }
         }
-        recount(stage, counted, accepted.size() - expected, now);
+        recount(stage, by, counted, accepted.size() - expected, now);
         int pending = vacancies.findByLeaseBatchId(batchId).size();
         journal.settle(stage, active, now);
         return new Submitted(accepted, skipped, pending);
@@ -317,12 +320,12 @@ public class EvaluationService implements EvaluateUseCase {
                 .count();
     }
 
-    private void recount(EvaluationStage stage, @Nullable Run counted, int more, Instant now) {
+    private void recount(EvaluationStage stage, Actor by, @Nullable Run counted, int more, Instant now) {
         if (more == 0) {
             return;
         }
         if (counted == null) {
-            journal.change(stage, now, run -> {
+            journal.countSubmitted(stage, now, by, run -> {
                 run.submitted(more, now);
                 return run;
             });

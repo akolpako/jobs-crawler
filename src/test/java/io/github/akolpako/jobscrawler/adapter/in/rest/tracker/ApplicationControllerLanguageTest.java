@@ -10,6 +10,8 @@ import io.github.akolpako.jobscrawler.application.port.in.config.MainLanguageQue
 import io.github.akolpako.jobscrawler.application.port.in.tracker.TrackApplicationsUseCase;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatus;
+import io.github.akolpako.jobscrawler.domain.tracker.ApplicationStatusName;
 import io.github.akolpako.jobscrawler.domain.tracker.TrackerRefusal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,12 +35,15 @@ class ApplicationControllerLanguageTest {
     void update_statusCannotChange_answersConflictInRussian() {
         given(language.mainLanguage()).willReturn(MainLanguage.RU);
         given(applications.update(eq("a1"), any(), eq(3L)))
-                .willThrow(new IllegalTransitionException(TrackerRefusal.TRANSITION.with("a1", "offer", "interview")));
+                .willThrow(new IllegalTransitionException(TrackerRefusal.TRANSITION.with(
+                        "a1",
+                        ApplicationStatusName.of(ApplicationStatus.OFFER),
+                        ApplicationStatusName.of(ApplicationStatus.INTERVIEW))));
 
         ProblemAssert.assertThat(mvc.patch()
                         .uri("/api/applications/a1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\": 3, \"salary\": \"100k\"}"))
-                .isProblem(HttpStatus.CONFLICT, "Отклик «a1» в статусе offer и не может перейти в interview");
+                .isProblem(HttpStatus.CONFLICT, "Отклик «a1» в статусе Оффер: перейти в статус Собеседование нельзя");
     }
 }

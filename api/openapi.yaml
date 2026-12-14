@@ -3673,6 +3673,11 @@ components:
           - "null"
           items:
             $ref: "#/components/schemas/CriteriaRuleRequest"
+        version:
+          type:
+          - integer
+          - "null"
+          format: int32
     CriteriaResponse:
       type: object
       properties:

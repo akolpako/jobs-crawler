@@ -373,8 +373,8 @@ class ApplicationToolsTest {
                             "Nichts zu ändern: senden Sie event, appliedAt, channel, salary, notePath oder files"),
                     Arguments.of(
                             Map.of("id", "a1", "status", "applied"),
-                            "applied ist der Beginn einer Bewerbung; ein Ereignis nimmt interview, offer, "
-                                    + "rejected, withdrawn oder no_response"),
+                            "Beworben ist der Beginn einer Bewerbung; ein Ereignis nimmt: Gespräch, Angebot, Absage, "
+                                    + "Zurückgezogen, Keine Antwort"),
                     Arguments.of(
                             Map.of("id", "a1", "status", "hired"),
                             "Unbekannter Status „hired“, erlaubt sind: interview, offer, rejected, "
@@ -444,11 +444,12 @@ class ApplicationToolsTest {
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.OFFER)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "Bewerbung „a1“ ist offer und kann nicht zu interview wechseln"),
+                            "Bewerbung „a1“ hat den Status Angebot und kann nicht zu Gespräch wechseln"),
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.WITHDRAWN)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "Bewerbung „a1“ ist withdrawn: ihr Status ändert sich nicht mehr, halten Sie stattdessen eine Notiz fest"),
+                            "Bewerbung „a1“ hat den Status Zurückgezogen: er ändert sich nicht mehr, halten Sie stattdessen eine "
+                                    + "Notiz fest"),
                     Arguments.of(
                             DuplicateApplicationException.of(BRISAGO),
                             "Eine andere Bewerbung bei BRISAGO als Senior Software Engineer vom 2026-11-10 ist "

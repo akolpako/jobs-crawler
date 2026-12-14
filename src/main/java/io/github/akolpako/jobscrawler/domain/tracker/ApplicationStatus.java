@@ -40,14 +40,16 @@ public enum ApplicationStatus {
     }
 
     static InvalidValueException appliedInEvent() {
-        return new InvalidValueException(TrackerRefusal.APPLIED_IN_EVENT.with());
+        return new InvalidValueException(TrackerRefusal.APPLIED_IN_EVENT.with(
+                ApplicationStatusName.of(APPLIED), ApplicationStatusName.listOf(eventStatuses())));
+    }
+
+    private static List<ApplicationStatus> eventStatuses() {
+        return Arrays.stream(values()).filter(status -> status != APPLIED).toList();
     }
 
     private static String eventKeys() {
-        return Arrays.stream(values())
-                .filter(status -> status != APPLIED)
-                .map(ApplicationStatus::key)
-                .collect(Collectors.joining(", "));
+        return eventStatuses().stream().map(ApplicationStatus::key).collect(Collectors.joining(", "));
     }
 
     /** The statuses an event may set now, in the order of the enum; none for a final status. */

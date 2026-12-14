@@ -8,9 +8,11 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaSaved;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
@@ -361,7 +363,8 @@ class CriteriaServiceTest {
         void saveOver_noSettings_throws() {
             CriteriaService service = withoutSettings();
 
-            assertThatThrownBy(() -> service.saveOver(1, CHANGED)).isInstanceOf(SettingsNotConfiguredException.class);
+            assertThatThrownBy(() -> service.saveOver(1, CHANGED, true))
+                    .isInstanceOf(SettingsNotConfiguredException.class);
         }
 
         private CriteriaService withoutSettings() {
@@ -394,7 +397,7 @@ class CriteriaServiceTest {
             Vacancy passed = store(
                     vacancies, VacancyFixture.create().withIdAndSource("a1").passed(1));
 
-            CriteriaSaved saved = service.saveOver(1, CHANGED);
+            CriteriaSaved saved = service.saveOver(1, CHANGED, true);
 
             assertThat(saved)
                     .extracting(s -> s.version().version(), CriteriaSaved::reevaluated)
@@ -407,9 +410,47 @@ class CriteriaServiceTest {
             service.save(CHANGED, false);
 
             assertThatThrownBy(() -> service.saveOver(
-                            1, CriteriaFixture.create().withNotes("Be kind.").build()))
+                            1, CriteriaFixture.create().withNotes("Be kind.").build(), true))
                     .isInstanceOf(ConcurrentUpdateException.class)
-                    .hasMessage("Criteria version 1 is no longer the active one");
+                    .hasMessage("Criteria changed since they were read");
+            assertThat(criteria.findAll()).extracting(CriteriaVersion::version).containsExactly(2, 1);
+        }
+
+        @Test
+        void saveOver_anotherInstanceSavesFirst_throwsConcurrentUpdate() {
+            CriteriaService behind = new CriteriaService(
+                    new AnotherInstanceSavesFirst(criteria),
+                    settings,
+                    vacancies,
+                    new PipelineClock(settings, new MutableClock(NOW)));
+
+            assertThatThrownBy(() -> behind.saveOver(1, CHANGED, true))
+                    .isInstanceOf(ConcurrentUpdateException.class)
+                    .hasMessage("Another save of the criteria came first");
+        }
+
+        @Test
+        void saveOver_withoutReevaluation_keepsEvaluatedVacancies() {
+            Vacancy passed = store(
+                    vacancies, VacancyFixture.create().withIdAndSource("a1").passed(1));
+
+            CriteriaSaved saved = service.saveOver(1, CHANGED, false);
+
+            assertThat(saved.reevaluated()).isZero();
+            VacancyAssert.assertThat(vacancies.get(passed)).hasStatus(VacancyStatus.PASSED);
+        }
+    }
+
+    private static final class AnotherInstanceSavesFirst extends ForwardingCriteriaRepository {
+
+        AnotherInstanceSavesFirst(CriteriaRepository delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public void insert(CriteriaVersion version) {
+            super.insert(version);
+            super.insert(version);
         }
     }
 }

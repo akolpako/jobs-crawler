@@ -103,7 +103,7 @@ describe('CompareHost', () => {
     await settle();
 
     expect(element.querySelector('.cmp-done')?.textContent).toBe(
-      'Split. The merged one waits for the agent.',
+      'Split. The merged one waits for evaluation.',
     );
   });
 

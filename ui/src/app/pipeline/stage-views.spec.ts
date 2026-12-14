@@ -30,7 +30,7 @@ describe('stageViews', () => {
     ]);
   });
 
-  it('counts what waits for the agent and for the user', () => {
+  it('counts what waits for evaluation and for the user', () => {
     expect(views.map((view) => [view.waitingForAgent, view.waitingForUser])).toEqual([
       [null, 0],
       [9, 0],
@@ -44,23 +44,11 @@ describe('stageViews', () => {
     const words = (catalog: typeof en) => [
       catalog.pipeline.waitForEvaluation(1),
       catalog.pipeline.waitForEvaluation(2),
-      catalog.shell.waitForAgent(1),
-      catalog.shell.waitForAgent(2),
     ];
 
-    expect(words(de)).toEqual([
-      '1 wartet auf die Bewertung',
-      '2 warten auf die Bewertung',
-      '1 wartet auf den Agenten',
-      '2 warten auf den Agenten',
-    ]);
-    expect(words(en)).toEqual([
-      '1 wait for evaluation',
-      '2 wait for evaluation',
-      '1 waits for the agent',
-      '2 wait for the agent',
-    ]);
-    expect(words(ru).slice(0, 2)).toEqual(['1 ждёт оценки', '2 ждут оценки']);
+    expect(words(de)).toEqual(['1 wartet auf die Bewertung', '2 warten auf die Bewertung']);
+    expect(words(en)).toEqual(['1 waits for evaluation', '2 wait for evaluation']);
+    expect(words(ru)).toEqual(['1 ждёт оценки', '2 ждут оценки']);
   });
 
   it('gives Prepare one number of vacancies to apply to', () => {

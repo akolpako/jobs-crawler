@@ -6,7 +6,7 @@ import { Tip } from '../../shared/tip/tip';
 import { StageAct, stageTip, StageView } from './stage-view';
 
 /**
- * One stage: picture, name and marks, a link to its screen. Marks: `AI` with the number waiting for the agent (pale
+ * One stage: picture, name and marks, a link to its screen. Marks: `AI` with the number waiting for evaluation (pale
  * when nothing waits), amber `!` on a problem, violet number waiting for the user, the round button of Collect and
  * Evaluate (play, Stop while the built-in evaluation runs, grey when it cannot start).
  * `strip` is a tab; `large` (Digest) a tile with the marks on its corners and its name under it, nothing more. A stage
@@ -164,8 +164,8 @@ export class Stage {
   });
   protected readonly aiText = computed(() => {
     const waiting = this.stage().waitingForAgent;
-    const words = this.t().shell;
-    return waiting ? words.waitForAgent(waiting) : words.agentIdle;
+    const t = this.t();
+    return waiting ? t.pipeline.waitForEvaluation(waiting) : t.shell.agentIdle;
   });
   protected readonly youText = computed(() =>
     this.t().shell.waitForYou(this.stage().waitingForUser),

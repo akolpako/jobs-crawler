@@ -85,6 +85,7 @@ Russian and German name these things one way each, on every screen and in Onboar
 |---|---|---|
 | waits for evaluation | ждёт оценки | wartet auf die Bewertung |
 | filtered | отсеяна | aussortiert |
+| CV | CV | Lebenslauf |
 | skipped | пропущена | übersprungen |
 | let through (by the title filter) | прошла фильтр (названий) | durchgelassen |
 | Collect / Evaluate / Review / Prepare / Applied (the stages) | Сбор / Оценка / Просмотр / Подготовка / Отклики | Sammeln / Bewerten / Sichten / Vorbereiten / Beworben |

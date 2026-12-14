@@ -149,19 +149,19 @@ export class RowCounts {
       {
         kind: 'plus',
         text: `+${plus.length}`,
-        title: plus.join(', '),
+        title: plus.join('; '),
         none: plus.length === 0,
       },
       {
         kind: 'minus',
         text: `−${minus.length}`,
-        title: minus.join(', '),
+        title: minus.join('; '),
         none: minus.length === 0,
       },
       {
         kind: 'mark',
         text: `?${marks.length}`,
-        title: w.unclear(marks.join(', ')),
+        title: w.unclear(marks.join('; ')),
         none: marks.length === 0,
       },
     ];

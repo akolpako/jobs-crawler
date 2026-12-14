@@ -53,7 +53,7 @@ describe('VacancyRow', () => {
     expect(li.querySelector('app-score .score')?.classList).toContain('tile');
     expect(li.querySelector('app-score')?.textContent?.trim()).toBe('79');
     expect(li.querySelector('app-score .score')?.getAttribute('aria-description')).toBe(
-      '+2 Lead scope, +3 Java, Spring, Kafka = 5, 79/100',
+      '+2 Lead scope; +3 Java, Spring, Kafka = 5, 79/100',
     );
     expect(li.querySelector('.role')?.textContent).toBe('Tech Lead Payments');
     expect(li.querySelector('.where')?.textContent).toBe('Halden Pay AG, Zurich\u00a0· 13 Nov');

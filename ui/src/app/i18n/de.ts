@@ -874,7 +874,10 @@ export const de: Catalog = {
         addWord: (word, list) => `„${word}“ zu ${list} hinzufügen`,
         removeWord: (word, list) => `„${word}“ aus ${list} entfernen`,
         ruleHeadline: (op, kind, name) =>
-          `${`${kind} ${name}`.trim()} ${op === 'add' ? 'hinzufügen' : op === 'remove' ? 'entfernen' : 'ändern'}`,
+          `${`${kind} ${name}`.trim()} ${op === 'add' ? 'hinzufügen' : op === 'remove' ? 'entfernen' : 'ändern'}`.replace(
+            /^./,
+            (first) => first.toUpperCase(),
+          ),
         fields: {
           name: 'Name',
           fail: 'Lehnt ab, wenn',
@@ -2677,7 +2680,7 @@ export const de: Catalog = {
         { kind: 'fin', text: 'Fertig: 3 in Sichten' },
         { kind: 'prompt', text: '/jobs prepare' },
         { kind: 'tool', text: 'cv_fit_get · Senior Java Engineer' },
-        { kind: 'fin', text: 'Fertig: CV mit der Stelle abgeglichen' },
+        { kind: 'fin', text: 'Fertig: Lebenslauf mit der Stelle abgeglichen' },
       ] as readonly ConsoleLine[],
       install: 'Skill installieren',
       connection: 'Verbindung',
@@ -2687,17 +2690,17 @@ export const de: Catalog = {
       later: 'Schlüssel später eingeben',
       modelsFailed: 'Die Modelle wurden nicht geladen: Der Server hat nicht geantwortet.',
       models: 'Modelle',
-      sent: 'Texte der Stellen, Ihre Kriterien und Firmennamen gehen an Anthropic; CVs, Briefe und Bewerbungen nicht.',
+      sent: 'Texte der Stellen, Ihre Kriterien und Firmennamen gehen an Anthropic; Lebensläufe, Briefe und Bewerbungen nicht.',
       info: [
         'Der andere Weg bleibt offen: Der Agent arbeitet immer, und den Schlüssel können Sie später in Einstellungen → KI eingeben.',
       ],
     },
     cv: {
-      title: 'Brauchen Sie Hilfe mit dem CV?',
-      lead: 'Vorbereiten ist freiwillig: Mit einem CV zeigt die App, was ein Bewerbermanagementsystem (ATS) sieht, und vergleicht es mit der Stelle.',
-      upload: 'CV hochladen',
-      none: 'Kein CV',
-      noneWhat: 'Sie können es später in Vorbereiten hochladen.',
+      title: 'Brauchen Sie Hilfe mit dem Lebenslauf?',
+      lead: 'Vorbereiten ist freiwillig: Mit einem Lebenslauf zeigt die App, was ein Bewerbermanagementsystem (ATS) sieht, und vergleicht es mit der Stelle.',
+      upload: 'Lebenslauf hochladen',
+      none: 'Kein Lebenslauf',
+      noneWhat: 'Sie können ihn später in Vorbereiten hochladen.',
       drop: 'Datei hierher ziehen',
       formats: 'PDF oder .docx, bis 5 MB und 10 Seiten',
       pick: 'Datei wählen',
@@ -2705,14 +2708,14 @@ export const de: Catalog = {
       again: 'Wählen Sie die Datei erneut: Der Browser behält sie nicht im Entwurf.',
       tooBig: 'Die Datei ist größer als 5 MB.',
       wrongType: 'Nur eine PDF- oder .docx-Datei.',
-      advice: 'CV-Empfehlungen der eingebauten Bewertung',
+      advice: 'Empfehlungen zum Lebenslauf der eingebauten Bewertung',
       adviceWhat:
-        'Ihr Name und der Text des CV gehen an Anthropic; Adressen, Telefonnummern und Links werden ersetzt.',
-      agentLine: 'Der Agent prüft das CV gegen eine Stelle mit /jobs prepare.',
-      skip: 'Kein CV: Sie können es später in Vorbereiten hochladen.',
+        'Ihr Name und der Text des Lebenslaufs gehen an Anthropic; Adressen, Telefonnummern und Links werden ersetzt.',
+      agentLine: 'Der Agent prüft den Lebenslauf gegen eine Stelle mit /jobs prepare.',
+      skip: 'Kein Lebenslauf: Sie können ihn später in Vorbereiten hochladen.',
       info: [
         'Eine ausgewählte Stelle lässt sich sofort als beworben markieren.',
-        'Die Prüfung des CV läuft ohne den Agenten und ohne die eingebaute Bewertung.',
+        'Die Prüfung des Lebenslaufs läuft ohne den Agenten und ohne die eingebaute Bewertung.',
       ],
     },
     finish: {
@@ -2726,7 +2729,7 @@ export const de: Catalog = {
         evaluateAgent:
           'Der Agent prüft die harten Regeln und vergibt Plus- und Minuspunkte auf Ihren Befehl.',
         review: 'Sie nehmen an oder lehnen ab.',
-        prepare: 'Eine Prüfung des CV gegen die Stelle, wenn Sie wollen.',
+        prepare: 'Eine Prüfung des Lebenslaufs gegen die Stelle, wenn Sie wollen.',
         applied: 'Bewerbungen und Antworten.',
       },
       rows: {
@@ -2738,7 +2741,7 @@ export const de: Catalog = {
         sites: 'Quellen',
         who: 'Bewertet von',
         key: 'API-Schlüssel',
-        cv: 'CV',
+        cv: 'Lebenslauf',
       },
       whoAgent: 'Agent',
       whoApp: 'eingebaute Bewertung',
@@ -2755,7 +2758,7 @@ export const de: Catalog = {
       conflict: 'Die Einstellungen wurden schon in einem anderen Tab gespeichert.',
       openApp: 'App öffnen',
       cvFailed: (message: string) =>
-        `CV nicht hochgeladen: ${message} Laden Sie es in Vorbereiten hoch.`,
+        `Lebenslauf nicht hochgeladen: ${message} Laden Sie ihn in Vorbereiten hoch.`,
       close: 'Schließen',
       fixSites: 'Quellen einschalten',
       fixKey: 'Schlüssel eingeben',

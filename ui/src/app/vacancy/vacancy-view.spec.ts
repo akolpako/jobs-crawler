@@ -143,7 +143,7 @@ describe('ratingBreakdown', () => {
     });
 
     expect(ratingBreakdown(en.shared, vacancy, VERSION)).toBe(
-      '+2 Lead scope, 0 Plus 7, −3 Consulting = −1, 25/100',
+      '+2 Lead scope; 0 Plus 7; −3 Consulting = −1, 25/100',
     );
   });
 
@@ -153,7 +153,7 @@ describe('ratingBreakdown', () => {
     });
 
     expect(ratingBreakdown(en.shared, vacancy, VERSION)).toBe(
-      '+2 Senior with ownership, +3 Java, Spring, Kafka, −3 Consulting = 2, 58/100',
+      '+2 Senior with ownership; +3 Java, Spring, Kafka; −3 Consulting = 2, 58/100',
     );
   });
 

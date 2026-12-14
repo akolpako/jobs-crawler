@@ -31,6 +31,14 @@ describe('headline', () => {
   });
 });
 
+describe('headline in German', () => {
+  it('starts with a capital when the kind of the rule comes first', () => {
+    expect(headline(CATALOGS.de.settings.proposals.words, STRICTER_LANGUAGE)).toBe(
+      'Harte Regel Language ändern',
+    );
+  });
+});
+
 describe('ruleFields', () => {
   it('gives an update only the fields that change, and counts the rest', () => {
     expect(ruleFields(WORDS, HEAVIER_COMMUTE)).toEqual([

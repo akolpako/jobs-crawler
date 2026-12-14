@@ -35,9 +35,9 @@ describe('RowCounts', () => {
     const element = render([LEAD, STACK], [COMMUTE], ['Language', 'Office'], true);
 
     expect(cells(element)).toEqual([
-      { text: '+2', tip: 'Lead scope, Stack', none: false },
+      { text: '+2', tip: 'Lead scope; Stack', none: false },
       { text: '−1', tip: 'Commute', none: false },
-      { text: '?2', tip: 'Unclear: Language, Office', none: false },
+      { text: '?2', tip: 'Unclear: Language; Office', none: false },
       { text: '', tip: 'Company red flag', none: false },
     ]);
     expect(element.querySelector('.sr-only')?.textContent).toBe(
@@ -47,14 +47,17 @@ describe('RowCounts', () => {
 
   it('names a plus or minus in its bubble by what the text shows when the rater found it', () => {
     const element = render(
-      [{ ...LEAD, found: 'Senior with ownership' }, STACK],
+      [
+        { ...LEAD, found: 'Senior with ownership' },
+        { ...STACK, found: 'Java, Spring' },
+      ],
       [{ ...COMMUTE, found: 'Bern, 3 days' }],
       [],
       false,
     );
 
     expect(cells(element).slice(0, 2)).toEqual([
-      { text: '+2', tip: 'Senior with ownership, Stack', none: false },
+      { text: '+2', tip: 'Senior with ownership; Java, Spring', none: false },
       { text: '−1', tip: 'Bern, 3 days', none: false },
     ]);
   });
@@ -109,7 +112,7 @@ describe('RowCounts', () => {
     const element = render([LEAD, STACK], [COMMUTE], ['Language'], true);
 
     expect(tipOf(element.querySelector('.press')!)).toBe(
-      '+2: Lead scope, Stack · −1: Commute · Unclear: Language · Company red flag',
+      '+2: Lead scope; Stack · −1: Commute · Unclear: Language · Company red flag',
     );
   });
 

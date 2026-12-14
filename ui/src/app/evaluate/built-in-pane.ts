@@ -20,7 +20,7 @@ interface UsageColumn {
   readonly key: string;
   readonly header: string;
   readonly value: (usage: Usage) => string;
-  /** The count of a column that is left out when it is zero for every model. */
+  /** The count behind the cell: a zero leaves it empty, and a column of zeros is left out. */
   readonly count?: (usage: Usage) => number;
 }
 
@@ -227,6 +227,9 @@ interface UsageColumn {
         gap: 8px;
         padding: 0;
       }
+      .usage tbody td:empty {
+        display: none;
+      }
       .usage tbody td::before {
         content: attr(data-label);
         color: var(--muted);
@@ -285,8 +288,18 @@ export class BuiltInPane {
     const all: readonly UsageColumn[] = [
       { key: 'model', header: c.model, value: (usage) => usage.model },
       { key: 'cost', header: c.cost, value: (usage) => usd(usage.costUsd) },
-      { key: 'input', header: c.input, value: (usage) => tokens(f, usage.inputTokens) },
-      { key: 'output', header: c.output, value: (usage) => tokens(f, usage.outputTokens) },
+      {
+        key: 'input',
+        header: c.input,
+        value: (usage) => tokens(f, usage.inputTokens),
+        count: (usage) => usage.inputTokens,
+      },
+      {
+        key: 'output',
+        header: c.output,
+        value: (usage) => tokens(f, usage.outputTokens),
+        count: (usage) => usage.outputTokens,
+      },
       {
         key: 'cacheWrite',
         header: c.cacheWrite,
@@ -315,7 +328,7 @@ export class BuiltInPane {
       cells: numbers.map((column) => ({
         key: column.key,
         header: column.header,
-        value: column.value(usage),
+        value: column.count?.(usage) === 0 ? '' : column.value(usage),
       })),
     }));
   });

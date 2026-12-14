@@ -117,7 +117,7 @@ describe('VacancyPage', () => {
     expect(element.querySelector('app-pill')?.textContent).toContain('New');
     expect(element.querySelector('h2')?.textContent).toContain('Yellow band');
     expect(element.querySelector('.breakdown')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-      '50 +2 Lead scope, −1 Consulting = 1, 50/100',
+      '50 +2 Lead scope; −1 Consulting = 1, 50/100',
     );
     expect(element.querySelector('app-chip')?.textContent).toBe('Plus: Lead scope');
     expect(element.querySelector('app-red-flag')?.textContent).toContain('Cut 60 jobs.');

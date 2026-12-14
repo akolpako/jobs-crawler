@@ -155,14 +155,14 @@ describe('the badges of the bands', () => {
   );
 });
 
-describe('the Russian catalog', () => {
-  function texts(value: unknown): string[] {
-    if (typeof value === 'string') return [value];
-    if (typeof value === 'function') return [String(value)];
-    if (value && typeof value === 'object') return Object.values(value).flatMap(texts);
-    return [];
-  }
+function texts(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value === 'function') return [String(value)];
+  if (value && typeof value === 'object') return Object.values(value).flatMap(texts);
+  return [];
+}
 
+describe('the Russian catalog', () => {
   const ru = texts(CATALOGS.ru);
 
   it('names the title filter one way', () => {
@@ -171,5 +171,11 @@ describe('the Russian catalog', () => {
 
   it('names a merge one way', () => {
     expect(ru.filter((text) => /слит|слить|слия/i.test(text))).toEqual([]);
+  });
+});
+
+describe('the German catalog', () => {
+  it('names the CV one way', () => {
+    expect(texts(CATALOGS.de).filter((text) => /\bCVs?\b/.test(text))).toEqual([]);
   });
 });

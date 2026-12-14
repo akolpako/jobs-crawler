@@ -209,11 +209,14 @@ export class RawPage {
     page: this.pageIndex(),
   }));
 
-  /** Counts of the whole database from the pipeline; none while a run, source or search narrows the list. */
+  /**
+   * Counts of the whole database from the pipeline; none while a run, source or search narrows the list, and no
+   * zero is printed.
+   */
   protected readonly segments = computed<Segment[]>(() => {
     const collect = this.pipeline.value()?.collect;
     const narrowed = !!(this.run() || this.chosenSource() || this.searched());
-    const count = (n: number | undefined) => (narrowed || n === undefined ? null : n);
+    const count = (n: number | undefined) => (narrowed ? null : n || null);
     const total =
       this.segment() === 'all' && this.vacancies.hasValue()
         ? this.vacancies.value().total

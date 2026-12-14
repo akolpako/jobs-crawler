@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { VacancyPage, VacancySummary } from '../api/vacancy';
 import { pageOf, pageWithin, RawPage, SEARCH_DEBOUNCE_MS } from './raw-page';
 import { source } from './test-data';
+import { PIPELINE } from '../pipeline/test-data';
 
 function vacancy(overrides: Partial<VacancySummary> = {}): VacancySummary {
   return {
@@ -167,6 +168,32 @@ describe('RawPage', () => {
     expect(pill?.getAttribute('aria-description')).toBe(
       'Merged with an earlier posting: part of that vacancy, not evaluated on its own',
     );
+  });
+
+  it('prints no zero on the segments', async () => {
+    await start();
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne('/api/vacancies?page=0').flush(page([vacancy()], 251));
+    });
+    http.match('/api/pipeline').forEach((request) =>
+      request.flush({
+        ...PIPELINE,
+        collect: { ...PIPELINE.collect, titleRejected: 0, companyBlocked: 0, merged: 0 },
+      }),
+    );
+    await fixture.whenStable();
+
+    const segments = [...element.querySelectorAll('app-toolbar .seg button')].map((button) =>
+      button.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(segments).toEqual([
+      'All 251',
+      'Not loaded yet 14',
+      'Filtered',
+      'Blocked company',
+      'Merged',
+    ]);
   });
 
   it('narrows the list by a segment', async () => {

@@ -89,7 +89,7 @@ describe('PreparePane', () => {
     expect(element.querySelector('.pane-head p')?.textContent).toBe('Halden Pay AG');
     expect(texts(element, '.why h4')[0]).toContain('Why Yellow');
     expect(tipOf(element.querySelector('.why app-score .score')!)).toBe(
-      'Shortlisted 18 Nov. +3 Lead scope, −1 Consulting = 2, 75/100',
+      'Shortlisted 18 Nov. +3 Lead scope; −1 Consulting = 2, 75/100',
     );
     expect(texts(element, 'app-fact-grid dt')).toEqual([
       'Posted',

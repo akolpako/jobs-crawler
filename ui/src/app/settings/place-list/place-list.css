@@ -251,3 +251,10 @@ li {
     display: none;
   }
 }
+/* Phone: a finger hits 40px. */
+@media (max-width: 899px) {
+  .add,
+  .open {
+    min-height: 40px;
+  }
+}

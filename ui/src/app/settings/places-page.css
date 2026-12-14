@@ -163,7 +163,7 @@
 }
 @media (max-width: 899px) {
   .uline {
-    grid-template-columns: minmax(0, 1fr) 28px;
+    grid-template-columns: minmax(0, 1fr) 40px;
     row-gap: 0;
   }
   .uline > .raw {
@@ -177,5 +177,11 @@
   .uline > .uplaces {
     grid-column: 1 / 3;
     grid-row: 2;
+  }
+}
+/* Phone: a finger hits 40px. */
+@media (max-width: 899px) {
+  .add {
+    min-height: 40px;
   }
 }

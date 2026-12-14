@@ -324,6 +324,13 @@ function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Takes the pointer and the focus off the page, so no bubble stands over a screenshot. */
+export async function withoutBubble(page: Page): Promise<void> {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.tip-bubble')).toBeHidden();
+}
+
 /** Whether the page, or a box around `inner` that can scroll, scrolls sideways. */
 export async function scrollsSideways(inner: Locator): Promise<boolean> {
   return inner.evaluate((element) => {

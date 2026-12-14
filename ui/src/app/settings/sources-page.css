@@ -189,3 +189,9 @@ h4 {
 .reach {
   cursor: default;
 }
+/* Phone: a finger hits 40px. */
+@media (max-width: 899px) {
+  .add {
+    min-height: 40px;
+  }
+}

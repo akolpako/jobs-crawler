@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { dayMasks, expect, expectAccessible, SERVER, test } from './fixtures';
+import { dayMasks, expect, expectAccessible, SERVER, test, withoutBubble } from './fixtures';
 
 /** "Limits reset 9 Dec 2026, 00:50" carries the day the test runs: one box for every day and hour. */
 const RESET_AT = { 'section[aria-label="jobs.ch"] .reset-at': 230 };
@@ -34,7 +34,11 @@ test.describe('Settings, sources', () => {
     await dialog.getByRole('option', { name: /^Bern/ }).first().click();
     await expect(dialog).toBeHidden();
     await expect(jobsch.getByRole('button', { name: 'Change location Bern' })).toBeVisible();
-    await expect(jobsch.getByText('2 searches a run (2 keywords × 1 location)')).toBeVisible();
+    await expect(jobsch.locator('.reach')).toHaveText(/^2 searches · up to \d+ pages a run$/);
+    await expect(jobsch.locator('.reach')).toHaveAttribute(
+      'aria-description',
+      /^2 keywords × 1 location/,
+    );
 
     await jobsch.getByRole('button', { name: 'Save' }).click();
     await expect(jobsch.getByText('Saved. The next collection reads jobs.ch.')).toBeVisible();
@@ -55,11 +59,13 @@ test.describe('Settings, sources', () => {
 
   test('a source without an adapter is read only and cannot be switched on', async ({ page }) => {
     const careers = card(page, 'careers');
-    await expect(careers.getByText('No adapter', { exact: true })).toBeVisible();
+    await expect(careers.locator('.skipped')).toContainText(
+      'Skipped: this server has no adapter for careers.',
+    );
     await expect(careers.getByRole('switch', { name: 'Collect' })).toBeDisabled();
     await expect(careers.locator('button.line')).toHaveCount(0);
     await expect(careers.getByRole('button', { name: /^(Change|Remove) / })).toHaveCount(0);
-    await expect(careers.getByText(/writes no runs/)).toBeVisible();
+    await expect(careers.locator('details.lim')).toHaveCount(0);
   });
 
   test('opens the limits from their one line and changes one there', async ({ page }) => {
@@ -67,7 +73,7 @@ test.describe('Settings, sources', () => {
     const pages = jobsch.getByRole('button', { name: /^Pages per search/ });
     await expect(pages).toBeHidden();
 
-    await jobsch.getByText('Limits', { exact: true }).click();
+    await jobsch.getByText('More', { exact: true }).click();
     await pages.click();
     await jobsch.getByRole('spinbutton', { name: 'Pages per search' }).fill('2');
     await jobsch.getByRole('button', { name: 'Done' }).click();
@@ -104,7 +110,7 @@ test.describe('Settings, sources', () => {
     await expect(
       jobsch.getByText(/^Limits reset\. jobs\.ch may send \d+ requests today/),
     ).toBeVisible();
-    await expect(jobsch.locator('.today')).toContainText(/Requests today\s*0 \//);
+    await expect(jobsch.locator('.today')).toHaveCount(0);
     await expect(jobsch.getByText(/^Limits reset \d/)).toBeVisible();
     await expect(jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' })).toBeFocused();
   });
@@ -136,7 +142,7 @@ for (const theme of ['light', 'dark'] as const) {
     test('looks as agreed, the limits of jobs.ch open', async ({ page }) => {
       await page.goto('/settings/sources');
       const jobsch = card(page, 'jobs.ch');
-      await jobsch.getByText('Limits', { exact: true }).click();
+      await jobsch.getByText('More', { exact: true }).click();
       await expect(jobsch.getByRole('button', { name: /^Requests a day/ })).toBeVisible();
 
       await expect(page).toHaveScreenshot(`sources-${theme}.png`);
@@ -162,7 +168,7 @@ for (const theme of ['light', 'dark'] as const) {
       test('marks a changed limit readably', async ({ page }) => {
         await page.goto('/settings/sources');
         const jobsch = card(page, 'jobs.ch');
-        await jobsch.getByText('Limits', { exact: true }).click();
+        await jobsch.getByText('More', { exact: true }).click();
         await jobsch.getByRole('button', { name: /^Pages per search/ }).click();
         await jobsch.getByRole('spinbutton', { name: 'Pages per search' }).fill('2');
         await jobsch.getByRole('button', { name: 'Done' }).click();
@@ -194,8 +200,10 @@ test.describe('Settings, sources, 390px', () => {
 async function resetLimitsOfJobsch(page: Page): Promise<void> {
   await card(page, 'jobs.ch').getByRole('button', { name: 'Reset limits of jobs.ch' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Reset limits' }).click();
-  await page.mouse.move(0, 0);
-  await expect(page.locator('.tip-bubble')).toBeHidden();
+  await expect(
+    card(page, 'jobs.ch').getByRole('button', { name: 'Reset limits of jobs.ch' }),
+  ).toBeFocused();
+  await withoutBubble(page);
 }
 
 /** jobs.ch has sent requests today, so a reset has something to clear; the seed has none. */

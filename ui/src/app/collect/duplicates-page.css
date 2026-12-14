@@ -20,4 +20,13 @@
   .show-none {
     min-height: 40px;
   }
+  app-toolbar ::ng-deep .seg {
+    flex: 1 1 100%;
+  }
+  app-toolbar ::ng-deep .seg button {
+    flex: 1 1 auto;
+  }
+  app-toolbar select {
+    flex: 1 1 100%;
+  }
 }

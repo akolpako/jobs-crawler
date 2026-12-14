@@ -9,6 +9,7 @@ import {
   SERVER,
   shiftScore,
   tapOutside,
+  touchHeight,
   test,
 } from './fixtures';
 
@@ -230,6 +231,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto('/evaluate?view=rated&key=red');
       const quote = pane.locator('mark.minus', { hasText: 'Half of the work is Angular' });
       const chip = pane.getByRole('button', { name: /Minus: Half Angular.*Show in the text/ });
+      expect(await touchHeight(chip)).toBeGreaterThanOrEqual(40);
       await chip.scrollIntoViewIfNeeded();
       await tapOutside(chip, 'above');
 

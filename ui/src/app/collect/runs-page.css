@@ -60,6 +60,11 @@ section h3 small {
   .check {
     min-height: 40px;
   }
+  .note a {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+  }
 }
 .by-source-lines {
   display: grid;

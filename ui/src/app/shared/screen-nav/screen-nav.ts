@@ -49,8 +49,8 @@ export interface ScreenNavLabel {
 }
 
 /**
- * Navigation inside a screen: plain rows with a count in the side panel. Under 900px the rows become one line of tabs;
- * with `twoLevels` they become two lines instead: the first-level items as segments, then the items under the open one
+ * Navigation inside a screen: plain rows with a count in the side panel. Under 900px the rows become tabs, which wrap
+ * where one line does not hold them; with `twoLevels` they become two lines instead: the first-level items as segments, then the items under the open one
  * as chips that wrap, so nothing hides behind a scroll. With `phoneMenu` the first-level items before the first label
  * become tiles with their full names, and everything else (the items under a tile, grouped under its `menuLabel`,
  * and the items under each label) sits in one menu behind an "Other" button, which names the item picked from it.
@@ -575,9 +575,8 @@ export interface ScreenNavLabel {
       }
       .rows {
         flex-direction: row;
+        flex-wrap: wrap;
         gap: 6px;
-        overflow-x: auto;
-        scrollbar-width: none;
         padding: 2px;
       }
       .label {
@@ -587,6 +586,8 @@ export interface ScreenNavLabel {
         flex: none;
         width: auto;
         grid-template-columns: auto auto;
+        min-height: 40px;
+        padding: 8px;
         border: 1px solid var(--line);
         background: var(--panel);
         white-space: nowrap;

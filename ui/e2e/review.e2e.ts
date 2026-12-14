@@ -523,6 +523,7 @@ test.describe('Review, folded help', () => {
     await expect(strip).toHaveCount(0);
     await hint.click();
     await review.press('?');
+    await expect(strip).toBeVisible();
 
     await page.reload();
 

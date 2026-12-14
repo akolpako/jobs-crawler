@@ -192,6 +192,11 @@
             [interviewStyle]="company.interviewStyle === 'unknown' ? null : company.interviewStyle"
           />
         </section>
+      } @else if (companyFailed.message(); as message) {
+        <section>
+          <h2>{{ t().review.company }}</h2>
+          <app-load-problem [text]="message" (retried)="companyFailed.retry()" />
+        </section>
       }
 
       @if (files().length > 0) {

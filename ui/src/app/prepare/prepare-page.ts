@@ -25,7 +25,7 @@ import { AttentionItem, AttentionList } from '../digest/attention/attention';
 import { EvalList, EvalRow } from '../evaluate/eval-list';
 import { currentOf } from '../evaluate/list-keys';
 import { phoneWidth } from '../evaluate/phone';
-import { shownOnce } from '../evaluate/shown-once';
+import { shownOnce } from '../shared/shown-once';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { shortDay } from '../review/review-view';
 import { injectCompareRoute } from '../routing/compare-route';
@@ -317,6 +317,10 @@ export class PreparePage {
   private readonly companyRead = this.api.company(() => this.vacancy()?.companyId ?? null);
   protected readonly company = computed(() =>
     this.companyRead.hasValue() ? this.companyRead.value() : null,
+  );
+  protected readonly companyFailed = failedReads(
+    () => this.t().problem,
+    () => [this.companyRead],
   );
   private readonly versions = this.api.criteriaVersions();
   protected readonly version = computed(

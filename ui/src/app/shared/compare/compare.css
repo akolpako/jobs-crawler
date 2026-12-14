@@ -35,6 +35,15 @@ h2 {
   color: var(--muted);
   font-size: var(--t-body);
 }
+dialog.cmp.bare {
+  height: fit-content;
+  padding-bottom: 20px;
+}
+.cmp-problem,
+.cmp-wait {
+  margin: 0;
+  padding: 14px 24px 0;
+}
 .cmp-actions {
   display: flex;
   flex-wrap: wrap;
@@ -138,7 +147,12 @@ h2 {
     border: 0;
     border-radius: 0;
   }
+  dialog.cmp.bare {
+    height: 100vh;
+  }
   .cmp-head,
+  .cmp-problem,
+  .cmp-wait,
   .cmp-actions,
   .cmp-legend {
     padding-left: 16px;

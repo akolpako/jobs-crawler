@@ -32,7 +32,7 @@ import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Tip } from '../shared/tip/tip';
 import { Who } from '../shared/who/who';
 import { AttentionList } from '../digest/attention/attention';
-import { shownOnce } from '../evaluate/shown-once';
+import { shownOnce } from '../shared/shown-once';
 import { phoneWidth } from '../evaluate/phone';
 import { CompanyLogos } from '../api/company-logos';
 import {

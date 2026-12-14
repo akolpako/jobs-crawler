@@ -100,6 +100,8 @@
           [detailProblem]="detailFailed.message()"
           (detailRetried)="detailFailed.retry()"
           [company]="company.hasValue() ? company.value() : null"
+          [companyProblem]="companyFailed.message()"
+          (companyRetried)="companyFailed.retry()"
           [reasons]="reasons()"
           [rejecting]="rejecting()"
           [sourceNames]="sourceNames()"

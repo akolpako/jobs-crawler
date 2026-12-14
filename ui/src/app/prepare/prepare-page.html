@@ -113,6 +113,8 @@
       [rejecting]="rejecting()"
       [reasons]="reasons()"
       [company]="company()"
+      [companyProblem]="companyFailed.message()"
+      (companyRetried)="companyFailed.retry()"
       [version]="version()"
       [sourceNames]="sourceNames()"
       [placeLink]="placeLink"

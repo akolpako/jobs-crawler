@@ -985,6 +985,18 @@ describe('ReviewPage', () => {
       await settle();
     }
 
+    it('says why the company card is missing, and Retry reads the company', async () => {
+      down = ['/api/companies/c1'];
+      await open();
+      expect(problems()).toEqual([en.problem.serverFailed]);
+      expect(element.querySelector('app-company-card')).toBeNull();
+
+      await retry();
+
+      expect(problems()).toEqual([]);
+      expect(element.querySelector('app-company-card')).not.toBeNull();
+    });
+
     it('says why the text of the current vacancy is missing, and Retry reads it', async () => {
       down = ['/api/vacancies/v1'];
       await open();

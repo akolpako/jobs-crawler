@@ -18,7 +18,7 @@ import { Kv, KvPair } from '../shared/kv/kv';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionItem, AttentionList } from '../digest/attention/attention';
 import { EvaluationProblem } from './evaluation-problem';
-import { shownOnce } from './shown-once';
+import { shownOnce } from '../shared/shown-once';
 import { RunDay, RunList, RunRow } from '../shared/run-list/run-list';
 import { Formats, I18n } from '../i18n/i18n';
 import { Sheet } from '../shared/sheet/sheet';

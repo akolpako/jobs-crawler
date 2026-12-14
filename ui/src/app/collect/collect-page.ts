@@ -2,7 +2,7 @@ import { Component, computed, forwardRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { injectPath } from '../routing/current-url';
-import { shownOnce } from '../evaluate/shown-once';
+import { shownOnce } from '../shared/shown-once';
 import { ScreenNav } from '../shared/screen-nav/screen-nav';
 import { SideCard } from '../shared/side-card/side-card';
 import { SidePanel } from '../shared/side-panel/side-panel';

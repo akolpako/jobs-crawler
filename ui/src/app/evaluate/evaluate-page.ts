@@ -17,7 +17,7 @@ import { FilteredView } from './filtered-view';
 import { RatedView } from './rated-view';
 import { EvaluationRunsView } from './runs-view';
 import { WaitingView } from './waiting-view';
-import { shownOnce } from './shown-once';
+import { shownOnce } from '../shared/shown-once';
 
 export type EvaluateView = 'filtered' | 'rated' | 'waiting' | 'runs';
 const VIEWS: readonly EvaluateView[] = ['filtered', 'rated', 'waiting', 'runs'];

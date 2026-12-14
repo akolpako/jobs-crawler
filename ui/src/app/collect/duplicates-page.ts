@@ -25,7 +25,7 @@ import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pill } from '../shared/pill/pill';
 import { NgTemplateOutlet } from '@angular/common';
 import { phoneWidth } from '../evaluate/phone';
-import { shownOnce } from '../evaluate/shown-once';
+import { shownOnce } from '../shared/shown-once';
 import { Pager } from '../shared/pager/pager';
 import { Sheet } from '../shared/sheet/sheet';
 import { statusPill } from '../shared/status-words';

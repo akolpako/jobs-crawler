@@ -23,6 +23,7 @@ import { reviewsText } from '../../review/vacancy-preview/vacancy-preview';
 import { Chip } from '../../shared/chip/chip';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { CompanyCard } from '../../shared/company-card/company-card';
+import { LoadProblem } from '../../shared/load-problem/load-problem';
 import { FactGrid } from '../../shared/fact-grid/fact-grid';
 import { PlaceName } from '../../shared/place/place';
 import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
@@ -56,6 +57,7 @@ export type PrepareTab = 'cv' | 'vacancy';
     Chip,
     CompanyAvatar,
     CompanyCard,
+    LoadProblem,
     CvFitPart,
     FactGrid,
     PlaceName,
@@ -214,6 +216,11 @@ export type PrepareTab = 'cv' | 'vacancy';
             short
           />
         </section>
+      } @else if (companyProblem(); as message) {
+        <section>
+          <h4>{{ t().review.company }}</h4>
+          <app-load-problem [text]="message" (retried)="companyRetried.emit()" />
+        </section>
       }
       <section>
         <h4>{{ t().review.vacancyText }}</h4>
@@ -368,6 +375,10 @@ export class PreparePane {
   readonly vacancy = input.required<VacancyDetail>();
   /** The company with its brief; `null` while it is read or for a hidden employer. */
   readonly company = input<Company | null>(null);
+  /** Why the company could not be read; `null` while it is read or once it is. */
+  readonly companyProblem = input<string | null>(null);
+  /** Retry of a company that could not be read. */
+  readonly companyRetried = output();
   /** The company's logo, once the company is read; `null` for the initials. */
   protected readonly logo = computed(() => {
     const company = this.company();

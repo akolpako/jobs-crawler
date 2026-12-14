@@ -22,7 +22,7 @@ import { I18n } from '../i18n/i18n';
 import { Chip } from '../shared/chip/chip';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Tip } from '../shared/tip/tip';
-import { shownOnce } from '../evaluate/shown-once';
+import { shownOnce } from '../shared/shown-once';
 import { SideReads } from './side-reads';
 
 /** How long the search waits for the user to stop typing. */

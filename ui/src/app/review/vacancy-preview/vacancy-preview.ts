@@ -228,6 +228,11 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
             short
           />
         </section>
+      } @else if (companyProblem(); as message) {
+        <section>
+          <h4>{{ t().review.company }}</h4>
+          <app-load-problem [text]="message" (retried)="companyRetried.emit()" />
+        </section>
       }
       <section>
         <h4>{{ t().review.vacancyText }}</h4>
@@ -386,6 +391,8 @@ export class VacancyPreview {
   readonly detailProblem = input<string | null>(null);
   /** The company with its brief; `null` while it is read or for a hidden employer. */
   readonly company = input<Company | null>(null);
+  /** Why the company could not be read; `null` while it is read or once it is. */
+  readonly companyProblem = input<string | null>(null);
   readonly reasons = input.required<readonly RejectReason[]>();
   /** The reason picker replaces the actions. */
   readonly rejecting = input(false);
@@ -410,6 +417,8 @@ export class VacancyPreview {
   readonly back = output();
   /** Retry of a vacancy that could not be read. */
   readonly detailRetried = output();
+  /** Retry of a company that could not be read. */
+  readonly companyRetried = output();
   /** A place of the Location fact was clicked: the page opens it in Settings → Places. */
   readonly openPlace = output<string>();
 

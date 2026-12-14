@@ -1,9 +1,10 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
-import { readList } from '../api/failed-reads';
+import { failedReads, readList } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Compare, CompareActions } from '../shared/compare/compare';
+import { shownOnce } from '../shared/shown-once';
 import { decisionDay, decisionNumbers, percent, verdictPill } from './duplicate-words';
 import { PairAction, pairRequest, pairTie } from './pair-tie';
 import { siteMarks } from './similar';
@@ -18,9 +19,10 @@ import { I18n } from '../i18n/i18n';
   selector: 'app-compare-host',
   imports: [Compare],
   template: `
-    @if (comparison.hasValue()) {
+    @if (answered()) {
       <app-compare
-        [comparison]="comparison.value()"
+        [comparison]="comparison.hasValue() ? comparison.value() : null"
+        [problem]="failed.message()"
         [sites]="sites()"
         [line]="line()"
         [actions]="actions()"
@@ -29,10 +31,9 @@ import { I18n } from '../i18n/i18n';
         (merged)="merge()"
         (kept)="keep()"
         (splitted)="split()"
+        (retried)="failed.retry()"
         (closed)="closed.emit()"
       />
-    } @else if (comparison.error()) {
-      <p class="notice-error" role="alert">{{ error() }}</p>
     }
   `,
 })
@@ -68,16 +69,24 @@ export class CompareHost {
   protected readonly done = signal<string | null>(null);
   protected readonly sites = computed(() => siteMarks(readList(this.sources)));
 
+  /** Stays once the texts answered, so a Retry does not close the dialog. */
+  protected readonly answered = shownOnce(
+    () => this.comparison.hasValue() || this.comparison.error() !== undefined,
+  );
+  protected readonly failed = failedReads(
+    () => this.i18n.t().problem,
+    () => [this.comparison, this.related, this.decisions, this.sources],
+  );
+
+  /** `null` until the group answers: without it a merged pair would offer Merge. */
   protected readonly tie = computed(() => {
-    if (!this.comparison.hasValue()) return null;
+    if (!this.comparison.hasValue() || !this.related.hasValue()) return null;
     const { vacancy, other } = this.comparison.value();
-    if (this.related.hasValue())
-      return pairTie(vacancy.vacancy, other.vacancy, this.related.value().members);
-    // Until the group answers, the tie is not known: a merged pair would offer Merge.
-    return this.related.error() ? pairTie(vacancy.vacancy, other.vacancy, []) : null;
+    return pairTie(vacancy.vacancy, other.vacancy, this.related.value().members);
   });
 
-  protected readonly actions = computed<CompareActions>(() => {
+  protected readonly actions = computed<CompareActions | null>(() => {
+    if (this.related.error()) return null;
     const kind = this.tie()?.kind;
     if (kind === 'merged') return 'split';
     return kind === 'linked' ? 'merge-or-keep' : 'merge';
@@ -85,6 +94,8 @@ export class CompareHost {
 
   /** `Merged by the system, 13 Nov · 95% contained · other site`, or the containment of a pair never decided. */
   protected readonly line = computed(() => {
+    // Without the journal, "not decided" would be a claim.
+    if (this.decisions.error()) return '';
     const last = this.decisionsEntries().at(-1);
     if (last) {
       const w = this.i18n.t().duplicates;
@@ -101,11 +112,6 @@ export class CompareHost {
     }
     if (!this.comparison.hasValue()) return '';
     return this.i18n.t().duplicates.notDecided(percent(this.comparison.value().containment));
-  });
-
-  protected readonly error = computed(() => {
-    const error = this.comparison.error();
-    return error ? problemMessage(error, this.i18n.t().problem) : null;
   });
 
   protected merge(): void {

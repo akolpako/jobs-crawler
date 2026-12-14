@@ -804,6 +804,19 @@ describe('PreparePage', () => {
       expect(element.querySelector('app-prepare-pane h3')?.textContent).toBe('Tech Lead Payments');
     });
 
+    it('says why the company card is missing, and Retry reads the company', async () => {
+      down = ['/api/companies/c1'];
+      await open(URL, APPLY);
+      expect(texts('app-prepare-pane app-load-problem .text')).toEqual([en.problem.serverFailed]);
+      expect(element.querySelector('app-prepare-pane app-company-card')).toBeNull();
+
+      down = [];
+      await retry();
+
+      expect(texts('app-load-problem .text')).toEqual([]);
+      expect(element.querySelector('app-prepare-pane app-company-card')).not.toBeNull();
+    });
+
     it('keeps the list and the pane without the criteria, sources and reasons', async () => {
       down = ['/api/criteria/versions', '/api/sources', '/api/reject-reasons'];
       await open(URL, APPLY);

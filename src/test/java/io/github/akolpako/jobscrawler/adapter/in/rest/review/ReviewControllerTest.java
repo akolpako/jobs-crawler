@@ -70,7 +70,7 @@ class ReviewControllerTest {
                  "lists": [{"key": "watch", "name": "Watch list", "rule": "Companies on the watch list", "count": 1,
                             "rows": [{"id": "v1", "role": "Senior Software Engineer", "company": "Example AG",
                                       "companyId": "company-1", "postedAt": "2026-11-13", "group": "green",
-                                      "raw": 2, "score": 85, "breakdown": "+2 Lead scope, 0 A flag = 2, 85/100",
+                                      "raw": 2, "score": 85, "breakdown": "+2 Lead scope; 0 A flag = 2, 85/100",
                                       "plus": [{"n": 1, "text": "Lead scope", "weight": 2}],
                                       "minus": [{"n": 5, "text": "A flag", "weight": 0}],
                                       "flags": [{"key": "office", "label": "Office", "system": false,

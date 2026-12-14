@@ -15,7 +15,7 @@ describe('RatingWhy', () => {
       note: 'Evaluated 18 Nov.',
       score: 58,
       band: 'yellow',
-      breakdown: '+3 Stack, −2 Commute = 1, 58/100',
+      breakdown: '+3 Stack; −2 Commute = 1, 58/100',
       chips: [
         { kind: 'plus', text: 'Stack' },
         { kind: 'minus', text: 'Commute', n: 3 },
@@ -29,7 +29,7 @@ describe('RatingWhy', () => {
     );
     expect(element.querySelector('app-score')?.textContent?.trim()).toBe('58');
     expect(element.querySelector('.breakdown > span')?.textContent).toBe(
-      '+3 Stack, −2 Commute = 1, 58/100',
+      '+3 Stack; −2 Commute = 1, 58/100',
     );
     expect(element.querySelectorAll('app-chip')).toHaveLength(3);
     expect(element.querySelector('app-chip button')).toBeNull();

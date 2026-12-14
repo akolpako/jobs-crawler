@@ -7,8 +7,9 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The score of a rating in words, {@code +2 Role scope, +3 Stack, -1 Commute = 4, 67/100}: each plus and minus with
- * its weight and the name of its rule in the criteria version the rating was made with.
+ * The score of a rating in words, {@code +2 Role scope; +3 Stack; -1 Commute = 4, 67/100}: each plus and minus with
+ * its weight and the name of its rule in the criteria version the rating was made with. A name may hold commas, so the
+ * parts are set off by semicolons, as the UI sets them off.
  */
 public final class Breakdown {
 
@@ -50,7 +51,7 @@ public final class Breakdown {
         List<String> parts = Stream.concat(plus.stream(), minus.stream())
                 .map(rule -> (rule.weight() > 0 ? "+" : "") + rule.weight() + " " + rule.name())
                 .toList();
-        return (parts.isEmpty() ? "nothing" : String.join(", ", parts)) + " = " + score.raw() + ", " + score.value()
+        return (parts.isEmpty() ? "nothing" : String.join("; ", parts)) + " = " + score.raw() + ", " + score.value()
                 + "/" + Score.MAX;
     }
 

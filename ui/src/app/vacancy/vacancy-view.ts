@@ -104,7 +104,7 @@ function judgedChip(rule: JudgedRule): { text: string; hint: string } {
 
 /**
  * The score of a rated vacancy and its parts with the weights of the version it was rated by
- * (`+2 Senior with ownership, −1 Commute = 1, 58/100`); `null` without a score. A number the version does not know weighs 0.
+ * (`+2 Senior with ownership; −1 Commute = 1, 58/100`); `null` without a score. A number the version does not know weighs 0.
  */
 export function ratingBreakdown(
   words: Catalog['shared'],

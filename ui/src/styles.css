@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Fonts of design/fonts, served from the root of the built UI: the server forwards a path whose first segment has
+ * Fonts of ui/public, served from the root of the built UI: the server forwards a path whose first segment has
  * no dot to index.html, so a folder of fonts would answer the page instead of the file.
  */
 @font-face {
@@ -27,7 +27,7 @@
 }
 
 /*
- * Tokens of design/app.css. Light and dark follow the system setting: every colour is one light-dark() value. They
+ * Tokens of the interface. Light and dark follow the system setting: every colour is one light-dark() value. They
  * are the Tailwind theme too (`bg-panel`, `text-muted`, `border-line`), so utility classes and component styles use
  * the same palette.
  */

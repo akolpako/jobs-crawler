@@ -14,8 +14,8 @@ License 2.0 and are distributed under their own terms:
 - Unicode CLDR, release 49 (src/main/resources/places/cldr/):
   Copyright (c) 1991-2026 Unicode, Inc., Unicode License v3 (Unicode-3.0),
   text in LICENSE.txt next to the files.
-- Host Grotesk and Atkinson Hyperlegible Mono fonts (design/fonts/ and
-  ui/public/): SIL Open Font License 1.1, texts next to the font files.
+- Host Grotesk and Atkinson Hyperlegible Mono fonts (ui/public/):
+  SIL Open Font License 1.1, texts next to the font files.
 
 It uses Apache PDFBox (org.apache.pdfbox:pdfbox, pdfbox-io, fontbox), with
 Apache Commons Logging, to read uploaded CVs in PDF: Copyright The Apache

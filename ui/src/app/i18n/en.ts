@@ -2463,6 +2463,7 @@ export const en = {
       hasText:
         'An export from another installation (Settings → Export / import). Import replaces the settings, sources and criteria.',
       file: 'Choose a file (.zip)',
+      fileHint: 'A .zip from Export. Nothing changes before you confirm.',
       data: (count: number) =>
         `The database already holds data: ${vacancies(count)}. They stay; Onboarding sets only the settings.`,
     },

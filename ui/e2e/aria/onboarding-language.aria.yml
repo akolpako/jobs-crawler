@@ -26,6 +26,6 @@
     - heading "Already have a configuration?" [level=2]
     - paragraph: An export from another installation (Settings → Export / import). Import replaces the settings, sources and criteria.
     - button "Choose a file (.zip)"
-    - text: Choose a file (.zip) A .zip from Export
+    - text: Choose a file (.zip) A .zip from Export. Nothing changes before you confirm.
 - button "Next"
 - paragraph

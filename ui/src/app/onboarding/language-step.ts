@@ -54,6 +54,7 @@ import { StepIcon } from './step-icon';
         <app-archive-import
           class="flat"
           [chooseLabel]="w().file"
+          [chooseHint]="w().fileHint"
           (imported)="imported.emit($event)"
         />
       </section>

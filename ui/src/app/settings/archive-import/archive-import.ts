@@ -77,7 +77,7 @@ function failure(t: Catalog, error: unknown): Failure {
             <label for="archive-file" class="btn">{{
               file() ? w().chooseAnother : (chooseLabel() ?? w().choose)
             }}</label>
-            <span class="chosen">{{ file()?.name ?? w().chooseHint }}</span>
+            <span class="chosen">{{ file()?.name ?? chooseHint() ?? w().chooseHint }}</span>
           </div>
         }
       }
@@ -173,6 +173,8 @@ export class ArchiveImport {
 
   /** The label of the button before a file is chosen; that of Settings when not given. */
   readonly chooseLabel = input<string | null>(null);
+  /** The line beside the button before a file is chosen; that of Settings when not given. */
+  readonly chooseHint = input<string | null>(null);
   readonly imported = output<Imported>();
 
   protected readonly file = signal<File | null>(null);

@@ -554,7 +554,7 @@
 window.OBL = (() => {
   const TEXT = {
     ru: {
-      names: ['Язык', 'Страна', 'Слова поиска', 'Фильтр по названию', 'Жёсткие правила', 'Плюсы и минусы', 'Источники', 'Как оценивать', 'Prepare и CV', 'Как всё работает'],
+      names: ['Язык', 'Страна', 'Слова поиска', 'Фильтр названий', 'Жёсткие правила', 'Плюсы и минусы', 'Источники', 'Как оценивать', 'Подготовка и CV', 'Как всё работает'],
       moreLabel: 'Подробнее',
       lead: {
         1: 'На этом языке будут интерфейс, сообщения сервера, переводы вакансий и тексты оценки.',
@@ -566,7 +566,7 @@ window.OBL = (() => {
         7: 'Включите источники, условия которых разрешают вам автоматический доступ: за их соблюдение отвечаете вы.',
         8: 'Агент работает в чате на вашей подписке Claude; встроенная оценка работает на сервере с вашим ключом API.',
         9: 'Prepare необязателен: с CV приложение покажет, что увидит система отбора (ATS), и сравнит его с вакансией.',
-        10: 'Вакансии проходят пять этапов; ваше дело это Review и отклики.',
+        10: 'Вакансии проходят пять этапов; ваше дело это Просмотр и отклики.',
       },
       more: {
         1: ['Поменять язык можно в любой момент в Настройках → Язык.'],
@@ -595,12 +595,12 @@ window.OBL = (() => {
       p7: { noSites: 'Без источников сбор ничего не найдёт.', on: (n) => `Источников включено: ${n}`,
         fail: 'Источники не загрузились: сервер не ответил.', retry: 'Повторить' },
       p8: { agent: ['Агент', 'Claude Code со скилом <code>/jobs</code> оценивает по вашей команде.'],
-        builtin: ['Встроенная оценка', 'Сервер оценивает сам, когда вы нажимаете кнопку запуска на этапе Evaluate, на вашем ключе API Anthropic.'],
+        builtin: ['Встроенная оценка', 'Сервер оценивает сам, когда вы нажимаете кнопку запуска на этапе «Оценка», на вашем ключе API Anthropic.'],
         keyTip: 'Ключ остаётся на этом сервере: его не видно и он не выгружается.', later: 'Ввести ключ позже',
         refused: 'Anthropic отклонил ключ API (invalid x-api-key).',
         tiersH: 'Модели, цена за 100 вакансий', tiers: ['Экономно', 'Сбалансировано', 'Лучше'],
         goes: 'В Anthropic уходят тексты вакансий, критерии и названия компаний; CV, письма и отклики не уходят.' },
-      p9: { file: 'Загрузить CV', none: 'Без CV', noneP: 'Загрузить можно потом в Prepare.',
+      p9: { file: 'Загрузить CV', none: 'Без CV', noneP: 'Загрузить можно потом в Подготовке.',
         agent: 'Агент сверит CV с вакансией по команде <code>/jobs prepare</code>.',
         advice: 'Рекомендации встроенной оценки к CV', goes: 'В Anthropic уходят имя и текст CV; адреса, телефоны и ссылки заменяются.',
         big: 'Файл больше 5 МБ: 7.4 МБ.' },
@@ -617,7 +617,7 @@ window.OBL = (() => {
         conflict: ['Настройки уже заданы в другой вкладке.', 'Открыть приложение'],
         invalid: ['CV не принято: в файле 14 страниц, можно до 10.', 'Выбрать другой файл'] },
       skip: { 5: 'Останутся правила по умолчанию.', 6: 'Останутся плюсы и минусы по умолчанию.', 7: 'Источники останутся выключенными.',
-        9: 'Без CV: загрузить его можно потом в Prepare.' },
+        9: 'Без CV: загрузить его можно потом в Подготовке.' },
     },
     en: {
       names: ['Language', 'Country', 'Search words', 'Title filter', 'Hard rules', 'Pluses and minuses', 'Sources', 'Evaluation', 'Prepare and CV', 'How it works'],
@@ -737,7 +737,7 @@ window.OBL = (() => {
 
   // ---------- Texts of the frame and of page 1 in the two languages the mockup shows ----------
   const T = {
-    ru: { names: ['Язык', 'Страна', 'Слова поиска', 'Фильтр по названию', 'Жёсткие правила', 'Плюсы и минусы', 'Сайты', 'Как оценивать', 'Prepare и CV', 'Как всё работает'],
+    ru: { names: ['Язык', 'Страна', 'Слова поиска', 'Фильтр названий', 'Жёсткие правила', 'Плюсы и минусы', 'Источники', 'Как оценивать', 'Подготовка и CV', 'Как всё работает'],
       step: (n, of, name) => `Шаг ${n} из ${of} · ${name}`, live: (n, of, name) => `Шаг ${n} из ${of}: ${name}`,
       imp: 'Импортировать конфигурацию', back: 'Назад', skip: 'Пропустить', next: 'Дальше', open: 'Открыть приложение', saving: 'Сохраняю…',
       draft: 'Продолжаем с того места, где вы остановились', restart: 'Начать заново', progress: 'Шаги', summary: 'К итогу',
@@ -1038,7 +1038,7 @@ window.OBL = (() => {
   // The line under the field says what is missing from the start, in grey; it turns red with the card once that blocks.
   const ruleMsg = (r, i) => isOwn(r) ? (RULE_MSG[gap(r, i)] ?? '') : r.need && !r.fail.trim() ? RULE_MSG.need : '';
   const CHEVRON = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  const MARK_HINT = 'Такая вакансия не отсеивается: она проходит и получает в Review пометку «?».';
+  const MARK_HINT = 'Такая вакансия не отсеивается: она проходит и получает в Просмотре пометку «?».';
   function ruleLine(r, i) {
     const fail = failText(r), flag = flagText(r);
     const words = fail ? `<b class="ob-k">Отсеять, если…</b> ${esc(fail)}`
@@ -1152,7 +1152,7 @@ window.OBL = (() => {
   function page7() {
     const h = head(7, 'Где искать?');
     if (STATE === 'server') return `${h}<div class="ob-body">${OBL.fix('err', lx().p7.fail, lx().p7.retry, '', 'button')}</div>`;
-    if (STATE === 'server') return `${h}<div class="ob-body"><div class="xload" role="alert"><h2>Не удалось загрузить сайты</h2><p>Сервер не ответил.</p><button type="button" class="btn">Повторить</button></div></div>`;
+    if (STATE === 'server') return `${h}<div class="ob-body"><div class="xload" role="alert"><h2>Не удалось загрузить источники</h2><p>Сервер не ответил.</p><button type="button" class="btn">Повторить</button></div></div>`;
     const any = Object.values(d.sources).some(Boolean);
     return `${h}<div class="ob-body">
       ${SRC.map((s) => `<div class="ob-src" data-src="${s.id}"><span class="ob-letter">${App.site(s.name)}</span><b>${s.name}</b>
@@ -1166,7 +1166,7 @@ window.OBL = (() => {
   // Page 8: who evaluates: the switch, then the example of the chosen mode, then its settings. The console of the agent
   // plays once: it types /jobs evaluate, shows its lines, pauses, types /jobs prepare, shows its lines, and stands
   // still within 5 s. Every line keeps its place from the start (visibility), so nothing around it moves.
-  const CON = [['prompt', '/jobs evaluate'], ['tool', 'evaluation_next_batch · 12 вакансий'], ['tool', 'evaluation_submit_rating · зелёных 3'], ['fin', 'Готово: 3 в Review'], ['prompt', '/jobs prepare'], ['tool', 'cv_fit_get · Senior Java Engineer'], ['fin', 'Готово: CV сверено с вакансией']];
+  const CON = [['prompt', '/jobs evaluate'], ['tool', 'evaluation_next_batch · 12 вакансий'], ['tool', 'evaluation_submit_rating · зелёных 3'], ['fin', 'Готово: 3 в Просмотре'], ['prompt', '/jobs prepare'], ['tool', 'cv_fit_get · Senior Java Engineer'], ['fin', 'Готово: CV сверено с вакансией']];
   let conTimer = null;
   function playConsole() {
     clearInterval(conTimer);
@@ -1311,7 +1311,7 @@ window.OBL = (() => {
   // "Пропустить" is offered only while the page passes and is as offered; the foot then says what skipping leaves.
   const SKIP = {
     5: 'Пропустить: останутся правила по умолчанию.', 6: 'Пропустить: останутся плюсы и минусы по умолчанию.',
-    7: 'Пропустить: сайты останутся выключенными.', 9: 'Пропустить: без CV, загрузить его можно потом в Prepare.',
+    7: 'Пропустить: сайты останутся выключенными.', 9: 'Пропустить: без CV, загрузить его можно потом в Подготовке.',
   };
   function asOffered() {
     if (step === 5) return !d.rules || rulesSig(d.rules) === rulesBase;

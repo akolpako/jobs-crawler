@@ -148,8 +148,10 @@ export class SaveBar {
     const changes = this.changes();
     return changes.changed + changes.added + changes.removed;
   });
+  /** What the count is made of; nothing when it holds only changed items and no context, as the count says that. */
   protected readonly parts = computed(() => {
     const { changed, added, removed } = this.changes();
+    if (added === 0 && removed === 0 && this.context() === '') return '';
     const words = this.t().shared.saveBar;
     const parts = [
       changed ? words.changed(changed) : '',

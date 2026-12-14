@@ -192,6 +192,11 @@ export const HANDOFF = 'data-edit-handoff';
     button.line:hover {
       background: var(--panel-2);
     }
+    @media (max-width: 899px) {
+      .line {
+        min-height: 40px;
+      }
+    }
     button.line:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: -2px;

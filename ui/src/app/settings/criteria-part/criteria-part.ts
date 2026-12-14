@@ -73,6 +73,11 @@ import { Tip } from '../../shared/tip/tip';
     .add:hover {
       background: var(--nav-active);
     }
+    @media (max-width: 899px) {
+      .add {
+        min-height: 40px;
+      }
+    }
   `,
 })
 export class CriteriaPart {

@@ -189,6 +189,20 @@ describe('PlacesPage', () => {
   }
 
   describe('reading', () => {
+    it('shows no section until the spellings waiting for the user answer too, so nothing moves', async () => {
+      start();
+      http.expectOne('/api/places').flush(PLACES);
+      await turn();
+
+      expect(element.querySelectorAll('section')).toHaveLength(0);
+      expect(words(element.querySelector('.note'))).toBe('Loading…');
+
+      http.expectOne('/api/places/unresolved').flush(WAITING);
+      await settle();
+
+      expect(element.querySelectorAll('section').length).toBeGreaterThan(0);
+    });
+
     it('shows the look-alikes, the spellings waiting for the user and all places, no counts of vacancies', async () => {
       await open();
 

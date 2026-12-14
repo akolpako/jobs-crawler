@@ -5,7 +5,7 @@
     </div>
   </div>
   <app-load-problem [text]="error" (retried)="places.reload()" />
-} @else if (places.hasValue()) {
+} @else if (places.hasValue() && !waiting.isLoading()) {
   <div class="page">
     <div class="screen-head">
       <div>

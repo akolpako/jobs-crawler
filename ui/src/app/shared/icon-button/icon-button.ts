@@ -62,6 +62,13 @@ export type IconButtonIcon = 'edit' | 'remove';
       width: 16px;
       height: 16px;
     }
+    /* Phone: a finger hits 40px. */
+    @media (max-width: 899px) {
+      button {
+        width: 40px;
+        height: 40px;
+      }
+    }
   `,
 })
 export class IconButton {

@@ -2413,6 +2413,7 @@ export const de: Catalog = {
       hasText:
         'Ein Export aus einer anderen Installation (Einstellungen → Export / Import). Der Import ersetzt Einstellungen, Quellen und Kriterien.',
       file: 'Datei wählen (.zip)',
+      fileHint: 'Eine .zip aus dem Export. Vor Ihrer Bestätigung ändert sich nichts.',
       data: (count: number) =>
         `In der Datenbank liegen schon Daten: Stellen ${num(count)}. Sie bleiben; Onboarding legt nur die Einstellungen fest.`,
     },

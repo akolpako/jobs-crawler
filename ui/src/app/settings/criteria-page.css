@@ -238,6 +238,17 @@ details.versions app-data-table {
 }
 
 @media (max-width: 899px) {
+  /* The whole head of the closed block is the line a finger hits. */
+  details.versions {
+    padding-block: 0;
+  }
+  details.versions[open] {
+    padding-bottom: 14px;
+  }
+  details.versions summary {
+    padding-block: 10px;
+    line-height: 20px;
+  }
   .savebar {
     margin: 24px -16px 0;
   }

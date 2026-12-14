@@ -191,6 +191,13 @@ import { StepMore } from './step-more';
         display: flex;
         align-items: center;
       }
+      /* Room for two lines, so a switch that rewrites a label moves nothing. */
+      .live p {
+        min-height: 3em;
+      }
+      .live p span {
+        white-space: normal;
+      }
     }
     @media (max-width: 640px) {
       .list-h .lbl {

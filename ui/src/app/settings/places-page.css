@@ -181,6 +181,12 @@
 }
 /* Phone: a finger hits 40px. */
 @media (max-width: 899px) {
+  .search {
+    padding-block: 0;
+  }
+  .search input {
+    min-height: 40px;
+  }
   .add {
     min-height: 40px;
   }

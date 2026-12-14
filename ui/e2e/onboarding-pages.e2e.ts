@@ -224,6 +224,13 @@ test.describe('Onboarding page 6 with two currencies, phone', () => {
     test(`names both currencies under the sums, ${language}`, async ({ page, request }) => {
       await openPage6WithSpain(page, request, spoken);
       await expectAccessible(page, 'app-onboarding-page');
+      const scores = page.locator('app-points-step .live p span');
+      await expect(scores).toHaveCount(2);
+      await expectReadsInFull(scores.first());
+      await expectReadsInFull(scores.last());
+      for (const field of await page.locator('app-point-row .txt, app-point-row .sum').all()) {
+        expect((await field.boundingBox())?.height).toBeGreaterThanOrEqual(40);
+      }
 
       const rows = page.locator('app-point-row').filter({ has: page.locator('.sum') });
       await expect(rows).toHaveCount(2);

@@ -67,7 +67,12 @@ type Arrival = '' | 'fwd' | 'back';
   providers: [OnboardingAnswers, OnboardingWrite],
   templateUrl: './onboarding-page.html',
   styleUrl: './onboarding-page.css',
-  host: { '[attr.data-motion]': "motion ? 'on' : 'off'" },
+  host: {
+    '[attr.data-motion]': "motion ? 'on' : 'off'",
+    '(document:click)': 'closeStepsOutside($event.target)',
+    '(focusout)': 'closeStepsOutside($event.relatedTarget)',
+    '(keydown.escape)': 'closeSteps()',
+  },
 })
 export class OnboardingPage {
   private readonly api = inject(JobsApi);
@@ -93,6 +98,9 @@ export class OnboardingPage {
   /** The farthest page seen: the steps up to it are links. */
   protected readonly reached = signal(1);
   protected readonly arrival = signal<Arrival>('');
+  /** Under 960px the names of the steps are a list that the caption opens; the rail always shows them. */
+  protected readonly stepsOpen = signal(false);
+  private readonly stepsToggle = viewChild<ElementRef<HTMLButtonElement>>('stepsToggle');
   /** Opened from a draft: the line "Продолжаем…" stands above the page until Onboarding starts over. */
   protected readonly resumed = signal(false);
   /** The greeting already turned once, or a language was picked: it stands still. */
@@ -175,6 +183,7 @@ export class OnboardingPage {
     if (to > this.page() && this.blocker()) return;
     if (this.page() === 1) this.greeted.set(true);
     this.spiderPose.set('idle');
+    this.stepsOpen.set(false);
     this.answers.typed.set({});
     this.page.set(to);
     this.reached.update((reached) => Math.max(reached, to));
@@ -194,6 +203,22 @@ export class OnboardingPage {
   protected step(to: number, event: Event): void {
     event.preventDefault();
     this.go(to, to > this.page() ? 'fwd' : 'back');
+  }
+
+  protected toggleSteps(): void {
+    this.stepsOpen.update((open) => !open);
+  }
+
+  protected closeSteps(): void {
+    if (!this.stepsOpen()) return;
+    this.stepsOpen.set(false);
+    this.stepsToggle()?.nativeElement.focus();
+  }
+
+  /** A click or a Tab that lands elsewhere closes the list and keeps the focus where it went. */
+  protected closeStepsOutside(target: EventTarget | null): void {
+    const nav = this.stepsToggle()?.nativeElement.parentElement;
+    if (target instanceof Node && nav && !nav.contains(target)) this.stepsOpen.set(false);
   }
 
   /** On page 1 the spider climbs out first, and page 2 comes when it is gone. */

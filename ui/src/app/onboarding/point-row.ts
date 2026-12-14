@@ -239,6 +239,20 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
         width: 40px;
         height: 40px;
       }
+      .text {
+        padding: 0;
+      }
+      /* The sum keeps its room from the weight under it. */
+      .text:has(.sum) {
+        padding-bottom: 6px;
+      }
+      .txt {
+        min-height: 40px;
+        padding: 10px 0;
+      }
+      .pen {
+        margin-top: 13px;
+      }
     }
     @media (max-width: 640px) {
       .item {

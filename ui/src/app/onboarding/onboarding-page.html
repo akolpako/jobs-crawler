@@ -21,7 +21,23 @@
     </header>
     <div class="frame">
       <nav class="rail" [attr.aria-label]="w().steps">
-        <ol class="bar" [class.moved]="arrival() !== ''">
+        <div class="segs" [class.moved]="arrival() !== ''" aria-hidden="true">
+          @for (s of steps(); track s.n) {
+            <i [class.done]="s.seen" [class.now]="s.current"></i>
+          }
+        </div>
+        <button
+          #stepsToggle
+          type="button"
+          class="cap"
+          aria-controls="ob-steps"
+          [attr.aria-expanded]="stepsOpen()"
+          (click)="toggleSteps()"
+        >
+          <span>{{ caption() }}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+        </button>
+        <ol class="bar" id="ob-steps" [class.open]="stepsOpen()">
           @for (s of steps(); track s.n) {
             <li [class.done]="s.seen" [attr.aria-current]="s.current ? 'step' : null">
               @if (s.seen) {
@@ -40,7 +56,6 @@
             </li>
           }
         </ol>
-        <p class="cap">{{ caption() }}</p>
       </nav>
       <main class="main" aria-labelledby="ob-h">
         @if (resumed()) {

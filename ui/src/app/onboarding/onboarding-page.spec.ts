@@ -276,6 +276,53 @@ describe('OnboardingPage', () => {
       expect(words(heading())).toBe('Where are you looking for work?');
     });
 
+    it('opens the names of all steps from the caption and closes them on a pick', async () => {
+      await open();
+      await toPage2();
+      const caption = element.querySelector<HTMLButtonElement>('.cap')!;
+      expect(caption.getAttribute('aria-expanded')).toBe('false');
+
+      caption.click();
+      await turn();
+      expect(caption.getAttribute('aria-expanded')).toBe('true');
+      expect(element.querySelector('.bar.open')).not.toBeNull();
+
+      element.querySelectorAll<HTMLAnchorElement>('.bar li a')[0].click();
+      await turn();
+      expect(element.querySelector('.bar.open')).toBeNull();
+      expect(element.querySelector('app-language-step')).not.toBeNull();
+    });
+
+    it('closes the names on Escape, with the focus back on the caption', async () => {
+      await open();
+      await toPage2();
+      const caption = element.querySelector<HTMLButtonElement>('.cap')!;
+      caption.click();
+      await turn();
+      const focus = vi.spyOn(caption, 'focus');
+
+      element
+        .querySelector('.bar li a')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await turn();
+
+      expect(caption.getAttribute('aria-expanded')).toBe('false');
+      expect(focus).toHaveBeenCalledOnce();
+    });
+
+    it('closes the names on a click elsewhere', async () => {
+      await open();
+      await toPage2();
+      const caption = element.querySelector<HTMLButtonElement>('.cap')!;
+      caption.click();
+      await turn();
+
+      heading().click();
+      await turn();
+
+      expect(caption.getAttribute('aria-expanded')).toBe('false');
+    });
+
     it('shows the greeting still when page 1 comes again', async () => {
       await open();
       await toPage2();

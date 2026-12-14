@@ -96,12 +96,14 @@ fieldset {
 }
 .tname {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-weight: 500;
 }
 .tname .pill {
   margin-left: 0;
+  white-space: nowrap;
 }
 .twhat,
 .mods,

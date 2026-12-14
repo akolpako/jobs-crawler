@@ -72,7 +72,10 @@ describe('PlacesPage', () => {
     await settle();
   }
 
+  const scrollIntoView = Element.prototype.scrollIntoView;
+
   afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
     document.documentElement.setAttribute('lang', 'en');
     http.verify();
     element.remove();
@@ -201,6 +204,21 @@ describe('PlacesPage', () => {
       await settle();
 
       expect(element.querySelectorAll('section').length).toBeGreaterThan(0);
+    });
+
+    it('brings the place a link names into view once the spellings answered too', async () => {
+      const scrolled: Element[] = [];
+      Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+        scrolled.push(this);
+      });
+      start();
+      fixture.componentRef.setInput('place', 'winterthur');
+      http.expectOne('/api/places').flush(PLACES);
+      await turn();
+      http.expectOne('/api/places/unresolved').flush(WAITING);
+      await settle();
+
+      expect(scrolled).toEqual([element.querySelector('.prow[data-place=winterthur]')]);
     });
 
     it('shows the look-alikes, the spellings waiting for the user and all places, no counts of vacancies', async () => {

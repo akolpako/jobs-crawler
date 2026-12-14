@@ -96,6 +96,8 @@ export class PlacesPage {
     const error = this.places.error() ?? this.waiting.error();
     return error ? problemMessage(error, this.t().problem) : null;
   });
+  /** The page shows its sections once both reads answered, so nothing moves in after them. */
+  protected readonly shown = computed(() => this.places.hasValue() && !this.waiting.isLoading());
   private readonly entries = computed(() =>
     this.places.hasValue() ? this.places.value().places : [],
   );
@@ -181,7 +183,7 @@ export class PlacesPage {
     });
     let revealed = false;
     effect(() => {
-      if (revealed || !this.places.hasValue()) return;
+      if (revealed || !this.shown()) return;
       revealed = true;
       if (!this.open()) return;
       afterNextRender(

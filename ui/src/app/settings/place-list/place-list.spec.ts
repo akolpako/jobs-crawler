@@ -85,7 +85,9 @@ describe('PlaceList', () => {
 
     expect(words(country.querySelector('.open'))).toBe('Switzerland');
     expect(words(country.querySelector('code'))).toBe('CH');
-    expect(words(country.querySelector('.cstate > span'))).toBe('13 200 towns Update');
+    expect(
+      [...country.querySelectorAll('.cstate > :not(app-status-icon)')].map(words).join(' '),
+    ).toBe('13 200 towns Update');
     expect(country.querySelector('.cstate > span')?.getAttribute('aria-description')).toMatch(
       /^13 200 towns of Switzerland are known, downloaded/,
     );

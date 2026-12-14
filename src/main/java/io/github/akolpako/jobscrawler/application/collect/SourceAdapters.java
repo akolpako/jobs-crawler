@@ -33,6 +33,12 @@ public final class SourceAdapters {
         return byId.containsKey(source);
     }
 
+    /** The name the interface gives the source; the id of a source without an adapter, which has no other. */
+    public String name(String source) {
+        SourceBadge badge = badge(source);
+        return badge == null ? source : badge.name();
+    }
+
     /** {@code null} for a source without an adapter. */
     public @Nullable SourceBadge badge(String source) {
         VacancySource adapter = byId.get(source);

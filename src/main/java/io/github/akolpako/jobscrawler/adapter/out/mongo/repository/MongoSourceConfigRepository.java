@@ -4,10 +4,12 @@ import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceNames;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
+import io.github.akolpako.jobscrawler.domain.shared.Message;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,8 +23,11 @@ public class MongoSourceConfigRepository implements SourceConfigRepository {
 
     private final MongoOperations mongo;
 
-    public MongoSourceConfigRepository(MongoOperations mongo) {
+    private final SourceNames names;
+
+    public MongoSourceConfigRepository(MongoOperations mongo, SourceNames names) {
         this.mongo = mongo;
+        this.names = names;
     }
 
     @Override
@@ -41,11 +46,10 @@ public class MongoSourceConfigRepository implements SourceConfigRepository {
     @Override
     public SourceConfig save(SourceConfig config) {
         try {
-            return Versioned.replace(
-                            mongo, SourceConfigDocument.from(config), StoreRefusal.SOURCE_CHANGED.with(config.id()))
+            return Versioned.replace(mongo, SourceConfigDocument.from(config), changed(config.id()))
                     .toDomain();
         } catch (DuplicateKeyException e) {
-            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_STORED.with(config.id()), e);
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_STORED.with(names.name(config.id())), e);
         }
     }
 
@@ -57,7 +61,11 @@ public class MongoSourceConfigRepository implements SourceConfigRepository {
                         query(where("_id").is(id).and(Versioned.FIELD).is(version)), SourceConfigDocument.class)
                 .getDeletedCount();
         if (removed == 0 && mongo.exists(query(where("_id").is(id)), SourceConfigDocument.class)) {
-            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with(id));
+            throw new ConcurrentUpdateException(changed(id));
         }
+    }
+
+    private Message changed(String id) {
+        return StoreRefusal.SOURCE_CHANGED.with(names.name(id));
     }
 }

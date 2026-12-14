@@ -87,7 +87,7 @@ class SourceRemovalTest {
         void remove_sourceWithAdapter_isRefused() {
             assertThatThrownBy(() -> removal.remove("jobsch", 0))
                     .isInstanceOf(IllegalTransitionException.class)
-                    .hasMessage("Source 'jobsch' has an adapter in this server and cannot be removed:"
+                    .hasMessage("Source 'jobsch site' has an adapter in this server and cannot be removed:"
                             + " switch it off instead");
         }
 

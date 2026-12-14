@@ -249,7 +249,7 @@ class SourceControllerTest {
 
     @Test
     void put_staleVersion_returnsConflict() {
-        willThrow(new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with("jobsch")))
+        willThrow(new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with("jobs.ch")))
                 .given(configure)
                 .saveSource(JOBSCH);
 
@@ -257,7 +257,7 @@ class SourceControllerTest {
                         .uri("/api/sources/jobsch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(JOBSCH_AS_UI_SENDS_IT))
-                .isProblem(HttpStatus.CONFLICT, "Source config jobsch changed since it was read, or is gone");
+                .isProblem(HttpStatus.CONFLICT, "Source config jobs.ch changed since it was read, or is gone");
     }
 
     @Test

@@ -105,6 +105,17 @@ class ModelSettingsControllerTest {
                 .isProblem(HttpStatus.CONFLICT, "AI settings changed since they were read, or are gone");
     }
 
+    @Test
+    void put_firstSaveLostToAnother_saysWhatHappened() {
+        given(configure.saveSettings(MANUAL))
+                .willThrow(new ConcurrentUpdateException(StoreRefusal.MODEL_SETTINGS_STORED.with()));
+
+        ProblemAssert.assertThat(put(MANUAL_JSON))
+                .isProblem(
+                        HttpStatus.CONFLICT,
+                        "The AI settings were saved first elsewhere, for example in another tab: yours are not saved");
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             "mode": "auto", "tier": null, "smallModel": null, "largeModel": null

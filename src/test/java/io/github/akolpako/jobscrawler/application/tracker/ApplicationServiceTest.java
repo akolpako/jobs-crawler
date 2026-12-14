@@ -355,7 +355,7 @@ class ApplicationServiceTest {
 
             assertThatThrownBy(() -> service.update(stored.id(), INTERVIEW_ON_10_NOV, 5L))
                     .isInstanceOf(ConcurrentUpdateException.class)
-                    .hasMessage("Application a1 changed since it was read, or is gone");
+                    .hasMessage("This application changed since it was read, or is gone.");
         }
 
         @Test
@@ -463,7 +463,7 @@ class ApplicationServiceTest {
 
             assertThatThrownBy(() -> service.update(application.id(), MOVED_PATHS, 0L))
                     .isInstanceOf(IllegalTransitionException.class)
-                    .hasMessage("Vacancy '" + vacancy.id() + "' is Closed: its preparation is not moved");
+                    .hasMessage("The vacancy is Closed: its preparation is not moved.");
             assertThat(applications.findById("a1"))
                     .get()
                     .extracting(Application::notePath)

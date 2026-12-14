@@ -30,7 +30,7 @@ public class SourceRemoval implements RemoveSourceUseCase {
     public void remove(String sourceId, long version) {
         SourceConfig stored = sources.findById(sourceId).orElseThrow(() -> new UnknownSourceException(sourceId));
         if (adapters.has(sourceId)) {
-            throw new IllegalTransitionException(ConfigurationRefusal.SOURCE_HAS_ADAPTER.with(sourceId));
+            throw new IllegalTransitionException(ConfigurationRefusal.SOURCE_HAS_ADAPTER.with(adapters.name(sourceId)));
         }
         if (isCollecting(sourceId)) {
             throw new IllegalTransitionException(ConfigurationRefusal.SOURCE_RUNNING.with(sourceId));

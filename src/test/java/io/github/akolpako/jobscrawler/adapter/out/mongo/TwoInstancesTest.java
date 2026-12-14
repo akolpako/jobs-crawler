@@ -418,7 +418,7 @@ class TwoInstancesTest {
         final MongoApplicationRepository applications = new MongoApplicationRepository(mongo);
         final MongoRunRepository runs = new MongoRunRepository(mongo);
         final MongoSettingsRepository settings = new MongoSettingsRepository(mongo);
-        final MongoSourceConfigRepository sources = new MongoSourceConfigRepository(mongo);
+        final MongoSourceConfigRepository sources = new MongoSourceConfigRepository(mongo, id -> id);
         final MongoCompanyLogoStore logos = new MongoCompanyLogoStore(mongo);
         final MongoLimitResets resets = new MongoLimitResets(mongo);
         final ShedLocks locks = new ShedLocks(databases);

@@ -167,24 +167,24 @@ class ApplicationTest {
         @CsvSource(
                 delimiter = '|',
                 value = {
-                    "OFFER | INTERVIEW | Application 'application-1' has the status Offer and cannot change to Interview",
-                    "OFFER | NO_RESPONSE | Application 'application-1' has the status Offer and cannot change to No answer",
-                    "REJECTED | INTERVIEW | Application 'application-1' is Rejected: its status no longer changes, "
-                            + "record a note instead",
-                    "REJECTED | OFFER | Application 'application-1' is Rejected: its status no longer changes, "
-                            + "record a note instead",
-                    "REJECTED | WITHDRAWN | Application 'application-1' is Rejected: its status no longer changes, "
-                            + "record a note instead",
-                    "REJECTED | NO_RESPONSE | Application 'application-1' is Rejected: its status no longer changes, "
-                            + "record a note instead",
-                    "WITHDRAWN | INTERVIEW | Application 'application-1' is Withdrawn: its status no longer changes, "
-                            + "record a note instead",
-                    "WITHDRAWN | OFFER | Application 'application-1' is Withdrawn: its status no longer changes, "
-                            + "record a note instead",
-                    "WITHDRAWN | REJECTED | Application 'application-1' is Withdrawn: its status no longer changes, "
-                            + "record a note instead",
-                    "WITHDRAWN | NO_RESPONSE | Application 'application-1' is Withdrawn: its status no longer changes, "
-                            + "record a note instead"
+                    "OFFER | INTERVIEW | The application has the status Offer and cannot change to Interview.",
+                    "OFFER | NO_RESPONSE | The application has the status Offer and cannot change to No answer.",
+                    "REJECTED | INTERVIEW | The application is Rejected: its status no longer changes, "
+                            + "record a note instead.",
+                    "REJECTED | OFFER | The application is Rejected: its status no longer changes, "
+                            + "record a note instead.",
+                    "REJECTED | WITHDRAWN | The application is Rejected: its status no longer changes, "
+                            + "record a note instead.",
+                    "REJECTED | NO_RESPONSE | The application is Rejected: its status no longer changes, "
+                            + "record a note instead.",
+                    "WITHDRAWN | INTERVIEW | The application is Withdrawn: its status no longer changes, "
+                            + "record a note instead.",
+                    "WITHDRAWN | OFFER | The application is Withdrawn: its status no longer changes, "
+                            + "record a note instead.",
+                    "WITHDRAWN | REJECTED | The application is Withdrawn: its status no longer changes, "
+                            + "record a note instead.",
+                    "WITHDRAWN | NO_RESPONSE | The application is Withdrawn: its status no longer changes, "
+                            + "record a note instead."
                 })
         void withEvent_notInTable_throws(ApplicationStatus current, ApplicationStatus next, String message) {
             Application application = in(current);
@@ -198,9 +198,9 @@ class ApplicationTest {
         @CsvSource(
                 delimiter = '|',
                 value = {
-                    "EN | Application 'application-1' has the status Offer and cannot change to No answer",
-                    "RU | Отклик «application-1» в статусе Оффер: перейти в статус Нет ответа нельзя",
-                    "DE | Bewerbung „application-1“ hat den Status Angebot und kann nicht zu Keine Antwort wechseln"
+                    "EN | The application has the status Offer and cannot change to No answer.",
+                    "RU | Отклик в статусе Оффер: перейти в статус Нет ответа нельзя.",
+                    "DE | Die Bewerbung hat den Status Angebot und kann nicht zu Keine Antwort wechseln."
                 })
         void withEvent_notInTable_namesStatusesInLanguage(MainLanguage language, String text) {
             Application application = in(ApplicationStatus.OFFER);

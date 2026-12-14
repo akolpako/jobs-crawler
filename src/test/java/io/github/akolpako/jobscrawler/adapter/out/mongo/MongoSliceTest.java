@@ -78,6 +78,7 @@ import org.springframework.context.annotation.Import;
     MongoRunRepository.class,
     MongoSettingsRepository.class,
     MongoSourceConfigRepository.class,
+    SourceNamesConfiguration.class,
     MongoTownRepository.class,
     MongoVacancyFinder.class,
     MongoVacancyRepository.class

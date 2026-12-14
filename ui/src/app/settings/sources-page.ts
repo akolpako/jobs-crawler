@@ -504,6 +504,9 @@ export class SourcesPage implements HasUnsavedChanges {
     if (!draft) return;
     if (this.editing()?.source === source) this.editing.set(null);
     this.change(source, () => toDraft(this.stored(draft)));
+    focusWhenRendered(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-title="${source}"]`),
+    );
     if (source in this.conflicts()) {
       this.settle(source);
       void this.readAgain(source);
@@ -573,10 +576,14 @@ export class SourcesPage implements HasUnsavedChanges {
         kind: 'ok',
         text: saved.enabled ? this.w().savedOn(name) : this.w().savedOff(name),
       });
+      this.focusNote(source);
     } catch (error) {
       const text = problemMessage(error, this.t().problem);
       if (error instanceof HttpErrorResponse && error.status === 409) this.conflict(source, text);
-      else this.say(source, { kind: 'error', text });
+      else {
+        this.say(source, { kind: 'error', text });
+        this.focusNote(source);
+      }
     } finally {
       this.saving.set(null);
     }
@@ -617,7 +624,7 @@ export class SourcesPage implements HasUnsavedChanges {
 
   private focusRemoved(): void {
     focusWhenRendered(this.injector, () =>
-      this.host.nativeElement.querySelector<HTMLElement>('.removed'),
+      this.host.nativeElement.querySelector<HTMLElement>('[data-removed]'),
     );
   }
 

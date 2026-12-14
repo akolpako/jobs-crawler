@@ -294,6 +294,29 @@ describe('ProposalsPage', () => {
     );
   });
 
+  it.each<[string, (card: HTMLElement) => void]>([
+    ['Cancel', (of) => button('Cancel', of).click()],
+    [
+      'Esc',
+      (of) =>
+        of
+          .querySelector('textarea')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
+    ],
+  ])('gives the focus back to Reject… after %s', async (_, leave) => {
+    await open();
+    document.body.appendChild(element);
+    const waiting = card('Remove “fullstack” from the pass words');
+    button('Reject…', waiting).click();
+    await fixture.whenStable();
+
+    leave(waiting);
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(button('Reject…', waiting));
+    element.remove();
+  });
+
   it('rejects with the reason typed', async () => {
     await open();
     const waiting = card('Remove “fullstack” from the pass words');

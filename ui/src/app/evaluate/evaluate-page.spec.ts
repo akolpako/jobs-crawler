@@ -333,6 +333,8 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('[aria-live]')?.textContent).toContain(
       'Tech Lead Payments is back in the queue of the filters.',
     );
+    await render();
+    expect(document.activeElement).toBe(element.querySelector('[list] [aria-live] .message'));
   });
 
   it('tells a vacancy the rating filtered out by a quote from its city', async () => {
@@ -783,11 +785,12 @@ describe('EvaluatePage', () => {
     await readAgain([]);
     await render();
 
-    expect(element.querySelector('[aria-live] .note')?.textContent).toBe(
+    expect(element.querySelector('[aria-live] .note')?.textContent?.trim()).toBe(
       'The next built-in run takes them again.',
     );
     expect(element.querySelector('[list] .notice')).toBeNull();
     expect(rowPills()).toEqual([['Filter'], ['Filter']]);
+    expect(document.activeElement).toBe(element.querySelector('[list] [aria-live] .note'));
   });
 
   it('says a built-in run started meanwhile when the server refuses Evaluate again', async () => {
@@ -802,10 +805,11 @@ describe('EvaluatePage', () => {
     await readAgain(SKIPPED);
     await render();
 
-    expect(element.querySelector('[aria-live] [role=alert]')?.textContent).toBe(
+    expect(element.querySelector('[aria-live] [role=alert]')?.textContent?.trim()).toBe(
       'A built-in run started meanwhile; evaluate them again once it has ended.',
     );
     expect(rowPills()[1]).toContain('Skipped');
+    expect(document.activeElement).toBe(element.querySelector('[list] [aria-live] [role=alert]'));
   });
 
   function oneAgain(): HTMLButtonElement {
@@ -823,11 +827,12 @@ describe('EvaluatePage', () => {
     await readAgain([]);
     await render();
 
-    expect(element.querySelector('[pane] [aria-live] .note')?.textContent).toBe(
+    expect(element.querySelector('[pane] [aria-live] .note')?.textContent?.trim()).toBe(
       'The next built-in run takes it again.',
     );
     expect(element.querySelector('.notice')).toBeNull();
     expect(rowPills()).toEqual([['Filter'], ['Filter']]);
+    expect(document.activeElement).toBe(element.querySelector('[pane] [aria-live] .note'));
   });
 
   it.each<[409 | 404, string, SkippedVacancy[]]>([
@@ -844,7 +849,8 @@ describe('EvaluatePage', () => {
       await readAgain(left);
       await render();
 
-      expect(element.querySelector('[pane] [role=alert]')?.textContent).toBe(detail);
+      expect(element.querySelector('[pane] [role=alert]')?.textContent?.trim()).toBe(detail);
+      expect(document.activeElement).toBe(element.querySelector('[pane] [role=alert]'));
       expect(rowPills()[1].includes('Skipped')).toBe(left.length > 0);
     },
   );

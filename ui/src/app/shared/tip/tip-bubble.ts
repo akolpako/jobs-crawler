@@ -8,7 +8,7 @@ const GAP = 6;
 /**
  * The one bubble of the app, a popover in the top layer: it stands above menus and dialogs. It opens over its element,
  * or under it when there is no room above, and stays {@link EDGE}px inside the window. Esc, a scroll and a resize
- * close it.
+ * close it; only the bubble of an element the keyboard has reached follows a scroll while that element is in view.
  */
 @Service()
 export class TipBubble {
@@ -22,12 +22,17 @@ export class TipBubble {
       if (event.key === 'Escape') this.hide();
     };
     const close = () => this.hide();
+    // A Tab to an element out of view scrolls the page right after the focus has opened the bubble.
+    const scrolled = () => {
+      if (this.owner !== null && reachedByKeyboard(this.owner)) this.place();
+      else this.hide();
+    };
     this.document.addEventListener('keydown', escape);
-    this.document.addEventListener('scroll', close, true);
+    this.document.addEventListener('scroll', scrolled, true);
     view?.addEventListener('resize', close);
     inject(DestroyRef).onDestroy(() => {
       this.document.removeEventListener('keydown', escape);
-      this.document.removeEventListener('scroll', close, true);
+      this.document.removeEventListener('scroll', scrolled, true);
       view?.removeEventListener('resize', close);
       this.bubble?.remove();
     });
@@ -94,6 +99,19 @@ export class TipBubble {
     this.bubble = bubble;
     return bubble;
   }
+}
+
+/** Whether the element has the focus the keyboard gave it and at least a part of it is in the window. */
+function reachedByKeyboard(owner: HTMLElement): boolean {
+  const active = owner.ownerDocument.activeElement;
+  if (!active || !owner.contains(active)) return false;
+  try {
+    if (!active.matches(':focus-visible')) return false;
+  } catch {
+    return false;
+  }
+  const at = owner.getBoundingClientRect();
+  return at.bottom > 0 && at.top < (owner.ownerDocument.defaultView?.innerHeight ?? 0);
 }
 
 function isOpen(bubble: HTMLElement): boolean {

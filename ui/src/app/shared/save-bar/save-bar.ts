@@ -45,6 +45,7 @@ export interface DraftChanges {
               {{ t().shared.actions.discard }}
             </button>
             <button
+              #saveButton
               type="button"
               class="btn primary"
               data-edit-handoff
@@ -128,7 +129,13 @@ export class SaveBar {
   readonly discard = output<void>();
 
   private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+  private readonly saveButton = viewChild<ElementRef<HTMLButtonElement>>('saveButton');
   private readonly document = inject(DOCUMENT);
+
+  /** For when what the save opened is closed again and took the focus with it. */
+  focusSave(): void {
+    this.saveButton()?.nativeElement.focus();
+  }
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

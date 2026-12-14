@@ -428,6 +428,25 @@ describe('CriteriaPage', () => {
     expect(put.request.body.version).toBe(3);
   });
 
+  it.each([3, 0])(
+    'asks with the focus on Cancel, which gives it back to the save button (%i go back)',
+    async (count) => {
+      await open();
+      await openItem('Pluses', 'Lead scope');
+      await type('Text', 'Lead or Staff scope');
+      await click('Save as version 4');
+      (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count });
+      await settle();
+      const cancel = button('Cancel', element.querySelector('.confirm')!);
+
+      expect(document.activeElement).toBe(cancel);
+      await click('Cancel', element.querySelector('.confirm')!);
+
+      expect(element.querySelector('.confirm')).toBeNull();
+      expect(document.activeElement).toBe(button('Save as version 4'));
+    },
+  );
+
   it('saves the first criteria as made from no version', async () => {
     await open(null);
     await click('+ Add a rule');

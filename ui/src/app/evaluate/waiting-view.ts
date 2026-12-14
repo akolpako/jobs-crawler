@@ -4,6 +4,8 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
+  Injector,
   inject,
   input,
   linkedSignal,
@@ -24,6 +26,7 @@ import type { Catalog } from '../i18n/en';
 import { Formats, I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { shortDay } from '../review/review-view';
+import { focusWhenRendered } from '../shared/focus';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Fact, FactGrid } from '../shared/fact-grid/fact-grid';
@@ -126,10 +129,12 @@ export function batchText(
           }
           <div aria-live="polite">
             @if (resetFailure(); as text) {
-              <p class="notice-error message" role="alert">{{ text }}</p>
+              <p class="notice-error message" role="alert" tabindex="-1" data-reset="all">
+                {{ text }}
+              </p>
             }
             @if (resetDone()) {
-              <p class="note message">{{ w().resetDone }}</p>
+              <p class="note message" tabindex="-1" data-reset="all">{{ w().resetDone }}</p>
             }
           </div>
           @if (failed.message(); as message) {
@@ -210,10 +215,12 @@ export function batchText(
           }
           <div aria-live="polite">
             @if (oneFailure(); as text) {
-              <p class="notice-error message" role="alert">{{ text }}</p>
+              <p class="notice-error message" role="alert" tabindex="-1" data-reset="one">
+                {{ text }}
+              </p>
             }
             @if (oneDone()) {
-              <p class="note message">{{ w().resetDoneOne }}</p>
+              <p class="note message" tabindex="-1" data-reset="one">{{ w().resetDoneOne }}</p>
             }
           </div>
           <section>
@@ -279,6 +286,8 @@ export class WaitingView {
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   protected readonly phone = phoneWidth();
 
   /** Counts of the pipeline; `null` until read. */
@@ -455,6 +464,7 @@ export class WaitingView {
 
   protected reset(): Promise<void> {
     return this.takeAgain(
+      'all',
       () => this.api.resetSkipped(),
       () => this.resetDone.set(true),
       (error) => this.resetError.set(error),
@@ -463,6 +473,7 @@ export class WaitingView {
 
   protected resetOne(id: string): Promise<void> {
     return this.takeAgain(
+      'one',
       () => this.api.resetSkippedOne(id),
       () => this.one.set({ id, error: null }),
       (error) => this.one.set({ id, error }),
@@ -471,6 +482,7 @@ export class WaitingView {
 
   /** Sends a reset and reads the marks and counts again, whatever the server says: a refusal means they are old. */
   private async takeAgain(
+    line: 'all' | 'one',
     send: () => Promise<void>,
     done: () => void,
     failed: (error: unknown) => void,
@@ -488,6 +500,10 @@ export class WaitingView {
       this.resetting.set(false);
       this.skipped.reload();
       this.pipeline.reload();
+      // The button was inactive meanwhile and may be gone: the line that says what happened takes the focus.
+      focusWhenRendered(this.injector, () =>
+        this.host.querySelector<HTMLElement>(`[data-reset="${line}"]`),
+      );
     }
   }
 

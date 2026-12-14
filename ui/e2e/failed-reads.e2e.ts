@@ -4,6 +4,16 @@ import { expect, expectAccessible, lowControls, SERVER, scrollsSideways, test } 
 
 const PHONE = { width: 390, height: 844 };
 
+/** The views that draw from the sources: what each is, its address and its host. */
+const OF_SOURCES = [
+  ['the runs', '/collect/runs', 'app-runs-page'],
+  ['the raw vacancies', '/collect/raw', 'app-raw-page'],
+  ['the duplicates', '/collect/duplicates', 'app-duplicates-page'],
+  ['the filtered vacancies', '/evaluate?view=filtered', 'app-filtered-view'],
+  ['the vacancies to evaluate', '/evaluate?view=waiting', 'app-waiting-view'],
+  ['the rated vacancies', '/evaluate?view=rated', 'app-rated-view'],
+] as const;
+
 async function companyId(request: APIRequestContext): Promise<string> {
   const response = await request.get(`${SERVER}/api/companies`);
   const companies: { id: string; name: string }[] = await response.json();
@@ -66,5 +76,32 @@ for (const theme of ['light', 'dark'] as const) {
       );
       await expect(page.locator('app-vacancy-page app-company-card')).toBeVisible();
     });
+
+    test('of the CV above To apply', async ({ page }) => {
+      await failsAndRecovers(page, '**/api/cv', 'app-prepare-page', () =>
+        page.goto('/prepare?list=apply'),
+      );
+      await expect(page.getByRole('link', { name: 'Add CV' })).toBeVisible();
+    });
+
+    test('of the versions of the criteria', async ({ page }) => {
+      await failsAndRecovers(page, '**/api/criteria/versions', 'app-criteria-page', () =>
+        page.goto('/settings/criteria'),
+      );
+      await expect(page.locator('app-criteria-page app-criteria-part').first()).toBeVisible();
+    });
+
+    test('of the unrecognised spellings', async ({ page }) => {
+      await failsAndRecovers(page, '**/api/places/unresolved', 'app-places-page', () =>
+        page.goto('/settings/places'),
+      );
+      await expect(page.locator('app-places-page .page')).toBeVisible();
+    });
+
+    for (const [name, path, host] of OF_SOURCES) {
+      test(`of the sources on ${name}`, async ({ page }) => {
+        await failsAndRecovers(page, '**/api/sources', host, () => page.goto(path));
+      });
+    }
   });
 }

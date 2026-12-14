@@ -156,6 +156,8 @@ export class CriteriaPage implements HasUnsavedChanges {
   protected readonly editing = signal<Editing | null>(null);
   /** How many vacancies a save sends back; set while the user confirms the save. */
   protected readonly confirming = signal<number | null>(null);
+  private readonly cancelSave = viewChild<ElementRef<HTMLButtonElement>>('cancelSave');
+  private readonly saveBar = viewChild(SaveBar);
   protected readonly saving = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   /** The server's words of a save refused as stale; `null` once the stored version is read again. */
@@ -467,9 +469,16 @@ export class CriteriaPage implements HasUnsavedChanges {
     }
     try {
       this.confirming.set((await this.api.reevaluation()).count);
+      focusWhenRendered(this.injector, () => this.cancelSave()?.nativeElement ?? null);
     } catch (error) {
       this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     }
+  }
+
+  /** Cancel of the question before a save: the focus goes back to the save button, which opened it. */
+  protected closeQuestion(): void {
+    this.confirming.set(null);
+    afterNextRender(() => this.saveBar()?.focusSave(), { injector: this.injector });
   }
 
   protected async save(reevaluate: boolean): Promise<void> {

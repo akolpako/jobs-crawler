@@ -2,6 +2,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
+  ElementRef,
+  Injector,
   inject,
   input,
   linkedSignal,
@@ -21,6 +23,7 @@ import type { Catalog } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { shortDay } from '../review/review-view';
+import { focusWhenRendered } from '../shared/focus';
 import { Chip, ChipText } from '../shared/chip/chip';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { EmptyState } from '../shared/empty-state/empty-state';
@@ -82,7 +85,9 @@ import { shownOnce } from '../shared/shown-once';
           <app-evaluation-problem />
           <div aria-live="polite">
             @if (message(); as note) {
-              <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+              <p #line class="message" tabindex="-1" [class]="'notice-' + note.kind">
+                {{ note.text }}
+              </p>
             }
           </div>
           @if (failed.message(); as text) {
@@ -210,6 +215,8 @@ export class FilteredView {
   protected readonly logos = inject(CompanyLogos);
   private readonly router = inject(Router);
   private readonly pipeline = inject(PipelineStore);
+  private readonly injector = inject(Injector);
+  private readonly line = viewChild<ElementRef<HTMLElement>>('line');
   protected readonly phone = phoneWidth();
 
   /** A hard rule key; `null` for every one. */
@@ -408,6 +415,8 @@ export class FilteredView {
       this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {
       this.returning.set(false);
+      // The button leaves with the vacancy: the line that says what happened takes the focus.
+      focusWhenRendered(this.injector, () => this.line()?.nativeElement ?? null);
     }
   }
 

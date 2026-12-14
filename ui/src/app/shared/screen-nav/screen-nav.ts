@@ -10,6 +10,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { menuStep } from '../menu-keys';
 
 export interface ScreenNavItem {
   readonly id: string;
@@ -735,14 +736,21 @@ export class ScreenNav {
     (items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items.at(0))?.focus();
   }
 
-  /** Up and down move through the menu; no key of it reaches the list keys of the page. */
+  /**
+   * Up, down, Home and End move through the menu; Tab closes it and goes on from its button. No key of it reaches the
+   * list keys of the page.
+   */
   protected onMenuKey(event: KeyboardEvent): void {
     const items = this.menuItems();
     const at = items.findIndex((item) => item === document.activeElement);
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    if (step !== 0) {
+    const to = menuStep(event.key, at, items.length);
+    if (to !== null) {
       event.preventDefault();
-      items[(at + step + items.length) % items.length]?.focus();
+      items[to]?.focus();
+    } else if (event.key === 'Tab') {
+      // From the button, so the browser's own Tab goes to its neighbour.
+      this.otherButton()?.nativeElement.focus();
+      this.menu()?.nativeElement.hidePopover();
     }
     if (event.key !== 'Escape') event.stopPropagation();
   }

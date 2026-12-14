@@ -29,7 +29,7 @@ export interface CardMessage {
         } @else {
           <span class="badge none" aria-hidden="true">?</span>
         }
-        <h3>{{ name() }}</h3>
+        <h3 tabindex="-1" [attr.data-title]="id()">{{ name() }}</h3>
         <span class="grow"></span>
         <label class="switch">
           <input

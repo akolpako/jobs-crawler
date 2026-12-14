@@ -64,6 +64,37 @@ describe('Tip', () => {
     expect(shown()).toBeNull();
   });
 
+  it('closes on a scroll', () => {
+    const { plain } = render();
+    plain.dispatchEvent(new Event('mouseenter'));
+
+    document.dispatchEvent(new Event('scroll'));
+
+    expect(shown()).toBeNull();
+  });
+
+  it('stays open on a scroll while the keyboard is on its element in view', () => {
+    const { plain } = render();
+    vi.spyOn(plain, 'matches').mockReturnValue(true);
+    vi.spyOn(plain, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, 100, 40, 22));
+    plain.focus();
+
+    document.dispatchEvent(new Event('scroll'));
+
+    expect(shown()).toBe('Base 40 · Stack +16 = 56');
+  });
+
+  it('closes on a scroll that takes its element out of view', () => {
+    const { plain } = render();
+    vi.spyOn(plain, 'matches').mockReturnValue(true);
+    vi.spyOn(plain, 'getBoundingClientRect').mockReturnValue(new DOMRect(10, -80, 40, 22));
+    plain.focus();
+
+    document.dispatchEvent(new Event('scroll'));
+
+    expect(shown()).toBeNull();
+  });
+
   it('stays open after the mouse leaves an element that has the focus', () => {
     const { plain } = render();
     plain.focus();

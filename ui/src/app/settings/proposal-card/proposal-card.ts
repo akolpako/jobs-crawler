@@ -4,6 +4,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   model,
   output,
@@ -12,6 +13,7 @@ import {
 } from '@angular/core';
 import { RuleProposal } from '../../api/proposal';
 import { I18n } from '../../i18n/i18n';
+import { focusWhenRendered } from '../../shared/focus';
 import { Pill } from '../../shared/pill/pill';
 import { More } from '../../shared/more/more';
 import { Tip } from '../../shared/tip/tip';
@@ -59,12 +61,18 @@ export interface ProposalNote {
     <section class="card" [class.answered-now]="note() !== null" [attr.aria-label]="title()">
       <div class="head">
         <div class="ph">
-          <h3>{{ title() }}</h3>
+          <h3 #heading tabindex="-1">{{ title() }}</h3>
           <small>{{ from() }} · {{ created() }}</small>
         </div>
         @if (proposal().status === 'pending' && !rejecting()) {
           <span class="acts">
-            <button type="button" class="btn" [disabled]="busy()" (click)="openReject()">
+            <button
+              #rejectButton
+              type="button"
+              class="btn"
+              [disabled]="busy()"
+              (click)="openReject()"
+            >
               {{ w().rejectGo }}
             </button>
             <button type="button" class="btn primary" [disabled]="busy()" (click)="accepted.emit()">
@@ -150,7 +158,12 @@ export interface ProposalNote {
           </p>
         }
         @if (rejecting()) {
-          <div class="reject" role="group" [attr.aria-label]="w().rejectOf(title())">
+          <div
+            class="reject"
+            role="group"
+            [attr.aria-label]="w().rejectOf(title())"
+            (keydown.escape)="closeReject()"
+          >
             <label class="field-label">
               {{ w().whyNot }}
               <textarea
@@ -161,7 +174,6 @@ export interface ProposalNote {
                 [value]="reason()"
                 [readOnly]="proposal().status !== 'pending'"
                 (input)="reason.set(reasonField.value)"
-                (keydown.escape)="rejecting.set(false)"
               ></textarea>
             </label>
             @if (conflict(); as text) {
@@ -172,7 +184,7 @@ export interface ProposalNote {
                 <span class="hint">{{ w().reasonNeeded }}</span>
               }
               <span class="grow"></span>
-              <button type="button" class="btn" (click)="rejecting.set(false)">
+              <button type="button" class="btn" (click)="closeReject()">
                 {{ w().cancel }}
               </button>
               @if (proposal().status === 'pending') {
@@ -341,6 +353,9 @@ export class ProposalCard {
 
   protected readonly reason = signal('');
   private readonly reasonField = viewChild<ElementRef<HTMLTextAreaElement>>('reasonField');
+  private readonly rejectButton = viewChild<ElementRef<HTMLButtonElement>>('rejectButton');
+  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly injector = inject(Injector);
 
   private readonly i18n = inject(I18n);
   protected readonly formats = this.i18n.formats;
@@ -419,5 +434,14 @@ export class ProposalCard {
   protected openReject(): void {
     this.reason.set('');
     this.rejecting.set(true);
+  }
+
+  /** The focus goes back to Reject…, or to the headline when there is nothing left to reject. */
+  protected closeReject(): void {
+    this.rejecting.set(false);
+    focusWhenRendered(this.injector, () => {
+      const button = this.rejectButton()?.nativeElement;
+      return button && !button.disabled ? button : this.heading().nativeElement;
+    });
   }
 }

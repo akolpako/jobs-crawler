@@ -469,6 +469,16 @@ describe('SourcesPage', () => {
     );
     expect(lines('LinkedIn', 'Locations')).toEqual(['Switzerland']);
     expect(() => button('Save', card('LinkedIn'))).toThrow();
+    expect(document.activeElement).toBe(card('LinkedIn').querySelector('.msg'));
+  });
+
+  it('leaves the focus on the name of the source after Discard', async () => {
+    await open();
+    await click(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!);
+
+    await click(button('Discard', card('LinkedIn')));
+
+    expect(document.activeElement).toBe(card('LinkedIn').querySelector('h3'));
   });
 
   it('keeps the draft of another source when one saves', async () => {
@@ -570,6 +580,7 @@ describe('SourcesPage', () => {
 
       expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'kotlin']);
       expect(line()).toBeNull();
+      expect(document.activeElement).toBe(card('jobs.ch').querySelector('h3'));
     });
   });
 
@@ -587,6 +598,7 @@ describe('SourcesPage', () => {
     await settle();
 
     expect(card('jobs.ch').querySelector('.msg')?.textContent).toContain('twice');
+    expect(document.activeElement).toBe(card('jobs.ch').querySelector('.msg'));
     expect(lines('jobs.ch', 'Keywords')[1]).toBe('Java');
   });
 
@@ -601,7 +613,7 @@ describe('SourcesPage', () => {
     const removeButton = () => button('Remove source', card('swissdevjobs'));
     const cards = () =>
       [...element.querySelectorAll('section[aria-label]')].map((s) => s.getAttribute('aria-label'));
-    const removedLine = () => element.querySelector<HTMLElement>('.removed');
+    const removedLine = () => element.querySelector<HTMLElement>('[data-removed]');
     const refusal = () => card('swissdevjobs').querySelector('.msg')?.textContent;
 
     async function confirmRemove(): Promise<TestRequest> {
@@ -636,6 +648,7 @@ describe('SourcesPage', () => {
     it('sends the version read, drops the card and says so, the other drafts kept', async () => {
       await open([JOBSCH, { ...SWISSDEVJOBS, version: 3 }]);
       await changeKeywordOfJobsch();
+      await click(tool('Remove keyword spring boot'));
 
       const request = await confirmRemove();
       expect(request.request.params.get('version')).toBe('3');

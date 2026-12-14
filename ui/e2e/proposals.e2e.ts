@@ -43,6 +43,15 @@ test.describe('Settings, proposals', () => {
     await expectAccessible(page, 'app-proposals-page');
   });
 
+  test.describe('in the dark theme', () => {
+    test.use({ colorScheme: 'dark' });
+
+    test('passes the accessibility checks', async ({ page }) => {
+      await expect(page.locator('app-proposal-card h3')).toHaveCount(3);
+      await expectAccessible(page, 'app-proposals-page');
+    });
+  });
+
   test('accepts a change of the criteria after the question with the count', async ({
     page,
     request,

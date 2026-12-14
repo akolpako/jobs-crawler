@@ -1,5 +1,14 @@
 import { type Locator, type Page } from '@playwright/test';
-import { expect, layoutShifts, lowControls, shiftScore, speaking, test } from './fixtures';
+import {
+  expect,
+  expectAccessible,
+  layoutShifts,
+  lowControls,
+  scrollsSideways,
+  shiftScore,
+  speaking,
+  test,
+} from './fixtures';
 
 /** Each part of Settings with what shows once all its reads answered. */
 const PARTS = [
@@ -125,5 +134,33 @@ test.describe('Settings on a phone', () => {
     expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(844);
     await page.getByRole('button', { name: 'Discard' }).click();
     await expect(bar).toHaveCount(0);
+  });
+});
+
+test.describe('Title filter in the dark theme', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('passes the accessibility checks with its audit', async ({ page }) => {
+    await openPart(page, 'title-rules', 'app-title-audit tbody tr');
+    await expectAccessible(page, 'app-title-rules-page');
+  });
+});
+
+test.describe('Title filter audit on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('scrolls its wide table inside the box, not the page', async ({ page }) => {
+    await openPart(page, 'title-rules', 'app-title-audit tbody tr');
+    const box = page.getByRole('region', { name: 'Pass words' });
+    const last = box.getByRole('columnheader').last();
+    await expect(last).not.toBeInViewport();
+    expect(await scrollsSideways(page.locator('app-title-audit'))).toBe(false);
+
+    await last.scrollIntoViewIfNeeded();
+
+    await expect(last).toBeInViewport({ ratio: 1 });
+    expect(await box.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    expect(await scrollsSideways(page.locator('app-title-audit'))).toBe(false);
+    await expectAccessible(page, 'app-title-rules-page');
   });
 });

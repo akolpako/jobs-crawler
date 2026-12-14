@@ -59,7 +59,7 @@ test.describe('Settings, AI', () => {
     );
     await page.getByRole('radio', { name: /^Economy/ }).check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Saved.')).toBeVisible();
+    await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole('radio', { name: /^Economy/ })).toBeChecked();

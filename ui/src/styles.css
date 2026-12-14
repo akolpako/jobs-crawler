@@ -184,6 +184,10 @@
   .app.bare .work {
     display: block;
   }
+  /* Before the first screen is known: whether it has a rail is not known either. */
+  .app.pending {
+    visibility: hidden;
+  }
   .work {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

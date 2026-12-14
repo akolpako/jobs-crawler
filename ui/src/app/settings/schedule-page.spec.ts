@@ -84,6 +84,29 @@ describe('SchedulePage', () => {
     expect(saveButton()).toBeNull();
   });
 
+  it('says why the schedule could not be read and reads it again on Retry', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SchedulePage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/settings').flush(null, { status: 503, statusText: 'Down' });
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-load-problem .text')?.textContent).toBe(
+      'The server failed; its log says why.',
+    );
+    expect(element.querySelector('form')).toBeNull();
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/settings').flush(SETTINGS);
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(element.querySelector('input[role=switch]')).not.toBeNull();
+  });
+
   it('reads in Russian when the interface is Russian', async () => {
     await open();
 

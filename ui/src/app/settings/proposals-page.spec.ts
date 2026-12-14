@@ -492,6 +492,32 @@ describe('ProposalsPage', () => {
     });
   });
 
+  it('says why the proposals could not be read and reads them again on Retry', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(ProposalsPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/criteria/reevaluation').flush({ count: 86 });
+    http.expectOne('/api/rule-proposals').flush(null, { status: 503, statusText: 'Down' });
+    http.expectOne('/api/criteria').flush(CRITERIA);
+    http.expectOne('/api/pipeline').flush(PIPELINE);
+    await fixture.whenStable();
+
+    expect(words(element.querySelector('app-load-problem .text'))).toBe(
+      'The server failed; its log says why.',
+    );
+    expect(element.querySelector('app-toolbar')).toBeNull();
+
+    button('Retry').click();
+    TestBed.tick();
+    http.expectOne('/api/rule-proposals').flush(PROPOSALS);
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(titles()).toHaveLength(2);
+  });
+
   it('says when no proposal waits and shows all on request', async () => {
     await open([REJECTED]);
 

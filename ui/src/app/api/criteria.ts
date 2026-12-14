@@ -37,6 +37,9 @@ export type CriteriaBody = Narrows<
   CriteriaRequest
 >;
 
+/** A save carries the version the criteria were made from, `0` before the first: a stale one is refused. */
+export type CriteriaSave = Narrows<CriteriaBody & { readonly version: number }, CriteriaRequest>;
+
 /** The criteria as saved (`GET /api/criteria`). */
 export type CriteriaVersion = Schemas['CriteriaResponse'];
 

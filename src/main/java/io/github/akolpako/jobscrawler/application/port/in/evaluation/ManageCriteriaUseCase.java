@@ -50,14 +50,15 @@ public interface ManageCriteriaUseCase {
     CriteriaSaved save(Criteria criteria, int reevaluateDays);
 
     /**
-     * Saves criteria made from version {@code over} as {@link #save} with reevaluation does, only while
+     * Saves criteria made from version {@code over} as {@link #save(Criteria, boolean)} does, only while
      * {@code over} is still the active version, so that a save in between is not undone.
      *
+     * @param over {@code 0} for criteria made while none were saved yet
      * @throws ConcurrentUpdateException     when another version is active by now, or another save takes the next
      *                                       number first
      * @throws SettingsNotConfiguredException when the settings are not configured yet
      */
-    CriteriaSaved saveOver(int over, Criteria criteria);
+    CriteriaSaved saveOver(int over, Criteria criteria, boolean reevaluate);
 
     /**
      * Scores the ratings stored before scores with the weights of the version each was rated with, keeping

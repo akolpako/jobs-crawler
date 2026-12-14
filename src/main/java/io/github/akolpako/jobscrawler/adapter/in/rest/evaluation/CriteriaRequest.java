@@ -10,14 +10,21 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * New criteria to save; {@code version}, {@code createdAt}, {@code lowest}, {@code highest} and {@code bands} of
- * a body are ignored.
+ * New criteria to save; {@code createdAt}, {@code lowest}, {@code highest} and {@code bands} of a body are ignored.
+ *
+ * @param version the active version the criteria were made from, {@code 0} while none are saved; required, and a
+ *     save over another one is refused with 409
  */
 record CriteriaRequest(
         @Nullable List<@Nullable HardRuleRequest> hardRules,
         @Nullable List<@Nullable CriteriaRuleRequest> plus,
         @Nullable List<@Nullable CriteriaRuleRequest> minus,
-        @Nullable String notes) {
+        @Nullable String notes,
+        @Nullable Integer version) {
+
+    int over() {
+        return Requests.required(version, "version");
+    }
 
     Criteria toDomain() {
         List<@Nullable HardRuleRequest> rules = Requests.required(hardRules, "hardRules");

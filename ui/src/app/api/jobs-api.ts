@@ -12,7 +12,7 @@ import {
 import { ImportPreview, ImportResult } from './archive';
 import { Company, CompanyEdit } from './company';
 import { CvFit, CvResponse, CvText } from './cv';
-import { CriteriaBody, CriteriaSaved, CriteriaVersion } from './criteria';
+import { CriteriaSave, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
 import {
@@ -387,7 +387,7 @@ export class JobsApi {
     return firstValueFrom(this.http.get<{ count: number }>('/api/criteria/reevaluation'));
   }
 
-  saveCriteria(criteria: CriteriaBody, reevaluate: boolean): Promise<CriteriaSaved> {
+  saveCriteria(criteria: CriteriaSave, reevaluate: boolean): Promise<CriteriaSaved> {
     return firstValueFrom(
       this.http.put<CriteriaSaved>('/api/criteria', criteria, { params: { reevaluate } }),
     );

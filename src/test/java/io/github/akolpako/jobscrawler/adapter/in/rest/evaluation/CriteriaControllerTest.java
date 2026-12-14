@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.evaluation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,8 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaSaved;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.HardRule;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Rule;
@@ -48,7 +51,7 @@ class CriteriaControllerTest {
                             "pass": null}],
              "plus": [{"n": 1, "text": "Lead scope", "weight": 2, "label": null}],
              "minus": [{"n": 1, "text": "Consulting or body leasing", "weight": -1, "label": "Consulting"}],
-             "notes": "Be strict."}""";
+             "notes": "Be strict.", "version": 3}""";
     private static final String SCALE_JSON = """
             "lowest": -1, "highest": 2,
              "bands": [{"key": "green", "label": "Green", "from": 80, "to": 100},
@@ -110,7 +113,7 @@ class CriteriaControllerTest {
 
     @Test
     void save_withoutReevaluation_savesAndReturnsNewVersion() {
-        given(criteria.save(CRITERIA, false))
+        given(criteria.saveOver(3, CRITERIA, false))
                 .willReturn(new CriteriaSaved(new CriteriaVersion(4, CREATED_AT, CRITERIA), 0, 5));
 
         assertThat(mvc.put()
@@ -125,7 +128,7 @@ class CriteriaControllerTest {
 
     @Test
     void save_byDefault_reevaluates() {
-        given(criteria.save(any(), anyBoolean()))
+        given(criteria.saveOver(anyInt(), any(), anyBoolean()))
                 .willReturn(new CriteriaSaved(new CriteriaVersion(4, CREATED_AT, CRITERIA), 7, 0));
 
         mvc.put()
@@ -134,7 +137,7 @@ class CriteriaControllerTest {
                 .content(CRITERIA_JSON)
                 .exchange();
 
-        verify(criteria).save(CRITERIA, true);
+        verify(criteria).saveOver(3, CRITERIA, true);
     }
 
     @Test
@@ -167,7 +170,7 @@ class CriteriaControllerTest {
 
     @Test
     void save_newRulesWithoutKeys_getKeysMadeOfTheirLabels() {
-        given(criteria.save(any(), anyBoolean()))
+        given(criteria.saveOver(anyInt(), any(), anyBoolean()))
                 .willReturn(new CriteriaSaved(new CriteriaVersion(4, CREATED_AT, CRITERIA), 0, 0));
         String body = CRITERIA_JSON
                 .replace("{\"key\": \"office\", \"label\": \"Office\"", "{\"label\": \"Office days\"")
@@ -181,7 +184,7 @@ class CriteriaControllerTest {
                 .exchange();
 
         ArgumentCaptor<Criteria> saved = ArgumentCaptor.forClass(Criteria.class);
-        verify(criteria).save(saved.capture(), eq(true));
+        verify(criteria).saveOver(eq(3), saved.capture(), eq(true));
         assertThat(saved.getValue().hardRules())
                 .extracting(HardRule::key)
                 .containsExactly("language_2", "language", "office_days");
@@ -207,8 +210,30 @@ class CriteriaControllerTest {
     }
 
     @Test
+    void save_withoutVersion_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/criteria")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CRITERIA_JSON.replace(", \"version\": 3", "")))
+                .isProblem(HttpStatus.BAD_REQUEST, "version is required");
+        verifyNoInteractions(criteria);
+    }
+
+    @Test
+    void save_anotherVersionActive_returnsConflict() {
+        given(criteria.saveOver(3, CRITERIA, true))
+                .willThrow(new ConcurrentUpdateException(StoreRefusal.CRITERIA_CHANGED.with()));
+
+        ProblemAssert.assertThat(mvc.put()
+                        .uri("/api/criteria")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CRITERIA_JSON))
+                .isProblem(HttpStatus.CONFLICT, "Criteria changed since they were read");
+    }
+
+    @Test
     void save_settingsMissing_returnsConflict() {
-        given(criteria.save(CRITERIA, true)).willThrow(new SettingsNotConfiguredException());
+        given(criteria.saveOver(3, CRITERIA, true)).willThrow(new SettingsNotConfiguredException());
 
         ProblemAssert.assertThat(mvc.put()
                         .uri("/api/criteria")

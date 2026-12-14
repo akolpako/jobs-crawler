@@ -410,7 +410,8 @@ export class CriteriaPage implements HasUnsavedChanges {
     this.saving.set(true);
     const weightsOnly = onlyWeightsChanged(this.draft(), this.active());
     try {
-      const saved = await this.api.saveCriteria(toBody(this.draft()), reevaluate);
+      const version = this.active()?.version ?? 0;
+      const saved = await this.api.saveCriteria({ ...toBody(this.draft()), version }, reevaluate);
       this.confirming.set(null);
       this.criteria.value.set(saved.version);
       this.versions.reload();

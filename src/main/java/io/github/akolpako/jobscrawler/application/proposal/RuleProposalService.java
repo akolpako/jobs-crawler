@@ -99,7 +99,7 @@ public class RuleProposalService implements ManageRuleProposalsUseCase {
             case ChangeOutcome.Changed<Criteria> changed ->
                 proposal.accept(
                         decision,
-                        criteria.saveOver(active.version(), changed.rules())
+                        criteria.saveOver(active.version(), changed.rules(), true)
                                 .version()
                                 .version());
             case ChangeOutcome.InPlace<Criteria> inPlace -> proposal.acceptInPlace(decision);

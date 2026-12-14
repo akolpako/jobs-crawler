@@ -33,7 +33,7 @@ public enum StoreRefusal implements MessageKey {
     SETTINGS_STORED("update.settings_stored"),
     SETTINGS_UNVERSIONED("update.settings_unversioned"),
     SOURCE_UNVERSIONED("update.source_unversioned"),
-    CRITERIA_NOT_ACTIVE("update.criteria_not_active"),
+    CRITERIA_CHANGED("update.criteria"),
     CRITERIA_SAVED_FIRST("update.criteria_saved_first");
 
     private final String key;

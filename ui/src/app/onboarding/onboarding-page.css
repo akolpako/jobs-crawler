@@ -249,8 +249,8 @@
     display: block;
     position: absolute;
     top: calc(100% + 11px);
-    left: var(--pad);
-    right: var(--pad);
+    left: 0;
+    right: 0;
     z-index: 5;
     padding: 4px;
     border: 1px solid var(--line-strong);

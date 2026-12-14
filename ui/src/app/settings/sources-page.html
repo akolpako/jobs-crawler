@@ -127,7 +127,8 @@
               quiet
               [label]="w().skippedIcon"
               [text]="w().skipped(name(draft))"
-              [fix]="''"
+              [fix]="w().removeSource"
+              (retried)="remove(draft.id)"
             />
           } @else {
             <details
@@ -231,6 +232,11 @@
         </app-source-card>
       } @empty {
         <p class="note">{{ w().noSources }}</p>
+      }
+    </div>
+    <div role="status">
+      @if (removed(); as source) {
+        <p class="removed notice-ok" tabindex="-1">{{ w().removed(source) }}</p>
       }
     </div>
   </div>

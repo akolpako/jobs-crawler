@@ -521,6 +521,11 @@ export const de: Catalog = {
       more: 'Mehr',
       noPlace: 'kein Ort gesetzt',
       skipped: (name) => `Übersprungen: Dieser Server hat keinen Adapter für ${name}.`,
+      removeSource: 'Quelle entfernen',
+      removeTitle: (name) => `Quelle ${name} entfernen?`,
+      removeText:
+        'Ihre Einstellungen werden vergessen. Die bereits gesammelten Stellen und Läufe bleiben.',
+      removed: (name) => `${name} wurde aus den Quellen entfernt.`,
       blockedIcon: 'Blockiert',
       skippedIcon: 'Übersprungen',
       noSources: 'Keine Quellen. Der Server legt beim Start eine für jeden Adapter an.',

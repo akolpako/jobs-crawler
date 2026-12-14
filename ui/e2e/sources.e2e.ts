@@ -1,5 +1,14 @@
 import { type Page } from '@playwright/test';
-import { dayMasks, expect, expectAccessible, SERVER, test, withoutBubble } from './fixtures';
+import {
+  dayMasks,
+  expect,
+  expectAccessible,
+  lowControls,
+  SERVER,
+  speaking,
+  test,
+  withoutBubble,
+} from './fixtures';
 
 /** "Limits reset 9 Dec 2026, 00:50" carries the day the test runs: one box for every day and hour. */
 const RESET_AT = { 'section[aria-label="jobs.ch"] .reset-at': 230 };
@@ -64,8 +73,25 @@ test.describe('Settings, sources', () => {
     );
     await expect(careers.getByRole('switch', { name: 'Collect' })).toBeDisabled();
     await expect(careers.locator('button.line')).toHaveCount(0);
-    await expect(careers.getByRole('button', { name: /^(Change|Remove) / })).toHaveCount(0);
+    await expect(careers.getByRole('button')).toHaveText(['Remove source']);
     await expect(careers.locator('details.lim')).toHaveCount(0);
+  });
+
+  test('removes a source without an adapter after a question', async ({ page, request }) => {
+    const careers = card(page, 'careers');
+    await careers.getByRole('button', { name: 'Remove source' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Remove careers?' });
+    await expect(question).toContainText('Its settings are forgotten.');
+    await expectAccessible(page, 'app-root');
+
+    await question.getByRole('button', { name: 'Remove source' }).click();
+
+    await expect(careers).toHaveCount(0);
+    await expect(page.getByText('careers is removed from the sources.')).toBeFocused();
+    await expect(card(page, 'jobs.ch')).toBeVisible();
+    const stored = await request.get(`${SERVER}/api/sources`);
+    expect((await stored.json()).map((s: { id: string }) => s.id)).not.toContain('careers');
+    await expectAccessible(page, 'app-sources-page');
   });
 
   test('opens the limits from their one line and changes one there', async ({ page }) => {
@@ -196,6 +222,52 @@ test.describe('Settings, sources, 390px', () => {
     await expect(jobsch).toHaveScreenshot('sources-reset-phone.png');
   });
 });
+
+const REMOVAL_WORDS = {
+  en: { button: 'Remove source', removed: 'careers is removed from the sources.' },
+  ru: { button: 'Удалить источник', removed: 'Источник careers удалён.' },
+  de: { button: 'Quelle entfernen', removed: 'careers wurde aus den Quellen entfernt.' },
+} as const;
+
+for (const language of ['en', 'ru', 'de'] as const) {
+  test.describe(`Settings, sources, removal at 390px, ${language}`, () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('asks and removes within the width, with controls of 40px', async ({ page }) => {
+      const words = REMOVAL_WORDS[language];
+      await speaking(page, language);
+      await page.goto('/settings/sources');
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      const sideScroll = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+
+      await card(page, 'careers').getByRole('button', { name: words.button }).click();
+      const question = page.getByRole('alertdialog');
+      await expect(question).toBeVisible();
+      expect(await lowControls(question)).toEqual([]);
+      expect(await sideScroll()).toBe(0);
+      await question.getByRole('button', { name: words.button }).click();
+
+      await expect(page.getByText(words.removed)).toBeVisible();
+      expect(await sideScroll()).toBe(0);
+    });
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`Settings, sources, without an adapter, ${theme} theme, 390px`, () => {
+    test.use({ colorScheme: theme, viewport: { width: 390, height: 844 } });
+
+    test('shows the problem line with its button', async ({ page }) => {
+      await page.goto('/settings/sources');
+
+      await expect(card(page, 'careers')).toHaveScreenshot(`sources-no-adapter-${theme}-390.png`);
+      await expectAccessible(page, 'app-sources-page');
+    });
+  });
+}
 
 async function resetLimitsOfJobsch(page: Page): Promise<void> {
   await card(page, 'jobs.ch').getByRole('button', { name: 'Reset limits of jobs.ch' }).click();

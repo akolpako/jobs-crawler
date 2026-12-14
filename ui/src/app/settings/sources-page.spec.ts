@@ -520,6 +520,123 @@ describe('SourcesPage', () => {
     expect(lines('jobs.ch', 'Keywords')[1]).toBe('Java');
   });
 
+  it('names the search page a block refused instead of the count', async () => {
+    await open([{ ...LINKEDIN, blockedSearchPage: 2, nextRunAt: FAR_COOLDOWN_UNTIL }]);
+
+    expect(foot('LinkedIn')).toContain(`blocked on page 2 · retry ${local(FAR_COOLDOWN_UNTIL)}`);
+    expect(foot('LinkedIn')).not.toContain('in a row');
+  });
+
+  describe('removing a source without an adapter', () => {
+    const removeButton = () => button('Remove source', card('swissdevjobs'));
+    const cards = () =>
+      [...element.querySelectorAll('section[aria-label]')].map((s) => s.getAttribute('aria-label'));
+    const removedLine = () => element.querySelector<HTMLElement>('.removed');
+    const refusal = () => card('swissdevjobs').querySelector('.msg')?.textContent;
+
+    async function confirmRemove(): Promise<TestRequest> {
+      await click(removeButton());
+      TestBed.inject(Confirmation).answer(true);
+      await new Promise((resolve) => setTimeout(resolve));
+      return http.expectOne((r) => r.method === 'DELETE' && r.url === '/api/sources/swissdevjobs');
+    }
+
+    async function changeKeywordOfJobsch(): Promise<void> {
+      await click(tool('Change keyword java'));
+      await type('kotlin');
+      await click(button('Done'));
+    }
+
+    it('asks first and sends nothing on Cancel', async () => {
+      await open();
+      const confirmation = TestBed.inject(Confirmation);
+
+      await click(removeButton());
+      expect(confirmation.question()).toEqual({
+        title: 'Remove swissdevjobs?',
+        text: 'Its settings are forgotten. The vacancies and runs it has already brought stay.',
+        confirm: 'Remove source',
+      });
+      confirmation.answer(false);
+      await settle();
+
+      expect(cards()).toEqual(['jobs.ch', 'LinkedIn', 'swissdevjobs']);
+    });
+
+    it('sends the version read, drops the card and says so, the other drafts kept', async () => {
+      await open([JOBSCH, { ...SWISSDEVJOBS, version: 3 }]);
+      await changeKeywordOfJobsch();
+
+      const request = await confirmRemove();
+      expect(request.request.params.get('version')).toBe('3');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+
+      expect(cards()).toEqual(['jobs.ch']);
+      expect(removedLine()?.textContent).toBe('swissdevjobs is removed from the sources.');
+      expect(document.activeElement).toBe(removedLine());
+      expect(lines('jobs.ch', 'Keywords')[0]).toBe('kotlin');
+    });
+
+    it('asks and sends once while a removal runs', async () => {
+      await open();
+      const request = await confirmRemove();
+
+      await click(removeButton());
+
+      expect(TestBed.inject(Confirmation).question()).toBeNull();
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+    });
+
+    it('shows the line of a 409, reads that source alone and sends its new version next', async () => {
+      await open();
+      await changeKeywordOfJobsch();
+
+      flushProblem(await confirmRemove(), 409, 'Source config swissdevjobs changed');
+      await new Promise((resolve) => setTimeout(resolve));
+      http
+        .expectOne('/api/sources')
+        .flush([
+          { ...JOBSCH, keywords: ['scala'], version: 5 },
+          LINKEDIN,
+          { ...SWISSDEVJOBS, version: 7 },
+        ]);
+      await settle();
+
+      expect(refusal()).toBe('Source config swissdevjobs changed');
+      expect(cards()).toEqual(['jobs.ch', 'LinkedIn', 'swissdevjobs']);
+      expect(lines('jobs.ch', 'Keywords')[0]).toBe('kotlin');
+      expect(removedLine()).toBeNull();
+      const next = await confirmRemove();
+      expect(next.request.params.get('version')).toBe('7');
+      next.flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+    });
+
+    it('keeps the line of the refusal when the sources cannot be read again', async () => {
+      await open();
+
+      flushProblem(await confirmRemove(), 409, "Source 'swissdevjobs' has an adapter");
+      await new Promise((resolve) => setTimeout(resolve));
+      http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Down' });
+      await settle();
+
+      expect(refusal()).toBe("Source 'swissdevjobs' has an adapter");
+      expect(cards()).toEqual(['jobs.ch', 'LinkedIn', 'swissdevjobs']);
+    });
+
+    it('shows the line of a 404', async () => {
+      await open();
+
+      flushProblem(await confirmRemove(), 404, "Unknown source 'swissdevjobs'");
+      await settle();
+
+      expect(refusal()).toBe("Unknown source 'swissdevjobs'");
+      expect(removedLine()).toBeNull();
+    });
+  });
+
   describe('resetting the limits', () => {
     const resetOf = (name: string) =>
       element.querySelector<HTMLButtonElement>(`button[aria-label="Reset limits of ${name}"]`);

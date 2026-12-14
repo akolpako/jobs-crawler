@@ -694,8 +694,14 @@ export class ScreenNav {
     return item.count ? `${item.name} · ${item.count}` : item.name;
   }
 
+  /**
+   * The select keeps naming the open item: a pick the parent does not follow (a guard the user cancels) leaves it
+   * there, and one it follows moves it through `selected`.
+   */
   protected pickFromSelect(event: Event): void {
-    this.picked.emit((event.target as HTMLSelectElement).value);
+    const select = event.target as HTMLSelectElement;
+    this.picked.emit(select.value);
+    select.value = this.selected();
   }
 
   protected isLabel(entry: ScreenNavItem | ScreenNavLabel): entry is ScreenNavLabel {

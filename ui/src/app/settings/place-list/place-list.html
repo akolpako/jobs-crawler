@@ -21,29 +21,27 @@
       @if (country.towns; as towns) {
         <span class="cstate" [attr.data-towns]="country.id">
           <app-status-icon [kind]="towns.icon" />
-          <span [appTip]="towns.title || null" [tipReach]="!!towns.title"
-            >{{ towns.text }}
-            @if (towns.action === 'Update') {
-              <button
-                type="button"
-                class="add"
-                [disabled]="busy()"
-                [attr.aria-label]="w().updateTownsOf(country.place.name)"
-                (click)="updateTowns(country.id)"
-              >
-                {{ w().update }}
-              </button>
-            } @else if (towns.action === 'Retry') {
-              <button
-                type="button"
-                class="btn small"
-                [disabled]="busy()"
-                (click)="updateTowns(country.id)"
-              >
-                {{ t().common.retry }}
-              </button>
-            }
-          </span>
+          <span [appTip]="towns.title || null" [tipReach]="!!towns.title">{{ towns.text }}</span>
+          @if (towns.action === 'Update') {
+            <button
+              type="button"
+              class="add"
+              [disabled]="busy()"
+              [attr.aria-label]="w().updateTownsOf(country.place.name)"
+              (click)="updateTowns(country.id)"
+            >
+              {{ w().update }}
+            </button>
+          } @else if (towns.action === 'Retry') {
+            <button
+              type="button"
+              class="btn small"
+              [disabled]="busy()"
+              (click)="updateTowns(country.id)"
+            >
+              {{ t().common.retry }}
+            </button>
+          }
         </span>
       }
     </div>

@@ -257,4 +257,8 @@ li {
   .open {
     min-height: 40px;
   }
+  /* Update keeps its 40px touch area but stands in the line of the town count. */
+  .cstate .add {
+    margin-block: -10px;
+  }
 }

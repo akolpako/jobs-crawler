@@ -478,6 +478,26 @@ test.describe('Settings, places', () => {
     await expect(page.getByRole('heading', { name: 'Places', exact: true })).toBeVisible();
   });
 
+  test.describe('by touch at 390px', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('a tap on Update downloads the towns, not the bubble of their count', async ({ page }) => {
+      await screen.open();
+      const update = screen
+        .towns()
+        .getByRole('button', { name: 'Update the towns of Switzerland' });
+      const box = await update.boundingBox();
+      const sent = page.waitForRequest(
+        (request) => request.method() === 'POST' && request.url().endsWith('/towns'),
+      );
+
+      await page.touchscreen.tap(box!.x + box!.width / 2, box!.y + box!.height / 2);
+
+      await sent;
+      await expect(page.locator('.tip-bubble')).toBeHidden();
+    });
+  });
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 

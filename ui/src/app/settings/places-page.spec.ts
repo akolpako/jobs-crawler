@@ -85,6 +85,12 @@ describe('PlacesPage', () => {
     return part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   }
 
+  function townsLine(): string {
+    return [...element.querySelectorAll('[data-towns=ch] > :not(app-status-icon)')]
+      .map(words)
+      .join(' ');
+  }
+
   function sourceLinks(part: Element | null): (string | null)[][] {
     return [...(part?.querySelectorAll('a') ?? [])].map((link) => [
       words(link),
@@ -261,9 +267,7 @@ describe('PlacesPage', () => {
           .slice(0, 4)
           .map((row) => words(row.querySelector('.pkind'))),
       ).toEqual(['страна', 'город', 'город', 'город · Zug']);
-      expect(words(element.querySelector('[data-towns=ch] > span'))).toMatch(
-        /^13 200 населённых пунктов Обновить$/,
-      );
+      expect(townsLine()).toMatch(/^13 200 населённых пунктов Обновить$/);
     });
 
     it('lists the places by country, flat and by name, with their kind and where they stand', async () => {
@@ -292,9 +296,7 @@ describe('PlacesPage', () => {
     it('says under the country that its towns are downloaded', async () => {
       await open();
 
-      expect(words(element.querySelector('[data-towns=ch] > span'))).toMatch(
-        /^13 200 towns Update$/,
-      );
+      expect(townsLine()).toMatch(/^13 200 towns Update$/);
     });
 
     it('gives an example vacancy of a spelling in its tooltip', async () => {
@@ -895,7 +897,7 @@ describe('PlacesPage', () => {
         ),
       };
       await open(loading);
-      const said = words(element.querySelector('[data-towns=ch] > span'));
+      const said = townsLine();
 
       vi.advanceTimersByTime(3000);
       await reread();
@@ -925,7 +927,7 @@ describe('PlacesPage', () => {
       };
       await open(failed);
 
-      expect(words(element.querySelector('[data-towns=ch] > span'))).toBe(
+      expect(townsLine()).toBe(
         'Its towns were not downloaded: download.geonames.org did not answer. Only its larger cities are found. Retry',
       );
     });

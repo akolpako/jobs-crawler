@@ -167,6 +167,16 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     return http.expectOne({ method: 'POST', url: '/api/onboarding' });
   }
 
+  function modelRead(
+    failing: string,
+    url: string,
+    reads: Record<string, unknown>,
+  ): Parameters<TestRequest['flush']> {
+    return failing === url
+      ? [null, { status: 503, statusText: 'Unavailable' }]
+      : [reads[url] as object];
+  }
+
   async function onSummary(answers: Partial<AnswersSnapshot> = {}, key = NO_KEY): Promise<void> {
     await openOn(10, answers);
     if (answers.mode === 'builtin') http.expectOne('/api/model/key').flush(key);
@@ -347,6 +357,33 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(localStorage.getItem(DRAFT_KEY)).not.toContain('sk-ant');
       expect(answers().tier).toBe('quality');
     });
+
+    it.each(['/api/model/settings', '/api/model/choices'])(
+      'keeps the tier names and reads the models again when %s fails',
+      async (failing) => {
+        await openOn(8, { mode: 'builtin' });
+        http.expectOne('/api/model/key').flush(NO_KEY);
+        const reads = { '/api/model/settings': SETTINGS, '/api/model/choices': EXPECTED };
+        http
+          .expectOne('/api/model/settings')
+          .flush(...modelRead(failing, '/api/model/settings', reads));
+        http
+          .expectOne('/api/model/choices')
+          .flush(...modelRead(failing, '/api/model/choices', reads));
+        await turn();
+
+        expect(problems()).toEqual(['The models did not load: the server did not answer. · Retry']);
+        expect(element.querySelectorAll('input[name=ob-tier]')).toHaveLength(3);
+        expect(element.querySelectorAll('.tiers .cost')).toHaveLength(0);
+
+        await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
+        http.expectOne(failing).flush(reads[failing as keyof typeof reads]);
+        await turn();
+
+        expect(problems()).toEqual([]);
+        expect(element.querySelectorAll('.tiers .cost')).toHaveLength(3);
+      },
+    );
   });
 
   describe('page 9', () => {
@@ -405,6 +442,26 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await turn();
 
       expect(text(element.querySelector('h1'))).toBe('Where to search?');
+    });
+
+    it('shows the summary when the key could not be read and reads it again', async () => {
+      await openOn(10, { mode: 'builtin' });
+      http.expectOne('/api/model/key').flush(null, { status: 503, statusText: 'Unavailable' });
+      await turn();
+
+      expect(problems()).toEqual([
+        'The API key did not load: the server did not answer. · Retry',
+        'A collection will find nothing: no source is on. · Switch on sources',
+      ]);
+      expect(text(element.querySelector('.sum li'))).toBe('Countries: SwitzerlandChange');
+
+      await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
+      http.expectOne('/api/model/key').flush(ACCEPTED_KEY);
+      await turn();
+
+      expect(problems()).toEqual([
+        'A collection will find nothing: no source is on. · Switch on sources',
+      ]);
     });
 
     it('reads no key with the agent', async () => {

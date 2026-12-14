@@ -2726,6 +2726,7 @@ export const en = {
       copy: 'Copy',
       copied: 'Copied',
       later: 'Set the key later',
+      modelsFailed: 'The models did not load: the server did not answer.',
       models: 'Models',
       sent: 'Vacancy texts, your criteria and company names go to Anthropic; CVs, letters and applications do not.',
       info: [
@@ -2788,6 +2789,7 @@ export const en = {
       changeOf: (part: string) => `Change: ${part}`,
       lackSites: 'A collection will find nothing: no source is on.',
       lackKey: 'The built-in evaluation will not start: no API key.',
+      keyFailed: 'The API key did not load: the server did not answer.',
       saving: 'Saving…',
       notSaved: (message: string) => `Not saved: ${message}`,
       conflict: 'The settings were already saved in another tab.',

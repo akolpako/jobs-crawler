@@ -104,6 +104,9 @@ const APP_STAGES: readonly StageKey[] = ['collect', 'evaluate', 'review'];
             </p>
             <section class="part" aria-labelledby="h-tier">
               <h2 id="h-tier">{{ w().models }} · {{ t().settings.ai.perHundred }}</h2>
+              @if (modelsFailed()) {
+                <app-load-problem [text]="w().modelsFailed" (retried)="reloadModels()" />
+              }
               <div class="tiers" role="radiogroup" aria-labelledby="h-tier">
                 @for (row of tiers(); track row.tier) {
                   <label [class.on]="row.chosen">
@@ -354,11 +357,18 @@ export class EvaluateStep {
 
   /** The tier chosen here, or the one the server keeps. */
   private readonly tier = computed<Tier>(
-    () => this.answers.tier() ?? this.settings.value()?.tier ?? 'balanced',
+    () => this.answers.tier() ?? this.storedSettings()?.tier ?? 'balanced',
+  );
+  /** A failed read keeps the tier names without prices and offers to read again. */
+  protected readonly modelsFailed = computed(
+    () => !!this.settings.error() || !!this.choices.error(),
+  );
+  private readonly storedSettings = computed(() =>
+    this.settings.hasValue() ? this.settings.value() : undefined,
   );
   protected readonly tiers = computed(() => {
-    const choices = this.choices.value();
-    const settings = this.settings.value();
+    const choices = this.choices.hasValue() ? this.choices.value() : undefined;
+    const settings = this.storedSettings();
     return TIERS.map((tier) => {
       const choice = choices?.tiers.find((c) => c.tier === tier);
       const view = choices && choice && settings ? tierView(choices, choice, settings) : null;
@@ -370,6 +380,11 @@ export class EvaluateStep {
       };
     });
   });
+
+  protected reloadModels(): void {
+    if (this.settings.error()) this.settings.reload();
+    if (this.choices.error()) this.choices.reload();
+  }
 
   protected pickTier(tier: Tier): void {
     this.answers.change(this.answers.tier, tier);

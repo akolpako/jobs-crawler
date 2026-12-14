@@ -452,6 +452,87 @@ describe('CriteriaPage', () => {
     expect(element.querySelector('details.versions')).toBeNull();
   });
 
+  describe('a save refused as stale', () => {
+    const THEIRS: CriteriaVersion = { ...ACTIVE, version: 4, notes: 'Their notes.' };
+    const line = () => element.querySelector<HTMLElement>('app-save-bar app-save-conflict')!;
+
+    async function refused(): Promise<void> {
+      await open();
+      await openItem('Pluses', 'Lead scope');
+      await type('Text', 'Lead or Staff scope');
+      await click('Save as version 4');
+      http.expectOne('/api/criteria/reevaluation').flush({ count: 2 });
+      await settle();
+      await click('Save and evaluate again');
+      flushProblem(
+        http.expectOne((r) => r.method === 'PUT'),
+        409,
+        'Criteria changed since they were read',
+      );
+      await settle();
+    }
+
+    async function reload(): Promise<void> {
+      await click('Reload and keep my changes', line());
+      http.expectOne('/api/criteria').flush(THEIRS);
+      http.expectOne('/api/criteria/versions').flush([THEIRS, ACTIVE, OLDER]);
+      await settle();
+    }
+
+    it('keeps the typed text and shows the server text in the focused line', async () => {
+      await refused();
+
+      expect(lines('Pluses')[1]).toContain('Lead or Staff scope');
+      expect(line().querySelector('.text')?.textContent).toBe(
+        'Criteria changed since they were read',
+      );
+      expect(document.activeElement).toBe(line());
+      expect(button('Save as version 4').disabled).toBe(true);
+    });
+
+    it('puts the typed text on top of the stored criteria, and saves over their version', async () => {
+      await refused();
+      await reload();
+
+      expect(lines('Pluses')[1]).toContain('Lead or Staff scope');
+      expect(lines('Notes for the agent')).toEqual(['Their notes.']);
+      expect(line()).toBeNull();
+      expect(document.activeElement).toBe(element.querySelector('.notice-ok'));
+      await click('Save as version 5');
+      http.expectOne('/api/criteria/reevaluation').flush({ count: 0 });
+      await settle();
+      await click('Save', element.querySelector('.confirm')!);
+      const put = http.expectOne((r) => r.method === 'PUT');
+      expect([put.request.body.version, put.request.body.plus[0].text]).toEqual([
+        4,
+        'Lead or Staff scope',
+      ]);
+      put.flush({
+        version: { ...THEIRS, version: 5 },
+        reevaluated: 0,
+        rescored: 0,
+      });
+      await vi.waitFor(() => http.expectOne('/api/criteria/versions').flush([]));
+      await settle();
+    });
+
+    it('reads the stored criteria on Discard and leaves the focus on the title', async () => {
+      await refused();
+
+      button('Discard').click();
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne('/api/criteria').flush(THEIRS);
+      });
+      http.expectOne('/api/criteria/versions').flush([THEIRS, ACTIVE, OLDER]);
+      await settle();
+
+      expect(lines('Notes for the agent')).toEqual(['Their notes.']);
+      expect(saveBar()).toBeNull();
+      expect(document.activeElement).toBe(element.querySelector('h2'));
+    });
+  });
+
   describe('leaving the page', () => {
     it('goes without a question when nothing is changed', async () => {
       await open();

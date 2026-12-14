@@ -179,8 +179,9 @@ export const en = {
     general: 'General',
     notConfigured:
       'Settings are not configured yet. Start the server with a preset (JOBS_PRESET) to load them.',
-    conflict:
-      'The settings changed since you opened them. They are read again; make your change again.',
+    rebased:
+      'The stored version is loaded with your unsaved changes on top. Where both changed the same value, yours is shown: check and save.',
+    alreadyStored: 'The stored version is loaded. It already holds your changes.',
     parts: {
       proposals: 'Proposals',
       criteria: 'Criteria',
@@ -534,8 +535,6 @@ export const en = {
       noSources: 'No sources. The server adds one for each adapter when it starts.',
       savedOn: (name: string) => `Saved. The next collection reads ${name}.`,
       savedOff: (name: string) => `Saved. ${name} is off: the next collection skips it.`,
-      conflict: (name: string) =>
-        `Someone saved ${name} while you edited it. The page shows the saved settings now; make your change again.`,
       nothingToReset: (name: string) =>
         `Nothing to reset: ${name} sent no requests today and may run now.`,
       resetRunning: (name: string) =>
@@ -1137,6 +1136,7 @@ export const en = {
       added: (n: number) => `${num(n)} new`,
       removed: (n: number) => `${num(n)} removed`,
     },
+    saveConflict: { reload: 'Reload and keep my changes' },
     screenNav: { label: 'Lists', all: 'All', other: 'Other lists', waiting: 'Waiting for you' },
     sheet: { pane: 'Details' },
     table: { empty: 'Nothing here.' },

@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { SourceBadge } from '../../api/source';
+import { SaveConflict } from '../../shared/save-conflict/save-conflict';
 
 /** What a save of the card said: done, or what went wrong. */
 export interface CardMessage {
@@ -17,6 +18,7 @@ export interface CardMessage {
  */
 @Component({
   selector: 'app-source-card',
+  imports: [SaveConflict],
   template: `
     <section class="src" [class.dirty]="dirty()" [attr.aria-label]="name()">
       <div class="head">
@@ -44,9 +46,18 @@ export interface CardMessage {
       <ng-content select="[limits]" />
       <div class="messages" aria-live="polite">
         @if (message(); as note) {
-          <p class="msg" [class]="'notice-' + note.kind">{{ note.text }}</p>
+          <p
+            class="msg"
+            tabindex="-1"
+            [attr.data-note]="id()"
+            [class]="'notice-' + note.kind"
+            [textContent]="note.text"
+          ></p>
         }
       </div>
+      @if (conflict(); as text) {
+        <app-save-conflict class="refused" [text]="text" (reloaded)="reloaded.emit()" />
+      }
       <div class="foot">
         <ng-content select="[foot]" />
         @if (dirty()) {
@@ -65,7 +76,7 @@ export interface CardMessage {
               type="button"
               class="btn small primary"
               data-edit-handoff
-              [disabled]="busy()"
+              [disabled]="busy() || conflict() !== null"
               (click)="save.emit()"
             >
               {{ w().save }}
@@ -125,7 +136,8 @@ export interface CardMessage {
     .body {
       padding: 0 14px 12px;
     }
-    .msg {
+    .msg,
+    .refused {
       margin: 12px 14px;
     }
     .foot:empty {
@@ -174,11 +186,14 @@ export class SourceCard {
   /** A save runs: the switch and the buttons wait. */
   readonly busy = input(false);
   readonly message = input<CardMessage | null>(null);
+  /** The server's words of a save refused as stale: the save waits until the source is read again. */
+  readonly conflict = input<string | null>(null);
 
   /** The user flips the switch. */
   readonly toggled = output<boolean>();
   readonly save = output<void>();
   readonly discard = output<void>();
+  readonly reloaded = output<void>();
 
   protected switched(event: Event): void {
     this.toggled.emit((event.target as HTMLInputElement).checked);

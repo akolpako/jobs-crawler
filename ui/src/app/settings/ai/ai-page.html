@@ -1,6 +1,6 @@
 <div class="screen-head">
   <div>
-    <h2>{{ t().settings.parts.ai }}</h2>
+    <h2 #heading tabindex="-1">{{ t().settings.parts.ai }}</h2>
   </div>
 </div>
 @if (loadError(); as error) {
@@ -238,16 +238,26 @@
   </form>
   <div aria-live="polite">
     @if (message(); as note) {
-      <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+      <p
+        #note
+        tabindex="-1"
+        class="message"
+        [class]="'notice-' + note.kind"
+        [textContent]="note.text"
+      ></p>
     }
   </div>
   <app-save-bar
     class="savebar"
     [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
     [busy]="saving()"
-    [holdSave]="aiForm().invalid()"
+    [holdSave]="aiForm().invalid() || conflict() !== null"
     [saveLabel]="saving() ? w().saving : w().save"
     (save)="save()"
     (discard)="discard()"
-  />
+  >
+    @if (conflict(); as text) {
+      <app-save-conflict [text]="text" (reloaded)="reloadKeeping()" />
+    }
+  </app-save-bar>
 }

@@ -530,25 +530,49 @@ describe('AiPage', () => {
       http.match(() => true);
     });
 
-    it('reads the settings again after a 409', async () => {
+    it('keeps the choices over a stale save and puts them on top of the stored ones', async () => {
       await open();
+      document.body.appendChild(element);
       await pick('economy');
 
       await save();
       flushProblem(
         http.expectOne({ method: 'PUT', url: '/api/model/settings' }),
         409,
-        'Changed meanwhile.',
+        'AI settings changed since they were read, or are gone',
       );
-      await fixture.whenStable();
-      TestBed.tick();
-      http.expectOne('/api/model/settings').flush({ ...SETTINGS, version: 6 });
       await fixture.whenStable();
 
-      expect(radio('balanced').checked).toBe(true);
-      expect(text(element.querySelector('.notice-error'))).toBe(
-        'The settings changed since you opened them. They are read again; make your change again.',
+      const line = await vi.waitFor(() => {
+        TestBed.tick();
+        const shown = element.querySelector<HTMLElement>('app-save-bar app-save-conflict');
+        expect(shown).not.toBeNull();
+        return shown!;
+      });
+      expect(radio('economy').checked).toBe(true);
+      expect(text(line.querySelector('.text'))).toBe(
+        'AI settings changed since they were read, or are gone',
       );
+      expect(document.activeElement).toBe(line);
+      expect(saveButton().disabled).toBe(true);
+
+      line.querySelector('button')!.click();
+      await vi.waitFor(() =>
+        http.expectOne('/api/model/settings').flush({ ...SETTINGS, briefs: false, version: 6 }),
+      );
+      await fixture.whenStable();
+
+      expect(radio('economy').checked).toBe(true);
+      expect(checkbox('Company briefs').checked).toBe(false);
+      expect(document.activeElement).toBe(element.querySelector('.notice-ok'));
+      await save();
+      expect(http.expectOne({ method: 'PUT', url: '/api/model/settings' }).request.body).toEqual({
+        ...SETTINGS,
+        tier: 'economy',
+        briefs: false,
+        version: 6,
+      });
+      element.remove();
     });
   });
 

@@ -1,15 +1,26 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, Injector, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { form, FormField, max, min, required, submit, validate } from '@angular/forms/signals';
 import { JobsApi } from '../../api/jobs-api';
-import { ModelChoices, ModelKey, ModelTier } from '../../api/model';
+import { ModelChoices, ModelKey, ModelSettings, ModelTier } from '../../api/model';
 import { problemMessage } from '../../api/problem';
 import { I18n } from '../../i18n/i18n';
 import { PipelineStore } from '../../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../../routing/unsaved-changes';
-import { AiDraft, draftChanges, toDraft, toSettings } from './ai-draft';
+import { AiDraft, draftChanges, rebaseDraft, toDraft, toSettings } from './ai-draft';
 import { LoadProblem } from '../../shared/load-problem/load-problem';
 import { SaveBar } from '../../shared/save-bar/save-bar';
+import { SaveConflict } from '../../shared/save-conflict/save-conflict';
+import { focusWhenRendered } from '../../shared/focus';
 import { Tip } from '../../shared/tip/tip';
 import { AiKeyCard } from './ai-key-card';
 import {
@@ -47,7 +58,7 @@ interface ListedModel {
  */
 @Component({
   selector: 'app-ai-page',
-  imports: [FormField, AiKeyCard, LoadProblem, SaveBar, Tip],
+  imports: [FormField, AiKeyCard, LoadProblem, SaveBar, SaveConflict, Tip],
   templateUrl: './ai-page.html',
   styleUrls: ['./ai-page.css', '../switch.css'],
 })
@@ -56,6 +67,8 @@ export class AiPage implements HasUnsavedChanges {
   /** The pipeline store is asked for only when the key or the settings change, as the shell has it already. */
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18n);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly note = viewChild<ElementRef<HTMLElement>>('note');
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().settings.ai);
   protected readonly tiers = TIERS;
@@ -112,6 +125,8 @@ export class AiPage implements HasUnsavedChanges {
   );
   protected readonly saving = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The server's words of a save refused as stale; `null` once the stored version is read again. */
+  protected readonly conflict = signal<string | null>(null);
 
   /** Whether the tiers show the models of a check of the key, not the first ones of their lists. */
   protected readonly checked = computed(() => (this.lastChoices()?.checkedAt ?? null) !== null);
@@ -185,12 +200,40 @@ export class AiPage implements HasUnsavedChanges {
     return `${what} ${models}${this.checked() ? '' : ` · ${w.expected}`}`;
   }
 
-  /** Back to the saved settings. */
+  /** Back to the saved settings; after a refused save those are read again. */
   protected discard(): void {
     if (!this.settings.hasValue()) return;
     this.draft.set(toDraft(this.settings.value()));
     this.aiForm().reset();
     this.message.set(null);
+    if (this.conflict() !== null) {
+      this.conflict.set(null);
+      this.settings.reload();
+    }
+    focusWhenRendered(this.injector, () => this.heading()?.nativeElement ?? null);
+  }
+
+  /** Reads the stored settings and puts the user's unsaved choices back on top. */
+  protected async reloadKeeping(): Promise<void> {
+    if (!this.settings.hasValue()) return;
+    let stored: ModelSettings;
+    try {
+      stored = await this.api.readModelSettings();
+    } catch (error) {
+      this.conflict.set(problemMessage(error, this.t().problem));
+      return;
+    }
+    const draft = rebaseDraft(this.settings.value(), this.draft(), stored);
+    this.settings.value.set(stored);
+    this.draft.set(draft);
+    this.conflict.set(null);
+    const words = this.t().settings;
+    this.say('ok', this.unsavedChanges() > 0 ? words.rebased : words.alreadyStored);
+  }
+
+  private say(kind: 'ok' | 'error', text: string): void {
+    this.message.set({ kind, text });
+    focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
   }
 
   /** The models of a row that stand in for others, each once: Prepare often stands in where the rating does. */
@@ -240,12 +283,13 @@ export class AiPage implements HasUnsavedChanges {
     const saved = this.settings.value();
     submit(this.aiForm, async () => {
       this.message.set(null);
+      this.conflict.set(null);
       this.saving.set(true);
       try {
         this.settings.value.set(await this.api.saveModelSettings(toSettings(this.draft(), saved)));
         this.aiForm().reset();
         this.injector.get(PipelineStore).reload();
-        this.message.set({ kind: 'ok', text: this.w().saved });
+        this.say('ok', this.w().saved);
       } catch (error) {
         this.refused(error);
       } finally {
@@ -256,11 +300,10 @@ export class AiPage implements HasUnsavedChanges {
 
   private refused(error: unknown): void {
     if (error instanceof HttpErrorResponse && error.status === 409) {
-      this.settings.reload();
-      this.message.set({ kind: 'error', text: this.t().settings.conflict });
+      this.conflict.set(problemMessage(error, this.t().problem));
       return;
     }
-    this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+    this.say('error', problemMessage(error, this.t().problem));
   }
 
   protected i18nDate(day: string): string {

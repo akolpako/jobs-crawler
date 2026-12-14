@@ -484,23 +484,93 @@ describe('SourcesPage', () => {
     expect(lines('jobs.ch', 'Keywords')[0]).toBe('kotlin');
   });
 
-  it('reads the source again after a conflict and says so', async () => {
-    await open();
-    await click(card('jobs.ch').querySelector<HTMLInputElement>('input[role="switch"]')!);
-    await click(button('Save', card('jobs.ch')));
-    flushProblem(http.expectOne('/api/sources/jobsch'), 409, 'Source config jobsch changed');
-    await new Promise((resolve) => setTimeout(resolve));
-    TestBed.tick();
-    http.expectOne('/api/sources').flush([{ ...JOBSCH, keywords: ['java'], version: 5 }, LINKEDIN]);
-    await settle();
+  describe('a save refused as stale', () => {
+    const THEIRS: SourceConfig = { ...JOBSCH, keywords: ['java', 'kotlin'], version: 5 };
+    const line = () => card('jobs.ch').querySelector<HTMLElement>('app-save-conflict')!;
 
-    expect(card('jobs.ch').querySelector('.msg')?.textContent).toBe(
-      'Someone saved jobs.ch while you edited it. The page shows the saved settings now; make your change again.',
-    );
-    expect(lines('jobs.ch', 'Keywords')).toEqual(['java']);
-    expect(card('jobs.ch').querySelector<HTMLInputElement>('input[role="switch"]')!.checked).toBe(
-      true,
-    );
+    async function refused(): Promise<void> {
+      await open();
+      await click(tool('Change keyword spring boot'));
+      await type('quarkus');
+      await click(button('Save', card('jobs.ch')));
+      flushProblem(http.expectOne('/api/sources/jobsch'), 409, 'Source config jobsch changed');
+      await settle();
+    }
+
+    it('keeps the typed keyword and shows the server text in the focused line', async () => {
+      await refused();
+
+      expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'quarkus']);
+      expect(line().querySelector('.text')?.textContent).toBe('Source config jobsch changed');
+      expect(document.activeElement).toBe(line());
+      expect(button('Save', card('jobs.ch')).disabled).toBe(true);
+    });
+
+    it('puts the typed keyword on top of the stored source, and saves over its version', async () => {
+      await refused();
+
+      await click(line().querySelector('button')!);
+      http.expectOne('/api/sources').flush([THEIRS, LINKEDIN]);
+      await settle();
+
+      expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'kotlin', 'quarkus']);
+      expect(line()).toBeNull();
+      expect(document.activeElement).toBe(card('jobs.ch').querySelector('.msg'));
+      await click(button('Save', card('jobs.ch')));
+      const put = http.expectOne('/api/sources/jobsch');
+      expect([put.request.body.keywords, put.request.body.version]).toEqual([
+        ['java', 'kotlin', 'quarkus'],
+        5,
+      ]);
+      put.flush({ ...THEIRS, keywords: put.request.body.keywords, version: 6 });
+      await settle();
+      expect(card('jobs.ch').querySelector('app-source-card .actions')).toBeNull();
+    });
+
+    it('asks to reset with the stored numbers while the typed draft is older', async () => {
+      await refused();
+
+      await click(element.querySelector('button[aria-label="Reset limits of jobs.ch"]')!);
+      http.expectOne('/api/sources').flush([{ ...THEIRS, requestsToday: 7 }, LINKEDIN]);
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+
+      expect(TestBed.inject(Confirmation).question()?.text).toContain('from 7 to 0');
+      expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'quarkus']);
+      TestBed.inject(Confirmation).answer(false);
+      await settle();
+    });
+
+    it('removes a source that lost its adapter with the version stored now', async () => {
+      await refused();
+      await click(element.querySelector('button[aria-label="Reset limits of jobs.ch"]')!);
+      const gone = { ...THEIRS, adapter: false, requestsToday: 7 };
+      http.expectOne('/api/sources').flush([gone, LINKEDIN]);
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      TestBed.inject(Confirmation).answer(false);
+      await settle();
+
+      await click(button('Remove source', card('jobs.ch')));
+      TestBed.inject(Confirmation).answer(true);
+      await new Promise((resolve) => setTimeout(resolve));
+
+      const request = http.expectOne((r) => r.method === 'DELETE');
+      expect(request.request.urlWithParams).toContain('version=5');
+      request.flush(null);
+      await settle();
+    });
+
+    it('reads the stored source on Discard', async () => {
+      await refused();
+
+      await click(button('Discard', card('jobs.ch')));
+      http.expectOne('/api/sources').flush([THEIRS, LINKEDIN]);
+      await settle();
+
+      expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'kotlin']);
+      expect(line()).toBeNull();
+    });
   });
 
   it('shows the error of a refused save and keeps the draft', async () => {

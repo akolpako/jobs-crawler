@@ -17,16 +17,19 @@
 
     <div class="srcs">
       @for (draft of drafts(); track draft.id) {
-        @let adapter = draft.saved.adapter;
+        @let source = stored(draft);
+        @let adapter = source.adapter;
         <app-source-card
           [id]="draft.id"
           [name]="name(draft)"
-          [badge]="draft.saved.badge"
+          [badge]="source.badge"
           [adapter]="adapter"
           [enabled]="draft.enabled"
           [dirty]="dirty(draft)"
           [busy]="saving() === draft.id"
           [message]="messages()[draft.id] ?? null"
+          [conflict]="conflicts()[draft.id] ?? null"
+          (reloaded)="reloadKeeping(draft.id)"
           (toggled)="toggle(draft.id, $event)"
           (save)="save(draft.id)"
           (discard)="discard(draft.id)"
@@ -192,12 +195,10 @@
                 ><b>{{ formats().number(reach.searches) }}</b>
                 {{ w().searchesWord(reach.searches) }} · {{ w().pagesARun(reach.pages) }}</span
               >
-              @if (draft.saved.requestsToday > 0) {
+              @if (source.requestsToday > 0) {
                 <span class="today"
                   >{{ w().requestsToday }}
-                  <app-usage
-                    [used]="draft.saved.requestsToday"
-                    [limit]="draft.saved.limits.requestsPerDay"
+                  <app-usage [used]="source.requestsToday" [limit]="source.limits.requestsPerDay"
                 /></span>
               }
               @if (blocked(draft); as blocked) {

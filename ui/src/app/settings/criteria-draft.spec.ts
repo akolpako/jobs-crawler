@@ -8,6 +8,7 @@ import {
   newId,
   nextNumber,
   onlyWeightsChanged,
+  rebaseCriteria,
   signedWeight,
   stateOf,
   strongestFirst,
@@ -204,5 +205,74 @@ describe('criteria draft', () => {
     expect(keyPreview('Office days')).toBe('office_days');
     expect(keyPreview(' Sprache: Deutsch! ')).toBe('sprache_deutsch');
     expect(keyPreview('Entwicklerin Zürich')).toBe('entwicklerin_zurich');
+  });
+});
+
+describe('rebaseCriteria', () => {
+  const BEFORE = { plus: 1, minus: 2 };
+  const THEIRS: CriteriaVersion = {
+    ...VERSION,
+    version: 4,
+    hardRules: [{ ...VERSION.hardRules[0], fail: 'German C2' }, VERSION.hardRules[1]],
+    plus: [VERSION.plus[0], { n: 2, text: 'Their plus', weight: 1, label: null }],
+    notes: 'Their notes.',
+  };
+  const USED = { plus: 2, minus: 2 };
+
+  const rebased = (draft: CriteriaDraft, now = THEIRS, used = USED) =>
+    toBody(rebaseCriteria(draft, now, BEFORE, used));
+
+  it('is the stored criteria when the user changed nothing', () => {
+    const draft = rebaseCriteria(toDraft(VERSION), THEIRS, BEFORE, USED);
+
+    expect(toBody(draft)).toEqual(toBody(toDraft(THEIRS)));
+    expect(changesOf(draft)).toEqual({ changed: 0, added: 0, removed: 0 });
+  });
+
+  it('keeps the changed field and takes the stored one for the others', () => {
+    const draft = changed(toDraft(VERSION), 'hardRules', { pass: 'B2' });
+
+    expect(rebased(draft).hardRules[0]).toEqual(
+      expect.objectContaining({ fail: 'German C2', pass: 'B2' }),
+    );
+  });
+
+  it('keeps the changed notes and a removal', () => {
+    const [consulting] = toDraft(VERSION).minus;
+    const draft = {
+      ...toDraft(VERSION),
+      notes: 'My notes.',
+      minus: [{ ...consulting, removed: true }],
+    };
+
+    expect([rebased(draft).notes, rebased(draft).minus]).toEqual(['My notes.', []]);
+  });
+
+  it('gives a new plus the next free number when another save took its own', () => {
+    const draft = toDraft(VERSION);
+    const added = { ...draft, plus: [...draft.plus, weighted(2, 3)] };
+
+    expect(rebased(added).plus.map((plus) => [plus.n, plus.text])).toEqual([
+      [1, 'Lead scope'],
+      [2, 'Their plus'],
+      [3, 'rule 2'],
+    ]);
+  });
+
+  it('does not give a new plus a number another save used and removed', () => {
+    const draft = toDraft(VERSION);
+    const added = { ...draft, plus: [...draft.plus, weighted(2, 3)] };
+
+    expect(rebased(added, VERSION).plus.map((plus) => plus.n)).toEqual([1, 3]);
+  });
+
+  it('brings back a changed item that is gone as a new one, so its text stays', () => {
+    const draft = changed(toDraft(VERSION), 'minus', { text: 'Consulting abroad' });
+
+    const result = rebaseCriteria(draft, { ...THEIRS, minus: [] }, BEFORE, USED);
+
+    expect(result.minus.map((item) => [item.value.text, stateOf('minus', item)])).toEqual([
+      ['Consulting abroad', 'new'],
+    ]);
   });
 });

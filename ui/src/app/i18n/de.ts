@@ -175,8 +175,9 @@ export const de: Catalog = {
     general: 'Allgemein',
     notConfigured:
       'Die Einstellungen sind noch nicht eingerichtet. Starten Sie den Server mit einem Preset (JOBS_PRESET), um sie zu laden.',
-    conflict:
-      'Die Einstellungen haben sich geändert, seit Sie sie geöffnet haben. Sie sind neu gelesen; nehmen Sie Ihre Änderung erneut vor.',
+    rebased:
+      'Die gespeicherte Version ist geladen, Ihre ungespeicherten Änderungen liegen darüber. Wo beide denselben Wert geändert haben, steht Ihrer: prüfen und speichern.',
+    alreadyStored: 'Die gespeicherte Version ist geladen. Sie enthält Ihre Änderungen bereits.',
     parts: {
       proposals: 'Vorschläge',
       criteria: 'Kriterien',
@@ -531,8 +532,6 @@ export const de: Catalog = {
       noSources: 'Keine Quellen. Der Server legt beim Start eine für jeden Adapter an.',
       savedOn: (name) => `Gespeichert. Die nächste Sammlung liest ${name}.`,
       savedOff: (name) => `Gespeichert. ${name} ist aus: die nächste Sammlung überspringt sie.`,
-      conflict: (name) =>
-        `Jemand hat ${name} gespeichert, während Sie es bearbeitet haben. Die Seite zeigt jetzt die gespeicherten Einstellungen; nehmen Sie Ihre Änderung erneut vor.`,
       nothingToReset: (name) =>
         `Nichts zurückzusetzen: ${name} hat heute keine Anfragen gesendet und darf jetzt laufen.`,
       resetRunning: (name) =>
@@ -1114,6 +1113,7 @@ export const de: Catalog = {
       added: (count) => `${num(count)} neu`,
       removed: (count) => `${num(count)} entfernt`,
     },
+    saveConflict: { reload: 'Neu laden, meine Änderungen behalten' },
     screenNav: { label: 'Listen', all: 'Alle', other: 'Weitere Listen', waiting: 'Wartet auf Sie' },
     sheet: { pane: 'Details' },
     table: { empty: 'Hier ist nichts.' },

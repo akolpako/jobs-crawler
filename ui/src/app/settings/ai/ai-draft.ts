@@ -1,4 +1,5 @@
 import { ModelSettings, ModelTier } from '../../api/model';
+import { mineOr } from '../rebase';
 
 /** The form of the models, switches and limits; the models of Manual stay in it while a tier is chosen. */
 export interface AiDraft {
@@ -41,6 +42,31 @@ export function toSettings(draft: AiDraft, saved: ModelSettings): ModelSettings 
     translate: draft.translate,
     cvAdvice: draft.cvAdvice,
     limits: { vacanciesPerStage: draft.vacancies, costUsd: draft.cost },
+  };
+}
+
+/**
+ * `mine`, typed against `was`, put on top of `now`. The mode, the tier and the two models are one choice, kept or
+ * taken together.
+ */
+export function rebaseDraft(was: ModelSettings, mine: AiDraft, now: ModelSettings): AiDraft {
+  const before = toDraft(was);
+  const stored = toDraft(now);
+  const sent = toSettings(mine, was);
+  const chosen = (['mode', 'tier', 'smallModel', 'largeModel'] as const).some(
+    (field) => sent[field] !== was[field],
+  );
+  const { mode, tier, small, large } = chosen ? mine : stored;
+  return {
+    mode,
+    tier,
+    small,
+    large,
+    briefs: mineOr(before.briefs, mine.briefs, stored.briefs),
+    translate: mineOr(before.translate, mine.translate, stored.translate),
+    cvAdvice: mineOr(before.cvAdvice, mine.cvAdvice, stored.cvAdvice),
+    vacancies: mineOr(before.vacancies, mine.vacancies, stored.vacancies),
+    cost: mineOr(before.cost, mine.cost, stored.cost),
   };
 }
 

@@ -171,24 +171,88 @@ describe('SchedulePage', () => {
     );
   });
 
-  it('reads the settings again when they changed in between', async () => {
-    await open();
-    await enter('input[type=time]', '07:30');
-    saveButton().click();
-    flushProblem(
-      await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' })),
-      409,
-      'Settings changed',
-    );
-    await vi.waitFor(() => {
-      TestBed.tick();
-      http.expectOne('/api/settings').flush(SETTINGS);
-    });
-    await fixture.whenStable();
+  describe('a save refused as stale', () => {
+    const THEIRS: Settings = {
+      ...SETTINGS,
+      schedule: { ...SETTINGS.schedule, zone: 'Europe/Berlin' },
+      version: 5,
+    };
 
-    expect(element.querySelector('.notice-error')?.textContent).toContain(
-      'changed since you opened them',
-    );
+    async function refused(): Promise<void> {
+      await open();
+      document.body.appendChild(element);
+      await enter('input[type=time]', '07:30');
+      saveButton().click();
+      flushProblem(
+        await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' })),
+        409,
+        'Settings changed since it was read, or is gone',
+      );
+      await fixture.whenStable();
+    }
+
+    const line = () => element.querySelector<HTMLElement>('app-save-bar app-save-conflict')!;
+    const time = () => element.querySelector<HTMLInputElement>('input[type=time]')!;
+    const zone = () => element.querySelector<HTMLInputElement>('.fields input[spellcheck]')!;
+
+    async function reload(): Promise<void> {
+      line().querySelector('button')!.click();
+      await vi.waitFor(() => http.expectOne('/api/settings').flush(THEIRS));
+      await fixture.whenStable();
+    }
+
+    afterEach(() => element.remove());
+
+    it('keeps the typed time and shows the server text in the focused line', async () => {
+      await refused();
+
+      expect(time().value).toBe('07:30');
+      expect(line().querySelector('.text')?.textContent).toBe(
+        'Settings changed since it was read, or is gone',
+      );
+      expect(document.activeElement).toBe(line());
+      expect(saveButton().disabled).toBe(true);
+    });
+
+    it('puts the typed time on top of the stored settings, and saves over their version', async () => {
+      await refused();
+      await reload();
+
+      expect([time().value, zone().value]).toEqual(['07:30', 'Europe/Berlin']);
+      expect(line()).toBeNull();
+      expect(document.activeElement).toBe(element.querySelector('.notice-ok'));
+      expect(await savedSchedule()).toEqual({
+        enabled: false,
+        cron: '0 30 7 * * *',
+        zone: 'Europe/Berlin',
+      });
+      expect(document.activeElement).toBe(element.querySelector('.notice-ok'));
+    });
+
+    it('keeps the typed time when the stored settings cannot be read', async () => {
+      await refused();
+      line().querySelector('button')!.click();
+      await vi.waitFor(() =>
+        http.expectOne('/api/settings').flush(null, { status: 503, statusText: 'Down' }),
+      );
+      await fixture.whenStable();
+
+      expect(time().value).toBe('07:30');
+      expect(line().querySelector('button')).not.toBeNull();
+    });
+
+    it('reads the stored settings on Discard and leaves the focus on the title', async () => {
+      await refused();
+      element.querySelector<HTMLButtonElement>('app-save-bar button:not(.primary)')!.click();
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne('/api/settings').flush(THEIRS);
+      });
+      await fixture.whenStable();
+
+      expect([time().value, zone().value]).toEqual(['06:00', 'Europe/Berlin']);
+      expect(document.activeElement).toBe(element.querySelector('h2'));
+    });
   });
 
   describe('leaving the page', () => {

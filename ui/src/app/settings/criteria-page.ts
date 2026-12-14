@@ -3,6 +3,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  ElementRef,
   inject,
   Injector,
   linkedSignal,
@@ -22,6 +23,8 @@ import { EditLine } from '../shared/edit-line/edit-line';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { SaveBar } from '../shared/save-bar/save-bar';
 import { signed } from '../shared/score/score';
+import { SaveConflict } from '../shared/save-conflict/save-conflict';
+import { focusWhenRendered } from '../shared/focus';
 import {
   changesOf,
   CriteriaDraft,
@@ -34,6 +37,7 @@ import {
   newId,
   nextNumber,
   onlyWeightsChanged,
+  rebaseCriteria,
   signedWeight,
   stateOf,
   strongestFirst,
@@ -73,7 +77,7 @@ interface VersionRow {
  */
 @Component({
   selector: 'app-criteria-page',
-  imports: [DataTable, CellTemplate, EditLine, SaveBar, CriteriaPart, LoadProblem],
+  imports: [DataTable, CellTemplate, EditLine, SaveBar, SaveConflict, CriteriaPart, LoadProblem],
   templateUrl: './criteria-page.html',
   styleUrl: './criteria-page.css',
 })
@@ -99,6 +103,8 @@ export class CriteriaPage implements HasUnsavedChanges {
       { list: 'minus', title: w.minuses, add: w.addMinus, one: w.newMinus, empty: w.noMinuses },
     ] as const;
   });
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly note = viewChild<ElementRef<HTMLElement>>('note');
   private readonly hardPart = viewChild.required<CriteriaPart>('hardPart');
   /** The parts of the pluses and the minuses, in the order of `sides`. */
   private readonly weightedParts = viewChildren<CriteriaPart>('weightedPart');
@@ -152,6 +158,8 @@ export class CriteriaPage implements HasUnsavedChanges {
   protected readonly confirming = signal<number | null>(null);
   protected readonly saving = signal(false);
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The server's words of a save refused as stale; `null` once the stored version is read again. */
+  protected readonly conflict = signal<string | null>(null);
 
   protected readonly changes = computed(() => changesOf(this.draft()));
   readonly unsavedChanges = unsavedChanges(() => totalOf(this.changes()));
@@ -400,12 +408,49 @@ export class CriteriaPage implements HasUnsavedChanges {
     });
   }
 
+  /** Back to the active version; after a refused save that is read again. */
   protected discard(): void {
     this.editing.set(null);
     this.draft.set(toDraft(this.active()));
     this.base.set(this.active()?.version ?? null);
     this.confirming.set(null);
     this.message.set(null);
+    if (this.conflict() !== null) {
+      this.conflict.set(null);
+      this.criteria.reload();
+      this.versions.reload();
+    }
+    focusWhenRendered(this.injector, () => this.heading()?.nativeElement ?? null);
+  }
+
+  /** Reads the stored criteria and puts the user's unsaved changes back on top. */
+  protected async reloadKeeping(): Promise<void> {
+    let stored: CriteriaVersion;
+    let versions: CriteriaVersion[];
+    try {
+      [stored, versions] = await Promise.all([
+        this.api.readCriteria(),
+        this.api.readCriteriaVersions(),
+      ]);
+    } catch (error) {
+      this.conflict.set(problemMessage(error, this.t().problem));
+      return;
+    }
+    this.closeCurrent(false);
+    const before = this.usedNumbers();
+    const mine = this.draft();
+    this.criteria.value.set(stored);
+    this.versions.value.set(versions);
+    this.draft.set(rebaseCriteria(mine, stored, before, this.usedNumbers()));
+    this.base.set(stored.version);
+    this.conflict.set(null);
+    const words = this.t().settings;
+    this.say('ok', totalOf(this.changes()) > 0 ? words.rebased : words.alreadyStored);
+  }
+
+  private say(kind: 'ok' | 'error', text: string): void {
+    this.message.set({ kind, text });
+    focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
   }
 
   /**
@@ -415,6 +460,7 @@ export class CriteriaPage implements HasUnsavedChanges {
   protected async prepareSave(): Promise<void> {
     this.closeCurrent(false);
     this.message.set(null);
+    this.conflict.set(null);
     if (onlyWeightsChanged(this.draft(), this.active())) {
       await this.save(true);
       return;
@@ -428,6 +474,7 @@ export class CriteriaPage implements HasUnsavedChanges {
 
   protected async save(reevaluate: boolean): Promise<void> {
     this.saving.set(true);
+    this.conflict.set(null);
     const weightsOnly = onlyWeightsChanged(this.draft(), this.active());
     try {
       const version = this.active()?.version ?? 0;
@@ -442,10 +489,12 @@ export class CriteriaPage implements HasUnsavedChanges {
         : reevaluate
           ? w.reevaluated(saved.reevaluated)
           : w.stay;
-      this.message.set({ kind: 'ok', text: `${w.savedAs(saved.version.version)}${back}` });
+      this.say('ok', `${w.savedAs(saved.version.version)}${back}`);
     } catch (error) {
       this.confirming.set(null);
-      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+      const text = problemMessage(error, this.t().problem);
+      if (error instanceof HttpErrorResponse && error.status === 409) this.conflict.set(text);
+      else this.say('error', text);
     } finally {
       this.saving.set(false);
     }

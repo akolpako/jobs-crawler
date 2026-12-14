@@ -27,6 +27,8 @@
           [dirty]="dirty(draft)"
           [busy]="saving() === draft.id"
           [message]="messages()[draft.id] ?? null"
+          [conflict]="conflicts()[draft.id] ?? null"
+          (reloaded)="reloadKeeping(draft.id)"
           (toggled)="toggle(draft.id, $event)"
           (save)="save(draft.id)"
           (discard)="discard(draft.id)"

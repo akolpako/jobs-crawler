@@ -382,6 +382,14 @@ export class JobsApi {
     return httpResource<CriteriaVersion[]>(() => '/api/criteria/versions', { defaultValue: [] });
   }
 
+  readCriteria(): Promise<CriteriaVersion> {
+    return firstValueFrom(this.http.get<CriteriaVersion>('/api/criteria'));
+  }
+
+  readCriteriaVersions(): Promise<CriteriaVersion[]> {
+    return firstValueFrom(this.http.get<CriteriaVersion[]>('/api/criteria/versions'));
+  }
+
   /** How many vacancies a save would send back to evaluation now. */
   reevaluation(): Promise<{ count: number }> {
     return firstValueFrom(this.http.get<{ count: number }>('/api/criteria/reevaluation'));

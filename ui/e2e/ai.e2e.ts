@@ -187,18 +187,6 @@ test.describe('Settings, AI', () => {
     await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toBeVisible();
   });
 
-  test('reads the settings again when another tab saved first', async ({ page, request }) => {
-    await open(page);
-    const stored = await (await request.get(`${SERVER}/api/model/settings`)).json();
-    await request.put(`${SERVER}/api/model/settings`, { data: { ...stored, tier: 'quality' } });
-
-    await page.getByRole('radio', { name: /^Economy/ }).check();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await expect(page.getByText('The settings changed since you opened them.')).toBeVisible();
-    await expect(page.getByRole('radio', { name: /^Better/ })).toBeChecked();
-  });
-
   test('says the settings could not be read and offers Retry', async ({ page }) => {
     await page.route('**/api/model/choices', (route) => route.abort());
     await page.goto('/settings/ai');

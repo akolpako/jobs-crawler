@@ -7,6 +7,7 @@ import {
 } from '../api/source';
 import type { Catalog } from '../i18n/en';
 import { Changes, ItemState, newId, totalOf } from './criteria-draft';
+import { mineOr } from './rebase';
 
 /** A keyword as the page edits it; `orig` is the saved word, `null` for a new one. */
 export interface WordItem {
@@ -137,6 +138,69 @@ export function changesOf(draft: SourceDraft): Changes {
 
 export function isDirty(draft: SourceDraft): boolean {
   return totalOf(changesOf(draft)) > 0;
+}
+
+/**
+ * `draft` put on top of the source as stored now: what the user switched, changed, added or removed stays, everything
+ * else is as stored.
+ */
+export function rebaseSource(draft: SourceDraft, now: SourceConfig): SourceDraft {
+  const was = draft.saved;
+  const stored = toDraft(now);
+  const limits = { ...stored.limits };
+  for (const { key } of LIMITS) {
+    limits[key] = mineOr(was.limits[key], draft.limits[key], stored.limits[key]);
+  }
+  return {
+    ...stored,
+    enabled: mineOr(was.enabled, draft.enabled, stored.enabled),
+    keywords: rebaseKeywords(draft.keywords, stored.keywords),
+    locations: rebaseLocations(draft.locations, stored.locations),
+    limits,
+  };
+}
+
+function rebaseKeywords(mine: readonly WordItem[], stored: readonly WordItem[]): WordItem[] {
+  const own = new Map(mine.filter((item) => item.orig !== null).map((item) => [item.orig, item]));
+  const known = new Set(stored.map((item) => item.value));
+  const merged = stored.map((item) => {
+    const kept = own.get(item.value);
+    return kept ? { ...kept, orig: item.value } : item;
+  });
+  const changed = mine
+    .filter((item) => item.orig !== null && !known.has(item.orig))
+    .filter((item) => wordState(item) === 'changed');
+  const added = mine.filter((item) => item.orig === null);
+  return [
+    ...merged,
+    ...[...changed, ...added]
+      .filter((item) => item.value.trim() !== '' && !known.has(item.value.trim()))
+      .map((item) => ({ ...item, orig: null })),
+  ];
+}
+
+function rebaseLocations(
+  mine: readonly LocationItem[],
+  stored: readonly LocationItem[],
+): LocationItem[] {
+  const idOf = (location: SourceLocation) => JSON.stringify([location.query, location.placeId]);
+  const own = new Map(mine.flatMap((item) => (item.orig ? [[idOf(item.orig), item]] : [])));
+  const known = new Set(stored.flatMap((item) => (item.orig ? [idOf(item.orig)] : [])));
+  const places = new Set(stored.map((item) => item.placeId));
+  const merged = stored.map((item) => {
+    const kept = item.orig && own.get(idOf(item.orig));
+    return kept ? { ...kept, orig: item.orig } : item;
+  });
+  const moved = mine.filter(
+    (item) => item.orig && !known.has(idOf(item.orig)) && locationState(item) === 'changed',
+  );
+  const added = mine.filter((item) => item.orig === null);
+  return [
+    ...merged,
+    ...[...moved, ...added]
+      .filter((item) => item.placeId === null || !places.has(item.placeId))
+      .map((item) => ({ ...item, orig: null })),
+  ];
 }
 
 /** The words a save keeps: not removed and not blank, trimmed. */

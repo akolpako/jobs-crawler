@@ -187,6 +187,94 @@ export function changesOf(draft: CriteriaDraft): Changes {
   return { changed, added, removed };
 }
 
+/** The highest number of a plus and of a minus in any version. */
+export interface UsedNumbers {
+  readonly plus: number;
+  readonly minus: number;
+}
+
+/**
+ * `draft`, typed against an older active version, put on top of `now`: what the user changed, added or removed stays,
+ * everything else is as stored. A changed item that is gone from `now` comes back as a new one, so its text is not
+ * lost. A new plus or minus whose number another save gave out meanwhile takes the next free one.
+ *
+ * @param before the highest numbers of the versions the draft was typed against
+ * @param used the highest numbers of the versions stored now
+ */
+export function rebaseCriteria(
+  draft: CriteriaDraft,
+  now: CriteriaVersion,
+  before: UsedNumbers,
+  used: UsedNumbers,
+): CriteriaDraft {
+  const stored = toDraft(now);
+  const side = (list: 'plus' | 'minus') =>
+    renumbered(
+      rebaseItems(list, draft[list], stored[list], (rule) => String(rule.n)),
+      draft[list],
+      before[list],
+      used[list],
+    );
+  return {
+    hardRules: rebaseItems('hardRules', draft.hardRules, stored.hardRules, (rule) => rule.key),
+    plus: side('plus'),
+    minus: side('minus'),
+    notes: draft.notes === draft.savedNotes ? stored.notes : draft.notes,
+    savedNotes: stored.savedNotes,
+  };
+}
+
+/** The user's item on top of the stored one: a field left alone takes the stored value. */
+function onTop<T extends object>(mine: DraftItem<T>, was: T, now: T): DraftItem<T> {
+  const value = { ...now };
+  for (const field of Object.keys(mine.value) as (keyof T)[]) {
+    if (mine.value[field] !== was[field]) value[field] = mine.value[field];
+  }
+  return { id: mine.id, value, orig: now, removed: mine.removed };
+}
+
+function rebaseItems<T extends object>(
+  list: ListKey,
+  mine: readonly DraftItem<T>[],
+  stored: readonly DraftItem<T>[],
+  idOf: (item: T) => string,
+): DraftItem<T>[] {
+  const saved = new Map<string, { item: DraftItem<T>; was: T }>();
+  for (const item of mine) {
+    if (item.orig !== null) saved.set(idOf(item.orig), { item, was: item.orig });
+  }
+  const storedIds = new Set(stored.map((item) => idOf(item.value)));
+  const merged = stored.map((item) => {
+    const own = saved.get(idOf(item.value));
+    return own ? onTop(own.item, own.was, item.value) : item;
+  });
+  const gone = mine
+    .filter((item) => item.orig !== null && !storedIds.has(idOf(item.orig)))
+    .filter((item) => stateOf(list, item) === 'changed')
+    .map((item) => ({ ...item, orig: null }));
+  const added = mine
+    .filter((item) => item.orig === null && !item.removed)
+    .filter((item) => !stored.some((other) => same(list, other.value, item.value)));
+  return [...merged, ...gone, ...added];
+}
+
+/** New items of `items` whose number is taken now get the next free one. */
+function renumbered(
+  items: readonly DraftItem<WeightedFields>[],
+  mine: readonly DraftItem<WeightedFields>[],
+  before: number,
+  used: number,
+): DraftItem<WeightedFields>[] {
+  const fresh = new Set(mine.filter((item) => item.orig === null).map((item) => item.id));
+  const taken = new Set(items.filter((item) => !fresh.has(item.id)).map((item) => item.value.n));
+  let next = Math.max(used, 0, ...items.map((item) => Number(item.value.n) || 0));
+  return items.map((item) => {
+    const n = item.value.n;
+    const clashes = fresh.has(item.id) && (taken.has(n) || (n > before && n <= used));
+    return clashes ? { ...item, value: { ...item.value, n: ++next } } : item;
+  });
+}
+
 /** Whether a hard rule, plus or minus has nothing typed in it yet; such a new item is dropped when it closes. */
 export function isBlank(list: ListKey, value: HardRuleFields | WeightedFields): boolean {
   if (list === 'hardRules') {

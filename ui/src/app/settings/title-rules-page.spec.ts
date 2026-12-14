@@ -171,20 +171,40 @@ describe('TitleRulesPage', () => {
     );
   });
 
-  it('reads the settings again when someone saved in between', async () => {
+  it('keeps the typed words over a stale save and puts them on top of the stored ones', async () => {
     await load();
-    await type(textareas()[0], 'kotlin');
-    flushProblem(await save(), 409, 'Settings changed');
-    const reload = await vi.waitFor(() => {
-      TestBed.tick();
-      return http.expectOne({ method: 'GET', url: '/api/settings' });
-    });
-    reload.flush({ ...SETTINGS, version: 4 });
+    await type(textareas()[0], 'java\nentwickler\nkotlin');
+    flushProblem(await save(), 409, 'Settings changed since it was read, or is gone');
     await fixture.whenStable();
 
-    expect(element.querySelector('[aria-live]')?.textContent).toContain(
-      'The settings changed since you opened them',
+    expect(textareas()[0].value).toBe('java\nentwickler\nkotlin');
+    const line = element.querySelector('app-save-bar app-save-conflict')!;
+    expect(line.querySelector('.text')?.textContent).toBe(
+      'Settings changed since it was read, or is gone',
     );
+
+    line.querySelector('button')!.click();
+    const theirs = {
+      pass: ['java', 'developer'],
+      fail: ['junior'],
+      overrides: ['java'],
+    };
+    await vi.waitFor(() =>
+      http.expectOne('/api/settings').flush({ ...SETTINGS, titleRules: theirs, version: 4 }),
+    );
+    const preview = await previewRequest();
+    preview.flush({ returns: 0, rejects: 0 });
+    await answerAuditAgain();
+
+    expect(textareas().map((area) => area.value)).toEqual([
+      'java\ndeveloper\nkotlin',
+      'junior',
+      'java',
+    ]);
+    const request = await save();
+    expect(request.request.body.version).toBe(4);
+    request.flush(request.request.body);
+    await answerAuditAgain();
   });
 
   it('says when the database has no settings', async () => {

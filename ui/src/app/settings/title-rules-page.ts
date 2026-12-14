@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { form, FormField, submit } from '@angular/forms/signals';
 import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
@@ -9,6 +18,9 @@ import { SaveBar } from '../shared/save-bar/save-bar';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { problemMessage } from '../api/problem';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
+import { SaveConflict } from '../shared/save-conflict/save-conflict';
+import { focusWhenRendered } from '../shared/focus';
+import { rebaseWords } from './rebase';
 
 /** One word per line, as the text areas show the lists. */
 interface TitleRulesText {
@@ -44,6 +56,21 @@ export function titleRulesChanges(text: TitleRulesText, saved: TitleRules): numb
   ).length;
 }
 
+/** `mine`, typed against `was`, put on top of `now`: a list the user left alone takes the stored words. */
+export function rebaseRules(
+  was: TitleRules,
+  mine: TitleRulesText,
+  now: TitleRules,
+): TitleRulesText {
+  const list = (key: keyof TitleRules): string => {
+    const words = toWords(mine[key]);
+    if (words.join('\n') === was[key].join('\n')) return now[key].join('\n');
+    if (now[key].join('\n') === was[key].join('\n')) return mine[key];
+    return rebaseWords(was[key], words, now[key]).join('\n');
+  };
+  return { pass: list('pass'), fail: list('fail'), overrides: list('overrides') };
+}
+
 /**
  * The title filter words and their audit on the stored titles. Saving does not re-check stored vacancies: the next
  * collection applies the words to `title_rejected` again. Before a save the page counts what the draft would change,
@@ -51,7 +78,7 @@ export function titleRulesChanges(text: TitleRulesText, saved: TitleRules): numb
  */
 @Component({
   selector: 'app-title-rules-page',
-  imports: [FormField, TitleAudit, SaveBar, LoadProblem],
+  imports: [FormField, TitleAudit, SaveBar, LoadProblem, SaveConflict],
   templateUrl: './title-rules-page.html',
   styles: `
     .savebar {
@@ -66,6 +93,9 @@ export function titleRulesChanges(text: TitleRulesText, saved: TitleRules): numb
 })
 export class TitleRulesPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly note = viewChild<ElementRef<HTMLElement>>('note');
   protected readonly t = inject(I18n).t;
   protected readonly w = computed(() => this.t().settings.titleRules);
 
@@ -89,6 +119,8 @@ export class TitleRulesPage implements HasUnsavedChanges {
       : 0,
   );
   protected readonly saveMessage = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The server's words of a save refused as stale; `null` once the stored version is read again. */
+  protected readonly conflict = signal<string | null>(null);
 
   protected readonly audit = this.api.titleAudit();
   protected readonly auditError = computed(() => {
@@ -119,11 +151,42 @@ export class TitleRulesPage implements HasUnsavedChanges {
     this.save(new Event('submit'));
   }
 
-  /** Back to the saved words. */
+  /** Back to the saved words; after a refused save those are read again. */
   protected discard(): void {
     this.rules.set(toText(this.settings.hasValue() ? this.settings.value().titleRules : undefined));
     this.rulesForm().reset();
     this.previewed.set(undefined);
+    this.saveMessage.set(null);
+    if (this.conflict() !== null) {
+      this.conflict.set(null);
+      this.settings.reload();
+    }
+    focusWhenRendered(this.injector, () => this.heading()?.nativeElement ?? null);
+  }
+
+  /** Reads the stored settings and puts the user's unsaved words back on top. */
+  protected async reloadKeeping(): Promise<void> {
+    if (!this.settings.hasValue()) return;
+    let stored: Settings;
+    try {
+      stored = await this.api.readSettings();
+    } catch (error) {
+      this.conflict.set(problemMessage(error, this.t().problem));
+      return;
+    }
+    const rules = rebaseRules(this.settings.value().titleRules, this.rules(), stored.titleRules);
+    this.settings.value.set(stored);
+    this.rules.set(rules);
+    this.conflict.set(null);
+    this.countChange();
+    this.audit.reload();
+    const words = this.t().settings;
+    this.say('ok', this.unsavedChanges() > 0 ? words.rebased : words.alreadyStored);
+  }
+
+  private say(kind: 'ok' | 'error', text: string): void {
+    this.saveMessage.set({ kind, text });
+    focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
   }
 
   protected save(event: Event): void {
@@ -136,22 +199,19 @@ export class TitleRulesPage implements HasUnsavedChanges {
       const text = this.rules();
       const settings: Settings = { ...current, titleRules: toRules(text) };
       this.saveMessage.set(null);
+      this.conflict.set(null);
       try {
         this.settings.value.set(await this.api.saveSettings(settings));
         this.rulesForm().reset();
         this.previewed.set(undefined);
         this.audit.reload();
-        this.saveMessage.set({ kind: 'ok', text: this.w().saved });
+        this.say('ok', this.w().saved);
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.settings.reload();
-          this.saveMessage.set({
-            kind: 'error',
-            text: this.t().settings.conflict,
-          });
+          this.conflict.set(problemMessage(error, this.t().problem));
           return;
         }
-        this.saveMessage.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+        this.say('error', problemMessage(error, this.t().problem));
       }
     });
   }

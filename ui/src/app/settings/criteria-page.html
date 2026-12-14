@@ -2,7 +2,7 @@
   <div class="crit">
     <div class="screen-head">
       <div>
-        <h2>{{ w().title }}</h2>
+        <h2 #heading tabindex="-1">{{ w().title }}</h2>
         <p>
           @if (active(); as version) {
             {{ w().lead(version.version, savedAt()) }}
@@ -253,7 +253,13 @@
 
     <div class="messages" aria-live="polite">
       @if (message(); as note) {
-        <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+        <p
+          #note
+          tabindex="-1"
+          class="message"
+          [class]="'notice-' + note.kind"
+          [textContent]="note.text"
+        ></p>
       }
     </div>
 
@@ -264,10 +270,13 @@
       [context]="base() ? w().fromVersion(base() ?? 0) : ''"
       [saveLabel]="w().saveAs(nextVersion())"
       [busy]="saving()"
-      [holdSave]="confirming() !== null"
+      [holdSave]="confirming() !== null || conflict() !== null"
       (save)="prepareSave()"
       (discard)="discard()"
     >
+      @if (conflict(); as text) {
+        <app-save-conflict [text]="text" (reloaded)="reloadKeeping()" />
+      }
       @if (confirming(); as count) {
         <div class="confirm" role="group" [attr.aria-label]="w().saveGroup">
           <p>{{ w().wouldGoBack(count) }}</p>

@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { form, FormField, required, submit } from '@angular/forms/signals';
 import { JobsApi } from '../api/jobs-api';
 import { I18n } from '../i18n/i18n';
@@ -9,6 +18,10 @@ import { EVERY_HOURS, readRepeat, RepeatKind, repeatCron } from '../collect/sche
 import { scheduleWords } from '../collect/schedule-words';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { SaveBar } from '../shared/save-bar/save-bar';
+import { SaveConflict } from '../shared/save-conflict/save-conflict';
+import { focusWhenRendered } from '../shared/focus';
+import { mineOr } from './rebase';
+import { Settings } from '../api/settings';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Tip } from '../shared/tip/tip';
 
@@ -58,12 +71,27 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
 }
 
 /**
+ * `mine`, typed against `was`, put on top of `now`. How often and when make one cron, so they are kept or taken
+ * together.
+ */
+export function rebaseSchedule(was: Schedule, mine: ScheduleDraft, now: Schedule): ScheduleDraft {
+  const before = toDraft(was);
+  const stored = toDraft(now);
+  const repeated = toSchedule(mine).cron !== toSchedule(before).cron;
+  return {
+    ...(repeated ? mine : stored),
+    enabled: mineOr(before.enabled, mine.enabled, stored.enabled),
+    zone: mineOr(before.zone, mine.zone, stored.zone),
+  };
+}
+
+/**
  * When collections start on their own: on or off, a usual schedule or a Spring cron of its own, and the
  * time zone. A collection also starts after a day without a run, whatever the schedule says.
  */
 @Component({
   selector: 'app-schedule-page',
-  imports: [FormField, SaveBar, LoadProblem, Tip],
+  imports: [FormField, SaveBar, SaveConflict, LoadProblem, Tip],
   styleUrl: './switch.css',
   template: `
     @if (loadError(); as error) {
@@ -81,7 +109,7 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
       <form class="schedule" (submit)="save($event)" [attr.aria-label]="w().title">
         <div class="screen-head">
           <div>
-            <h2>{{ w().title }}</h2>
+            <h2 #heading tabindex="-1">{{ w().title }}</h2>
           </div>
         </div>
         <label class="switch on">
@@ -153,7 +181,13 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
         </p>
         <div aria-live="polite">
           @if (message(); as note) {
-            <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
+            <p
+              #note
+              tabindex="-1"
+              class="message"
+              [class]="'notice-' + note.kind"
+              [textContent]="note.text"
+            ></p>
           }
         </div>
       </form>
@@ -161,10 +195,14 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
         class="savebar"
         [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
         [busy]="scheduleForm().submitting()"
-        [holdSave]="scheduleForm().invalid()"
+        [holdSave]="scheduleForm().invalid() || conflict() !== null"
         (save)="save()"
         (discard)="discard()"
-      />
+      >
+        @if (conflict(); as text) {
+          <app-save-conflict [text]="text" (reloaded)="reloadKeeping()" />
+        }
+      </app-save-bar>
     } @else {
       <p class="note" role="status">{{ t().common.loading }}</p>
     }
@@ -245,6 +283,9 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
 export class SchedulePage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
+  private readonly injector = inject(Injector);
+  private readonly heading = viewChild<ElementRef<HTMLElement>>('heading');
+  private readonly note = viewChild<ElementRef<HTMLElement>>('note');
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().settings.schedule);
 
@@ -290,12 +331,43 @@ export class SchedulePage implements HasUnsavedChanges {
   }
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
-  /** Back to the saved schedule. */
+  /** The server's words of a save refused as stale; `null` once the stored version is read again. */
+  protected readonly conflict = signal<string | null>(null);
+
+  /** Back to the saved schedule; after a refused save that is read again. */
   protected discard(): void {
     if (!this.settings.hasValue()) return;
     this.draft.set(toDraft(this.settings.value().schedule));
     this.scheduleForm().reset();
     this.message.set(null);
+    if (this.conflict() !== null) {
+      this.conflict.set(null);
+      this.settings.reload();
+    }
+    focusWhenRendered(this.injector, () => this.heading()?.nativeElement ?? null);
+  }
+
+  /** Reads the stored settings and puts the user's unsaved schedule back on top. */
+  protected async reloadKeeping(): Promise<void> {
+    if (!this.settings.hasValue()) return;
+    let stored: Settings;
+    try {
+      stored = await this.api.readSettings();
+    } catch (error) {
+      this.conflict.set(problemMessage(error, this.t().problem));
+      return;
+    }
+    const draft = rebaseSchedule(this.settings.value().schedule, this.draft(), stored.schedule);
+    this.settings.value.set(stored);
+    this.draft.set(draft);
+    this.conflict.set(null);
+    const words = this.t().settings;
+    this.say('ok', this.unsavedChanges() > 0 ? words.rebased : words.alreadyStored);
+  }
+
+  private say(kind: 'ok' | 'error', text: string): void {
+    this.message.set({ kind, text });
+    focusWhenRendered(this.injector, () => this.note()?.nativeElement ?? null);
   }
 
   protected save(event?: Event): void {
@@ -304,24 +376,18 @@ export class SchedulePage implements HasUnsavedChanges {
     const current = this.settings.value();
     submit(this.scheduleForm, async () => {
       this.message.set(null);
+      this.conflict.set(null);
       const schedule = this.schedule();
       try {
         this.settings.value.set(await this.api.saveSettings({ ...current, schedule }));
         this.scheduleForm().reset();
-        this.message.set({
-          kind: 'ok',
-          text: schedule.enabled ? this.w().savedOn : this.w().savedOff,
-        });
+        this.say('ok', schedule.enabled ? this.w().savedOn : this.w().savedOff);
       } catch (error) {
         if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.settings.reload();
-          this.message.set({
-            kind: 'error',
-            text: this.t().settings.conflict,
-          });
+          this.conflict.set(problemMessage(error, this.t().problem));
           return;
         }
-        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+        this.say('error', problemMessage(error, this.t().problem));
       }
     });
   }

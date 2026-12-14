@@ -19,6 +19,7 @@ import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SourceNames;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
@@ -41,6 +42,11 @@ class CollectUseCaseConfiguration {
     @Bean
     SourceAdapters sourceAdapters(List<VacancySource> adapters) {
         return new SourceAdapters(adapters);
+    }
+
+    @Bean
+    SourceNames sourceNames(SourceAdapters adapters) {
+        return adapters::name;
     }
 
     /** {@link Random} is safe to share across the collections of all sources. */

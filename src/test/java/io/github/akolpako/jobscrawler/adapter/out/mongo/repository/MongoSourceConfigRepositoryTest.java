@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepositoryContract;
+import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
 import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
@@ -32,6 +33,28 @@ class MongoSourceConfigRepositoryTest extends SourceConfigRepositoryContract {
     @Override
     protected SourceConfigRepository repository() {
         return repository;
+    }
+
+    @Test
+    void save_changedSinceRead_namesTheSource() {
+        repository.save(SourceConfigFixture.create().withId("jobsch").build());
+
+        assertThatThrownBy(() -> repository.save(SourceConfigFixture.create()
+                        .withId("jobsch")
+                        .withVersion(5L)
+                        .build()))
+                .isInstanceOf(ConcurrentUpdateException.class)
+                .hasMessage("Source config jobsch site changed since it was read, or is gone");
+    }
+
+    @Test
+    void save_storedAlready_namesTheSource() {
+        repository.save(SourceConfigFixture.create().withId("jobsch").build());
+
+        assertThatThrownBy(() -> repository.save(
+                        SourceConfigFixture.create().withId("jobsch").build()))
+                .isInstanceOf(ConcurrentUpdateException.class)
+                .hasMessage("Source config jobsch site is stored already");
     }
 
     @Test

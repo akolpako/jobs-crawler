@@ -56,7 +56,7 @@ public class MongoApplicationRepository implements ApplicationRepository {
         Versioned.require(application.version(), "Application " + id);
         try {
             return Versioned.replace(
-                            mongo, ApplicationDocument.from(application, id), StoreRefusal.APPLICATION_CHANGED.with(id))
+                            mongo, ApplicationDocument.from(application, id), StoreRefusal.APPLICATION_CHANGED.with())
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw DuplicateApplicationException.of(application, e);

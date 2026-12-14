@@ -45,7 +45,7 @@ public final class FakeApplicationRepository implements ApplicationRepository {
         }
         int index = indexOf(id);
         if (index < 0 || !version.equals(applications.get(index).version())) {
-            throw new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with(id));
+            throw new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with());
         }
         requireUnique(application, id);
         Application stored = stored(application, id, version + 1);

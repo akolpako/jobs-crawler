@@ -349,10 +349,10 @@ class ApplicationToolsTest {
         @Test
         void update_lostToAnotherWriteEveryTime_answersConflict() {
             given(applications.update("a1", eventOnly(ApplicationStatus.INTERVIEW), null))
-                    .willThrow(new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with("a1")));
+                    .willThrow(new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with()));
 
             ToolCallAssert.assertThat(mcp.call("application_update", Map.of("id", "a1", "status", "interview")))
-                    .isError("Die Bewerbung a1 wurde seit dem Lesen geändert oder ist weg");
+                    .isError("Diese Bewerbung wurde seit dem Lesen geändert oder ist weg.");
         }
 
         @ParameterizedTest
@@ -444,12 +444,12 @@ class ApplicationToolsTest {
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.OFFER)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "Bewerbung „a1“ hat den Status Angebot und kann nicht zu Gespräch wechseln"),
+                            "Die Bewerbung hat den Status Angebot und kann nicht zu Gespräch wechseln."),
                     Arguments.of(
                             catchThrowable(() -> in(ApplicationStatus.WITHDRAWN)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
-                            "Bewerbung „a1“ hat den Status Zurückgezogen: er ändert sich nicht mehr, halten Sie stattdessen eine "
-                                    + "Notiz fest"),
+                            "Die Bewerbung hat den Status Zurückgezogen: er ändert sich nicht mehr, halten Sie stattdessen eine "
+                                    + "Notiz fest."),
                     Arguments.of(
                             DuplicateApplicationException.of(BRISAGO),
                             "Eine andere Bewerbung bei BRISAGO als Senior Software Engineer vom 2026-11-10 ist "

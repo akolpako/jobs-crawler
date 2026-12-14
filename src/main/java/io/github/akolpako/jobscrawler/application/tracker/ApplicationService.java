@@ -138,7 +138,7 @@ public class ApplicationService implements TrackApplicationsUseCase {
     private Application write(String id, ApplicationUpdate update, @Nullable Long expectedVersion) {
         Application stored = applications.findById(id).orElseThrow(() -> new UnknownApplicationException(id));
         if (expectedVersion != null && !expectedVersion.equals(stored.version())) {
-            throw new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with(id));
+            throw new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with());
         }
         return applications.update(changed(stored, update));
     }
@@ -171,7 +171,7 @@ public class ApplicationService implements TrackApplicationsUseCase {
         VacancyStatus status = vacancy.status();
         if (status != VacancyStatus.APPLIED) {
             throw new IllegalTransitionException(
-                    TrackerRefusal.PREPARATION_NOT_MOVED.with(vacancyId, VacancyStatusName.of(status)));
+                    TrackerRefusal.PREPARATION_NOT_MOVED.with(VacancyStatusName.of(status)));
         }
         if (vacancy.preparation().isEmpty()) {
             return;

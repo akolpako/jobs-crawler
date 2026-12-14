@@ -502,16 +502,16 @@ class ApplicationControllerTest {
                             refusalOf(() -> in(ApplicationStatus.OFFER)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
                             HttpStatus.CONFLICT,
-                            "Application 'a1' has the status Offer and cannot change to Interview"),
+                            "The application has the status Offer and cannot change to Interview."),
                     Arguments.of(
                             refusalOf(() -> in(ApplicationStatus.REJECTED)
                                     .withEvent(TODAY, ApplicationStatus.INTERVIEW, null, TODAY)),
                             HttpStatus.CONFLICT,
-                            "Application 'a1' is Rejected: its status no longer changes, record a note instead"),
+                            "The application is Rejected: its status no longer changes, record a note instead."),
                     Arguments.of(
-                            new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with("a1")),
+                            new ConcurrentUpdateException(StoreRefusal.APPLICATION_CHANGED.with()),
                             HttpStatus.CONFLICT,
-                            "Application a1 changed since it was read, or is gone"),
+                            "This application changed since it was read, or is gone."),
                     Arguments.of(
                             DuplicateApplicationException.of(BRISAGO),
                             HttpStatus.CONFLICT,

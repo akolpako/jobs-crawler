@@ -20,7 +20,7 @@
           [attr.aria-label]="t().collect.runs.source"
         >
           <option value="">{{ t().collect.runs.allEnabled }}</option>
-          @for (source of sources.value(); track source.id) {
+          @for (source of sourceList(); track source.id) {
             <option [value]="source.id">
               {{ source.badge?.name ?? source.id
               }}{{ source.enabled ? '' : t().collect.runs.disabled }}
@@ -54,9 +54,10 @@
         }
       </div>
 
-      @if (loadError(); as message) {
-        <app-load-problem class="message" [text]="message" (retried)="launches.reload()" />
-      } @else if (launches.hasValue() && !pastTheEnd()) {
+      @if (failed.message(); as message) {
+        <app-load-problem class="message" [text]="message" (retried)="failed.retry()" />
+      }
+      @if (launches.hasValue() && !pastTheEnd()) {
         @let result = launches.value();
         @if (result.items.length > 0) {
           <div class="list">
@@ -82,7 +83,7 @@
             />
           </div>
         }
-      } @else {
+      } @else if (!launches.error()) {
         <p class="note" role="status">{{ t().common.loading }}</p>
       }
     } @else {

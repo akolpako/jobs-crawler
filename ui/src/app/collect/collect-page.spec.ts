@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Settings } from '../api/settings';
 import { CollectPage } from './collect-page';
+import { RawPage } from './raw-page';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Launch } from '../api/run';
 import { launch, run, source } from './test-data';
 
@@ -122,5 +124,57 @@ describe('CollectPage', () => {
     (element.querySelectorAll('app-screen-nav button')[1] as HTMLButtonElement).click();
 
     expect(navigate).toHaveBeenCalledWith(['/collect', 'raw']);
+  });
+});
+
+describe('CollectPage and its view after a failed read', () => {
+  const DOWN = { status: 503, statusText: 'Down' };
+
+  it('says it once in the view, and Retry reads the sources of both', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([
+          {
+            path: 'collect',
+            component: CollectPage,
+            children: [{ path: 'raw', component: RawPage }],
+          },
+        ]),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    void harness.navigateByUrl('/collect/raw');
+    let down = true;
+    const settle = async () => {
+      let sources = 0;
+      for (let round = 0; round < 8; round++) {
+        TestBed.tick();
+        await new Promise((resolve) => setTimeout(resolve));
+        for (const request of http.match((r) => r.method === 'GET')) {
+          const url = request.request.url;
+          if (url === '/api/sources') sources++;
+          if (url === '/api/sources' && down) request.flush(null, DOWN);
+          else if (url === '/api/sources') request.flush([source('jobsch')]);
+          else if (url === '/api/settings') request.flush(SETTINGS);
+          else if (url === '/api/pipeline') request.flush(null, DOWN);
+          else request.flush({ items: [], page: 0, size: 20, total: 0 });
+        }
+      }
+      harness.detectChanges();
+      return sources;
+    };
+    await settle();
+    const element = harness.fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('app-load-problem')).toHaveLength(1);
+    expect(element.querySelector('.today')).toBeNull();
+
+    down = false;
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+
+    expect(await settle()).toBe(2);
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(element.querySelectorAll('.today li')).toHaveLength(1);
   });
 });

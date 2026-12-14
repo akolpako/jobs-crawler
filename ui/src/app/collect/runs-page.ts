@@ -15,6 +15,7 @@ import { Router, RouterLink } from '@angular/router';
 import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { isSkipped, Run } from '../api/run';
+import { failedReads, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
 import { problemMessage } from '../api/problem';
@@ -45,6 +46,7 @@ import {
   sum,
 } from './launches';
 import { rawStatus } from './raw-page';
+import { SideReads } from './side-reads';
 import { RunList } from '../shared/run-list/run-list';
 
 /** How often the runs are read again while one is in progress. */
@@ -97,6 +99,8 @@ export class RunsPage {
   protected readonly pageIndex = linkedSignal(() => pageOf(this.page()));
   protected readonly launches = this.api.launches(this.pageIndex);
   protected readonly sources = this.api.sources();
+  protected readonly sourceList = computed(() => readList(this.sources));
+  private readonly side = inject(SideReads, { optional: true })?.sideReads ?? [];
 
   protected readonly collect = signal({ source: '', dryRun: false });
   protected readonly collectForm = form(this.collect);
@@ -109,14 +113,9 @@ export class RunsPage {
     return pageWithin(this.pageIndex(), result.size, result.total) !== this.pageIndex();
   });
 
-  protected readonly loadError = computed(() => {
-    const error = this.launches.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
-
   private readonly names = computed<SourceNames>(() => {
     const byId = new Map(
-      this.sources.value().map((source) => [source.id, source.badge?.name ?? source.id]),
+      this.sourceList().map((source) => [source.id, source.badge?.name ?? source.id]),
     );
     return (source) => (source === null ? '—' : (byId.get(source) ?? source));
   });
@@ -175,6 +174,11 @@ export class RunsPage {
     if (!detail || detail.fresh === 0) return undefined;
     return { status: [], launchId: detail.launch.launchId, source: '', q: '', page: 0 };
   });
+
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.launches, this.sources, this.freshOfLaunch, ...this.side],
+  );
 
   protected readonly freshRows = computed<TableRow<FreshRow>[]>(() => {
     const detail = this.detail();

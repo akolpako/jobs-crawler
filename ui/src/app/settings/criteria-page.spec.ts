@@ -485,4 +485,29 @@ describe('CriteriaPage', () => {
       expect(questionOnLeaving(fixture.componentInstance)).toBeNull();
     });
   });
+
+  it('says that the versions did not load, and Retry reads only them and draws the page', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CriteriaPage);
+    element = fixture.nativeElement;
+    document.body.appendChild(element);
+    TestBed.tick();
+    http.expectOne('/api/criteria').flush(ACTIVE);
+    http.expectOne('/api/criteria/versions').flush(null, { status: 503, statusText: 'Down' });
+    await settle();
+    expect(element.querySelector('h2')?.textContent).toBe('Criteria');
+    expect(element.querySelector('app-load-problem .text')).not.toBeNull();
+    expect(element.querySelector('app-criteria-part')).toBeNull();
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/criteria/versions').flush([ACTIVE, OLDER]);
+    http.expectNone('/api/criteria');
+    await settle();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(lines('Pluses')).toHaveLength(2);
+    element.remove();
+  });
 });

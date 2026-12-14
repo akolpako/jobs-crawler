@@ -18,6 +18,7 @@ import { JobsApi } from '../api/jobs-api';
 import { DUPLICATES_LIST, REJECTED_LIST, ReviewList, ReviewRow, WATCH_LIST } from '../api/review';
 import { StatusDecision, VacancyDetail } from '../api/vacancy';
 import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { CompareHost } from '../duplicates/compare-host';
 import { beforeTheLog, decisionSentence } from '../duplicates/duplicate-words';
@@ -265,7 +266,7 @@ export class ReviewPage {
 
   protected readonly detail = this.api.vacancy(() => this.currentRow()?.id ?? null);
   protected readonly company = this.api.company(() => this.currentRow()?.companyId ?? null);
-  protected readonly reasons = computed(() => this.rejectReasons.value());
+  protected readonly reasons = computed(() => readList(this.rejectReasons));
   /** The possible duplicates have buttons only: `s` and `x` do nothing there. */
   protected readonly onDuplicates = computed(() => this.selected()?.key === DUPLICATES_LIST);
   protected readonly onRejected = computed(() => this.selected()?.key === REJECTED_LIST);
@@ -284,7 +285,8 @@ export class ReviewPage {
   protected readonly group = computed(() =>
     this.related.hasValue() ? this.related.value() : null,
   );
-  protected readonly sites = computed(() => siteMarks(this.sources.value()));
+  private readonly sourceList = computed(() => readList(this.sources));
+  protected readonly sites = computed(() => siteMarks(this.sourceList()));
   /** The journal of the current pair of the possible duplicates, for the sentence why. */
   private readonly pairLog = this.api.duplicateDecisions(() => {
     const row = this.currentRow();
@@ -320,7 +322,7 @@ export class ReviewPage {
   protected readonly compareBase = signal<string | null>(null);
 
   protected readonly sourceNames = computed(() =>
-    Object.fromEntries(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id])),
+    Object.fromEntries(this.sourceList().map((s) => [s.id, s.badge?.name ?? s.id])),
   );
 
   /** What the pane offers for the current row. */
@@ -354,10 +356,15 @@ export class ReviewPage {
     return this.lists().find((band) => band.key === row.group) ?? list;
   });
 
-  protected readonly loadError = computed(() => {
-    const error = this.review.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.review, this.sources, this.rejectReasons],
+  );
+  /** The vacancy of the current row has a problem line of its own, where its text would be. */
+  protected readonly detailFailed = failedReads(
+    () => this.t().problem,
+    () => [this.detail],
+  );
 
   protected readonly hints = computed<readonly KeyHint[]>(() => {
     const w = this.t().review.keys;

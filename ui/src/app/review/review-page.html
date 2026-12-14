@@ -32,8 +32,8 @@
         <p class="notice-error message" role="alert">{{ message }}</p>
       }
     </div>
-    @if (loadError(); as message) {
-      <app-load-problem class="message" [text]="message" (retried)="review.reload()" />
+    @if (failed.message(); as message) {
+      <app-load-problem class="message" [text]="message" (retried)="failed.retry()" />
     }
 
     <section
@@ -97,6 +97,8 @@
           [state]="previewState()"
           [watchAction]="watchAction()"
           [detail]="detail.hasValue() ? detail.value() : null"
+          [detailProblem]="detailFailed.message()"
+          (detailRetried)="detailFailed.retry()"
           [company]="company.hasValue() ? company.value() : null"
           [reasons]="reasons()"
           [rejecting]="rejecting()"

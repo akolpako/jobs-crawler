@@ -1,13 +1,4 @@
-@if (loadError(); as error) {
-  <div class="crit">
-    <div class="screen-head">
-      <div>
-        <h2>{{ w().title }}</h2>
-      </div>
-    </div>
-    <app-load-problem [text]="error" (retried)="criteria.reload()" />
-  </div>
-} @else if (criteria.hasValue() || notConfigured()) {
+@if (ready()) {
   <div class="crit">
     <div class="screen-head">
       <div>
@@ -21,6 +12,9 @@
         </p>
       </div>
     </div>
+    @if (failed.message(); as error) {
+      <app-load-problem [text]="error" (retried)="failed.retry()" />
+    }
 
     <app-criteria-part
       #hardPart
@@ -304,6 +298,15 @@
       }
     </app-save-bar>
     <div class="spacer-bottom"></div>
+  </div>
+} @else if (failed.message(); as error) {
+  <div class="crit">
+    <div class="screen-head">
+      <div>
+        <h2>{{ w().title }}</h2>
+      </div>
+    </div>
+    <app-load-problem [text]="error" (retried)="failed.retry()" />
   </div>
 } @else {
   <p class="note" role="status">{{ t().common.loading }}</p>

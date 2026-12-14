@@ -390,3 +390,46 @@ describe('RunsPage', () => {
     expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);
   });
 });
+
+describe('RunsPage without the sources', () => {
+  let fixture: ComponentFixture<RunsPage>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  async function answer(): Promise<void> {
+    for (let round = 0; round < 3; round++) {
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+      http
+        .match('/api/pipeline')
+        .forEach((request) => request.flush(null, { status: 503, statusText: 'Down' }));
+      http
+        .match((request) => request.url === '/api/vacancies')
+        .filter((request) => !request.cancelled)
+        .forEach((request) => request.flush({ items: [], page: 0, size: 20, total: 0 }));
+    }
+    await fixture.whenStable();
+  }
+
+  it('draws the runs, and Retry reads only the sources', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(RunsPage);
+    element = fixture.nativeElement;
+    TestBed.tick();
+    http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Down' });
+    http.expectOne(LAUNCHES_URL).flush(page([launch()]));
+    await answer();
+    expect(element.querySelectorAll('app-run-list .runrow')).toHaveLength(1);
+    expect(element.querySelector('app-load-problem .text')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+    http.expectOne('/api/sources').flush(SOURCES);
+    http.expectNone(LAUNCHES_URL);
+    await answer();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(element.querySelectorAll('select option')).toHaveLength(3);
+  });
+});

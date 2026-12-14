@@ -7,6 +7,7 @@ import { VacancyDetail } from '../api/vacancy';
 import { company, detail } from '../review/test-data';
 import { VacancyPage } from './vacancy-page';
 import { flushProblem } from '../api/problem-testing';
+import { en } from '../i18n/en';
 import { DuplicateDecision, Related } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 
@@ -19,6 +20,8 @@ describe('VacancyPage', () => {
   /** The group and the journal the server answers for the vacancy shown. */
   let group: Related['members'] = [];
   let journal: DuplicateDecision[] = [];
+  /** The addresses the server fails to read. */
+  let down: string[] = [];
 
   beforeEach(async () => {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
@@ -27,7 +30,8 @@ describe('VacancyPage', () => {
     fixture.componentRef.setInput('id', 'v1');
     element = fixture.nativeElement;
     TestBed.tick();
-    http.expectOne('/api/vacancies/v1').flush(
+    respond(
+      '/api/vacancies/v1',
       detail({
         rating: {
           group: 'yellow',
@@ -43,7 +47,7 @@ describe('VacancyPage', () => {
         decisions: [{ at: '2026-11-16T08:00:00Z', text: 'Ask about on-call.' }],
       }),
     );
-    http.expectOne('/api/criteria/versions').flush([
+    respond('/api/criteria/versions', [
       {
         version: 3,
         createdAt: '2026-11-15T10:00:00Z',
@@ -56,13 +60,19 @@ describe('VacancyPage', () => {
         bands: [],
       },
     ]);
-    http.expectOne('/api/reject-reasons').flush([
+    respond('/api/reject-reasons', [
       { key: 'minus_2', label: 'Consulting' },
       { key: 'other', label: 'Other' },
     ]);
-    http.expectOne('/api/sources').flush([]);
+    respond('/api/sources', []);
     await settle();
   });
+
+  function respond(url: string, body: object): void {
+    const request = http.expectOne(url);
+    if (down.includes(url)) flushProblem(request, 503, 'Down');
+    else request.flush(body);
+  }
 
   /** Answers the company and the strip until nothing more is asked. */
   async function settle(): Promise<void> {
@@ -674,5 +684,66 @@ describe('VacancyPage', () => {
 
   it('shows no duplicate block without a link', () => {
     expect(element.querySelector('section.duplicate')).toBeNull();
+  });
+
+  const problem = () => element.querySelector('app-load-problem .text')?.textContent;
+
+  function clickRetry(): void {
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+  }
+
+  describe('when the vacancy cannot be read', () => {
+    beforeAll(() => (down = ['/api/vacancies/v1']));
+    afterAll(() => (down = []));
+
+    it('says why, and Retry reads only the vacancy', async () => {
+      expect(problem()).toBe(en.problem.serverFailed);
+
+      clickRetry();
+      http.expectOne('/api/vacancies/v1').flush(detail());
+      http.expectNone('/api/criteria/versions');
+      http.expectNone('/api/sources');
+      await settle();
+
+      expect(problem()).toBeUndefined();
+      expect(element.querySelector('h1')?.textContent).toBe('Tech Lead Payments');
+    });
+  });
+
+  describe('when the criteria cannot be read', () => {
+    beforeAll(() => (down = ['/api/criteria/versions']));
+    afterAll(() => (down = []));
+
+    it('shows the rating by the numbers of its rules, and Retry reads their texts', async () => {
+      expect(problem()).toBe(en.problem.serverFailed);
+      expect(element.querySelector('h2')?.textContent).toContain('Yellow band');
+      expect(element.querySelector('app-chip')?.textContent).toBe('Plus: Plus 1');
+
+      clickRetry();
+      http.expectOne('/api/criteria/versions').flush([]);
+      http.expectNone('/api/vacancies/v1');
+      await settle();
+
+      expect(problem()).toBeUndefined();
+    });
+  });
+
+  describe('when the sources and the reasons cannot be read', () => {
+    beforeAll(() => (down = ['/api/sources', '/api/reject-reasons']));
+    afterAll(() => (down = []));
+
+    it('shows the vacancy, and Retry reads both', async () => {
+      expect(problem()).toBe(en.problem.serverFailed);
+      expect(element.querySelector('h1')?.textContent).toBe('Tech Lead Payments');
+      expect(element.querySelector('app-vacancy-text')).not.toBeNull();
+
+      clickRetry();
+      http.expectOne('/api/sources').flush([]);
+      http.expectOne('/api/reject-reasons').flush([]);
+      await settle();
+
+      expect(problem()).toBeUndefined();
+    });
   });
 });

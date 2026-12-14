@@ -1,4 +1,8 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,6 +13,7 @@ import { DuplicateDecision, RelatedMember } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, list, review, row } from './test-data';
 import { flushProblem } from '../api/problem-testing';
+import { en } from '../i18n/en';
 
 const REASONS = [
   { key: 'minus_2', label: 'Consulting' },
@@ -45,6 +50,8 @@ describe('ReviewPage', () => {
   /** The group and the journal the server answers. */
   let group: RelatedMember[] = [];
   let journal: DuplicateDecision[] = [];
+  /** The addresses the server fails to read. */
+  let down: string[] = [];
 
   async function open(url = '/review', answer: Review = REVIEW): Promise<void> {
     TestBed.configureTestingModule({
@@ -64,12 +71,17 @@ describe('ReviewPage', () => {
     harness = await RouterTestingHarness.create();
     void harness.navigateByUrl(url);
     await vi.waitFor(() => http.expectOne('/api/review').flush(answer));
-    http.expectOne('/api/reject-reasons').flush(REASONS);
-    http
-      .expectOne('/api/sources')
-      .flush([source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#e30613' } })]);
+    respond(http.expectOne('/api/reject-reasons'), REASONS);
+    respond(http.expectOne('/api/sources'), [
+      source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#e30613' } }),
+    ]);
     await settle();
     element = harness.routeNativeElement as HTMLElement;
+  }
+
+  function respond(request: TestRequest, body: object): void {
+    if (down.includes(request.request.url)) flushProblem(request, 503, 'Down');
+    else request.flush(body);
   }
 
   /** Answers what the pane and the strip read until nothing more is asked, then lets the page render. */
@@ -80,7 +92,8 @@ describe('ReviewPage', () => {
       const reads = http.match((r) => r.method === 'GET' && r.url !== '/api/review');
       for (const read of reads.filter((r) => !r.cancelled)) {
         const url = read.request.url;
-        if (url.endsWith('/related')) read.flush({ id: url.split('/')[3], members: group });
+        if (down.includes(url)) flushProblem(read, 503, 'Down');
+        else if (url.endsWith('/related')) read.flush({ id: url.split('/')[3], members: group });
         else if (url === '/api/duplicates/decisions') read.flush(journal);
         else if (url.startsWith('/api/vacancies/'))
           read.flush(detail({ id: url.split('/').at(-1) }));
@@ -116,6 +129,7 @@ describe('ReviewPage', () => {
     http.verify();
     group = [];
     journal = [];
+    down = [];
   });
 
   const currentId = () =>
@@ -958,6 +972,51 @@ describe('ReviewPage', () => {
       expect(
         element.querySelector('app-review-progress')?.textContent?.replace(/\s+/g, ' ').trim(),
       ).toBe('1 left');
+    });
+  });
+
+  describe('a failed read', () => {
+    const problems = () =>
+      [...element.querySelectorAll('app-load-problem .text')].map((line) => line.textContent);
+
+    async function retry(): Promise<void> {
+      down = [];
+      element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+      await settle();
+    }
+
+    it('says why the text of the current vacancy is missing, and Retry reads it', async () => {
+      down = ['/api/vacancies/v1'];
+      await open();
+      const pane = element.querySelector('app-vacancy-preview')!;
+      expect(pane.querySelector('app-load-problem .text')?.textContent).toBe(
+        en.problem.serverFailed,
+      );
+      expect(pane.textContent).not.toContain('Loading');
+
+      await retry();
+
+      expect(problems()).toEqual([]);
+      expect(element.querySelector('app-vacancy-preview app-vacancy-text')).not.toBeNull();
+    });
+
+    it('keeps the lists and the pane without the sources, and Retry reads only them', async () => {
+      down = ['/api/sources'];
+      await open();
+      expect(problems()).toEqual([en.problem.serverFailed]);
+      expect(currentId()).toBe('v1');
+      expect(element.querySelector('app-vacancy-preview h3')?.textContent).toBe(
+        'Tech Lead Payments',
+      );
+
+      element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+      TestBed.tick();
+
+      http.expectOne('/api/sources').flush([]);
+      http.expectNone('/api/review');
+      http.expectNone('/api/reject-reasons');
+      await settle();
+      expect(problems()).toEqual([]);
     });
   });
 });

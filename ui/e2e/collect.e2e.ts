@@ -102,3 +102,22 @@ test.describe('Collect on a phone', () => {
     await expectAccessible(page, 'app-runs-page');
   });
 });
+
+test.describe('Collect without the sources', () => {
+  test.use({ viewport: PHONE, colorScheme: 'dark' });
+
+  test('each view says so once and Retry draws it', async ({ page }) => {
+    for (const view of ['runs', 'raw', 'duplicates']) {
+      await page.route('**/api/sources', (route) => route.fulfill({ status: 500, body: '' }));
+      await page.goto(`/collect/${view}`);
+
+      const problem = page.locator('app-load-problem');
+      await expect(problem).toHaveCount(1);
+      await expectAccessible(page, 'app-collect-page');
+
+      await page.unroute('**/api/sources');
+      await problem.getByRole('button', { name: 'Retry' }).click();
+      await expect(problem).toHaveCount(0);
+    }
+  });
+});

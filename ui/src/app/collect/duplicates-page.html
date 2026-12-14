@@ -39,9 +39,10 @@
           showDifferent()
         }}</label
       >
-      @if (loadError(); as error) {
-        <app-load-problem class="message" [text]="error" (retried)="pairs.reload()" />
-      } @else if (pairs.hasValue()) {
+      @if (failed.message(); as error) {
+        <app-load-problem class="message" [text]="error" (retried)="failed.retry()" />
+      }
+      @if (pairs.hasValue()) {
         @let result = pairs.value();
         @if (result.items.length > 0) {
           <app-duplicate-list
@@ -68,7 +69,7 @@
             />
           </div>
         }
-      } @else {
+      } @else if (!pairs.error()) {
         <p class="note" role="status">{{ t().common.loading }}</p>
       }
     } @else {

@@ -1209,6 +1209,112 @@ describe('EvaluatePage', () => {
   });
 });
 
+describe('EvaluatePage after a failed read', () => {
+  let http: HttpTestingController;
+  let harness: RouterTestingHarness;
+  let element: HTMLElement;
+  /** The addresses the server fails to read. */
+  let down: string[] = [];
+
+  const DOWN = { status: 503, statusText: 'Down' };
+
+  /** Answers every read of the view until nothing more is asked. */
+  async function settle(): Promise<string[]> {
+    const read: string[] = [];
+    for (let round = 0; round < 10; round++) {
+      TestBed.tick();
+      await new Promise((resolve) => setTimeout(resolve));
+      for (const request of http.match((r) => r.method === 'GET')) {
+        if (request.cancelled) continue;
+        const url = request.request.url;
+        read.push(url);
+        if (down.includes(url)) request.flush(null, DOWN);
+        else request.flush(body(url));
+      }
+    }
+    harness.detectChanges();
+    return read;
+  }
+
+  function body(url: string): object {
+    if (url === '/api/pipeline') return PIPELINE;
+    if (url === '/api/criteria') return CRITERIA;
+    if (url === '/api/vacancies') return page([summary({ status: 'filtered' })]);
+    if (url.startsWith('/api/vacancies/')) return detail({ status: 'filtered' });
+    if (url.startsWith('/api/companies/')) return company();
+    return [];
+  }
+
+  async function open(view: string, failing: string[]): Promise<void> {
+    down = failing;
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'evaluate', component: EvaluatePage }], withComponentInputBinding()),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+    void harness.navigateByUrl(`/evaluate?view=${view}`);
+    await settle();
+    element = harness.routeNativeElement as HTMLElement;
+  }
+
+  const problems = (part: string) =>
+    [...element.querySelectorAll(`${part} app-load-problem .text`)].map((line) => line.textContent);
+
+  async function retry(part: string): Promise<string[]> {
+    down = [];
+    element.querySelector<HTMLButtonElement>(`${part} app-load-problem button`)!.click();
+    return (await settle()).filter((url) => url !== '/api/pipeline');
+  }
+
+  it.each(['filtered', 'rated', 'waiting'])(
+    'says in the pane of %s why the vacancy is missing, and Retry reads it',
+    async (view) => {
+      await open(view, ['/api/vacancies/v1']);
+      expect(problems('[pane]')).toEqual([en.problem.serverFailed]);
+      expect(element.querySelector('[pane] [role=status]')).toBeNull();
+
+      const read = await retry('[pane]');
+
+      expect(read[0]).toBe('/api/vacancies/v1');
+      expect(read).not.toContain('/api/vacancies');
+      expect(read).not.toContain('/api/sources');
+      expect(problems('[pane]')).toEqual([]);
+      expect(element.querySelector('[pane] .pane-head h3')).not.toBeNull();
+    },
+  );
+
+  it.each(['filtered', 'rated', 'waiting'])(
+    'draws the list and the pane of %s without the sources, and Retry reads them',
+    async (view) => {
+      await open(view, ['/api/sources']);
+      expect(problems('[list]')).toEqual([en.problem.serverFailed]);
+      expect(element.querySelectorAll('app-eval-list li')).toHaveLength(1);
+      expect(element.querySelector('[pane] app-fact-grid')?.textContent).not.toBe('');
+
+      const read = await retry('[list]');
+
+      expect(read).toEqual(['/api/sources']);
+      expect(problems('[list]')).toEqual([]);
+    },
+  );
+
+  it.each(['filtered', 'rated'])(
+    'says in %s that the criteria are missing, and Retry reads their versions',
+    async (view) => {
+      await open(view, ['/api/criteria/versions']);
+      expect(problems('[list]')).toEqual([en.problem.serverFailed]);
+
+      const read = await retry('[list]');
+
+      expect(read).toEqual(['/api/criteria/versions']);
+      expect(problems('[list]')).toEqual([]);
+    },
+  );
+});
+
 describe('evaluationDays', () => {
   it('puts the runs of both steps newest first under their day, and warns when batches came back short', () => {
     const now = new Date(2026, 10, 16, 20);

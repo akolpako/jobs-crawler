@@ -17,7 +17,7 @@ import { CriteriaVersion } from '../api/criteria';
 import { JobsApi } from '../api/jobs-api';
 import { Pipeline } from '../api/pipeline';
 import { WATCH_LIST } from '../api/review';
-import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { shortDay, vacancyFacts } from '../review/review-view';
@@ -138,9 +138,10 @@ export function ratedCounts(
             [(search)]="search"
             [searchLabel]="t().evaluate.rated.search"
           />
-          @if (error(); as message) {
-            <app-load-problem class="message" [text]="message" (retried)="vacancies.reload()" />
-          } @else if (vacancies.hasValue()) {
+          @if (failed.message(); as message) {
+            <app-load-problem class="message" [text]="message" (retried)="failed.retry()" />
+          }
+          @if (vacancies.hasValue()) {
             @let result = vacancies.value();
             @if (result.items.length > 0) {
               <app-eval-list
@@ -259,6 +260,8 @@ export function ratedCounts(
           <ng-template #placeFact>
             <app-place [location]="vacancy" mode="fact" />
           </ng-template>
+        } @else if (detailFailed.message(); as message) {
+          <app-load-problem [text]="message" (retried)="detailFailed.retry()" />
         } @else if (current()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
@@ -361,7 +364,7 @@ export class RatedView {
   /** The version the selected vacancy was rated by. */
   private readonly version = computed<CriteriaVersion | null>(() => {
     const number = this.loaded()?.criteriaVersion;
-    const versions = this.versions.hasValue() ? this.versions.value() : [];
+    const versions = readList(this.versions);
     return versions.find((version) => version.version === number) ?? null;
   });
 
@@ -427,7 +430,7 @@ export class RatedView {
   protected readonly facts = computed(() => {
     const vacancy = this.loaded();
     if (!vacancy) return [];
-    const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
+    const names = new Map(readList(this.sources).map((s) => [s.id, s.badge?.name ?? s.id]));
     return vacancyFacts(
       { t: this.t(), f: this.i18n.formats() },
       vacancy,
@@ -436,10 +439,15 @@ export class RatedView {
     );
   });
 
-  protected readonly error = computed(() => {
-    const error = this.vacancies.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.vacancies, this.sources, this.versions],
+  );
+  /** The selected vacancy has a problem line of its own, in the pane. */
+  protected readonly detailFailed = failedReads(
+    () => this.t().problem,
+    () => [this.detail],
+  );
 
   constructor() {
     followEvaluation(this.vacancies);

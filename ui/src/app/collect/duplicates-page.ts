@@ -3,6 +3,8 @@ import { Router } from '@angular/router';
 import { DuplicatePage, DuplicatePair, DuplicateVacancy, JournalVerdict } from '../api/duplicate';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
+import { SideReads } from './side-reads';
 import { CompareHost } from '../duplicates/compare-host';
 import {
   decidedBy,
@@ -161,7 +163,8 @@ export class DuplicatesPage {
     page: this.page(),
   }));
   private readonly sources = this.api.sources();
-  private readonly sites = computed(() => siteMarks(this.sources.value()));
+  private readonly sites = computed(() => siteMarks(readList(this.sources)));
+  private readonly side = inject(SideReads, { optional: true })?.sideReads ?? [];
 
   private readonly items = computed(() => (this.pairs.hasValue() ? this.pairs.value().items : []));
   protected readonly rows = computed(() =>
@@ -278,10 +281,10 @@ export class DuplicatesPage {
     })),
   );
 
-  protected readonly loadError = computed(() => {
-    const error = this.pairs.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.pairs, this.sources, this.group, this.log, ...this.side],
+  );
 
   private counted(label: string, count: number | null): string {
     return count === null ? label : this.t().collect.pairs.counted(label, count);

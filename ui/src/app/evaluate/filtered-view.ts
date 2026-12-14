@@ -15,6 +15,7 @@ import { CompanyLogos } from '../api/company-logos';
 import { CriteriaVersion } from '../api/criteria';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
 import { VacancyDetail, VacancySummary } from '../api/vacancy';
 import type { Catalog } from '../i18n/en';
 import { I18n } from '../i18n/i18n';
@@ -84,9 +85,10 @@ import { shownOnce } from './shown-once';
               <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
             }
           </div>
-          @if (loadError(); as text) {
-            <app-load-problem class="message" [text]="text" (retried)="vacancies.reload()" />
-          } @else if (vacancies.hasValue()) {
+          @if (failed.message(); as text) {
+            <app-load-problem class="message" [text]="text" (retried)="failed.retry()" />
+          }
+          @if (vacancies.hasValue()) {
             @let result = vacancies.value();
             @if (result.items.length > 0) {
               <app-eval-list
@@ -190,6 +192,8 @@ import { shownOnce } from './shown-once';
           <ng-template #filteredFact>
             <span class="dotted" [appTip]="filteredTip()" tipReach>{{ filteredDay() }}</span>
           </ng-template>
+        } @else if (detailFailed.message(); as message) {
+          <app-load-problem [text]="message" (retried)="detailFailed.retry()" />
         } @else if (current()) {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
@@ -234,9 +238,7 @@ export class FilteredView {
   private readonly sources = this.api.sources();
   private readonly versions = this.api.criteriaVersions();
   /** The versions of the criteria; none when they cannot be read, so the rules are named by their keys. */
-  private readonly knownVersions = computed(() =>
-    this.versions.hasValue() ? this.versions.value() : [],
-  );
+  private readonly knownVersions = computed(() => readList(this.versions));
   /** The version the selected vacancy was judged by: its rules explain the chips and marks. */
   private readonly version = computed<CriteriaVersion | null>(() => {
     const number = this.detail.hasValue() ? this.detail.value().criteriaVersion : null;
@@ -374,13 +376,18 @@ export class FilteredView {
     ];
   });
   private readonly sourceNames = computed(
-    () => new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id])),
+    () => new Map(readList(this.sources).map((s) => [s.id, s.badge?.name ?? s.id])),
   );
 
-  protected readonly loadError = computed(() => {
-    const error = this.vacancies.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.vacancies, this.sources, this.versions],
+  );
+  /** The selected vacancy has a problem line of its own, in the pane. */
+  protected readonly detailFailed = failedReads(
+    () => this.t().problem,
+    () => [this.detail],
+  );
 
   protected openVacancy(id: string): void {
     void this.router.navigate(['/vacancy', id]);

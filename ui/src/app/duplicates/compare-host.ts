@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
+import { readList } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Compare, CompareActions } from '../shared/compare/compare';
 import { decisionDay, decisionNumbers, percent, verdictPill } from './duplicate-words';
@@ -65,7 +66,7 @@ export class CompareHost {
 
   protected readonly busy = signal(false);
   protected readonly done = signal<string | null>(null);
-  protected readonly sites = computed(() => siteMarks(this.sources.value()));
+  protected readonly sites = computed(() => siteMarks(readList(this.sources)));
 
   protected readonly tie = computed(() => {
     if (!this.comparison.hasValue()) return null;

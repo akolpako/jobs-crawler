@@ -17,6 +17,8 @@ import { keyLabel } from '../shared/key-label';
 import { DuplicateLink, StatusDecision, VacancyDetail } from '../api/vacancy';
 import { WATCH_LIST } from '../api/review';
 import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { CompareHost } from '../duplicates/compare-host';
 import {
@@ -66,6 +68,7 @@ import { reasonLabel } from '../shared/mark-words';
 @Component({
   selector: 'app-vacancy-page',
   imports: [
+    LoadProblem,
     Sheet,
     RouterLink,
     FormField,
@@ -126,7 +129,8 @@ export class VacancyPage {
   protected readonly note = signal({ text: '' });
   protected readonly noteForm = form(this.note);
 
-  protected readonly reasons = computed(() => this.rejectReasons.value());
+  protected readonly reasons = computed(() => readList(this.rejectReasons));
+  private readonly sourceList = computed(() => readList(this.sources));
   protected readonly status = computed(() => {
     const vacancy = this.loaded();
     return vacancy ? statusPill(this.i18n.t().shared, vacancy.status) : null;
@@ -136,7 +140,7 @@ export class VacancyPage {
     return statusActions(vacancy?.status ?? '', !!vacancy?.preparation);
   });
   private readonly sourceName = computed(() => {
-    const names = new Map(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id]));
+    const names = new Map(this.sourceList().map((s) => [s.id, s.badge?.name ?? s.id]));
     return (id: string) => names.get(id) ?? id;
   });
   private readonly placeFact = viewChild<TemplateRef<unknown>>('placeFact');
@@ -153,7 +157,7 @@ export class VacancyPage {
   });
   private readonly version = computed(() => {
     const number = this.loaded()?.criteriaVersion;
-    return this.versions.value().find((version) => version.version === number) ?? null;
+    return readList(this.versions).find((version) => version.version === number) ?? null;
   });
   /** The company's red flags of the last 12 months, for the warning under the vacancy. */
   private readonly redFlags = computed(() =>
@@ -219,7 +223,9 @@ export class VacancyPage {
   protected readonly companyData = computed(() =>
     this.company.hasValue() ? this.company.value() : null,
   );
-  protected readonly reviews = computed(() => reviewsText(this.t(), this.i18n.formats(), this.companyData()));
+  protected readonly reviews = computed(() =>
+    reviewsText(this.t(), this.i18n.formats(), this.companyData()),
+  );
   /** Watch on a rated new vacancy, Unwatch on one on the watch list. */
   protected readonly watchAction = computed<'watch' | 'unwatch' | null>(() => {
     const vacancy = this.loaded();
@@ -233,7 +239,7 @@ export class VacancyPage {
   protected duplicateNote(link: DuplicateLink): string {
     return duplicateNote(this.t().vacancy, link);
   }
-  protected readonly sites = computed(() => siteMarks(this.sources.value()));
+  protected readonly sites = computed(() => siteMarks(this.sourceList()));
   protected readonly group = computed(() =>
     this.related.hasValue() ? this.related.value() : null,
   );
@@ -313,10 +319,10 @@ export class VacancyPage {
     });
   }
 
-  protected readonly loadError = computed(() => {
-    const error = this.vacancy.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.vacancy, this.versions, this.sources, this.rejectReasons],
+  );
 
   protected openPlace(placeId: string): void {
     openPlace(this.router, placeId);

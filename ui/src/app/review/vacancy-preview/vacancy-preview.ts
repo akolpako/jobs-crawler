@@ -9,6 +9,7 @@ import { markHint, systemFlagLabel } from '../../shared/mark-words';
 import { CompanyAvatar } from '../../shared/company-avatar/company-avatar';
 import { CompanyCard } from '../../shared/company-card/company-card';
 import { FactGrid } from '../../shared/fact-grid/fact-grid';
+import { LoadProblem } from '../../shared/load-problem/load-problem';
 import { PlaceName } from '../../shared/place/place';
 import { ReasonPicker } from '../../shared/reason-picker/reason-picker';
 import { RedFlag } from '../../shared/red-flag/red-flag';
@@ -70,6 +71,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     Score,
     PlaceName,
     Pill,
+    LoadProblem,
   ],
   template: `
     <div class="top" [class.compact]="compact()">
@@ -235,6 +237,8 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
             [minuses]="minuses()"
             [translation]="vacancy.translation"
           />
+        } @else if (detailProblem(); as message) {
+          <app-load-problem [text]="message" (retried)="detailRetried.emit()" />
         } @else {
           <p class="note" role="status">{{ t().common.loading }}</p>
         }
@@ -378,6 +382,8 @@ export class VacancyPreview {
   readonly list = input.required<PreviewList>();
   /** The vacancy with its text; `null` while it is read. */
   readonly detail = input<VacancyDetail | null>(null);
+  /** Why the vacancy could not be read; `null` while it is read or once it is. */
+  readonly detailProblem = input<string | null>(null);
   /** The company with its brief; `null` while it is read or for a hidden employer. */
   readonly company = input<Company | null>(null);
   readonly reasons = input.required<readonly RejectReason[]>();
@@ -402,6 +408,8 @@ export class VacancyPreview {
   readonly cancelled = output();
   /** Takes the decision of this visit back, or sends a rejected vacancy back to Review. */
   readonly back = output();
+  /** Retry of a vacancy that could not be read. */
+  readonly detailRetried = output();
   /** A place of the Location fact was clicked: the page opens it in Settings → Places. */
   readonly openPlace = output<string>();
 

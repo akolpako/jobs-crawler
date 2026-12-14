@@ -14,6 +14,7 @@ import { Router } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { Place, PlaceQuery, Spelling, SpellingMark } from '../api/place';
 import { problemMessage } from '../api/problem';
+import { failedReads } from '../api/failed-reads';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
@@ -92,10 +93,10 @@ export class PlacesPage {
   protected readonly waiting = this.api.unresolvedSpellings();
   private readonly marked = signal<Readonly<Record<string, Spelling>>>({});
 
-  protected readonly loadError = computed(() => {
-    const error = this.places.error() ?? this.waiting.error();
-    return error ? problemMessage(error, this.t().problem) : null;
-  });
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => [this.places, this.waiting],
+  );
   /** The page shows its sections once both reads answered, so nothing moves in after them. */
   protected readonly shown = computed(() => this.places.hasValue() && !this.waiting.isLoading());
   private readonly entries = computed(() =>

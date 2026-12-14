@@ -17,6 +17,7 @@ import { CompanyLogos } from '../api/company-logos';
 import { CriteriaVersion } from '../api/criteria';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
+import { failedReads, readList } from '../api/failed-reads';
 import { VacancyDetail, VacancySummary } from '../api/vacancy';
 import { CompareHost } from '../duplicates/compare-host';
 import { Similar, siteMarks } from '../duplicates/similar';
@@ -185,10 +186,6 @@ export class PreparePage {
         return null;
     }
   });
-  /** Why the CV could not be read, above To apply; a list that failed says it with one Retry for both. */
-  protected readonly cvLineError = computed(() =>
-    this.open()?.id === 'apply' && this.loadError() === null ? this.cvLoadError() : null,
-  );
   /** The page of the pager in the open list; another list starts on its first. */
   protected readonly page = linkedSignal({ source: this.asked, computation: () => 0 });
   private readonly reads = {
@@ -324,24 +321,45 @@ export class PreparePage {
   private readonly versions = this.api.criteriaVersions();
   protected readonly version = computed(
     (): CriteriaVersion | null =>
-      this.versions
-        .value()
-        .find((version) => version.version === this.vacancy()?.criteriaVersion) ?? null,
+      readList(this.versions).find(
+        (version) => version.version === this.vacancy()?.criteriaVersion,
+      ) ?? null,
   );
   private readonly sources = this.api.sources();
+  private readonly sourceList = computed(() => readList(this.sources));
   protected readonly sourceNames = computed(() =>
-    Object.fromEntries(this.sources.value().map((s) => [s.id, s.badge?.name ?? s.id])),
+    Object.fromEntries(this.sourceList().map((s) => [s.id, s.badge?.name ?? s.id])),
   );
-  protected readonly sites = computed(() => siteMarks(this.sources.value()));
+  protected readonly sites = computed(() => siteMarks(this.sourceList()));
   /** Loaded once per visit, so the numbers of the reasons stay put. */
   private readonly rejectReasons = this.api.rejectReasons();
-  protected readonly reasons = computed(() => this.rejectReasons.value());
+  protected readonly reasons = computed(() => readList(this.rejectReasons));
   /** The group of the current row, for "N similar ▾". */
   protected readonly related = this.api.related(this.current);
   protected readonly group = computed(() =>
     this.related.hasValue() ? this.related.value() : null,
   );
   private readonly similar = viewChild(Similar);
+
+  /** One line above the list for all that failed; the CV counts above To apply only, which needs it. */
+  protected readonly failed = failedReads(
+    () => this.t().problem,
+    () => {
+      const list = this.openRead();
+      return [
+        ...(list ? [list] : []),
+        this.sources,
+        this.versions,
+        this.rejectReasons,
+        ...(this.open()?.id === 'apply' ? [this.cvRead] : []),
+      ];
+    },
+  );
+  /** The selected vacancy has a problem line of its own, in the pane. */
+  protected readonly detailFailed = failedReads(
+    () => this.t().problem,
+    () => [this.detail],
+  );
 
   /**
    * The side panel, the list and, beside it or under its first row, the pane with its company and similar postings

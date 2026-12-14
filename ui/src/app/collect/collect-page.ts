@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, forwardRef, inject } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { JobsApi } from '../api/jobs-api';
 import { injectPath } from '../routing/current-url';
@@ -11,6 +11,7 @@ import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Tip } from '../shared/tip/tip';
 import { scheduleWords } from './schedule-words';
 import { sourcesToday } from './source-today';
+import { SideReads } from './side-reads';
 import { I18n } from '../i18n/i18n';
 
 /**
@@ -21,6 +22,7 @@ import { I18n } from '../i18n/i18n';
 @Component({
   selector: 'app-collect-page',
   imports: [RouterOutlet, RouterLink, SidePanel, ScreenNav, StageHint, SideCard, StatusIcon, Tip],
+  providers: [{ provide: SideReads, useExisting: forwardRef(() => CollectPage) }],
   template: `
     <app-side-panel [title]="t().screens.collect">
       <app-screen-nav
@@ -101,7 +103,7 @@ import { I18n } from '../i18n/i18n';
     }
   `,
 })
-export class CollectPage {
+export class CollectPage implements SideReads {
   private readonly api = inject(JobsApi);
   private readonly router = inject(Router);
   private readonly path = injectPath();
@@ -120,6 +122,7 @@ export class CollectPage {
   private readonly sources = this.api.sources();
   private readonly settings = this.api.settings();
   private readonly launches = this.api.launches(() => 0);
+  readonly sideReads = [this.sources, this.settings, this.launches];
 
   /** The side shows once its reads answer, so its cards do not push each other in. */
   protected readonly ready = shownOnce(() =>

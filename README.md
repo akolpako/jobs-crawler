@@ -279,30 +279,20 @@ The tests run in parallel workers, `E2E_WORKERS` of them (4 by default, 2 on CI)
 
 The server and the UI of the end-to-end tests, started by hand to look at the UI in a browser on invented data, without Docker and without the database of the local server. `E2eServer` cannot reach anything outside the machine, however it is started: every connection to a host other than `localhost` or a loopback address goes to a refused port on the loopback (`LoopbackOnlyProxySelector`), so a collection started from the UI fails instead of reaching a job site. The curl-impersonate process of LinkedIn takes its proxy from the same selector, so it ends at that port too. The embedded MongoDB starts before the block, so its first download still works.
 
-Check that both ports are free; each command must print nothing:
+`scripts/stand.sh` runs it, on the ports 8091 (server) and 4300 (UI):
 
 ```sh
-lsof -iTCP:8091 -sTCP:LISTEN
-lsof -iTCP:4300 -sTCP:LISTEN
+scripts/stand.sh start                  # start both, wait until they answer
+scripts/stand.sh reset                  # load the test data
+scripts/stand.sh reset --filter-batch   # load the test data and the batch for the filter stage
+scripts/stand.sh stop                   # stop what listens on the two ports
 ```
 
-Start the server in one terminal (from the repository root) and the UI in another:
+`start` starts nothing when one of the ports is taken and says by whom; otherwise it leaves both running in the background, with their logs in `target/stand`, and prints the address of the page, <http://localhost:4300>. In a fresh checkout it installs the UI's dependencies first (`npm ci`).
 
-```sh
-mvn -q spring-boot:test-run -Dspring-boot.run.main-class=io.github.akolpako.jobscrawler.E2eServer \
-  -Dspring-boot.run.arguments="--server.port=8091 --jobs.preset=presets/example"
-cd ui && npx ng serve --port 4300 --proxy-config e2e/proxy.conf.json
-```
+The server starts with the example preset only; `reset` loads the vacancies of the tests (`E2eData`) and restores them later. None of them waits for the filter stage; to try it, `reset --filter-batch` adds four downloaded vacancies with invented texts (`E2eFilterBatch`): on the example preset one fails Language and Employment, one Level, one passes and one fails Country.
 
-The server is up when `curl -sS http://127.0.0.1:8091/api/settings` answers with JSON. It starts with the example preset only; `curl -sS -X POST http://127.0.0.1:8091/e2e/reset` loads the vacancies of the tests (`E2eData`) and restores them later. None of them waits for the filter stage; to try it, `curl -sS -X POST http://127.0.0.1:8091/e2e/filter-batch` adds four downloaded vacancies with invented texts (`E2eFilterBatch`): on the example preset one fails Language and Employment, one Level, one passes and one fails Country. A repeated call before the next reset adds nothing; the reset removes them. The page is <http://localhost:4300>.
-
-Stop each with Ctrl+C in its terminal. A process left in the background is stopped by the port it listens on:
-
-```sh
-kill $(lsof -tiTCP:8091 -sTCP:LISTEN) $(lsof -tiTCP:4300 -sTCP:LISTEN)
-```
-
-Then check the ports again. The e2e tests do not use the stand's ports (their servers listen on 8101 and up), so a stand left running does not affect them.
+`stop` also checks that both ports are free again. The e2e tests do not use the stand's ports (their servers listen on 8101 and up), so a stand left running does not affect them.
 
 `mvn package` after `cd ui && npx ng build` bundles the UI into the jar.
 

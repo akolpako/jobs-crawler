@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { Formats, I18n } from '../i18n/i18n';
-import { blockedWords } from '../collect/cooldown-words';
+import { blockedWords, timeWords } from '../collect/cooldown-words';
 import { SourceConfig } from '../api/source';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -21,6 +21,9 @@ import { EditLine, EditLineTools } from '../shared/edit-line/edit-line';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
 import { Usage } from '../shared/usage/usage';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { StatusIcon } from '../shared/status-icon/status-icon';
+import { Tip } from '../shared/tip/tip';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
 import { ItemState, newId, totalOf } from './criteria-draft';
@@ -36,7 +39,6 @@ import {
   moveLocation,
   newLocation,
   reachOf,
-  reachWords,
   showLimit,
   SourceWords,
   SourceDraft,
@@ -90,7 +92,7 @@ const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
  */
 @Component({
   selector: 'app-sources-page',
-  imports: [SourceCard, EditLine, Usage, PlaceDialog],
+  imports: [SourceCard, EditLine, Usage, PlaceDialog, LoadProblem, StatusIcon, Tip],
   templateUrl: './sources-page.html',
   styleUrl: './sources-page.css',
 })
@@ -194,16 +196,28 @@ export class SourcesPage implements HasUnsavedChanges {
 
   protected reachLine(draft: SourceDraft) {
     const reach = reachOf(draft);
-    return { words: reachWords(this.w(), reach), pages: reach.pages };
+    return {
+      searches: reach.searches,
+      pages: reach.pages,
+      tip: this.w().reachTip(reach.keywords, reach.locations, draft.limits.pagesPerQuery),
+    };
+  }
+
+  protected reload(): void {
+    this.sources.reload();
+    this.places.reload();
   }
 
   protected show(key: LimitKey, value: number): string {
     return showLimit(this.w(), key, value);
   }
 
-  protected nextRun(draft: SourceDraft): string {
+  /** When a held source may run again; `null` when it may run now, which goes unsaid. */
+  protected nextRun(draft: SourceDraft): string | null {
     const at = draft.saved.nextRunAt;
-    return at ? this.formats().dateTime(at) : this.w().now;
+    const now = new Date();
+    if (!at || Date.parse(at) <= now.getTime()) return null;
+    return timeWords(this.formats(), new Date(at), now);
   }
 
   protected limitsReset(draft: SourceDraft): string | null {
@@ -211,8 +225,11 @@ export class SourcesPage implements HasUnsavedChanges {
     return at ? this.formats().dateTime(at) : null;
   }
 
+  /** `blocked 2× in a row · retry 12:00` while blocks hold the source. */
   protected blocked(draft: SourceDraft): string | null {
-    return blockedWords(this.i18n.t().collect, draft.saved);
+    const t = this.i18n.t();
+    const words = blockedWords(t.collect, draft.saved);
+    return words ? t.digest.sourceNote(words, this.nextRun(draft)) : null;
   }
 
   protected isEditingWord(source: string, item: WordItem): boolean {

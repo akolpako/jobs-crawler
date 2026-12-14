@@ -1,16 +1,15 @@
 @if (loadError(); as error) {
-  <div class="load-error">
-    <p class="notice-error" role="alert">{{ error }}</p>
-    <button type="button" class="btn" (click)="settings.reload()">
-      {{ w().tryAgain }}
-    </button>
+  <div class="screen-head">
+    <div>
+      <h2>{{ t().settings.parts.export }}</h2>
+    </div>
   </div>
+  <app-load-problem [text]="error" [fix]="w().tryAgain" (retried)="settings.reload()" />
 } @else if (ready()) {
   <div class="page">
     <div class="screen-head">
       <div>
         <h2>{{ t().settings.parts.export }}</h2>
-        <p>{{ w().lead }}</p>
       </div>
     </div>
 

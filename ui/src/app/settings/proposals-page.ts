@@ -8,7 +8,8 @@ import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
-import { ProposalCard, ProposalNote } from './proposal-card/proposal-card';
+import { AcceptFacts, ProposalCard, ProposalNote } from './proposal-card/proposal-card';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { headline, isTitleChange, onlyWeightsOrLabels, ruleKind } from './proposal-words';
 
 type Filter = ProposalStatus | 'all';
@@ -23,17 +24,16 @@ const SEGMENTS: readonly Filter[] = ['pending', 'accepted', 'rejected', 'outdate
  */
 @Component({
   selector: 'app-proposals-page',
-  imports: [Toolbar, ProposalCard, EmptyState],
+  imports: [Toolbar, ProposalCard, EmptyState, LoadProblem],
   template: `
     <div class="page">
       <div class="screen-head">
         <div>
           <h2>{{ t().settings.parts.proposals }}</h2>
-          <p>{{ w().lead }}</p>
         </div>
       </div>
       @if (loadError(); as message) {
-        <p class="notice-error" role="alert">{{ message }}</p>
+        <app-load-problem [text]="message" (retried)="proposals.reload()" />
       } @else if (proposals.isLoading() && all().length === 0) {
         <p class="text-sm text-muted" role="status">{{ t().common.loading }}</p>
       } @else {
@@ -48,6 +48,7 @@ const SEGMENTS: readonly Filter[] = ['pending', 'accepted', 'rejected', 'outdate
             [proposal]="proposal"
             [previous]="previousOf(proposal)"
             [acceptNote]="acceptNote(proposal)"
+            [accept]="acceptFacts(proposal)"
             [note]="notes()[proposal.id] ?? null"
             [busy]="busy() === proposal.id"
             [rejecting]="rejecting() === proposal.id"
@@ -154,6 +155,16 @@ export class ProposalsPage {
     if (onlyWeightsOrLabels(change)) return w.weights(version);
     const count = this.reevaluated();
     return count === null ? w.rule(version) : w.ruleCounted(version, count);
+  }
+
+  /** What Accept saves and how many vacancies it sends back, as facts of the card. */
+  protected acceptFacts(proposal: RuleProposal): AcceptFacts {
+    const change = proposal.change;
+    if (isTitleChange(change)) return { saves: this.w().titleFilter, again: null };
+    return {
+      saves: this.nextVersion(),
+      again: onlyWeightsOrLabels(change) ? null : this.reevaluated(),
+    };
   }
 
   protected async accept(proposal: RuleProposal): Promise<void> {

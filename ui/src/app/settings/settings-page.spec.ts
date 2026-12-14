@@ -86,4 +86,17 @@ describe('SettingsPage', () => {
 
     expect(TestBed.inject(Router).url).toBe('/settings/language');
   });
+
+  it('folds how a part works into one hint, and gives Language none', async () => {
+    await open('/settings/sources', PIPELINE);
+
+    const hint = element.querySelector('app-stage-hint')!;
+    expect(hint.textContent).toContain('How it works');
+    expect(hint.textContent).toContain('The limits of a source are under More.');
+
+    await TestBed.inject(Router).navigateByUrl('/settings/language');
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-stage-hint')).toBeNull();
+  });
 });

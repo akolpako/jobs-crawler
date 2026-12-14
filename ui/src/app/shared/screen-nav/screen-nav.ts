@@ -54,14 +54,15 @@ export interface ScreenNavLabel {
  * as chips that wrap, so nothing hides behind a scroll. With `phoneMenu` the first-level items before the first label
  * become tiles with their full names, and everything else (the items under a tile, grouped under its `menuLabel`,
  * and the items under each label) sits in one menu behind an "Other" button, which names the item picked from it.
- * The menu is a native popover: Esc or a click outside closes it, the arrows move inside it.
+ * The menu is a native popover: Esc or a click outside closes it, the arrows move inside it. With `phoneSelect` every
+ * item is one option of a native select, and the items where something waits stand beside it as buttons.
  */
 @Component({
   selector: 'app-screen-nav',
   template: `
     <nav
       class="rows"
-      [class.wide-only]="twoLevels() || phoneMenu()"
+      [class.wide-only]="twoLevels() || phoneMenu() || phoneSelect()"
       [attr.aria-label]="label() ?? t().shared.screenNav.label"
     >
       @for (entry of entries(); track $index) {
@@ -150,6 +151,41 @@ export interface ScreenNavLabel {
           }
         }
       </nav>
+    }
+    @if (phoneSelect()) {
+      <div class="levels select-mode">
+        <select
+          [attr.aria-label]="label() ?? t().shared.screenNav.label"
+          (change)="pickFromSelect($event)"
+        >
+          @for (group of optionGroups(); track $index) {
+            @if (group.label) {
+              <optgroup [label]="group.label">
+                @for (item of group.items; track item.id) {
+                  <option [value]="item.id" [selected]="item.id === selected()">
+                    {{ optionText(item) }}
+                  </option>
+                }
+              </optgroup>
+            } @else {
+              @for (item of group.items; track item.id) {
+                <option [value]="item.id" [selected]="item.id === selected()">
+                  {{ optionText(item) }}
+                </option>
+              }
+            }
+          }
+        </select>
+        @if (waiting().length > 0) {
+          <nav class="waits" [attr.aria-label]="t().shared.screenNav.waiting">
+            @for (item of waiting(); track item.id) {
+              <button type="button" class="tile" (click)="picked.emit(item.id)">
+                {{ item.name }}<span class="n">{{ item.count }}</span>
+              </button>
+            }
+          </nav>
+        }
+      </div>
     }
     @if (phoneMenu()) {
       <nav class="levels menu-mode" [attr.aria-label]="label() ?? t().shared.screenNav.label">
@@ -483,6 +519,47 @@ export interface ScreenNavLabel {
         stroke-linecap: round;
         stroke-linejoin: round;
       }
+      .levels.select-mode {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding: 2px;
+      }
+      .select-mode select {
+        flex: 1 1 140px;
+        min-width: 0;
+        min-height: 44px;
+        padding: 6px 8px;
+        border: 1px solid var(--field-line);
+        border-radius: var(--r-m);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-size: var(--t-body);
+      }
+      .select-mode select:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -1px;
+      }
+      .waits {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .waits .tile {
+        min-height: 44px;
+        padding: 4px 10px;
+        gap: 8px;
+      }
+      .select-mode .n {
+        min-width: 22px;
+        padding: 0 6px;
+        border-radius: var(--r-s);
+        background: var(--nav-active);
+        line-height: 20px;
+        color: var(--text);
+      }
       .levels.menu-mode {
         display: flex;
         flex-wrap: wrap;
@@ -528,6 +605,11 @@ export class ScreenNav {
   readonly picked = output<string>();
   /** Under 900px: tiles for the first level, the rest in one menu. */
   readonly phoneMenu = input(false, { transform: booleanAttribute });
+  /**
+   * Under 900px: every item in one select, grouped under its label, and a button beside it for each other item with a
+   * count, where something waits for the user.
+   */
+  readonly phoneSelect = input(false, { transform: booleanAttribute });
 
   private readonly menu = viewChild<ElementRef<HTMLElement>>('menu');
   private readonly otherButton = viewChild<ElementRef<HTMLElement>>('otherButton');
@@ -590,6 +672,31 @@ export class ScreenNav {
         group.children.some((child) => child.id === this.selected()),
     ),
   );
+
+  /** The items of the select: those before the first label without a group, then one group per label. */
+  protected readonly optionGroups = computed(() => {
+    const groups: { label: string; items: ScreenNavItem[] }[] = [{ label: '', items: [] }];
+    for (const entry of this.entries()) {
+      if (this.isLabel(entry)) groups.push({ label: entry.label, items: [] });
+      else groups.at(-1)?.items.push(entry);
+    }
+    return groups.filter((group) => group.items.length > 0);
+  });
+  /** The items other than the selected one where something waits: a count above zero. */
+  protected readonly waiting = computed(() =>
+    this.entries().filter(
+      (entry): entry is ScreenNavItem =>
+        !this.isLabel(entry) && entry.id !== this.selected() && (entry.count ?? 0) > 0,
+    ),
+  );
+
+  protected optionText(item: ScreenNavItem): string {
+    return item.count ? `${item.name} · ${item.count}` : item.name;
+  }
+
+  protected pickFromSelect(event: Event): void {
+    this.picked.emit((event.target as HTMLSelectElement).value);
+  }
 
   protected isLabel(entry: ScreenNavItem | ScreenNavLabel): entry is ScreenNavLabel {
     return 'label' in entry;

@@ -29,4 +29,15 @@ describe('LoadProblem', () => {
     expect(element.querySelector('[role=alert]')).toBeNull();
     expect(element.querySelector('button')?.textContent?.trim()).toBe('Upload a text PDF');
   });
+
+  it('offers no button when the page has no fix', () => {
+    const fixture = TestBed.createComponent(LoadProblem);
+    fixture.componentRef.setInput('text', 'Skipped: this server has no adapter for jobs.example.');
+    fixture.componentRef.setInput('fix', '');
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.text')?.textContent).toContain('no adapter');
+    expect(element.querySelector('button')).toBeNull();
+  });
 });

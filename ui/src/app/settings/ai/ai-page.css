@@ -82,16 +82,16 @@ fieldset {
   color: var(--muted);
   font-size: var(--t-meta);
 }
+/* A tier is one line: its name, the models it gives now, the estimate; the rest is its bubble. */
 .tier {
-  align-items: flex-start;
-}
-.tier input {
-  margin-top: 3px;
+  align-items: center;
 }
 .tbody {
-  display: grid;
+  display: flex;
   flex: 1 1 auto;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
   min-width: 0;
 }
 .tname {
@@ -110,6 +110,7 @@ fieldset {
   font-size: var(--t-meta);
 }
 .instead {
+  flex-basis: 100%;
   color: color-mix(in srgb, var(--minus) 80%, var(--text));
 }
 .nomodel {
@@ -119,13 +120,10 @@ fieldset {
 .est {
   flex: none;
   margin-left: auto;
-  font-family: var(--font-num);
   white-space: nowrap;
   text-align: right;
 }
 .est .own {
-  display: block;
-  font-family: inherit;
   font-size: var(--t-meta);
 }
 .manualrow .tname {
@@ -167,12 +165,13 @@ fieldset {
 .note.bad {
   color: var(--red);
 }
-.note.sw {
-  margin: 2px 0 6px 26px;
-  font-size: var(--t-meta);
-}
 .switches {
   display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.savebar {
+  margin: 24px -28px 0;
 }
 .check {
   display: flex;
@@ -272,24 +271,14 @@ fieldset {
   color: var(--muted);
   font-size: var(--t-body);
 }
-@media (max-width: 600px) {
-  .tier {
-    flex-wrap: wrap;
-  }
-  .tier .tbody {
-    flex: 1 1 calc(100% - 40px);
-  }
-  .est {
-    margin-left: 26px;
-    text-align: left;
-  }
-  .est .own {
-    display: inline;
+@media (max-width: 899px) {
+  .row {
+    min-height: 40px;
   }
   .manual {
     padding-left: 14px;
   }
-}
-.mods .role {
-  color: var(--muted);
+  .savebar {
+    margin: 24px -16px 0;
+  }
 }

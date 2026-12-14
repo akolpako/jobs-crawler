@@ -59,8 +59,12 @@ describe('SchedulePage', () => {
     await fixture.whenStable();
   }
 
+  function saveButton(): HTMLButtonElement {
+    return element.querySelector<HTMLButtonElement>('app-save-bar button.primary')!;
+  }
+
   async function savedSchedule(): Promise<unknown> {
-    (element.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    saveButton().click();
     const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' }));
     put.flush({ ...SETTINGS, schedule: put.request.body.schedule, version: 5 });
     await fixture.whenStable();
@@ -72,11 +76,12 @@ describe('SchedulePage', () => {
     http.verify();
   });
 
-  it('shows the schedule in words', async () => {
+  it('shows the switch off, no next run and no save bar as saved', async () => {
     await open();
 
-    expect((element.querySelector('input[type=checkbox]') as HTMLInputElement).checked).toBe(false);
-    expect(element.querySelector('#cron-hint')?.textContent).toContain('every day at 06:00, off');
+    expect((element.querySelector('input[role=switch]') as HTMLInputElement).checked).toBe(false);
+    expect(element.querySelector('#cron-hint')?.textContent?.trim()).toBe('');
+    expect(saveButton()).toBeNull();
   });
 
   it('reads in Russian when the interface is Russian', async () => {
@@ -87,8 +92,8 @@ describe('SchedulePage', () => {
 
     expect(element.querySelector('h2')?.textContent).toBe('Расписание');
     expect(pressedChoice()).toBe('Каждый день');
-    expect(element.querySelector('#cron-hint')?.textContent).toContain(', выключено.');
-    expect(element.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Сохранить');
+    await enter('input[type=time]', '07:30');
+    expect(saveButton().textContent?.trim()).toBe('Сохранить');
   });
 
   it.each([
@@ -129,8 +134,10 @@ describe('SchedulePage', () => {
     (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
     await fixture.whenStable();
 
-    expect(element.querySelector('#cron-hint')?.textContent).toMatch(
-      /Collects every 6 hours \(00:00, 06:00, 12:00, 18:00\), next (today|tomorrow) \d\d:00\.\s+Cron 0 0 \*\/6 \* \* \*\./,
+    const next = element.querySelector('#cron-hint span')!;
+    expect(next.textContent).toMatch(/^Next run (today|tomorrow) \d\d:00$/);
+    expect(next.getAttribute('aria-description')).toBe(
+      'Collects every 6 hours (00:00, 06:00, 12:00, 18:00) · cron 0 0 */6 * * *',
     );
   });
 
@@ -141,14 +148,14 @@ describe('SchedulePage', () => {
     expect(element.querySelector('#cron-hint')?.textContent?.trim()).toBe(
       'Give the time of the runs.',
     );
-    expect((element.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBe(true);
+    expect(saveButton().disabled).toBe(true);
   });
 
   it('turns the schedule on and saves it with the rest of the settings', async () => {
     await open();
     (element.querySelector('input[type=checkbox]') as HTMLInputElement).click();
     await enter('input[type=time]', '07:30');
-    (element.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    saveButton().click();
 
     const put = await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' }));
     expect(put.request.body).toEqual({
@@ -166,7 +173,8 @@ describe('SchedulePage', () => {
 
   it('reads the settings again when they changed in between', async () => {
     await open();
-    (element.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    await enter('input[type=time]', '07:30');
+    saveButton().click();
     flushProblem(
       await vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' })),
       409,

@@ -10,6 +10,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { Tip } from '../tip/tip';
 import { IconButton } from '../icon-button/icon-button';
 import { I18n } from '../../i18n/i18n';
 
@@ -38,7 +39,7 @@ export const HANDOFF = 'data-edit-handoff';
  */
 @Component({
   selector: 'app-edit-line',
-  imports: [NgTemplateOutlet, IconButton],
+  imports: [NgTemplateOutlet, IconButton, Tip],
   template: `
     <ng-template #lineContent><ng-content select="[line]" /></ng-template>
     <div class="item" [class]="state()" [class.editing]="editing()">
@@ -71,6 +72,8 @@ export const HANDOFF = 'data-edit-handoff';
           role="group"
           [attr.aria-label]="name()"
           [class.tagged]="tagged()"
+          [appTip]="tip()"
+          [tipReach]="!!tip()"
         >
           <ng-container *ngTemplateOutlet="lineContent" />
         </div>
@@ -124,6 +127,7 @@ export const HANDOFF = 'data-edit-handoff';
           [class.tagged]="tagged()"
           [attr.data-edit-handoff]="''"
           [disabled]="state() === 'removed'"
+          [appTip]="tip()"
           (click)="edit.emit()"
         >
           <ng-container *ngTemplateOutlet="lineContent" />
@@ -305,6 +309,8 @@ export class EditLine {
   readonly reserveTag = input(false);
   /** The pencil and the bin of a line read as text; without them the whole line is the button that opens it. */
   readonly tools = input<EditLineTools | null>(null);
+  /** The bubble of a line that opens or reads as a whole, such as what passes a rule; none when `null`. */
+  readonly tip = input<string | null>(null);
   /** What `Esc` and leaving do, after the key; the usual words of a draft when absent. */
   readonly hint = input<string>();
 

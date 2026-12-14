@@ -8,6 +8,7 @@ import { Places, PlaceSearch } from '../api/place';
 import { MAGENWIL, place, TREE } from '../api/place-testing';
 import { SourceConfig } from '../api/source';
 import { source } from '../collect/test-data';
+import { tipOf } from '../shared/tip/tip-testing';
 import { SourcesPage } from './sources-page';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
@@ -203,19 +204,17 @@ describe('SourcesPage', () => {
     await open();
 
     expect(lines('jobs.ch', 'Keywords')).toEqual(['java', 'spring boot']);
-    expect(list('jobs.ch', 'Locations').querySelector('.empty-list')?.textContent).toBe(
-      'No locations: each keyword is searched without one',
-    );
+    expect(lines('jobs.ch', 'Locations')).toEqual([]);
     expect(lines('LinkedIn', 'Locations')).toEqual([
       'Switzerland',
       'Zürich',
-      'Basel not linked',
-      'Genf not linked',
+      'Basel: no place set',
+      'Genf: no place set',
     ]);
-    const hinted = [...list('LinkedIn', 'Locations').querySelectorAll('[line] [title]')];
-    expect(hinted.map((span) => [span.textContent, span.getAttribute('title')])).toEqual([
-      ['Zürich', 'The site gets “Zurich”'],
-    ]);
+    const hinted = [...list('LinkedIn', 'Locations').querySelectorAll('[line] [aria-description]')];
+    expect(hinted.map((span) => [span.textContent, span.getAttribute('aria-description')])).toEqual(
+      [['Zürich', 'The site gets “Zurich”']],
+    );
     expect(lines('LinkedIn', 'Limits')).toEqual([
       'Pages per search 4',
       'Texts per run 100',
@@ -223,14 +222,14 @@ describe('SourcesPage', () => {
       'Minimum time between runs 6 h',
       'Requests a day 400',
     ]);
-    expect(foot('jobs.ch')).toContain('2 searches a run (2 keywords, no location), up to 60 pages');
-    expect(foot('jobs.ch')).toContain('212 / 400');
-    expect(foot('jobs.ch')).toContain('Next run allowed: now');
-    expect(foot('LinkedIn')).toContain(
-      '4 searches a run (1 keyword × 4 locations), up to 16 pages',
+    expect(foot('jobs.ch')).toContain('2 searches · up to 60 pages a run');
+    expect(card('jobs.ch').querySelector('.reach')?.getAttribute('aria-description')).toBe(
+      '2 keywords, no location · 30 pages a search',
     );
-    expect(foot('LinkedIn')).not.toContain('now');
-    expect(foot('LinkedIn')).toContain('(blocked 2× in a row)');
+    expect(foot('jobs.ch')).toContain('Requests today 212 / 400');
+    expect(foot('jobs.ch')).not.toContain('Next run');
+    expect(foot('LinkedIn')).toContain('4 searches · up to 16 pages a run');
+    expect(foot('LinkedIn')).toContain('blocked 2× in a row');
     expect(foot('jobs.ch')).not.toContain('blocked');
     expect(card('LinkedIn').querySelector('app-pill')).toBeNull();
     expect(element.querySelector('.edit')).toBeNull();
@@ -244,7 +243,7 @@ describe('SourcesPage', () => {
 
     expect(element.querySelector('h2')?.textContent).toBe('Источники');
     expect(lines('jobs.ch', 'Ключевые слова')).toEqual(['java', 'spring boot']);
-    expect(lines('LinkedIn', 'Места')).toContain('Basel не связано');
+    expect(lines('LinkedIn', 'Места')).toContain('Basel: место не задано');
     expect(lines('LinkedIn', 'Limits')).toEqual([
       'Страниц на поиск 4',
       'Текстов за запуск 100',
@@ -252,18 +251,13 @@ describe('SourcesPage', () => {
       'Минимум между запусками 6 ч',
       'Запросов в день 400',
     ]);
-    expect(foot('jobs.ch')).toContain(
-      'Поисков за запуск: 2 (2 ключевых слова, без места), не больше 60 страниц',
-    );
-    expect(foot('jobs.ch')).toContain('Следующий запуск можно: сейчас');
+    expect(foot('jobs.ch')).toContain('2 поиска · до 60 страниц за запуск');
   });
 
   it('shows the limits as one line under the lists that opens into the five', async () => {
     await open();
 
-    expect(summary('LinkedIn')).toBe(
-      'Limits 4 pages a search 100 texts a run 1 s pause 6 h between runs 400 requests a day',
-    );
+    expect(summary('LinkedIn')).toBe('More');
     expect(limits('LinkedIn').open).toBe(false);
     expect(card('LinkedIn').querySelector('.lists details')).toBeNull();
 
@@ -303,14 +297,15 @@ describe('SourcesPage', () => {
     await open();
     const swiss = card('swissdevjobs');
 
-    expect(swiss.querySelector('app-pill')?.textContent).toBe('No adapter');
+    expect(swiss.querySelector('app-pill')).toBeNull();
     const toggle = swiss.querySelector<HTMLInputElement>('input[role="switch"]')!;
     expect([toggle.checked, toggle.disabled]).toEqual([false, true]);
     expect(swiss.querySelector('button.line')).toBeNull();
     expect(swiss.querySelector('app-icon-button')).toBeNull();
     expect(swiss.querySelector('.add')).toBeNull();
-    expect(foot('swissdevjobs')).toContain(
-      'the collector skips it and writes no runs. Add an adapter or remove the source from the preset.',
+    expect(foot('swissdevjobs')).toBe('');
+    expect(swiss.querySelector('.skipped .text')?.textContent).toBe(
+      'Skipped: this server has no adapter for swissdevjobs.',
     );
   });
 
@@ -360,7 +355,7 @@ describe('SourcesPage', () => {
 
     expect(lines('jobs.ch', 'Locations')).toEqual(['Bern']);
     expect(list('jobs.ch', 'Locations').querySelector('.tag .word')?.textContent).toBe('new');
-    expect(foot('jobs.ch')).toContain('2 searches a run (2 keywords × 1 location)');
+    expect(foot('jobs.ch')).toContain('2 searches · up to 60 pages a run');
   });
 
   it('moves a location to another place by its pencil', async () => {
@@ -557,7 +552,7 @@ describe('SourcesPage', () => {
       await open();
 
       expect(resetOf('jobs.ch')?.textContent?.trim()).toBe('');
-      expect(resetOf('jobs.ch')?.title).toBe('Reset limits');
+      expect(tipOf(resetOf('jobs.ch')!)).toBe('Reset limits');
       expect(resetOf('jobs.ch')?.querySelector('svg.i[aria-hidden="true"]')).not.toBeNull();
       expect(resetOf('LinkedIn')).not.toBeNull();
       expect(resetOf('swissdevjobs')).toBeNull();
@@ -616,8 +611,7 @@ describe('SourcesPage', () => {
       http.expectOne('/api/pipeline').flush(null, { status: 503, statusText: 'Down' });
       await settle();
 
-      expect(foot('jobs.ch')).toContain('Requests today 0 / 400');
-      expect(foot('jobs.ch')).toContain('Next run allowed: now');
+      expect(foot('jobs.ch')).not.toContain('Requests today');
       expect(foot('jobs.ch')).toContain(`Limits reset ${local(RESET_AT)}`);
       expect(message('jobs.ch')).toBe(
         'Limits reset. jobs.ch may send 400 requests today and run now.',
@@ -652,7 +646,7 @@ describe('SourcesPage', () => {
       expect(list('jobs.ch', 'Keywords').querySelector('app-edit-line')?.textContent).toContain(
         'changed',
       );
-      expect(foot('jobs.ch')).toContain('Requests today 0 / 400');
+      expect(foot('jobs.ch')).not.toContain('Requests today');
       expect(button('Save', card('jobs.ch'))).toBeTruthy();
     });
 
@@ -668,14 +662,14 @@ describe('SourcesPage', () => {
 
       http
         .expectOne({ method: 'GET', url: '/api/sources' })
-        .flush([{ ...JOBSCH, requestsToday: 230, nextRunAt: COOLDOWN_UNTIL }, LINKEDIN]);
+        .flush([{ ...JOBSCH, requestsToday: 230, nextRunAt: FAR_COOLDOWN_UNTIL }, LINKEDIN]);
       await settle();
 
       expect(message('jobs.ch')).toBe(
         'A collection is running. Reset the limits of jobs.ch when it ends.',
       );
       expect(foot('jobs.ch')).toContain('Requests today 230 / 400');
-      expect(foot('jobs.ch')).toContain(`Next run allowed: ${local(COOLDOWN_UNTIL)}`);
+      expect(foot('jobs.ch')).toContain(`Next run allowed: ${local(FAR_COOLDOWN_UNTIL)}`);
       expect(focused()).toBe('Reset limits of jobs.ch');
     });
 

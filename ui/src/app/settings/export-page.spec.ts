@@ -132,7 +132,7 @@ describe('ExportPage', () => {
   it('says when the settings cannot be read and reads them again on Try again', async () => {
     await opened('down');
 
-    expect(words(element.querySelector('[role=alert]'))).toBe(
+    expect(words(element.querySelector('[role=alert] .text'))).toBe(
       'The server failed; its log says why.',
     );
     button('Try again').click();
@@ -325,9 +325,7 @@ describe('ExportPage', () => {
       'Конфигурация',
       'Вся база',
     ]);
-    expect(words(element.querySelector('.chosen'))).toBe(
-      '.zip из выгрузки. До подтверждения ничего не меняется.',
-    );
+    expect(words(element.querySelector('.chosen'))).toBe('Архив .zip из выгрузки');
   });
 
   it('says what a configuration import wrote in Russian', async () => {

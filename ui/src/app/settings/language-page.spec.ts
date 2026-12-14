@@ -133,8 +133,11 @@ describe('LanguagePage', () => {
     await fixture.whenStable();
 
     expect(radios().every((radio) => radio.disabled)).toBe(true);
-    expect(element.querySelector('.note')?.textContent).toContain(
-      'Import a configuration in Export / import or start the server with a preset.',
+    expect(element.querySelector('app-load-problem .text')?.textContent).toBe(
+      'Nothing to choose: there are no settings yet.',
+    );
+    expect(element.querySelector('app-load-problem button')?.textContent?.trim()).toBe(
+      'Import a configuration',
     );
   });
 

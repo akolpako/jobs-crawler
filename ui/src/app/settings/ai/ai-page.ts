@@ -8,6 +8,9 @@ import { I18n } from '../../i18n/i18n';
 import { PipelineStore } from '../../pipeline/pipeline-store';
 import { HasUnsavedChanges, unsavedChanges } from '../../routing/unsaved-changes';
 import { AiDraft, draftChanges, toDraft, toSettings } from './ai-draft';
+import { LoadProblem } from '../../shared/load-problem/load-problem';
+import { SaveBar } from '../../shared/save-bar/save-bar';
+import { Tip } from '../../shared/tip/tip';
 import { AiKeyCard } from './ai-key-card';
 import {
   estimate,
@@ -44,9 +47,9 @@ interface ListedModel {
  */
 @Component({
   selector: 'app-ai-page',
-  imports: [FormField, AiKeyCard],
+  imports: [FormField, AiKeyCard, LoadProblem, SaveBar, Tip],
   templateUrl: './ai-page.html',
-  styleUrl: './ai-page.css',
+  styleUrls: ['./ai-page.css', '../switch.css'],
 })
 export class AiPage implements HasUnsavedChanges {
   private readonly api = inject(JobsApi);
@@ -164,8 +167,30 @@ export class AiPage implements HasUnsavedChanges {
     return `$${value.toFixed(2)}`;
   }
 
-  protected modelTitle(row: TierView): string {
-    return `${row.small?.id ?? ''} · ${row.large?.id ?? ''} · ${row.prepare?.id ?? ''}`;
+  /** The models a tier gives now: one name when both steps use the same. */
+  protected modelNames(row: TierView): string {
+    const small = row.small?.name ?? '';
+    const large = row.large?.name ?? '';
+    return small === large ? small : `${small} · ${large}`;
+  }
+
+  /** What a tier does and the model of each step, expected until the key is checked. */
+  protected tierTip(row: TierView): string {
+    const w = this.w();
+    const what = w.tierWhat[row.tier];
+    if (!row.small || !row.large) return what;
+    const models =
+      `${w.roles.filter} ${row.small.id} · ${w.roles.rating} ${row.large.id} · ` +
+      `${w.roles.prepare} ${row.prepare?.id ?? w.noModel}`;
+    return `${what} ${models}${this.checked() ? '' : ` · ${w.expected}`}`;
+  }
+
+  /** Back to the saved settings. */
+  protected discard(): void {
+    if (!this.settings.hasValue()) return;
+    this.draft.set(toDraft(this.settings.value()));
+    this.aiForm().reset();
+    this.message.set(null);
   }
 
   /** The models of a row that stand in for others, each once: Prepare often stands in where the rating does. */
@@ -209,8 +234,8 @@ export class AiPage implements HasUnsavedChanges {
     this.usage.reload();
   }
 
-  protected save(event: Event): void {
-    event.preventDefault();
+  protected save(event?: Event): void {
+    event?.preventDefault();
     if (!this.settings.hasValue()) return;
     const saved = this.settings.value();
     submit(this.aiForm, async () => {

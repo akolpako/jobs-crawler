@@ -159,6 +159,20 @@ export const en = {
     stay: 'Cancel',
   },
   settings: {
+    howItWorks: 'How it works',
+    hints: {
+      criteria:
+        'Click a line to change it; a save makes a new version. A hard rule rejects on “Rejects when” and marks on “Unclear when”; a mark does not change the score. Pluses and minuses read strongest first.',
+      sources:
+        'The collector searches each keyword in each location, or once without a location. The limits of a source are under More. Each source saves on its own; a new site shows up here switched off.',
+      schedule:
+        'When collections start on their own; evaluation starts from the chat or the play button of Evaluate. Every N hours counts from midnight. Custom takes a cron of six fields, seconds first.',
+      places:
+        'The agent recognises each new spelling once; correct it here. The pencil of a spelling sets its places, a click on a place opens its spellings. The towns of a country are downloaded when it first appears.',
+      proposals:
+        'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a title word comes up often enough. Accept saves it as your own edit would. Reject needs a reason; the agent asks again only when the evidence has doubled.',
+      ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops at either limit; the estimates are for 100 new vacancies and follow the switches.',
+    },
     title: 'Settings',
     search: 'Search',
     data: 'Data',
@@ -197,7 +211,7 @@ export const en = {
         title: 'API key',
         field: 'API key',
         newField: 'New API key',
-        hint: 'Kept on this server only. It is never shown again, never exported and never sent anywhere but to Anthropic. Saving checks it at once.',
+        hint: 'Stays on this server: never shown again, never exported.',
         stays: 'The key in use stays until the new one is saved.',
         save: 'Save key',
         cancel: 'Cancel',
@@ -244,9 +258,8 @@ export const en = {
       large: 'Strong model: rating, company briefs, Prepare',
       unavailable: (id: string) => `Model ${id} is not available to this key.`,
       manualNote: 'A model marked “price unknown” runs only with no limit on money (0).',
-      noKey: 'The server picks the models once the key is saved and checked.',
-      notChecked:
-        'The key is not checked yet, so the server does not know which models it may use. A check spends no tokens.',
+      noKey: 'Expected models: the server picks them once a key is saved.',
+      notChecked: 'Models not confirmed yet.',
       noTableModel:
         'None of the models the server knows is available to this key. Choose the models under Manual or update the server.',
       unknownModels: (names: string) =>
@@ -280,13 +293,11 @@ export const en = {
       lead: "The language of the interface, of the server's messages and of what the agent writes.",
       card: 'Main language',
       follow: 'Follow the language:',
-      followText:
-        "the interface, the server's messages, new translations of vacancies, new company briefs, the agent's texts of the evaluation.",
       stay: 'Stay as they are:',
-      stayText:
-        'saved translations, briefs and evaluations, the texts of vacancies and their quotes, your criteria and the names of places.',
-      noSettings:
-        'Nothing to choose yet: there are no settings. Import a configuration in Export / import or start the server with a preset.',
+      followLine:
+        "The interface, the server's messages and new texts follow the language; saved texts, vacancies, your criteria and place names stay as they are.",
+      noSettings: 'Nothing to choose: there are no settings yet.',
+      importConfig: 'Import a configuration',
       loadFailed: 'Could not read the settings',
       saved: 'Saved.',
       conflict: (detail: string) =>
@@ -312,9 +323,9 @@ export const en = {
       sixFieldsExample: 'runs every day at 06:00. Now:',
       off: ', off',
       giveTime: 'Give the time of the runs.',
-      collects: 'Collects',
       next: (at: string) => `, next ${at}`,
-      cronIs: 'Cron',
+      nextRun: 'Next run',
+      runsTip: (runs: string, cron: string) => `Collects ${runs} · cron ${cron}`,
       save: 'Save',
       savedOn: 'Saved. Collections follow the new schedule.',
       savedOff: 'Saved. The schedule is off.',
@@ -326,8 +337,8 @@ export const en = {
       ruleNone: 'and none from',
       ruleWord: '; a word from',
       ruleEnd: 'lifts the fail. Case is ignored. One word or phrase per line.',
-      pass: 'Pass',
-      fail: 'Fail',
+      pass: 'Pass words',
+      fail: 'Fail words',
       overrides: 'Overrides',
       passHint: 'Found inside a word:',
       passHintExample: 'matches Softwareentwickler.',
@@ -372,16 +383,13 @@ export const en = {
     },
     criteria: {
       title: 'Criteria',
-      lead: (version: number, at: string) =>
-        `Version ${version}, saved ${at}. Click a line to change it; a save makes a new version.`,
+      lead: (version: number, at: string) => `Version ${version} · saved ${at}`,
       leadEmpty: 'No criteria yet. Add rules; a save makes the first version.',
       hardRules: 'Hard rules',
-      hardHint:
-        'the agent rejects on "Rejects when" and marks on "Marks when", one or both; a mark is a note for you and does not change the score',
       addRule: 'Add a rule',
       rule: 'Rule',
       rejectsWhen: 'Rejects when',
-      marksWhen: 'Marks when',
+      marksWhen: 'Unclear when',
       newRuleName: 'new rule',
       newRule: 'New rule',
       passes: 'Passes',
@@ -394,6 +402,8 @@ export const en = {
       passesOptional: 'Passes, optional',
       passesPlaceholder: 'What passes, to help the agent',
       otherName: 'Other, built in',
+      builtInTip: 'Built in: it cannot be changed or removed.',
+      noRuleFits: 'No rule fits',
       builtIn: 'built in',
       other: 'Other',
       otherMarks: (max: number) =>
@@ -406,7 +416,6 @@ export const en = {
       newMinus: 'new minus',
       noPluses: 'No pluses yet.',
       noMinuses: 'No minuses yet.',
-      strongestFirst: 'strongest first',
       weightSr: 'weight',
       weight: 'Weight',
       shortLabel: 'Short label',
@@ -415,7 +424,6 @@ export const en = {
       scale: (zero: number, hundred: number, bands: string) =>
         `The server sums the weights of a vacancy's pluses and minuses: ${zero} scores 0, ${hundred} scores 100.${bands ? ` ${bands}.` : ''}`,
       notes: 'Notes for the agent',
-      notesHint: 'sent with every batch',
       notesName: 'notes for the agent',
       notesEsc: 'cancels; leaving keeps the change in the draft',
       noNotes: 'No notes. Click to add.',
@@ -453,7 +461,6 @@ export const en = {
       addKeywords: 'Add keywords',
       addKeywordsTo: (name: string) => `Add keywords to ${name}`,
       keywordsLine: (value: string) => `Keywords ${value || 'new'}`,
-      noKeywords: 'No keywords: a run searches nothing',
       changeKeyword: (value: string) => `Change keyword ${value}`,
       removeKeyword: (value: string) => `Remove keyword ${value}`,
       locations: 'Locations',
@@ -463,8 +470,6 @@ export const en = {
       changeLocation: (name: string) => `Change location ${name}`,
       removeLocation: (name: string) => `Remove location ${name}`,
       siteGets: (query: string) => `The site gets “${query}”`,
-      notLinked: 'not linked',
-      noLocations: 'No locations: each keyword is searched without one',
       limits: 'Limits',
       changed: '(changed)',
       esc: 'cancels; leaving keeps the change in the draft',
@@ -509,8 +514,19 @@ export const en = {
       limitsReset: (at: string) => `Limits reset ${at}`,
       resetLimits: 'Reset limits',
       resetLimitsOf: (name: string) => `Reset limits of ${name}`,
-      noAdapter:
-        'No adapter for this source in this server: the collector skips it and writes no runs. Add an adapter or remove the source from the preset.',
+      searchesWord: (n: number): string => (n === 1 ? 'search' : 'searches'),
+      pagesARun: (n: number) => `up to ${num(n)} ${n === 1 ? 'page' : 'pages'} a run`,
+      reachTip: (keywords: number, locations: number, pages: number) =>
+        `${num(keywords)} ${keywords === 1 ? 'keyword' : 'keywords'}${
+          locations
+            ? ` × ${num(locations)} ${locations === 1 ? 'location' : 'locations'}`
+            : ', no location'
+        } · ${num(pages)} ${pages === 1 ? 'page' : 'pages'} a search`,
+      more: 'More',
+      noPlace: 'no place set',
+      skipped: (name: string) => `Skipped: this server has no adapter for ${name}.`,
+      blockedIcon: 'Blocked',
+      skippedIcon: 'Skipped',
       noSources: 'No sources. The server adds one for each adapter when it starts.',
       savedOn: (name: string) => `Saved. The next collection reads ${name}.`,
       savedOff: (name: string) => `Saved. ${name} is off: the next collection skips it.`,
@@ -527,7 +543,7 @@ export const en = {
         (until ? `, and the cooldown after blocks until ${until} ends.` : '.'),
       resetDone: (name: string, perDay: number) =>
         `Limits reset. ${name} may send ${num(perDay)} requests today and run now.`,
-      card: { noAdapter: 'No adapter', collect: 'Collect', discard: 'Discard', save: 'Save' },
+      card: { collect: 'Collect', discard: 'Discard', save: 'Save' },
     },
     places: {
       title: 'Places',
@@ -541,7 +557,6 @@ export const en = {
       mergeInto: (name: string) => `Merge into ${name}`,
       different: 'Different places',
       unrecognised: 'Unrecognised places',
-      notSet: 'not set',
       changePlaceOf: (raw: string) => `Change the place of ${raw}`,
       setPlaceOf: (raw: string) => `Set the place of ${raw}`,
       all: 'All places',
@@ -583,8 +598,6 @@ export const en = {
       marked: (by: string, day: string) => `${by === 'user' ? 'you' : by}, ${day}`,
       created: (by: string, day: string) =>
         `created by ${by === 'user' ? 'you' : `the ${by}`} on ${day}`,
-      looksLike: (name: string) => `Looks like ${name}`,
-      inParent: (name: string, parent: string) => `${name} in ${parent}`,
       inName: (name: string) => `in ${name}`,
       inPath: (path: string) => ` in ${path}`,
       forExample: (vacancy: string) => `For example: ${vacancy}`,
@@ -599,7 +612,7 @@ export const en = {
           `cannot be deleted: it has ${has}${used ? ` and ${used}` : ''}`,
       },
       towns: {
-        ready: (n: number, day: string) => `${num(n)} towns · downloaded ${day}`,
+        ready: (n: number) => `${num(n)} towns`,
         readyTitle: (n: number, country: string, day: string) =>
           `${num(n)} towns of ${country} are known, downloaded ${day}`,
         loading: 'Downloading its towns… Until then only its larger cities are found.',
@@ -614,7 +627,6 @@ export const en = {
       },
       updateTownsOf: (country: string) => `Update the towns of ${country}`,
       update: 'Update',
-      possibleDuplicate: 'possible duplicate',
       renameOf: (name: string) => `Rename ${name}`,
       name: 'Name',
       code: 'Code',
@@ -633,18 +645,16 @@ export const en = {
       lead: 'The configuration or the whole database as one file.',
       export: 'Export',
       import: 'Import',
-      configText:
-        'Sources, settings, the active criteria and the companies without their briefs. Unpacked, it is a preset you can share.',
+      configText: 'Sources, settings, the active criteria, companies without briefs.',
       nothingToExport:
         'Nothing to export yet: there are no settings. Import a configuration below or start the server with a preset.',
       download: 'Download',
-      fullText:
-        'Every vacancy with its history, the runs, all versions of the criteria, the companies with their briefs and logos, the places. It holds personal data: keep it to yourself.',
+      fullText: 'Everything stored. It holds personal data: keep it to yourself.',
       noCv: 'Your CV is not in the export.',
       checking: (file: string) => `Checking ${file}…`,
       choose: 'Choose a file…',
       chooseAnother: 'Choose another file…',
-      chooseHint: 'A .zip from Export. Nothing changes before you confirm.',
+      chooseHint: 'A .zip from Export',
       tryAgain: 'Try again',
       scopes: { full: 'Whole database', config: 'Configuration' },
       collections: {
@@ -779,6 +789,7 @@ export const en = {
         showAll: 'Show all',
         noneHere: 'None here',
         noneHereText: 'No proposal has this status.',
+        titleFilter: 'the title filter',
         acceptNote: {
           titlePassRemoved: (word: string) =>
             `Accepting saves the title filter at once. Titles that only “${word}” let through are dropped at the next collection; vacancies stored already stay.`,
@@ -831,8 +842,17 @@ export const en = {
         rejected: 'Rejected',
         rejectedWhere: (where: string, day: string) => `Rejected ${where} on ${day}:`,
         accepted: 'Accepted',
-        countHint: (n: number, unit: string) =>
-          `${num(n)} ${unit}: the number the proposal rests on`,
+        more: 'More',
+        facts: {
+          evidence: 'Evidence',
+          saves: 'Accept saves',
+          again: 'Evaluated again',
+          before: 'Rejected before',
+          count: (n: number, unit: string) => `${num(n)} ${unit}`,
+          vacancies: (n: number) => `${num(n)} ${n === 1 ? 'vacancy' : 'vacancies'}`,
+          beforeTip: (reason: string, n: number, unit: string) =>
+            `“${reason}”, with ${num(n)} ${unit}`,
+        },
         acceptedWhere: (where: string, day: string) => `Accepted ${where} on ${day}`,
         alreadyInPlace: (answered: string) =>
           `${answered}. The rules were like this already: nothing was saved, nothing goes back to the checks.`,
@@ -869,7 +889,7 @@ export const en = {
         fields: {
           name: 'Name',
           fail: 'Rejects when',
-          unclear: 'Marks when',
+          unclear: 'Unclear when',
           pass: 'Passes',
           label: 'Label',
           text: 'Text',
@@ -1113,7 +1133,7 @@ export const en = {
       added: (n: number) => `${num(n)} new`,
       removed: (n: number) => `${num(n)} removed`,
     },
-    screenNav: { label: 'Lists', all: 'All', other: 'Other lists' },
+    screenNav: { label: 'Lists', all: 'All', other: 'Other lists', waiting: 'Waiting for you' },
     sheet: { pane: 'Details' },
     table: { empty: 'Nothing here.' },
     toolbar: { segments: 'Show' },

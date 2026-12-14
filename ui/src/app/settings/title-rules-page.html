@@ -1,21 +1,19 @@
 @if (notConfigured()) {
   <p class="notice-error" role="alert">{{ t().settings.notConfigured }}</p>
 } @else if (loadError(); as message) {
-  <p class="notice-error" role="alert">{{ message }}</p>
+  <div class="screen-head">
+    <div>
+      <h2>{{ w().title }}</h2>
+    </div>
+  </div>
+  <app-load-problem [text]="message" (retried)="settings.reload()" />
 } @else if (settings.hasValue()) {
-  <form class="max-w-4xl" (submit)="save($event)">
+  <form id="title-rules-form" class="max-w-4xl" (submit)="save($event)">
     <div class="screen-head">
       <div>
         <h2>{{ w().title }}</h2>
-        <p>{{ w().lead }}</p>
       </div>
     </div>
-    <p class="note">
-      {{ w().ruleStart }} <em>{{ w().pass }}</em> {{ w().ruleNone }} <em>{{ w().fail }}</em>{{
-        w().ruleWord
-      }}
-      <em>{{ w().overrides }}</em> {{ w().ruleEnd }}
-    </p>
 
     <div class="mt-4 grid gap-6 md:grid-cols-3">
       <label class="flex flex-col gap-1">
@@ -60,15 +58,6 @@
       </label>
     </div>
 
-    <div class="mt-4 flex items-center gap-4">
-      <button
-        type="submit"
-        class="btn primary"
-        [disabled]="!rulesForm().dirty() || rulesForm().submitting()"
-      >
-        {{ w().save }}
-      </button>
-    </div>
     <div aria-live="polite">
       @if (previewError(); as message) {
         <p class="mt-3 notice-error">{{ message }}</p>
@@ -83,12 +72,19 @@
     </div>
   </form>
   @if (auditError(); as message) {
-    <p class="mt-6 notice-error" role="alert">{{ message }}</p>
+    <app-load-problem class="mt-6 max-w-4xl" [text]="message" (retried)="audit.reload()" />
   } @else if (audit.hasValue()) {
     <div class="max-w-4xl">
       <app-title-audit [audit]="audit.value()" />
     </div>
   }
+  <app-save-bar
+    class="savebar"
+    [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
+    [busy]="rulesForm().submitting()"
+    (save)="saveNow()"
+    (discard)="discard()"
+  />
 } @else if (settings.isLoading()) {
   <p class="text-sm text-muted" role="status">{{ t().common.loading }}</p>
 }

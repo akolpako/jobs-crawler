@@ -13,9 +13,11 @@ import { IconKind, StatusIcon } from '../status-icon/status-icon';
     <div class="problem" [attr.role]="quiet() ? null : 'alert'">
       <app-status-icon [kind]="kind()" [label]="label()" />
       <span class="text">{{ text() }}</span>
-      <button type="button" class="btn" (click)="retried.emit()">
-        {{ fix() ?? t().common.retry }}
-      </button>
+      @if (fix() !== '') {
+        <button type="button" class="btn" (click)="retried.emit()">
+          {{ fix() ?? t().common.retry }}
+        </button>
+      }
     </div>
   `,
   styles: `
@@ -39,7 +41,7 @@ export class LoadProblem {
   protected readonly t = inject(I18n).t;
   /** What stopped and why, in one sentence. */
   readonly text = input.required<string>();
-  /** The words of the button, named after the fix; Retry when absent. */
+  /** The words of the button, named after the fix; Retry when absent; no button when empty, a fix the page lacks. */
   readonly fix = input<string | null>(null);
   readonly kind = input<IconKind>('fail');
   /** The word of the icon; the state's own when absent. */

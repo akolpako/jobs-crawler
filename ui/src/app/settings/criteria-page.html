@@ -1,5 +1,12 @@
 @if (loadError(); as error) {
-  <p class="notice-error" role="alert">{{ error }}</p>
+  <div class="crit">
+    <div class="screen-head">
+      <div>
+        <h2>{{ w().title }}</h2>
+      </div>
+    </div>
+    <app-load-problem [text]="error" (retried)="criteria.reload()" />
+  </div>
 } @else if (criteria.hasValue() || notConfigured()) {
   <div class="crit">
     <div class="screen-head">
@@ -19,12 +26,11 @@
       #hardPart
       class="part hard"
       [title]="w().hardRules"
-      [hint]="w().hardHint"
       [addLabel]="w().addRule"
       (added)="add('hardRules')"
     >
       <div head-extra class="colhead" aria-hidden="true">
-        <span>{{ w().rule }}</span><span class="rej">{{ w().rejectsWhen }}</span
+        <span></span><span class="rej">{{ w().rejectsWhen }}</span
         ><span>{{ w().marksWhen }}</span>
       </div>
       @for (item of draft().hardRules; track item.id) {
@@ -33,6 +39,7 @@
           [state]="stateOf('hardRules', item)"
           [editing]="isEditing('hardRules', item)"
           [reserveTag]="true"
+          [tip]="item.value.pass ? w().passes + ': ' + item.value.pass : null"
           (edit)="open('hardRules', item)"
           (closed)="close($event)"
           (cancelled)="cancel()"
@@ -41,20 +48,16 @@
         >
           <span line class="read hard">
             <span class="name"
-              ><b>{{ item.value.label || w().newRule }}</b
-              >&ngsp;<span class="k">{{
-                item.value.key || keyPreview(item.value.label) || '…'
-              }}</span></span
-            >&ngsp;<span class="rej" [class.empty]="!item.value.fail"
-              ><span class="inl">{{ w().rejectsWhen }} </span>{{ item.value.fail || '—' }}</span
-            >&ngsp;<span class="mrk" [class.empty]="!item.value.unclear"
-              ><span class="inl">{{ w().marksWhen }} </span>{{ item.value.unclear || '—' }}</span
-            >
-            @if (item.value.pass) {
-              &ngsp;<span class="passes"
-                ><span class="pl">{{ w().passes }}</span> {{ item.value.pass }}</span
-              >
-            }
+              ><b>{{ item.value.label || w().newRule }}</b></span
+            >&ngsp;<span class="rej" [class.empty]="!item.value.fail">
+              @if (item.value.fail) {
+                <span class="inl">{{ w().rejectsWhen }} </span>{{ item.value.fail }}
+              }</span
+            >&ngsp;<span class="mrk" [class.empty]="!item.value.unclear">
+              @if (item.value.unclear) {
+                <span class="inl">{{ w().marksWhen }} </span>{{ item.value.unclear }}
+              }
+            </span>
           </span>
           @if (isEditing('hardRules', item)) {
             <div fields class="fields">
@@ -109,15 +112,17 @@
           }
         </app-edit-line>
       }
-      <app-edit-line [name]="w().otherName" [readonly]="true" [fixedTag]="w().builtIn">
+      <app-edit-line
+        [name]="w().otherName"
+        [readonly]="true"
+        [reserveTag]="true"
+        [tip]="w().otherMarks(otherMax) + '. ' + w().builtInTip"
+      >
         <span line class="read hard">
           <span class="name"
-            ><b>{{ w().other }}</b
-            >&ngsp;<span class="k">other</span></span
-          >&ngsp;<span class="rej empty"
-            ><span class="inl">{{ w().rejectsWhen }} </span>—</span
-          >&ngsp;<span class="mrk"
-            ><span class="inl">{{ w().marksWhen }} </span>{{ w().otherMarks(otherMax) }}</span
+            ><b>{{ w().other }}</b></span
+          >&ngsp;<span class="rej empty"></span>&ngsp;<span class="mrk"
+            ><span class="inl">{{ w().marksWhen }} </span>{{ w().noRuleFits }}</span
           >
         </span>
       </app-edit-line>
@@ -127,7 +132,7 @@
       @for (side of sides(); track side.list) {
         <app-criteria-part
           [title]="side.title"
-          [hint]="w().strongestFirst"
+          [titleTip]="scale()"
           [addLabel]="side.add"
           (added)="add(side.list)"
           #weightedPart
@@ -197,9 +202,7 @@
         </app-criteria-part>
       }
     </div>
-    <p class="scale-out">{{ scale() }}</p>
-
-    <app-criteria-part class="part" [title]="w().notes" [hint]="w().notesHint">
+    <app-criteria-part class="part" [title]="w().notes">
       <app-edit-line
         [name]="w().notesName"
         [state]="draft().notes === draft().savedNotes ? '' : 'changed'"
@@ -234,7 +237,7 @@
     @if (versionRows().length > 0) {
       <details class="versions">
         <summary>
-          {{ w().versions }}<small>{{ w().newestFirst(versionRows().length) }}</small>
+          {{ w().versions }}<small>{{ versionCount() }}</small>
         </summary>
         <app-data-table
           [caption]="w().versionsCaption"

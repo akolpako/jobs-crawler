@@ -271,6 +271,7 @@
       [saveLabel]="w().saveAs(nextVersion())"
       [busy]="saving()"
       [holdSave]="confirming() !== null || conflict() !== null"
+      [refused]="conflict() !== null"
       (save)="prepareSave()"
       (discard)="discard()"
     >

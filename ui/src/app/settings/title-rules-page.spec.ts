@@ -5,7 +5,8 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Settings, TitleAudit } from '../api/settings';
-import { TitleRulesPage, toWords } from './title-rules-page';
+import { toWords } from './rebase';
+import { TitleRulesPage } from './title-rules-page';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
@@ -205,6 +206,18 @@ describe('TitleRulesPage', () => {
     expect(request.request.body.version).toBe(4);
     request.flush(request.request.body);
     await answerAuditAgain();
+  });
+
+  it('keeps the way to the stored words when the typed ones are undone after a stale save', async () => {
+    await load();
+    await type(textareas()[0], 'java\nentwickler\nkotlin');
+    flushProblem(await save(), 409, 'Settings changed since it was read, or is gone');
+    await fixture.whenStable();
+
+    await type(textareas()[0], 'java\nentwickler');
+
+    expect(element.querySelector('app-save-bar app-save-conflict button')).not.toBeNull();
+    expect(element.querySelector('app-save-bar .what')).toBeNull();
   });
 
   it('says when the database has no settings', async () => {

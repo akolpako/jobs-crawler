@@ -21,38 +21,40 @@ export interface DraftChanges {
 
 /**
  * The one save of a draft: a bar stuck to the bottom of its scroller while the draft differs from what is saved, with
- * the count of changes, Discard and the save. Nothing shows while the draft is as saved. A question before the save
+ * the count of changes, Discard and the save. Nothing shows while the draft is as saved and no save was refused. A question before the save
  * (such as whether to evaluate again) is projected under the buttons. Under 900px, where the window scrolls, a sticky
  * bar stands at the foot of the window and keeps its room there, so a field reached by Tab scrolls clear of it.
  */
 @Component({
   selector: 'app-save-bar',
   template: `
-    @if (total() > 0) {
+    @if (total() > 0 || refused()) {
       <div #bar class="bar" role="region" [attr.aria-label]="label() ?? t().shared.saveBar.label">
-        <div class="top">
-          <p class="what">
-            <b>{{ t().shared.saveBar.unsaved(total()) }}</b>&ngsp;<span>{{ parts() }}</span>
-          </p>
-          <button
-            type="button"
-            class="btn"
-            data-edit-handoff
-            [disabled]="busy()"
-            (click)="discard.emit()"
-          >
-            {{ t().shared.actions.discard }}
-          </button>
-          <button
-            type="button"
-            class="btn primary"
-            data-edit-handoff
-            [disabled]="busy() || holdSave()"
-            (click)="save.emit()"
-          >
-            {{ saveLabel() ?? t().shared.actions.save }}
-          </button>
-        </div>
+        @if (total() > 0) {
+          <div class="top">
+            <p class="what">
+              <b>{{ t().shared.saveBar.unsaved(total()) }}</b>&ngsp;<span>{{ parts() }}</span>
+            </p>
+            <button
+              type="button"
+              class="btn"
+              data-edit-handoff
+              [disabled]="busy()"
+              (click)="discard.emit()"
+            >
+              {{ t().shared.actions.discard }}
+            </button>
+            <button
+              type="button"
+              class="btn primary"
+              data-edit-handoff
+              [disabled]="busy() || holdSave()"
+              (click)="save.emit()"
+            >
+              {{ saveLabel() ?? t().shared.actions.save }}
+            </button>
+          </div>
+        }
         <ng-content />
       </div>
     }
@@ -117,6 +119,8 @@ export class SaveBar {
   readonly busy = input(false);
   /** The save waits for an answer to the projected question. */
   readonly holdSave = input(false);
+  /** A save was refused as stale: the bar stays, with nothing changed too, so the way on stays in sight. */
+  readonly refused = input(false);
   /** Sticks to the bottom of its scroller. */
   readonly sticky = input(true);
 
@@ -136,6 +140,7 @@ export class SaveBar {
     afterRenderEffect(() => {
       this.total();
       this.holdSave();
+      this.refused();
       const bar = this.bar()?.nativeElement;
       const fixed =
         bar !== undefined && this.document.defaultView?.getComputedStyle(bar).position === 'fixed';

@@ -196,6 +196,7 @@ export function rebaseSchedule(was: Schedule, mine: ScheduleDraft, now: Schedule
         [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
         [busy]="scheduleForm().submitting()"
         [holdSave]="scheduleForm().invalid() || conflict() !== null"
+        [refused]="conflict() !== null"
         (save)="save()"
         (discard)="discard()"
       >

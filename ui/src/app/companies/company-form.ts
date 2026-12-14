@@ -1,4 +1,5 @@
 import { Company, CompanyEdit } from '../api/company';
+import { mineOr, rebaseLines, toWords } from '../settings/rebase';
 
 /** The user's fields of a company as the form edits them. */
 export interface CompanyForm {
@@ -34,16 +35,30 @@ export function formChanges(form: CompanyForm, company: Company | null): number 
     .length;
 }
 
+/** `mine`, typed against `was`, put on top of `now`: a field the user left alone takes the stored value. */
+export function rebaseForm(was: Company, mine: CompanyForm, now: Company): CompanyForm {
+  const old = toForm(was);
+  const stored = toForm(now);
+  const field = <K extends keyof CompanyForm>(key: K) => mineOr(old[key], mine[key], stored[key]);
+  return {
+    name: field('name'),
+    aliases: rebaseLines(was.aliases, mine.aliases, now.aliases),
+    blocked: field('blocked'),
+    blockReason: field('blockReason'),
+    watched: field('watched'),
+    target: field('target'),
+    targetCity: field('targetCity'),
+    careersUrl: field('careersUrl'),
+  };
+}
+
 const blankToNull = (text: string) => (text.trim() === '' ? null : text.trim());
 
 /** The request of a save; `version` of the company read, none for a new one. */
 export function toEdit(form: CompanyForm, version?: number): CompanyEdit {
   return {
     name: form.name.trim(),
-    aliases: form.aliases
-      .split('\n')
-      .map((alias) => alias.trim())
-      .filter((alias) => alias !== ''),
+    aliases: toWords(form.aliases),
     blocked: form.blocked ? { reason: form.blockReason.trim() } : null,
     watch: form.watched,
     target: form.target

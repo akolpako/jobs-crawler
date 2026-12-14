@@ -1,5 +1,5 @@
 import { company } from '../review/test-data';
-import { formChanges, toEdit, toForm } from './company-form';
+import { formChanges, rebaseForm, toEdit, toForm } from './company-form';
 
 describe('company form', () => {
   it('turns a company into the form and back into a request', () => {
@@ -29,6 +29,18 @@ describe('company form', () => {
       watch: true,
       target: { city: 'Zurich', careersUrl: null },
       version: 2,
+    });
+  });
+
+  it('puts the changed fields on the stored company and takes its other ones', () => {
+    const was = company({ aliases: ['Halden'], version: 1 });
+    const mine = { ...toForm(was), name: 'Halden Pay Group', aliases: 'Halden\nHPay' };
+    const now = company({ aliases: ['Halden', 'HP'], watch: true, version: 2 });
+
+    expect(rebaseForm(was, mine, now)).toEqual({
+      ...toForm(now),
+      name: 'Halden Pay Group',
+      aliases: 'Halden\nHP\nHPay',
     });
   });
 

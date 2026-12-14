@@ -28,6 +28,21 @@ interface Models {
   briefs: boolean;
 }
 
+interface Company {
+  id: string;
+  name: string;
+  aliases: string[];
+  blocked: object | null;
+  watch: boolean;
+  target: object | null;
+  version: number;
+}
+
+interface Proposal {
+  id: string;
+  change: { target: string };
+}
+
 interface Criteria {
   version: number;
   notes: string;
@@ -85,6 +100,26 @@ test('the title filter keeps the typed words and puts them on the other save', a
   await pass.fill('java');
   await press(page.getByRole('button', { name: 'Discard' }));
   await expect(page.getByRole('heading', { name: 'Title filter' })).toBeFocused();
+});
+
+test('the refusal stays when the typed words are undone', async ({ page, request }) => {
+  await page.goto('/settings/title-rules');
+  const pass = page.getByRole('textbox', { name: /^Pass words/ });
+  const typed = await pass.inputValue();
+  await pass.fill(`${typed}\nkotlin`);
+  await savedElsewhere<Titles>(request, '/api/settings', (settings) => ({
+    ...settings,
+    titleRules: { ...settings.titleRules, fail: [...settings.titleRules.fail, 'trainee'] },
+  }));
+  await press(page.getByRole('button', { name: 'Save', exact: true }));
+  const line = await expectRefusal(page, 'Settings changed since it was read');
+
+  await pass.fill(typed);
+
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeHidden();
+  await press(reload(line));
+  await expect(page.getByText(/^The stored version is loaded\./)).toBeFocused();
+  await expect(page.getByRole('textbox', { name: /^Fail words/ })).toHaveValue(/\ntrainee$/);
 });
 
 test('the criteria keep the typed text and put it on the other save', async ({ page, request }) => {
@@ -159,6 +194,71 @@ for (const [width, height] of [
       await page.getByRole('radio', { name: /^Better/ }).check();
       await press(page.getByRole('button', { name: 'Discard' }));
       await expect(page.getByRole('heading', { name: 'AI', exact: true })).toBeFocused();
+    });
+
+    test('a company keeps the typed name and puts it on the other save', async ({
+      page,
+      request,
+    }) => {
+      const companies = await stored<Company[]>(request, '/api/companies');
+      const company = companies.find((it) => it.name === 'Helvetic Payments AG')!;
+      await page.goto(`/companies?id=${company.id}`);
+      const form = page.getByRole('form', { name: 'Your marks of the company' });
+      const name = form.getByRole('textbox', { name: 'Name', exact: true });
+      await name.fill('Helvetic Payments Group');
+      const elsewhere = await request.put(`${SERVER}/api/companies/${company.id}`, {
+        data: { ...company, aliases: [...company.aliases, 'HPG'] },
+      });
+      expect(elsewhere.ok()).toBe(true);
+
+      await press(form.getByRole('button', { name: 'Save', exact: true }));
+      const line = await expectRefusal(page, 'The company changed since you opened it.');
+      await expect(name).toHaveValue('Helvetic Payments Group');
+      await expectAccessible(page, 'app-companies-page');
+
+      await press(reload(line));
+      await expect(page.getByText(/^The stored version is loaded with your/)).toBeFocused();
+      await expect(name).toHaveValue('Helvetic Payments Group');
+      await expect(form.getByRole('textbox', { name: /^Aliases/ })).toHaveValue(/(^|\n)HPG$/);
+
+      await press(form.getByRole('button', { name: 'Save', exact: true }));
+      await expect(page.getByText('Saved.', { exact: false })).toBeVisible();
+      const after = await stored<Company[]>(request, '/api/companies');
+      const saved = after.find((it) => it.id === company.id)!;
+      expect(saved.name).toBe('Helvetic Payments Group');
+      expect(saved.aliases).toContain('HPG');
+    });
+
+    test('a proposal keeps the typed reason when it was answered meanwhile', async ({
+      page,
+      request,
+    }) => {
+      expect((await request.post(`${SERVER}/e2e/proposals`)).status()).toBe(204);
+      const waiting = await stored<Proposal[]>(request, '/api/rule-proposals?status=pending');
+      const titleWord = waiting.find((it) => it.change.target === 'title_pass')!;
+      await page.goto('/settings/proposals');
+      const card = page.locator(
+        'app-proposal-card section[aria-label="Remove “fullstack” from the pass words"]',
+      );
+      await card.getByRole('button', { name: 'Reject…' }).click();
+      const reason = card.getByRole('textbox');
+      await reason.fill('Ask again after the next 20 titles');
+      const elsewhere = await request.post(
+        `${SERVER}/api/rule-proposals/${titleWord.id}/decision`,
+        { data: { decision: 'rejected', reason: 'Not now' } },
+      );
+      expect(elsewhere.ok()).toBe(true);
+
+      await press(card.getByRole('button', { name: 'Reject', exact: true }));
+      const line = await expectRefusal(page, 'This proposal changed meanwhile');
+      await expect(reason).toHaveValue('Ask again after the next 20 titles');
+      await expectAccessible(page, 'app-proposals-page');
+
+      await press(reload(line));
+      await expect(card).toContainText('your reason was not saved');
+      await expect(reason).toHaveValue('Ask again after the next 20 titles');
+      await expect(reason).toBeFocused();
+      await expectAccessible(page, 'app-proposals-page');
     });
   });
 }

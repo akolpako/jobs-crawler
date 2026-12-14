@@ -15,6 +15,7 @@ import { I18n } from '../../i18n/i18n';
 import { Pill } from '../../shared/pill/pill';
 import { More } from '../../shared/more/more';
 import { Tip } from '../../shared/tip/tip';
+import { SaveConflict } from '../../shared/save-conflict/save-conflict';
 import { firstSentence } from '../../prepare/cv/cv-text';
 import { ProposalChange } from '../proposal-change/proposal-change';
 import {
@@ -53,7 +54,7 @@ export interface ProposalNote {
  */
 @Component({
   selector: 'app-proposal-card',
-  imports: [Pill, ProposalChange, More, Tip],
+  imports: [Pill, ProposalChange, More, Tip, SaveConflict],
   template: `
     <section class="card" [class.answered-now]="note() !== null" [attr.aria-label]="title()">
       <div class="head">
@@ -148,7 +149,7 @@ export interface ProposalNote {
             {{ line.text }}
           </p>
         }
-        @if (proposal().status === 'pending' && rejecting()) {
+        @if (rejecting()) {
           <div class="reject" role="group" [attr.aria-label]="w().rejectOf(title())">
             <label class="field-label">
               {{ w().whyNot }}
@@ -158,24 +159,32 @@ export interface ProposalNote {
                 rows="2"
                 [placeholder]="w().yourReason"
                 [value]="reason()"
+                [readOnly]="proposal().status !== 'pending'"
                 (input)="reason.set(reasonField.value)"
                 (keydown.escape)="rejecting.set(false)"
               ></textarea>
             </label>
+            @if (conflict(); as text) {
+              <app-save-conflict [text]="text" (reloaded)="reloaded.emit()" />
+            }
             <div class="bar">
-              <span class="hint">{{ w().reasonNeeded }}</span>
+              @if (proposal().status === 'pending') {
+                <span class="hint">{{ w().reasonNeeded }}</span>
+              }
               <span class="grow"></span>
               <button type="button" class="btn" (click)="rejecting.set(false)">
                 {{ w().cancel }}
               </button>
-              <button
-                type="button"
-                class="btn primary"
-                [disabled]="busy() || reason().trim() === ''"
-                (click)="rejected.emit(reason().trim())"
-              >
-                {{ w().reject }}
-              </button>
+              @if (proposal().status === 'pending') {
+                <button
+                  type="button"
+                  class="btn primary"
+                  [disabled]="busy() || conflict() !== null || reason().trim() === ''"
+                  (click)="rejected.emit(reason().trim())"
+                >
+                  {{ w().reject }}
+                </button>
+              }
             </div>
           </div>
         }
@@ -323,6 +332,9 @@ export class ProposalCard {
   readonly busy = input(false);
   /** The field of the reason is open. */
   readonly rejecting = model(false);
+  /** The words of a rejection refused as stale: Reject waits until the proposal is read again. */
+  readonly conflict = input<string | null>(null);
+  readonly reloaded = output();
   readonly accepted = output();
   /** The user's reason, trimmed and not empty. */
   readonly rejected = output<string>();
@@ -392,7 +404,7 @@ export class ProposalCard {
 
   constructor() {
     effect(() => {
-      if (this.rejecting()) this.reasonField()?.nativeElement.focus();
+      if (this.rejecting() && this.conflict() === null) this.reasonField()?.nativeElement.focus();
     });
   }
 

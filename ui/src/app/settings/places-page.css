@@ -83,7 +83,7 @@
   border-bottom: 0;
 }
 .raw {
-  font: var(--t-meta) / 1.5 var(--font-num);
+  font-size: var(--t-body);
   overflow-wrap: anywhere;
 }
 .raw.with-example {

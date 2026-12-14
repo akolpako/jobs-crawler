@@ -18,6 +18,8 @@ import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { IconButton } from '../shared/icon-button/icon-button';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { Tip } from '../shared/tip/tip';
 import { PlaceChoice, PlaceDialog, PlaceToStore } from '../shared/place-dialog/place-dialog';
 import { placeOptions } from '../shared/place-dialog/place-options';
 import { PlaceList } from './place-list/place-list';
@@ -62,7 +64,7 @@ const POLL_MS = 3000;
  */
 @Component({
   selector: 'app-places-page',
-  imports: [PlaceDialog, PlaceList, IconButton, EmptyState],
+  imports: [PlaceDialog, PlaceList, IconButton, EmptyState, LoadProblem, Tip],
   templateUrl: './places-page.html',
   styleUrl: './places-page.css',
 })

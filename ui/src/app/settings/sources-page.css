@@ -110,70 +110,65 @@ h4 {
 .note {
   color: var(--muted);
 }
-.nolink {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 0 6px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-s);
+.muted {
   color: var(--muted);
-  font-size: var(--t-meta);
-  vertical-align: 1px;
 }
+/* The limits behind More: a quiet line; the limits changed in the draft stand beside it. */
 .lim {
-  padding: 10px 14px;
-  border-top: 1px solid var(--line);
-  background: var(--panel-2);
+  padding: 0 14px 10px;
 }
 .lim summary {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 14px;
-  color: var(--text);
-  font-size: var(--t-body);
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: var(--t-meta);
   cursor: pointer;
   list-style: none;
 }
 .lim summary::-webkit-details-marker {
   display: none;
 }
-.lim summary {
-  margin: -4px -6px;
-  padding: 4px 6px;
-  border-radius: var(--r-s);
-}
 .lim summary:hover {
-  background: var(--accent-soft);
+  color: var(--text);
 }
 .lim .chev {
-  align-self: center;
-  color: var(--muted);
+  width: 16px;
+  height: 16px;
+  margin-left: -6px;
+  transform: rotate(-90deg);
 }
 @media (prefers-reduced-motion: no-preference) {
   .lim .chev {
-    transition: transform 0.15s;
+    transition: transform 0.2s var(--ease);
   }
 }
-.lim summary:hover .chev {
-  color: var(--accent);
-}
 .lim[open] .chev {
-  transform: rotate(180deg);
+  transform: none;
 }
 .lim summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: var(--r-s);
 }
-.lim .lab {
-  color: var(--muted);
-  font-size: var(--t-meta);
-  font-weight: 500;
-}
 .lim .ch {
   color: var(--accent);
   font-weight: 500;
+}
+.skipped {
+  margin: 0 14px 10px;
+}
+.blocked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+@media (max-width: 899px) {
+  .lim summary {
+    min-height: 40px;
+  }
 }
 .lim .items {
   max-width: 420px;
@@ -192,5 +187,5 @@ h4 {
   margin-left: auto;
 }
 .reach {
-  flex: 1 1 14em;
+  cursor: default;
 }

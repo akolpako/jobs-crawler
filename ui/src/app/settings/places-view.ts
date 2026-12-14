@@ -57,8 +57,6 @@ export interface PlaceLine {
   readonly code: string | null;
   /** The id of the country it is in; its own for a country. */
   readonly countryId: string;
-  /** "Looks like Cham in Zug" for a possible duplicate; empty otherwise. */
-  readonly looksLike: string;
   /** What it stands in, from the nearest up: "ZH · CH"; empty for a country. */
   readonly path: string;
   /** "created by the agent on 14 Nov". */
@@ -143,7 +141,7 @@ export function townsLine({ w, formats }: PlaceWords, towns: Towns, country: str
       const count = towns.count ?? 0;
       return {
         icon: 'ok',
-        text: w.towns.ready(count, day),
+        text: w.towns.ready(count),
         title: w.towns.readyTitle(count, country, day),
         action: 'Update',
       };
@@ -192,7 +190,6 @@ function placeLine(
   const { place } = entry;
   const at = up(region ?? place, byId);
   const kind = region ? w.kinds.cityAndRegion : w.kinds[place.kind];
-  const likeness = place.possibleDuplicateOf ? byId.get(place.possibleDuplicateOf) : undefined;
   return {
     id: place.id,
     place,
@@ -201,7 +198,6 @@ function placeLine(
     what: at && at.kind !== 'country' ? `${kind} · ${at.name}` : kind,
     code: region ? region.code : place.code,
     countryId: countryOf(place, byId).id,
-    looksLike: likeness ? w.looksLike(nameWithParent(w, likeness, byId)) : '',
     path: pathAbove(place, byId),
     created: w.created(place.by, formats.dayMonth(place.createdAt)),
     spellings: entry.spellings.map((spelling) => spellingLine(words, spelling, place, byId)),
@@ -250,11 +246,6 @@ function pathAbove(place: Place, byId: Map<string, Place>): string {
     parent = up(parent, byId);
   }
   return steps.join(' · ');
-}
-
-function nameWithParent(w: PlaceWords['w'], place: Place, byId: Map<string, Place>): string {
-  const parent = up(place, byId);
-  return parent ? w.inParent(place.name, parent.name) : place.name;
 }
 
 /** The line that shows place `id`: its own, or the line of the city a region is shown with. */

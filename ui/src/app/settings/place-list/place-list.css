@@ -49,7 +49,6 @@
   position: absolute;
   inset: 0;
 }
-.flag,
 .cstate {
   position: relative;
   z-index: 1;
@@ -107,16 +106,6 @@ code {
 .cstate .btn.small {
   margin-left: 2px;
   padding: 0 8px;
-}
-.flag {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 0 6px;
-  border: 1px dashed var(--minus);
-  border-radius: var(--r-s);
-  color: color-mix(in srgb, var(--minus) 80%, var(--text));
-  font-size: var(--t-meta);
-  white-space: nowrap;
 }
 .pnone {
   margin: 0;
@@ -200,7 +189,7 @@ li {
   margin-left: 6px;
 }
 .raw {
-  font: var(--t-meta) / 1.5 var(--font-num);
+  font-size: var(--t-body);
 }
 .tools {
   display: inline-flex;

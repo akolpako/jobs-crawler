@@ -13,6 +13,7 @@ import { I18n } from '../../i18n/i18n';
 import { PlaceKind } from '../../api/place';
 import { NgTemplateOutlet } from '@angular/common';
 import { IconButton } from '../../shared/icon-button/icon-button';
+import { Tip } from '../../shared/tip/tip';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
 import { CountryGroup, PlaceLine, SpellingLine } from '../places-view';
 
@@ -27,7 +28,7 @@ import { CountryGroup, PlaceLine, SpellingLine } from '../places-view';
  */
 @Component({
   selector: 'app-place-list',
-  imports: [IconButton, StatusIcon, NgTemplateOutlet],
+  imports: [IconButton, StatusIcon, NgTemplateOutlet, Tip],
   templateUrl: './place-list.html',
   styleUrl: './place-list.css',
 })

@@ -21,7 +21,7 @@
       @if (country.towns; as towns) {
         <span class="cstate" [attr.data-towns]="country.id">
           <app-status-icon [kind]="towns.icon" />
-          <span [title]="towns.title"
+          <span [appTip]="towns.title || null" [tipReach]="!!towns.title"
             >{{ towns.text }}
             @if (towns.action === 'Update') {
               <button
@@ -64,9 +64,6 @@
           >
             {{ line.place.name }}
           </button>
-          @if (line.looksLike) {
-            <span class="flag" [title]="line.looksLike">{{ w().possibleDuplicate }}</span>
-          }
         </span>
         <span class="pkind">{{ line.what }}</span>
         @if (line.code) {
@@ -149,7 +146,7 @@
             [class.is-off]="line.holds"
             [disabled]="busy()"
             [attr.aria-disabled]="line.holds ? 'true' : null"
-            [title]="line.holds ? line.place.name + ' ' + line.holds : w().deleteThis"
+            [appTip]="line.holds ? line.place.name + ' ' + line.holds : w().deleteThis"
             (click)="askToDelete(line)"
           >
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true">

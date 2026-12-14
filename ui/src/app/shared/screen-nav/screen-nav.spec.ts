@@ -203,4 +203,36 @@ describe('ScreenNav', () => {
       expect(element.querySelector('.menu .menu-label')?.textContent).toBe('Other');
     });
   });
+
+  it('offers every item in one select on a phone and a button for each other item where something waits', () => {
+    const fixture = TestBed.createComponent(ScreenNav);
+    fixture.componentRef.setInput('entries', [
+      { id: 'proposals', name: 'Proposals', count: 2 },
+      { label: 'Data' },
+      { id: 'places', name: 'Places', count: 3 },
+      { id: 'export', name: 'Export', count: 0 },
+    ]);
+    fixture.componentRef.setInput('phoneSelect', true);
+    fixture.componentRef.setInput('selected', 'proposals');
+    const selected: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const select = element.querySelector<HTMLSelectElement>('.select-mode select')!;
+
+    expect([...select.options].map((option) => option.textContent?.trim())).toEqual([
+      'Proposals · 2',
+      'Places · 3',
+      'Export',
+    ]);
+    expect(select.querySelector('optgroup')?.getAttribute('label')).toBe('Data');
+    expect(select.value).toBe('proposals');
+    const waits = [...element.querySelectorAll<HTMLButtonElement>('.waits button')];
+    expect(waits.map((button) => button.textContent?.trim())).toEqual(['Places3']);
+
+    select.value = 'export';
+    select.dispatchEvent(new Event('change'));
+    waits[0].click();
+    expect(selected).toEqual(['export', 'places']);
+  });
 });

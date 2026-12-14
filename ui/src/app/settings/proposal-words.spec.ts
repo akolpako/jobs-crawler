@@ -4,7 +4,14 @@ import {
   HEAVIER_COMMUTE,
   STRICTER_LANGUAGE,
 } from './proposal-testing';
-import { fieldsKept, headline, onlyWeightsOrLabels, ruleFields, wordDiff } from './proposal-words';
+import {
+  changeHunks,
+  fieldsKept,
+  headline,
+  onlyWeightsOrLabels,
+  ruleFields,
+  wordDiff,
+} from './proposal-words';
 import { CATALOGS } from '../i18n/i18n-testing';
 
 const WORDS = CATALOGS.en.settings.proposals.words;
@@ -35,7 +42,7 @@ describe('ruleFields', () => {
   it('gives an added rule the fields it has', () => {
     expect(ruleFields(WORDS, ADD_WORK_PERMIT)).toEqual([
       { name: 'Name', before: '', after: 'Work permit' },
-      { name: 'Marks when', before: '', after: 'A Swiss work permit is asked for' },
+      { name: 'Unclear when', before: '', after: 'A Swiss work permit is asked for' },
     ]);
   });
 });
@@ -62,5 +69,25 @@ describe('wordDiff', () => {
       { text: 'b', changed: true },
       { text: ' c', changed: false },
     ]);
+  });
+});
+
+describe('changeHunks', () => {
+  it('keeps a few shared words around the change and cuts the rest', () => {
+    expect(
+      changeHunks(
+        'German C1 or Swiss German required in the job',
+        'German C2 or Swiss German required in the job',
+      ),
+    ).toEqual([
+      { text: 'German ', kind: 'same' },
+      { text: 'C1', kind: 'del' },
+      { text: 'C2', kind: 'ins' },
+      { text: ' or Swiss German required …', kind: 'same' },
+    ]);
+  });
+
+  it('puts a text in where there was none', () => {
+    expect(changeHunks('', 'Office days')).toEqual([{ text: 'Office days', kind: 'ins' }]);
   });
 });

@@ -20,7 +20,6 @@ import { Question } from '../../shared/confirm/question';
     <section class="sec" [attr.aria-label]="w().title">
       <div class="sec-head">
         <h3>{{ w().title }}</h3>
-        <small>{{ t().settings.ai.providers.anthropic }}</small>
       </div>
       <div class="sec-body">
         @if (!key().set || replacing()) {

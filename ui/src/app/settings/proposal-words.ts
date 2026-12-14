@@ -191,3 +191,47 @@ export function wordDiff(mine: string, other: string): DiffPart[] {
 export function answeredWhere(w: ProposalWords, proposal: RuleProposal): string {
   return proposal.decidedVia === 'chat' ? w.inChat : w.here;
 }
+
+/** A piece of the short change of a field: kept, taken out or put in. */
+export interface HunkPart {
+  readonly text: string;
+  readonly kind: 'same' | 'del' | 'ins';
+}
+
+/**
+ * The change of one field as the words that change: what both texts share at the start and the end stays plain, the
+ * middle is taken out and put in. A long shared part keeps `keep` words next to the change and an ellipsis for the rest.
+ */
+export function changeHunks(before: string, after: string, keep = 4): HunkPart[] {
+  const cut = (text: string) => text.split(/(\s+|[,.;:])/).filter((part) => part !== '');
+  const a = cut(before);
+  const b = cut(after);
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (
+    end < a.length - start &&
+    end < b.length - start &&
+    a[a.length - 1 - end] === b[b.length - 1 - end]
+  ) {
+    end++;
+  }
+  const head = a.slice(0, start).join('');
+  const tail = a.slice(a.length - end).join('');
+  const words = (text: string) => text.trim().split(/\s+/).filter(Boolean);
+  const lead =
+    words(head).length > keep
+      ? `… ${words(head).slice(-keep).join(' ')}${/\s$/.test(head) ? ' ' : ''}`
+      : head;
+  const rest =
+    words(tail).length > keep
+      ? `${/^\s/.test(tail) ? ' ' : ''}${words(tail).slice(0, keep).join(' ')} …`
+      : tail;
+  const parts: HunkPart[] = [
+    { text: lead, kind: 'same' },
+    { text: a.slice(start, a.length - end).join(''), kind: 'del' },
+    { text: b.slice(start, b.length - end).join(''), kind: 'ins' },
+    { text: rest, kind: 'same' },
+  ];
+  return parts.filter((part) => part.text !== '');
+}

@@ -1,7 +1,8 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { RuleChange } from '../../api/proposal';
 import {
+  changeHunks,
   DiffPart,
   fieldsKept,
   isTitleChange,
@@ -19,12 +20,44 @@ interface ShownField {
 
 /**
  * What a proposal changes: a title word as a struck or added plaque; a rule as the fields that change, now and as
- * proposed, the words that differ marked; a rule to add or remove as its fields.
+ * proposed, the words that differ marked; a rule to add or remove as its fields. `short` gives only the words that
+ * change.
  */
 @Component({
   selector: 'app-proposal-change',
   template: `
-    @if (title()) {
+    @if (short()) {
+      @if (!title()) {
+        <div class="short" role="list" [attr.aria-label]="w().changeOf(kind())">
+          @for (field of plainFields(); track field.name) {
+            <div class="pchg" role="listitem">
+              <span class="fld">{{ field.name }}</span>
+              <span>
+                @if (change().op === 'add') {
+                  <ins>{{ field.after }}</ins>
+                } @else if (change().op === 'remove') {
+                  <del>{{ field.before }}</del>
+                } @else {
+                  @for (part of hunks(field.before, field.after); track $index) {
+                    @switch (part.kind) {
+                      @case ('del') {
+                        <del>{{ part.text }}</del>
+                      }
+                      @case ('ins') {
+                        <ins>{{ part.text }}</ins>
+                      }
+                      @default {
+                        <span>{{ part.text }}</span>
+                      }
+                    }
+                  }
+                }
+              </span>
+            </div>
+          }
+        </div>
+      }
+    } @else if (title()) {
       <p class="word">
         <span class="muted">{{ w().titleFilter(list()) }}</span>
         @if (change().op === 'add') {
@@ -105,6 +138,38 @@ interface ShownField {
   styles: `
     :host {
       display: block;
+    }
+    .short {
+      display: grid;
+      gap: 2px;
+    }
+    .pchg {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 2px 10px;
+      font-size: var(--t-body);
+      line-height: 1.45;
+    }
+    .pchg .fld {
+      padding-top: 2px;
+      color: var(--muted);
+      font-size: var(--t-meta);
+      font-weight: 500;
+    }
+    .pchg del {
+      background: var(--red-soft);
+      color: var(--red);
+      text-decoration: none;
+    }
+    .pchg ins {
+      background: var(--plus-soft);
+      color: var(--plus);
+      text-decoration: none;
+    }
+    @media (max-width: 899px) {
+      .pchg {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
     .word {
       display: flex;
@@ -209,6 +274,9 @@ interface ShownField {
 })
 export class ProposalChange {
   readonly change = input.required<RuleChange>();
+  /** Only the words that change, field by field; nothing for a title word, which the headline names. */
+  readonly short = input(false, { transform: booleanAttribute });
+  protected readonly hunks = changeHunks;
 
   private readonly t = inject(I18n).t;
   protected readonly w = computed(() => this.t().settings.proposals.change);

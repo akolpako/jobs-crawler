@@ -1,15 +1,10 @@
 <div class="screen-head">
   <div>
     <h2>{{ t().settings.parts.ai }}</h2>
-    <p>{{ w().lead }}</p>
   </div>
 </div>
 @if (loadError(); as error) {
-  <div class="load-error" role="alert">
-    <h3>{{ w().loadFailed }}</h3>
-    <p>{{ error }}</p>
-    <button type="button" class="btn" (click)="retry()">{{ t().common.retry }}</button>
-  </div>
+  <app-load-problem [text]="w().loadFailed + ': ' + error" (retried)="retry()" />
 } @else if (!loaded()) {
   <p class="note" role="status">{{ t().common.loading }}</p>
 } @else {
@@ -20,45 +15,34 @@
       <h3 id="ai-provider">{{ w().provider }}</h3>
     </div>
     <div role="radiogroup" aria-labelledby="ai-provider">
-      <label class="row">
+      <label class="row" [appTip]="w().providers.anthropicWhat">
         <input type="radio" name="provider" value="anthropic" checked />
-        <span
-          >{{ w().providers.anthropic }}
-          <span class="own">· {{ w().providers.anthropicWhat }}</span></span
-        >
+        <span>{{ w().providers.anthropic }}</span>
       </label>
       <label class="row off">
         <input type="radio" name="provider" value="openai" disabled />
-        <span
-          >{{ w().providers.openai }}
-          <span class="own">· {{ w().providers.openaiWhat }}</span></span
-        >
-        <span class="pill">{{ w().soon }}</span>
+        <span>{{ w().providers.openai }}</span>
+        <span class="pill" [appTip]="w().providers.openaiWhat" tipReach>{{ w().soon }}</span>
       </label>
       <label class="row off">
         <input type="radio" name="provider" value="ollama" disabled />
-        <span
-          >{{ w().providers.ollama }}
-          <span class="own">· {{ w().providers.ollamaWhat }}</span></span
-        >
-        <span class="pill">{{ w().soon }}</span>
+        <span>{{ w().providers.ollama }}</span>
+        <span class="pill" [appTip]="w().providers.ollamaWhat" tipReach>{{ w().soon }}</span>
       </label>
     </div>
   </section>
 
   <app-ai-key-card [key]="key.value()!" [models]="keyModelCount()" (changed)="keyChanged($event)" />
 
-  <form class="sec" [attr.aria-label]="w().models" (submit)="save($event)">
+  <form id="ai-form" class="sec" [attr.aria-label]="w().models" (submit)="save($event)">
     <fieldset [disabled]="saving()">
       <div class="sec-head">
         <h3 id="ai-models">{{ w().models }}</h3>
-        @if (settings.value()!.version; as version) {
-          <small>{{ w().version(version) }}</small>
-        }
+        <small>≈ {{ w().perHundred }}</small>
       </div>
       <div role="radiogroup" aria-labelledby="ai-models">
         @for (row of rows(); track row.tier) {
-          <label class="row tier" [class.off]="!row.small || !row.large">
+          <label class="row tier" [class.off]="!row.small || !row.large" [appTip]="tierTip(row)">
             <input
               type="radio"
               name="ai-tier"
@@ -74,17 +58,8 @@
                   <span class="pill">{{ w().byDefault }}</span>
                 }
               </span>
-              <span class="own twhat">{{ w().tierWhat[row.tier] }}</span>
               @if (row.small && row.large) {
-                <span class="mods" [title]="modelTitle(row)"
-                  ><span class="role">{{ w().roles.filter }}</span> {{ row.small.name }} ·
-                  <span class="role">{{ w().roles.rating }}</span> {{ row.large.name }} ·
-                  <span class="role">{{ w().roles.prepare }}</span>
-                  {{ row.prepare?.name ?? w().noModel }}
-                  @if (!checked()) {
-                    <span class="own">· {{ w().expected }}</span>
-                  }
-                </span>
+                <span class="mods">{{ modelNames(row) }}</span>
                 @for (role of substitutes(row); track role.instead) {
                   <span class="instead"
                     >{{ w().instead(role.instead!) }}
@@ -100,7 +75,7 @@
             @if (row.small && row.large) {
               <span class="est">
                 @if (row.estimate !== null) {
-                  ≈ {{ money(row.estimate) }} <span class="own">{{ w().perHundred }}</span>
+                  ≈ {{ money(row.estimate) }}
                 } @else {
                   — <span class="own">{{ w().priceUnknown }}</span>
                 }
@@ -108,7 +83,7 @@
             }
           </label>
         }
-        <label class="row tier manualrow">
+        <label class="row tier manualrow" [appTip]="w().manualWhat">
           <input
             type="radio"
             name="ai-tier"
@@ -118,12 +93,11 @@
           />
           <span class="tbody">
             <span class="tname">{{ w().manual }}</span>
-            <span class="own twhat">{{ w().manualWhat }}</span>
           </span>
           @if (draft().mode === 'manual') {
             <span class="est">
               @if (manualEstimate(); as value) {
-                ≈ {{ money(value) }} <span class="own">{{ w().perHundred }}</span>
+                ≈ {{ money(value) }}
               } @else {
                 — <span class="own">{{ w().priceUnknown }}</span>
               }
@@ -201,29 +175,18 @@
           <p class="note quiet">{{ w().overLimit(money(draft().cost), draft().vacancies) }}</p>
         }
         <div class="switches">
-          <label class="check">
-            <input type="checkbox" [formField]="aiForm.briefs" aria-describedby="ai-briefs-why" />
+          <label class="switch" [appTip]="w().briefsWhy">
+            <input type="checkbox" role="switch" [formField]="aiForm.briefs" />
             {{ w().briefs }}
           </label>
-          <p class="note sw" id="ai-briefs-why">{{ w().briefsWhy }}</p>
-          <label class="check">
-            <input
-              type="checkbox"
-              [formField]="aiForm.translate"
-              aria-describedby="ai-translate-why"
-            />
+          <label class="switch" [appTip]="w().translateWhy">
+            <input type="checkbox" role="switch" [formField]="aiForm.translate" />
             {{ w().translate }}
           </label>
-          <p class="note sw" id="ai-translate-why">{{ w().translateWhy }}</p>
-          <label class="check">
-            <input
-              type="checkbox"
-              [formField]="aiForm.cvAdvice"
-              aria-describedby="ai-cv-advice-why"
-            />
+          <label class="switch" [appTip]="w().cvAdviceWhy">
+            <input type="checkbox" role="switch" [formField]="aiForm.cvAdvice" />
             {{ w().cvAdvice }}
           </label>
-          <p class="note sw" id="ai-cv-advice-why">{{ w().cvAdviceWhy }}</p>
         </div>
         <div class="frow limits">
           <div class="limit">
@@ -258,21 +221,19 @@
             }
           </div>
         </div>
-        <p class="note">{{ w().limitsNote }}</p>
       </div>
-      <div class="foot">
-        <span class="what">
-          @if (usageLine(); as line) {
-            {{ line }}
-          }
-          @if (lastChoices()!.pricesAsOf; as day) {
-            {{ w().prices(i18nDate(day)) }}
-          }
-        </span>
-        <button type="submit" class="btn primary" [disabled]="aiForm().invalid()">
-          {{ saving() ? w().saving : w().save }}
-        </button>
-      </div>
+      @if (usageLine(); as line) {
+        <div class="foot">
+          <span
+            class="what"
+            [appTip]="
+              lastChoices()!.pricesAsOf ? w().prices(i18nDate(lastChoices()!.pricesAsOf!)) : null
+            "
+            [tipReach]="!!lastChoices()!.pricesAsOf"
+            >{{ line }}</span
+          >
+        </div>
+      }
     </fieldset>
   </form>
   <div aria-live="polite">
@@ -280,4 +241,13 @@
       <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
     }
   </div>
+  <app-save-bar
+    class="savebar"
+    [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
+    [busy]="saving()"
+    [holdSave]="aiForm().invalid()"
+    [saveLabel]="saving() ? w().saving : w().save"
+    (save)="save()"
+    (discard)="discard()"
+  />
 }

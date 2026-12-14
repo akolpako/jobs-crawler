@@ -1,15 +1,17 @@
 import { Component, ElementRef, input, output, viewChild } from '@angular/core';
+import { Tip } from '../../shared/tip/tip';
 
 /**
  * A part of the criteria: a bordered card with a tinted head that holds the title, a hint and, when `addLabel` is
- * set, one "+ Add" button. The items are projected under the head; `[head-extra]` goes under the head before them.
+ * set, one "+ Add" button. `titleTip` is the bubble of the title. The items are projected under the head; `[head-extra]` goes under the head before them.
  */
 @Component({
   selector: 'app-criteria-part',
+  imports: [Tip],
   template: `
     <section class="part" [attr.aria-label]="title()">
       <div class="head">
-        <h3>{{ title() }}</h3>
+        <h3 [appTip]="titleTip()" [tipReach]="!!titleTip()">{{ title() }}</h3>
         @if (hint()) {
           <small>{{ hint() }}</small>
         }
@@ -76,6 +78,8 @@ import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 export class CriteriaPart {
   readonly title = input.required<string>();
   readonly hint = input('');
+  /** The bubble of the title, such as how the weights make a score; none when empty. */
+  readonly titleTip = input<string | null>(null);
   /** The text of the Add button after "+"; no button when empty. */
   readonly addLabel = input('');
 

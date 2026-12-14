@@ -155,6 +155,20 @@ export const de: Catalog = {
     stay: 'Bleiben',
   },
   settings: {
+    howItWorks: 'So funktioniert es',
+    hints: {
+      criteria:
+        'Klicken Sie auf eine Zeile, um sie zu ändern; Speichern erzeugt eine neue Version. Eine harte Regel lehnt nach „Lehnt ab, wenn“ ab und markiert nach „Unklar, wenn“; eine Markierung ändert die Punktzahl nicht. Plus- und Minuspunkte stehen die stärksten zuerst.',
+      sources:
+        'Der Sammler sucht jedes Stichwort an jedem Ort oder einmal ohne Ort. Die Limits einer Quelle stehen unter Mehr. Jede Quelle wird für sich gespeichert; eine neue Seite erscheint hier ausgeschaltet.',
+      schedule:
+        'Wann Sammlungen von selbst starten; die Bewertung startet aus dem Chat oder mit der Starttaste in Bewerten. Alle N Stunden zählt ab Mitternacht. Eigener nimmt ein Cron aus sechs Feldern, Sekunden zuerst.',
+      places:
+        'Der Agent erkennt jede neue Schreibweise einmal; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Orte eines Landes werden geladen, sobald es zum ersten Mal auftaucht.',
+      proposals:
+        'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Titelwort oft genug vorkommt. Annehmen speichert sie wie Ihre eigene Änderung. Ablehnen braucht einen Grund; der Agent fragt erst wieder, wenn sich die Belege verdoppelt haben.',
+      ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt an einem der beiden Limits; die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
+    },
     title: 'Einstellungen',
     search: 'Suche',
     data: 'Daten',
@@ -193,7 +207,7 @@ export const de: Catalog = {
         title: 'API-Schlüssel',
         field: 'API-Schlüssel',
         newField: 'Neuer API-Schlüssel',
-        hint: 'Nur auf diesem Server gespeichert. Er wird nie wieder angezeigt, nie exportiert und nur an Anthropic gesendet. Beim Speichern wird er sofort geprüft.',
+        hint: 'Bleibt auf diesem Server: wird nie wieder angezeigt und nie exportiert.',
         stays: 'Der aktuelle Schlüssel gilt, bis der neue gespeichert ist.',
         save: 'Schlüssel speichern',
         cancel: 'Abbrechen',
@@ -240,9 +254,8 @@ export const de: Catalog = {
       large: 'Starkes Modell: Rating, Firmenprofile, Vorbereiten',
       unavailable: (id: string) => `Das Modell ${id} ist für diesen Schlüssel nicht verfügbar.`,
       manualNote: 'Ein Modell mit „Preis unbekannt“ läuft nur ohne Geldlimit (0).',
-      noKey: 'Der Server wählt die Modelle, sobald der Schlüssel gespeichert und geprüft ist.',
-      notChecked:
-        'Der Schlüssel ist noch nicht geprüft, daher weiß der Server nicht, welche Modelle er nutzen darf. Eine Prüfung verbraucht keine Tokens.',
+      noKey: 'Erwartete Modelle: Der Server wählt sie, sobald ein Schlüssel gespeichert ist.',
+      notChecked: 'Modelle noch nicht bestätigt.',
       noTableModel:
         'Keines der Modelle, die der Server kennt, ist für diesen Schlüssel verfügbar. Wählen Sie die Modelle unter Manuell oder aktualisieren Sie den Server.',
       unknownModels: (names: string) =>
@@ -277,13 +290,11 @@ export const de: Catalog = {
       lead: 'Die Sprache der Oberfläche, der Meldungen des Servers und der Texte des Agenten.',
       card: 'Hauptsprache',
       follow: 'Folgen der Sprache:',
-      followText:
-        'die Oberfläche, die Meldungen des Servers, neue Übersetzungen von Stellen, neue Firmenprofile, die Texte der Bewertung durch den Agenten.',
       stay: 'Bleiben, wie sie sind:',
-      stayText:
-        'gespeicherte Übersetzungen, Profile und Bewertungen, die Texte der Stellen und ihre Zitate, Ihre Kriterien und die Namen der Orte.',
-      noSettings:
-        'Noch nichts zu wählen: Es gibt keine Einstellungen. Importieren Sie eine Konfiguration unter Export / Import oder starten Sie den Server mit einem Preset.',
+      followLine:
+        'Die Oberfläche, die Meldungen des Servers und neue Texte folgen der Sprache; gespeicherte Texte, Stellen, Ihre Kriterien und Ortsnamen bleiben, wie sie sind.',
+      noSettings: 'Nichts zu wählen: Es gibt noch keine Einstellungen.',
+      importConfig: 'Konfiguration importieren',
       loadFailed: 'Die Einstellungen konnten nicht gelesen werden',
       saved: 'Gespeichert.',
       conflict: (detail) =>
@@ -309,9 +320,9 @@ export const de: Catalog = {
       sixFieldsExample: 'startet jeden Tag um 06:00. Jetzt:',
       off: ', aus',
       giveTime: 'Geben Sie die Zeit der Läufe an.',
-      collects: 'Sammelt',
       next: (at) => `, nächste ${at}`,
-      cronIs: 'Cron',
+      nextRun: 'Nächster Lauf',
+      runsTip: (runs, cron) => `Sammelt ${runs} · Cron ${cron}`,
       save: 'Speichern',
       savedOn: 'Gespeichert. Sammlungen folgen dem neuen Zeitplan.',
       savedOff: 'Gespeichert. Der Zeitplan ist aus.',
@@ -324,8 +335,8 @@ export const de: Catalog = {
       ruleWord: 'hat; ein Wort aus',
       ruleEnd:
         'hebt die Ablehnung auf. Groß- und Kleinschreibung zählt nicht. Ein Wort oder eine Wendung pro Zeile.',
-      pass: 'Durchlassen',
-      fail: 'Ablehnen',
+      pass: 'Durchlasswörter',
+      fail: 'Ablehnungswörter',
       overrides: 'Ausnahmen',
       passHint: 'Auch innerhalb eines Wortes:',
       passHintExample: 'trifft Softwareentwickler.',
@@ -370,17 +381,14 @@ export const de: Catalog = {
     },
     criteria: {
       title: 'Kriterien',
-      lead: (version, at) =>
-        `Version ${version}, gespeichert ${end(at)} Klicken Sie auf eine Zeile, um sie zu ändern; Speichern erzeugt eine neue Version.`,
+      lead: (version, at) => `Version ${version} · gespeichert ${at}`,
       leadEmpty:
         'Noch keine Kriterien. Fügen Sie Regeln hinzu; Speichern erzeugt die erste Version.',
       hardRules: 'Harte Regeln',
-      hardHint:
-        'der Agent lehnt bei „Lehnt ab, wenn“ ab und markiert bei „Markiert, wenn“, eines oder beides; eine Markierung ist eine Notiz für Sie und ändert die Punktzahl nicht',
       addRule: 'Regel hinzufügen',
       rule: 'Regel',
       rejectsWhen: 'Lehnt ab, wenn',
-      marksWhen: 'Markiert, wenn',
+      marksWhen: 'Unklar, wenn',
       newRuleName: 'neue Regel',
       newRule: 'Neue Regel',
       passes: 'Besteht',
@@ -393,6 +401,8 @@ export const de: Catalog = {
       passesOptional: 'Besteht, optional',
       passesPlaceholder: 'Was besteht, als Hilfe für den Agenten',
       otherName: 'Sonstiges, eingebaut',
+      builtInTip: 'Eingebaut: lässt sich nicht ändern oder entfernen.',
+      noRuleFits: 'Keine Regel passt',
       builtIn: 'eingebaut',
       other: 'Sonstiges',
       otherMarks: (max) =>
@@ -405,7 +415,6 @@ export const de: Catalog = {
       newMinus: 'neuer Minuspunkt',
       noPluses: 'Noch keine Pluspunkte.',
       noMinuses: 'Noch keine Minuspunkte.',
-      strongestFirst: 'stärkste zuerst',
       weightSr: 'Gewicht',
       weight: 'Gewicht',
       shortLabel: 'Kurzes Etikett',
@@ -414,7 +423,6 @@ export const de: Catalog = {
       scale: (zero, hundred, bands) =>
         `Der Server summiert die Gewichte der Plus- und Minuspunkte einer Stelle: ${zero} ergibt 0, ${hundred} ergibt 100.${bands ? ` ${bands}.` : ''}`,
       notes: 'Notizen für den Agenten',
-      notesHint: 'mit jedem Stapel gesendet',
       notesName: 'Notizen für den Agenten',
       notesEsc: 'bricht ab; Verlassen behält die Änderung im Entwurf',
       noNotes: 'Keine Notizen. Zum Hinzufügen klicken.',
@@ -453,7 +461,6 @@ export const de: Catalog = {
       addKeywords: 'Stichwörter hinzufügen',
       addKeywordsTo: (name) => `Stichwörter hinzufügen zu ${name}`,
       keywordsLine: (value) => `Stichwörter ${value || 'neu'}`,
-      noKeywords: 'Keine Stichwörter: ein Lauf sucht nichts',
       changeKeyword: (value) => `Stichwort ${value} ändern`,
       removeKeyword: (value) => `Stichwort ${value} entfernen`,
       locations: 'Orte',
@@ -463,8 +470,6 @@ export const de: Catalog = {
       changeLocation: (name) => `Ort ${name} ändern`,
       removeLocation: (name) => `Ort ${name} entfernen`,
       siteGets: (query) => `Die Seite erhält „${query}“`,
-      notLinked: 'nicht verknüpft',
-      noLocations: 'Keine Orte: jedes Stichwort wird ohne Ort gesucht',
       limits: 'Limits',
       changed: '(geändert)',
       esc: 'bricht ab; Verlassen behält die Änderung im Entwurf',
@@ -507,8 +512,17 @@ export const de: Catalog = {
       limitsReset: (at) => `Limits zurückgesetzt ${at}`,
       resetLimits: 'Limits zurücksetzen',
       resetLimitsOf: (name) => `Limits von ${name} zurücksetzen`,
-      noAdapter:
-        'Dieser Server hat keinen Adapter für diese Quelle: der Sammler überspringt sie und schreibt keine Läufe. Fügen Sie einen Adapter hinzu oder entfernen Sie die Quelle aus dem Preset.',
+      searchesWord: (n) => (n === 1 ? 'Suche' : 'Suchen'),
+      pagesARun: (n) => `bis zu ${num(n)} ${n === 1 ? 'Seite' : 'Seiten'} pro Lauf`,
+      reachTip: (keywords, locations, pages) =>
+        `${num(keywords)} ${keywords === 1 ? 'Stichwort' : 'Stichwörter'}${
+          locations ? ` × ${num(locations)} ${locations === 1 ? 'Ort' : 'Orte'}` : ', kein Ort'
+        } · ${num(pages)} ${pages === 1 ? 'Seite' : 'Seiten'} pro Suche`,
+      more: 'Mehr',
+      noPlace: 'kein Ort gesetzt',
+      skipped: (name) => `Übersprungen: Dieser Server hat keinen Adapter für ${name}.`,
+      blockedIcon: 'Blockiert',
+      skippedIcon: 'Übersprungen',
       noSources: 'Keine Quellen. Der Server legt beim Start eine für jeden Adapter an.',
       savedOn: (name) => `Gespeichert. Die nächste Sammlung liest ${name}.`,
       savedOff: (name) => `Gespeichert. ${name} ist aus: die nächste Sammlung überspringt sie.`,
@@ -526,7 +540,6 @@ export const de: Catalog = {
       resetDone: (name, perDay) =>
         `Limits zurückgesetzt. ${name} darf heute ${num(perDay)} Anfragen senden und jetzt laufen.`,
       card: {
-        noAdapter: 'Kein Adapter',
         collect: 'Sammeln',
         discard: 'Verwerfen',
         save: 'Speichern',
@@ -544,7 +557,6 @@ export const de: Catalog = {
       mergeInto: (name) => `Mit ${name} zusammenführen`,
       different: 'Verschiedene Orte',
       unrecognised: 'Nicht erkannte Orte',
-      notSet: 'nicht gesetzt',
       changePlaceOf: (raw) => `Ort von ${raw} ändern`,
       setPlaceOf: (raw) => `Ort von ${raw} setzen`,
       all: 'Alle Orte',
@@ -586,8 +598,6 @@ export const de: Catalog = {
       marked: (by, day) => `${by === 'user' ? 'Sie' : by === 'agent' ? 'Agent' : by}, ${day}`,
       created: (by, day) =>
         `angelegt von ${by === 'user' ? 'Ihnen' : by === 'agent' ? 'dem Agenten' : by} am ${day}`,
-      looksLike: (name) => `Sieht aus wie ${name}`,
-      inParent: (name, parent) => `${name} in ${parent}`,
       inName: (name) => `in ${name}`,
       inPath: (path) => ` in ${path}`,
       forExample: (vacancy) => `Zum Beispiel: ${vacancy}`,
@@ -602,7 +612,7 @@ export const de: Catalog = {
           `kann nicht gelöscht werden: hat ${has}${used ? ` und ${used}` : ''}`,
       },
       towns: {
-        ready: (n, day) => `${num(n)} Ortschaften · geladen ${day}`,
+        ready: (n) => `${num(n)} Ortschaften`,
         readyTitle: (n, country, day) =>
           `${num(n)} Ortschaften von ${country} sind bekannt, geladen ${day}`,
         loading: 'Die Ortschaften werden geladen… Bis dahin werden nur größere Städte gefunden.',
@@ -617,7 +627,6 @@ export const de: Catalog = {
       },
       updateTownsOf: (country) => `Ortschaften von ${country} aktualisieren`,
       update: 'Aktualisieren',
-      possibleDuplicate: 'mögliches Duplikat',
       renameOf: (name) => `${name} umbenennen`,
       name: 'Name',
       code: 'Code',
@@ -636,18 +645,16 @@ export const de: Catalog = {
       lead: 'Die Konfiguration oder die ganze Datenbank als eine Datei.',
       export: 'Export',
       import: 'Import',
-      configText:
-        'Quellen, Einstellungen, die aktiven Kriterien und die Firmen ohne ihre Steckbriefe. Entpackt ist es ein Preset, das Sie teilen können.',
+      configText: 'Quellen, Einstellungen, die aktiven Kriterien, Firmen ohne Profile.',
       nothingToExport:
         'Noch nichts zu exportieren: es gibt keine Einstellungen. Importieren Sie unten eine Konfiguration oder starten Sie den Server mit einem Preset.',
       download: 'Herunterladen',
-      fullText:
-        'Jede Stelle mit ihrem Verlauf, die Läufe, alle Versionen der Kriterien, die Firmen mit Steckbriefen und Logos, die Orte. Sie enthält persönliche Daten: behalten Sie sie für sich.',
+      fullText: 'Alles Gespeicherte. Es enthält persönliche Daten: Behalten Sie es für sich.',
       noCv: 'Ihr Lebenslauf ist nicht im Export.',
       checking: (file) => `${file} wird geprüft…`,
       choose: 'Datei wählen…',
       chooseAnother: 'Andere Datei wählen…',
-      chooseHint: 'Eine .zip aus dem Export. Vor Ihrer Bestätigung ändert sich nichts.',
+      chooseHint: 'Eine .zip aus dem Export',
       tryAgain: 'Erneut versuchen',
       scopes: { full: 'Ganze Datenbank', config: 'Konfiguration' },
       collections: {
@@ -760,6 +767,7 @@ export const de: Catalog = {
         showAll: 'Alle zeigen',
         noneHere: 'Hier keine',
         noneHereText: 'Kein Vorschlag hat diesen Status.',
+        titleFilter: 'den Titelfilter',
         acceptNote: {
           titlePassRemoved: (word) =>
             `Annehmen speichert den Titelfilter sofort. Titel, die nur „${word}“ durchlässt, werden bei der nächsten Sammlung abgelehnt; schon gespeicherte Stellen bleiben.`,
@@ -814,7 +822,16 @@ export const de: Catalog = {
         rejected: 'Abgelehnt',
         rejectedWhere: (where, day) => `Abgelehnt ${where} am ${day}:`,
         accepted: 'Angenommen',
-        countHint: (n, unit) => `${num(n)} ${unit}: die Zahl, auf der der Vorschlag beruht`,
+        more: 'Mehr',
+        facts: {
+          evidence: 'Belege',
+          saves: 'Annehmen speichert',
+          again: 'Neu bewertet',
+          before: 'Früher abgelehnt',
+          count: (n, unit) => `${num(n)} ${unit}`,
+          vacancies: (n) => `${num(n)} ${n === 1 ? 'Stelle' : 'Stellen'}`,
+          beforeTip: (reason, n, unit) => `„${reason}“, mit ${num(n)} ${unit}`,
+        },
         acceptedWhere: (where, day) => `Angenommen ${where} am ${day}`,
         alreadyInPlace: (answered) =>
           `${answered}. Die Regeln waren schon so: nichts wurde gespeichert, nichts geht zurück zu den Prüfungen.`,
@@ -855,7 +872,7 @@ export const de: Catalog = {
         fields: {
           name: 'Name',
           fail: 'Lehnt ab, wenn',
-          unclear: 'Markiert, wenn',
+          unclear: 'Unklar, wenn',
           pass: 'Besteht',
           label: 'Etikett',
           text: 'Text',
@@ -1092,7 +1109,7 @@ export const de: Catalog = {
       added: (count) => `${num(count)} neu`,
       removed: (count) => `${num(count)} entfernt`,
     },
-    screenNav: { label: 'Listen', all: 'Alle', other: 'Weitere Listen' },
+    screenNav: { label: 'Listen', all: 'Alle', other: 'Weitere Listen', waiting: 'Wartet auf Sie' },
     sheet: { pane: 'Details' },
     table: { empty: 'Hier ist nichts.' },
     toolbar: { segments: 'Anzeigen' },

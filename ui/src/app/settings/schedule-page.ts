@@ -8,6 +8,9 @@ import { problemMessage } from '../api/problem';
 import { EVERY_HOURS, readRepeat, RepeatKind, repeatCron } from '../collect/schedule-repeat';
 import { scheduleWords } from '../collect/schedule-words';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
+import { SaveBar } from '../shared/save-bar/save-bar';
+import { LoadProblem } from '../shared/load-problem/load-problem';
+import { Tip } from '../shared/tip/tip';
 
 /** The form: a usual schedule as its choice and fields; `cron` is the one written by hand under Custom. */
 interface ScheduleDraft {
@@ -60,20 +63,29 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
  */
 @Component({
   selector: 'app-schedule-page',
-  imports: [FormField],
+  imports: [FormField, SaveBar, LoadProblem, Tip],
+  styleUrl: './switch.css',
   template: `
     @if (loadError(); as error) {
-      <p class="notice-error" role="alert">{{ error }}</p>
+      <div class="screen-head">
+        <div>
+          <h2>{{ w().title }}</h2>
+        </div>
+      </div>
+      @if (notConfigured()) {
+        <app-load-problem kind="warn" quiet [text]="error" [fix]="''" />
+      } @else {
+        <app-load-problem [text]="error" (retried)="settings.reload()" />
+      }
     } @else if (settings.hasValue()) {
       <form class="schedule" (submit)="save($event)" [attr.aria-label]="w().title">
         <div class="screen-head">
           <div>
             <h2>{{ w().title }}</h2>
-            <p>{{ w().lead }}</p>
           </div>
         </div>
-        <label class="check">
-          <input type="checkbox" [formField]="scheduleForm.enabled" />
+        <label class="switch on">
+          <input type="checkbox" role="switch" [formField]="scheduleForm.enabled" />
           {{ w().enabled }}
         </label>
         <div class="field-group repeat">
@@ -133,11 +145,10 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
             <b>{{ words().runs }}</b>{{ draft().enabled ? '' : w().off }}.
           } @else if (!schedule().cron) {
             {{ w().giveTime }}
-          } @else {
-            {{ w().collects }} <b>{{ words().runs }}</b>{{
-              words().next ? w().next(words().next ?? '') : ''
-            }}{{ draft().enabled ? '' : w().off }}. {{ w().cronIs }}
-            <code>{{ schedule().cron }}</code>.
+          } @else if (draft().enabled && words().next) {
+            <span [appTip]="w().runsTip(words().runs, schedule().cron)" tipReach
+              >{{ w().nextRun }} <b>{{ words().next }}</b></span
+            >
           }
         </p>
         <div aria-live="polite">
@@ -145,16 +156,15 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
             <p class="message" [class]="'notice-' + note.kind">{{ note.text }}</p>
           }
         </div>
-        <div class="actions">
-          <button
-            type="submit"
-            class="btn primary"
-            [disabled]="scheduleForm().invalid() || scheduleForm().submitting()"
-          >
-            {{ w().save }}
-          </button>
-        </div>
       </form>
+      <app-save-bar
+        class="savebar"
+        [changes]="{ changed: unsavedChanges(), added: 0, removed: 0 }"
+        [busy]="scheduleForm().submitting()"
+        [holdSave]="scheduleForm().invalid()"
+        (save)="save()"
+        (discard)="discard()"
+      />
     } @else {
       <p class="note" role="status">{{ t().common.loading }}</p>
     }
@@ -197,17 +207,22 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
       font-weight: 500;
       box-shadow: inset 0 0 0 1px var(--line-strong);
     }
-    .check {
-      display: flex;
-      align-items: center;
-      gap: 8px;
+    .on {
       margin-top: 20px;
-      font-size: var(--t-body);
     }
-    .check input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent);
+    .savebar {
+      margin: 24px -28px 0;
+    }
+    @media (max-width: 899px) {
+      .savebar {
+        margin: 24px -16px 0;
+      }
+      .seg button {
+        min-height: 40px;
+      }
+      .fields .field-group {
+        flex: 1 1 100%;
+      }
     }
     .fields {
       display: flex;
@@ -225,9 +240,6 @@ function scheduleChanges(draft: ScheduleDraft, saved: Schedule): number {
     .message {
       margin-top: 12px;
     }
-    .actions {
-      margin-top: 16px;
-    }
   `,
 })
 export class SchedulePage implements HasUnsavedChanges {
@@ -237,9 +249,13 @@ export class SchedulePage implements HasUnsavedChanges {
   protected readonly w = computed(() => this.t().settings.schedule);
 
   protected readonly settings = this.api.settings();
+  protected readonly notConfigured = computed(() => {
+    const error = this.settings.error();
+    return error instanceof HttpErrorResponse && error.status === 404;
+  });
   protected readonly loadError = computed(() => {
     const error = this.settings.error();
-    if (error instanceof HttpErrorResponse && error.status === 404) {
+    if (this.notConfigured()) {
       return this.t().settings.notConfigured;
     }
     return error ? problemMessage(error, this.t().problem) : null;
@@ -274,8 +290,16 @@ export class SchedulePage implements HasUnsavedChanges {
   }
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
-  protected save(event: Event): void {
-    event.preventDefault();
+  /** Back to the saved schedule. */
+  protected discard(): void {
+    if (!this.settings.hasValue()) return;
+    this.draft.set(toDraft(this.settings.value().schedule));
+    this.scheduleForm().reset();
+    this.message.set(null);
+  }
+
+  protected save(event?: Event): void {
+    event?.preventDefault();
     if (!this.settings.hasValue()) return;
     const current = this.settings.value();
     submit(this.scheduleForm, async () => {

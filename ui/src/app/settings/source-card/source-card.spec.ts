@@ -51,13 +51,12 @@ describe('SourceCard', () => {
     return { fixture, element, host: fixture.componentInstance, toggle, button };
   }
 
-  it('shows the badge, the name with its id in the tooltip, the lists, the limits and the summary', () => {
+  it('shows the badge, the name, the lists, the limits and the summary', () => {
     const { element, toggle, button } = render();
 
     expect(element.querySelector('section')?.getAttribute('aria-label')).toBe('jobs.ch');
     expect(element.querySelector('.badge')?.textContent?.trim()).toBe('J');
     expect(element.querySelector('h3')?.textContent).toBe('jobs.ch');
-    expect(element.querySelector('h3')?.getAttribute('title')).toBe('jobsch');
     expect(element.querySelector('app-pill')).toBeNull();
     expect(element.querySelector('.body .lists')).not.toBeNull();
     expect(element.querySelector('.body + .limits')).not.toBeNull();
@@ -81,7 +80,7 @@ describe('SourceCard', () => {
       host.badge.set(null);
     });
 
-    expect(element.querySelector('app-pill')?.textContent).toBe('No adapter');
+    expect(element.querySelector('app-pill')).toBeNull();
     expect(element.querySelector('.badge.none')?.textContent).toBe('?');
     expect(toggle.checked).toBe(false);
     expect(toggle.disabled).toBe(true);

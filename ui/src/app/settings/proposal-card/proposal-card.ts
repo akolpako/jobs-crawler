@@ -13,6 +13,9 @@ import {
 import { RuleProposal } from '../../api/proposal';
 import { I18n } from '../../i18n/i18n';
 import { Pill } from '../../shared/pill/pill';
+import { More } from '../../shared/more/more';
+import { Tip } from '../../shared/tip/tip';
+import { firstSentence } from '../../prepare/cv/cv-text';
 import { ProposalChange } from '../proposal-change/proposal-change';
 import {
   answeredWhere,
@@ -22,6 +25,21 @@ import {
   sourceWords,
 } from '../proposal-words';
 
+/** What Accept does, as facts of the card: what it saves and how many vacancies are evaluated again. */
+export interface AcceptFacts {
+  /** Such as `the title filter` or `criteria version 8`. */
+  readonly saves: string;
+  /** `null` when nothing is evaluated again or the count is not read yet. */
+  readonly again: number | null;
+}
+
+interface Fact {
+  readonly name: string;
+  readonly value: string;
+  /** The bubble of the value; none when `null`. */
+  readonly tip: string | null;
+}
+
 /** The line an answer given on this page leaves on its card until the page or the filter changes. */
 export interface ProposalNote {
   readonly kind: 'ok' | 'error';
@@ -29,127 +47,139 @@ export interface ProposalNote {
 }
 
 /**
- * One proposal: what it changes, the evidence with the figure it rests on, an earlier rejection of the same change,
- * and in the foot either what Accept does with Accept and Reject…, the reason being typed, or the answer given.
+ * One proposal, flat as a stage pane: the headline with Reject… and Accept beside it, the words that change, the first
+ * sentence of the evidence and up to three facts (the evidence count, what Accept saves and evaluates again, an earlier
+ * rejection). More holds what they do not say. An answered card says the answer first.
  */
 @Component({
   selector: 'app-proposal-card',
-  imports: [Pill, ProposalChange],
+  imports: [Pill, ProposalChange, More, Tip],
   template: `
     <section class="card" [class.answered-now]="note() !== null" [attr.aria-label]="title()">
       <div class="head">
-        <h3>{{ title() }}</h3>
-        <small>{{ from() }} · {{ created() }}</small>
-        @if (proposal().status === 'pending') {
-          <app-pill class="state" [text]="w().waiting" tone="violet" />
+        <div class="ph">
+          <h3>{{ title() }}</h3>
+          <small>{{ from() }} · {{ created() }}</small>
+        </div>
+        @if (proposal().status === 'pending' && !rejecting()) {
+          <span class="acts">
+            <button type="button" class="btn" [disabled]="busy()" (click)="openReject()">
+              {{ w().rejectGo }}
+            </button>
+            <button type="button" class="btn primary" [disabled]="busy()" (click)="accepted.emit()">
+              {{ w().accept }}
+            </button>
+          </span>
         }
       </div>
       <div class="body">
-        <app-proposal-change [change]="proposal().change" />
-        <div class="evidence">
-          <span class="count" [title]="countHint()"
-            ><b>{{ formats().number(proposal().evidenceCount) }}</b
-            ><span>{{ unit() }}</span></span
-          >
-          <span class="cap">{{ w().why }}</span>
-          <p>{{ proposal().evidence }}</p>
-        </div>
-        @if (previous(); as earlier) {
-          <p class="previous">
-            {{
-              w().proposedBefore(
-                formats().dayTime(earlier.createdAt),
-                earlier.evidenceCount,
-                unitOf(earlier),
-                where(earlier)
-              )
-            }}
-            <q class="said">{{ earlier.reason }}</q> {{ w().doubled }}
-          </p>
+        @switch (proposal().status) {
+          @case ('pending') {}
+          @case ('outdated') {
+            <p class="answered">
+              <app-pill [text]="w().outdated" /><span class="what">{{ decided() }}</span>
+            </p>
+          }
+          @case ('rejected') {
+            <p class="answered">
+              <app-pill [text]="w().rejected" tone="red" /><span class="what"
+                >{{ w().rejectedWhere(where(proposal()), decided()) }}
+                <q class="said">{{ proposal().reason }}</q></span
+              >
+            </p>
+          }
+          @default {
+            <p class="answered">
+              <app-pill [text]="w().accepted" tone="ok" /><span class="what"
+                >{{ acceptedWords() }}
+                @if (proposal().reason; as words) {
+                  <q class="said">{{ words }}</q>
+                }
+              </span>
+            </p>
+          }
+        }
+        <app-proposal-change short [change]="proposal().change" />
+        <p class="why">{{ sentence()[0] }}</p>
+        @if (facts().length > 0) {
+          <dl class="facts">
+            @for (fact of facts(); track fact.name) {
+              <div>
+                <dt>{{ fact.name }}</dt>
+                <dd>
+                  @if (fact.tip) {
+                    <span class="dotted" [appTip]="fact.tip" tipReach>{{ fact.value }}</span>
+                  } @else {
+                    {{ fact.value }}
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        }
+        @if (hasMore()) {
+          <app-more [label]="w().more">
+            @if (sentence()[1]; as rest) {
+              <p>{{ rest }}</p>
+            }
+            @if (fullChange()) {
+              <app-proposal-change [change]="proposal().change" />
+            }
+            @if (previous(); as earlier) {
+              <p class="previous">
+                {{
+                  w().proposedBefore(
+                    formats().dayMonth(earlier.createdAt),
+                    earlier.evidenceCount,
+                    unitOf(earlier),
+                    where(earlier)
+                  )
+                }}
+                <q class="said">{{ earlier.reason }}</q> {{ w().doubled }}
+              </p>
+            }
+            @if (proposal().status === 'pending' && acceptNote()) {
+              <p>{{ acceptNote() }}</p>
+            }
+          </app-more>
         }
         @if (note(); as line) {
           <p role="status" [class]="line.kind === 'ok' ? 'notice-ok' : 'notice-error'">
             {{ line.text }}
           </p>
         }
+        @if (proposal().status === 'pending' && rejecting()) {
+          <div class="reject" role="group" [attr.aria-label]="w().rejectOf(title())">
+            <label class="field-label">
+              {{ w().whyNot }}
+              <textarea
+                #reasonField
+                class="field"
+                rows="2"
+                [placeholder]="w().yourReason"
+                [value]="reason()"
+                (input)="reason.set(reasonField.value)"
+                (keydown.escape)="rejecting.set(false)"
+              ></textarea>
+            </label>
+            <div class="bar">
+              <span class="hint">{{ w().reasonNeeded }}</span>
+              <span class="grow"></span>
+              <button type="button" class="btn" (click)="rejecting.set(false)">
+                {{ w().cancel }}
+              </button>
+              <button
+                type="button"
+                class="btn primary"
+                [disabled]="busy() || reason().trim() === ''"
+                (click)="rejected.emit(reason().trim())"
+              >
+                {{ w().reject }}
+              </button>
+            </div>
+          </div>
+        }
       </div>
-      @switch (proposal().status) {
-        @case ('pending') {
-          @if (rejecting()) {
-            <div class="foot">
-              <div class="reject" role="group" [attr.aria-label]="w().rejectOf(title())">
-                <label class="field-label">
-                  {{ w().whyNot }}
-                  <textarea
-                    #reasonField
-                    class="field"
-                    rows="2"
-                    [placeholder]="w().yourReason"
-                    [value]="reason()"
-                    (input)="reason.set(reasonField.value)"
-                    (keydown.escape)="rejecting.set(false)"
-                  ></textarea>
-                </label>
-                <div class="bar">
-                  <span class="hint">{{ w().reasonNeeded }}</span>
-                  <span class="grow"></span>
-                  <button type="button" class="btn" (click)="rejecting.set(false)">
-                    {{ w().cancel }}
-                  </button>
-                  <button
-                    type="button"
-                    class="btn primary"
-                    [disabled]="busy() || reason().trim() === ''"
-                    (click)="rejected.emit(reason().trim())"
-                  >
-                    {{ w().reject }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          } @else {
-            <div class="foot">
-              <span class="what">{{ acceptNote() }}</span>
-              <span class="acts">
-                <button type="button" class="btn" [disabled]="busy()" (click)="openReject()">
-                  {{ w().rejectGo }}
-                </button>
-                <button
-                  type="button"
-                  class="btn primary"
-                  [disabled]="busy()"
-                  (click)="accepted.emit()"
-                >
-                  {{ w().accept }}
-                </button>
-              </span>
-            </div>
-          }
-        }
-        @case ('outdated') {
-          <div class="foot answered">
-            <app-pill [text]="w().outdated" /><span class="what">{{ decided() }}</span>
-          </div>
-        }
-        @case ('rejected') {
-          <div class="foot answered">
-            <app-pill [text]="w().rejected" tone="red" /><span class="what"
-              >{{ w().rejectedWhere(where(proposal()), decided()) }}
-              <q class="said">{{ proposal().reason }}</q></span
-            >
-          </div>
-        }
-        @default {
-          <div class="foot answered">
-            <app-pill [text]="w().accepted" tone="ok" /><span class="what"
-              >{{ acceptedWords() }}
-              @if (proposal().reason; as words) {
-                <q class="said">{{ words }}</q>
-              }
-            </span>
-          </div>
-        }
-      }
     </section>
   `,
   styles: `
@@ -166,13 +196,18 @@ export interface ProposalNote {
     .head {
       display: flex;
       flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px 8px;
-      padding: 10px 14px;
-      border-bottom: 1px solid var(--line);
-      background: var(--panel-2);
+      align-items: flex-start;
+      gap: 8px 12px;
+      padding: 14px 14px 2px;
+    }
+    .ph {
+      display: grid;
+      flex: 1 1 260px;
+      gap: 2px;
+      min-width: 0;
     }
     h3 {
+      margin: 0;
       font-size: var(--t-body);
       font-weight: 500;
     }
@@ -180,94 +215,75 @@ export interface ProposalNote {
       color: var(--faint);
       font-size: var(--t-meta);
     }
-    .state {
-      margin-left: auto;
+    .acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
     .body {
       display: grid;
-      gap: 12px;
-      padding: 12px 14px 14px;
+      gap: 10px;
+      padding: 8px 14px 14px;
     }
-    .body .notice-ok,
-    .body .notice-error {
+    .body p {
       margin: 0;
     }
-    .evidence {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      gap: 2px 14px;
-      align-items: start;
+    .why {
+      max-width: 68ch;
+      font-size: var(--t-body);
+      line-height: 1.5;
+      text-wrap: pretty;
     }
-    .count {
-      grid-row: span 2;
-      min-width: 56px;
-      padding: 6px 8px;
-      border-radius: var(--r-m);
-      background: var(--accent-soft);
-      color: var(--accent-strong);
-      text-align: center;
+    .facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 24px;
+      margin: 0;
+      font-size: var(--t-body);
     }
-    .count b {
-      display: block;
-      font-size: var(--t-title);
-      font-weight: 500;
-      line-height: 1.1;
-      font-variant-numeric: tabular-nums;
+    .facts div {
+      display: flex;
+      gap: 6px;
     }
-    .count span {
-      font-size: var(--t-meta);
-    }
-    .cap {
-      align-self: end;
+    .facts dt {
       color: var(--muted);
-      font-size: var(--t-meta);
-      font-weight: 500;
     }
-    .evidence p {
+    .facts dd {
+      margin: 0;
+    }
+    .dotted {
+      border-bottom: 1px dotted var(--line-strong);
+      cursor: default;
+    }
+    app-more p {
+      max-width: 68ch;
+      margin: 0 0 8px;
       font-size: var(--t-body);
       line-height: 1.5;
     }
     .previous {
-      padding: 8px 10px;
-      border-left: 3px solid var(--line-strong);
       color: var(--muted);
-      font-size: var(--t-meta);
-      line-height: 1.5;
     }
     .said {
       color: var(--text);
       font-style: italic;
       quotes: '“' '”';
     }
-    .foot {
+    .answered {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px 12px;
-      padding: 10px 14px;
-      border-top: 1px solid var(--line);
-      background: var(--panel-2);
+      gap: 4px 8px;
       color: var(--muted);
-      font-size: var(--t-meta);
-    }
-    .what {
-      flex: 1;
-      min-width: 220px;
-      line-height: 1.5;
+      font-size: var(--t-body);
     }
     .answered .what {
       color: var(--text);
-      font-size: var(--t-body);
-    }
-    .acts {
-      display: flex;
-      gap: 8px;
-      margin-left: auto;
     }
     .reject {
       display: grid;
       gap: 8px;
-      width: 100%;
+      padding-top: 4px;
     }
     .reject label {
       display: grid;
@@ -286,7 +302,7 @@ export interface ProposalNote {
       color: var(--muted);
       font-size: var(--t-meta);
     }
-    @media (max-width: 599px) {
+    @media (max-width: 899px) {
       .acts {
         width: 100%;
         justify-content: flex-end;
@@ -298,8 +314,10 @@ export class ProposalCard {
   readonly proposal = input.required<RuleProposal>();
   /** The rejected proposal of the same change this one repeats; `null` when none is loaded. */
   readonly previous = input<RuleProposal | null>(null);
-  /** What Accept does, said before it is pressed. */
+  /** What Accept does, said before it is pressed, under More. */
   readonly acceptNote = input('');
+  /** What Accept saves and evaluates again, as facts. */
+  readonly accept = input<AcceptFacts | null>(null);
   readonly note = input<ProposalNote | null>(null);
   /** An answer of this card is on its way. */
   readonly busy = input(false);
@@ -318,11 +336,48 @@ export class ProposalCard {
   private readonly words = computed(() => this.i18n.t().settings.proposals.words);
   protected readonly title = computed(() => headline(this.words(), this.proposal().change));
   protected readonly from = computed(() => sourceWords(this.words(), this.proposal().source));
-  protected readonly created = computed(() => this.formats().dayTime(this.proposal().createdAt));
-  protected readonly unit = computed(() => evidenceUnit(this.words(), this.proposal().source));
-  protected readonly countHint = computed(() =>
-    this.w().countHint(this.proposal().evidenceCount, this.unit()),
+  protected readonly created = computed(() =>
+    this.formats().moment(this.proposal().createdAt, new Date()),
   );
+  protected readonly sentence = computed(() => firstSentence(this.proposal().evidence));
+  /** The whole change of a rule, under More: the short lines show only the words that change. */
+  protected readonly fullChange = computed(() => {
+    const change = this.proposal().change;
+    return change.op === 'update' && !isTitleChange(change);
+  });
+  protected readonly facts = computed<readonly Fact[]>(() => {
+    const proposal = this.proposal();
+    const w = this.w().facts;
+    const facts: Fact[] = [];
+    const count = proposal.evidenceCount;
+    if (!new RegExp(`(^|\\D)${count}(\\D|$)`).test(this.sentence()[0])) {
+      facts.push({ name: w.evidence, value: w.count(count, this.unit()), tip: null });
+    }
+    const accept = this.accept();
+    if (proposal.status === 'pending' && accept) {
+      facts.push({ name: w.saves, value: accept.saves, tip: null });
+      if (accept.again !== null) {
+        facts.push({ name: w.again, value: w.vacancies(accept.again), tip: null });
+      }
+    }
+    const earlier = this.previous();
+    if (earlier) {
+      facts.push({
+        name: w.before,
+        value: this.formats().dayMonth(earlier.createdAt),
+        tip: w.beforeTip(earlier.reason ?? '', earlier.evidenceCount, this.unitOf(earlier)),
+      });
+    }
+    return facts.slice(0, 3);
+  });
+  protected readonly hasMore = computed(
+    () =>
+      this.sentence()[1] !== '' ||
+      this.fullChange() ||
+      this.previous() !== null ||
+      (this.proposal().status === 'pending' && this.acceptNote() !== ''),
+  );
+  protected readonly unit = computed(() => evidenceUnit(this.words(), this.proposal().source));
   protected readonly decided = computed(() => {
     const at = this.proposal().decidedAt;
     return at ? this.formats().dayTime(at) : '';

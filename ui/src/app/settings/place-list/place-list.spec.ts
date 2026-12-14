@@ -85,7 +85,10 @@ describe('PlaceList', () => {
 
     expect(words(country.querySelector('.open'))).toBe('Switzerland');
     expect(words(country.querySelector('code'))).toBe('CH');
-    expect(words(country.querySelector('.cstate > span'))).toMatch(/^13 200 towns · downloaded/);
+    expect(words(country.querySelector('.cstate > span'))).toBe('13 200 towns Update');
+    expect(country.querySelector('.cstate > span')?.getAttribute('aria-description')).toMatch(
+      /^13 200 towns of Switzerland are known, downloaded/,
+    );
     expect(element.querySelectorAll('.prow:not(.country)')).toHaveLength(9);
   });
 
@@ -99,12 +102,6 @@ describe('PlaceList', () => {
     await click(button('Update the towns of Switzerland'));
 
     expect([host.towns, host.toggled]).toEqual([['ch'], []]);
-  });
-
-  it('marks a possible duplicate', () => {
-    expect(element.querySelector('[data-place=cham2] .flag')?.getAttribute('title')).toBe(
-      'Looks like Cham in Zug',
-    );
   });
 
   it('says when nothing is listed', async () => {

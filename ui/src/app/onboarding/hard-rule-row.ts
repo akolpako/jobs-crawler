@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { I18n } from '../i18n/i18n';
 import { ChipPicker } from '../shared/chip-picker/chip-picker';
+import { Tip } from '../shared/tip/tip';
 import {
   DEFAULT_LEVELS,
   failField,
@@ -32,7 +33,7 @@ import {
  */
 @Component({
   selector: 'app-hard-rule-row',
-  imports: [ChipPicker],
+  imports: [ChipPicker, Tip],
   template: `
     <div class="rule" [class.off]="!rule().on" [class.bad]="bad()" (focusout)="leave($event)">
       <div class="name">
@@ -90,12 +91,11 @@ import {
               [id]="'rg-' + at()"
               [value]="flag()"
               [placeholder]="w().flagPlaceholder"
-              [attr.aria-describedby]="'rh-' + at()"
+              [appTip]="w().flagHint"
               (input)="edit({ flag: value($event) })"
               (keydown.enter)="$event.preventDefault(); close()"
             />
             <p class="markrow">
-              <span class="note" [id]="'rh-' + at()">{{ w().flagHint }}</span>
               <button type="button" class="more" (click)="unmark()">{{ w().noFlag }}</button>
             </p>
           } @else {
@@ -104,12 +104,11 @@ import {
                 type="button"
                 class="more"
                 aria-expanded="false"
-                [attr.aria-describedby]="'rh-' + at()"
+                [appTip]="w().flagHint"
                 (click)="mark()"
               >
                 {{ w().flagLink }}
               </button>
-              <span class="note" [id]="'rh-' + at()">{{ w().flagHint }}</span>
             </p>
           }
           <div class="acts">
@@ -127,10 +126,15 @@ import {
           aria-expanded="false"
           (click)="open()"
         >
-          <span
-            ><b class="k">{{ flagOnly() ? w().flag : w().reject }}</b
-            >{{ ' ' }}<span [class.todo]="!fail() && !flagOnly()">{{ line() }}</span
-            ><span class="sr">. {{ w().edit }}</span></span
+          <span>
+            @if (flagOnly()) {
+              <b class="k">{{ w().mark }}</b>{{ ' ' }}
+            } @else {
+              <span class="sr">{{ w().reject }} </span>
+            }
+            <span [class.todo]="!fail() && !flagOnly()">{{ line() }}</span><span class="sr"
+              >. {{ w().edit }}</span
+            ></span
           >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </button>
@@ -296,10 +300,6 @@ import {
       gap: 4px 12px;
       margin: 0;
     }
-    .note {
-      color: var(--muted);
-      font-size: var(--t-meta);
-    }
     .more {
       min-height: 32px;
       padding: 4px 0;
@@ -351,6 +351,18 @@ import {
       overflow: hidden;
       clip: rect(0 0 0 0);
       white-space: nowrap;
+    }
+    @media (max-width: 899px) {
+      .name,
+      .rule > .switch,
+      .line,
+      .more,
+      .link,
+      .acts .btn,
+      .name .field,
+      .edit .field {
+        min-height: 40px;
+      }
     }
     @media (max-width: 640px) {
       .rule {

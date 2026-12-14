@@ -4,6 +4,7 @@ import { OnboardingAnswers } from './onboarding-answers';
 import { PointRow } from './point-row';
 import { band, liveScore, ownPoint, Point, pointShort, pointText, Side } from './points';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 
 /**
  * Page 6: pluses and minuses, one list under the other, and the live score of two invented vacancies counted as the
@@ -11,13 +12,14 @@ import { StepIcon } from './step-icon';
  */
 @Component({
   selector: 'app-points-step',
-  imports: [PointRow, StepIcon],
+  imports: [PointRow, StepIcon, StepMore],
   template: `
     <header class="head">
       <app-step-icon [page]="6" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body split">
       <div class="lists">
         @for (list of lists(); track list.side) {
@@ -178,6 +180,16 @@ import { StepIcon } from './step-icon';
       }
       .live p.none {
         padding: 12px 0;
+      }
+    }
+    @media (max-width: 899px) {
+      section > .btn,
+      .notes summary {
+        min-height: 40px;
+      }
+      .notes summary {
+        display: flex;
+        align-items: center;
       }
     }
     @media (max-width: 640px) {

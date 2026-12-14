@@ -15,7 +15,7 @@ function key(word: string): string {
   selector: 'app-chip-picker',
   template: `
     <div class="picker" [class.small]="small()" role="group" [attr.aria-labelledby]="id">
-      <span class="label" [id]="id">{{ label() }}</span>
+      <span class="label" [class.sr]="quiet()" [id]="id">{{ label() }}</span>
       <div class="chips">
         @for (chip of chips(); track chip.word) {
           <button
@@ -71,6 +71,14 @@ function key(word: string): string {
       line-height: 20px;
       cursor: pointer;
     }
+    .label.sr {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
     .small .chip {
       min-height: 32px;
       font-size: var(--t-meta);
@@ -95,6 +103,12 @@ function key(word: string): string {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+    @media (max-width: 899px) {
+      .chip,
+      .small .chip {
+        min-height: 40px;
+      }
+    }
   `,
 })
 export class ChipPicker {
@@ -108,6 +122,8 @@ export class ChipPicker {
   readonly flash = input('');
   /** 32px chips in 12px, the label on their line: inside an open rule. */
   readonly small = input(false);
+  /** The label names the group for a screen reader only: a disclosure around the picker says it already. */
+  readonly quiet = input(false);
   /** The word of the chip pressed; the owner of the list decides what it means. */
   readonly toggled = output<string>();
 

@@ -35,9 +35,6 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
             <path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4" />
           </svg>
         </div>
-        @if (point().key === 'redFlags') {
-          <span class="lbl">{{ w().label(w().redFlagLabel) }}</span>
-        }
         @if (point().sum !== null) {
           <input
             class="field sum"
@@ -232,6 +229,16 @@ import { MAX_WEIGHT, MIN_WEIGHT, Point, Side, sumBad } from './points';
       font-size: var(--t-meta);
       font-variant-numeric: tabular-nums;
       text-align: center;
+    }
+    @media (max-width: 899px) {
+      .item > .switch,
+      .sum {
+        min-height: 40px;
+      }
+      .w button {
+        width: 40px;
+        height: 40px;
+      }
     }
     @media (max-width: 640px) {
       .item {

@@ -124,13 +124,19 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
   const text = (part: Element | null | undefined) =>
     part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const why = () => text(element.querySelector('#why'));
+  const why = () => element.querySelector('.foot .primary')!.getAttribute('aria-description') ?? '';
+  const skipNote = () =>
+    element.querySelector('.foot .link')?.getAttribute('aria-description') ?? '';
   const primary = () => element.querySelector<HTMLButtonElement>('.foot .primary')!;
   const skip = () =>
     [...element.querySelectorAll<HTMLButtonElement>('.foot .link')].find(
       (b) => text(b) === 'Skip',
     )!;
   const answers = () => readDraft(localStorage)!.answers!;
+  const problems = () =>
+    [...element.querySelectorAll('app-load-problem')].map((p) =>
+      [text(p.querySelector('.text')), text(p.querySelector('button'))].filter(Boolean).join(' · '),
+    );
   const copyButton = () =>
     [...element.querySelectorAll<HTMLButtonElement>('.part .btn')].find((b) =>
       ['Copy', 'Copied'].includes(text(b)),
@@ -180,13 +186,13 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
         'Only Switzerland',
         'Worldwide: will search in Switzerland',
       ]);
-      expect(text(element.querySelector('.src .lim'))).toBe(
+      expect(element.querySelector('.src .reach')!.getAttribute('aria-description')).toBe(
         'up to 400 requests a day · every 60 min',
       );
       expect(
         [...element.querySelectorAll<HTMLInputElement>('.src input')].map((i) => i.checked),
       ).toEqual([false, false]);
-      expect(why()).toBe('Skip: the sites stay off.');
+      expect(skipNote()).toBe('The sources stay off.');
       expect(element.querySelector('.warn')!.classList).not.toContain('quiet');
     });
 
@@ -262,7 +268,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Unavailable' });
       await turn();
 
-      expect(text(element.querySelector('[role=alert] h2'))).toBe('Could not load the sites');
+      expect(problems()).toEqual(['The sources did not load: the server did not answer. · Retry']);
 
       await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
       await flushSources();
@@ -276,7 +282,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await openOn(8);
 
       expect(why()).toBe('Choose who will evaluate.');
-      expect(primary().disabled).toBe(true);
+      expect(primary().getAttribute('aria-disabled')).toBe('true');
     });
 
     it('shows the console with both commands and the link to the skill for the agent', async () => {
@@ -290,7 +296,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(element.querySelector<HTMLAnchorElement>('a[target=_blank]')!.href).toBe(
         'https://github.com/akolpako/jobs-crawler#the-jobs-skill',
       );
-      expect(primary().disabled).toBe(false);
+      expect(primary().getAttribute('aria-disabled')).toBe(null);
       expect(answers().mode).toBe('agent');
     });
 
@@ -347,7 +353,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     it('offers Skip while no file is chosen', async () => {
       await openOn(9);
 
-      expect(why()).toBe('Skip: no CV, upload it later in Prepare.');
+      expect(skipNote()).toBe('No CV: you can upload it later in Prepare.');
       expect(text(element.querySelector('.drop'))).toContain(
         'Choose the file again: the browser does not keep it in the draft.',
       );
@@ -359,7 +365,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await chooseFile(TOO_BIG);
 
       expect(text(element.querySelector('[role=alert]'))).toBe('The file is larger than 5 MB.');
-      expect(primary().disabled).toBe(true);
+      expect(primary().getAttribute('aria-disabled')).toBe('true');
     });
 
     it('takes a PDF and offers the AI advice with the built-in evaluation', async () => {
@@ -368,8 +374,10 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await chooseFile(CV);
 
       expect(text(element.querySelector('.drop'))).toContain('cv.pdf');
-      expect(text(element.querySelector('.switch'))).toBe('AI recommendations for the CV');
-      expect(primary().disabled).toBe(false);
+      expect(text(element.querySelector('.switch'))).toBe(
+        'CV recommendations by the built-in evaluation',
+      );
+      expect(primary().getAttribute('aria-disabled')).toBe(null);
     });
 
     it('writes the size of the file in the words and numbers of the language', async () => {
@@ -387,11 +395,12 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     it('says what will not work and links each part to its page', async () => {
       await onSummary({ mode: 'builtin' });
 
-      expect([...element.querySelectorAll('.warn')].map(text)).toEqual([
-        'The collection finds nothing: no site is switched on. Sites',
-        'The app does not evaluate vacancies: no API key. Evaluation',
+      expect(problems()).toEqual([
+        'A collection will find nothing: no source is on. · Switch on sources',
+        'The built-in evaluation will not start: no API key. · Set the key',
       ]);
-      await click(element.querySelector<HTMLAnchorElement>('a[aria-label="Change: Sites"]')!);
+      expect(element.querySelector('a[aria-label="Change: Sources"]')).toBeNull();
+      await click(element.querySelector<HTMLButtonElement>('app-load-problem button')!);
       http.expectOne('/api/sources').flush(SOURCES);
       await turn();
 
@@ -402,8 +411,8 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await onSummary({ mode: 'agent' });
 
       http.expectNone('/api/model/key');
-      expect([...element.querySelectorAll('.warn')].map(text)).toEqual([
-        'The collection finds nothing: no site is switched on. Sites',
+      expect(problems()).toEqual([
+        'A collection will find nothing: no source is on. · Switch on sources',
       ]);
     });
 
@@ -505,10 +514,10 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       });
       await turn();
 
-      expect(text(element.querySelector('.err'))).toBe(
-        'Not saved: Onboarding, part criteria: a rule has no text Hard rules',
+      expect(problems()[0]).toBe(
+        'Not saved: Onboarding, part criteria: a rule has no text · Hard rules',
       );
-      expect(primary().disabled).toBe(false);
+      expect(primary().getAttribute('aria-disabled')).toBe(null);
       expect(localStorage.getItem(DRAFT_KEY)).not.toBeNull();
     });
 
@@ -518,12 +527,10 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       flushProblem(await openApp(), 409, 'Settings are configured already');
       await turn();
 
-      expect(text(element.querySelector('[role=alert]'))).toBe(
-        'Settings are set already, for example in another tab. Open the app',
-      );
+      expect(problems()[0]).toBe('The settings were already saved in another tab. · Open the app');
       expect(TestBed.inject(Router).url).not.toBe('/digest');
 
-      await click(element.querySelector<HTMLAnchorElement>('[role=alert] a')!);
+      await click(element.querySelector<HTMLButtonElement>('[role=alert] button')!);
 
       expect(TestBed.inject(Router).url).toBe('/digest');
     });
@@ -534,7 +541,7 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       (await openApp()).error(new ProgressEvent('error'), { status: 0 });
       await turn();
 
-      expect(text(element.querySelector('.err'))).toBe('Not saved: The server is not reachable.');
+      expect(problems()[0]).toBe('Not saved: The server is not reachable.');
     });
 
     it('opens Digest with a notice when the CV is refused after the settings', async () => {

@@ -23,7 +23,7 @@ async function openPage3(page: Page, request: APIRequestContext): Promise<void> 
   await page.goto('/');
   await expect(page).toHaveURL(/\/onboarding$/);
   await nextByKeyboard(page, 'Where are you looking for work?');
-  await nextByKeyboard(page, 'What to search for on the sites?');
+  await nextByKeyboard(page, 'What to search for in the sources?');
 }
 
 async function settled(page: Page): Promise<void> {
@@ -80,14 +80,13 @@ test.describe('Onboarding, pages 3 to 6', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.getByRole('status').filter({ hasText: 'Chosen' })).toContainText('4');
     await page.getByRole('textbox', { name: 'Add a word of your own' }).focus();
     await page.keyboard.type('rust');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'Remove rust' })).toBeVisible();
     await nextByKeyboard(page, 'Which job titles to look at?');
 
-    const fromSearch = page.getByRole('group', { name: 'Taken from the search words' });
+    const fromSearch = page.getByRole('group', { name: 'From the search words' });
     await expect(fromSearch.getByRole('button', { name: 'rust' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -95,17 +94,19 @@ test.describe('Onboarding, pages 3 to 6', () => {
     await page.getByRole('textbox', { name: 'Add a word of your own' }).last().focus();
     await page.keyboard.type('developer');
     await page.keyboard.press('Enter');
-    await expect(page.getByText('“developer” is in both lists: the stop word wins.')).toBeVisible();
+    await expect(
+      page.getByText('“developer” is in both lists: it counts as a fail word.'),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Remove developer' }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText('A word in both lists counts as a stop word.')).toBeVisible();
+    await expect(page.locator('app-title-filter-step .clash')).toBeHidden();
     await nextByKeyboard(page, 'What is unacceptable to you?');
 
     await page.getByRole('switch', { name: 'Use rule Role' }).focus();
     await page.keyboard.press('Space');
-    await expect(page.locator('#why')).toHaveText(
-      '“Role”: write what to reject, or switch it off.',
-    );
+    await expect(
+      page.getByRole('button', { name: 'Next', exact: true }),
+    ).toHaveAccessibleDescription('“Role”: write what to filter, or switch it off.');
     await page
       .locator('app-hard-rule-row')
       .nth(6)
@@ -133,7 +134,7 @@ test.describe('Onboarding, pages 3 to 6', () => {
 
     await sum.fill('120000 CHF');
     await expect(sum).toHaveAttribute('aria-invalid', 'true');
-    await expect(next).toBeDisabled();
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
 
     await sum.fill('120000 CHF, 90000 EUR');
     await expect(sum).not.toHaveAttribute('aria-invalid');
@@ -150,7 +151,7 @@ test.describe('Onboarding, pages 3 to 6', () => {
       await expectStill(page, page.getByRole('button', { name: 'kotlin' }));
 
       await nextByKeyboard(page, 'Which job titles to look at?');
-      await expectStill(page, page.getByRole('button', { name: 'sales', exact: true }));
+      await expectStill(page, page.getByRole('button', { name: 'intern', exact: true }));
 
       await nextByKeyboard(page, 'What is unacceptable to you?');
       await expectStill(page, page.getByRole('switch', { name: 'Use rule Office' }));
@@ -170,7 +171,7 @@ const LOOKS = {
 } as const;
 
 const PAGES = [
-  [3, 'What to search for on the sites?'],
+  [3, 'What to search for in the sources?'],
   [4, 'Which job titles to look at?'],
   [5, 'What is unacceptable to you?'],
   [6, 'What makes a vacancy better or worse?'],

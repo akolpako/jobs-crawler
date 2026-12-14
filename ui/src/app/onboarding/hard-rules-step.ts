@@ -4,6 +4,7 @@ import { HardRule, ownRule } from './hard-rules';
 import { HardRuleRow } from './hard-rule-row';
 import { OnboardingAnswers } from './onboarding-answers';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 
 /**
  * Page 5: the hard rules in one column of ruled rows. The warning that nothing is rejected without rules is the last
@@ -11,13 +12,14 @@ import { StepIcon } from './step-icon';
  */
 @Component({
   selector: 'app-hard-rules-step',
-  imports: [HardRuleRow, StepIcon],
+  imports: [HardRuleRow, StepIcon, StepMore],
   template: `
     <header class="head">
       <app-step-icon [page]="5" />
       <h1 id="ob-h" tabindex="-1">{{ w().title }}</h1>
     </header>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body">
       <div class="rules">
         @for (rule of answers.rules(); track $index) {
@@ -50,6 +52,11 @@ import { StepIcon } from './step-icon';
       align-self: flex-start;
       min-height: 32px;
       padding: 8px 16px;
+    }
+    @media (max-width: 899px) {
+      .plus {
+        min-height: 40px;
+      }
     }
     .warn {
       display: grid;

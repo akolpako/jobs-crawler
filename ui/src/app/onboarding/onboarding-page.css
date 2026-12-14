@@ -274,7 +274,7 @@
   padding-top: 32px;
 }
 
-/* The foot: Back left, Skip and Next right. The reason Next is inactive keeps its place, so the foot keeps its height. */
+/* The foot: Back left, Skip and Next right; why Next waits and what Skip leaves are their bubbles. */
 .foot {
   position: sticky;
   bottom: 0;
@@ -302,26 +302,14 @@
   background: var(--accent-strong);
   border-color: var(--accent-strong);
 }
-.foot .btn:disabled,
-.foot .btn.primary:disabled {
+.foot .btn.primary[aria-disabled='true'] {
   border-color: var(--line-strong);
   background: var(--panel-2);
   color: var(--faint);
-  opacity: 1;
+  cursor: not-allowed;
 }
-.why {
+.gap {
   flex: 1;
-  min-width: 0;
-  min-height: 20px;
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: var(--t-body);
-  line-height: 20px;
-  text-align: right;
-  text-wrap: balance;
-}
-.foot-row:has(.primary:disabled) .why {
-  color: var(--text);
 }
 .link {
   padding: 8px;
@@ -384,27 +372,13 @@
   .page {
     padding-top: 24px;
   }
-  .foot-row {
-    justify-content: flex-end;
-  }
-  .foot-row > .btn:first-child:not(.primary) {
-    margin-right: auto;
-  }
-  .why {
-    order: 3;
-    flex: none;
-    width: 100%;
-    padding: 0;
-    font-size: var(--t-meta);
-    line-height: 16px;
-    min-height: 16px;
-  }
-  .why:empty {
-    display: none;
-  }
-  /* Pages with a check or "Пропустить" keep the place of the line, so the foot has one height whatever is chosen. */
-  .foot-row.checked .why:empty {
-    display: block;
+}
+/* Phone: what is pressed is at least 40px tall. */
+@media (max-width: 899px) {
+  .foot .btn,
+  .link,
+  .draft button {
+    min-height: 40px;
   }
 }
 /* The spider of page 10 comes up from behind the foot while the settings are written. */

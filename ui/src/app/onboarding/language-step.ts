@@ -5,6 +5,7 @@ import { ArchiveImport, Imported } from '../settings/archive-import/archive-impo
 import { Spider, SpiderPose } from '../shared/spider/spider';
 import { GreetingWord } from './greeting';
 import { StepIcon } from './step-icon';
+import { StepMore } from './step-more';
 
 /**
  * Page 1: the greeting, the language and the import of a configuration. A pick of a language redraws Onboarding at
@@ -12,7 +13,7 @@ import { StepIcon } from './step-icon';
  */
 @Component({
   selector: 'app-language-step',
-  imports: [ArchiveImport, GreetingWord, Spider, StepIcon],
+  imports: [ArchiveImport, GreetingWord, Spider, StepIcon, StepMore],
   template: `
     <app-spider
       class="spider"
@@ -28,6 +29,7 @@ import { StepIcon } from './step-icon';
     </h1>
     <p class="sub">{{ w().choose }}</p>
     <p class="lead">{{ w().lead }}</p>
+    <app-step-more [items]="w().info" />
     <div class="body split">
       @if (vacancies() > 0) {
         <p class="warn">{{ w().data(vacancies()) }}</p>

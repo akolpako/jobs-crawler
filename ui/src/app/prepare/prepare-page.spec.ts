@@ -30,7 +30,7 @@ const HALDEN = summary({
   postedAt: '2026-11-13',
   group: 'green',
   score: 88,
-  breakdown: '+4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100',
+  breakdown: '+4 Lead scope; +3 Java, Spring, Kafka = 7, 88/100',
   rules: [],
 });
 const SIHLTAL = summary({
@@ -301,7 +301,7 @@ describe('PreparePage', () => {
     expect(texts('app-eval-list app-score')).toEqual(['88', '64']);
     expect(
       element.querySelector('app-eval-list app-score .score')?.getAttribute('aria-description'),
-    ).toBe('+4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100');
+    ).toBe('+4 Lead scope; +3 Java, Spring, Kafka = 7, 88/100');
     expect(texts('app-eval-list .when')).toEqual(['· 13 Nov', '· 11 Nov']);
     expect(element.querySelector('app-eval-list app-pill')).toBeNull();
     expect(element.querySelector('app-pager')).toBeNull();
@@ -349,7 +349,7 @@ describe('PreparePage', () => {
     });
 
     expect(scoreBubbles()).toEqual([
-      'Shortlisted 21 Nov. +4 Lead scope, +3 Java, Spring, Kafka = 7, 88/100',
+      'Shortlisted 21 Nov. +4 Lead scope; +3 Java, Spring, Kafka = 7, 88/100',
       '+4 Lead scope = 4, 86/100',
     ]);
   });

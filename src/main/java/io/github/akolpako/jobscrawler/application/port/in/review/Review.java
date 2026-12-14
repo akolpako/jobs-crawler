@@ -98,7 +98,7 @@ public record Review(
         }
 
         /**
-         * The score and its parts, such as {@code +2 Role scope, +3 Stack, -1 Commute = 4, 67/100}: each plus and
+         * The score and its parts, such as {@code +2 Role scope; +3 Stack; -1 Commute = 4, 67/100}: each plus and
          * minus with its weight and the name of its rule; {@code null} without a score.
          */
         public @Nullable String breakdown() {

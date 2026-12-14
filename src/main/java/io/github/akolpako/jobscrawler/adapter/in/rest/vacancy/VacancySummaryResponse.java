@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * @param rulesFound     what the vacancy shows for the rules that filtered it out, in a few words, by rule key; a rule
  *                       the rater gave no words for is not in it, empty for a vacancy not filtered out
  * @param titleMatch     the fail word that rejected the title; {@code null} otherwise
- * @param breakdown      the score and its parts, {@code +2 Role scope, -1 Commute = 1, 58/100}, by the criteria
+ * @param breakdown      the score and its parts, {@code +2 Role scope; -1 Commute = 1, 58/100}, by the criteria
  *                       version it was rated by; {@code null} without a score
  * @param watched        the vacancy is on the watch list
  * @param closedAt       when it was closed; {@code null} unless it is {@code closed}

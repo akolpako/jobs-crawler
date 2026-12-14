@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * @param raw      the sum of the weights of {@code plus} and {@code minus}; {@code null} for a rating stored without a
  *                 score
  * @param score    from 0 to 100; {@code null} for a rating stored without a score
- * @param breakdown the score and its parts, {@code +2 Role scope, -1 Commute = 1, 58/100}; {@code null} for a rating
+ * @param breakdown the score and its parts, {@code +2 Role scope; -1 Commute = 1, 58/100}; {@code null} for a rating
  *                 stored without a score
  * @param summary  {@code null} without a rating
  * @param redFlags the company's red flags that count today

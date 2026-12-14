@@ -441,7 +441,7 @@ class ReviewServiceTest {
 
         assertThat(row.plus()).containsExactly(new Rule(2, "Java, Spring, Kafka", 3));
         assertThat(row.minus()).containsExactly(new Rule(3, "Commute: 3 office days outside the home city", -1));
-        assertThat(row.breakdown()).isEqualTo("+3 Java, Spring, Kafka, -1 Commute = 2, 63/100");
+        assertThat(row.breakdown()).isEqualTo("+3 Java, Spring, Kafka; -1 Commute = 2, 63/100");
         assertThat(row.flags())
                 .containsExactly(
                         new ReviewFlag("office", "Office", false, "Office days not stated"),
@@ -481,7 +481,7 @@ class ReviewServiceTest {
                 .containsExactly(
                         new Rule(3, "Commute: 3 office days outside the home city", -1),
                         new Rule(5, "Company red flags in the last 12 months", -2));
-        assertThat(row.breakdown()).isEqualTo("-1 Commute, -2 Company red flags in the last 12 months = -3, 40/100");
+        assertThat(row.breakdown()).isEqualTo("-1 Commute; -2 Company red flags in the last 12 months = -3, 40/100");
         assertThat(row.redFlags()).containsExactly(recent);
     }
 

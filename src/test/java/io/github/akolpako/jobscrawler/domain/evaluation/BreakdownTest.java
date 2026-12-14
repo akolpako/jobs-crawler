@@ -14,7 +14,7 @@ class BreakdownTest {
         Rating rating = Rating.scored(List.of(2), List.of(3), "Java team.", new Score(2, 63));
 
         assertThat(Breakdown.of(rating, CriteriaFixture.create().build()))
-                .contains("+3 Java, Spring, Kafka, -1 Commute = 2, 63/100");
+                .contains("+3 Java, Spring, Kafka; -1 Commute = 2, 63/100");
     }
 
     @Test
@@ -38,7 +38,7 @@ class BreakdownTest {
                 List.of(new Finding(3, "Zurich, 3 days")));
 
         assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build()))
-                .contains("+3 Java, Spring, -1 Zurich, 3 days = 2, 63/100");
+                .contains("+3 Java, Spring; -1 Zurich, 3 days = 2, 63/100");
     }
 
     @Test
@@ -55,7 +55,7 @@ class BreakdownTest {
                 List.of());
 
         assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build()))
-                .contains("+3 Java, Spring, -1 Commute = 2, 63/100");
+                .contains("+3 Java, Spring; -1 Commute = 2, 63/100");
     }
 
     @Test
@@ -63,7 +63,7 @@ class BreakdownTest {
         Rating rating = Rating.scored(List.of(2), List.of(3), "Java team.", new Score(2, 63));
 
         assertThat(Breakdown.ofFound(rating, CriteriaFixture.create().build()))
-                .contains("+3 Java, Spring, Kafka, -1 Commute = 2, 63/100");
+                .contains("+3 Java, Spring, Kafka; -1 Commute = 2, 63/100");
     }
 
     @Test

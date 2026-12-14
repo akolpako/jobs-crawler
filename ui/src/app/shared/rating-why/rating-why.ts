@@ -111,7 +111,7 @@ export class RatingWhy {
   readonly score = input<number | null>(null);
   /** The band key; `null` without a score. */
   readonly band = input<string | null>(null);
-  /** Such as `+2 Role scope, −1 Commute = 1, 58/100`; `null` hides the score line. */
+  /** Such as `+2 Role scope; −1 Commute = 1, 58/100`; `null` hides the score line. */
   readonly breakdown = input<string | null>(null);
   readonly chips = input<readonly RuleChip[]>([]);
   /** Numbers of the minuses whose quote is marked in the text. */

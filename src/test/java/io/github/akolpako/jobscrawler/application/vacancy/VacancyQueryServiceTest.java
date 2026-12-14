@@ -108,7 +108,7 @@ class VacancyQueryServiceTest {
         assertThat(words.values())
                 .extracting(EvaluationWords::breakdown)
                 .containsExactlyInAnyOrder(
-                        "+3 Java, Spring, Kafka, -1 Commute = 2, 63/100", "+4 Kotlin and Java, -1 Commute = 2, 63/100");
+                        "+3 Java, Spring, Kafka; -1 Commute = 2, 63/100", "+4 Kotlin and Java; -1 Commute = 2, 63/100");
         assertThat(words.get("v2").plus()).containsExactly(new Rule(2, "Kotlin and Java", 4));
         assertThat(words.get("v2").minus())
                 .containsExactly(new Rule(3, "Commute: 3 office days outside the home city", -1));
@@ -136,7 +136,7 @@ class VacancyQueryServiceTest {
                         List.of(new Rule(2, "Plus 2", 0)),
                         List.of(new Rule(3, "Minus 3", 0)),
                         List.of("office"),
-                        "0 Plus 2, 0 Minus 3 = 2, 63/100"));
+                        "0 Plus 2; 0 Minus 3 = 2, 63/100"));
     }
 
     @Test

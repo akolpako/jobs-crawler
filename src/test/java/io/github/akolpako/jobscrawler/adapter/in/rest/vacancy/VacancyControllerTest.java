@@ -188,14 +188,14 @@ class VacancyControllerTest {
                                 List.of(new Rule(2, "Java, Spring, Kafka", 3)),
                                 List.of(new Rule(3, "Commute: 3 office days", -1, "Commute")),
                                 List.of("Office"),
-                                "+3 Java 21, -1 Commute = 2, 63/100")));
+                                "+3 Java 21; -1 Commute = 2, 63/100")));
 
         assertThat(mvc.get().uri("/api/vacancies/closed?page=1"))
                 .hasStatusOk()
                 .bodyJson()
                 .isLenientlyEqualTo("""
                 {"items": [{"id": "v1", "status": "closed", "group": "yellow", "score": 63,
-                            "breakdown": "+3 Java 21, -1 Commute = 2, 63/100",
+                            "breakdown": "+3 Java 21; -1 Commute = 2, 63/100",
                             "closedAt": "2026-11-20T09:00:00Z",
                             "plus": [{"n": 2, "text": "Java, Spring, Kafka", "weight": 3, "label": null,
                                       "found": "Java 21"}],

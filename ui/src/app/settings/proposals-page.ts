@@ -122,12 +122,19 @@ export class ProposalsPage {
       count: id === 'all' ? this.all().length : this.all().filter((p) => p.status === id).length,
     })),
   );
-  /** Waiting keeps the cards answered here, so an answer does not move the page under the pointer. */
+  /**
+   * Waiting keeps the cards answered here, so an answer does not move the page under the pointer, and the card with
+   * the field of a reason open, so a list read again does not take the typed words away.
+   */
   protected readonly shown = computed(() => {
     const filter = this.filter();
     const notes = this.notes();
+    const rejecting = this.rejecting();
     return this.all().filter(
-      (p) => filter === 'all' || p.status === filter || (filter === 'pending' && p.id in notes),
+      (p) =>
+        filter === 'all' ||
+        p.status === filter ||
+        (filter === 'pending' && (p.id in notes || p.id === rejecting)),
     );
   });
 
@@ -231,11 +238,12 @@ export class ProposalsPage {
     noteOf: (stored: RuleProposal) => ProposalNote,
   ): Promise<void> {
     this.busy.set(proposal.id);
-    this.conflict.set(null);
+    // The open field of a reason may be another card's: an answer here leaves it and its refusal alone.
+    if (this.rejecting() === proposal.id) this.conflict.set(null);
     try {
       const stored = await this.api.decideProposal(proposal.id, answer);
       this.proposals.value.update((list) => list.map((p) => (p.id === stored.id ? stored : p)));
-      this.rejecting.set(null);
+      this.closeReason(proposal.id);
       this.note(proposal.id, noteOf(stored));
       this.pipeline.reload();
       if (stored.status === 'accepted' && !isTitleChange(stored.change)) this.criteria.reload();
@@ -247,7 +255,7 @@ export class ProposalsPage {
           this.conflict.set(this.w().changedMeanwhile);
           return;
         }
-        this.rejecting.set(null);
+        this.closeReason(proposal.id);
         this.note(proposal.id, {
           kind: 'error',
           text: this.w().answeredInChat,
@@ -259,6 +267,10 @@ export class ProposalsPage {
     } finally {
       this.busy.set(null);
     }
+  }
+
+  private closeReason(id: string): void {
+    if (this.rejecting() === id) this.rejecting.set(null);
   }
 
   private acceptedNote(stored: RuleProposal, count: number | null): ProposalNote {

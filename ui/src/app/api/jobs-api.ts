@@ -549,11 +549,11 @@ export class JobsApi {
     return firstValueFrom(this.http.put<Settings>('/api/settings', settings));
   }
 
-  /** All proposals to change the rules, newest first, with the answers. */
   readRuleProposals(): Promise<RuleProposal[]> {
     return firstValueFrom(this.http.get<RuleProposal[]>('/api/rule-proposals'));
   }
 
+  /** All proposals to change the rules, newest first, with the answers. */
   ruleProposals() {
     return httpResource<RuleProposal[]>(() => '/api/rule-proposals', { defaultValue: [] });
   }

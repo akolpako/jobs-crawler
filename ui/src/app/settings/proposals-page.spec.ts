@@ -357,8 +357,8 @@ describe('ProposalsPage', () => {
     const REASON = 'Not yet: the next 20 titles first';
     const field = () => card(TITLE).querySelector('textarea')!;
 
-    async function refused(): Promise<void> {
-      await open();
+    async function refused(proposals: RuleProposal[] = PROPOSALS): Promise<void> {
+      await open(proposals);
       button('Reject…', card(TITLE)).click();
       await fixture.whenStable();
       field().value = REASON;
@@ -383,6 +383,47 @@ describe('ProposalsPage', () => {
       await turn();
       await fixture.whenStable();
     }
+
+    it('keeps the reason and the refusal while another proposal is answered', async () => {
+      await refused([COMMUTE, WAITING]);
+
+      button('Accept', card('Change the minus Commute')).click();
+      await decided(
+        'p4',
+        { decision: 'accepted', reason: null },
+        {
+          ...COMMUTE,
+          status: 'accepted',
+          decidedVia: 'ui',
+          decidedAt: '2026-11-26T08:00:00Z',
+          appliedTo: 8,
+        },
+      );
+
+      expect(field().value).toBe(REASON);
+      expect(card(TITLE).querySelector('app-save-conflict')).not.toBeNull();
+    });
+
+    it('keeps the card and the reason when another refused answer reads the list again', async () => {
+      await refused([COMMUTE, WAITING]);
+
+      button('Accept', card('Change the minus Commute')).click();
+      await turn();
+      flushProblem(
+        http.expectOne({ method: 'POST', url: '/api/rule-proposals/p4/decision' }),
+        409,
+        'Proposal p4 is rejected already',
+      );
+      await turn();
+      http
+        .expectOne('/api/rule-proposals')
+        .flush([COMMUTE, { ...WAITING, status: 'accepted', decidedVia: 'chat', appliedTo: 4 }]);
+      http.match('/api/pipeline').forEach((read) => read.flush(PIPELINE));
+      await fixture.whenStable();
+
+      expect(field().value).toBe(REASON);
+      expect(card(TITLE).querySelector('app-save-conflict')).not.toBeNull();
+    });
 
     it('keeps the reason in its field and holds Reject', async () => {
       await refused();

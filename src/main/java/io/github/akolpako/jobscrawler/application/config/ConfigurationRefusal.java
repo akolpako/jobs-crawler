@@ -5,7 +5,9 @@ import java.util.Locale;
 
 /** Refusals of the configuration use cases. */
 enum ConfigurationRefusal implements MessageKey {
-    UNKNOWN_PLACE;
+    UNKNOWN_PLACE,
+    SOURCE_HAS_ADAPTER,
+    SOURCE_RUNNING;
 
     @Override
     public String key() {

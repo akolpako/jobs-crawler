@@ -814,7 +814,7 @@ export interface paths {
         readonly get?: never;
         readonly put: operations["sourcePut"];
         readonly post?: never;
-        readonly delete?: never;
+        readonly delete: operations["sourceDelete"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -2612,6 +2612,8 @@ export interface components {
             readonly badge: components["schemas"]["SourceBadgeBody"] | null;
             /** Format: int32 */
             readonly blockedInARow: number | null;
+            /** Format: int32 */
+            readonly blockedSearchPage: number | null;
             readonly countries: readonly string[];
             readonly enabled: boolean;
             readonly id: string;
@@ -5507,6 +5509,46 @@ export interface operations {
                 content: {
                     readonly "application/json": components["schemas"]["SourceBody"];
                 };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly sourceDelete: {
+        readonly parameters: {
+            readonly query: {
+                readonly version: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Refused by the server */
             readonly "4XX": {

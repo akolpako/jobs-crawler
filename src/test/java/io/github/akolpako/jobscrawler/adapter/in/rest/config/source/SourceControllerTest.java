@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.in.rest.config.source;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
@@ -12,10 +13,12 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestSliceTest;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.config.RemoveSourceUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
+import io.github.akolpako.jobscrawler.application.port.in.shared.RequestRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
@@ -24,6 +27,7 @@ import io.github.akolpako.jobscrawler.domain.config.SourceLocation;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.place.PlaceRefusal;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
+import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.net.URI;
 import java.time.Instant;
@@ -65,7 +69,7 @@ class SourceControllerTest {
             "adapter": true, "badge": {"name": "jobs.ch", "letter": "J", "color": "#e30613"}, "countries": ["CH"],
             "termsUrl": "https://www.example.com/terms",
             "requestsToday": 40,
-            "nextRunAt": "2026-11-15T10:30:00Z", "nextRunReason": "interval", "blockedInARow": null,
+            "nextRunAt": "2026-11-15T10:30:00Z", "nextRunReason": "interval", "blockedInARow": null, "blockedSearchPage": null,
             "limitsResetAt": null, "version": 3""");
 
     @Autowired
@@ -90,6 +94,9 @@ class SourceControllerTest {
 
     @Autowired
     private ResetSourceLimitsUseCase limits;
+
+    @Autowired
+    private RemoveSourceUseCase removal;
 
     @Test
     void resetLimits_known_returnsSourceWithResetTime() {
@@ -134,6 +141,48 @@ class SourceControllerTest {
     }
 
     @Test
+    void delete_withVersion_removesItAndReturnsNoContent() {
+        assertThat(mvc.delete().uri("/api/sources/indeed?version=3")).hasStatus(HttpStatus.NO_CONTENT);
+
+        verify(removal).remove("indeed", 3);
+    }
+
+    @Test
+    void delete_noVersion_returnsBadRequestAndRemovesNothing() {
+        assertThat(mvc.delete().uri("/api/sources/indeed")).hasStatus(HttpStatus.BAD_REQUEST);
+
+        verify(removal, never()).remove(any(), anyLong());
+    }
+
+    @Test
+    void delete_unknownSource_returnsNotFound() {
+        willThrow(new UnknownSourceException("gone")).given(removal).remove("gone", 3);
+
+        ProblemAssert.assertThat(mvc.delete().uri("/api/sources/gone?version=3"))
+                .isProblem(HttpStatus.NOT_FOUND, "No source gone");
+    }
+
+    @Test
+    void delete_refusedByTheState_returnsConflict() {
+        willThrow(new IllegalTransitionException(RequestRefusal.COLLECTION_IN_PROGRESS.with("run-1")))
+                .given(removal)
+                .remove("jobsch", 3);
+
+        ProblemAssert.assertThat(mvc.delete().uri("/api/sources/jobsch?version=3"))
+                .isProblem(HttpStatus.CONFLICT, "A collection is already running: runs run-1");
+    }
+
+    @Test
+    void delete_staleVersion_returnsConflict() {
+        willThrow(new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with("indeed")))
+                .given(removal)
+                .remove("indeed", 2);
+
+        ProblemAssert.assertThat(mvc.delete().uri("/api/sources/indeed?version=2"))
+                .isProblem(HttpStatus.CONFLICT, "Source config indeed changed since it was read, or is gone");
+    }
+
+    @Test
     void list_configuredSources_returnsThem() {
         given(configure.sources()).willReturn(List.of(OVERVIEW));
 
@@ -157,12 +206,12 @@ class SourceControllerTest {
                         Set.of(),
                         null,
                         3,
-                        new NextRun.Blocked(Instant.parse("2026-11-16T03:10:00Z"), 2),
+                        new NextRun.Blocked(Instant.parse("2026-11-16T03:10:00Z"), 2, 3),
                         null)));
 
         assertThat(mvc.get().uri("/api/sources")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 [{"id": "jobsch", "nextRunAt": "2026-11-16T03:10:00Z", "nextRunReason": "blocked",
-                  "blockedInARow": 2}]""");
+                  "blockedInARow": 2, "blockedSearchPage": 3}]""");
     }
 
     @Test

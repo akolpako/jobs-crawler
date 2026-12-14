@@ -28,6 +28,7 @@ function source(id: string, name: string, countries: readonly string[]): SourceC
     adapter: true,
     badge: { name, letter: name[0], color: '#336699' },
     blockedInARow: null,
+    blockedSearchPage: null,
     countries,
     enabled: false,
     keywords: [],

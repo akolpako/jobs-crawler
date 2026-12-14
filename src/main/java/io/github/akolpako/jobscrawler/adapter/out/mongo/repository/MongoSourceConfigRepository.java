@@ -1,5 +1,8 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
 
+import static org.springframework.data.mongodb.core.query.Criteria.where;
+import static org.springframework.data.mongodb.core.query.Query.query;
+
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -43,6 +46,18 @@ public class MongoSourceConfigRepository implements SourceConfigRepository {
                     .toDomain();
         } catch (DuplicateKeyException e) {
             throw new ConcurrentUpdateException(StoreRefusal.SOURCE_STORED.with(config.id()), e);
+        }
+    }
+
+    @Override
+    public void delete(SourceConfig config) {
+        String id = config.id();
+        long version = Versioned.require(config.version(), "Source config " + id);
+        long removed = mongo.remove(
+                        query(where("_id").is(id).and(Versioned.FIELD).is(version)), SourceConfigDocument.class)
+                .getDeletedCount();
+        if (removed == 0 && mongo.exists(query(where("_id").is(id)), SourceConfigDocument.class)) {
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with(id));
         }
     }
 }

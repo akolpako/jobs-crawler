@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.config.PresetService;
 import io.github.akolpako.jobscrawler.application.config.SchemaMigrationService;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.config.SourceLimitsReset;
+import io.github.akolpako.jobscrawler.application.config.SourceRemoval;
 import io.github.akolpako.jobscrawler.application.config.TitleAuditService;
 import io.github.akolpako.jobscrawler.application.cv.CvAdviceJournal;
 import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
@@ -35,6 +36,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRe
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
@@ -128,6 +130,11 @@ class ConfigUseCaseConfiguration {
             CollectJournal journal,
             SourceUsage usage) {
         return new SourceLimitsReset(sources, adapters, collectLock, journal, usage);
+    }
+
+    @Bean
+    SourceRemoval sourceRemoval(SourceConfigRepository sources, SourceAdapters adapters, RunRepository runs) {
+        return new SourceRemoval(sources, adapters, runs);
     }
 
     @Bean

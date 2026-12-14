@@ -2682,6 +2682,7 @@ export const de: Catalog = {
       copy: 'Kopieren',
       copied: 'Kopiert',
       later: 'Schlüssel später eingeben',
+      modelsFailed: 'Die Modelle wurden nicht geladen: Der Server hat nicht geantwortet.',
       models: 'Modelle',
       sent: 'Texte der Stellen, Ihre Kriterien und Firmennamen gehen an Anthropic; CVs, Briefe und Bewerbungen nicht.',
       info: [
@@ -2745,6 +2746,7 @@ export const de: Catalog = {
       changeOf: (part: string) => `Ändern: ${part}`,
       lackSites: 'Eine Sammlung findet nichts: Keine Quelle ist eingeschaltet.',
       lackKey: 'Die eingebaute Bewertung startet nicht: kein API-Schlüssel.',
+      keyFailed: 'Der API-Schlüssel wurde nicht geladen: Der Server hat nicht geantwortet.',
       saving: 'Speichere…',
       notSaved: (message: string) => `Nicht gespeichert: ${message}`,
       conflict: 'Die Einstellungen wurden schon in einem anderen Tab gespeichert.',

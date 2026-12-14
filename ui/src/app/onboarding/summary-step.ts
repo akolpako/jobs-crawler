@@ -55,6 +55,9 @@ interface SummaryRow {
             />
           }
         }
+        @if (key.error()) {
+          <app-load-problem [text]="w().keyFailed" (retried)="key.reload()" />
+        }
         @if (lacks().length) {
           <div class="lacks">
             @for (lack of lacks(); track lack.page) {
@@ -194,7 +197,7 @@ export class SummaryStep {
   protected readonly key = httpResource<ModelKey>(() =>
     this.builtin() ? '/api/model/key' : undefined,
   );
-  private readonly hasKey = computed(() => keyWorks(this.key.value()));
+  private readonly hasKey = computed(() => this.key.hasValue() && keyWorks(this.key.value()));
 
   protected readonly stages = computed(() => {
     const p = this.w().phrases;
@@ -208,7 +211,8 @@ export class SummaryStep {
     const w = this.w();
     const lacks: { text: string; fix: string; page: number }[] = [];
     if (!this.answers.sites().length) lacks.push({ text: w.lackSites, fix: w.fixSites, page: 7 });
-    if (this.builtin() && !this.hasKey()) lacks.push({ text: w.lackKey, fix: w.fixKey, page: 8 });
+    if (this.builtin() && this.key.hasValue() && !this.hasKey())
+      lacks.push({ text: w.lackKey, fix: w.fixKey, page: 8 });
     return lacks;
   });
 

@@ -51,9 +51,7 @@ export const de: Catalog = {
     home: 'Jobs crawler, Startseite',
     pipeline: 'Pipeline',
     collectNow: 'Jetzt sammeln',
-    waitForAgent: (n) =>
-      `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf den Agenten`,
-    agentIdle: 'Hier arbeitet der Agent, nichts wartet',
+    agentIdle: 'Nichts wartet auf die Bewertung',
     waitForYou: (n) => `${num(n)} ${plural('de', n, { one: 'wartet', other: 'warten' })} auf Sie`,
     waiting: (total, parts) =>
       `${num(total)} ${total === 1 ? 'wartet' : 'warten'} auf Sie: ${parts}`,
@@ -348,9 +346,9 @@ export const de: Catalog = {
       save: 'Speichern',
       saved: 'Gespeichert. Die nächste Sammlung wendet die Wörter an.',
       preview: (returns, rejects) =>
-        `Speichern lässt ${returns === 1 ? '1 gespeicherten Titel' : `${num(returns)} gespeicherte Titel`} durch, die die gespeicherten Wörter ablehnen, ` +
-        `und lehnt ${rejects === 1 ? '1 gespeicherten Titel' : `${num(rejects)} gespeicherte Titel`} ab, die sie durchlassen. ` +
-        'Abgelehnte Stellen kommen mit der nächsten Sammlung zurück; durchgelassene bleiben.',
+        `Speichern lässt ${returns === 1 ? '1 gespeicherten Titel' : `${num(returns)} gespeicherte Titel`} durch, die die gespeicherten Wörter aussortieren, ` +
+        `und sortiert ${rejects === 1 ? '1 gespeicherten Titel' : `${num(rejects)} gespeicherte Titel`} aus, die sie durchlassen. ` +
+        'Aussortierte Stellen kommen mit der nächsten Sammlung zurück; durchgelassene bleiben.',
     },
     titleAudit: {
       title: 'Was die Wörter tun',
@@ -360,9 +358,9 @@ export const de: Catalog = {
       noPassWords: 'Keine Durchlasswörter.',
       failWords: 'Ablehnungswörter',
       noFailWords: 'Keine Ablehnungswörter.',
-      nearPasses: 'Knapp abgelehnt',
-      nearLead: 'Titel mit einem Durchlasswort, die nur Ablehnungswörter ablehnen.',
-      noNear: 'Kein Titel mit einem Durchlasswort wird abgelehnt.',
+      nearPasses: 'Knapp aussortiert',
+      nearLead: 'Titel mit einem Durchlasswort, die nur Ablehnungswörter aussortieren.',
+      noNear: 'Kein Titel mit einem Durchlasswort wird aussortiert.',
       showAll: (n) => `Alle ${num(n)} zeigen`,
       columns: {
         passWord: 'Durchlasswort',
@@ -374,10 +372,10 @@ export const de: Catalog = {
         filtered: 'Harte Regel',
         unrated: 'Nicht bewertet',
         failWord: 'Ablehnungswort',
-        rejected: 'Lehnt ab',
+        rejected: 'Sortiert aus',
         title: 'Titel',
         passWords: 'Durchlasswörter',
-        failWords: 'Abgelehnt durch',
+        failWords: 'Aussortiert durch',
       },
     },
     criteria: {
@@ -626,7 +624,7 @@ export const de: Catalog = {
       },
       removeSpelling: {
         title: (raw) => `Schreibweise „${raw}“ entfernen?`,
-        text: 'Ihre Stellen sind wieder nicht erkannt, und die Schreibweise wartet auf den Agenten, der sie bei der nächsten Bewertung zuordnet.',
+        text: 'Ihre Stellen sind wieder nicht erkannt, und die Schreibweise wartet auf die nächste Bewertung, die sie zuordnet.',
         confirm: 'Entfernen',
       },
       updateTownsOf: (country) => `Ortschaften von ${country} aktualisieren`,
@@ -774,7 +772,7 @@ export const de: Catalog = {
         titleFilter: 'den Titelfilter',
         acceptNote: {
           titlePassRemoved: (word) =>
-            `Annehmen speichert den Titelfilter sofort. Titel, die nur „${word}“ durchlässt, werden bei der nächsten Sammlung abgelehnt; schon gespeicherte Stellen bleiben.`,
+            `Annehmen speichert den Titelfilter sofort. Titel, die nur „${word}“ durchlässt, werden bei der nächsten Sammlung aussortiert; schon gespeicherte Stellen bleiben.`,
           title:
             'Annehmen speichert den Titelfilter sofort; schon gespeicherte Stellen bleiben, wie sie sind.',
           weights: (version) =>
@@ -1012,7 +1010,7 @@ export const de: Catalog = {
     compare: {
       title: 'Vergleichen',
       split: 'Trennen',
-      splitNote: 'Wieder zwei Stellen; die zusammengeführte geht zurück an den Agenten.',
+      splitNote: 'Wieder zwei Stellen; die zusammengeführte wartet wieder auf die Bewertung.',
       merge: 'Zusammenführen',
       keep: 'Kein Duplikat',
       mergeNote: 'Trennen macht ein Zusammenführen rückgängig.',
@@ -1056,7 +1054,7 @@ export const de: Catalog = {
       remoteWords: ['Fernarbeit', 'Homeoffice'],
       unrecognized: 'nicht erkannt',
       unrecognizedHint: 'Ort noch nicht erkannt: so gezeigt, wie die Seite ihn schrieb',
-      inPlaces: (name) => `${name} in Settings → Places`,
+      inPlaces: (name) => `${name} in Einstellungen → Orte`,
     },
     placeDialog: {
       own: 'Ein eigener Ort',
@@ -1210,7 +1208,8 @@ export const de: Catalog = {
     kept: 'Als zwei Stellen behalten.',
     rejected: (reason) => `Abgelehnt: ${reason}.`,
     backIn: (list) => `Wieder in ${list}.`,
-    splitDone: 'Getrennt: wieder zwei Stellen, keine Verknüpfung mehr. Sie wartet auf den Agenten.',
+    splitDone:
+      'Getrennt: wieder zwei Stellen, keine Verknüpfung mehr. Sie wartet auf die Bewertung.',
     keys: {
       move: 'wechseln',
       list: 'Liste',
@@ -1320,7 +1319,7 @@ export const de: Catalog = {
       watched: 'Beobachtet: sie wartet in der Beobachtungsliste.',
       unwatched: 'Nicht mehr beobachtet: wieder in ihrer Gruppe.',
       merged: 'Zusammengeführt. Trennen nimmt es zurück.',
-      split: 'Getrennt: keine Verknüpfung mehr, der Agent bewertet sie neu.',
+      split: 'Getrennt: keine Verknüpfung mehr. Sie wartet auf die Bewertung.',
       kept: 'Als zwei Stellen behalten.',
       noteAdded: 'Notiz hinzugefügt.',
     },
@@ -1745,7 +1744,7 @@ export const de: Catalog = {
     done: {
       merge: 'Zusammengeführt. «Trennen» macht es rückgängig.',
       keep: 'Als zwei Stellen behalten.',
-      split: 'Getrennt. Die zusammengeführte wartet auf den Agenten.',
+      split: 'Getrennt. Die zusammengeführte wartet auf die Bewertung.',
     },
     lastDecided: (verdict: string, who: string, day: string, numbers: string) =>
       `${verdict}, entschieden von: ${who}, ${day} · ${numbers}`,
@@ -1843,21 +1842,21 @@ export const de: Catalog = {
         source: 'Quelle',
         found: 'Gefunden',
         fresh: 'Neu',
-        titleRejected: 'Gefiltert',
+        titleRejected: 'Aussortiert',
         merged: 'Zusammengeführt',
         fetched: 'Vollständig geladen',
         requests: 'Anfragen',
       },
       hints: {
         wouldBeNew: 'Wären neu: Ein Probelauf speichert nichts',
-        titleRejected: 'Von den Titelregeln gefiltert',
+        titleRejected: 'Von den Titelregeln aussortiert',
         merged: 'Mit einer früheren Ausschreibung zusammengeführt',
         fetched: 'Stellen, deren Text dieser Lauf geladen hat',
       },
       lineWords: {
         found: 'gefunden',
         fresh: 'neu',
-        titleRejected: 'gefiltert',
+        titleRejected: 'aussortiert',
         merged: 'zusammengeführt',
         fetched: 'vollständig geladen',
         requests: 'Anfragen',
@@ -1909,7 +1908,7 @@ export const de: Catalog = {
       segments: {
         all: 'Alle',
         waiting: 'Noch nicht geladen',
-        title: 'Gefiltert',
+        title: 'Aussortiert',
         blocked: 'Gesperrte Firma',
         merged: 'Zusammengeführt',
       },
@@ -1971,7 +1970,7 @@ export const de: Catalog = {
   evaluate: {
     hintTitle: 'So funktioniert es',
     hintBefore: 'Der Agent: Führen Sie',
-    hintAfter: `in Claude Code aus. Eingebaute Bewertung: Drücken Sie oben Play bei „${EVALUATE}“; der Server nimmt Ihren API-Schlüssel aus Einstellungen → KI.`,
+    hintAfter: `in Claude Code aus. Eingebaute Bewertung: Drücken Sie oben die Starttaste bei „${EVALUATE}“; der Server nimmt Ihren API-Schlüssel aus Einstellungen → KI.`,
     nav: {
       filtered: 'Aussortiert',
       filteredByRule: 'Aussortiert nach Regel',
@@ -2033,7 +2032,7 @@ export const de: Catalog = {
     runs: {
       pane: 'Gewählter Lauf',
       emptyTitle: 'Noch keine Bewertungsläufe',
-      emptyText: `Führen Sie /jobs evaluate in Claude Code aus oder drücken Sie Play bei „${EVALUATE}“.`,
+      emptyText: `Führen Sie /jobs evaluate in Claude Code aus oder drücken Sie die Starttaste bei „${EVALUATE}“.`,
       marks: 'Markierungen',
       status: {
         run: 'Läuft',
@@ -2044,7 +2043,7 @@ export const de: Catalog = {
       },
       rowTitle: (at: string, who: string) => `${at}, ${who}`,
       filtered: (done: number, taken: number) =>
-        done < taken ? `gefiltert: ${num(done)} von ${num(taken)}` : `gefiltert: ${num(done)}`,
+        done < taken ? `geprüft: ${num(done)} von ${num(taken)}` : `geprüft: ${num(done)}`,
       rated: (done: number, taken: number) =>
         done < taken ? `bewertet: ${num(done)} von ${num(taken)}` : `bewertet: ${num(done)}`,
       notReturnedLine: (n: number) =>
@@ -2392,7 +2391,7 @@ export const de: Catalog = {
       'Plus und Minus',
       'Quellen',
       'Bewertung',
-      'Prepare und Lebenslauf',
+      'Vorbereiten und Lebenslauf',
       'So funktioniert es',
     ],
     stepOf: (n: number, of: number, name: string) => `Schritt ${num(n)} von ${num(of)} · ${name}`,
@@ -2506,7 +2505,7 @@ export const de: Catalog = {
       flag: 'Markieren, wenn…',
       flagLink: '+ markieren, wenn nicht angegeben',
       flagHint:
-        'Eine solche Stelle wird nicht aussortiert: Sie kommt durch und erhält in Review ein „?“.',
+        'Eine solche Stelle wird nicht aussortiert: Sie kommt durch und erhält in Sichten ein „?“.',
       noFlag: 'Nicht markieren',
       yourLevel: 'Ihre Stufe:',
       yourLanguages: 'Sprachen, in denen Sie arbeiten:',
@@ -2663,7 +2662,7 @@ export const de: Catalog = {
       builtin: 'Eingebaute Bewertung',
       agentWhat: 'Claude Code mit dem Skill /jobs bewertet auf Ihren Befehl.',
       builtinWhat:
-        'Der Server bewertet selbst, wenn Sie den Startknopf von Evaluate drücken, mit Ihrem Anthropic-API-Schlüssel.',
+        'Der Server bewertet selbst, wenn Sie die Starttaste bei „Bewerten“ drücken, mit Ihrem Anthropic-API-Schlüssel.',
       need: 'Wählen Sie, wer bewertet.',
       inClaude: 'So sieht es in Claude Code aus',
       inApp: 'So sieht es in der App aus',
@@ -2671,7 +2670,7 @@ export const de: Catalog = {
         { kind: 'prompt', text: '/jobs evaluate' },
         { kind: 'tool', text: 'evaluation_next_batch · 12 Stellen' },
         { kind: 'tool', text: 'evaluation_submit_rating · 3 grün' },
-        { kind: 'fin', text: 'Fertig: 3 in Review' },
+        { kind: 'fin', text: 'Fertig: 3 in Sichten' },
         { kind: 'prompt', text: '/jobs prepare' },
         { kind: 'tool', text: 'cv_fit_get · Senior Java Engineer' },
         { kind: 'fin', text: 'Fertig: CV mit der Stelle abgeglichen' },
@@ -2691,10 +2690,10 @@ export const de: Catalog = {
     },
     cv: {
       title: 'Brauchen Sie Hilfe mit dem CV?',
-      lead: 'Prepare ist freiwillig: Mit einem CV zeigt die App, was ein Bewerbermanagementsystem (ATS) sieht, und vergleicht es mit der Stelle.',
+      lead: 'Vorbereiten ist freiwillig: Mit einem CV zeigt die App, was ein Bewerbermanagementsystem (ATS) sieht, und vergleicht es mit der Stelle.',
       upload: 'CV hochladen',
       none: 'Kein CV',
-      noneWhat: 'Sie können es später in Prepare hochladen.',
+      noneWhat: 'Sie können es später in Vorbereiten hochladen.',
       drop: 'Datei hierher ziehen',
       formats: 'PDF oder .docx, bis 5 MB und 10 Seiten',
       pick: 'Datei wählen',
@@ -2706,7 +2705,7 @@ export const de: Catalog = {
       adviceWhat:
         'Ihr Name und der Text des CV gehen an Anthropic; Adressen, Telefonnummern und Links werden ersetzt.',
       agentLine: 'Der Agent prüft das CV gegen eine Stelle mit /jobs prepare.',
-      skip: 'Kein CV: Sie können es später in Prepare hochladen.',
+      skip: 'Kein CV: Sie können es später in Vorbereiten hochladen.',
       info: [
         'Eine ausgewählte Stelle lässt sich sofort als beworben markieren.',
         'Die Prüfung des CV läuft ohne den Agenten und ohne die eingebaute Bewertung.',
@@ -2714,7 +2713,7 @@ export const de: Catalog = {
     },
     finish: {
       title: 'Fertig. So funktioniert es',
-      lead: 'Die Stellen durchlaufen fünf Etappen; Ihr Teil sind Review und die Bewerbungen.',
+      lead: 'Die Stellen durchlaufen fünf Etappen; Ihr Teil sind Sichten und die Bewerbungen.',
       phrases: {
         collect:
           'Die Quellen, nach Zeitplan oder auf Knopfdruck; der Titelfilter sortiert den Rest aus.',
@@ -2752,7 +2751,7 @@ export const de: Catalog = {
       conflict: 'Die Einstellungen wurden schon in einem anderen Tab gespeichert.',
       openApp: 'App öffnen',
       cvFailed: (message: string) =>
-        `CV nicht hochgeladen: ${message} Laden Sie es in Prepare hoch.`,
+        `CV nicht hochgeladen: ${message} Laden Sie es in Vorbereiten hoch.`,
       close: 'Schließen',
       fixSites: 'Quellen einschalten',
       fixKey: 'Schlüssel eingeben',

@@ -807,7 +807,7 @@ describe('PlacesPage', () => {
 
       expect(asked).toEqual({
         title: 'Remove the spelling “8005 Zürich”?',
-        text: 'Its vacancies become unrecognised again and the spelling waits for the agent, who marks it at the next evaluation.',
+        text: 'Its vacancies become unrecognised again and the spelling waits for the next evaluation, which marks it.',
         confirm: 'Remove',
       });
       const request = http.expectOne('/api/place-aliases/8005%20z%C3%BCrich');

@@ -254,7 +254,7 @@ describe('DuplicatesPage', () => {
     await settle();
 
     expect(element.querySelector('[pane] .notice-ok')?.textContent).toBe(
-      'Split. The merged one waits for the agent.',
+      'Split. The merged one waits for evaluation.',
     );
   });
 

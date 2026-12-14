@@ -56,9 +56,7 @@ export const en = {
     home: 'Jobs crawler, home',
     pipeline: 'Pipeline',
     collectNow: 'Collect now',
-    waitForAgent: (n: number) =>
-      `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for the agent`,
-    agentIdle: 'The agent works here, nothing waits',
+    agentIdle: 'Nothing waits for evaluation',
     waitForYou: (n: number) =>
       `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for you`,
     /** "6 wait for you: 4 places, 2 proposals". */
@@ -80,7 +78,8 @@ export const en = {
     filteredByTitle: (n: number) => `${num(n)} filtered by title`,
     byBlockedCompany: (n: number) => `${num(n)} by a blocked company`,
     merged: (n: number) => `${num(n)} merged with an earlier posting`,
-    waitForEvaluation: (n: number) => `${num(n)} wait for evaluation`,
+    waitForEvaluation: (n: number) =>
+      `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for evaluation`,
     withAgent: (n: number) => `${num(n)} with the agent now`,
     filteredByRules: (n: number) => `${num(n)} filtered by hard rules`,
     /** The groups of rated vacancies in the facts of Review. */
@@ -625,7 +624,7 @@ export const en = {
       },
       removeSpelling: {
         title: (raw: string) => `Remove the spelling “${raw}”?`,
-        text: 'Its vacancies become unrecognised again and the spelling waits for the agent, who marks it at the next evaluation.',
+        text: 'Its vacancies become unrecognised again and the spelling waits for the next evaluation, which marks it.',
         confirm: 'Remove',
       },
       updateTownsOf: (country: string) => `Update the towns of ${country}`,
@@ -1034,7 +1033,7 @@ export const en = {
     compare: {
       title: 'Compare',
       split: 'Split',
-      splitNote: 'Two vacancies again; the merged one goes back to the agent.',
+      splitNote: 'Two vacancies again; the merged one waits for evaluation again.',
       merge: 'Merge',
       keep: 'Not a duplicate',
       mergeNote: 'Split undoes a merge.',
@@ -1230,7 +1229,7 @@ export const en = {
     kept: 'Kept as two vacancies.',
     rejected: (reason: string) => `Rejected: ${reason}.`,
     backIn: (list: string) => `Back in ${list}.`,
-    splitDone: 'Split: two vacancies again, no link left. It waits for the agent.',
+    splitDone: 'Split: two vacancies again, no link left. It waits for evaluation.',
     keys: {
       move: 'move',
       list: 'list',
@@ -1343,7 +1342,7 @@ export const en = {
       watched: 'Watched: it waits in the Watch list.',
       unwatched: 'Unwatched: back in its band.',
       merged: 'Merged. Split takes it back.',
-      split: 'Split: no link is left, and the agent evaluates it anew.',
+      split: 'Split: no link is left. It waits for evaluation.',
       kept: 'Kept as two vacancies.',
       noteAdded: 'Note added.',
     },
@@ -1782,7 +1781,7 @@ export const en = {
     done: {
       merge: 'Merged. Split undoes it.',
       keep: 'Kept as two vacancies.',
-      split: 'Split. The merged one waits for the agent.',
+      split: 'Split. The merged one waits for evaluation.',
     },
     /** "Merged by you, 13 Nov · 95% contained · other site". */
     lastDecided: (verdict: string, who: string, day: string, numbers: string) =>
@@ -2203,7 +2202,8 @@ export const en = {
         company_blocked: (n: number) => `${num(n)} filtered by a blocked company`,
         merged: (n: number) => `${num(n)} merged with an earlier posting`,
         filtered: (n: number) => `${num(n)} filtered by hard rules`,
-        to_evaluate: (n: number) => `${num(n)} wait for evaluation`,
+        to_evaluate: (n: number) =>
+          `${num(n)} ${plural('en', n, { one: 'waits', other: 'wait' })} for evaluation`,
         new: (n: number) => `${num(n)} new in Review`,
         watched: (n: number) => `${num(n)} on the watch list`,
         to_apply: (n: number) => `${num(n)} to apply`,

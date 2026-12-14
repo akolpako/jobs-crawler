@@ -8,6 +8,7 @@ import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
+import { Writes } from '../shared/writes';
 import { AcceptFacts, ProposalCard, ProposalNote } from './proposal-card/proposal-card';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { headline, isTitleChange, onlyWeightsOrLabels, ruleKind } from './proposal-words';
@@ -50,7 +51,7 @@ const SEGMENTS: readonly Filter[] = ['pending', 'accepted', 'rejected', 'outdate
             [acceptNote]="acceptNote(proposal)"
             [accept]="acceptFacts(proposal)"
             [note]="notes()[proposal.id] ?? null"
-            [busy]="busy() === proposal.id"
+            [busy]="writes.has(target(proposal))"
             [rejecting]="rejecting() === proposal.id"
             [conflict]="rejecting() === proposal.id ? conflict() : null"
             (reloaded)="reloadKeeping(proposal.id)"
@@ -100,7 +101,7 @@ export class ProposalsPage {
   protected readonly filter = signal<Filter>('pending');
   /** The lines the answers given here left, by proposal id; gone with the next filter. */
   protected readonly notes = signal<Readonly<Record<string, ProposalNote>>>({});
-  protected readonly busy = signal<string | null>(null);
+  protected readonly writes = inject(Writes);
   protected readonly rejecting = signal<string | null>(null);
   /** The words of a rejection refused as the proposal changed meanwhile; `null` once it is read again. */
   protected readonly conflict = linkedSignal<string | null, string | null>({
@@ -181,7 +182,25 @@ export class ProposalsPage {
     };
   }
 
-  protected async accept(proposal: RuleProposal): Promise<void> {
+  /** The target of the writes of one card. */
+  protected target(proposal: RuleProposal): string {
+    return `proposal:${proposal.id}`;
+  }
+
+  protected accept(proposal: RuleProposal): Promise<void> {
+    return this.writes.run(this.target(proposal), () => this.askAndAccept(proposal));
+  }
+
+  protected reject(proposal: RuleProposal, reason: string): Promise<void> {
+    return this.writes.run(this.target(proposal), () =>
+      this.answer(proposal, { decision: 'rejected', reason }, () => ({
+        kind: 'ok',
+        text: this.w().rejected,
+      })),
+    );
+  }
+
+  private async askAndAccept(proposal: RuleProposal): Promise<void> {
     const change = proposal.change;
     let count: number | null = null;
     if (!isTitleChange(change) && !onlyWeightsOrLabels(change)) {
@@ -204,13 +223,6 @@ export class ProposalsPage {
     await this.answer(proposal, { decision: 'accepted', reason: null }, (stored) =>
       this.acceptedNote(stored, count),
     );
-  }
-
-  protected async reject(proposal: RuleProposal, reason: string): Promise<void> {
-    await this.answer(proposal, { decision: 'rejected', reason }, () => ({
-      kind: 'ok',
-      text: this.w().rejected,
-    }));
   }
 
   /**
@@ -237,7 +249,6 @@ export class ProposalsPage {
     answer: { decision: 'accepted' | 'rejected'; reason: string | null },
     noteOf: (stored: RuleProposal) => ProposalNote,
   ): Promise<void> {
-    this.busy.set(proposal.id);
     // The open field of a reason may be another card's: an answer here leaves it and its refusal alone.
     if (this.rejecting() === proposal.id) this.conflict.set(null);
     try {
@@ -264,8 +275,6 @@ export class ProposalsPage {
         return;
       }
       this.note(proposal.id, { kind: 'error', text: problemMessage(error, this.t().problem) });
-    } finally {
-      this.busy.set(null);
     }
   }
 

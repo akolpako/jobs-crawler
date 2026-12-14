@@ -75,6 +75,24 @@ test.describe('Settings, proposals', () => {
     await expectAccessible(page, 'app-proposals-page');
   });
 
+  test('sends one answer for a double click, and none for a second click alone', async ({
+    page,
+  }) => {
+    const sent: string[] = [];
+    page.on('request', (one) => {
+      if (one.url().endsWith('/decision')) sent.push(one.url());
+    });
+    const commute = card(page, 'Change the minus Commute');
+    const accept = commute.getByRole('button', { name: 'Accept' });
+
+    await accept.dispatchEvent('click', { detail: 2 });
+    await expect(accept).not.toHaveAttribute('aria-busy');
+    await accept.dblclick();
+
+    await expect(commute.getByRole('status')).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
   test('rejects with the reason typed, word for word', async ({ page, request }) => {
     const fullstack = card(page, 'Remove “fullstack” from the pass words');
     await fullstack.getByRole('button', { name: 'Reject…' }).click();

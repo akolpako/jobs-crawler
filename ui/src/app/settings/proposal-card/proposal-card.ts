@@ -20,6 +20,7 @@ import { Tip } from '../../shared/tip/tip';
 import { SaveConflict } from '../../shared/save-conflict/save-conflict';
 import { firstSentence } from '../../prepare/cv/cv-text';
 import { ProposalChange } from '../proposal-change/proposal-change';
+import { WriteControl } from '../../shared/writes';
 import {
   answeredWhere,
   evidenceUnit,
@@ -56,7 +57,7 @@ export interface ProposalNote {
  */
 @Component({
   selector: 'app-proposal-card',
-  imports: [Pill, ProposalChange, More, Tip, SaveConflict],
+  imports: [Pill, ProposalChange, More, Tip, SaveConflict, WriteControl],
   template: `
     <section class="card" [class.answered-now]="note() !== null" [attr.aria-label]="title()">
       <div class="head">
@@ -70,12 +71,12 @@ export interface ProposalNote {
               #rejectButton
               type="button"
               class="btn"
-              [disabled]="busy()"
+              [appWrite]="busy()"
               (click)="openReject()"
             >
               {{ w().rejectGo }}
             </button>
-            <button type="button" class="btn primary" [disabled]="busy()" (click)="accepted.emit()">
+            <button type="button" class="btn primary" [appWrite]="busy()" (click)="accepted.emit()">
               {{ w().accept }}
             </button>
           </span>
@@ -191,7 +192,8 @@ export interface ProposalNote {
                 <button
                   type="button"
                   class="btn primary"
-                  [disabled]="busy() || conflict() !== null || reason().trim() === ''"
+                  [appWrite]="busy()"
+                  [disabled]="conflict() !== null || reason().trim() === ''"
                   (click)="rejected.emit(reason().trim())"
                 >
                   {{ w().reject }}

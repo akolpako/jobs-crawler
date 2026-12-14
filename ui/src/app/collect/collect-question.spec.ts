@@ -29,6 +29,7 @@ const LINKEDIN_RESTING = source('linkedin', {
   nextRunAt: at(18),
   nextRunReason: 'blocked',
   blockedInARow: 2,
+  blockedSearchPage: null,
 });
 
 function sourceWith(overrides: Partial<SourceConfig>): SourceConfig {

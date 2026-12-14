@@ -1861,6 +1861,37 @@ paths:
       tags:
       - source-controller
   /api/sources/{id}:
+    delete:
+      operationId: sourceDelete
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: version
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - source-controller
     put:
       operationId: sourcePut
       parameters:
@@ -7060,6 +7091,11 @@ components:
           - integer
           - "null"
           format: int32
+        blockedSearchPage:
+          type:
+          - integer
+          - "null"
+          format: int32
         countries:
           type: array
           items:
@@ -7110,6 +7146,7 @@ components:
       - adapter
       - badge
       - blockedInARow
+      - blockedSearchPage
       - countries
       - enabled
       - id

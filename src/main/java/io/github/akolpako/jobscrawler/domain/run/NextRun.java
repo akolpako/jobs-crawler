@@ -31,8 +31,13 @@ public sealed interface NextRun {
         }
     }
 
-    /** The pause after blocks in a row ends later than the interval, or at the same time. */
-    record Blocked(Instant at, int inARow) implements NextRun {
+    /**
+     * The pause after blocks in a row ends later than the interval, or at the same time.
+     *
+     * @param searchPage the search page of the latest block, see {@link BlockStreak#searchPage()}; {@code null}
+     *                   when it was not a search or is not known
+     */
+    record Blocked(Instant at, int inARow, @Nullable Integer searchPage) implements NextRun {
 
         public Blocked {
             Objects.requireNonNull(at, "at");
@@ -64,7 +69,7 @@ public sealed interface NextRun {
                 .filter(start -> lastReset == null || start.isAfter(lastReset))
                 .map(start -> new Interval(start.plus(minInterval).minus(SLACK)));
         Optional<NextRun> blocked = BlockStreak.of(attempts, lastReset)
-                .map(streak -> new Blocked(streak.until().minus(SLACK), streak.inARow()));
+                .map(streak -> new Blocked(streak.until().minus(SLACK), streak.inARow(), streak.searchPage()));
         Optional<NextRun> later = blocked.isPresent()
                         && (interval.isEmpty()
                                 || !blocked.get().at().isBefore(interval.get().at()))

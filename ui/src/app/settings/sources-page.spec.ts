@@ -38,6 +38,7 @@ const LINKEDIN = source('linkedin', {
   nextRunAt: COOLDOWN_UNTIL,
   nextRunReason: 'blocked',
   blockedInARow: 2,
+  blockedSearchPage: null,
   version: 1,
 });
 const SWISSDEVJOBS = source('swissdevjobs', {

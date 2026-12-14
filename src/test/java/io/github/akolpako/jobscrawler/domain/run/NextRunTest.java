@@ -36,7 +36,7 @@ class NextRunTest {
     @Test
     void after_blockedWithTheSameInterval_waitsForTheCooldownFromTheBlock() {
         assertThat(NextRun.after(SIX_HOURS, STARTED_AT, null, List.of(BLOCKED), NOW))
-                .contains(new NextRun.Blocked(Instant.parse("2026-11-22T01:19:30Z"), 1));
+                .contains(new NextRun.Blocked(Instant.parse("2026-11-22T01:19:30Z"), 1, null));
     }
 
     @Test
@@ -48,7 +48,7 @@ class NextRunTest {
     @Test
     void after_blockedWithoutInterval_stillWaitsForTheCooldown() {
         assertThat(NextRun.after(Duration.ZERO, STARTED_AT, null, List.of(BLOCKED), NOW))
-                .contains(new NextRun.Blocked(Instant.parse("2026-11-22T01:19:30Z"), 1));
+                .contains(new NextRun.Blocked(Instant.parse("2026-11-22T01:19:30Z"), 1, null));
     }
 
     @Test

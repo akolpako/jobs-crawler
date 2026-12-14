@@ -35,6 +35,21 @@ public final class FakeSourceConfigRepository implements SourceConfigRepository 
         return saved;
     }
 
+    @Override
+    public synchronized void delete(SourceConfig config) {
+        if (config.version() == null) {
+            throw new IllegalArgumentException("Source config " + config.id() + " is not stored yet");
+        }
+        SourceConfig current = configs.get(config.id());
+        if (current == null) {
+            return;
+        }
+        if (!Objects.equals(current.version(), config.version())) {
+            throw new ConcurrentUpdateException(StoreRefusal.SOURCE_CHANGED.with(config.id()));
+        }
+        configs.remove(config.id());
+    }
+
     /** Stores {@code config} over whatever is stored with its id, as a test setup step. */
     public SourceConfig replace(SourceConfig config) {
         return save(config.withVersion(

@@ -236,6 +236,13 @@ describe('SourcesPage', () => {
     expect(element.querySelector('.edit')).toBeNull();
   });
 
+  it('prints nothing about searches for a source without keywords', async () => {
+    await open([{ ...JOBSCH, keywords: [] }]);
+
+    expect(card('jobs.ch').querySelector('.reach')).toBeNull();
+    expect(foot('jobs.ch')).toContain('Requests today 212 / 400');
+  });
+
   it('reads in Russian when the interface is Russian', async () => {
     await open();
 

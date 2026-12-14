@@ -191,10 +191,12 @@
           @if (adapter) {
             <p foot class="foot">
               @let reach = reachLine(draft);
-              <span class="reach" [appTip]="reach.tip" tipReach
-                ><b>{{ formats().number(reach.searches) }}</b>
-                {{ w().searchesWord(reach.searches) }} · {{ w().pagesARun(reach.pages) }}</span
-              >
+              @if (reach.searches > 0) {
+                <span class="reach" [appTip]="reach.tip" tipReach
+                  ><b>{{ formats().number(reach.searches) }}</b>
+                  {{ w().searchesWord(reach.searches) }} · {{ w().pagesARun(reach.pages) }}</span
+                >
+              }
               @if (source.requestsToday > 0) {
                 <span class="today"
                   >{{ w().requestsToday }}

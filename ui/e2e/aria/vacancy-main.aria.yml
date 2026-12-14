@@ -25,7 +25,7 @@
 - heading /Green band Evaluated \d+ Nov \d+, \d+:\d+, criteria version 1\./ [level=2]
 - paragraph:
   - img /Score \d+ of \d+, green/: /\d+/
-  - text: /\+2 Staff scope, \+3 Java, Spring, Kafka, \+1 Regulated domain, \+1 Own product = 7, \d+\/\d+/
+  - text: /\+2 Staff scope; \+3 Java, Spring, Kafka; \+1 Regulated domain; \+1 Own product = 7, \d+\/\d+/
 - text: "+ Plus: Staff scope + Plus: Java, Spring, Kafka + Plus: Regulated domain + Plus: Own product"
 - paragraph: Staff scope on the settlement platform; Java, Spring and Kafka.
 - heading "Company" [level=2]

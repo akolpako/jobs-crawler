@@ -21,7 +21,8 @@ interface ShownField {
 /**
  * What a proposal changes: a title word as a struck or added plaque; a rule as the fields that change, now and as
  * proposed, the words that differ marked; a rule to add or remove as its fields. `short` gives only the words that
- * change.
+ * change, an arrow between the old and the new. Removed words are also struck through and added ones underlined, so
+ * that colour is not the only sign.
  */
 @Component({
   selector: 'app-proposal-change',
@@ -38,7 +39,11 @@ interface ShownField {
                 } @else if (change().op === 'remove') {
                   <del>{{ field.before }}</del>
                 } @else {
-                  @for (part of hunks(field.before, field.after); track $index) {
+                  @let parts = hunks(field.before, field.after);
+                  @for (part of parts; track $index) {
+                    @if (part.kind === 'ins' && parts[$index - 1]?.kind === 'del') {
+                      <span class="to"> → </span>
+                    }
                     @switch (part.kind) {
                       @case ('del') {
                         <del>{{ part.text }}</del>
@@ -159,12 +164,10 @@ interface ShownField {
     .pchg del {
       background: var(--red-soft);
       color: var(--red);
-      text-decoration: none;
     }
     .pchg ins {
       background: var(--plus-soft);
       color: var(--plus);
-      text-decoration: none;
     }
     @media (max-width: 899px) {
       .pchg {
@@ -231,12 +234,10 @@ interface ShownField {
     del {
       background: var(--red-soft);
       color: var(--red);
-      text-decoration: none;
     }
     ins {
       background: var(--plus-soft);
       color: var(--plus);
-      text-decoration: none;
     }
     .none {
       color: var(--faint);

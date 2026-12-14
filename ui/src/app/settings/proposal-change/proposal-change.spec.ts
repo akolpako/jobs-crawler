@@ -61,6 +61,16 @@ describe('ProposalChange', () => {
     expect(words(element.querySelector('.after ins'))).toBe('−2');
   });
 
+  it('sets the new words off from the old by an arrow in the short lines', () => {
+    const fixture = TestBed.createComponent(ProposalChange);
+    fixture.componentRef.setInput('change', HEAVIER_COMMUTE);
+    fixture.componentRef.setInput('short', true);
+    fixture.detectChanges();
+
+    const line: HTMLElement = fixture.nativeElement.querySelector('.pchg span:last-child');
+    expect(words(line)).toBe('−1 → −2');
+  });
+
   it('shows a rule to add as its fields', () => {
     const element = render(ADD_WORK_PERMIT);
 

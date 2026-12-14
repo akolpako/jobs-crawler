@@ -15,7 +15,8 @@ import { Component, input } from '@angular/core';
     :host {
       display: block;
     }
-    :host + :host {
+    /* Not "host + host": Angular scopes the second one as a child of the template, so it never matches. */
+    :host:not(:first-of-type) {
       margin-top: 8px;
     }
     .quote {

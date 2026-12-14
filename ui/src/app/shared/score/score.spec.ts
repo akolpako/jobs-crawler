@@ -72,7 +72,7 @@ describe('scoreBreakdown', () => {
       74,
     );
 
-    expect(text).toBe('+2 Role scope, +3 Stack, −1 Commute = 4, 74/100');
+    expect(text).toBe('+2 Role scope; +3 Stack; −1 Commute = 4, 74/100');
   });
 
   it('names a part by what the text shows when the rater found it', () => {
@@ -92,7 +92,7 @@ describe('scoreBreakdown', () => {
       58,
     );
 
-    expect(text).toBe('+2 Senior with ownership, −1 Commute = 1, 58/100');
+    expect(text).toBe('+2 Senior with ownership; −1 Commute = 1, 58/100');
   });
 
   it('says nothing applied without pluses and minuses', () => {

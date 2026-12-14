@@ -31,8 +31,9 @@ export function signed(n: number): string {
 }
 
 /**
- * The score and its parts: `+2 Senior with ownership, +3 Java, Spring, −1 Commute = 4, 74/100`. Each plus and minus
- * with its weight in the criteria version the vacancy was rated by, named as its chip (`chipText`).
+ * The score and its parts: `+2 Senior with ownership; +3 Java, Spring; −1 Commute = 4, 74/100`. Each plus and minus
+ * with its weight in the criteria version the vacancy was rated by, named as its chip (`chipText`). A chip may hold
+ * commas, so the parts are set off by semicolons.
  */
 export function scoreBreakdown(
   words: Catalog['shared']['score'],
@@ -45,7 +46,7 @@ export function scoreBreakdown(
     (rule) => `${signed(rule.weight)} ${chipText(rule, rule.found)}`,
   );
   const sum = raw < 0 ? `−${-raw}` : `${raw}`;
-  return `${parts.length > 0 ? parts.join(', ') : words.nothing} = ${sum}, ${score}/100`;
+  return `${parts.length > 0 ? parts.join('; ') : words.nothing} = ${sum}, ${score}/100`;
 }
 
 /**

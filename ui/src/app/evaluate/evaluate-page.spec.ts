@@ -506,7 +506,7 @@ describe('EvaluatePage', () => {
     );
     expect(
       why.querySelector('app-score [aria-description]')?.getAttribute('aria-description'),
-    ).toBe('+3 Stack, −2 Commute = 1, 58/100 · rated 16 Nov by the agent');
+    ).toBe('+3 Stack; −2 Commute = 1, 58/100 · rated 16 Nov by the agent');
     expect(why.querySelector('app-chip button')?.textContent).toContain('Commute');
     expect(element.querySelector('[pane] .summary')).toBeNull();
     expect(element.querySelector('app-vacancy-text mark')?.textContent).toBe(
@@ -1056,6 +1056,34 @@ describe('EvaluatePage', () => {
     expect(steps).toContain('4 taken: 4 filtered');
     expect(steps).toContain('2 taken: 2 rated');
     expect(steps).not.toContain(' 0 ');
+  });
+
+  it('leaves the cell of a zero empty in a column another model fills', async () => {
+    const usage = {
+      inputTokens: 4800,
+      outputTokens: 700,
+      cacheWriteTokens: 0,
+      cacheReadTokens: 0,
+      webSearches: 0,
+      costUsd: 0.01,
+    };
+    await openRuns(
+      [],
+      [
+        builtInRunOf(
+          {},
+          {
+            usage: [
+              { ...usage, model: 'claude-haiku-5-5' },
+              { ...usage, model: 'claude-sonnet-5-5', webSearches: 3 },
+            ],
+          },
+        ),
+      ],
+    );
+
+    const searches = [...element.querySelectorAll('[pane] .usage td[data-label="Searches"]')];
+    expect(searches.map((cell) => cell.textContent)).toEqual(['', '3']);
   });
 
   it('names what a second choice stood in for from the run, not from the tiers now', async () => {

@@ -394,6 +394,15 @@ describe('VacancyPreview', () => {
 
     expect(element.querySelector('.pane-head app-pill')).toBeNull();
   });
+
+  it('marks the write buttons busy while a request on the vacancy is in flight', () => {
+    const element = render({ busy: true, watchAction: 'watch' });
+    const busy = [...element.querySelectorAll('.actions button')].map((button) =>
+      button.getAttribute('aria-busy'),
+    );
+
+    expect(busy).toEqual(['true', null, 'true', null]);
+  });
 });
 
 function buttonNamed(element: HTMLElement, name: string): HTMLButtonElement | undefined {

@@ -1,4 +1,5 @@
 import { Component, input, output } from '@angular/core';
+import { WriteControl } from '../writes';
 
 /**
  * A list with nothing in it, optionally with a way on and a second, quieter button. `done` (a tick) says the list was
@@ -6,6 +7,7 @@ import { Component, input, output } from '@angular/core';
  */
 @Component({
   selector: 'app-empty-state',
+  imports: [WriteControl],
   template: `
     <div class="clear">
       <span class="tick" [class.empty]="kind() === 'empty'" aria-hidden="true"
@@ -20,7 +22,12 @@ import { Component, input, output } from '@angular/core';
         <button type="button" class="btn primary" (click)="action.emit()">{{ label }}</button>
       }
       @if (secondaryLabel(); as label) {
-        <button type="button" class="btn secondary" (click)="secondary.emit()">
+        <button
+          type="button"
+          class="btn secondary"
+          [appWrite]="secondaryBusy()"
+          (click)="secondary.emit()"
+        >
           {{ label }}
         </button>
       }
@@ -79,6 +86,8 @@ export class EmptyState {
   /** The second button; none when absent. */
   readonly secondaryLabel = input<string>();
   readonly secondary = output();
+  /** The second button sends a request that is in flight: it takes no press. */
+  readonly secondaryBusy = input(false);
   readonly kind = input<'done' | 'empty'>('done');
 
   protected readonly tick = 'M20 6 9 17l-5-5';

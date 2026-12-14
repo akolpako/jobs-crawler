@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { RejectReason } from '../../api/review';
 import { reasonLabel } from '../mark-words';
 import { I18n } from '../../i18n/i18n';
+import { heldKey, WriteControl } from '../writes';
 
 /**
  * The reasons to turn a vacancy down, from the criteria in the order the server gives (most used first, `Other`
@@ -10,6 +11,7 @@ import { I18n } from '../../i18n/i18n';
  */
 @Component({
   selector: 'app-reason-picker',
+  imports: [WriteControl],
   template: `
     <div class="reasons" role="group" aria-labelledby="reasons-title">
       <p id="reasons-title">
@@ -18,7 +20,7 @@ import { I18n } from '../../i18n/i18n';
       <ul>
         @for (reason of numbered(); track reason.key) {
           <li>
-            <button type="button" class="btn" (click)="chosen.emit(reason.key)">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="chosen.emit(reason.key)">
               @if (reason.number) {
                 <kbd>{{ reason.number }}</kbd>
               }
@@ -65,6 +67,8 @@ import { I18n } from '../../i18n/i18n';
 export class ReasonPicker {
   protected readonly t = inject(I18n).t;
   readonly reasons = input.required<readonly RejectReason[]>();
+  /** The rejection of the vacancy is being sent: the reasons take no press. */
+  readonly busy = input(false);
   /** The key of the chosen reason. */
   readonly chosen = output<string>();
   readonly cancelled = output();
@@ -79,7 +83,8 @@ export class ReasonPicker {
   }
 
   protected onKey(event: KeyboardEvent): void {
-    if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target) || heldKey(event))
+      return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this.cancelled.emit();

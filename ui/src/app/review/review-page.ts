@@ -42,6 +42,7 @@ import {
 } from './vacancy-preview/vacancy-preview';
 import { Outcome } from './vacancy-row/vacancy-row';
 import { ignoredKey } from '../shared/keys';
+import { heldKey, Writes } from '../shared/writes';
 import { arrangeLists, home, Move } from './review-moves';
 import { I18n } from '../i18n/i18n';
 import { reasonLabel } from '../shared/mark-words';
@@ -52,6 +53,14 @@ export const WIDE_QUERY = '(min-width: 900px)';
 
 /** The lists that are not bands: they do not count in the progress. */
 const OTHER_LISTS: ReadonlySet<string> = new Set([WATCH_LIST, DUPLICATES_LIST, REJECTED_LIST]);
+
+/** Keys that move through the page and keep repeating while held; every other key acts once per press. */
+const MOVING_KEYS: readonly string[] = ['j', 'k', 'h', 'l', 'ArrowUp', 'ArrowDown'];
+
+/** The target of the writes on one vacancy: its decision and the undo of it. */
+function target(id: string): string {
+  return `vacancy:${id}`;
+}
 
 /** Lists switched by number keys. */
 const NUMBERED_LISTS = 9;
@@ -117,6 +126,11 @@ export class ReviewPage {
   private readonly compareRoute = injectCompareRoute();
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  private readonly writes = inject(Writes);
+  /**
+   * A request on the vacancy is in flight: its controls take no press. Deciding another vacancy is never held up.
+   */
+  protected readonly busy = (id: string): boolean => this.writes.has(target(id));
 
   /** The list key from the query (`?list=`), so switching lists keeps the page; absent, the first one with rows. */
   readonly list = input<string>();
@@ -255,6 +269,12 @@ export class ReviewPage {
       next,
       nextLeft,
     };
+  });
+
+  /** The decision the Undo of a cleared list takes back is still being sent, or taken back. */
+  protected readonly undoBusy = computed(() => {
+    const row = this.lastDecided();
+    return row !== null && this.busy(row.id);
   });
 
   protected readonly undoLabel = computed(() => {
@@ -594,69 +614,61 @@ export class ReviewPage {
   ): void {
     const row = this.currentRow();
     if (!row || !this.open(row)) return;
-    const decided: Decided = {
-      outcome,
-      move: keepingWatch(move, row),
-      before: this.moves()[row.id],
-      undo,
-      split,
-    };
-    this.rejecting.set(false);
-    this.error.set(null);
-    this.apply(row.id, decided);
-    if (!this.move(1, row.id) && !this.move(-1, row.id)) this.current.set(null);
-    request(row).then(
-      () => this.pipeline.reload(),
-      (error: unknown) => {
+    void this.writes.run(target(row.id), async () => {
+      const decided: Decided = {
+        outcome,
+        move: keepingWatch(move, row),
+        before: this.moves()[row.id],
+        undo,
+        split,
+      };
+      this.rejecting.set(false);
+      this.error.set(null);
+      this.apply(row.id, decided);
+      if (!this.move(1, row.id) && !this.move(-1, row.id)) this.current.set(null);
+      try {
+        await request(row);
+        this.pipeline.reload();
+      } catch (error: unknown) {
         this.revert(row.id, decided);
         if (this.selected()?.rows.some((r) => r.id === row.id)) this.current.set(row.id);
         this.error.set(`${row.role}: ${problemMessage(error, this.t().problem)}`);
-      },
-    );
+      }
+    });
   }
 
-  /** Takes a decision of the open list back at once, and decides it again when the server refuses. */
+  /**
+   * Takes a decision of the open list back at once, and decides it again when the server refuses. Nothing happens
+   * while a request on the vacancy is in flight: an undo waits until its decision is answered, and one that failed
+   * leaves nothing to take back.
+   */
   private takeBack(row: ReviewRow): void {
-    const decided = this.decisions()[row.id];
-    const undo = decided?.undo;
-    if (!decided || !undo) return;
-    this.error.set(null);
-    this.current.set(row.id);
-    this.focusRow(row.id);
-    if (decided.split) {
-      this.splitBack(row, decided, undo);
-      return;
-    }
-    this.revert(row.id, decided);
-    undo(row.id).then(
-      () => this.pipeline.reload(),
-      (error: unknown) => {
+    void this.writes.run(target(row.id), async () => {
+      const decided = this.decisions()[row.id];
+      const undo = decided?.undo;
+      if (!decided || !undo) return;
+      this.error.set(null);
+      this.current.set(row.id);
+      this.focusRow(row.id);
+      const done: Decided | null = decided.split
+        ? {
+            ...decided,
+            outcome: { text: this.t().review.splitDone, tone: 'no' },
+            undo: null,
+            split: false,
+          }
+        : null;
+      // Split of a merge: the row stays decided, now split, with nothing left to take back.
+      if (done) this.apply(row.id, done);
+      else this.revert(row.id, decided);
+      try {
+        await undo(row.id);
+        this.pipeline.reload();
+      } catch (error: unknown) {
         this.apply(row.id, decided);
         this.error.set(`${row.role}: ${problemMessage(error, this.t().problem)}`);
-      },
-    );
-  }
-
-  /** Split of a merge: the row stays decided, now split, with nothing left to take back. */
-  private splitBack(
-    row: ReviewRow,
-    decided: Decided,
-    split: (id: string) => Promise<VacancyDetail>,
-  ): void {
-    const done: Decided = {
-      ...decided,
-      outcome: { text: this.t().review.splitDone, tone: 'no' },
-      undo: null,
-      split: false,
-    };
-    this.apply(row.id, done);
-    split(row.id).then(
-      () => this.pipeline.reload(),
-      (error: unknown) => {
-        this.apply(row.id, decided);
-        this.error.set(`${row.role}: ${problemMessage(error, this.t().problem)}`);
-      },
-    );
+      }
+    });
   }
 
   /** The undo that sets the status back. */
@@ -740,7 +752,7 @@ export class ReviewPage {
   ]);
 
   protected onKey(event: KeyboardEvent): void {
-    if (ignoredKey(event)) return;
+    if (ignoredKey(event) || heldKey(event, MOVING_KEYS)) return;
     if (this.rejecting()) {
       // The reason picker takes the keys. An Esc typed right after x can come before the picker is drawn and
       // listens: the page closes it then, so the picker never stays open (P35).

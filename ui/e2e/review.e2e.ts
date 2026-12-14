@@ -309,6 +309,51 @@ test.describe('Review', () => {
     await expect.poll(status).toBe('new');
   });
 
+  test('a double click on Shortlist and a held s each decide one row', async ({ page }) => {
+    const sent = statusRequests(page);
+    await review.open('green');
+
+    await review.pane.getByRole('button', { name: /Shortlist/ }).dblclick();
+    await expect(review.row(LONG_ROLE)).toHaveClass(/is-decided/);
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await page.keyboard.down('s');
+    await page.keyboard.down('s');
+    await page.keyboard.down('s');
+    await page.keyboard.up('s');
+
+    await expect(review.row('Lead Java Engineer')).toHaveClass(/is-decided/);
+    await expect(review.row('Senior Backend Engineer (Java)')).not.toHaveClass(/is-decided/);
+    await expect(review.count('Green')).toHaveText('1');
+    expect(sent).toHaveLength(2);
+  });
+
+  test('keeps the focus on the busy Undo of a decision still in flight, which works once it is answered', async ({
+    page,
+    request,
+  }) => {
+    const sent = statusRequests(page);
+    const release = await holdStatus(page);
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+    const undo = review.row(LONG_ROLE).getByRole('button', { name: /Undo/ });
+
+    await review.press('s');
+    await undo.focus();
+    await review.press('Enter');
+
+    await expect(undo).toHaveAttribute('aria-busy', 'true');
+    await expect(undo).toBeFocused();
+    expect(sent).toHaveLength(1);
+    release();
+    await expect(undo).not.toHaveAttribute('aria-busy');
+    await expect(undo).toBeFocused();
+    await review.press('Enter');
+
+    await expect(review.row(LONG_ROLE)).not.toHaveClass(/is-decided/);
+    await expect.poll(async () => (await stored(request, id)).status).toBe('new');
+    expect(sent).toHaveLength(2);
+  });
+
   test('Rejected lists the vacancies turned down lately and sends one back to Review', async ({
     page,
     request,
@@ -635,6 +680,21 @@ for (const theme of ['light', 'dark'] as const) {
       });
     });
 
+    test('shows a decision still in flight as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      const release = await holdStatus(page);
+      await review.open('green');
+      await review.press('s');
+      const undo = review.row(LONG_ROLE).getByRole('button', { name: /Undo/ });
+      await undo.focus();
+
+      await expect(undo).toHaveAttribute('aria-busy', 'true');
+      await expect(page).toHaveScreenshot(`review-busy-${theme}.png`);
+      await expectAccessible(page, 'li[app-vacancy-row] .outcome, app-sheet app-vacancy-preview');
+      release();
+      await expect(undo).not.toHaveAttribute('aria-busy');
+    });
+
     test('shows Rejected as agreed', async ({ page }) => {
       const review = new ReviewScreen(page);
       await review.open('yellow');
@@ -676,6 +736,28 @@ for (const theme of ['light', 'dark'] as const) {
       await expectAccessible(page, 'app-review-page');
     });
   });
+}
+
+/** The decisions and undos the page sends, as they leave the browser. */
+function statusRequests(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (one) => {
+    if (one.method() === 'PATCH' && one.url().endsWith('/status')) sent.push(one.url());
+  });
+  return sent;
+}
+
+/** Holds the answers to decisions until the returned function is called; later ones pass at once. */
+async function holdStatus(page: Page): Promise<() => void> {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/vacancies/*/status', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return () => release?.();
 }
 
 const LOOKS = {

@@ -18,6 +18,7 @@ import { chipText, JudgedRule, Score, scoreBreakdown } from '../../shared/score/
 import { MinusMark, minusMarks, VacancyText } from '../../shared/vacancy-text/vacancy-text';
 import { shortDay, vacancyFacts } from '../review-view';
 import { Formats, I18n } from '../../i18n/i18n';
+import { WriteControl } from '../../shared/writes';
 
 /** The list a previewed row belongs to. */
 export interface PreviewList {
@@ -72,6 +73,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     PlaceName,
     Pill,
     LoadProblem,
+    WriteControl,
   ],
   template: `
     <div class="top" [class.compact]="compact()">
@@ -92,6 +94,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
     @if (rejecting()) {
       <app-reason-picker
         [reasons]="reasons()"
+        [busy]="busy()"
         (chosen)="reason.emit($event)"
         (cancelled)="cancelled.emit()"
       />
@@ -101,7 +104,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           <p class="decided">{{ decidedText() }}</p>
           <div class="actions">
             @if (undoable()) {
-              <button type="button" class="btn primary" (click)="back.emit()">
+              <button type="button" class="btn primary" [appWrite]="busy()" (click)="back.emit()">
                 {{ t().review.actions.undo }}
                 @if (keyed()) {
                   <kbd>u</kbd>
@@ -117,7 +120,7 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
           <p class="decided">{{ rejectedText() }}</p>
           <div class="actions">
             @if (!prepared()) {
-              <button type="button" class="btn primary" (click)="back.emit()">
+              <button type="button" class="btn primary" [appWrite]="busy()" (click)="back.emit()">
                 {{ t().review.actions.backToReview }}
                 @if (keyed()) {
                   <kbd>u</kbd>
@@ -131,7 +134,12 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
         }
         @default {
           <div class="actions">
-            <button type="button" class="btn primary" (click)="shortlist.emit()">
+            <button
+              type="button"
+              class="btn primary"
+              [appWrite]="busy()"
+              (click)="shortlist.emit()"
+            >
               {{ t().review.actions.shortlist }} <kbd>s</kbd>
             </button>
             <button type="button" class="btn" (click)="reject.emit()">
@@ -139,12 +147,12 @@ export function reviewsText(t: Catalog, f: Formats, company: Company | null): st
             </button>
             @switch (watchAction()) {
               @case ('watch') {
-                <button type="button" class="btn" (click)="watch.emit()">
+                <button type="button" class="btn" [appWrite]="busy()" (click)="watch.emit()">
                   {{ t().review.actions.watch }} <kbd>w</kbd>
                 </button>
               }
               @case ('unwatch') {
-                <button type="button" class="btn" (click)="unwatch.emit()">
+                <button type="button" class="btn" [appWrite]="busy()" (click)="unwatch.emit()">
                   {{ t().review.actions.unwatch }} <kbd>w</kbd>
                 </button>
               }
@@ -396,6 +404,8 @@ export class VacancyPreview {
   readonly reasons = input.required<readonly RejectReason[]>();
   /** The reason picker replaces the actions. */
   readonly rejecting = input(false);
+  /** A request on the vacancy is in flight: its write buttons take no press. */
+  readonly busy = input(false);
   readonly state = input<PreviewState>({ kind: 'open' });
   /** The watch button of an open row. */
   readonly watchAction = input<WatchAction>(null);

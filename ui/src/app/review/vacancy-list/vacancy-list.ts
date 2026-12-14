@@ -22,6 +22,7 @@ import { I18n } from '../../i18n/i18n';
           [logo]="logo()(row.companyId)"
           [expanded]="row.id === current() && expansion() !== null"
           [outcome]="outcomes()[row.id] ?? null"
+          [busy]="busy()(row.id)"
           (picked)="picked.emit(row.id)"
           (undone)="undone.emit(row.id)"
         >
@@ -55,6 +56,8 @@ export class VacancyList {
   readonly label = input<string>();
   /** The logo of a company by its id, for the rows without a score; `null` for the initials. */
   readonly logo = input<(companyId: string | null) => string | null>(() => null);
+  /** Whether a request on the vacancy of an id is in flight. */
+  readonly busy = input<(id: string) => boolean>(() => false);
   /** The id of the clicked row. */
   readonly picked = output<string>();
   /** The id of a decided row whose Undo was pressed. */

@@ -1286,6 +1286,18 @@ describe('EvaluatePage after a failed read', () => {
     },
   );
 
+  it('says in the pane of rated why the company card is missing, and Retry reads it', async () => {
+    await open('rated', ['/api/companies/c1']);
+    expect(problems('[pane]')).toEqual([en.problem.serverFailed]);
+    expect(element.querySelector('[pane] app-company-card')).toBeNull();
+
+    const read = await retry('[pane]');
+
+    expect(read).toEqual(['/api/companies/c1']);
+    expect(problems('[pane]')).toEqual([]);
+    expect(element.querySelector('[pane] app-company-card')).not.toBeNull();
+  });
+
   it.each(['filtered', 'rated', 'waiting'])(
     'draws the list and the pane of %s without the sources, and Retry reads them',
     async (view) => {

@@ -12,6 +12,7 @@ import {
   userDecision,
 } from './test-data';
 import { Formats } from '../i18n/i18n';
+import { en } from '../i18n/en';
 
 const F = new Formats('en-GB');
 
@@ -26,13 +27,19 @@ const LINKED: RelatedMember[] = [
   }),
 ];
 
+const COMPARE = '/api/vacancies/v2/compare/v1';
+
 describe('CompareHost', () => {
   let fixture: ComponentFixture<CompareHost>;
   let http: HttpTestingController;
   let element: HTMLElement;
   let changed: number;
 
-  async function open(members: RelatedMember[], journal: DuplicateDecision[]): Promise<void> {
+  async function open(
+    members: RelatedMember[],
+    journal: DuplicateDecision[],
+    down: readonly string[] = [],
+  ): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(CompareHost);
@@ -41,12 +48,17 @@ describe('CompareHost', () => {
     changed = 0;
     fixture.componentInstance.changed.subscribe(() => changed++);
     TestBed.tick();
-    http.expectOne('/api/vacancies/v2/compare/v1').flush(comparison());
-    http.expectOne('/api/vacancies/v2/related').flush({ id: 'v2', members });
-    http.expectOne('/api/duplicates/decisions?vacancyId=v2&otherId=v1').flush(journal);
-    http
-      .expectOne('/api/sources')
-      .flush([{ id: 'jobsch', badge: { name: 'jobs.ch', letter: 'J', color: '#e30613' } }]);
+    const answer = (url: string, body: object) => {
+      const request = http.expectOne(url);
+      if (down.includes(url)) flushProblem(request, 503, 'Down');
+      else request.flush(body);
+    };
+    answer(COMPARE, comparison());
+    answer('/api/vacancies/v2/related', { id: 'v2', members });
+    answer('/api/duplicates/decisions?vacancyId=v2&otherId=v1', journal);
+    answer('/api/sources', [
+      { id: 'jobsch', badge: { name: 'jobs.ch', letter: 'J', color: '#e30613' } },
+    ]);
     await settle();
     element = fixture.nativeElement;
   }
@@ -136,5 +148,43 @@ describe('CompareHost', () => {
       ),
     );
     expect(changed).toBe(0);
+  });
+
+  const problem = () => element.querySelector('app-load-problem .text')?.textContent;
+
+  const retry = () => {
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+    TestBed.tick();
+  };
+
+  it('says why the texts could not be read, and Retry reads only them', async () => {
+    await open(LINKED, [], [COMPARE]);
+    expect(problem()).toBe(en.problem.serverFailed);
+
+    retry();
+    http.expectOne(COMPARE).flush(comparison());
+    await settle();
+
+    expect(problem()).toBeUndefined();
+    expect(buttons()).toEqual(['Merge', 'Not a duplicate']);
+  });
+
+  it('offers nothing without the group, and Retry reads it', async () => {
+    await open(MERGED, [], ['/api/vacancies/v2/related']);
+    expect(problem()).toBe(en.problem.serverFailed);
+    expect(buttons()).toEqual([]);
+
+    retry();
+    http.expectOne('/api/vacancies/v2/related').flush({ id: 'v2', members: MERGED });
+    await settle();
+
+    expect(buttons()).toEqual(['Split']);
+  });
+
+  it('claims nothing about earlier decisions without the journal', async () => {
+    await open(LINKED, [], ['/api/duplicates/decisions?vacancyId=v2&otherId=v1']);
+
+    expect(problem()).toBe(en.problem.serverFailed);
+    expect(element.querySelector('.cmp-sig')).toBeNull();
   });
 });

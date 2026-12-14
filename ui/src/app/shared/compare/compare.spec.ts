@@ -84,6 +84,44 @@ describe('Compare', () => {
     expect(element.querySelectorAll('[role=tab]')[1].getAttribute('aria-selected')).toBe('true');
   });
 
+  it('says a failed read alone while there are no texts, and asks to read again', () => {
+    const fixture = TestBed.createComponent(Compare);
+    fixture.componentRef.setInput('comparison', null);
+    fixture.componentRef.setInput('problem', 'The server failed; its log says why.');
+    let retries = 0;
+    fixture.componentInstance.retried.subscribe(() => retries++);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+
+    expect(element.querySelector('app-load-problem .text')?.textContent).toBe(
+      'The server failed; its log says why.',
+    );
+    expect(element.querySelector('.cmp-body')).toBeNull();
+    expect(element.querySelector('.cmp-actions')).toBeNull();
+    expect(element.textContent).not.toContain('Loading');
+    expect(retries).toBe(1);
+  });
+
+  it('says it is loading while there are no texts and no problem', () => {
+    const fixture = TestBed.createComponent(Compare);
+    fixture.componentRef.setInput('comparison', null);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain('Loading');
+  });
+
+  it('offers nothing when what may be done is not known', () => {
+    const { element, fixture } = render();
+
+    fixture.componentRef.setInput('actions', null);
+    fixture.detectChanges();
+
+    expect(element.querySelector('.cmp-actions button')).toBeNull();
+    expect(element.querySelector('.cmp-body')).not.toBeNull();
+  });
+
   it('ends with Close', () => {
     const { element, calls } = render();
 

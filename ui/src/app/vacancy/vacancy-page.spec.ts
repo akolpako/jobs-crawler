@@ -80,14 +80,16 @@ describe('VacancyPage', () => {
       TestBed.tick();
       await new Promise((resolve) => setTimeout(resolve));
       const companies = http.match('/api/companies/c1');
-      companies.forEach((r) =>
-        r.flush(
-          company({
-            redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
-            watch: companyWatched,
-          }),
-        ),
-      );
+      companies.forEach((r) => {
+        if (down.includes(r.request.url)) flushProblem(r, 503, 'Down');
+        else
+          r.flush(
+            company({
+              redFlags: [{ fact: 'Cut 60 jobs.', source: 'https://n.example', date: '2026-03' }],
+              watch: companyWatched,
+            }),
+          );
+      });
       const strip = http.match('/api/pipeline');
       strip.forEach((r) => r.flush(null, { status: 503, statusText: 'Down' }));
       const related = http.match((request) => request.url.endsWith('/related'));
@@ -692,6 +694,24 @@ describe('VacancyPage', () => {
     element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
     TestBed.tick();
   }
+
+  describe('when the company cannot be read', () => {
+    beforeAll(() => (down = ['/api/companies/c1']));
+    afterAll(() => (down = []));
+
+    it('says why where its card would be, and Retry reads only the company', async () => {
+      expect(problem()).toBe(en.problem.serverFailed);
+      expect(element.querySelector('app-company-card')).toBeNull();
+
+      clickRetry();
+      http.expectOne('/api/companies/c1').flush(company());
+      http.expectNone('/api/vacancies/v1');
+      await settle();
+
+      expect(problem()).toBeUndefined();
+      expect(element.querySelector('app-company-card')?.textContent).toContain('Card acquirer');
+    });
+  });
 
   describe('when the vacancy cannot be read', () => {
     beforeAll(() => (down = ['/api/vacancies/v1']));

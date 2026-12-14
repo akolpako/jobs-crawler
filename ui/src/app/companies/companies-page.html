@@ -21,62 +21,63 @@
       [searchLabel]="t().companies.searchLabel"
     />
     @if (loadError(); as error) {
-      <p class="notice-error message" role="alert">{{ error }}</p>
-    }
-    <app-data-table
-      [caption]="t().companies.title"
-      [emptyText]="t().companies.empty"
-      [columns]="columns()"
-      [rows]="rows()"
-      [selectable]="true"
-      [current]="current()"
-      [busy]="companies.isLoading()"
-      (picked)="choose($event)"
-    >
-      <ng-template appCell="name" let-row>
-        <span class="name">
-          <app-company-avatar [name]="row.name" [size]="28" [logo]="row.logo" />
-          <span>
-            <b>{{ row.name }}</b>
-            @if (row.aliases) {
-              <small>{{ row.aliases }}</small>
+      <app-load-problem class="message" [text]="error" (retried)="companies.reload()" />
+    } @else {
+      <app-data-table
+        [caption]="t().companies.title"
+        [emptyText]="t().companies.empty"
+        [columns]="columns()"
+        [rows]="rows()"
+        [selectable]="true"
+        [current]="current()"
+        [busy]="companies.isLoading()"
+        (picked)="choose($event)"
+      >
+        <ng-template appCell="name" let-row>
+          <span class="name">
+            <app-company-avatar [name]="row.name" [size]="28" [logo]="row.logo" />
+            <span>
+              <b>{{ row.name }}</b>
+              @if (row.aliases) {
+                <small>{{ row.aliases }}</small>
+              }
+            </span>
+          </span>
+        </ng-template>
+        <ng-template appCell="marks" let-row>
+          <span class="marks">
+            @for (mark of row.marks; track mark.text) {
+              <app-pill [text]="mark.text" [tone]="mark.tone" />
             }
           </span>
-        </span>
-      </ng-template>
-      <ng-template appCell="marks" let-row>
-        <span class="marks">
-          @for (mark of row.marks; track mark.text) {
-            <app-pill [text]="mark.text" [tone]="mark.tone" />
-          }
-        </span>
-      </ng-template>
-    </app-data-table>
+        </ng-template>
+      </app-data-table>
 
-    <form class="add" (submit)="add($event)" [attr.aria-label]="t().companies.addLabel">
-      <label class="field-label" for="new-company">{{ t().companies.addByHand }}</label>
-      <span class="row">
-        <input
-          id="new-company"
-          class="field"
-          [formField]="addForm.name"
-          [placeholder]="t().companies.name"
-          [attr.aria-describedby]="addError() ? 'new-company-error' : null"
-        />
-        <button
-          type="submit"
-          class="btn"
-          [disabled]="addForm().invalid() || addForm().submitting()"
-        >
-          {{ t().companies.add }}
-        </button>
-      </span>
-      <div aria-live="polite">
-        @if (addError(); as error) {
-          <p class="notice-error message" id="new-company-error">{{ error }}</p>
-        }
-      </div>
-    </form>
+      <form class="add" (submit)="add($event)" [attr.aria-label]="t().companies.addLabel">
+        <label class="field-label" for="new-company">{{ t().companies.addByHand }}</label>
+        <span class="row">
+          <input
+            id="new-company"
+            class="field"
+            [formField]="addForm.name"
+            [placeholder]="t().companies.name"
+            [attr.aria-describedby]="addError() ? 'new-company-error' : null"
+          />
+          <button
+            type="submit"
+            class="btn"
+            [disabled]="addForm().invalid() || addForm().submitting()"
+          >
+            {{ t().companies.add }}
+          </button>
+        </span>
+        <div aria-live="polite">
+          @if (addError(); as error) {
+            <p class="notice-error message" id="new-company-error">{{ error }}</p>
+          }
+        </div>
+      </form>
+    }
   </div>
 
   <div pane>
@@ -133,7 +134,7 @@
           }
         </h4>
         @if (vacancies.error()) {
-          <p class="notice-error" role="alert">{{ t().companies.vacanciesFailed }}</p>
+          <app-load-problem [text]="t().companies.vacanciesFailed" (retried)="vacancies.reload()" />
         } @else if (vacancies.hasValue()) {
           <app-data-table
             [caption]="t().companies.vacanciesCaption"
@@ -257,7 +258,7 @@
           }
         </button>
       </section>
-    } @else {
+    } @else if (!loadError()) {
       <p class="pane-empty">{{ t().companies.pick }}</p>
     }
   </div>

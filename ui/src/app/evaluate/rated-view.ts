@@ -44,7 +44,7 @@ import { followEvaluation } from './follow-evaluation';
 import { groupName } from './group-name';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { phoneWidth } from './phone';
-import { shownOnce } from './shown-once';
+import { shownOnce } from '../shared/shown-once';
 
 /** Statuses a rated vacancy can have: new, then decided by the user or taken down. */
 export const RATED_STATUSES = [
@@ -248,6 +248,11 @@ export function ratedCounts(
                 short
               />
             </section>
+          } @else if (companyFailed.message(); as message) {
+            <section>
+              <h4>{{ t().review.company }}</h4>
+              <app-load-problem [text]="message" (retried)="companyFailed.retry()" />
+            </section>
           }
           <section>
             <h4>{{ t().evaluate.vacancyText }}</h4>
@@ -442,6 +447,11 @@ export class RatedView {
   protected readonly failed = failedReads(
     () => this.t().problem,
     () => [this.vacancies, this.sources, this.versions],
+  );
+  /** A failed company read is said where its card would be. */
+  protected readonly companyFailed = failedReads(
+    () => this.t().problem,
+    () => [this.company],
   );
   /** The selected vacancy has a problem line of its own, in the pane. */
   protected readonly detailFailed = failedReads(

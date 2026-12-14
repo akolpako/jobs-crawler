@@ -4,6 +4,8 @@ import {
   expectAccessible,
   FRIDAY_13_NOV_ZURICH,
   LONG_ROLE,
+  lowControls,
+  scrollsSideways,
   SERVER,
   stored,
   test,
@@ -93,6 +95,32 @@ test.describe('Duplicates', () => {
     await expect(columns.nth(1)).toBeVisible();
     await expect(columns.nth(0)).toBeHidden();
   });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`says on a phone that the texts could not be read, ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openDuplicates(page);
+      await page.locator('app-duplicate-list ol.rows > li').nth(1).click();
+      await page.route('**/api/vacancies/*/compare/*', (route) =>
+        route.fulfill({ status: 500, body: '' }),
+      );
+
+      await page.getByRole('button', { name: 'Compare…' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Compare' });
+      const problem = dialog.locator('app-load-problem');
+      await expect(problem).toBeVisible();
+      await expectAccessible(page, 'dialog.cmp');
+      expect(await lowControls(dialog)).toEqual([]);
+      expect(await scrollsSideways(problem)).toBe(false);
+
+      await page.unroute('**/api/vacancies/*/compare/*');
+      await problem.getByRole('button', { name: 'Retry' }).click();
+      await expect(dialog.locator('.cmp-text').first()).toBeVisible();
+      await expect(problem).toHaveCount(0);
+    });
+  }
 });
 
 test.describe('Similar postings', () => {

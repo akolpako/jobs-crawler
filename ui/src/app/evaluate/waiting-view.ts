@@ -40,7 +40,7 @@ import { sourceFacts } from './filtered-view';
 import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { phoneWidth } from './phone';
-import { shownOnce } from './shown-once';
+import { shownOnce } from '../shared/shown-once';
 
 const SEGMENTS: Record<string, readonly string[]> = {
   all: ['fetched', 'passed'],

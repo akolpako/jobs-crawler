@@ -42,7 +42,7 @@ import { EvaluationProblem } from './evaluation-problem';
 import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { phoneWidth } from './phone';
-import { shownOnce } from './shown-once';
+import { shownOnce } from '../shared/shown-once';
 
 /**
  * Vacancies a hard rule took out, all or of one rule, as Review's rows; the pane says why once: a chip of what was

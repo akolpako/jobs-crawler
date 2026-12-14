@@ -110,6 +110,11 @@ export class VacancyPage {
   protected readonly vacancy = this.api.vacancy(() => this.id());
   private readonly loaded = computed(() => (this.vacancy.hasValue() ? this.vacancy.value() : null));
   protected readonly company = this.api.company(() => this.loaded()?.companyId ?? null);
+  /** A failed company read is said where its card would be. */
+  protected readonly companyFailed = failedReads(
+    () => this.t().problem,
+    () => [this.company],
+  );
   protected readonly related = this.api.related(() => this.id());
   /** The vacancy this one is merged into; `null` unless it is merged. */
   private readonly primary = this.api.vacancy(() => this.loaded()?.mergedInto ?? null);

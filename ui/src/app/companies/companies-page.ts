@@ -22,6 +22,7 @@ import { statusPill } from '../shared/status-words';
 import { reviewsText } from '../review/vacancy-preview/vacancy-preview';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
 import { CompanyCard } from '../shared/company-card/company-card';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pill, PillTone } from '../shared/pill/pill';
@@ -95,6 +96,7 @@ export function companyMarks(
     Pill,
     CompanyAvatar,
     CompanyCard,
+    LoadProblem,
     RedFlag,
     FormField,
     RouterLink,
@@ -125,10 +127,11 @@ export class CompaniesPage implements HasUnsavedChanges {
 
   protected readonly nav = computed<ScreenNavItem[]>(() => {
     const all = this.listed();
-    const count = (filter: Filter) => all.filter(FILTERS[filter]).length;
+    const read = this.companies.hasValue();
+    const count = (filter: Filter) => (read ? all.filter(FILTERS[filter]).length : null);
     const w = this.t().companies.nav;
     return [
-      { id: 'all', name: w.all, count: all.length },
+      { id: 'all', name: w.all, count: count('all') },
       { id: 'target', name: w.target, count: count('target') },
       { id: 'watch', name: w.watch, count: count('watch') },
       { id: 'blocked', name: w.blocked, count: count('blocked') },

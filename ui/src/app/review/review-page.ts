@@ -266,6 +266,10 @@ export class ReviewPage {
 
   protected readonly detail = this.api.vacancy(() => this.currentRow()?.id ?? null);
   protected readonly company = this.api.company(() => this.currentRow()?.companyId ?? null);
+  protected readonly companyFailed = failedReads(
+    () => this.t().problem,
+    () => [this.company],
+  );
   protected readonly reasons = computed(() => readList(this.rejectReasons));
   /** The possible duplicates have buttons only: `s` and `x` do nothing there. */
   protected readonly onDuplicates = computed(() => this.selected()?.key === DUPLICATES_LIST);

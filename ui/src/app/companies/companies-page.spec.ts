@@ -10,6 +10,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { company, summary } from '../review/test-data';
 import { CompaniesPage, companyMarks } from './companies-page';
 import { flushProblem } from '../api/problem-testing';
+import { en } from '../i18n/en';
 import { NAME_TAKEN } from '../api/problem';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -50,6 +51,7 @@ describe('CompaniesPage', () => {
   let harness: RouterTestingHarness;
   let element: HTMLElement;
   let vacancies: object;
+  let vacanciesDown = false;
 
   async function open(
     url: string,
@@ -78,7 +80,10 @@ describe('CompaniesPage', () => {
     TestBed.tick();
     http
       .match((request) => request.url === '/api/vacancies')
-      .forEach((request) => request.flush(vacancies));
+      .forEach((request) => {
+        if (vacanciesDown) flushProblem(request, 503, 'Down');
+        else request.flush(vacancies);
+      });
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
@@ -86,6 +91,7 @@ describe('CompaniesPage', () => {
   const scrollIntoView = Element.prototype.scrollIntoView;
 
   afterEach(() => {
+    vacanciesDown = false;
     Element.prototype.scrollIntoView = scrollIntoView;
     http.match((request) => request.url === '/api/vacancies');
     http.verify();
@@ -111,12 +117,42 @@ describe('CompaniesPage', () => {
     expect(element.querySelector('app-data-table')?.textContent).toContain('No companies.');
   });
 
-  it('says why the companies could not be read', async () => {
+  const retry = () => element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+
+  it('says why the companies could not be read, without an empty list, and Retry reads them', async () => {
     await open('/companies', VACANCIES, (request) =>
       request.flush(null, { status: 503, statusText: 'Down' }),
     );
-
     expect(element.querySelector('[role=alert]')?.textContent).toContain('The server failed');
+    expect(element.querySelector('app-data-table')).toBeNull();
+    expect(element.querySelector('.add')).toBeNull();
+    expect(element.querySelector('.pane-empty')).toBeNull();
+    expect(element.querySelector('app-screen-nav .n')?.textContent).toBe('');
+
+    retry();
+    TestBed.tick();
+    http.expectOne('/api/companies').flush(COMPANIES);
+    await new Promise((resolve) => setTimeout(resolve));
+    await render();
+
+    expect(element.querySelector('app-load-problem')).toBeNull();
+    expect(names()).toEqual(['Halden Pay AG', 'Halden Payments', 'Rotsee Mobility']);
+  });
+
+  it('says that the vacancies of the company could not be read, and Retry reads only them', async () => {
+    vacanciesDown = true;
+    await open('/companies?id=c1');
+    const section = element.querySelector('section[aria-label="Vacancies of the company"]')!;
+    expect(section.querySelector('app-load-problem .text')?.textContent).toBe(
+      en.companies.vacanciesFailed,
+    );
+
+    vacanciesDown = false;
+    retry();
+    await render();
+
+    expect(section.querySelector('app-load-problem')).toBeNull();
+    expect(section.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
   });
 
   it('opens the first company listed when the address names none', async () => {

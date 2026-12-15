@@ -12,6 +12,7 @@ import { tipOf } from '../shared/tip/tip-testing';
 import { SourcesPage } from './sources-page';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
+import { expectOneRequestPerPress } from '../api/write-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 
@@ -915,12 +916,12 @@ describe('SourcesPage', () => {
       expect(message('jobs.ch')).toBe('Mongo is down');
     });
 
-    it('is disabled while the sources are read', async () => {
+    it('is busy while the sources are read', async () => {
       await open();
       resetOf('jobs.ch')!.click();
       await fixture.whenStable();
 
-      expect(resetOf('jobs.ch')!.disabled).toBe(true);
+      expect(resetOf('jobs.ch')!.getAttribute('aria-disabled')).toBe('true');
       http.expectOne('/api/sources').flush(FRESH);
       await settle();
       expect(TestBed.inject(Confirmation).question()).not.toBeNull();
@@ -949,25 +950,229 @@ describe('SourcesPage', () => {
       expect(focused()).toBe('Reset limits of jobs.ch');
     });
 
-    it('is disabled while the reset runs', async () => {
+    it('is busy while the reset runs, on its card only', async () => {
       await open();
       await confirmReset('jobs.ch');
-      await fixture.whenStable();
+      TestBed.tick();
 
-      expect(resetOf('jobs.ch')!.disabled).toBe(true);
-      expect(resetOf('LinkedIn')!.disabled).toBe(false);
+      expect(resetOf('jobs.ch')!.getAttribute('aria-disabled')).toBe('true');
+      expect(resetOf('LinkedIn')!.hasAttribute('aria-disabled')).toBe(false);
       http.expectOne('/api/sources/jobsch/reset-limits').flush(JOBSCH);
       await settle();
-      expect(resetOf('jobs.ch')!.disabled).toBe(false);
+      expect(resetOf('jobs.ch')!.hasAttribute('aria-disabled')).toBe(false);
     });
 
-    it('is disabled while the card saves', async () => {
+    it('is busy while the card saves', async () => {
       await open();
       await click(card('jobs.ch').querySelector<HTMLInputElement>('input[role="switch"]')!);
-      await click(button('Save', card('jobs.ch')));
+      button('Save', card('jobs.ch')).click();
+      TestBed.tick();
 
-      expect(resetOf('jobs.ch')!.disabled).toBe(true);
+      expect(resetOf('jobs.ch')!.getAttribute('aria-disabled')).toBe('true');
       http.expectOne('/api/sources/jobsch').flush({ ...JOBSCH, version: 5 });
+      await settle();
+    });
+  });
+
+  describe('a repeated press', () => {
+    const switchOf = (name: string) =>
+      card(name).querySelector<HTMLInputElement>('input[role="switch"]')!;
+    const resetOf = (name: string) => card(name).querySelector<HTMLButtonElement>('button.reset')!;
+    const controls = (name: string) => [
+      button('Save', card(name)),
+      button('Discard', card(name)),
+      switchOf(name),
+      resetOf(name),
+    ];
+    const busy = (name: string) =>
+      controls(name).map(
+        (control) =>
+          control.getAttribute('aria-disabled') === 'true' &&
+          control.getAttribute('aria-busy') === 'true',
+      );
+    const ALL_BUSY = [true, true, true, true];
+    const SAVED = {
+      jobsch: { ...JOBSCH, enabled: !JOBSCH.enabled, version: 5 },
+      linkedin: { ...LINKEDIN, enabled: true, version: 2 },
+    };
+
+    async function turn(): Promise<void> {
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+    }
+
+    function fail(request: TestRequest, status: number): void {
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else if (status === 409) flushProblem(request, status, 'Refused');
+      else request.flush(null, { status, statusText: 'Refused' });
+    }
+
+    async function saveBoth(): Promise<void> {
+      await open();
+      await click(switchOf('jobs.ch'));
+      await click(switchOf('LinkedIn'));
+      button('Save', card('jobs.ch')).click();
+      button('Save', card('LinkedIn')).click();
+      TestBed.tick();
+    }
+
+    it.each<[string, 'jobsch' | 'linkedin', string, 'jobsch' | 'linkedin']>([
+      ['jobs.ch', 'jobsch', 'LinkedIn', 'linkedin'],
+      ['LinkedIn', 'linkedin', 'jobs.ch', 'jobsch'],
+    ])('keeps %s protected after the other card is answered', async (name, id, _, other) => {
+      await saveBoth();
+      const first = http.expectOne(`/api/sources/${other}`);
+      const later = http.expectOne(`/api/sources/${id}`);
+      first.flush(SAVED[other]);
+      await turn();
+      http
+        .match('/api/pipeline')
+        .forEach((read) => read.flush(null, { status: 503, statusText: '' }));
+      const checked = switchOf(name).checked;
+
+      controls(name).forEach((control) => control.click());
+      await turn();
+
+      expect(busy(name)).toEqual(ALL_BUSY);
+      expect(switchOf(name).checked).toBe(checked);
+      expect(switchOf(name).getAttribute('role')).toBe('switch');
+      expect(TestBed.inject(Confirmation).question()).toBeNull();
+      http.expectNone('/api/sources');
+      http.expectNone(`/api/sources/${id}`);
+      later.flush(SAVED[id]);
+      await settle();
+      expect(resetOf(name).hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('sends one save, and again after a refusal, the typed keyword and the focus kept', async () => {
+      await open();
+      await click(tool('Change keyword spring boot'));
+      await type('quarkus');
+      await click(button('Done'));
+      const save = () => button('Save', card('jobs.ch'));
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: { url: '/api/sources/jobsch' },
+        press: () => {
+          save().focus();
+          save().click();
+        },
+        settle: async () => {
+          await settle();
+          const reload = card('jobs.ch').querySelector<HTMLButtonElement>(
+            'app-save-conflict button',
+          );
+          if (!reload) return;
+          reload.click();
+          http.expectOne('/api/sources').flush([JOBSCH, LINKEDIN, SWISSDEVJOBS]);
+          await settle();
+        },
+      });
+      TestBed.tick();
+
+      expect(request.request.body.keywords).toEqual(['java', 'quarkus']);
+      expect(document.activeElement).toBe(save());
+      expect(save().getAttribute('aria-busy')).toBe('true');
+      expect(save().textContent?.trim()).toBe('Save');
+      request.flush({ ...JOBSCH, keywords: ['java', 'quarkus'], version: 5 });
+      await settle();
+    });
+
+    it.each([409, 500, 0])(
+      'sends one reset for two presses and takes a press again after %i',
+      async (status) => {
+        await open();
+        resetOf('jobs.ch').focus();
+        resetOf('jobs.ch').click();
+        resetOf('jobs.ch').click();
+        http.expectOne('/api/sources').flush([JOBSCH]);
+        await turn();
+        TestBed.inject(Confirmation).answer(true);
+        await turn();
+
+        resetOf('jobs.ch').click();
+        const reset = http.expectOne('/api/sources/jobsch/reset-limits');
+        http.expectNone('/api/sources');
+        expect(resetOf('jobs.ch').getAttribute('aria-busy')).toBe('true');
+        fail(reset, status);
+        await turn();
+        http.match('/api/sources').forEach((read) => read.flush([JOBSCH]));
+        await settle();
+
+        expect(resetOf('jobs.ch').hasAttribute('aria-disabled')).toBe(false);
+        expect(document.activeElement).toBe(resetOf('jobs.ch'));
+        resetOf('jobs.ch').click();
+        http.expectOne('/api/sources').flush([{ ...JOBSCH, requestsToday: 0 }]);
+        await settle();
+      },
+    );
+
+    it.each([409, 500, 0])(
+      'asks and sends one removal for two presses and takes a press again after %i',
+      async (status) => {
+        await open();
+        const asked = vi.spyOn(TestBed.inject(Confirmation), 'ask').mockResolvedValue(true);
+        const remove = () => button('Remove source', card('swissdevjobs'));
+        const removal = (request: { method: string }) => request.method === 'DELETE';
+
+        remove().click();
+        remove().click();
+        await turn();
+        const refused = http.expectOne(removal);
+        expect(remove().getAttribute('aria-busy')).toBe('true');
+        fail(refused, status);
+        await turn();
+        http.match('/api/sources').forEach((read) => read.flush([SWISSDEVJOBS]));
+        await settle();
+
+        remove().click();
+        await turn();
+        http.expectOne(removal).flush(null, { status: 204, statusText: 'No Content' });
+        await settle();
+        expect(asked).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it('stays busy after Discard until the refused source is read again', async () => {
+      await open();
+      await click(switchOf('jobs.ch'));
+      button('Save', card('jobs.ch')).click();
+      flushProblem(http.expectOne('/api/sources/jobsch'), 409, 'Source config jobsch changed');
+      await settle();
+
+      button('Discard', card('jobs.ch')).click();
+      TestBed.tick();
+      switchOf('jobs.ch').click();
+
+      expect(switchOf('jobs.ch').getAttribute('aria-disabled')).toBe('true');
+      expect(resetOf('jobs.ch').getAttribute('aria-disabled')).toBe('true');
+      expect(() => button('Save', card('jobs.ch'))).toThrow();
+      http.expectOne('/api/sources').flush([{ ...JOBSCH, version: 5 }, LINKEDIN]);
+      await settle();
+      expect(switchOf('jobs.ch').hasAttribute('aria-disabled')).toBe(false);
+    });
+
+    it('keeps a saved card when the read for another card is older than its save', async () => {
+      await open();
+      resetOf('LinkedIn').click();
+      const read = http.expectOne('/api/sources');
+      await click(switchOf('jobs.ch'));
+      button('Save', card('jobs.ch')).click();
+      http.expectOne('/api/sources/jobsch').flush(SAVED.jobsch);
+      await turn();
+
+      read.flush([JOBSCH, LINKEDIN]);
+      await turn();
+      TestBed.inject(Confirmation).answer(false);
+      await settle();
+
+      expect(switchOf('jobs.ch').checked).toBe(SAVED.jobsch.enabled);
+      await click(switchOf('jobs.ch'));
+      button('Save', card('jobs.ch')).click();
+      const next = http.expectOne('/api/sources/jobsch');
+      expect(next.request.body.version).toBe(5);
+      next.flush({ ...JOBSCH, version: 6 });
       await settle();
     });
   });

@@ -25,6 +25,7 @@ import { Usage } from '../shared/usage/usage';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Tip } from '../shared/tip/tip';
+import { WriteControl, Writes } from '../shared/writes';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
 import { ItemState, newId, totalOf } from './criteria-draft';
@@ -94,7 +95,7 @@ const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
  */
 @Component({
   selector: 'app-sources-page',
-  imports: [SourceCard, EditLine, Usage, PlaceDialog, LoadProblem, StatusIcon, Tip],
+  imports: [SourceCard, EditLine, Usage, PlaceDialog, LoadProblem, StatusIcon, Tip, WriteControl],
   templateUrl: './sources-page.html',
   styleUrl: './sources-page.css',
 })
@@ -105,6 +106,7 @@ export class SourcesPage implements HasUnsavedChanges {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly confirmation = inject(Confirmation);
+  protected readonly writes = inject(Writes);
 
   protected readonly sources = this.api.sources();
   protected readonly limits = LIMITS;
@@ -155,15 +157,11 @@ export class SourcesPage implements HasUnsavedChanges {
   readonly unsavedChanges = unsavedChanges(() =>
     this.drafts().reduce((total, draft) => total + totalOf(changesOf(draft)), 0),
   );
-  protected readonly saving = signal<string | null>(null);
-  protected readonly resetting = signal<string | null>(null);
   protected readonly messages = signal<Readonly<Record<string, CardMessage>>>({});
   /** Per source, the server's words of a save refused as stale, until the source is read again. */
   protected readonly conflicts = signal<Readonly<Record<string, string>>>({});
   /** The name of the source removed last, said under the list; `null` when none was. */
   protected readonly removed = signal<string | null>(null);
-  /** The sources asked about or being removed: their button does nothing meanwhile. */
-  private readonly removing = new Set<string>();
 
   /**
    * The source as last read. A draft the user typed in may still hold an older one in `saved`: that is what its words
@@ -171,6 +169,11 @@ export class SourcesPage implements HasUnsavedChanges {
    */
   protected stored(draft: SourceDraft): SourceConfig {
     return this.sources.value().find((source) => source.id === draft.id) ?? draft.saved;
+  }
+
+  /** The target of the writes of one card. */
+  protected target(source: string): string {
+    return `source:${source}`;
   }
 
   protected name(draft: SourceDraft): string {
@@ -509,7 +512,8 @@ export class SourcesPage implements HasUnsavedChanges {
     );
     if (source in this.conflicts()) {
       this.settle(source);
-      void this.readAgain(source);
+      // The card stays busy until it has the stored version: a save over the old one would be refused.
+      void this.writes.run(this.target(source), () => this.readAgain(source));
     }
   }
 
@@ -559,12 +563,15 @@ export class SourcesPage implements HasUnsavedChanges {
     );
   }
 
-  protected async save(source: string): Promise<void> {
+  protected save(source: string): Promise<void> {
+    return this.writes.run(this.target(source), () => this.sendDraft(source));
+  }
+
+  private async sendDraft(source: string): Promise<void> {
     if (this.editing()?.source === source) this.closeCurrent(false);
     const draft = this.draftOf(source);
     if (!draft) return;
     const name = this.name(draft);
-    this.saving.set(source);
     this.settle(source);
     this.unsay(source);
     try {
@@ -584,17 +591,18 @@ export class SourcesPage implements HasUnsavedChanges {
         this.say(source, { kind: 'error', text });
         this.focusNote(source);
       }
-    } finally {
-      this.saving.set(null);
     }
   }
 
   /** Asks first. The source leaves the list once the server forgot it; a refusal is said in its card. */
-  protected async remove(source: string): Promise<void> {
+  protected remove(source: string): Promise<void> {
+    return this.writes.run(this.target(source), () => this.askAndRemove(source));
+  }
+
+  private async askAndRemove(source: string): Promise<void> {
     const draft = this.draftOf(source);
-    if (!draft || this.removing.has(source)) return;
+    if (!draft) return;
     const name = this.name(draft);
-    this.removing.add(source);
     try {
       if (!(await this.confirmation.ask(removeQuestion(this.w(), name)))) return;
       this.unsay(source);
@@ -606,8 +614,6 @@ export class SourcesPage implements HasUnsavedChanges {
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) await this.readAgain(source);
       this.say(source, { kind: 'error', text: problemMessage(error, this.t().problem) });
-    } finally {
-      this.removing.delete(source);
     }
   }
 
@@ -632,7 +638,11 @@ export class SourcesPage implements HasUnsavedChanges {
    * Reads the sources first, as the card's numbers may be stale; asks with the fresh ones, or says there is nothing to
    * reset. The focus goes back to the button whatever the answer.
    */
-  protected async resetLimits(source: string): Promise<void> {
+  protected resetLimits(source: string): Promise<void> {
+    return this.writes.run(this.target(source), () => this.askAndReset(source));
+  }
+
+  private async askAndReset(source: string): Promise<void> {
     const fresh = await this.readFresh(source);
     if (!fresh) return;
     const name = this.name(fresh);
@@ -647,7 +657,6 @@ export class SourcesPage implements HasUnsavedChanges {
     }
     const question = resetQuestion(this.w(), this.formats(), stored, name);
     if (!(await this.confirmation.ask(question))) return;
-    this.resetting.set(source);
     try {
       const reset = await this.api.resetSourceLimits(source);
       this.sources.value.update((list) => list.map((it) => (it.id === source ? reset : it)));
@@ -664,17 +673,19 @@ export class SourcesPage implements HasUnsavedChanges {
         text: running ? this.w().resetRunning(name) : problemMessage(error, this.t().problem),
       });
     } finally {
-      this.resetting.set(null);
       this.focusReset(source);
     }
   }
 
-  /** Puts the sources the server has now into the page; a failed read is said in the card when {@code sayFailure}. */
+  /**
+   * Puts the source as the server has it now into the page; a failed read is said in the card when {@code sayFailure}.
+   * Only this one: a list read while another card saves may hold that card's older state.
+   */
   private async readFresh(source: string, sayFailure = true): Promise<SourceDraft | undefined> {
-    const busy = this.resetting() === source;
-    this.resetting.set(source);
     try {
-      this.sources.value.set(await this.api.readSources());
+      const stored = (await this.api.readSources()).find((it) => it.id === source);
+      if (stored) this.put(source, stored);
+      else this.sources.value.update((list) => list.filter((it) => it.id !== source));
       return this.draftOf(source);
     } catch (error) {
       if (sayFailure) {
@@ -682,8 +693,6 @@ export class SourcesPage implements HasUnsavedChanges {
         this.focusReset(source);
       }
       return undefined;
-    } finally {
-      if (!busy) this.resetting.set(null);
     }
   }
 

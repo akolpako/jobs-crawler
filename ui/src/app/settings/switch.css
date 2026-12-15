@@ -40,11 +40,11 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.switch input:disabled {
+.switch input:is(:disabled, [aria-disabled='true']) {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.switch:has(input:disabled) {
+.switch:has(input:is(:disabled, [aria-disabled='true'])) {
   color: var(--muted);
   cursor: not-allowed;
 }

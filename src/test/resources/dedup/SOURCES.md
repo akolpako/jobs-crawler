@@ -13,7 +13,7 @@
 `DuplicateRegressionTest` runs the rules of duplicates over labelled pairs of real vacancies and fails when a verdict
 does not fit the answer, unless the pair records that error as known. Real vacancies stay out of git: the file lives
 at `local/dedup/pairs.json` on the owner's machine (`local/` is ignored), and the test runs only when its path is
-given (README, "Develop"). Its format:
+given (docs/development.md). Its format:
 
 - `threshold` and `places` as in the export; `vacancies` with `id`, `site`, `role`, `text`, `city`, `spelling`
   (the stored spelling of the city with the places it means), `company` and `posted`;

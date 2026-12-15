@@ -34,7 +34,7 @@ import org.springframework.http.HttpHeaders;
 /**
  * What every source adapter does, checked on saved answers of its site without network. The test of each adapter
  * extends it and says how its site answers; its own tests then cover what is particular to the site.
- * A new site needs its adapter and such a test, nothing else (README, "Adding a site").
+ * A new site needs its adapter and such a test, nothing else (docs/architecture.md, "Adding a site").
  */
 public abstract class VacancySourceContract {
 

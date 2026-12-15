@@ -16,4 +16,4 @@ authentication or a VPN.
 
 ## Supported versions
 
-Only the latest version of `main` is supported.
+Only the newest version (the newest tag) is supported.

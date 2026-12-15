@@ -100,7 +100,7 @@ class ArchitectureTest {
             .haveSimpleNameEndingWith("UseCaseConfiguration")
             .should()
             .resideInAPackage(WIRING)
-            .because("the beans of the use cases are declared in wiring; see README \"Structure\"");
+            .because("the beans of the use cases are declared in wiring; see docs/architecture.md");
 
     @ArchTest
     static final ArchRule wiring_assembles_only_the_core = noClasses()
@@ -109,7 +109,7 @@ class ArchitectureTest {
             .should()
             .dependOnClassesThat()
             .resideInAPackage(ADAPTERS)
-            .because("wiring assembles the use cases from application and domain; see README \"Structure\"");
+            .because("wiring assembles the use cases from application and domain; see docs/architecture.md");
 
     @ArchTest
     static final ArchRule nothing_depends_on_wiring = noClasses()
@@ -118,7 +118,7 @@ class ArchitectureTest {
             .should()
             .dependOnClassesThat()
             .resideInAPackage(WIRING)
-            .because("only the component scan finds the configurations; see README \"Structure\"");
+            .because("only the component scan finds the configurations; see docs/architecture.md");
 
     @ArchTest
     static final ArchRule beans_have_only_final_fields = fields().that()
@@ -213,7 +213,7 @@ class ArchitectureTest {
             .dependOnClassesThat()
             .resideInAPackage(MONGO)
             .because("the documents and beans of the Mongo adapter are public only for its own parts;"
-                    + " see README \"Structure\"");
+                    + " see docs/architecture.md");
 
     @ArchTest
     static final ArchRule mongo_parts_depend_one_way = layeredArchitecture()
@@ -238,7 +238,7 @@ class ArchitectureTest {
             .mayOnlyBeAccessedByLayers("Schema", "Archive")
             .whereLayer("Documents")
             .mayOnlyBeAccessedByLayers("Repositories", "Schema", "Archive")
-            .because("the parts of the Mongo adapter depend one way; see README \"Structure\"");
+            .because("the parts of the Mongo adapter depend one way; see docs/architecture.md");
 
     @ArchTest
     static final ArchRule the_mongo_package_holds_only_documents = classes()
@@ -253,7 +253,7 @@ class ArchitectureTest {
             .orShould()
             .haveSimpleName("Keys")
             .because("a class name of a document is stored in _class; readers and writers live in the parts;"
-                    + " see README \"Structure\"");
+                    + " see docs/architecture.md");
 
     @ArchTest
     static final ArchRule mongo_classes_live_in_the_part_of_their_kind = classes()
@@ -262,14 +262,14 @@ class ArchitectureTest {
             .and()
             .areTopLevelClasses()
             .should(resideInThePartOfTheirKind())
-            .because("the Mongo adapter splits by kind; see README \"Structure\"");
+            .because("the Mongo adapter splits by kind; see docs/architecture.md");
 
     /** Each layer splits into packages by resource; within a layer they depend on each other one way only. */
     private static ArchRule packagesOf(String pattern) {
         return slices().matching(pattern)
                 .should()
                 .beFreeOfCycles()
-                .because("a package depends on its sub-packages one way; see README \"Structure\"");
+                .because("a package depends on its sub-packages one way; see docs/architecture.md");
     }
 
     private static ArchRule resourcesOf(String pattern) {

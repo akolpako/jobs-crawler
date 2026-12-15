@@ -1,0 +1,64 @@
+# Configuration
+
+What the server reads at start, what it stores and what it asks other hosts for.
+
+## Ports and health
+
+Opens on <http://localhost:8731>. Both ports (`8731` app, `27731` MongoDB; inside the compose network MongoDB stays on `27017`) are bound to localhost only. The server itself listens on `127.0.0.1` (`server.address`), so a jar started from the IDE is not reachable from the network either; the container sets `SERVER_ADDRESS=0.0.0.0` behind its localhost-only port.
+
+`GET /actuator/health` answers `UP` with the one component `mongo` while MongoDB answers a ping, and `503` `DOWN` when it does not; the `healthcheck` of `app` in `docker-compose.yml` calls it, so `docker compose ps` shows `healthy`. No other actuator endpoint is exposed. Without MongoDB at start the server stops after 30 seconds and compose restarts it; when MongoDB goes away while it runs, the REST API answers `500` until it is back. At the end of each run of a source the log has one `INFO` line with its status, counters and marks.
+
+## Language
+
+The interface speaks the main language of the settings: English, Russian or German (`language`: `en`, `ru`, `de`), English while there are no settings. It is chosen in Settings → Language and applies at once, without a reload; the server's refusals follow it too. Importing a configuration takes the language of the archive. Dates and numbers are written the way the language writes them. The texts of the interface live in `ui/src/app/i18n/` (`en.ts`, `ru.ts`, `de.ts`).
+
+## Backup and restore
+
+```sh
+scripts/backup.sh ~/backups/jobs                # writes ~/backups/jobs/jobs-<date>-<time>.archive.gz
+scripts/restore.sh <archive> jobs_copy          # the archive into database jobs_copy
+```
+
+`backup.sh` dumps the database `jobs` of the compose MongoDB (another one as the second argument) into one gzipped `mongodump` archive; `restore.sh` drops the collections the archive holds in the named database, and always its `schema` collection, so the schema number comes only from the archive (an archive without one goes through every schema step on the next start), and writes them back, renaming the database on the way, so a copy can be checked by a second server (`SPRING_MONGODB_URI=mongodb://localhost:27731/jobs_copy java -jar target/jobs-crawler.jar --server.port=8732`). Restoring into `jobs` asks first. Take a backup before rebuilding the app and before an upgrade that changes stored documents. The archive is a copy of the database for this server, not the export of the UI. It holds no key of an AI provider: `model_keys` stays out of the backup and keeps its value through a restore. It does hold your CV and the recommendations on it (`cv`, `cv_files`, `cv_fits`): personal data, keep the archive to yourself.
+
+## Update
+
+A version is a tag `vX.Y.Z`; `main` between two tags holds work that is not released yet. Install and update to the newest tag the same way: take a backup (see [Backup](configuration.md#backup-and-restore)), then
+
+```sh
+git fetch --tags
+git checkout "$(git tag --sort=-v:refname | head -n 1)"
+docker compose up -d --build
+```
+
+On start the server brings the database forward to its own schema, and an older server does not start on a newer database: a server from a tag can refuse a database that `main` has already moved on, and the way back is the backup. What each version changed, and what it asks of you: [CHANGELOG.md](../CHANGELOG.md).
+
+## Preset, export and import
+
+Loading a preset at start is a tool for tests, the test stand and a demo copy; its format may change between versions. To keep or move your own configuration use the export and import described below: an archive of an older version still imports.
+
+On every start the server reads the preset directory named by the `JOBS_PRESET` environment variable (search queries, limits, title rules, criteria and companies) and adds what the database lacks: the settings when there are none, each source whose id is not stored, the criteria when no version is stored, and each company the database knows by none of its names or aliases. What the database has is never replaced. A source the preset lists is therefore added again on the next start, even after it was removed in Settings. Without the variable, or with it empty, nothing is loaded, and the first start of a new installation opens the onboarding in the UI, which asks for the settings, the sources and the criteria. A preset that cannot be read stops the server with a message naming the file and line. Settings without `language` are English.
+
+A preset is for a copy brought up without hands. `docker compose` loads one only when `JOBS_PRESET_DIR` is set in `.env`; without it `JOBS_PRESET` is empty. To use a preset, copy [`presets/example`](../presets/example) outside the repository, edit it and point to it:
+
+```sh
+JOBS_PRESET_DIR="/path/to/my-preset"
+```
+
+Which sites the collector reads is the user's choice in Settings → Sources, not code. On every start, after the preset, the server stores a switched off config for each source adapter the database has none for, so a new adapter shows up in Settings on its own. A config without an adapter (a preset naming a site this server cannot read) is shown read only and never collected: it gets no runs.
+
+Changes to stored settings, sources, criteria and companies go through the UI: editing them in the preset has no effect once they are in the database. Adding a source or a company to the preset adds it on the next start. The format is described in [`presets/example/README.md`](../presets/example/README.md).
+
+`GET /api/export?scope=config` downloads what the database holds in the same format, as a zip: the sources, the settings, the active criteria and the companies without their briefs. Unpacked, it is a preset; loaded into an empty database, it gives the same configuration.
+
+`GET /api/export?scope=full` downloads the whole database as a zip in the same layout: every collection of data as its documents are stored (canonical Extended JSON, one per line, without `_class`), including all criteria versions, briefs, logos, runs, places and the journal of duplicates. The locks (`shedLock`), the `schema` document, the settings and key of the AI and your CV (`cv`, `cv_files`, `cv_fits`) stay out; the schema number is the manifest's `schemaVersion`. An import keeps the CV of this machine, and refuses an archive that carries one of these collections. The archive is streamed as the collections are read, the manifest last, so a download cut off on the way has no manifest. It holds personal data: keep it out of the repository.
+
+`POST /api/import/preview` and `POST /api/import` take such a zip as the `application/zip` body; the scope comes from its manifest. The preview reads and checks the whole archive and answers, for each collection of its scope, how many documents the archive holds and the database holds now, and for a `config` archive how many evaluated vacancies its criteria would send back to the checks (counted with the archive's `reevaluateDays`; none when its rules are those of the active version); it writes nothing, so the import sends the zip again. Settings → Export / import in the UI does both, with a question before the import. A `full` archive replaces the whole database: with the `collect` lock held (`409` while a collection runs) its files go into collections of their own (`import_<collection>`) and are counted against the manifest, an archive of this server's schema gets the indexes there, and only then is each renamed over the stored collection; a collection the archive leaves out ends up empty. The schema number becomes the archive's, the schema steps from it run as at start, the collect runs the archive holds `running` are failed and the indexes are created. A `config` archive replaces the settings and the sources it holds (other sources stay), saves its criteria as a new version with reevaluation, as `PUT /api/criteria` does, and adds the companies the database knows by none of their names; vacancies and the rest stay. An archive that does not match its manifest, has files in folders or unpacks to more than 1 GB is refused with `400` before anything is replaced.
+
+## Places data
+
+The server knows the first-level regions of every country (ISO 3166-2) with their names from Unicode CLDR, release 49 (`src/main/resources/places/cldr/`, Unicode License V3 next to them), and the cities of the world from 5000 people up from GeoNames `cities5000` (`src/main/resources/places/geonames/`). When a country first appears among the places, the server downloads the file of its towns from `https://download.geonames.org/export/dump/<country>.zip` (besides the job sites, employer pages and company logos, the only host it asks), keeps its populated places in MongoDB (`towns`, `town_files`) and downloads it again on the next place of the country after a failure or 90 days, or on Update in Settings → Places. `jobs.places.towns` changes the address; the tests read saved files instead. A country added after Onboarding, in Settings → Places, gets its places and the file of its towns the same way, but not the rest of its preset (`src/main/resources/countries/`): add its company suffixes and the words of the duplicate check to the settings with `PUT /api/settings` (`companySuffixes`, `dedupLevelWords`, `dedupReferenceLabels`). GeoNames data is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), by [GeoNames](https://www.geonames.org).
+
+## Company logos
+
+A posting keeps the employer's logo the site shows with it (`sources[].logoUrl`: LinkedIn and swissdevjobs in the search, jobs.ch, LinkedIn and Tecnoempleo in the text). After a collection that is not a dry run, the server downloads the logo once for each company that has none, at most 20 a collection with a second between them, from the site's image store (`media.licdn.com`, `media.jobs.ch`, `static.swissdevjobs.ch`, `www.tecnoempleo.com/logotipos/`). A company no posting gives a logo is listed by `company_logos_missing` for the logo agent of the `/jobs` skill, which finds the company's official site and passes it to `company_save_logo` (with a square picture only when a search result shows its direct address). The server tries that picture, then reads the home page itself, after redirects and up to 1 MB, for the icon its `<head>` declares (the largest `apple-touch-icon` or `apple-touch-icon-precomposed`, otherwise the largest `icon` with `sizes` of 32 pixels or more, never an SVG), and downloads it; when the page declares none, cannot be read or its icon is refused, `/apple-touch-icon.png` and then `/favicon.ico` at the root of the site: four requests a call at most, the page and the pictures behind the same checks (web addresses only, nothing on this machine or its network, three redirects). A link that does not answer in time or answers 408, 429 or 5xx is tried again at the next collection, three times in all; any other refusal is final. PNG, JPEG, GIF, WebP and ICO are taken (ICO and WebP through the TwelveMonkeys ImageIO readers, BSD-3-Clause), SVG, files over 1 MB and pictures under 32 pixels are not. The logo is stored as a PNG of 128 by 128, fitted whole on a transparent ground, in `company_logos`; the company keeps only what was tried (`logo`), so a refused link is not downloaded again.

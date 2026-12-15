@@ -1,0 +1,25 @@
+# Pictures of the README
+
+Every picture here is taken from the running app on made-up data: the server of the end-to-end tests (`E2eServer`, the vacancies of `E2eData`), which cannot reach a host outside the machine. No company and no vacancy in them exists.
+
+```sh
+scripts/readme-images.sh              # all of them, a couple of minutes
+scripts/readme-images.sh tour         # one scene: tour, onboarding or screens
+```
+
+It needs Chromium for Playwright (`cd ui && npx playwright install chromium`) and [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`); no test needs either. It is not part of the e2e tests and CI does not run it. Take the pictures again after a change of the look, look at each one, and commit them with the change.
+
+| File | Scene | Shows |
+|---|---|---|
+| `tour-light.gif`, `tour-dark.gif` | `tour` | Digest, a vacancy filtered out, the review with the keyboard, an application marked as sent, Applied |
+| `onboarding-light.gif`, `onboarding-dark.gif` | `onboarding` | the ten pages of the onboarding of a new installation |
+| `evaluate.png`, `review.png`, `criteria.png`, `sources.png` | `screens` | the four screens of the README's table, in the light theme |
+
+The scenes are in [`ui/readme/tour.mjs`](../../ui/readme/tour.mjs). A film is a list of states, not a video: each step takes a screenshot of the settled page and says how long it stays, and ffmpeg joins them with one palette per film. That keeps a 30-second GIF under a megabyte and its text sharp. The pointer and the key pressed are drawn into the page, because a screenshot has neither.
+
+Two things in the pictures differ from an installation:
+
+- in the onboarding film the address in `.mcp.json` is written over with an installation's (`localhost:8731`), and the made-up site of the test server is hidden on the Sites page;
+- the dates the server stamps during a film (a shortlisting, an application) are the day the script ran; the browser's clock stands on a day of the test data.
+
+When a scene fails after a change of the UI, its step names the element it did not find: update the scene as a test would be updated.

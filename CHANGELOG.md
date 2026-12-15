@@ -1,6 +1,6 @@
 # Changelog
 
-What changed for someone who runs jobs-crawler, newest first. A version is a tag `vX.Y.Z` on `main`; `main` between two tags holds work that is not released yet. Install and update to the newest tag (see "Run" and "Update" in the [README](README.md)).
+What changed for someone who runs jobs-crawler, newest first. A version is a tag `vX.Y.Z` on `main`; `main` between two tags holds work that is not released yet. Install and update to the newest tag (see "Install" and "Update" in the [README](README.md)).
 
 Each version says what an update asks of you under **Updating**: nothing, most of the time. The server brings the database forward on start, and an older server does not start on a newer database, so take a backup first (`scripts/backup.sh`): there is no way back but the backup. While no version is set yet, Unreleased describes the whole program: a change edits the line it touches or adds one next to it.
 

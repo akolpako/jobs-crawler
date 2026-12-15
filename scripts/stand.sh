@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The test stand: the server and the UI of the end-to-end tests on invented data (README "Test stand").
+# The test stand: the server and the UI of the end-to-end tests on invented data (docs/development.md, "Test stand").
 #
 #   stand.sh start                    checks the ports, starts both in the background, waits until they answer
 #   stand.sh reset [--filter-batch]   loads the test data; with the flag also the downloaded batch for the filter

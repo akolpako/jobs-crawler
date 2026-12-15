@@ -1,3 +1,4 @@
+import { WriteControl } from '../writes';
 import {
   afterNextRender,
   Component,
@@ -58,7 +59,7 @@ export function textParts(side: ComparedSide): Part[] {
  */
 @Component({
   selector: 'app-compare',
-  imports: [Tip, Pill, PlaceName, SiteBadge, LoadProblem],
+  imports: [Tip, Pill, PlaceName, SiteBadge, LoadProblem, WriteControl],
   template: `
     <dialog
       #dialog
@@ -91,7 +92,7 @@ export function textParts(side: ComparedSide): Part[] {
                 <button
                   type="button"
                   class="btn primary"
-                  [disabled]="busy()"
+                  [appWrite]="busy()"
                   (click)="splitted.emit()"
                 >
                   {{ t().shared.compare.split }}
@@ -102,12 +103,12 @@ export function textParts(side: ComparedSide): Part[] {
                 <button
                   type="button"
                   class="btn primary"
-                  [disabled]="busy()"
+                  [appWrite]="busy()"
                   (click)="merged.emit()"
                 >
                   {{ t().shared.compare.merge }}
                 </button>
-                <button type="button" class="btn" [disabled]="busy()" (click)="kept.emit()">
+                <button type="button" class="btn" [appWrite]="busy()" (click)="kept.emit()">
                   {{ t().shared.compare.keep }}
                 </button>
                 <span class="cmp-note">{{ t().shared.compare.mergeNote }}</span>
@@ -116,7 +117,7 @@ export function textParts(side: ComparedSide): Part[] {
                 <button
                   type="button"
                   class="btn primary"
-                  [disabled]="busy()"
+                  [appWrite]="busy()"
                   (click)="merged.emit()"
                 >
                   {{ t().shared.compare.merge }}

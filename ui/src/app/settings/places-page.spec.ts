@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Places, PlaceSearch, SpellingCount } from '../api/place';
 import { FREE, MAGENWIL, place, spelling, TREE, waiting } from '../api/place-testing';
 import { flushProblem } from '../api/problem-testing';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../api/write-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { PlacesPage } from './places-page';
 import { I18n } from '../i18n/i18n';
@@ -874,6 +875,48 @@ describe('PlacesPage', () => {
       const detail = await show('ch');
 
       expect([...detail.querySelectorAll('.bar button')].map(words)).toEqual(['Delete']);
+    });
+  });
+
+  describe('a repeated press', () => {
+    const settle409 = () => reread();
+
+    async function pressedTwice(label: string, request: { method: string; url: string }) {
+      await open();
+      const control = () => button(label);
+      control().focus();
+      const last = await expectOneRequestPerPress({
+        http,
+        request,
+        press: () => control().click(),
+        settle: settle409,
+      });
+      TestBed.tick();
+      expect(document.activeElement).toBe(control());
+      return { last, control };
+    }
+
+    it('sends one request for Different places, keeps the focus and works again after a refusal', async () => {
+      const { last, control } = await pressedTwice('Different places', {
+        method: 'PATCH',
+        url: '/api/places/cham2',
+      });
+
+      expectBusy(control(), button('Merge into Cham, Zug'));
+      last.flush(place('cham2', 'Cham'));
+      await reread();
+      expectIdle(control());
+    });
+
+    it('sends one request for Update of the towns, keeps the focus and works again after a refusal', async () => {
+      const { last, control } = await pressedTwice('Update the towns of Switzerland', {
+        method: 'POST',
+        url: '/api/places/ch/towns',
+      });
+
+      expectBusy(control());
+      last.flush(null, { status: 202, statusText: 'Accepted' });
+      await reread();
     });
   });
 

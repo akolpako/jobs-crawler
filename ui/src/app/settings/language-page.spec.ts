@@ -1,6 +1,7 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { flushProblem } from '../api/problem-testing';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../api/write-testing';
 import { Settings } from '../api/settings';
 import { I18n } from '../i18n/i18n';
 import { LanguagePage } from './language-page';
@@ -62,7 +63,7 @@ describe('LanguagePage', () => {
   }
 
   async function answered(): Promise<void> {
-    await vi.waitFor(() => expect(radios()[0].disabled).toBe(false));
+    await vi.waitFor(() => expectIdle(...radios()));
     await fixture.whenStable();
   }
 
@@ -82,7 +83,7 @@ describe('LanguagePage', () => {
     await open();
 
     await pick('ru');
-    expect(radios().every((radio) => radio.disabled)).toBe(true);
+    expectBusy(...radios());
     const put = saving();
     expect(put.request.body).toEqual({ ...SETTINGS, language: 'ru' });
     put.flush({ ...SETTINGS, language: 'ru', version: 5 });
@@ -93,6 +94,37 @@ describe('LanguagePage', () => {
     expect(element.querySelector('h2')?.textContent).toBe('Язык');
     expect(rows()).toEqual(['English · Английский', 'Deutsch · Немецкий', 'Русский']);
     expect(element.querySelector('.notice-ok')?.textContent).toBe('Сохранено.');
+  });
+
+  describe('a pick pressed twice', () => {
+    const GET = { method: 'GET', url: '/api/settings' };
+    const german = () => radios().find((radio) => radio.value === 'de')!;
+
+    afterEach(() => element.remove());
+
+    it('sends one request, keeps the focus on the radio and picks again after a refusal', async () => {
+      await open();
+      document.body.appendChild(element);
+      german().focus();
+
+      const last = await expectOneRequestPerPress({
+        http,
+        request: { method: 'PUT', url: '/api/settings' },
+        press: () => german().click(),
+        settle: () =>
+          vi.waitFor(() => {
+            TestBed.tick();
+            http.match(GET).forEach((read) => read.flush(SETTINGS));
+            expectIdle(...radios());
+          }),
+      });
+      TestBed.tick();
+
+      expectBusy(...radios());
+      expect(document.activeElement).toBe(german());
+      last.flush({ ...SETTINGS, language: 'de', version: 5 });
+      await answered();
+    });
   });
 
   it('reads the settings again after another save and keeps the stored language', async () => {

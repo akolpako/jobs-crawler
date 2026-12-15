@@ -127,6 +127,7 @@ export class CompareHost {
   }
 
   private async act(action: PairAction): Promise<void> {
+    if (this.busy()) return;
     const tie = this.tie();
     const request = tie ? pairRequest(this.api, tie, action) : null;
     if (!request) return;

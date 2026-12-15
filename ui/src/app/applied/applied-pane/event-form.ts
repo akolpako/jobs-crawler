@@ -15,6 +15,7 @@ import { Application, ApplicationStatus } from '../../api/application';
 import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { Confirm } from '../../shared/confirm/confirm';
+import { WriteControl } from '../../shared/writes';
 import { Question } from '../../shared/confirm/question';
 import { DayField } from '../../shared/day-field/day-field';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
@@ -40,7 +41,7 @@ export const NOTE_LIMIT = 500;
  */
 @Component({
   selector: 'app-event-form',
-  imports: [FormField, Confirm, DayField, StatusIcon],
+  imports: [FormField, Confirm, DayField, StatusIcon, WriteControl],
   template: `
     <form
       class="pane-form"
@@ -93,7 +94,7 @@ export const NOTE_LIMIT = 500;
         <button type="button" class="btn" (click)="cancelled.emit()">
           {{ t().applied.event.cancel }} <kbd>Esc</kbd>
         </button>
-        <button type="submit" class="btn primary" [disabled]="!ready() || busy()">
+        <button type="submit" class="btn primary" [appWrite]="busy()" [disabled]="!ready()">
           {{ name() }}
         </button>
       </div>

@@ -103,6 +103,12 @@ code {
 .cstate .add:hover {
   background: var(--nav-active);
 }
+.cstate .add[aria-disabled='true'],
+.cstate .add[aria-disabled='true']:hover {
+  background: none;
+  color: var(--faint);
+  cursor: not-allowed;
+}
 .cstate .btn.small {
   margin-left: 2px;
   padding: 0 8px;

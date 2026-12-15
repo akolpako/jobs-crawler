@@ -1,3 +1,4 @@
+import { expectBusy } from '../api/write-testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
@@ -256,6 +257,23 @@ describe('DuplicatesPage', () => {
     expect(element.querySelector('[pane] .notice-ok')?.textContent).toBe(
       'Split. The merged one waits for evaluation.',
     );
+  });
+
+  it('sends one split for two presses, busy and focused while it runs', async () => {
+    await open();
+    const split = () => element.querySelectorAll<HTMLButtonElement>('[pane] .actions button')[1];
+    split().focus();
+
+    split().click();
+    split().click();
+    const request = http.expectOne({ method: 'POST', url: '/api/vacancies/v2/split' });
+    TestBed.tick();
+
+    expectBusy(split());
+    expect(document.activeElement).toBe(split());
+    request.flush(detail({ id: 'v2', status: 'fetched' }));
+    await vi.waitFor(() => listRequest().flush(page([MERGED, KEPT_APART])));
+    await settle();
   });
 
   it('opens Compare with the other vacancy of the pair in the query', async () => {

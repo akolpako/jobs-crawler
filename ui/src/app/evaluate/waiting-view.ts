@@ -1,3 +1,4 @@
+import { WriteControl } from '../shared/writes';
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -102,6 +103,7 @@ export function batchText(
     RouterLink,
     KeyHints,
     EvaluationProblem,
+    WriteControl,
   ],
   template: `
     <app-sheet variant="split" [stackPane]="!phone()" [paneLabel]="t().evaluate.pane">
@@ -122,7 +124,7 @@ export function batchText(
             <div class="notice">
               <app-status-icon kind="info" [label]="w().skippedMark" reach />
               <span>{{ w().skippedLine(skippedCount()) }}</span>
-              <button type="button" class="btn" [disabled]="resetting()" (click)="reset()">
+              <button type="button" class="btn" [appWrite]="resetting()" (click)="reset()">
                 {{ w().evaluateAgainAll }}
               </button>
             </div>
@@ -204,7 +206,7 @@ export function batchText(
                   <button
                     type="button"
                     class="btn"
-                    [disabled]="resetting()"
+                    [appWrite]="resetting()"
                     (click)="resetOne(vacancy.id)"
                   >
                     {{ w().evaluateAgainOne }}
@@ -487,6 +489,7 @@ export class WaitingView {
     done: () => void,
     failed: (error: unknown) => void,
   ): Promise<void> {
+    if (this.resetting()) return;
     this.resetting.set(true);
     this.resetError.set(null);
     this.resetDone.set(false);

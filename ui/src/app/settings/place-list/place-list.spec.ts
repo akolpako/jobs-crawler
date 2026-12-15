@@ -4,6 +4,7 @@ import { TREE } from '../../api/place-testing';
 import { CountryGroup, countryGroups, placeLines, SpellingLine } from '../places-view';
 import { PlaceList } from './place-list';
 import { CATALOGS, formatsIn } from '../../i18n/i18n-testing';
+import { expectBusy } from '../../api/write-testing';
 
 @Component({
   imports: [PlaceList],
@@ -137,6 +138,38 @@ describe('PlaceList', () => {
       await click(button('Remove spelling Cham'));
 
       expect([host.moves, host.merges, host.removed.map((it) => it.raw)]).toEqual([1, 1, ['Cham']]);
+    });
+
+    it('takes no press while a change runs, and keeps the focus', async () => {
+      await opened('cham');
+      button('Rename').focus();
+      host.busy.set(true);
+      await fixture.whenStable();
+
+      await click(button('Rename'));
+      await click(button('Move…'));
+      await click(button('Merge into…'));
+      await click(button('Delete'));
+      await click(button('Remove spelling Cham'));
+
+      expectBusy(
+        button('Rename'),
+        button('Move…'),
+        button('Merge into…'),
+        button('Delete'),
+        button('Remove spelling Cham'),
+      );
+      expect(document.activeElement).toBe(button('Rename'));
+      expect([host.moves, host.merges, host.removes, host.removed]).toEqual([0, 0, 0, []]);
+    });
+
+    it('says a place held by vacancies is inactive and still answers why', async () => {
+      await opened('bern');
+
+      expect(button('Delete').getAttribute('aria-disabled')).toBe('true');
+      expect(button('Delete').getAttribute('aria-busy')).toBeNull();
+      await click(button('Delete'));
+      expect(element.querySelector('.whynot')).not.toBeNull();
     });
 
     it('asks to delete a place nothing holds', async () => {

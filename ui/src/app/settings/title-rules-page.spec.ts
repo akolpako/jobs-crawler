@@ -10,6 +10,11 @@ import { TitleRulesPage } from './title-rules-page';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
+import {
+  expectFocusInSaveBar,
+  expectSaveBarIdle,
+  pressSaveTwice,
+} from '../shared/save-bar/save-bar-testing';
 
 const SETTINGS: Settings = {
   titleRules: { pass: ['java', 'entwickler'], fail: ['junior', 'praktik*'], overrides: ['java'] },
@@ -159,6 +164,39 @@ describe('TitleRulesPage', () => {
     });
     request.flush(request.request.body);
     await answerAuditAgain();
+  });
+
+  describe('pressed twice while it runs', () => {
+    const sent = () => vi.waitFor(() => http.expectOne({ method: 'PUT', url: '/api/settings' }));
+
+    async function typedInDocument(): Promise<void> {
+      await load();
+      document.body.appendChild(element);
+      await type(textareas()[1], 'junior\nintern');
+    }
+
+    afterEach(() => element.remove());
+
+    it('sends one request, keeps the focus on Save and the words after a 500', async () => {
+      await typedInDocument();
+
+      const put = await pressSaveTwice(element, sent);
+      put.flush(null, { status: 500, statusText: 'Down' });
+
+      await expectSaveBarIdle(element);
+      expect(textareas()[1].value).toBe('junior\nintern');
+    });
+
+    it('leaves the focus in the bar after a 409', async () => {
+      await typedInDocument();
+
+      const put = await pressSaveTwice(element, sent);
+      flushProblem(put, 409, 'Settings changed since it was read, or is gone');
+      await fixture.whenStable();
+
+      expectFocusInSaveBar(element);
+      expect(textareas()[1].value).toBe('junior\nintern');
+    });
   });
 
   it('shows why the server refused the words', async () => {

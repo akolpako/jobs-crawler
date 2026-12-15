@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ImportPreview as Preview } from '../../api/archive';
+import { expectBusy } from '../../api/write-testing';
 import { CONFIG_PREVIEW, FULL_PREVIEW } from '../archive-testing';
 import { ImportPreview } from './import-preview';
 
@@ -74,8 +75,7 @@ describe('ImportPreview', () => {
   it('presses nothing while the import runs', () => {
     render(FULL_PREVIEW, { busy: true });
 
-    expect(button('Cancel').disabled).toBe(true);
-    expect(button('Replacing…').disabled).toBe(true);
+    expectBusy(button('Cancel'), button('Replacing…'));
     expect(words(element.querySelector('[role=status]'))).toBe(
       'Importing. Keep this page open until it is done.',
     );

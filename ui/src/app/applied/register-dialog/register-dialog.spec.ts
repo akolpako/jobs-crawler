@@ -5,6 +5,7 @@ import { Application } from '../../api/application';
 import { flushProblem } from '../../api/problem-testing';
 import { application } from '../test-data';
 import { isFullPath, RegisterDialog } from './register-dialog';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../../api/write-testing';
 
 const TODAY = '2026-12-01';
 const STORED = application({ id: 'a7', company: 'Arvenholz', role: 'Java Lead', vacancyId: null });
@@ -70,6 +71,28 @@ describe('RegisterDialog', () => {
   function post() {
     return http.expectOne({ method: 'POST', url: '/api/applications' });
   }
+
+  it('sends one request for two presses, keeps the focus on Register and the fields after a refusal', async () => {
+    await fill();
+    registerButton().focus();
+
+    const last = await expectOneRequestPerPress({
+      http,
+      request: { method: 'POST', url: '/api/applications' },
+      press: () => registerButton().click(),
+      settle: async () => {
+        await answered();
+        await vi.waitFor(() => expectIdle(registerButton()));
+      },
+    });
+    fixture.detectChanges();
+
+    expectBusy(registerButton());
+    expect(document.activeElement).toBe(registerButton());
+    expect(field('Company').value).toBe(' Arvenholz ');
+    last.flush(STORED, { status: 201, statusText: 'Created' });
+    await answered();
+  });
 
   it('opens modal with the focus on the company and today as the day applied', () => {
     const dialog = element.querySelector('dialog')!;

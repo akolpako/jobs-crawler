@@ -9,14 +9,14 @@ import { tipOf } from '../tip/tip-testing';
     [icon]="icon()"
     label="Remove spelling 8005 Zürich"
     [hint]="hint()"
-    [disabled]="disabled()"
+    [busy]="busy()"
     (click)="clicks = clicks + 1"
   />`,
 })
 class Host {
   readonly icon = signal<IconButtonIcon>('remove');
   readonly hint = signal<string | null>(null);
-  readonly disabled = signal(false);
+  readonly busy = signal(false);
   clicks = 0;
 }
 
@@ -66,14 +66,18 @@ describe('IconButton', () => {
     expect(fixture.componentInstance.clicks).toBe(1);
   });
 
-  it('takes no click while disabled', async () => {
+  it('takes no click while busy, and keeps the focus', async () => {
     const { fixture, button } = await render('remove');
-    fixture.componentInstance.disabled.set(true);
+    button.focus();
+    fixture.componentInstance.busy.set(true);
     await fixture.whenStable();
 
     button.click();
 
-    expect(button.disabled).toBe(true);
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(document.activeElement).toBe(button);
     expect(fixture.componentInstance.clicks).toBe(0);
   });
 });

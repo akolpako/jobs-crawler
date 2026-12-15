@@ -106,7 +106,10 @@ a {
   padding: 0;
   background: var(--accent);
 }
-.run.stop:is(:disabled, [aria-disabled='true']) {
+/* The size rules above name the host, so the inactive Stop names it too to outrank them. */
+.run.stop:is(:disabled, [aria-disabled='true']),
+:host(.strip) .run.stop:is(:disabled, [aria-disabled='true']),
+:host(.large) .run.stop:is(:disabled, [aria-disabled='true']) {
   background: var(--line-strong);
 }
 a.run.off {

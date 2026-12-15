@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DuplicateDecision, RelatedMember } from '../api/duplicate';
 import { flushProblem } from '../api/problem-testing';
+import { expectBusy } from '../api/write-testing';
 import { detail } from '../review/test-data';
 import { CompareHost } from './compare-host';
 import {
@@ -117,6 +118,23 @@ describe('CompareHost', () => {
     expect(element.querySelector('.cmp-done')?.textContent).toBe(
       'Split. The merged one waits for evaluation.',
     );
+  });
+
+  it('sends one merge for two presses and takes no other press while it runs', async () => {
+    await open(LINKED, [systemDecision({ verdict: 'doubtful' })]);
+    const [merge, apart] = [...element.querySelectorAll<HTMLButtonElement>('.cmp-actions button')];
+    merge.click();
+    merge.click();
+    const request = http.expectOne({ method: 'POST', url: '/api/vacancies/v2/merge' });
+    apart.click();
+    TestBed.tick();
+
+    expectBusy(merge, apart);
+    http.expectNone({ method: 'DELETE', url: '/api/vacancies/v2/duplicate' });
+    request.flush(detail({ id: 'v1' }));
+    await vi.waitFor(() => expect(changed).toBe(1));
+    http.match('/api/vacancies/v2/related').forEach((r) => r.flush({ id: 'v2', members: [] }));
+    http.match((r) => r.url === '/api/duplicates/decisions').forEach((r) => r.flush([]));
   });
 
   it('merges the later one of a linked pair into the earlier one', async () => {

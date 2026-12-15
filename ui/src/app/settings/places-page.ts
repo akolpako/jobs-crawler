@@ -41,6 +41,7 @@ import {
   PlaceWords,
 } from './places-view';
 import { I18n } from '../i18n/i18n';
+import { WriteControl } from '../shared/writes';
 
 /** The open place dialog and what its answer is for. */
 type Dialog =
@@ -65,7 +66,7 @@ const POLL_MS = 3000;
  */
 @Component({
   selector: 'app-places-page',
-  imports: [PlaceDialog, PlaceList, IconButton, EmptyState, LoadProblem, Tip],
+  imports: [PlaceDialog, PlaceList, IconButton, EmptyState, LoadProblem, Tip, WriteControl],
   templateUrl: './places-page.html',
   styleUrl: './places-page.css',
 })
@@ -386,6 +387,7 @@ export class PlacesPage {
     problem: { set(value: string | null): void },
     action: () => Promise<unknown>,
   ): Promise<void> {
+    if (this.busy()) return;
     this.pairError.set(null);
     this.placeError.set(null);
     this.dialogError.set(null);

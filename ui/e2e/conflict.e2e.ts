@@ -102,6 +102,66 @@ test('the title filter keeps the typed words and puts them on the other save', a
   await expect(page.getByRole('heading', { name: 'Title filter' })).toBeFocused();
 });
 
+/** Holds the answers to saves of the settings until the returned function is called; counts the saves sent. */
+async function holdSettingsSave(page: Page): Promise<{ release: () => void; sent: string[] }> {
+  const sent: string[] = [];
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/settings', async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    sent.push(route.request().url());
+    await held;
+    return route.fallback();
+  });
+  return { release: () => release?.(), sent };
+}
+
+test.describe('the focus of a save', () => {
+  const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
+  const discard = (page: Page) => page.getByRole('button', { name: 'Discard' });
+
+  test('stays on Save of the title filter while the save runs and after it', async ({ page }) => {
+    const { release, sent } = await holdSettingsSave(page);
+    await page.goto('/settings/title-rules');
+    const pass = page.getByRole('textbox', { name: /^Pass words/ });
+    await pass.fill(`${await pass.inputValue()}\nkotlin`);
+
+    await press(save(page));
+    await press(save(page));
+
+    await expect(save(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(save(page)).toHaveAttribute('aria-disabled', 'true');
+    await expect(save(page)).not.toHaveAttribute('disabled');
+    await expect(discard(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(save(page)).toBeFocused();
+    expect(sent).toHaveLength(1);
+    release();
+    await expect(page.getByText('Saved. The next collection applies')).toBeFocused();
+  });
+
+  test('stays in the save bar of the title filter after a 409', async ({ page, request }) => {
+    const { release, sent } = await holdSettingsSave(page);
+    await page.goto('/settings/title-rules');
+    const pass = page.getByRole('textbox', { name: /^Pass words/ });
+    await pass.fill(`${await pass.inputValue()}\nkotlin`);
+    await savedElsewhere<Titles>(request, '/api/settings', (settings) => ({
+      ...settings,
+      titleRules: { ...settings.titleRules, fail: [...settings.titleRules.fail, 'trainee'] },
+    }));
+
+    await press(save(page));
+    await expect(save(page)).toBeFocused();
+    release();
+
+    await expectRefusal(page, 'Settings changed since it was read');
+    await expect(page.locator('app-save-bar :focus')).toHaveCount(1);
+    await expect(pass).toHaveValue(/\nkotlin$/);
+    expect(sent).toHaveLength(1);
+  });
+});
+
 test('the refusal stays when the typed words are undone', async ({ page, request }) => {
   await page.goto('/settings/title-rules');
   const pass = page.getByRole('textbox', { name: /^Pass words/ });

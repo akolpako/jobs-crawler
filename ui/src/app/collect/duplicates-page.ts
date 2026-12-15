@@ -1,3 +1,4 @@
+import { WriteControl } from '../shared/writes';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { DuplicatePage, DuplicatePair, DuplicateVacancy, JournalVerdict } from '../api/duplicate';
@@ -134,6 +135,7 @@ function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacanc
     LoadProblem,
     Pill,
     NgTemplateOutlet,
+    WriteControl,
   ],
   templateUrl: './duplicates-page.html',
   styleUrls: ['./duplicates-pane.css', './duplicates-page.css'],
@@ -326,6 +328,7 @@ export class DuplicatesPage {
   }
 
   protected act(action: PairAction): void {
+    if (this.busy()) return;
     const tie = this.tie();
     const request = tie ? pairRequest(this.api, tie, action) : null;
     if (!request) return;

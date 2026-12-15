@@ -6,6 +6,7 @@ import { run } from '../collect/test-data';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { attention, PIPELINE, withBuiltIn } from '../pipeline/test-data';
 import { flushProblem } from '../api/problem-testing';
+import { expectBusy, expectIdle } from '../api/write-testing';
 import { Pipeline } from '../api/pipeline';
 import { SkippedVacancy } from '../api/run';
 import { company, detail, summary } from '../review/test-data';
@@ -335,6 +336,35 @@ describe('EvaluatePage', () => {
     );
     await render();
     expect(document.activeElement).toBe(element.querySelector('[list] [aria-live] .message'));
+  });
+
+  it('sends one return to the queue for two presses, busy and focused while it runs, and again after a 500', async () => {
+    await open('/evaluate?view=filtered&key=language');
+    await answer('/api/vacancies?page=0&status=filtered&criterion=language', page([summary()]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', [VERSION_2]);
+    await answer('/api/vacancies/v1', detail({ status: 'filtered', criteriaVersion: 2 }));
+    await render();
+    const back = () => element.querySelector('.actions button') as HTMLButtonElement;
+    const PATCH = { method: 'PATCH', url: '/api/vacancies/v1/status' };
+    back().focus();
+
+    back().click();
+    back().click();
+    const first = await vi.waitFor(() => http.expectOne(PATCH));
+    TestBed.tick();
+    expectBusy(back());
+    expect(document.activeElement).toBe(back());
+    first.flush(null, { status: 500, statusText: 'Down' });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expectIdle(back());
+    });
+
+    back().click();
+    (await vi.waitFor(() => http.expectOne(PATCH))).flush(detail({ status: 'fetched' }));
+    await answer('/api/vacancies?page=0&status=filtered&criterion=language', page([]));
+    await render();
   });
 
   it('tells a vacancy the rating filtered out by a quote from its city', async () => {
@@ -793,6 +823,24 @@ describe('EvaluatePage', () => {
     expect(document.activeElement).toBe(element.querySelector('[list] [aria-live] .note'));
   });
 
+  it('sends one reset for two presses on Evaluate again, busy and focused while it runs', async () => {
+    await openWaiting(SKIPPED);
+    const all = () => element.querySelector('[list] .notice button') as HTMLButtonElement;
+    const RESET = { method: 'POST', url: '/api/evaluation/skipped/reset' };
+    all().focus();
+
+    all().click();
+    all().click();
+    const request = http.expectOne(RESET);
+    TestBed.tick();
+
+    expectBusy(all());
+    expect(document.activeElement).toBe(all());
+    request.flush(null);
+    await readAgain([]);
+    await render();
+  });
+
   it('says a built-in run started meanwhile when the server refuses Evaluate again', async () => {
     await openWaiting(SKIPPED);
 
@@ -833,6 +881,22 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('.notice')).toBeNull();
     expect(rowPills()).toEqual([['Filter'], ['Filter']]);
     expect(document.activeElement).toBe(element.querySelector('[pane] [aria-live] .note'));
+  });
+
+  it('sends one reset for two presses on Evaluate this one again, busy and focused while it runs', async () => {
+    await openWaiting(SKIPPED);
+    oneAgain().focus();
+
+    oneAgain().click();
+    oneAgain().click();
+    const request = http.expectOne(ONE_RESET);
+    TestBed.tick();
+
+    expectBusy(oneAgain());
+    expect(document.activeElement).toBe(oneAgain());
+    request.flush(null);
+    await readAgain([]);
+    await render();
   });
 
   it.each<[409 | 404, string, SkippedVacancy[]]>([

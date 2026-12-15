@@ -3,8 +3,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CvResponse } from '../../api/cv';
 import { flushProblem } from '../../api/problem-testing';
+import { expectOneRequestPerPress } from '../../api/write-testing';
 import { Confirmation } from '../../shared/confirm/confirmation';
 import { ADVICE_POLL_MS, CvPanel } from './cv-panel';
+import { FOLLOW_UP_MS } from '../../shared/follow-up-clicks';
 import { cvResponse, finding, NOT_ASKED, storedCv } from './test-data';
 import { tipOf } from '../../shared/tip/tip-testing';
 
@@ -397,6 +399,176 @@ describe('CvPanel', () => {
       expect(texts('dialog [role=alert]')).toEqual([
         'Could not read the text of your CV. There is no CV.',
       ]);
+    });
+  });
+
+  describe('a repeated press', () => {
+    /** What `performance.now()` gives the panel: a step of a test is one press, `settle` lets the press end. */
+    let now = 0;
+    beforeEach(() => vi.spyOn(performance, 'now').mockImplementation(() => now));
+    afterEach(() => vi.restoreAllMocks());
+
+    const REVIEW = { method: 'POST', url: '/api/cv/review' };
+    const DELETE = { method: 'DELETE', url: '/api/cv?version=3' };
+    const UPLOAD = (request: { method: string; url: string }) =>
+      request.method === 'POST' && request.url === '/api/cv';
+
+    /** The page reads the CV again. */
+    async function readAgain(response: CvResponse = cvResponse()): Promise<void> {
+      now += FOLLOW_UP_MS;
+      await settle();
+      fixture.componentRef.setInput('response', structuredClone(response));
+      await settle();
+      await settle();
+    }
+
+    function busy(label: string): [string | null, string | null] {
+      const control = button(label);
+      return [control.getAttribute('aria-disabled'), control.getAttribute('aria-busy')];
+    }
+
+    function question(): unknown {
+      return TestBed.inject(Confirmation).question();
+    }
+
+    it.each([
+      ['Get recommendations', cvResponse(storedCv({ review: NOT_ASKED }))],
+      ['Check again', cvResponse()],
+      [
+        'Try again',
+        cvResponse(storedCv({ review: { ...NOT_ASKED, state: 'failed', reason: 'rate_limited' } })),
+      ],
+    ])('starts the recommendations once for %s pressed twice', async (label, response) => {
+      render(response);
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: REVIEW,
+        press: () => button(label).click(),
+        settle: () => readAgain(response),
+      });
+      fixture.detectChanges();
+
+      expect(busy(label)).toEqual(['true', 'true']);
+      expect(element.textContent).not.toContain('another tab');
+      request.flush({ runId: 'run-2' });
+      await readAgain(response);
+      expect(busy(label)).toEqual([null, null]);
+    });
+
+    it('keeps the start busy until the CV is read again', async () => {
+      const response = cvResponse(storedCv({ review: NOT_ASKED }));
+      render(response);
+
+      button('Get recommendations').click();
+      http.expectOne(REVIEW).flush({ runId: 'run-2' });
+      await settle();
+      button('Get recommendations').click();
+
+      http.expectNone(REVIEW);
+      expect(busy('Get recommendations')).toEqual(['true', 'true']);
+    });
+
+    it('asks once and deletes once, and neither replaces meanwhile', async () => {
+      render(cvResponse());
+
+      button('Delete').click();
+      button('Delete').click();
+      choose(NEW_FILE);
+      await answer(true);
+      await settle();
+      expect(question()).toBeNull();
+
+      button('Delete').focus();
+      button('Delete').click();
+      choose(NEW_FILE);
+      await settle();
+      expect(question()).toBeNull();
+      expect(busy('Delete')).toEqual(['true', 'true']);
+      expect(busy('Replace…')).toEqual(['true', 'true']);
+      expect(document.activeElement).toBe(button('Delete'));
+      http.expectOne(DELETE).flush(null, { status: 204, statusText: 'No Content' });
+      await settle();
+
+      button('Delete').click();
+      await settle();
+      expect(question()).toBeNull();
+      http.expectNone(DELETE);
+      expect(texts('app-cv-line[role=note]')).toEqual([]);
+    });
+
+    it.each([409, 500, 0])('deletes again after %i', async (status) => {
+      render(cvResponse());
+      button('Delete').click();
+      await answer(true);
+      await settle();
+      const request = http.expectOne(DELETE);
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush(null, { status, statusText: 'Failed' });
+      await readAgain();
+
+      button('Delete').click();
+      await answer(true);
+      await settle();
+
+      http.expectOne(DELETE);
+    });
+
+    it('uploads a first file once and keeps the button, busy, beside the progress', async () => {
+      render(cvResponse(null));
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: { method: 'POST', url: '/api/cv' },
+        press: () => choose(NEW_FILE),
+        settle: () => readAgain(cvResponse(null)),
+      });
+      fixture.detectChanges();
+
+      expect(busy('Choose file')).toEqual(['true', 'true']);
+      expect(texts('.drop app-cv-line .words')).toEqual(['Reading CV_Mira_Beispiel_2026.pdf…']);
+      request.flush(cvResponse());
+      await settle();
+      expect(stored).toEqual([cvResponse()]);
+    });
+
+    it('asks once and replaces once, with Delete held while the file is read', async () => {
+      render(cvResponse());
+
+      choose(NEW_FILE);
+      choose(NEW_FILE);
+      await answer(true);
+      await settle();
+      expect(question()).toBeNull();
+      const post = http.expectOne(UPLOAD);
+
+      choose(NEW_FILE);
+      button('Delete').click();
+      await settle();
+
+      expect(question()).toBeNull();
+      expect(busy('Delete')).toEqual(['true', 'true']);
+      expect(busy('Replace…')).toEqual(['true', 'true']);
+      post.flush(cvResponse());
+      await settle();
+      expect(busy('Delete')).toEqual([null, null]);
+    });
+
+    it.each([409, 500, 0])('replaces again after %i', async (status) => {
+      render(cvResponse());
+      choose(NEW_FILE);
+      await answer(true);
+      await settle();
+      const request = http.expectOne(UPLOAD);
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush(null, { status, statusText: 'Failed' });
+      await readAgain();
+
+      choose(NEW_FILE);
+      await answer(true);
+      await settle();
+
+      http.expectOne(UPLOAD);
     });
   });
 });

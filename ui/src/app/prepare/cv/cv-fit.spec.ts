@@ -4,10 +4,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { CvFit } from '../../api/cv';
 import { flushProblem } from '../../api/problem-testing';
+import { expectOneRequestPerPress } from '../../api/write-testing';
 import { de } from '../../i18n/de';
 import { en } from '../../i18n/en';
 import { Formats } from '../../i18n/formats';
 import { ru } from '../../i18n/ru';
+import { FOLLOW_UP_MS } from '../../shared/follow-up-clicks';
 import { tipOf } from '../../shared/tip/tip-testing';
 import { CvFitPart } from './cv-fit';
 import { fitLines } from './cv-fit-view';
@@ -76,6 +78,7 @@ describe('CvFitPart', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     http.verify();
   });
 
@@ -268,6 +271,55 @@ describe('CvFitPart', () => {
     expect(texts('.recs app-more .said')).toEqual(['Then name it.']);
     expect(texts('app-cv-advice .foot .checked')).toEqual(['Checked 6 Dec']);
     expect(texts('app-cv-advice .foot button')).toEqual(['Check again']);
+  });
+
+  it.each([
+    ['Get recommendations', cvFit()],
+    ['Check again', cvFit({ fit: DONE })],
+    ['Try again', cvFit({ fit: { ...FIT_NOT_ASKED, state: 'failed', reason: 'rate_limited' } })],
+  ])('starts once for %s pressed twice', async (label, answer) => {
+    await render(answer);
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const settle = async () => {
+      now += FOLLOW_UP_MS;
+      await vi.waitFor(() => http.expectOne(URL).flush(structuredClone(answer)));
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+
+    const request = await expectOneRequestPerPress({
+      http,
+      request: { method: 'POST', url: URL },
+      press: () => button().click(),
+      settle,
+    });
+    fixture.detectChanges();
+
+    expect(button().textContent?.trim()).toBe(label);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button().getAttribute('aria-busy')).toBe('true');
+    expect(element.textContent).not.toContain('another tab');
+    request.flush({ runId: 'run-2' });
+    await vi.waitFor(() => http.expectOne(URL).flush(structuredClone(answer)));
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+    expect(button().hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('keeps the start busy until the fit is read again', async () => {
+    await render(cvFit());
+
+    button().click();
+    http.expectOne({ method: 'POST', url: URL }).flush({ runId: 'run-2' });
+    const read = await vi.waitFor(() => http.expectOne(URL));
+    button().click();
+
+    http.expectNone({ method: 'POST', url: URL });
+    expect(button().getAttribute('aria-busy')).toBe('true');
+    read.flush(cvFit({ fit: { ...FIT_NOT_ASKED, state: 'running' } }));
+    await fixture.whenStable();
   });
 
   it('shows the call of another tab when the start meets one', async () => {

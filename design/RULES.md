@@ -210,7 +210,7 @@ shows each tab as its letter or icon and count, only the selected one with its n
 | paths of files | `app-files` |
 | the key strip | `app-key-hints` |
 
-- Shared helpers next to them: `keys.ts` (`ignoredKey`: a key typed in a field, with a modifier or in an open question is not the screen's), `focus.ts` (moves the focus to what the next render shows), `writes.ts` (a write control against a repeated press: `Writes`, `appWrite`, `heldKey`), `follow-up-clicks.ts` (`FollowUpClicks`: the rest of a double press that started a write), `text-lines.ts`
+- Shared helpers next to them: `keys.ts` (`ignoredKey`: a key typed in a field, with a modifier or in an open question is not the screen's), `focus.ts` (moves the focus to what the next render shows), `writes.ts` (a write control against a repeated press: `Writes`, `appWrite`, `heldKey`), `follow-up-clicks.ts` (`FollowUpClicks`: the rest of a double press that started a write), `next-change.ts` (`injectNextChange`: a write stays busy until the screen has read what it changed), `text-lines.ts`
   (lines that start with `- ` are a list), `status-words.ts` and `mark-words.ts` (the words of statuses and
   marks), `file-size.ts`, the folded state of hints in `help/`.
 

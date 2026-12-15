@@ -5,8 +5,11 @@ import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { AttentionItem, AttentionList } from '../../digest/attention/attention';
 import { I18n } from '../../i18n/i18n';
+import { FollowUpClicks } from '../../shared/follow-up-clicks';
 import { LoadProblem } from '../../shared/load-problem/load-problem';
+import { injectNextChange } from '../../shared/next-change';
 import { Tip } from '../../shared/tip/tip';
+import { Writes } from '../../shared/writes';
 import { AdviceCall, CvAdvicePart } from './cv-advice';
 import { CvChecks } from './cv-checks';
 import { ADVICE_POLL_MS } from './cv-panel';
@@ -23,6 +26,11 @@ const NOT_ASKED: AdviceCall = {
   model: null,
   costUsd: null,
 };
+
+/** The target of the start of the recommendations for one vacancy. */
+function target(vacancyId: string): string {
+  return `cv-fit:${vacancyId}`;
+}
 
 /** Required words first, then preferred, then the words without importance. */
 const ORDER: Readonly<Record<string, number>> = { required: 0, preferred: 1 };
@@ -113,6 +121,7 @@ const CV_QUERY = { list: 'cv' };
             [call]="found.fit ?? notAsked"
             [advice]="found.advice"
             [busy]="busy()"
+            [sending]="sending()"
             [error]="startError()"
             (start)="startFit()"
           >
@@ -222,6 +231,9 @@ export class CvFitPart {
   private readonly api = inject(JobsApi);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
+  private readonly writes = inject(Writes);
+  private readonly followUps = new FollowUpClicks();
+  private readonly nextChange = injectNextChange();
 
   readonly vacancyId = input.required<string>();
   /** The start was refused for the status of the vacancy; carries the text of the refusal. */
@@ -235,6 +247,7 @@ export class CvFitPart {
   /** The start of the recommendations met a call of another tab. */
   protected readonly busy = signal(false);
   protected readonly startError = signal<string | null>(null);
+  protected readonly sending = computed(() => this.writes.has(target(this.vacancyId())));
 
   protected readonly fit = computed(() => (this.read().hasValue() ? this.read().value() : null));
   protected readonly loadError = computed(() => {
@@ -325,18 +338,39 @@ export class CvFitPart {
     });
   }
 
-  protected async startFit(): Promise<void> {
-    this.busy.set(false);
-    this.startError.set(null);
-    try {
-      await this.api.startCvFit(this.vacancyId());
-    } catch (error) {
-      const message = problemMessage(error, this.t().problem);
-      if (isAlreadyRunning(error)) this.busy.set(true);
-      else this.startError.set(message);
-      if (isStatusRefusal(error)) this.refused.emit(message);
-    }
-    this.read().reload();
+  /** Starts the call unless one is being started; busy until the fit is read again. */
+  protected startFit(): Promise<void> {
+    const id = this.vacancyId();
+    return this.writes.run(target(id), async () => {
+      this.followUps.started();
+      this.busy.set(false);
+      this.startError.set(null);
+      let failure: unknown = null;
+      try {
+        await this.api.startCvFit(id);
+      } catch (error) {
+        failure = error;
+      }
+      // Another vacancy was opened meanwhile: the answer is not about what is shown.
+      if (this.vacancyId() !== id) return;
+      if (failure !== null) this.startRefused(failure);
+      const shown = this.nextChange(() => this.answer());
+      this.read().reload();
+      await shown;
+    });
+  }
+
+  private startRefused(error: unknown): void {
+    const message = problemMessage(error, this.t().problem);
+    if (isAlreadyRunning(error)) this.busy.set(true);
+    else this.startError.set(message);
+    if (isStatusRefusal(error)) this.refused.emit(message);
+  }
+
+  /** What the last read gave, the fit or its error. */
+  private answer(): unknown {
+    const read = this.read();
+    return read.hasValue() ? read.value() : read.error();
   }
 
   private chip(word: CvKeyword, also: string | null): WordChip {

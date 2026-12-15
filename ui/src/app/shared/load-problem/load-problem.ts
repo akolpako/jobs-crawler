@@ -1,6 +1,7 @@
 import { booleanAttribute, Component, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { IconKind, StatusIcon } from '../status-icon/status-icon';
+import { WriteControl } from '../writes';
 
 /**
  * A problem as one row: its status icon, one sentence what stopped and why, and one button named after the fix. By
@@ -8,13 +9,13 @@ import { IconKind, StatusIcon } from '../status-icon/status-icon';
  */
 @Component({
   selector: 'app-load-problem',
-  imports: [StatusIcon],
+  imports: [StatusIcon, WriteControl],
   template: `
     <div class="problem" [attr.role]="quiet() ? null : 'alert'">
       <app-status-icon [kind]="kind()" [label]="label()" />
       <span class="text">{{ text() }}</span>
       @if (fix() !== '') {
-        <button type="button" class="btn" (click)="retried.emit()">
+        <button type="button" class="btn" [appWrite]="busy()" (click)="retried.emit()">
           {{ fix() ?? t().common.retry }}
         </button>
       }
@@ -48,6 +49,8 @@ export class LoadProblem {
   readonly label = input<string>();
   /** A state shown as the page opens, not the answer to what the user did: not announced. */
   readonly quiet = input(false, { transform: booleanAttribute });
+  /** The write the button starts is in flight: the button takes no press. */
+  readonly busy = input(false);
   /** The button was pressed. */
   readonly retried = output();
 }

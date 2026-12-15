@@ -30,6 +30,23 @@ describe('LoadProblem', () => {
     expect(element.querySelector('button')?.textContent?.trim()).toBe('Upload a text PDF');
   });
 
+  it('keeps its button focusable and takes no press while the write it starts is in flight', () => {
+    const fixture = TestBed.createComponent(LoadProblem);
+    fixture.componentRef.setInput('text', 'Recommendations stopped.');
+    fixture.componentRef.setInput('busy', true);
+    let retried = 0;
+    fixture.componentInstance.retried.subscribe(() => retried++);
+    fixture.detectChanges();
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+
+    button.click();
+
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.disabled).toBe(false);
+    expect(retried).toBe(0);
+  });
+
   it('offers no button when the page has no fix', () => {
     const fixture = TestBed.createComponent(LoadProblem);
     fixture.componentRef.setInput('text', 'Skipped: this server has no adapter for jobs.example.');

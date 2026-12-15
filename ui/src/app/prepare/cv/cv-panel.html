@@ -34,10 +34,12 @@
       @if (!unread()) {
         <button type="button" class="btn" (click)="textOpen.set(true)">{{ w.text }}</button>
       }
-      @if (uploading() === null) {
-        <button type="button" class="btn" (click)="choose()">{{ w.replace }}</button>
-      }
-      <button type="button" class="btn" (click)="remove()">{{ w.delete }}</button>
+      <button type="button" class="btn" [appWrite]="changing()" (click)="choose()">
+        {{ w.replace }}
+      </button>
+      <button type="button" class="btn" [appWrite]="changing()" (click)="remove()">
+        {{ w.delete }}
+      </button>
     </div>
     @if (uploading(); as name) {
       <app-cv-line class="note-line" kind="run" [label]="w.reading">{{
@@ -51,6 +53,7 @@
           [label]="w.notReplacedLabel"
           [text]="failed.text"
           [fix]="w.chooseAnother"
+          [busy]="changing()"
           (retried)="choose()"
         />
       } @else {
@@ -70,6 +73,7 @@
           [label]="w.findings.notRead"
           [text]="w.scan"
           [fix]="t().prepare.uploadText"
+          [busy]="changing()"
           (retried)="choose()"
         />
       } @else {
@@ -83,6 +87,7 @@
           [call]="cv.review"
           [advice]="response()!.advice"
           [busy]="busy()"
+          [sending]="starting()"
           [error]="startError()"
           (start)="startReview()"
         >
@@ -98,9 +103,10 @@
         <app-cv-line class="reading" kind="run" [label]="w.reading">{{
           w.readingFile(name)
         }}</app-cv-line>
-      } @else {
-        <button type="button" class="btn primary" (click)="choose()">{{ w.chooseFile }}</button>
       }
+      <button type="button" class="btn primary" [appWrite]="changing()" (click)="choose()">
+        {{ w.chooseFile }}
+      </button>
       @if (failure(); as failed) {
         <p class="error" role="alert">{{ failed.text }}</p>
       }

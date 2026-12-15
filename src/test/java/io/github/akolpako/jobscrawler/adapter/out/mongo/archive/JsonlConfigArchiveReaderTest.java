@@ -385,7 +385,7 @@ class JsonlConfigArchiveReaderTest {
 
         assertThat(archive.sources())
                 .extracting(SourceConfig::id, source -> source.limits().requestsPerDay())
-                .containsExactly(tuple("jobsch", 400), tuple("linkedin", 150), tuple("swissdevjobs", 200));
+                .containsExactly(tuple("jobsch", 400), tuple("linkedin", 80), tuple("swissdevjobs", 200));
     }
 
     @Test

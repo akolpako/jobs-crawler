@@ -1,9 +1,22 @@
+/* The list pane sets the width of the form, not the window: its narrow look follows the pane. */
+.collect-box {
+  container-type: inline-size;
+  margin-top: 16px;
+}
+/* One row at every width: only the source gives way. */
 .collect {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 14px;
-  margin-top: 16px;
+  gap: 14px;
+}
+.collect select {
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.collect .check,
+.collect .btn {
+  flex: none;
+  white-space: nowrap;
 }
 .check {
   display: flex;
@@ -15,6 +28,27 @@
   width: 16px;
   height: 16px;
   accent-color: var(--accent);
+}
+/* A phone in the longest language: without this the two texts alone are wider than the pane. */
+@container (width < 360px) {
+  .collect {
+    gap: 6px;
+  }
+  .collect select {
+    padding-left: 4px;
+    padding-right: 20px;
+    background-position:
+      right 10px center,
+      right 6px center;
+  }
+  .collect .check {
+    gap: 4px;
+    font-size: var(--t-meta);
+  }
+  .collect .btn {
+    padding-inline: 6px;
+    font-size: var(--t-meta);
+  }
 }
 .message {
   margin-top: 10px;

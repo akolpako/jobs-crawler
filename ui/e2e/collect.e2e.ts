@@ -1,3 +1,4 @@
+import { type Page } from '@playwright/test';
 import {
   expect,
   expectAccessible,
@@ -11,6 +12,74 @@ import {
 } from './fixtures';
 
 const PHONE = { width: 390, height: 844 };
+
+/** A source name longer than any pane has room for, to stand in the select of the start form. */
+const LONG_SOURCE = 'Example Systems Job Board of the Northern Cantons';
+
+/**
+ * How the start form lies in the list pane: its three controls in one row, each inside the pane, the label and the
+ * button on one line with nothing cut, and neither the form nor the page scrolling sideways.
+ */
+function startFormLayout(page: Page) {
+  return page.locator('app-runs-page .listcol').evaluate((pane) => {
+    const form = pane.querySelector('form')!;
+    const controls = [...form.querySelectorAll('select, label, button')];
+    const box = pane.getBoundingClientRect();
+    const boxes = controls.map((control) => control.getBoundingClientRect());
+    const lines = (element: Element) => {
+      const text = document.createRange();
+      text.selectNodeContents(element);
+      const rects = [...text.getClientRects()].filter((rect) => rect.height > 0);
+      const top = Math.min(...rects.map((rect) => rect.top));
+      const bottom = Math.max(...rects.map((rect) => rect.bottom));
+      return bottom - top < 2 * parseFloat(getComputedStyle(element).fontSize) ? 1 : 2;
+    };
+    const middles = boxes.map((rect) => rect.top + rect.height / 2);
+    return {
+      controls: controls.length,
+      oneRow: Math.max(...middles) - Math.min(...middles) <= 1,
+      inside: boxes.every((rect) => rect.left >= box.left && rect.right <= box.right + 0.5),
+      textLines: controls.slice(1).map(lines),
+      cut: controls.slice(1).some((control) => control.scrollWidth > control.clientWidth),
+      formScrolls: form.scrollWidth > form.clientWidth,
+      pageScrolls: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+}
+
+test.describe('The start of a run', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/sources', async (route) => {
+      const response = await route.fetch();
+      const [first, ...rest] = await response.json();
+      const long = { ...first, enabled: false, badge: { ...first.badge, name: LONG_SOURCE } };
+      await route.fulfill({ response, json: [long, ...rest] });
+    });
+  });
+
+  for (const language of ['en', 'ru', 'de'] as const) {
+    for (const width of [320, 390, 900, 1920]) {
+      test(`stands in one row at ${width}px, ${language}`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        await speaking(page, language);
+        await page.goto('/collect/runs');
+        const select = page.locator('app-runs-page form select');
+        await select.selectOption({ index: 1 });
+        await expect(select.locator('option:checked')).toContainText(LONG_SOURCE);
+
+        expect(await startFormLayout(page)).toEqual({
+          controls: 3,
+          oneRow: true,
+          inside: true,
+          textLines: [1, 1],
+          cut: false,
+          formScrolls: false,
+          pageScrolls: false,
+        });
+      });
+    }
+  }
+});
 
 /** The runs `E2eRuns` stores include a LinkedIn run the site stopped with its check three times in a row. */
 test.describe('Collect, runs', () => {

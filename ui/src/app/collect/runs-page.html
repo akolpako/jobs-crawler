@@ -13,36 +13,38 @@
 
     <!-- The form, the list and the pane come together once the reads that set their heights answer. -->
     @if (ready()) {
-      <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
-        <select
-          class="field"
-          [formField]="collectForm.source"
-          [attr.aria-label]="t().collect.runs.source"
-        >
-          <option value="">{{ t().collect.runs.allEnabled }}</option>
-          @for (source of sourceList(); track source.id) {
-            <option [value]="source.id">
-              {{ source.badge?.name ?? source.id
-              }}{{ source.enabled ? '' : t().collect.runs.disabled }}
-            </option>
-          }
-        </select>
-        <label class="check" [appTip]="t().collect.runs.dryRunHint">
-          <input
-            type="checkbox"
-            [formField]="collectForm.dryRun"
-            aria-describedby="dry-run-hint"
-          />{{ t().collect.runs.dryRun }}</label
-        >
-        <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
-        <button
-          type="submit"
-          class="btn primary"
-          [appWrite]="collectForm().submitting() || pipeline.busyActs().includes('collect')"
-        >
-          {{ t().collect.runs.collectNow }}
-        </button>
-      </form>
+      <div class="collect-box">
+        <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
+          <select
+            class="field"
+            [formField]="collectForm.source"
+            [attr.aria-label]="t().collect.runs.source"
+          >
+            <option value="">{{ t().collect.runs.allEnabled }}</option>
+            @for (source of sourceList(); track source.id) {
+              <option [value]="source.id">
+                {{ source.badge?.name ?? source.id
+                }}{{ source.enabled ? '' : t().collect.runs.disabled }}
+              </option>
+            }
+          </select>
+          <label class="check" [appTip]="t().collect.runs.dryRunHint">
+            <input
+              type="checkbox"
+              [formField]="collectForm.dryRun"
+              aria-describedby="dry-run-hint"
+            />{{ t().collect.runs.dryRun }}</label
+          >
+          <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
+          <button
+            type="submit"
+            class="btn primary"
+            [appWrite]="collectForm().submitting() || pipeline.busyActs().includes('collect')"
+          >
+            {{ t().collect.runs.collectNow }}
+          </button>
+        </form>
+      </div>
       <div aria-live="polite">
         @if (collectMessage(); as message) {
           <div class="message" [class]="'notice-' + message.kind">

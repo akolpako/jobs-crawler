@@ -1,9 +1,15 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { PipelineStore } from './pipeline-store';
 import { attention, PIPELINE, withBuiltIn } from './test-data';
 import { SETTINGS } from '../settings/ai/ai-testing';
 import { flushProblem } from '../api/problem-testing';
+import { Pipeline } from '../api/pipeline';
+import { expectOneRequestPerPress } from '../api/write-testing';
 import { source } from '../collect/test-data';
 import { I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -51,6 +57,13 @@ describe('PipelineStore', () => {
     return confirmation.question()?.title;
   }
 
+  async function readAgain(pipeline: Pipeline = PIPELINE): Promise<void> {
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne('/api/pipeline').flush(pipeline);
+    });
+  }
+
   it('asks before it collects and collects nothing on Cancel', async () => {
     const done = store.start();
 
@@ -59,24 +72,23 @@ describe('PipelineStore', () => {
     await done;
 
     http.expectNone({ method: 'POST', url: '/api/runs' });
-    expect(store.starting()).toBe(false);
+    expect(store.busyActs()).toEqual([]);
     expect(store.started()).toBe(0);
   });
 
   it('starts a collection of every enabled source and reads the pipeline again', async () => {
     const done = store.start();
-    expect(store.starting()).toBe(true);
+    expect(store.busyActs()).toEqual(['collect']);
     await askedToCollect();
     confirmation.answer(true);
 
     const request = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/runs' }));
     expect(request.request.body).toEqual({ source: null, dryRun: false });
     request.flush({ runIds: ['r1'] });
+    await readAgain();
     await done;
-    TestBed.tick();
 
-    http.expectOne('/api/pipeline');
-    expect(store.starting()).toBe(false);
+    expect(store.busyActs()).toEqual([]);
     expect(store.started()).toBe(1);
     expect(store.startError()).toBeNull();
   });
@@ -91,6 +103,7 @@ describe('PipelineStore', () => {
       'A collection is already running: runs r1',
       { runIds: ['r1'] },
     );
+    await readAgain();
     await done;
 
     expect(store.startError()).toBe('A collection is already running.');
@@ -106,6 +119,7 @@ describe('PipelineStore', () => {
       'A collection is already running: runs r1',
       { runIds: ['r1'] },
     );
+    await readAgain();
     await done;
 
     await TestBed.inject(I18n).use('ru');
@@ -147,7 +161,7 @@ describe('PipelineStore', () => {
       await done;
 
       http.expectNone({ method: 'POST', url: '/api/evaluation/runs' });
-      expect(store.starting()).toBe(false);
+      expect(store.busyActs()).toEqual([]);
     });
 
     it('starts the built-in run and reads the pipeline again', async () => {
@@ -159,10 +173,9 @@ describe('PipelineStore', () => {
       (
         await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/evaluation/runs' }))
       ).flush({ runId: 'run-7' });
+      await readAgain();
       await done;
-      TestBed.tick();
 
-      http.expectOne('/api/pipeline');
       expect(store.startError()).toBeNull();
       expect(store.started()).toBe(0);
     });
@@ -178,6 +191,7 @@ describe('PipelineStore', () => {
         'The evaluation is already running: run-7',
         { runIds: ['run-7'] },
       );
+      await readAgain();
       await done;
 
       expect(store.startError()).toBe(
@@ -195,6 +209,7 @@ describe('PipelineStore', () => {
         409,
         'Nothing waits for the evaluation.',
       );
+      await readAgain();
       await done;
 
       expect(store.startError()).toBe('Nothing waits for the evaluation.');
@@ -211,9 +226,122 @@ describe('PipelineStore', () => {
 
       const done = store.act('stop');
       http.expectOne({ method: 'POST', url: '/api/evaluation/runs/run-7/stop' }).flush({});
+      await readAgain(
+        withBuiltIn({
+          state: 'running',
+          runId: 'run-7',
+          taken: 3,
+          costUsd: 0.05,
+          costLimitUsd: 1.5,
+        }),
+      );
       await done;
 
       expect(store.stages()[1].state).toBe('evaluated 3 · $0.05 of $1.50');
+    });
+  });
+
+  describe('one start or stop of a stage at a time', () => {
+    const RUNNING = withBuiltIn({ state: 'running', runId: 'run-7' });
+
+    async function startCollect(): Promise<TestRequest> {
+      await askedToCollect();
+      confirmation.answer(true);
+      return vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/runs' }));
+    }
+
+    it('asks one question and sends one collection for two presses', async () => {
+      const done = store.act('collect');
+      void store.act('collect');
+
+      (await startCollect()).flush({ runIds: ['r1'] });
+      await readAgain();
+      await done;
+
+      http.expectNone('/api/sources');
+      http.expectNone({ method: 'POST', url: '/api/runs' });
+    });
+
+    it('stays busy after the answer until the pipeline is read again', async () => {
+      const done = store.act('collect');
+      (await startCollect()).flush({ runIds: ['r1'] });
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+
+      void store.act('collect');
+
+      expect(store.busyActs()).toEqual(['collect']);
+      http.expectNone('/api/sources');
+      await readAgain();
+      await done;
+      expect(store.busyActs()).toEqual([]);
+    });
+
+    it('does not count a read asked before the answer', async () => {
+      const done = store.act('collect');
+      const post = await startCollect();
+      store.reload();
+      TestBed.tick();
+      const before = http.expectOne('/api/pipeline');
+
+      post.flush({ runIds: ['r1'] });
+      await new Promise((resolve) => setTimeout(resolve));
+      before.flush(PIPELINE);
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+
+      expect(store.busyActs()).toEqual(['collect']);
+      await readAgain();
+      await done;
+      expect(store.busyActs()).toEqual([]);
+    });
+
+    it('leaves the other stage free', async () => {
+      const collecting = store.act('collect');
+      await askedToCollect();
+
+      void store.stopEvaluation('run-7');
+
+      expect(store.busyActs()).toEqual(['collect', 'evaluate', 'stop']);
+      http.expectOne({ method: 'POST', url: '/api/evaluation/runs/run-7/stop' }).flush({});
+      await readAgain();
+      await vi.waitFor(() => expect(store.busyActs()).toEqual(['collect']));
+      confirmation.answer(false);
+      await collecting;
+    });
+
+    it.each([409, 500, 0])('collects again after an answer of %i', async (status) => {
+      const done = store.act('collect');
+      const post = await startCollect();
+      if (status === 0) post.error(new ProgressEvent('error'));
+      else post.flush(null, { status, statusText: 'Refused' });
+      await readAgain();
+      await done;
+
+      void store.act('collect');
+
+      await askedToCollect();
+      confirmation.answer(false);
+    });
+
+    it('sends one stop for two presses and stops again after a refusal', async () => {
+      store.reload();
+      TestBed.tick();
+      http.expectOne('/api/pipeline').flush(RUNNING);
+      await vi.waitFor(() => expect(store.value()).not.toBeNull());
+
+      const last = await expectOneRequestPerPress({
+        http,
+        request: { method: 'POST', url: '/api/evaluation/runs/run-7/stop' },
+        press: () => void store.act('stop'),
+        settle: async () => {
+          await readAgain(RUNNING);
+          await vi.waitFor(() => expect(store.busyActs()).toEqual([]));
+        },
+      });
+
+      last.flush({});
+      await readAgain(RUNNING);
     });
   });
 });

@@ -13,7 +13,12 @@ import { PipelineStore } from '../pipeline/pipeline-store';
   imports: [AttentionList],
   template: `
     @if (problem(); as item) {
-      <app-attention class="problem" [items]="[item]" (acted)="pipeline.act($event)" />
+      <app-attention
+        class="problem"
+        [items]="[item]"
+        [busy]="pipeline.busyActs()"
+        (acted)="pipeline.act($event)"
+      />
     }
   `,
   styles: `

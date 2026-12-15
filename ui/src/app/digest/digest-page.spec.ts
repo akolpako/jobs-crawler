@@ -8,7 +8,10 @@ import { provideRouter } from '@angular/router';
 import { flushProblem } from '../api/problem-testing';
 import { Stats } from '../api/stats';
 import { launch, run, source } from '../collect/test-data';
-import { attention, PIPELINE } from '../pipeline/test-data';
+import { attention, PIPELINE, withBuiltIn } from '../pipeline/test-data';
+import { PipelineStore } from '../pipeline/pipeline-store';
+import { SETTINGS } from '../settings/ai/ai-testing';
+import { Confirmation } from '../shared/confirm/confirmation';
 import { DigestPage, isoDay } from './digest-page';
 import { formatsIn } from '../i18n/i18n-testing';
 
@@ -280,5 +283,33 @@ describe('DigestPage', () => {
         expect.stringContaining('requests today'),
       ],
     ]);
+  });
+
+  it('sends one start for the fix button of a row and the Play of its stage', async () => {
+    const stopped = withBuiltIn({ state: 'idle', canStart: true, blockedBy: null }, [
+      attention({ kind: 'evaluation_failed', reason: 'rate_limited' }),
+    ]);
+    TestBed.inject(PipelineStore).reload();
+    TestBed.tick();
+    http.expectOne('/api/pipeline').flush(stopped);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const fix = () => element.querySelector<HTMLButtonElement>('app-attention button')!;
+    const play = () =>
+      element.querySelector<HTMLButtonElement>('[data-stage=evaluate] button.run')!;
+    const confirmation = TestBed.inject(Confirmation);
+
+    fix().click();
+    fix().click();
+    play().click();
+    http.expectOne('/api/model/settings').flush(SETTINGS);
+    await vi.waitFor(() => expect(confirmation.question()).not.toBeNull());
+    fixture.detectChanges();
+
+    expect([fix(), play()].map((button) => button.getAttribute('aria-busy'))).toEqual([
+      'true',
+      'true',
+    ]);
+    confirmation.answer(false);
   });
 });

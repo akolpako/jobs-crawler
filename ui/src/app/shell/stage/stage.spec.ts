@@ -179,6 +179,25 @@ describe('Stage', () => {
       expect((element.querySelector('button.run.stop') as HTMLButtonElement).disabled).toBe(true);
     });
 
+    it.each(['collect', 'evaluate', 'stop'] as const)(
+      'keeps the busy %s button focusable and takes no press',
+      (act) => {
+        const { element, fixture } = render({ run: { act, tip: 'Run' } });
+        fixture.componentRef.setInput('busy', true);
+        fixture.detectChanges();
+        const pressed: StageAct[] = [];
+        fixture.componentInstance.act.subscribe((it) => pressed.push(it));
+        const button = element.querySelector('button.run') as HTMLButtonElement;
+
+        button.click();
+
+        expect(pressed).toEqual([]);
+        expect(button.disabled).toBe(false);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-busy')).toBe('true');
+      },
+    );
+
     it('greys play out when nothing waits', () => {
       const { element } = render({ run: { act: 'off', tip: 'Nothing to evaluate' } });
 

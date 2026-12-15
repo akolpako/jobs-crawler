@@ -253,7 +253,13 @@
         } @else if (mergeSearch().trim()) {
           <p class="note">{{ t().companies.noOther(mergeSearch().trim()) }}</p>
         }
-        <button type="button" class="btn" [disabled]="!mergeWith()" (click)="merge()">
+        <button
+          type="button"
+          class="btn"
+          [disabled]="!mergeWith()"
+          [appWrite]="merging()"
+          (click)="merge()"
+        >
           @if (mergeName(); as name) {
             {{ t().companies.mergeInto(name, company.name) }}
           } @else {

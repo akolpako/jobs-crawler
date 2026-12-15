@@ -473,6 +473,82 @@ describe('CompaniesPage', () => {
     );
   });
 
+  describe('a repeated press on Merge', () => {
+    const MERGE_URL = { method: 'POST', url: '/api/companies/c1/merge' };
+
+    const button = () =>
+      element.querySelector<HTMLButtonElement>('section[aria-label="Merge"] > button')!;
+    const busy = () => [button().getAttribute('aria-disabled'), button().getAttribute('aria-busy')];
+    const confirmation = () => TestBed.inject(Confirmation);
+
+    async function released(): Promise<void> {
+      await vi.waitFor(() => {
+        harness.detectChanges();
+        expect(busy()).toEqual([null, null]);
+      });
+    }
+
+    async function goAhead(): Promise<TestRequest> {
+      confirmation().answer(true);
+      return vi.waitFor(() => http.expectOne(MERGE_URL));
+    }
+
+    it('asks one question and sends one merge', async () => {
+      await open('/companies?id=c1');
+      await questionOnMerge();
+      confirmation().answer(false);
+      await released();
+      const ask = vi.spyOn(confirmation(), 'ask');
+
+      button().focus();
+      button().click();
+      button().click();
+      const post = await goAhead();
+      button().click();
+      TestBed.tick();
+
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(busy()).toEqual(['true', 'true']);
+      expect(document.activeElement).toBe(button());
+      http.expectNone(MERGE_URL);
+      post.flush(company({ aliases: ['Halden Payments'], version: 3 }));
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne('/api/vacancies?companyId=c1&page=0').flush(VACANCIES);
+      });
+    });
+
+    it('is not busy after Cancel', async () => {
+      await open('/companies?id=c1');
+      await questionOnMerge();
+
+      confirmation().answer(false);
+      await released();
+
+      button().click();
+      expect(confirmation().question()).not.toBeNull();
+      confirmation().answer(false);
+    });
+
+    it.each([409, 500, 0])(
+      'keeps the chosen record and merges again after an answer of %i',
+      async (status) => {
+        await open('/companies?id=c1');
+        await questionOnMerge();
+        const post = await goAhead();
+
+        if (status === 0) post.error(new ProgressEvent('error'));
+        else post.flush(null, { status, statusText: 'Refused' });
+        await released();
+
+        expect(element.querySelector('.notice-error')).not.toBeNull();
+        button().click();
+        (await goAhead()).flush(null, { status: 500, statusText: 'Down' });
+        await render();
+      },
+    );
+  });
+
   it('adds a company by hand and selects it', async () => {
     await open('/companies');
 

@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { IconKind, StatusIcon } from '../../shared/status-icon/status-icon';
 import { I18n } from '../../i18n/i18n';
 import { StageAct } from '../../shell/stage/stage-view';
+import { WriteControl } from '../../shared/writes';
 
 /** Something that needs the user, and the one fix for it: a screen to go to or a run to start again. */
 export interface AttentionItem {
@@ -22,7 +23,7 @@ export interface AttentionItem {
 /** The rows of Needs attention on the Digest: an icon, one sentence and a button named after the fix. */
 @Component({
   selector: 'app-attention',
-  imports: [StatusIcon, RouterLink],
+  imports: [StatusIcon, RouterLink, WriteControl],
   template: `
     @if (items().length > 0) {
       <ul class="attn">
@@ -31,7 +32,14 @@ export interface AttentionItem {
             <app-status-icon [kind]="item.status" [label]="item.label" reach />
             <span class="text">{{ item.text }}</span>
             @if (item.fix && item.act; as act) {
-              <button type="button" class="btn" (click)="acted.emit(act)">{{ item.fix }}</button>
+              <button
+                type="button"
+                class="btn"
+                [appWrite]="busy().includes(act)"
+                (click)="acted.emit(act)"
+              >
+                {{ item.fix }}
+              </button>
             } @else if (item.fix) {
               <a class="btn" [routerLink]="item.link" [queryParams]="item.queryParams ?? null">{{
                 item.fix
@@ -82,6 +90,8 @@ export interface AttentionItem {
 export class AttentionList {
   protected readonly t = inject(I18n).t;
   readonly items = input.required<readonly AttentionItem[]>();
+  /** The acts that are being sent; the buttons of their rows are busy. */
+  readonly busy = input<readonly StageAct[]>([]);
   /** The button of a row that starts a run again was pressed. */
   readonly acted = output<StageAct>();
 }

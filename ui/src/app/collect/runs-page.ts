@@ -33,6 +33,8 @@ import { Tip } from '../shared/tip/tip';
 import { Who } from '../shared/who/who';
 import { AttentionList } from '../digest/attention/attention';
 import { shownOnce } from '../shared/shown-once';
+import { injectNextChange } from '../shared/next-change';
+import { WriteControl } from '../shared/writes';
 import { phoneWidth } from '../evaluate/phone';
 import { CompanyLogos } from '../api/company-logos';
 import {
@@ -75,6 +77,7 @@ const NEW_SHOWN = 3;
     EmptyState,
     LoadProblem,
     AttentionList,
+    WriteControl,
     Tip,
     Who,
   ],
@@ -88,6 +91,7 @@ export class RunsPage {
   protected readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
   private readonly router = inject(Router);
+  private readonly nextChange = injectNextChange();
   protected readonly logos = inject(CompanyLogos);
   protected readonly phone = phoneWidth();
 
@@ -289,29 +293,44 @@ export class RunsPage {
 
   protected start(event: Event): void {
     event.preventDefault();
-    submit(this.collectForm, async () => {
-      const { source, dryRun } = this.collect();
-      const ask = { source: source || null, dryRun };
-      this.collectMessage.set(null);
-      const words = { t: this.t(), f: this.i18n.formats() };
-      if (!(await this.confirmation.ask(await collectQuestionNow(words, this.api, ask)))) return;
-      try {
-        const started = await this.api.startCollection(ask);
-        const runs = await Promise.all(started.runIds.map((id) => this.api.run(id)));
-        this.collectMessage.set(collectMessage(this.t(), runs));
-      } catch (error) {
-        const text =
-          error instanceof HttpErrorResponse && error.status === 409 && error.error?.runIds
-            ? this.t().collect.runs.alreadyRunning
-            : problemMessage(error, this.t().problem);
-        this.collectMessage.set({ kind: 'error', text, skipped: [] });
-      }
-      this.pageIndex.set(0);
-      this.picked.set(null);
-      this.keep({ launch: null }); // the new start is shown, not the one picked before
-      this.pipeline.refresh();
-    });
+    submit(this.collectForm, () =>
+      this.pipeline.write('collect', () => this.askAndCollect(), this.readLaunches),
+    );
   }
+
+  private async askAndCollect(): Promise<boolean> {
+    const { source, dryRun } = this.collect();
+    const ask = { source: source || null, dryRun };
+    this.collectMessage.set(null);
+    const words = { t: this.t(), f: this.i18n.formats() };
+    if (!(await this.confirmation.ask(await collectQuestionNow(words, this.api, ask))))
+      return false;
+    try {
+      const started = await this.api.startCollection(ask);
+      const runs = await Promise.all(started.runIds.map((id) => this.api.run(id)));
+      this.collectMessage.set(collectMessage(this.t(), runs));
+    } catch (error) {
+      const text =
+        error instanceof HttpErrorResponse && error.status === 409 && error.error?.runIds
+          ? this.t().collect.runs.alreadyRunning
+          : problemMessage(error, this.t().problem);
+      this.collectMessage.set({ kind: 'error', text, skipped: [] });
+    }
+    this.pageIndex.set(0);
+    this.picked.set(null);
+    this.keep({ launch: null }); // the new start is shown, not the one picked before
+    this.pipeline.collected();
+    return true;
+  }
+
+  /** The buttons that start a collection here stay busy until the list shows the start. */
+  protected readonly readLaunches = (): Promise<void> => {
+    const shown = this.nextChange(() =>
+      this.launches.hasValue() ? this.launches.value() : this.launches.error(),
+    );
+    this.launches.reload();
+    return shown;
+  };
 }
 
 /** A new vacancy of a start in its pane. */

@@ -183,6 +183,8 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await saveKey(request, NO_MODEL_KEY);
       await evaluateFromDigest(page);
       await expect(tile(page).locator('.bdg.warn')).toBeVisible();
+      // The focus may be on play, back from the question, with its bubble: not part of this picture.
+      await tile(page).locator('button.run').blur();
 
       await expect(page.locator('app-digest-page .box.flow')).toHaveScreenshot(
         `built-in-failed-flow-${look}.png`,

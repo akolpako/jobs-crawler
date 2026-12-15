@@ -262,10 +262,14 @@
     .work {
       grid-template-rows: auto minmax(0, 1fr);
     }
-    /* Relative, not static: the strip's absolutely placed screen-reader texts stay inside its scroller. */
+    /* Relative, not static: the strip's absolutely placed screen-reader texts stay inside its scroller. The strip
+       keeps its 50px row; an error of a start takes a row of its own below it, the width of the screen. */
     .topbar {
       position: relative;
-      height: 50px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 50px auto;
+      align-items: center;
       padding: 0 8px;
     }
   }
@@ -515,14 +519,18 @@
     margin-left: 12px;
     white-space: nowrap;
   }
-  /* On a phone the strip takes the whole line: an error of the start hangs under it. */
+  /* On a phone the error of a start has a row of its own under the strip: it wraps, never leaves the screen and
+     covers nothing. */
   @media (max-width: 899px) {
     .start-error {
-      position: absolute;
-      top: 100%;
-      right: 8px;
-      z-index: 6;
+      min-width: 0;
       margin-left: 0;
+      white-space: normal;
+    }
+    .start-error > .notice-warn {
+      display: block;
+      margin-bottom: 8px;
+      overflow-wrap: anywhere;
     }
   }
 }

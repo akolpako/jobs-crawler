@@ -305,7 +305,7 @@ describe('RunsPage', () => {
     http.expectNone({ method: 'POST', url: '/api/runs' });
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(element.querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(false);
+      expect(element.querySelector('button[type=submit]')?.hasAttribute('aria-busy')).toBe(false);
     });
   });
 
@@ -358,6 +358,42 @@ describe('RunsPage', () => {
     );
   });
 
+  describe('the fix of a failed run', () => {
+    const FAILED = launch({ runs: [run({ status: 'failed', errors: ['jobs.ch answered 503'] })] });
+
+    const fix = () => element.querySelector<HTMLButtonElement>('app-attention button')!;
+    const collectNow = () => element.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const busy = () => [fix(), collectNow()].map((button) => button.getAttribute('aria-disabled'));
+
+    async function pressTwice(): Promise<TestRequest> {
+      fix().click();
+      fix().click();
+      await vi.waitFor(() => http.expectOne('/api/sources').flush(SOURCES));
+      const confirmation = TestBed.inject(Confirmation);
+      await vi.waitFor(() => expect(confirmation.question()).not.toBeNull());
+      confirmation.answer(true);
+      return vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/runs' }));
+    }
+
+    it('starts once, with Collect now busy too, until the list is read again', async () => {
+      await answerLaunches([FAILED]);
+
+      const post = await pressTwice();
+      collectNow().click();
+      TestBed.tick();
+
+      expect(busy()).toEqual(['true', 'true']);
+      http.expectNone('/api/sources');
+      post.flush({ runIds: ['r1'] });
+      await answerReload([FAILED]);
+      await vi.waitFor(() => {
+        answerPipeline();
+        fixture.detectChanges();
+        expect(busy()).toEqual([null, null]);
+      });
+    });
+  });
+
   it('says so when a collection is already running', async () => {
     await answerLaunches([]);
 
@@ -384,7 +420,7 @@ describe('RunsPage', () => {
   it('reads the runs again when the strip started a collection', async () => {
     await answerLaunches([]);
 
-    TestBed.inject(PipelineStore).refresh();
+    TestBed.inject(PipelineStore).collected();
 
     await answerReload([launch()]);
     expect(element.querySelectorAll('app-run-list li')).toHaveLength(1);

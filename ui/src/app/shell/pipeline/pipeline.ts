@@ -19,7 +19,7 @@ import { StageAct, StageView } from '../stage/stage-view';
           [stage]="stage"
           [size]="size()"
           [current]="stage.key === current()"
-          [startDisabled]="starting()"
+          [busy]="!!stage.run && busy().includes(stage.run.act)"
           (act)="act.emit($event)"
         ></li>
         @if (!last) {
@@ -195,8 +195,8 @@ export class Pipeline {
   /** Key of the open stage; `null` on a screen outside the pipeline. */
   readonly current = input<string | null>(null);
   readonly size = input<'strip' | 'large'>('strip');
-  /** A start request is on its way. */
-  readonly starting = input(false);
+  /** The acts that are being sent; their buttons are busy. */
+  readonly busy = input<readonly StageAct[]>([]);
   /** The round button of a stage was pressed. */
   readonly act = output<StageAct>();
 }

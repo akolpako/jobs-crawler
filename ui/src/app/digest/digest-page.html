@@ -25,7 +25,7 @@
         <app-pipeline
           [stages]="pipeline.stages()"
           size="large"
-          [starting]="pipeline.starting()"
+          [busy]="pipeline.busyActs()"
           (act)="pipeline.act($event)"
         />
       </div>
@@ -44,7 +44,11 @@
       @if (shown().pipeline) {
         <div class="box">
           <h2>{{ t().digest.attention }}</h2>
-          <app-attention [items]="attention()" (acted)="pipeline.act($event)" />
+          <app-attention
+            [items]="attention()"
+            [busy]="pipeline.busyActs()"
+            (acted)="pipeline.act($event)"
+          />
         </div>
         <div class="box">
           <h2>

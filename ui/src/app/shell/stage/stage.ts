@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { I18n } from '../../i18n/i18n';
 import { StagePicture } from '../../shared/stage-picture/stage-picture';
 import { Tip } from '../../shared/tip/tip';
+import { WriteControl } from '../../shared/writes';
 import { StageAct, stageTip, StageView } from './stage-view';
 
 /**
@@ -16,7 +17,7 @@ import { StageAct, stageTip, StageView } from './stage-view';
  */
 @Component({
   selector: 'li[app-stage]',
-  imports: [RouterLink, StagePicture, Tip],
+  imports: [RouterLink, StagePicture, Tip, WriteControl],
   template: `
     @if (size() === 'strip') {
       <a
@@ -96,7 +97,7 @@ import { StageAct, stageTip, StageView } from './stage-view';
             [appTip]="run.tip"
             tipSilent
             [attr.aria-label]="run.tip"
-            [disabled]="startDisabled()"
+            [appWrite]="busy()"
             (click)="act.emit('stop')"
           >
             <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -125,9 +126,8 @@ import { StageAct, stageTip, StageView } from './stage-view';
             [appTip]="run.tip"
             tipSilent
             [attr.aria-label]="run.tip"
-            [disabled]="
-              run.act === 'off' || startDisabled() || (run.act === 'collect' && stage().running)
-            "
+            [disabled]="run.act === 'off' || (run.act === 'collect' && stage().running)"
+            [appWrite]="busy()"
             (click)="act.emit(run.act)"
           >
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1 L11 6 L2 11 Z" /></svg>
@@ -151,8 +151,8 @@ export class Stage {
   readonly stage = input.required<StageView>();
   readonly current = input(false);
   readonly size = input<'strip' | 'large'>('strip');
-  /** Greys out the play button, such as while a start request is on its way. */
-  readonly startDisabled = input(false);
+  /** A start or a stop of this stage is being sent. */
+  readonly busy = input(false);
   /** The round button was pressed: start a collection, start the built-in evaluation or stop it. */
   readonly act = output<StageAct>();
 

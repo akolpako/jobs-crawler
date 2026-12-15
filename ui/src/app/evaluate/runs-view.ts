@@ -19,6 +19,7 @@ import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionItem, AttentionList } from '../digest/attention/attention';
 import { EvaluationProblem } from './evaluation-problem';
 import { shownOnce } from '../shared/shown-once';
+import { injectNextChange } from '../shared/next-change';
 import { RunDay, RunList, RunRow } from '../shared/run-list/run-list';
 import { Formats, I18n } from '../i18n/i18n';
 import { Sheet } from '../shared/sheet/sheet';
@@ -176,9 +177,9 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
             [builtIn]="builtIn"
             [title]="title()"
             [pricesAsOf]="pricesAsOf()"
-            [stopping]="pipeline.starting()"
-            (stop)="pipeline.stopEvaluation(run()!.id)"
-            (acted)="pipeline.act($event)"
+            [busy]="pipeline.busyActs()"
+            (stop)="pipeline.stopEvaluation(run()!.id, readBuiltIns)"
+            (acted)="pipeline.act($event, readBuiltIns)"
           />
         } @else if (ready() && run(); as run) {
           <div class="screen-head">
@@ -279,6 +280,16 @@ export class EvaluationRunsView {
       ? [builtIn.state, builtIn.runId, builtIn.taken, builtIn.lastEnded?.runId].join('|')
       : null;
   });
+
+  private readonly nextChange = injectNextChange();
+  /** The pane of a built-in run shows the list: its buttons stay busy until the list is read again. */
+  protected readonly readBuiltIns = (): Promise<void> => {
+    const shown = this.nextChange(() =>
+      this.builtIns.hasValue() ? this.builtIns.value() : this.builtIns.error(),
+    );
+    this.builtIns.reload();
+    return shown;
+  };
 
   /** The first state seen is the one the list was read in; only a later change reads it again. */
   constructor() {

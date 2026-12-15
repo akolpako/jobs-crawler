@@ -35,7 +35,11 @@
           />{{ t().collect.runs.dryRun }}</label
         >
         <span id="dry-run-hint" class="sr-only">{{ t().collect.runs.dryRunHint }}</span>
-        <button type="submit" class="btn primary" [disabled]="collectForm().submitting()">
+        <button
+          type="submit"
+          class="btn primary"
+          [appWrite]="collectForm().submitting() || pipeline.busyActs().includes('collect')"
+        >
           {{ t().collect.runs.collectNow }}
         </button>
       </form>
@@ -112,7 +116,11 @@
     </div>
     @if (run.problems.length > 0) {
       <section class="problems">
-        <app-attention [items]="run.problems" (acted)="pipeline.act($event)" />
+        <app-attention
+          [items]="run.problems"
+          [busy]="pipeline.busyActs()"
+          (acted)="pipeline.act($event, readLaunches)"
+        />
       </section>
     }
     @if (run.sources.length > 0 && phone()) {

@@ -69,6 +69,34 @@ describe('AttentionList', () => {
     expect(acts).toEqual(['evaluate']);
   });
 
+  it('marks busy only the button of an act being sent', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(AttentionList);
+    fixture.componentRef.setInput('items', [
+      { status: 'fail', text: 'Evaluation stopped.', fix: 'Try again', act: 'evaluate' },
+      { status: 'fail', text: 'jobs.ch failed.', fix: 'Collect again', act: 'collect' },
+    ]);
+    fixture.componentRef.setInput('busy', ['evaluate', 'stop']);
+    fixture.detectChanges();
+    const acts: string[] = [];
+    fixture.componentInstance.acted.subscribe((act) => acts.push(act));
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+
+    buttons.forEach((button) => button.click());
+
+    expect(acts).toEqual(['collect']);
+    expect(
+      buttons.map((button) => [
+        button.getAttribute('aria-disabled'),
+        button.getAttribute('aria-busy'),
+        button.disabled,
+      ]),
+    ).toEqual([
+      ['true', 'true', false],
+      [null, null, false],
+    ]);
+  });
+
   it('says the word it is given on the icon and keeps the word of the other states', () => {
     const element = render([
       { status: 'idle', label: 'Waiting', text: '9 wait.', fix: 'Evaluate', link: '/evaluate' },

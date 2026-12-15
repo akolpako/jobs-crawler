@@ -13,11 +13,16 @@ a {
   stroke-width: 1.5;
 }
 
-/* Strip: a tab on the app background */
+/* Strip: a tab on the app background. The space at both edges is the same to the eye: 8px before the picture, whose
+   drawn edge lies 1 to 3px inside its box, and 10px after the last mark, which is drawn to its edge; the round button
+   brings its 10px with it. Under 900px it is 4px and 6px. */
 :host(.strip) {
   gap: 0;
-  padding-right: 6px;
   border-radius: var(--r-m);
+}
+/* The drawing of Prepare has its pen at the right edge of its box and nothing at the left: moved to the middle. */
+:host(.strip[data-stage='prepare']) .pic {
+  translate: -1.375px 0;
 }
 :host(.strip:hover) {
   background: var(--nav-active);
@@ -30,11 +35,23 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 4px 6px 10px;
+  padding: 6px 4px 6px 8px;
   color: var(--muted);
   font-size: var(--t-body);
   font-weight: 500;
   white-space: nowrap;
+}
+:host(.strip) > a:last-child:not(.run) {
+  padding-right: 10px;
+}
+/* What ends the stage is not drawn to the edge of its box: the last glyph of the word has its side bearing, and the
+   pale `AI` without a count has no frame and sits in the middle of its 18px. Pulled out so that they end 10px from the
+   edge too. */
+:host(.strip) > a:last-child:not(.run) > .word:last-child {
+  margin-right: -0.5px;
+}
+:host(.strip) > a:last-child:not(.run) > .cnt.ai.none:last-child {
+  margin-right: -5px;
 }
 :host(.strip:hover) > a,
 :host(.strip.current) > a {
@@ -122,7 +139,7 @@ a.run.off:hover {
 :host(.strip) .run {
   width: 20px;
   height: 20px;
-  margin-left: 2px;
+  margin: 0 10px 0 2px;
 }
 :host(.strip) .run svg {
   width: 8px;
@@ -145,28 +162,37 @@ a.run.off:hover {
 /* Phone and narrow window: a picture and its marks, the word only on the open stage; the others keep it for a screen
    reader and in the bubble. The open stage cuts its word before anything leaves the line. */
 @media (max-width: 899px) {
-  :host(.strip) {
-    padding-right: 0;
-  }
   :host(.strip) > a {
     gap: 2px;
-    padding: 6px 2px;
+    padding: 6px 2px 6px 4px;
+  }
+  :host(.strip) > a:last-child:not(.run) {
+    padding-right: 4px;
+  }
+  :host(.strip) > a:last-child:not(.run) > :is(.word, .cnt):last-child {
+    margin-right: 2px;
   }
   /* The stage is pressed by a finger: its link is 40px high and at least 40px wide, also when it is only a picture. */
   :host(.strip) > a:not(.run) {
-    justify-content: center;
     min-width: 40px;
     min-height: 40px;
+  }
+  /* A picture alone is in the middle of its 40px; before the round button, as before a mark, it stands 4px from the
+     edge, and the button keeps 6px. */
+  :host(.strip) > a:not(.run):last-child {
+    justify-content: center;
   }
   :host(.strip.current) {
     flex: 0 1 auto;
     min-width: 0;
-    padding-right: 4px;
   }
   :host(.strip.current) > a {
     min-width: 0;
     gap: 4px;
-    padding: 6px 4px 6px 6px;
+    padding: 6px 4px 6px 4px;
+  }
+  :host(.strip.current) > a:last-child:not(.run) {
+    padding-right: 4px;
   }
   :host(.strip:not(.current)) .word {
     position: absolute;
@@ -186,6 +212,9 @@ a.run.off:hover {
   :host(.strip) .run {
     flex: none;
   }
+  :host(.strip) > a:last-child:not(.run) > .cnt.ai.none:last-child {
+    margin-right: -2px;
+  }
   :host(.strip) .cnt {
     min-width: 16px;
     height: 16px;
@@ -194,7 +223,7 @@ a.run.off:hover {
     letter-spacing: 0;
   }
   :host(.strip) .run {
-    margin-left: 0;
+    margin: 0 6px 0 0;
   }
 }
 

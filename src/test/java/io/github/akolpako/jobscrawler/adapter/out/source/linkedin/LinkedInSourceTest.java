@@ -159,7 +159,7 @@ class LinkedInSourceTest extends VacancySourceContract {
     void defaultConfig_hasNoKeywordsAndTheLimitsOfTheGuestSearch() {
         assertThat(source.defaultConfig()).satisfies(config -> {
             assertThat(config.keywords()).isEmpty();
-            assertThat(config.limits()).isEqualTo(new SourceLimits(10, 50, 8000, 360, 150));
+            assertThat(config.limits()).isEqualTo(new SourceLimits(3, 10, 8000, 360, 80));
         });
     }
 

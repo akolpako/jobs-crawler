@@ -35,11 +35,12 @@ public class LinkedInSource implements VacancySource {
     private static final SourceBadge BADGE = new SourceBadge("LinkedIn", "L", "#0a66c2");
     private static final URI TERMS = URI.create("https://www.linkedin.com/legal/user-agreement");
     /**
-     * Off and without keywords. The guest search blocks fast: eight to twelve seconds between requests, six hours
-     * between runs, 150 requests a day, ten pages of ten cards a search.
+     * Off and without keywords. The guest search blocks fast, so the start is small and the user raises it: eight to
+     * twelve seconds between requests, six hours between runs, 80 requests a day, three pages of ten cards a search
+     * and ten texts a run.
      */
     private static final SourceConfig DEFAULT_CONFIG =
-            SourceConfig.unsaved(ID, false, List.of(), List.of(), new SourceLimits(10, 50, 8000, 360, 150));
+            SourceConfig.unsaved(ID, false, List.of(), List.of(), new SourceLimits(3, 10, 8000, 360, 80));
 
     private final RestClient client;
     private final Clock clock;

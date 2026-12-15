@@ -657,6 +657,8 @@ export class SourcesPage implements HasUnsavedChanges {
     }
     const question = resetQuestion(this.w(), this.formats(), stored, name);
     if (!(await this.confirmation.ask(question))) return;
+    // Now, not after the answer of the server: the busy button keeps the focus, and the user may take it elsewhere.
+    this.focusReset(source);
     try {
       const reset = await this.api.resetSourceLimits(source);
       this.sources.value.update((list) => list.map((it) => (it.id === source ? reset : it)));
@@ -672,8 +674,6 @@ export class SourcesPage implements HasUnsavedChanges {
         kind: 'error',
         text: running ? this.w().resetRunning(name) : problemMessage(error, this.t().problem),
       });
-    } finally {
-      this.focusReset(source);
     }
   }
 

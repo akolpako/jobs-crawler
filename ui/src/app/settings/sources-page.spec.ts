@@ -936,6 +936,19 @@ describe('SourcesPage', () => {
       expect(focused()).toBe('Reset limits of jobs.ch');
     });
 
+    it('leaves the focus where the user took it while the reset runs', async () => {
+      await open();
+      await confirmReset('jobs.ch');
+      TestBed.tick();
+      const elsewhere = card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!;
+
+      elsewhere.focus();
+      http.expectOne('/api/sources/jobsch/reset-limits').flush(JOBSCH);
+      await settle();
+
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
     it('shows the text of a refused reset', async () => {
       await open();
       await confirmReset('jobs.ch');

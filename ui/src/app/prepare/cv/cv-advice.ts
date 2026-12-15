@@ -8,6 +8,7 @@ import { shortDay } from '../../review/review-view';
 import { LoadProblem } from '../../shared/load-problem/load-problem';
 import { IconKind } from '../../shared/status-icon/status-icon';
 import { Tip } from '../../shared/tip/tip';
+import { WriteControl } from '../../shared/writes';
 import { CvLine } from './cv-line';
 import { modelName } from './cv-view';
 
@@ -44,7 +45,7 @@ interface Retry {
  */
 @Component({
   selector: 'app-cv-advice',
-  imports: [AttentionList, CvLine, LoadProblem, Tip],
+  imports: [AttentionList, CvLine, LoadProblem, Tip, WriteControl],
   template: `
     @let w = t().cv.advice;
     @let c = call();
@@ -53,7 +54,13 @@ interface Retry {
       <div class="foot">
         <span class="checked" [appTip]="signature()" tipReach>{{ checked() }}</span>
         @if (advice().blockedBy === null) {
-          <button type="button" class="btn" [appTip]="price()" (click)="start.emit()">
+          <button
+            type="button"
+            class="btn"
+            [appTip]="price()"
+            [appWrite]="sending()"
+            (click)="start.emit()"
+          >
             {{ w.again }}
           </button>
         }
@@ -80,13 +87,20 @@ interface Retry {
               [label]="retry.label"
               [text]="retry.text"
               [fix]="w.retry"
+              [busy]="sending()"
               (retried)="start.emit()"
             />
           }
         }
         @default {
           <div class="foot">
-            <button type="button" class="btn primary" [appTip]="askTip()" (click)="start.emit()">
+            <button
+              type="button"
+              class="btn primary"
+              [appTip]="askTip()"
+              [appWrite]="sending()"
+              (click)="start.emit()"
+            >
               {{ w.start }}
             </button>
           </div>
@@ -135,6 +149,8 @@ export class CvAdvicePart {
   readonly target = input<'cv' | 'vacancy'>('cv');
   /** The running call was started in another tab: the start answered 409. */
   readonly busy = input(false);
+  /** A start is in flight: its buttons take no press. */
+  readonly sending = input(false);
   /** The refusal of the last start, the server's sentence; `null` for none. */
   readonly error = input<string | null>(null);
   readonly start = output<void>();

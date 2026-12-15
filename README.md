@@ -1,8 +1,8 @@
 <h1 align="center">
   <picture>
+    <source media="(prefers-color-scheme: dark) and (min-width: 601px)" srcset="docs/images/banner-dark.svg">
     <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/banner-narrow-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/images/banner-narrow-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
     <img src="docs/images/banner-light.svg" alt="jobs-crawler: stop wasting time on the wrong jobs" width="100%">
   </picture>
 </h1>
@@ -33,9 +33,9 @@
 </p>
 
 <picture>
+  <source media="(prefers-color-scheme: dark) and (min-width: 601px)" srcset="docs/images/pipeline-dark.svg">
   <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/pipeline-narrow-dark.svg">
   <source media="(max-width: 600px)" srcset="docs/images/pipeline-narrow-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pipeline-dark.svg">
   <img src="docs/images/pipeline-light.svg" alt="Five stages: Collect searches your sites, Evaluate has the AI score each vacancy with reasons, Review is where you shortlist or reject, Prepare (optional) fits your CV, Applied tracks the answers" width="100%">
 </picture>
 

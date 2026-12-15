@@ -8,6 +8,9 @@ import { DestroyRef, DOCUMENT, inject } from '@angular/core';
 export const FOLLOW_UP_MS = 500;
 const FOLLOW_UP_PX = 32;
 
+/** The mouse events of a press before its click; a default action of `mousedown` is the focus. */
+const REST_OF_PRESS = ['mouseover', 'mouseenter', 'mousedown', 'mouseup'] as const;
+
 /** Where and when a click landed, by `performance.now()`. */
 interface Press {
   readonly x: number;
@@ -18,8 +21,9 @@ interface Press {
 /**
  * A write redraws the screen at once, so a link, a menu or a button may now stand under the pointer. The second click
  * of a double click or a double tap that started a write does nothing, whatever it lands on; a click elsewhere, a
- * later one or a key is taken as before. Created in the injection context of a screen, which calls `started()` when
- * a write begins:
+ * later one or a key is taken as before. The rest of that press does nothing either: the hover and the focus it
+ * gives to what stands there now would open a bubble or a menu under the finger. Created in the injection context
+ * of a screen, which calls `started()` when a write begins:
  *
  * ```ts
  * private readonly followUps = new FollowUpClicks();
@@ -36,6 +40,8 @@ export class FollowUpClicks {
    */
   private lastClick: Press | null = null;
   private writeClick: Press | null = null;
+  /** When the press now going on began, if it follows the one that started the write. */
+  private followUpDownAt: number | null = null;
 
   constructor() {
     const document = inject(DOCUMENT);
@@ -48,8 +54,26 @@ export class FollowUpClicks {
       }
       this.lastClick = press;
     };
+    // A press of a finger or a mouse starts with `pointerdown`; its mouse events come after it and hover and focus
+    // whatever stands under it.
+    const down = (event: MouseEvent) => {
+      const press = { x: event.clientX, y: event.clientY, at: performance.now() };
+      this.followUpDownAt = follows(this.writeClick, press) ? press.at : null;
+    };
+    const rest = (event: MouseEvent) => {
+      const downAt = this.followUpDownAt;
+      if (downAt === null || performance.now() - downAt >= FOLLOW_UP_MS) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
     document.addEventListener('click', click, true);
-    inject(DestroyRef).onDestroy(() => document.removeEventListener('click', click, true));
+    document.addEventListener('pointerdown', down, true);
+    REST_OF_PRESS.forEach((type) => document.addEventListener(type, rest, true));
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('click', click, true);
+      document.removeEventListener('pointerdown', down, true);
+      REST_OF_PRESS.forEach((type) => document.removeEventListener(type, rest, true));
+    });
   }
 
   /** A write begins now: the click that started it, if a click did; a key leaves the last click long past. */

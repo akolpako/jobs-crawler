@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets a version in two steps, because main takes changes only by pull request (CONTRIBUTING.md "Versions").
+# Sets a version in two steps, because main takes changes only by pull request (docs/development.md "Versions").
 #
 #   release.sh prepare X.Y.Z   from a fresh origin/main makes the branch release/X.Y.Z in which Unreleased of
 #                              CHANGELOG.md becomes "## X.Y.Z - <today>" with a new empty Unreleased above it,

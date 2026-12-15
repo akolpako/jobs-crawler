@@ -205,7 +205,7 @@
                     </annotationProcessorPaths>
                 </configuration>
             </plugin>
-            <!-- Size limits of CONTRIBUTING.md "Design": mvn verify fails past them. -->
+            <!-- Size limits of docs/code-style.md "Design": mvn verify fails past them. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-pmd-plugin</artifactId>
@@ -242,7 +242,7 @@
                     </execution>
                 </executions>
             </plugin>
-            <!-- Java format of CONTRIBUTING.md "Code style": mvn verify fails on unformatted code. -->
+            <!-- Java format of CONTRIBUTING.md "Checks before a push": mvn verify fails on unformatted code. -->
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>

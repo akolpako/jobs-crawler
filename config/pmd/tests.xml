@@ -3,7 +3,7 @@
          xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
-    <description>The rules of "Tests" in CONTRIBUTING.md that a build can check.</description>
+    <description>The rules of docs/testing.md that a build can check.</description>
 
     <exclude-pattern>.*/src/main/.*</exclude-pattern>
 

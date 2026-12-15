@@ -253,6 +253,33 @@ for (const { width, theme, language } of WIDTH_LOOKS) {
   });
 }
 
+const SCROLLING_WIDTHS = [900, 1024, 1179] as const;
+
+for (const width of SCROLLING_WIDTHS) {
+  test.describe(`The error of a start from a scrolled page at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    test('stays in view with the strip', async ({ page }) => {
+      await answerStarts(page, '/api/runs', { status: 400, detail: LONG_REFUSAL });
+      await page.goto('/collect/runs');
+      await page.locator(IN_STRIP.play).waitFor();
+      await page.locator('main#main').evaluate((main) => {
+        main.style.paddingBottom = '3000px';
+      });
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+      await startCollection(page, IN_STRIP);
+
+      const error = page.locator(IN_STRIP.error);
+      await expectReadable(page, error, LONG_REFUSAL);
+      await expect(error).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(IN_STRIP.play)).toBeInViewport({ ratio: 1 });
+      await expectControlsFree(page, IN_STRIP);
+    });
+  });
+}
+
 const FIX_WIDTHS = [...NARROW, ...WIDE];
 
 for (const width of FIX_WIDTHS) {

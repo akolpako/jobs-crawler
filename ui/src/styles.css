@@ -228,7 +228,7 @@
     }
   }
   /* The strip keeps its 50px row; the error of a start takes a row of its own below it, the width of the screen, so
-     it covers no stage and no button at any width. */
+     it covers no stage and no button at any width. Sticky, the error stays in view with the strip from 900px. */
   .topbar {
     position: sticky;
     top: 0;
@@ -241,10 +241,6 @@
     background: var(--bg);
     overflow-x: auto;
     scrollbar-width: none;
-  }
-  /* With an error the strip leaves with the page: a sticky one would keep the error over what scrolls under it. */
-  .topbar:has(.start-error > *) {
-    position: relative;
   }
   /* A screen: side panel and sheet, or the sheet alone. */
   .screen {

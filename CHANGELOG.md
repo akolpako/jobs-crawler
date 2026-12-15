@@ -1,0 +1,24 @@
+# Changelog
+
+What changed for someone who runs jobs-crawler, newest first. A version is a tag `vX.Y.Z` on `main`; `main` between two tags holds work that is not released yet. Install and update to the newest tag (see "Run" and "Update" in the [README](README.md)).
+
+Each version says what an update asks of you under **Updating**: nothing, most of the time. The server brings the database forward on start, and an older server does not start on a newer database, so take a backup first (`scripts/backup.sh`): there is no way back but the backup.
+
+## Unreleased
+
+Nothing yet.
+
+## 0.1.0 - 2026-12-15
+
+The first version. What the program does:
+
+- Collects vacancies from jobs.ch, LinkedIn, SwissDevJobs and Tecnoempleo. Every site is off until you switch it on in Settings → Sources, with its own keywords, locations and limits. Switzerland and Spain have a preset; several countries can be chosen in the onboarding, which asks for the settings, sources and criteria on the first start.
+- Filters the vacancies by title words and hard rules, rates the rest by the weighted pluses and minuses of your criteria and sorts them into bands. The agent that evaluates connects over MCP (`/jobs` skill for Claude Code in `claude/`); the server can also evaluate on your own Anthropic key (Settings → AI), started by the button only.
+- Web UI on <http://localhost:8731>, in English, Russian or German: Digest, Collect, Evaluate, Review (shortlist, reject, watch list, duplicates), Prepare (your CV: what an applicant tracking system reads, recommendations for it), Applied, Companies with briefs and logos, and Settings (places, schedule, export and import).
+- Backup and restore of the database with `scripts/backup.sh` and `scripts/restore.sh`; the export of the configuration as a preset.
+
+### Updating
+
+- A new installation: nothing to do.
+- If you have run `main` so far: take a backup (`scripts/backup.sh <folder>`), then `git fetch --tags`, `git checkout "$(git tag --sort=-v:refname | head -n 1)"` and `docker compose up -d --build`. Your clone then sits on the tag; the same checkout takes you to every later version. If your clone is on a commit of `main` newer than the tag, stay on it until the next version: the database may be ahead of the server of the tag, and that server does not start.
+- A copy of the skill (not a symlink) has to be made again, as in the README.

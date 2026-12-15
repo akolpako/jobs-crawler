@@ -179,6 +179,13 @@ good once the page is saved. ...
 - **Every text of the interface comes from the catalogs** of `ui/src/app/i18n/` in all three languages: a key in `en.ts`, and the same key in `ru.ts` and `de.ts`, which `ng build` refuses to build without (`Catalog`). A component takes `protected readonly t = inject(I18n).t` and writes `{{ t().settings.parts.language }}`; a text with a number, a name or a case is a function of the catalog (`plural` for the forms of a count), dates and numbers come from `I18n.formats()`. `npm run lint` (`i18n:check`) refuses a text node or a static `aria-label`, `title`, `placeholder` or `alt` with letters in a template; a word that is the same in every language (`LinkedIn`) goes into the words of `ui/scripts/i18n-allow.json`, whose folders are those not translated yet. A string in TypeScript is not checked by the script: the review checks it.
 - **A class in a template never has the name of a Tailwind utility** (`fixed`, `sticky`, `hidden`, `block`…): the utilities are global and change the layout.
 
+## Versions
+
+- **A change a user would notice has a line in `CHANGELOG.md`** under Unreleased, in the same pull request, and under **Updating** what it asks of them: a copy of the skill to make again, a setting to check, a change of the stored documents (a schema step) so that they take the backup seriously. Nothing to do is also an answer.
+- **A version is a tag `vX.Y.Z` on `main`,** set by the owner, never by a pull request. The number lives only in the tag: `pom.xml` and `ui/package.json` keep theirs and the application shows none. The tag stands on the head of `main` after the release pull request is merged: it renames Unreleased of `CHANGELOG.md` to the version with its date, puts an empty Unreleased above it, and nothing else. CI is green on that commit. A commit of only `*.md` files starts no CI run of its own, so for it the last run before it counts, provided every commit since that run changed only `*.md` files.
+- **Two commands, run by the owner, set a version:** `scripts/release.sh prepare X.Y.Z` opens the pull request that renames Unreleased; after its merge `scripts/release.sh tag` checks the tag, Unreleased and CI, asks, and pushes only the tag.
+- **Users install and update to the newest tag,** so what lies on `main` after it reaches them only with the next version.
+
 ## Checks before a push
 
 - **Everything passes locally first:** `mvn verify`, and in `ui/` `npm run lint` (`api:check`, `i18n:check`, then `ng lint`), `ng test`, `ng build` and the whole `npm run e2e:docker`. While working run only the e2e files you touched (`npm run e2e:docker -- review.e2e.ts`); the whole set runs once, before the first push.

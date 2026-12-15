@@ -9,6 +9,9 @@ Each user runs their own copy: nothing in the code is specific to one person's s
 ## Run
 
 ```sh
+git clone https://github.com/akolpako/jobs-crawler.git
+cd jobs-crawler
+git checkout "$(git tag --sort=-v:refname | head -n 1)"   # the newest version
 docker compose up -d --build
 ```
 
@@ -28,6 +31,18 @@ scripts/restore.sh <archive> jobs_copy          # the archive into database jobs
 ```
 
 `backup.sh` dumps the database `jobs` of the compose MongoDB (another one as the second argument) into one gzipped `mongodump` archive; `restore.sh` drops the collections the archive holds in the named database, and always its `schema` collection, so the schema number comes only from the archive (an archive without one goes through every schema step on the next start), and writes them back, renaming the database on the way, so a copy can be checked by a second server (`SPRING_MONGODB_URI=mongodb://localhost:27731/jobs_copy java -jar target/jobs-crawler.jar --server.port=8732`). Restoring into `jobs` asks first. Take a backup before rebuilding the app and before an upgrade that changes stored documents. The archive is a copy of the database for this server, not the export of the UI. It holds no key of an AI provider: `model_keys` stays out of the backup and keeps its value through a restore. It does hold your CV and the recommendations on it (`cv`, `cv_files`, `cv_fits`): personal data, keep the archive to yourself.
+
+### Update
+
+A version is a tag `vX.Y.Z`; `main` between two tags holds work that is not released yet. Install and update to the newest tag the same way: take a backup (see [Backup](#backup)), then
+
+```sh
+git fetch --tags
+git checkout "$(git tag --sort=-v:refname | head -n 1)"
+docker compose up -d --build
+```
+
+On start the server brings the database forward to its own schema, and an older server does not start on a newer database: a server from a tag can refuse a database that `main` has already moved on, and the way back is the backup. What each version changed, and what it asks of you: [CHANGELOG.md](CHANGELOG.md).
 
 ### Preset
 
@@ -222,7 +237,7 @@ Copy-Item -Recurse claude\skills\jobs "$HOME\.claude\skills\jobs"
 Copy-Item claude\agents\jobs-*.md "$HOME\.claude\agents\"
 ```
 
-Run the commands from the repository root. A symlink follows `git pull`; a copy has to be made again.
+Run the commands from the repository root. A symlink follows the checkout (the newest version, see [Update](#update)); a copy has to be made again.
 
 The MCP server must be named `jobs`: the subagents list their tools as `mcp__jobs__…`. The links to the UI in the skill's answers use the address of that server in the project's `.mcp.json` without `/mcp`, and `http://localhost:8731` when the project has no such file.
 

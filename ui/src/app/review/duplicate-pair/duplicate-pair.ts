@@ -3,6 +3,7 @@ import { VacancyLocation } from '../../api/place';
 import { PlaceName } from '../../shared/place/place';
 import { Similarity } from '../../shared/similarity/similarity';
 import { I18n } from '../../i18n/i18n';
+import { WriteControl } from '../../shared/writes';
 
 /** One of the two postings: where and when it was found, and what it says. */
 export interface Posting {
@@ -21,7 +22,7 @@ export interface Posting {
  */
 @Component({
   selector: 'app-duplicate-pair',
-  imports: [Similarity, PlaceName],
+  imports: [Similarity, PlaceName, WriteControl],
   template: `
     <div class="pair">
       @for (posting of postings(); track $index) {
@@ -50,10 +51,10 @@ export interface Posting {
       </p>
     }
     <div class="actions">
-      <button type="button" class="btn primary" (click)="merge.emit()">
+      <button type="button" class="btn primary" [appWrite]="busy()" (click)="merge.emit()">
         {{ t().review.actions.merge }}
       </button>
-      <button type="button" class="btn" (click)="notDuplicate.emit()">
+      <button type="button" class="btn" [appWrite]="busy()" (click)="notDuplicate.emit()">
         {{ t().review.actions.notDuplicate }}
       </button>
       <button type="button" class="btn" (click)="compare.emit()">
@@ -138,6 +139,8 @@ export class DuplicatePair {
   readonly why = input<string | null>(null);
   /** The address of every decision on the pair; `null` for none. */
   readonly decisionsHref = input<string | null>(null);
+  /** A request on the pair is in flight: Merge and Not a duplicate take no press. */
+  readonly busy = input(false);
   readonly merge = output();
   readonly notDuplicate = output();
   readonly compare = output();

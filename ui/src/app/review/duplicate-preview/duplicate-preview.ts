@@ -71,6 +71,7 @@ export function posting(
           [threshold]="threshold()"
           [why]="why()"
           [decisionsHref]="decisionsHref()"
+          [busy]="busy()"
           (merge)="merge.emit()"
           (notDuplicate)="notDuplicate.emit()"
           (compare)="compare.emit()"
@@ -136,6 +137,8 @@ export class DuplicatePreview {
   readonly why = input<string | null>(null);
   /** The address of every decision on the pair; `null` for none. */
   readonly decisionsHref = input<string | null>(null);
+  /** A request on the pair is in flight. */
+  readonly busy = input(false);
   readonly merge = output();
   readonly notDuplicate = output();
   readonly compare = output();

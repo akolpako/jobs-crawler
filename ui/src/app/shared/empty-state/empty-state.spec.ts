@@ -41,4 +41,20 @@ describe('EmptyState', () => {
     element.querySelector<HTMLButtonElement>('button.secondary')?.click();
     expect(undone).toBe(1);
   });
+
+  it('takes no press on the second button while its request is in flight', () => {
+    const fixture = TestBed.createComponent(EmptyState);
+    fixture.componentRef.setInput('title', 'Group A is clear');
+    fixture.componentRef.setInput('secondaryLabel', 'Undo: Tech Lead');
+    fixture.componentRef.setInput('secondaryBusy', true);
+    let undone = 0;
+    fixture.componentInstance.secondary.subscribe(() => undone++);
+    fixture.detectChanges();
+    const undo: HTMLButtonElement = fixture.nativeElement.querySelector('button.secondary');
+
+    undo.click();
+
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
+    expect(undone).toBe(0);
+  });
 });

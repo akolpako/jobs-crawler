@@ -8,6 +8,7 @@ import { PlaceName } from '../../shared/place/place';
 import { RowCounts } from '../row-counts/row-counts';
 import { I18n } from '../../i18n/i18n';
 import { Tip } from '../../shared/tip/tip';
+import { WriteControl } from '../../shared/writes';
 
 /** What the user decided on a row in this visit; the row stays, dimmed, until the list is left. */
 export interface Outcome {
@@ -31,7 +32,7 @@ export interface Outcome {
  */
 @Component({
   selector: 'li[app-vacancy-row]',
-  imports: [CompanyAvatar, Score, Pill, RowCounts, PlaceName, Tip],
+  imports: [CompanyAvatar, Score, Pill, RowCounts, PlaceName, Tip, WriteControl],
   host: {
     class: 'row',
     '[attr.tabindex]': 'current() ? 0 : -1',
@@ -85,7 +86,7 @@ export interface Outcome {
       <p class="outcome" [class]="done.tone">
         <span class="text">{{ done.text }}</span>
         @if (done.undo) {
-          <button type="button" class="btn" (click)="undone.emit()">
+          <button type="button" class="btn" [appWrite]="busy()" (click)="undone.emit()">
             @if (done.split) {
               {{ t().review.actions.split }}
             } @else {
@@ -256,6 +257,8 @@ export class VacancyRow {
   readonly expanded = input(false);
   /** `null` while the row is open. */
   readonly outcome = input<Outcome | null>(null);
+  /** A request on the vacancy is in flight: Undo takes no press. */
+  readonly busy = input(false);
   /** The row was clicked: the page selects it. */
   readonly picked = output();
   /** Undo was pressed on a decided row. */

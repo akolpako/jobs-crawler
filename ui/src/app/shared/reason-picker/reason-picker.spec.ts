@@ -58,4 +58,22 @@ describe('ReasonPicker', () => {
     expect(chosen).toEqual([]);
     input.remove();
   });
+
+  it('chooses once for a held number key', () => {
+    press('1');
+    press('1', { repeat: true });
+
+    expect(chosen).toEqual(['consulting']);
+  });
+
+  it('takes no click on a reason while the rejection is sent', () => {
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    const reason: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+
+    reason.click();
+
+    expect(reason.getAttribute('aria-busy')).toBe('true');
+    expect(chosen).toEqual([]);
+  });
 });

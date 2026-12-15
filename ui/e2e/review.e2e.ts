@@ -309,6 +309,51 @@ test.describe('Review', () => {
     await expect.poll(status).toBe('new');
   });
 
+  test('a double click on Shortlist and a held s each decide one row', async ({ page }) => {
+    const sent = statusRequests(page);
+    await review.open('green');
+
+    await review.pane.getByRole('button', { name: /Shortlist/ }).dblclick();
+    await expect(review.row(LONG_ROLE)).toHaveClass(/is-decided/);
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await page.keyboard.down('s');
+    await page.keyboard.down('s');
+    await page.keyboard.down('s');
+    await page.keyboard.up('s');
+
+    await expect(review.row('Lead Java Engineer')).toHaveClass(/is-decided/);
+    await expect(review.row('Senior Backend Engineer (Java)')).not.toHaveClass(/is-decided/);
+    await expect(review.count('Green')).toHaveText('1');
+    expect(sent).toHaveLength(2);
+  });
+
+  test('keeps the focus on the busy Undo of a decision still in flight, which works once it is answered', async ({
+    page,
+    request,
+  }) => {
+    const sent = statusRequests(page);
+    const release = await holdStatus(page);
+    await review.open('green');
+    const id = await review.idOf(LONG_ROLE);
+    const undo = review.row(LONG_ROLE).getByRole('button', { name: /Undo/ });
+
+    await review.press('s');
+    await undo.focus();
+    await review.press('Enter');
+
+    await expect(undo).toHaveAttribute('aria-busy', 'true');
+    await expect(undo).toBeFocused();
+    expect(sent).toHaveLength(1);
+    release();
+    await expect(undo).not.toHaveAttribute('aria-busy');
+    await expect(undo).toBeFocused();
+    await review.press('Enter');
+
+    await expect(review.row(LONG_ROLE)).not.toHaveClass(/is-decided/);
+    await expect.poll(async () => (await stored(request, id)).status).toBe('new');
+    expect(sent).toHaveLength(2);
+  });
+
   test('Rejected lists the vacancies turned down lately and sends one back to Review', async ({
     page,
     request,
@@ -572,6 +617,76 @@ test.describe('Review, structure', () => {
   });
 });
 
+test.describe('Review, a double tap on a phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('changes only the vacancy tapped and stays on Review', async ({ page, request }) => {
+    const writes = writeRequests(page);
+    const review = new ReviewScreen(page);
+    await review.open('green');
+    const first = await review.idOf(LONG_ROLE);
+    const second = await review.idOf('Lead Java Engineer');
+
+    await test.step('a reason', async () => {
+      await review.current.getByRole('button', { name: /Reject/ }).tap();
+      await doubleTap(page, review.reasons.getByRole('button', { name: /Level/ }));
+
+      await expect(review.row(LONG_ROLE)).toContainText('Rejected: level.');
+      await expect(review.current).toContainText('Lead Java Engineer');
+      await expect(review.row('Lead Java Engineer')).not.toHaveClass(/is-decided/);
+      await expectNothingElse(page, review);
+    });
+
+    await test.step('Undo in the row', async () => {
+      await doubleTap(page, review.row(LONG_ROLE).getByRole('button', { name: /Undo/ }));
+
+      await expect(review.row(LONG_ROLE)).not.toHaveClass(/is-decided/);
+      await expect.poll(async () => (await stored(request, first)).status).toBe('new');
+      await expectNothingElse(page, review);
+    });
+
+    await test.step('Watch', async () => {
+      await review.row('Lead Java Engineer').locator('.head').tap();
+      await doubleTap(page, review.current.getByRole('button', { name: /Watch/ }));
+
+      await expect(review.row('Lead Java Engineer')).toHaveClass(/is-decided/);
+      await expect.poll(async () => (await stored(request, second)).watched).toBe(true);
+      await expect(review.row('Senior Backend Engineer (Java)')).not.toHaveClass(/is-decided/);
+      await expectNothingElse(page, review);
+    });
+
+    expect(writes).toHaveLength(3);
+  });
+});
+
+/** The second tap opened nothing and left nothing: no reasons, no bubble, no menu, still on Review. */
+async function expectNothingElse(page: Page, review: ReviewScreen): Promise<void> {
+  await expect(page).toHaveURL(/\/review\?list=green$/);
+  await expect(review.reasons).toHaveCount(0);
+  await expect(page.locator('.tip-bubble')).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
+/** Two taps at the middle of the control as it stands before the first, as a finger does. */
+async function doubleTap(page: Page, control: Locator): Promise<void> {
+  await expect(control).toBeVisible();
+  const box = await control.boundingBox();
+  expect(box).not.toBeNull();
+  const x = box!.x + box!.width / 2;
+  const y = box!.y + box!.height / 2;
+  await page.touchscreen.tap(x, y);
+  await page.touchscreen.tap(x, y);
+}
+
+/** The writes on vacancies the page sends: decisions, undos and the watch list. */
+function writeRequests(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (one) => {
+    if (one.method() !== 'GET' && one.url().includes('/api/vacancies/')) sent.push(one.url());
+  });
+  return sent;
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`Review, ${theme} theme`, () => {
     test.use({ colorScheme: theme });
@@ -635,6 +750,21 @@ for (const theme of ['light', 'dark'] as const) {
       });
     });
 
+    test('shows a decision still in flight as agreed', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      const release = await holdStatus(page);
+      await review.open('green');
+      await review.press('s');
+      const undo = review.row(LONG_ROLE).getByRole('button', { name: /Undo/ });
+      await undo.focus();
+
+      await expect(undo).toHaveAttribute('aria-busy', 'true');
+      await expect(page).toHaveScreenshot(`review-busy-${theme}.png`);
+      await expectAccessible(page, 'li[app-vacancy-row] .outcome, app-sheet app-vacancy-preview');
+      release();
+      await expect(undo).not.toHaveAttribute('aria-busy');
+    });
+
     test('shows Rejected as agreed', async ({ page }) => {
       const review = new ReviewScreen(page);
       await review.open('yellow');
@@ -676,6 +806,28 @@ for (const theme of ['light', 'dark'] as const) {
       await expectAccessible(page, 'app-review-page');
     });
   });
+}
+
+/** The decisions and undos the page sends, as they leave the browser. */
+function statusRequests(page: Page): string[] {
+  const sent: string[] = [];
+  page.on('request', (one) => {
+    if (one.method() === 'PATCH' && one.url().endsWith('/status')) sent.push(one.url());
+  });
+  return sent;
+}
+
+/** Holds the answers to decisions until the returned function is called; later ones pass at once. */
+async function holdStatus(page: Page): Promise<() => void> {
+  let release: (() => void) | undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/vacancies/*/status', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return () => release?.();
 }
 
 const LOOKS = {

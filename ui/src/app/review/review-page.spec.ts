@@ -8,11 +8,12 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { DuplicateOriginal, Review } from '../api/review';
 import { source } from '../collect/test-data';
-import { ReviewPage } from './review-page';
+import { FOLLOW_UP_MS, ReviewPage } from './review-page';
 import { DuplicateDecision, RelatedMember } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, list, review, row } from './test-data';
 import { flushProblem } from '../api/problem-testing';
+import { expectOneRequestPerPress } from '../api/write-testing';
 import { en } from '../i18n/en';
 
 const REASONS = [
@@ -52,6 +53,12 @@ describe('ReviewPage', () => {
   let journal: DuplicateDecision[] = [];
   /** The addresses the server fails to read. */
   let down: string[] = [];
+  /** What `performance.now()` gives the page: a step of the test is one press, `settle` lets the press end. */
+  let now = 0;
+
+  beforeEach(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+  });
 
   async function open(url = '/review', answer: Review = REVIEW): Promise<void> {
     TestBed.configureTestingModule({
@@ -86,6 +93,7 @@ describe('ReviewPage', () => {
 
   /** Answers what the pane and the strip read until nothing more is asked, then lets the page render. */
   async function settle(): Promise<void> {
+    now += FOLLOW_UP_MS;
     for (let round = 0; round < 10; round++) {
       TestBed.tick();
       await new Promise((resolve) => setTimeout(resolve));
@@ -130,6 +138,7 @@ describe('ReviewPage', () => {
     group = [];
     journal = [];
     down = [];
+    vi.restoreAllMocks();
   });
 
   const currentId = () =>
@@ -1029,6 +1038,428 @@ describe('ReviewPage', () => {
       http.expectNone('/api/reject-reasons');
       await settle();
       expect(problems()).toEqual([]);
+    });
+  });
+
+  describe('a repeated press', () => {
+    const TWO_REJECTED = review([
+      list('A', []),
+      list(
+        'rejected',
+        [
+          row({ id: 'v7', group: 'A', rejection: REJECTED_BEFORE }),
+          row({ id: 'v8', group: 'A', rejection: REJECTED_BEFORE }),
+        ],
+        { name: 'Rejected' },
+      ),
+    ]);
+    const PAIRS = review([
+      list(
+        'duplicates',
+        [
+          row({ id: 'v5', group: null, duplicate: { ...duplicateOf(), id: 'v1' } }),
+          row({ id: 'v6', group: null, duplicate: { ...duplicateOf(), id: 'v1' } }),
+        ],
+        { name: 'Possible duplicates' },
+      ),
+    ]);
+    const STATUS = (id: string) => ({ method: 'PATCH', url: `/api/vacancies/${id}/status` });
+
+    function duplicateOf(): DuplicateOriginal {
+      const original = row();
+      return {
+        id: original.id,
+        role: original.role,
+        company: original.company,
+        city: original.city,
+        places: original.places,
+        remoteSpelling: null,
+        status: 'new',
+        postedAt: original.postedAt,
+        sources: original.sources,
+        similarity: 0.74,
+      };
+    }
+
+    /** The two clicks of a double click on what is at the place of the control then; the second may find nothing. */
+    function doubleClick(find: () => HTMLElement | null | undefined): () => void {
+      let detail = 2;
+      return () => {
+        detail = detail === 1 ? 2 : 1;
+        click(find(), detail);
+      };
+    }
+
+    function click(control: HTMLElement | null | undefined, detail: number, clientX = 0): void {
+      control?.dispatchEvent(
+        new MouseEvent('click', { detail, clientX, bubbles: true, cancelable: true }),
+      );
+    }
+
+    /** A key held down: the first keydown, then one that repeats. */
+    function held(key: string): () => void {
+      let repeat = true;
+      return () => {
+        repeat = !repeat;
+        keydown(key, repeat);
+      };
+    }
+
+    function keydown(key: string, repeat: boolean): void {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
+      );
+    }
+
+    function button(
+      text: string,
+      scope = 'app-vacancy-preview .actions',
+    ): HTMLButtonElement | undefined {
+      return [...element.querySelectorAll<HTMLButtonElement>(`${scope} button`)].find((b) =>
+        b.textContent?.trim().startsWith(text),
+      );
+    }
+
+    async function decided(key: string, id: string): Promise<void> {
+      decide(key);
+      (await patch(id)).flush(detail({ id }));
+      await settle();
+    }
+
+    const pane = () => element.querySelector<HTMLButtonElement>('app-vacancy-preview .btn.primary');
+    const rowUndo = (id: string) =>
+      element.querySelector<HTMLButtonElement>(`li[data-id="${id}"] .outcome button`);
+    const isDecided = (id: string) =>
+      element.querySelector(`li[data-id="${id}"]`)?.classList.contains('is-decided');
+
+    it('shortlists one vacancy for a double click on Shortlist, and again after a refusal', async () => {
+      await open('/review', THREE_IN_A);
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: STATUS('v1'),
+        press: doubleClick(pane),
+        settle,
+      });
+      request.flush(detail());
+      await settle();
+
+      expect([isDecided('v1'), isDecided('v2')]).toEqual([true, false]);
+      expect(element.querySelectorAll('[role=alert]')).toHaveLength(0);
+    });
+
+    it('shortlists one vacancy for a held s', async () => {
+      await open('/review', THREE_IN_A);
+
+      (
+        await expectOneRequestPerPress({ http, request: STATUS('v1'), press: held('s'), settle })
+      ).flush(detail());
+      await settle();
+
+      expect([isDecided('v1'), isDecided('v2')]).toEqual([true, false]);
+    });
+
+    it('watches one vacancy for a double click on Watch', async () => {
+      await open('/review', THREE_IN_A);
+      const watch = { method: 'PUT', url: '/api/vacancies/v1/watch' };
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: watch,
+          press: doubleClick(() => button('Watch')),
+          settle,
+        })
+      ).flush(detail({ watched: true }));
+      await settle();
+      expect([isDecided('v1'), isDecided('v2')]).toEqual([true, false]);
+    });
+
+    it('watches one vacancy for a held w', async () => {
+      await open('/review', THREE_IN_A);
+      const watch = { method: 'PUT', url: '/api/vacancies/v1/watch' };
+
+      (await expectOneRequestPerPress({ http, request: watch, press: held('w'), settle })).flush(
+        detail({ watched: true }),
+      );
+      await settle();
+
+      expect(isDecided('v2')).toBe(false);
+    });
+
+    it('unwatches one vacancy for a double click on Unwatch', async () => {
+      await open('/review?list=watch');
+      const unwatch = { method: 'DELETE', url: '/api/vacancies/v4/watch' };
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: unwatch,
+          press: doubleClick(() => button('Unwatch')),
+          settle,
+        })
+      ).flush(detail({ id: 'v4' }));
+      await settle();
+
+      expect(element.querySelector('app-empty-state h3')?.textContent).toBe('Watch list is clear');
+    });
+
+    it('rejects one vacancy for a double click on a reason, the second click landing on the next row', async () => {
+      await open('/review', THREE_IN_A);
+      await press('x');
+
+      click(button('1', 'app-reason-picker'), 1);
+      TestBed.tick();
+      click(pane(), 2);
+      flushProblem(await patch('v1'), 409, 'Changed meanwhile.');
+      await settle();
+      await press('x');
+      button('1', 'app-reason-picker')!.click();
+      (await patch('v1')).flush(detail({ status: 'rejected' }));
+      await settle();
+
+      expect([isDecided('v1'), isDecided('v2')]).toEqual([true, false]);
+    });
+
+    it('merges one pair for a double click on Merge, and keeps one apart for Not a duplicate', async () => {
+      await open('/review?list=duplicates', PAIRS);
+      const merge = { method: 'POST', url: '/api/vacancies/v5/merge' };
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: merge,
+          press: doubleClick(() => button('Merge', 'app-duplicate-preview .actions')),
+          settle,
+        })
+      ).flush(detail({ id: 'v5' }));
+      await settle();
+      expect(element.querySelector('li[data-id="v6"]')?.classList).not.toContain('is-decided');
+      const unlink = { method: 'DELETE', url: '/api/vacancies/v6/duplicate' };
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: unlink,
+          press: doubleClick(() => button('Not a duplicate', 'app-duplicate-preview .actions')),
+          settle,
+        })
+      ).flush(detail({ id: 'v6' }));
+      await settle();
+
+      expect(element.querySelector('app-empty-state h3')?.textContent).toBe(
+        'Possible duplicates is clear',
+      );
+    });
+
+    it('takes one decision back for a double click on Undo in its row', async () => {
+      await open('/review', THREE_IN_A);
+      await decided('s', 'v1');
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: STATUS('v1'),
+          press: doubleClick(() => rowUndo('v1')),
+          settle,
+        })
+      ).flush(detail());
+      await settle();
+
+      expect(isDecided('v1')).toBe(false);
+      expect(currentId()).toBe('v1');
+    });
+
+    it('takes one decision back for a double click on Undo in the pane, the second click landing on Shortlist', async () => {
+      await open('/review', THREE_IN_A);
+      await decided('s', 'v1');
+      (element.querySelector('li[data-id=v1] .head') as HTMLElement).click();
+      await settle();
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: STATUS('v1'),
+        press: doubleClick(pane),
+        settle,
+      });
+      expect(request.request.body).toEqual({ status: 'new' });
+      request.flush(detail());
+      await settle();
+
+      expect(isDecided('v1')).toBe(false);
+    });
+
+    it('takes one decision back for a held u', async () => {
+      await open('/review', THREE_IN_A);
+      await decided('s', 'v1');
+      await decided('s', 'v2');
+
+      (
+        await expectOneRequestPerPress({ http, request: STATUS('v2'), press: held('u'), settle })
+      ).flush(detail({ id: 'v2' }));
+      await settle();
+
+      expect([isDecided('v1'), isDecided('v2')]).toEqual([true, false]);
+    });
+
+    it('sends one rejected vacancy back for a double click on Back to Review', async () => {
+      await open('/review?list=rejected', TWO_REJECTED);
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: STATUS('v7'),
+          press: doubleClick(pane),
+          settle,
+        })
+      ).flush(detail({ id: 'v7' }));
+      await settle();
+
+      expect([isDecided('v7'), isDecided('v8')]).toEqual([true, false]);
+    });
+
+    it('keeps moving with a held j', async () => {
+      await open('/review', THREE_IN_A);
+
+      keydown('j', false);
+      keydown('j', true);
+      await settle();
+
+      expect(currentId()).toBe('v9');
+    });
+
+    it('decides the next vacancy while the decision of the last one is in flight', async () => {
+      await open('/review', THREE_IN_A);
+
+      decide('s');
+      decide('s');
+
+      http.expectOne(STATUS('v1')).flush(detail());
+      http.expectOne(STATUS('v2')).flush(detail({ id: 'v2' }));
+      await settle();
+      expect([isDecided('v1'), isDecided('v2')]).toEqual([true, true]);
+    });
+
+    describe('a click right after a write, on what the redraw put under the pointer', () => {
+      const url = () => TestBed.inject(Router).url;
+      const placeLink = () => element.querySelector<HTMLElement>('app-fact-grid app-place a');
+
+      it('opens no reasons of the next vacancy after a reason', async () => {
+        await open('/review', THREE_IN_A);
+        await press('x');
+
+        click(button('1', 'app-reason-picker'), 1);
+        TestBed.tick();
+        click(button('Reject'), 1);
+        (await patch('v1')).flush(detail({ status: 'rejected' }));
+        await settle();
+
+        expect(element.querySelector('app-reason-picker')).toBeNull();
+        expect(currentId()).toBe('v2');
+      });
+
+      it('stays on Review for Open after Undo in a row', async () => {
+        await open('/review', THREE_IN_A);
+        await decided('s', 'v1');
+
+        click(rowUndo('v1'), 1);
+        TestBed.tick();
+        click(button('Open'), 1);
+        (await patch('v1')).flush(detail());
+        await settle();
+
+        expect(url()).toBe('/review');
+        expect(isDecided('v1')).toBe(false);
+      });
+
+      it('stays on Review for the place link after Watch', async () => {
+        await open('/review', THREE_IN_A);
+
+        click(button('Watch'), 1);
+        TestBed.tick();
+        click(placeLink(), 1);
+        http.expectOne({ method: 'PUT', url: '/api/vacancies/v1/watch' }).flush(detail());
+        await settle();
+
+        expect(url()).toBe('/review');
+      });
+
+      it('takes a click elsewhere right after a write', async () => {
+        await open('/review', THREE_IN_A);
+
+        click(button('Shortlist'), 1);
+        TestBed.tick();
+        click(button('Reject'), 1, 200);
+        (await patch('v1')).flush(detail());
+        await settle();
+
+        expect(element.querySelector('app-reason-picker')).not.toBeNull();
+        expect(currentId()).toBe('v2');
+      });
+
+      it('takes a click once the press has ended', async () => {
+        await open('/review', THREE_IN_A);
+        await decided('s', 'v1');
+
+        click(button('Reject'), 1);
+        await settle();
+
+        expect(element.querySelector('app-reason-picker')).not.toBeNull();
+      });
+    });
+
+    describe('Undo of a decision in flight', () => {
+      it('sends nothing until the decision is answered, then takes it back', async () => {
+        await open('/review', THREE_IN_A);
+        decide('s');
+        const decision = await patch('v1');
+        await settle();
+
+        expect(rowUndo('v1')?.getAttribute('aria-busy')).toBe('true');
+        rowUndo('v1')!.click();
+        decide('u');
+        expect(http.match(STATUS('v1'))).toEqual([]);
+        decision.flush(detail({ status: 'shortlisted' }));
+        await settle();
+        expect(rowUndo('v1')?.hasAttribute('aria-busy')).toBe(false);
+        decide('u');
+        (await patch('v1')).flush(detail());
+        await settle();
+
+        expect(isDecided('v1')).toBe(false);
+      });
+
+      it('sends no undo after the decision failed', async () => {
+        await open('/review', THREE_IN_A);
+        decide('s');
+        const decision = await patch('v1');
+        decide('u');
+
+        flushProblem(decision, 409, 'Changed meanwhile.');
+        await settle();
+
+        expect(isDecided('v1')).toBe(false);
+        expect(element.querySelector('[role=alert]')?.textContent).toContain('Changed meanwhile.');
+      });
+
+      it('marks the Undo of a cleared list busy until the decision is answered', async () => {
+        await open('/review?list=B');
+        decide('s');
+        const decision = await patch('v3');
+        await settle();
+        const undo = () =>
+          element.querySelector<HTMLButtonElement>('app-empty-state button.secondary')!;
+
+        expect(undo().getAttribute('aria-disabled')).toBe('true');
+        undo().click();
+        decision.flush(detail({ id: 'v3' }));
+        await settle();
+        expect(undo().hasAttribute('aria-disabled')).toBe(false);
+        undo().click();
+        (await patch('v3')).flush(detail({ id: 'v3' }));
+        await settle();
+
+        expect(currentId()).toBe('v3');
+      });
     });
   });
 });

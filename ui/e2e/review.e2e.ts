@@ -327,6 +327,38 @@ test.describe('Review', () => {
     expect(sent).toHaveLength(2);
   });
 
+  test('Enter on Shortlist and Enter on another control 200 ms later both act', async ({
+    page,
+  }) => {
+    const sent = statusRequests(page);
+    await review.open('green');
+    const digest = page.getByRole('link', { name: 'Digest', exact: true });
+    await review.pane.getByRole('button', { name: /Shortlist/ }).focus();
+
+    await page.keyboard.press('Enter');
+    await digest.focus();
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Enter');
+
+    await expect(page).toHaveURL(/\/digest/);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('Enter on Shortlist and Enter on Reject 200 ms later open the reasons', async ({ page }) => {
+    const sent = statusRequests(page);
+    await review.open('green');
+    await review.pane.getByRole('button', { name: /Shortlist/ }).focus();
+
+    await page.keyboard.press('Enter');
+    await expect(review.current).toContainText('Lead Java Engineer');
+    await page.waitForTimeout(200);
+    await review.pane.getByRole('button', { name: /^Reject/ }).focus();
+    await page.keyboard.press('Enter');
+
+    await expect(review.reasons).toBeVisible();
+    expect(sent).toHaveLength(1);
+  });
+
   test('keeps the focus on the busy Undo of a decision still in flight, which works once it is answered', async ({
     page,
     request,

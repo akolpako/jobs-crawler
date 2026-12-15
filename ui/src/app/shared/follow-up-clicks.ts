@@ -21,7 +21,7 @@ interface Press {
 /**
  * A write redraws the screen at once, so a link, a menu or a button may now stand under the pointer. The second click
  * of a double click or a double tap that started a write does nothing, whatever it lands on; a click elsewhere, a
- * later one or a key is taken as before. The rest of that press does nothing either: the hover and the focus it
+ * later one or a key (a keyboard click included) is taken as before. The rest of that press does nothing either: the hover and the focus it
  * gives to what stands there now would open a bubble or a menu under the finger. Created in the injection context
  * of a screen, which calls `started()` when a write begins:
  *
@@ -46,6 +46,12 @@ export class FollowUpClicks {
   constructor() {
     const document = inject(DOCUMENT);
     const click = (event: MouseEvent) => {
+      // A click of the keyboard (Enter, Space) has `detail` 0 and the coordinates 0,0: it is no press, so it neither
+      // starts the guard nor is swallowed by it. It leaves no click behind for a write it starts to follow.
+      if (event.detail === 0) {
+        this.lastClick = null;
+        return;
+      }
       const press = { x: event.clientX, y: event.clientY, at: performance.now() };
       if (follows(this.writeClick, press)) {
         event.preventDefault();

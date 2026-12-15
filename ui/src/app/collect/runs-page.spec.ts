@@ -22,6 +22,7 @@ const SOURCES = [
   }),
   source('linkedin', { enabled: false }),
 ];
+const SWITCHED_OFF = SOURCES.map((each) => ({ ...each, enabled: false }));
 
 function page(items: Launch[]): LaunchPage {
   return { items, page: 0, size: 50, total: items.length };
@@ -247,13 +248,40 @@ describe('RunsPage', () => {
     expect(element.querySelector('p.hint')).toBeNull();
   });
 
-  it('marks a disabled source in the source choice', async () => {
+  const options = () =>
+    [...element.querySelectorAll('option')].map((option) => option.textContent?.trim());
+
+  it('offers only the enabled sources in the source choice', async () => {
     await answerLaunches([]);
 
-    const options = [...element.querySelectorAll('option')].map((option) =>
-      option.textContent?.trim(),
+    expect(options()).toEqual(['All enabled sources', 'jobs.ch']);
+  });
+
+  it('names a disabled source in an earlier run', async () => {
+    await answerLaunches([launch({ runs: [run({ source: 'linkedin' })] })]);
+
+    expect(pane().querySelector('app-data-table tbody td b')?.textContent).toBe('linkedin');
+  });
+
+  it('sends nothing for a source switched off since it was picked, and drops it', async () => {
+    await answerLaunches([]);
+    await pickJobsChDry();
+
+    (element.querySelector('button[type=submit]') as HTMLButtonElement).click();
+    await vi.waitFor(() => http.expectOne('/api/sources').flush(SWITCHED_OFF));
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne('/api/sources').flush(SWITCHED_OFF);
+    });
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Confirmation).question()).toBeNull();
+    http.expectNone({ method: 'POST', url: '/api/runs' });
+    expect(element.querySelector('[aria-live]')?.textContent).toContain(
+      'jobs.ch is switched off, so nothing was sent.',
     );
-    expect(options).toEqual(['All enabled sources', 'jobs.ch', 'linkedin (disabled)']);
+    expect(options()).toEqual(['All enabled sources']);
+    expect(element.querySelector('select')?.value).toBe('');
   });
 
   it('starts a dry run of one source and shows the new start', async () => {
@@ -466,6 +494,6 @@ describe('RunsPage without the sources', () => {
     await answer();
 
     expect(element.querySelector('app-load-problem')).toBeNull();
-    expect(element.querySelectorAll('select option')).toHaveLength(3);
+    expect(element.querySelectorAll('select option')).toHaveLength(2);
   });
 });

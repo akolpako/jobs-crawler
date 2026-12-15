@@ -12,6 +12,7 @@ The first version. What the program does:
 - Filters the vacancies by title words and hard rules, rates the rest by the weighted pluses and minuses of your criteria and sorts them into bands. The agent that evaluates connects over MCP (`/jobs` skill for Claude Code in `claude/`); the server can also evaluate on your own Anthropic key (Settings → AI), started by the button only.
 - Web UI on <http://localhost:8731>, in English, Russian or German: Digest, Collect, Evaluate, Review (shortlist, reject, watch list, duplicates), Prepare (your CV: what an applicant tracking system reads, recommendations for it), Applied, Companies with briefs and logos, and Settings (places, schedule, export and import).
 - On Collect → Runs the source list, "Dry run" and "Collect now" stay in one row at every window width: the source list gives way, and in a narrow pane the other two get smaller.
+- The source list of that row offers only the sources that are switched on. A source switched off since the screen was opened gets no request.
 - Backup and restore of the database with `scripts/backup.sh` and `scripts/restore.sh`; the export of the configuration as a preset.
 
 ### Updating

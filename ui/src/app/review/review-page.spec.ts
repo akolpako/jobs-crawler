@@ -8,7 +8,7 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { DuplicateOriginal, Review } from '../api/review';
 import { source } from '../collect/test-data';
-import { ReviewPage } from './review-page';
+import { FOLLOW_UP_MS, ReviewPage } from './review-page';
 import { DuplicateDecision, RelatedMember } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, list, review, row } from './test-data';
@@ -53,6 +53,12 @@ describe('ReviewPage', () => {
   let journal: DuplicateDecision[] = [];
   /** The addresses the server fails to read. */
   let down: string[] = [];
+  /** What `performance.now()` gives the page: a step of the test is one press, `settle` lets the press end. */
+  let now = 0;
+
+  beforeEach(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+  });
 
   async function open(url = '/review', answer: Review = REVIEW): Promise<void> {
     TestBed.configureTestingModule({
@@ -87,6 +93,7 @@ describe('ReviewPage', () => {
 
   /** Answers what the pane and the strip read until nothing more is asked, then lets the page render. */
   async function settle(): Promise<void> {
+    now += FOLLOW_UP_MS;
     for (let round = 0; round < 10; round++) {
       TestBed.tick();
       await new Promise((resolve) => setTimeout(resolve));
@@ -131,6 +138,7 @@ describe('ReviewPage', () => {
     group = [];
     journal = [];
     down = [];
+    vi.restoreAllMocks();
   });
 
   const currentId = () =>
@@ -1082,8 +1090,10 @@ describe('ReviewPage', () => {
       };
     }
 
-    function click(control: HTMLElement | null | undefined, detail: number): void {
-      control?.dispatchEvent(new MouseEvent('click', { detail, bubbles: true, cancelable: true }));
+    function click(control: HTMLElement | null | undefined, detail: number, clientX = 0): void {
+      control?.dispatchEvent(
+        new MouseEvent('click', { detail, clientX, bubbles: true, cancelable: true }),
+      );
     }
 
     /** A key held down: the first keydown, then one that repeats. */
@@ -1327,6 +1337,74 @@ describe('ReviewPage', () => {
       http.expectOne(STATUS('v2')).flush(detail({ id: 'v2' }));
       await settle();
       expect([isDecided('v1'), isDecided('v2')]).toEqual([true, true]);
+    });
+
+    describe('a click right after a write, on what the redraw put under the pointer', () => {
+      const url = () => TestBed.inject(Router).url;
+      const placeLink = () => element.querySelector<HTMLElement>('app-fact-grid app-place a');
+
+      it('opens no reasons of the next vacancy after a reason', async () => {
+        await open('/review', THREE_IN_A);
+        await press('x');
+
+        click(button('1', 'app-reason-picker'), 1);
+        TestBed.tick();
+        click(button('Reject'), 1);
+        (await patch('v1')).flush(detail({ status: 'rejected' }));
+        await settle();
+
+        expect(element.querySelector('app-reason-picker')).toBeNull();
+        expect(currentId()).toBe('v2');
+      });
+
+      it('stays on Review for Open after Undo in a row', async () => {
+        await open('/review', THREE_IN_A);
+        await decided('s', 'v1');
+
+        click(rowUndo('v1'), 1);
+        TestBed.tick();
+        click(button('Open'), 1);
+        (await patch('v1')).flush(detail());
+        await settle();
+
+        expect(url()).toBe('/review');
+        expect(isDecided('v1')).toBe(false);
+      });
+
+      it('stays on Review for the place link after Watch', async () => {
+        await open('/review', THREE_IN_A);
+
+        click(button('Watch'), 1);
+        TestBed.tick();
+        click(placeLink(), 1);
+        http.expectOne({ method: 'PUT', url: '/api/vacancies/v1/watch' }).flush(detail());
+        await settle();
+
+        expect(url()).toBe('/review');
+      });
+
+      it('takes a click elsewhere right after a write', async () => {
+        await open('/review', THREE_IN_A);
+
+        click(button('Shortlist'), 1);
+        TestBed.tick();
+        click(button('Reject'), 1, 200);
+        (await patch('v1')).flush(detail());
+        await settle();
+
+        expect(element.querySelector('app-reason-picker')).not.toBeNull();
+        expect(currentId()).toBe('v2');
+      });
+
+      it('takes a click once the press has ended', async () => {
+        await open('/review', THREE_IN_A);
+        await decided('s', 'v1');
+
+        click(button('Reject'), 1);
+        await settle();
+
+        expect(element.querySelector('app-reason-picker')).not.toBeNull();
+      });
     });
 
     describe('Undo of a decision in flight', () => {

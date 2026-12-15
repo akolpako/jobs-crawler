@@ -183,6 +183,10 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await saveKey(request, NO_MODEL_KEY);
       await evaluateFromDigest(page);
       await expect(tile(page).locator('.bdg.warn')).toBeVisible();
+      // The focus is back on play after the question, with its bubble: not part of this picture.
+      const play = tile(page).locator('button.run');
+      await expect(play).toBeFocused();
+      await play.blur();
 
       await expect(page.locator('app-digest-page .box.flow')).toHaveScreenshot(
         `built-in-failed-flow-${look}.png`,

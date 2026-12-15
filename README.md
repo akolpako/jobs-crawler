@@ -5,7 +5,7 @@
 <h1 align="center">jobs-crawler</h1>
 
 <p align="center">
-  <b>Your own job search pipeline, on your own machine</b><br>
+  <b>A job search pipeline on your own machine</b><br>
   It collects vacancies from job sites, scores them against your criteria with an AI<br>
   and tracks your applications. It never applies or writes to anyone for you.
 </p>

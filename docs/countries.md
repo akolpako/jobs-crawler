@@ -41,4 +41,4 @@ With several countries chosen, their presets are merged: the words and suffixes 
 
 The onboarding, the settings and the UI need no change: they read the presets and the adapters.
 
-A country added after the onboarding, in Settings → Places, gets its places and the file of its towns, but not the rest of its preset: its company suffixes and the words of the duplicate check are added to the settings by hand ([Places data](configuration.md#places-data)).
+A country added after the onboarding, in Settings → Places, gets its places, the file of its towns and the cards of its sites in Settings → Sources, but not the rest of its preset: its company suffixes and the words of the duplicate check are added to the settings by hand ([Places data](configuration.md#places-data)).

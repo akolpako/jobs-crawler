@@ -1,4 +1,4 @@
-import { vacancyPlace } from '../api/place-testing';
+import { TREE, vacancyPlace } from '../api/place-testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -85,6 +85,7 @@ describe('RawPage', () => {
     http
       .expectOne('/api/sources')
       .flush([source('jobsch', { badge: { name: 'jobs.ch', letter: 'J', color: '#000' } })]);
+    http.expectOne('/api/places').flush({ places: TREE });
   }
 
   async function answer(result: VacancyPage, url = '/api/vacancies?page=0'): Promise<void> {
@@ -322,6 +323,7 @@ describe('RawPage', () => {
   it('draws the cards without the sources, and Retry reads only them', async () => {
     TestBed.tick();
     http.expectOne('/api/sources').flush(null, { status: 503, statusText: 'Down' });
+    http.expectOne('/api/places').flush({ places: TREE });
     await answer(page([vacancy()]));
     expect(cells()).toContain('jobsch');
     expect(element.querySelector('app-load-problem .text')).not.toBeNull();
@@ -337,5 +339,36 @@ describe('RawPage', () => {
 
     expect(element.querySelector('app-load-problem')).toBeNull();
     expect(cells()).toContain('jobs.ch');
+  });
+
+  describe('the source filter', () => {
+    async function openWith(chosen?: string): Promise<void> {
+      if (chosen) fixture.componentRef.setInput('source', chosen);
+      TestBed.tick();
+      http
+        .expectOne('/api/sources')
+        .flush([source('jobsch'), source('tecnoempleo', { enabled: false, countries: ['ES'] })]);
+      http.expectOne('/api/places').flush({ places: TREE });
+    }
+
+    const options = () =>
+      [...element.querySelectorAll('select option')].map((o) => o.textContent?.trim());
+
+    it('leaves out a source that is off and of no chosen country, its cards keep the name', async () => {
+      await openWith();
+      await answer(
+        page([vacancy({ sources: [{ ...vacancy().sources[0], source: 'tecnoempleo' }] })]),
+      );
+
+      expect(options()).toEqual(['All sources', 'jobsch']);
+      expect(cells()).toContain('tecnoempleo');
+    });
+
+    it('keeps the source of the address', async () => {
+      await openWith('tecnoempleo');
+      await answer(page([vacancy()]), '/api/vacancies?page=0&source=tecnoempleo');
+
+      expect(options()).toEqual(['All sources', 'jobsch', 'tecnoempleo']);
+    });
   });
 });

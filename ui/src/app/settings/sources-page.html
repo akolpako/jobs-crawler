@@ -16,7 +16,7 @@
     </div>
 
     <div class="srcs">
-      @for (draft of drafts(); track draft.id) {
+      @for (draft of cards(); track draft.id) {
         @let source = stored(draft);
         @let adapter = source.adapter;
         <app-source-card

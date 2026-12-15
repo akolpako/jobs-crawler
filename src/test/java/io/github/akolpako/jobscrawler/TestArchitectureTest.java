@@ -39,7 +39,7 @@ class TestArchitectureTest {
             .andShould()
             .notHaveRawType(DescribedPredicate.describe(
                     "a counter", type -> type.getPackageName().equals("java.util.concurrent.atomic")))
-            .because("a test gets the same data alone and in the whole suite; see CONTRIBUTING.md");
+            .because("a test gets the same data alone and in the whole suite; see docs/testing.md");
 
     @ArchTest
     static final ArchRule fixtures_are_not_synchronized = methods()
@@ -48,14 +48,14 @@ class TestArchitectureTest {
             .resideInAPackage(FIXTURES)
             .should()
             .notHaveModifier(JavaModifier.SYNCHRONIZED)
-            .because("a fixture belongs to one test and keeps no shared state; see CONTRIBUTING.md");
+            .because("a fixture belongs to one test and keeps no shared state; see docs/testing.md");
 
     @ArchTest
     static final ArchRule only_fakes_implement_ports = noClasses()
             .that()
             .resideOutsideOfPackage(FAKES)
             .should(implementAPortDirectly())
-            .because("a test changes one call of a fake by extending its Forwarding* base; see CONTRIBUTING.md");
+            .because("a test changes one call of a fake by extending its Forwarding* base; see docs/testing.md");
 
     @ArchTest
     static void types_with_a_fixture_are_built_by_it(JavaClasses classes) {
@@ -70,7 +70,7 @@ class TestArchitectureTest {
                 .that()
                 .resideOutsideOfPackages(FIXTURES, FAKES)
                 .should(buildTypeOrStartRunOutsideItsOwnTest(withFixture))
-                .because("test data comes from a fixture; see CONTRIBUTING.md")
+                .because("test data comes from a fixture; see docs/testing.md")
                 .check(classes);
     }
 

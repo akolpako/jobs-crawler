@@ -58,6 +58,11 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
 - Use the `inject()` function instead of constructor injection
 
+## Texts and styles of this project
+
+- **Every text of the interface comes from the catalogs** of `src/app/i18n/` in all three languages: a key in `en.ts`, and the same key in `ru.ts` and `de.ts`, which `ng build` refuses to build without (`Catalog`). A component takes `protected readonly t = inject(I18n).t` and writes `{{ t().settings.parts.language }}`; a text with a number, a name or a case is a function of the catalog (`plural` for the forms of a count), dates and numbers come from `I18n.formats()`. `npm run lint` (`i18n:check`) refuses a text node or a static `aria-label`, `title`, `placeholder` or `alt` with letters in a template; a word that is the same in every language (`LinkedIn`) goes into the words of `scripts/i18n-allow.json`, whose folders are those not translated yet. A string in TypeScript is not checked by the script: the review checks it.
+- **A class in a template never has the name of a Tailwind utility** (`fixed`, `sticky`, `hidden`, `block`…): the utilities are global and change the layout.
+
 ## Checks
 
 - `npm run lint` (`ng lint`, `eslint.config.js`) must pass: it checks the rules above that `angular-eslint` and `typescript-eslint` cover (control flow, `host` instead of `@HostBinding`/`@HostListener`, `input()`/`output()`/`model()`, no `any`, class and style bindings) and cognitive complexity below 15, as on the server (`sonarjs/cognitive-complexity` 14: SonarJS reports above its threshold, PMD at it). Prettier formats; ESLint style rules that conflict with it are off. A justified exception is an `eslint-disable-next-line <rule> -- <reason>` on that one line, never a looser rule.

@@ -92,7 +92,7 @@ class ArchitectureTest {
             .should(ArchCondition.from(DescribedPredicate.<JavaClass>describe(
                     "reside in a package annotated with @NullMarked",
                     javaClass -> javaClass.getPackage().isAnnotatedWith(NullMarked.class))))
-            .because("parameters and return values are non-null unless marked @Nullable; see CONTRIBUTING.md");
+            .because("parameters and return values are non-null unless marked @Nullable; see docs/code-style.md");
 
     @ArchTest
     static final ArchRule use_case_beans_are_declared_in_wiring = classes()
@@ -131,7 +131,7 @@ class ArchitectureTest {
             .should()
             .beFinal()
             .because("several instances share one database, so a bean keeps nothing between calls;"
-                    + " see CONTRIBUTING.md \"State\"");
+                    + " see docs/code-style.md \"State\"");
 
     @ArchTest
     static final ArchRule nothing_is_synchronized = methods()
@@ -141,7 +141,7 @@ class ArchitectureTest {
             .should()
             .notHaveModifier(JavaModifier.SYNCHRONIZED)
             .because("several instances share one database, so a bean keeps nothing between calls;"
-                    + " see CONTRIBUTING.md \"State\"");
+                    + " see docs/code-style.md \"State\"");
 
     @ArchTest
     static final ArchRule domain_resources_are_free_of_cycles = resourcesOf("..jobscrawler.domain.(*)..");
@@ -177,7 +177,7 @@ class ArchitectureTest {
             .areNestedClasses()
             .should()
             .notBePublic()
-            .because("a view or body that another class uses lives in its own file; see CONTRIBUTING.md \"Design\"");
+            .because("a view or body that another class uses lives in its own file; see docs/code-style.md \"Design\"");
 
     @ArchTest
     static final ArchRule rest_records_have_unique_simple_names = classes()
@@ -196,14 +196,14 @@ class ArchitectureTest {
             .and()
             .areAnnotatedWith(ExceptionHandler.class)
             .should(handleLocalizedOrAnyException())
-            .because("a refusal reaches the client in the main language; see CONTRIBUTING.md \"Design\"");
+            .because("a refusal reaches the client in the main language; see docs/code-style.md \"Refusals\"");
 
     @ArchTest
     static final ArchRule mcp_answers_only_localized_refusals = classes()
             .that()
             .haveSimpleName("ToolResults")
             .should(catchLocalizedOrAnyRuntimeException())
-            .because("a refusal reaches the agent in the main language; see CONTRIBUTING.md \"Design\"");
+            .because("a refusal reaches the agent in the main language; see docs/code-style.md \"Refusals\"");
 
     @ArchTest
     static final ArchRule only_the_mongo_adapter_uses_its_classes = noClasses()
@@ -276,7 +276,7 @@ class ArchitectureTest {
         return slices().matching(pattern)
                 .should()
                 .beFreeOfCycles()
-                .because("a resource of a layer is a package; see CONTRIBUTING.md \"Design\"");
+                .because("a resource of a layer is a package; see docs/code-style.md \"Design\"");
     }
 
     private static ArchCondition<JavaClass> resideInThePartOfTheirKind() {

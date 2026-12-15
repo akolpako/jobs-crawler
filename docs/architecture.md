@@ -40,33 +40,65 @@ Hexagonal, one Maven module:
 
 A resource that outgrows one package splits into sub-packages named after its parts (`adapter.in.rest.config.source`, `domain.cv.advice`); the packages of a layer have no cycles.
 
-The beans of the use cases are declared per resource as well (`CollectUseCaseConfiguration`…), in `wiring`.
+`ArchitectureTest` checks these borders: `domain` and `application` know neither Spring nor MongoDB, the layers and the resources of a layer depend one way, and beans keep no state, because instances can share one database ([code-style.md](code-style.md#state)).
 
 ## Changing the stored documents
 
-A field that a stored document may lack and that reads with a default needs nothing more. When old documents cannot be read otherwise, the change is a schema step: a new `SchemaStep` at the end of `SchemaSteps` with the next number, `SchemaSteps.LATEST` moved to it, and the change itself behind a port (raw documents in `adapter.out.mongo.schema`, domain rules through a use case). A step must be safe to run again: one interrupted halfway runs again on the next start. On every start, before the indexes and before the web server takes requests, the server runs the steps the database has not gone through (`schema` collection, `{_id: "schema", schemaVersion: 9}`; a database without it goes through all), one instance under the lock `schema` while the others wait. A database newer than the server stops the start. Exports carry the database's number in `schemaVersion`; an archive newer than the server is refused.
+When a change needs a schema step and which rules it follows: [code-style.md](code-style.md#stored-data). How the steps work:
+
+- **A step** is a `SchemaStep` at the end of `SchemaSteps` with the next number, and `SchemaSteps.LATEST` moved to it. The change itself stands behind a port: raw documents in `adapter.out.mongo.schema`, domain rules through a use case.
+- **On every start,** before the indexes and before the web server takes requests, the server runs the steps the database has not gone through. The number is in the collection `schema` (`{_id: "schema", schemaVersion: <n>}`); a database without it goes through all. One instance runs them under the lock `schema` while the others wait.
+- **A step must be safe to run again:** one interrupted halfway runs again on the next start.
+- **A database newer than the server stops the start.** An export carries the number in `schemaVersion`, and an archive newer than the server is refused.
 
 ## Adding a site
 
-A job site is one adapter and nothing else:
+A job site is one adapter and its test. The collector, the REST API and the UI find adapters through the beans, so no other code changes.
 
-1. A package `adapter/out/source/<site>/` with a `package-info.java` marked `@NullMarked` and a Spring `@Component` that implements `VacancySource`: its `id()`, its `badge()` (name, letter and colour in the UI), its `countries()`, optionally its `termsUrl()` (the page of the site's terms of use, linked on page 7 of Onboarding; declared only once the owner has read the terms at that address, empty by default), its `defaultConfig()` (switched off, the limits the site tolerates, no keywords: what to search is the user's choice), `search`, `fetchText` and `isOpen`. Facts the site gives with the search card (salary, language, workplace, employment type) go into the card's `Attrs`; facts it gives only with the text come back with the text in `PostingText` and fill the vacancy's empty facts, never replacing the card's. Each call is one request; pauses, retries, budgets and the order of work are the collector's. The client does not follow redirects (`spring.http.clients.redirects: dont-follow` in `application.yaml`): a 3xx reaches the adapter as it is, and the adapter maps it by its code and `Location` itself, never asking that address. When the site has no text of a posting, only a link to the employer's page, `fetchText` may read that page through the shared `EmployerPage` (one more request, to another host; whatever fails there is a `SourceException`, never a block of the source). Map the site's refusal (429, 403, a captcha page) to `SourceBlockedException`, with the moment its `Retry-After` names (`RetryAfter.of`), a 5xx or a timeout to `SourceUnavailableException`, a taken down vacancy to `VacancyNotFoundException` in `fetchText` and `false` in `isOpen`. When the site searches only some kinds of location (its provinces, say), `locationRefusal(location)` returns why it cannot search in the others, as a `Message` whose key is in the three `messages*.properties` (empty by default, for a site that takes any location): Settings → Sources refuses such a new location, and a collection skips its searches, writes the reason to the run's errors and spends no request on them. `search` gets the period the search looks back over (from the start of the source's last complete search, a day to 30 days, a week before the first); a site that lists every open posting ignores it. An answer to the first page that is not a search result the adapter knows (another layout, a body without the field that tells an empty result, not a list) is a `SourceException`, not an empty page: the contract test checks it. When the site's answer does not tell whether a posting is open, `isOpen` throws `SourceException` rather than guess: the vacancy is not closed.
-2. Its test in the same package of `src/test` extends `VacancySourceContract` and answers its `given…` methods with made-up responses that keep the structure of the site's answers, in `src/test/resources/<site>/` (what each file stands for is in its `SOURCES.md`) (`MockRestServiceServer`, no network). The contract checks the default config, the cards of a search, the text, a taken down vacancy, a block and the `Accept` and `User-Agent` sent (recorded by `SentRequests` on the adapter's `RestClient.Builder`); the test adds what is particular to the site.
+**1. The adapter.** A package `adapter/out/source/<site>/` with a `package-info.java` marked `@NullMarked` and a Spring `@Component` that implements `VacancySource`. Each call is one request; pauses, retries, budgets and the order of work are the collector's.
 
-On the next start the server stores the default config and the source shows up in Settings → Sources switched off; the user adds keywords and locations and switches it on. No other code changes: the collector, the REST API and the UI find adapters through the beans.
+| Method | What it gives |
+|---|---|
+| `id()`, `badge()`, `countries()` | the name, letter and colour in the UI; an empty set of countries means the whole world |
+| `termsUrl()`, optional | the page of the site's terms, linked in Onboarding; declared only once the owner has read the terms at that address |
+| `defaultConfig()` | switched off, the limits the site tolerates, no keywords: what to search is the user's choice |
+| `search` | one page of cards. It gets the period to look back over (from the start of the last complete search, a day to 30 days; a week before the first); a site that lists every open posting ignores it |
+| `fetchText` | the text of a posting |
+| `isOpen` | whether the posting is still open |
+| `locationRefusal(location)`, optional | why the site cannot search in this kind of location, as a `Message` with its key in the three `messages*.properties`. Settings refuses such a new location; a collection skips its searches, writes the reason to the run's errors and spends no request |
 
-`ArchitectureTest` keeps `domain` and `application` free of Spring and MongoDB, checks the layer dependencies, that the resources of a layer have no cycles, that the parts of the Mongo adapter depend one way and nothing else uses them, and that every class of that adapter lies in the part of its kind, that inbound adapters have no public nested types and that beans keep no state: instances can share one database (see `CONTRIBUTING.md`).
+What the adapter must keep to:
 
-The UI (`ui/`) is Angular with Tailwind; the built files are served by the same server. Every screen but Digest has the strip of the five stages on top (from `GET /api/pipeline`, with the play buttons of Collect and of the built-in evaluation on Evaluate); the rail links Digest, Companies and Settings. The screens:
+- **Facts.** Those of the search card (salary, language, workplace, employment type) go into the card's `Attrs`. Those that come only with the text go into `PostingText`: they fill the vacancy's empty facts and never replace the card's.
+- **Redirects are not followed** (`spring.http.clients.redirects: dont-follow`). A 3xx reaches the adapter, which maps it by its code and `Location` and never asks that address.
+- **A posting that only links to the employer's page:** `fetchText` may read it through the shared `EmployerPage`. It is one more request, to another host; whatever fails there is a `SourceException`, never a block of the source.
+- **An unknown answer is not an empty page.** When the first page is not a search result the adapter knows (another layout, no field that tells an empty result, not a list), it throws `SourceException`.
+- **No guess about a closed posting.** When the answer does not tell, `isOpen` throws `SourceException`, and the vacancy is not closed.
 
-- **Digest**: the five stages large, what needs attention, the funnel of all time, why you reject and the sources of today.
-- **Collect**: **Runs** (every start of the collector with its runs by source, *Collect now* for one source or dry), **Raw vacancies** (every card with its status and the title word that filtered it, segments, source, search) and **Duplicates** (the latest decision on every pair, with Compare, Merge, Not a duplicate and Split).
-- **Evaluate**: **Filtered** by rule, **Rated** by band, **To evaluate** (what waits for the filter or the rating, and what the built-in evaluation skipped) and **Runs** of the agent and of the built-in evaluation.
-- **Review**: the new vacancies by band, the watch list, the possible duplicates and what you rejected in the last 30 days; shortlist, reject with a reason, watch, undo.
-- **Prepare**: your CV (upload, its checks and recommendations) and what waits to be sent; a vacancy shows how the CV meets it, and Mark applied sends it to Applied.
-- **Applied**: the applications in segments (Open, Follow up, Closed, All) with their events, follow-ups and files; one sent outside the pipeline is registered there.
-- **Vacancy** (one vacancy with its text, evaluation, history and similar postings) and **Companies** (briefs, blocks, watches, aliases and merges).
-- **Settings**: **Proposals** (the agent's proposals to change the rules, accepted or rejected there), **Criteria**, **Sources** (a card per source: switch, keywords, locations, limits, saved on its own), **Title filter** with its audit, **Schedule**, **Places** (the places that look like another one, the spellings the agent could not mark, and all places by country with the file of each country's towns and the spellings of each place; a place is added from what the server knows, renamed, moved, merged and deleted there, and the count on the Settings icon of the rail says how many wait), **Export / import** (downloads of the configuration and of the whole database; a file chosen there is checked and counted against the database, and imported after a question), **AI** (provider, key, models, limits, spend) and **Language**.
-- **Onboarding**: ten pages for the first configuration, shown instead of the app while the database has no settings.
+| The site answers | The adapter throws |
+|---|---|
+| 429, 403, a captcha page | `SourceBlockedException`, with the moment its `Retry-After` names (`RetryAfter.of`) |
+| 5xx, a timeout | `SourceUnavailableException` |
+| the vacancy is taken down | `VacancyNotFoundException` in `fetchText`; `isOpen` returns `false` |
 
-Shared widgets live in `ui/src/app/shared/`, one folder and test each (`design/RULES.md`); they take their data through inputs and import neither `@angular/common/http` nor `@angular/router` (ESLint). The rail and the stage strip, which link to routes, live in `ui/src/app/shell/`. The server answers the UI's `index.html` for UI addresses such as `/collect/runs`, so a reload stays on the page. Under `npm start` the dev server proxies `/api` keeping the `Host` header, so the origin check passes without `JOBS_WEB_ALLOWED_ORIGINS`.
+**2. The test,** in the same package of `src/test`, extends `VacancySourceContract` and answers its `given…` methods with made-up responses that keep the structure of the site's answers (`MockRestServiceServer`, no network). They lie in `src/test/resources/<site>/`, and its `SOURCES.md` says what each file stands for. The contract checks the default config, the cards, the text, a taken down vacancy, a block, an unknown first page and the `Accept` and `User-Agent` sent; the test adds what is particular to the site.
+
+On the next start the source shows up in Settings → Sources, switched off.
+
+## UI
+
+`ui/` is Angular with Tailwind; the same server serves the built files and answers `index.html` for UI addresses such as `/collect/runs`, so a reload stays on the page. Under `npm start` the dev server proxies `/api` and keeps the `Host` header, so the origin check passes without `JOBS_WEB_ALLOWED_ORIGINS`.
+
+Shared widgets live in `ui/src/app/shared/`, one folder and test each ([design/RULES.md](../design/RULES.md)). They take their data through inputs and import neither `@angular/common/http` nor `@angular/router` (ESLint). What links to routes, the rail and the strip of the five stages, lives in `ui/src/app/shell/`.
+
+| Screen | Shows |
+|---|---|
+| Digest | the five stages, what needs attention, the funnel, why you reject, the sources of today |
+| Collect | the runs, every raw vacancy with its status, the decisions on duplicates |
+| Evaluate | what was filtered by which rule, what was rated, what waits, the runs |
+| Review | the new vacancies by band, the watch list, possible duplicates, what you rejected lately |
+| Prepare | your CV with its checks, and the vacancies to apply to |
+| Applied | the applications with their events and follow-ups |
+| Companies, Vacancy | briefs, blocks, watches and merges; one vacancy with its history |
+| Settings | proposals, criteria, sources, title filter, schedule, places, export and import, AI, language |
+| Onboarding | ten pages, shown instead of the app while the database has no settings |

@@ -33,6 +33,7 @@ import { ScreenNav, ScreenNavItem } from '../shared/screen-nav/screen-nav';
 import { Sheet } from '../shared/sheet/sheet';
 import { SidePanel } from '../shared/side-panel/side-panel';
 import { Toolbar } from '../shared/toolbar/toolbar';
+import { WriteControl, Writes } from '../shared/writes';
 import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { formChanges, rebaseForm, toEdit, toForm } from './company-form';
 import { I18n } from '../i18n/i18n';
@@ -47,6 +48,9 @@ const FILTERS: Record<Filter, (company: Company) => boolean> = {
 
 /** At most so many records match the search of Merge. */
 export const MERGE_MATCHES = 8;
+
+/** The key of `Writes` for a merge of two records. */
+const MERGE = 'company:merge';
 
 interface VacancyRow {
   readonly id: string;
@@ -103,6 +107,7 @@ export function companyMarks(
     RedFlag,
     FormField,
     RouterLink,
+    WriteControl,
   ],
   templateUrl: './companies-page.html',
   styleUrl: './companies-page.css',
@@ -116,6 +121,8 @@ export class CompaniesPage implements HasUnsavedChanges {
   private readonly confirmation = inject(Confirmation);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly writes = inject(Writes);
+  protected readonly merging = computed(() => this.writes.has(MERGE));
 
   /** The selected company from the query. */
   readonly id = input<string>();
@@ -359,7 +366,12 @@ export class CompaniesPage implements HasUnsavedChanges {
   }
 
   /** Merges the picked record into the selected company once the user agreed with both named. */
-  protected async merge(): Promise<void> {
+  protected merge(): Promise<void> {
+    // One merge at a time, whatever company is shown: each takes a record out of the list.
+    return this.writes.run(MERGE, () => this.askAndMerge());
+  }
+
+  private async askAndMerge(): Promise<void> {
     const company = this.selected();
     const other = this.mergeWith();
     if (!company || !other) return;

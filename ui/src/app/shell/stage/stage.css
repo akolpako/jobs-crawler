@@ -95,7 +95,7 @@ a {
 .run:hover {
   filter: brightness(1.1);
 }
-.run:disabled {
+.run:is(:disabled, [aria-disabled='true']) {
   background: var(--line-strong);
   cursor: default;
   filter: none;
@@ -106,7 +106,7 @@ a {
   padding: 0;
   background: var(--accent);
 }
-.run.stop:disabled {
+.run.stop:is(:disabled, [aria-disabled='true']) {
   background: var(--line-strong);
 }
 a.run.off {

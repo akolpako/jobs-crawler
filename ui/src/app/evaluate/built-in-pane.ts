@@ -6,6 +6,7 @@ import { I18n } from '../i18n/i18n';
 import { Kv } from '../shared/kv/kv';
 import { Pill } from '../shared/pill/pill';
 import { Tip } from '../shared/tip/tip';
+import { WriteControl } from '../shared/writes';
 import { More } from '../shared/more/more';
 import { StatusIcon } from '../shared/status-icon/status-icon';
 import { AttentionList } from '../digest/attention/attention';
@@ -31,7 +32,7 @@ interface UsageColumn {
  */
 @Component({
   selector: 'app-built-in-pane',
-  imports: [Kv, Pill, RouterLink, Tip, More, AttentionList, StatusIcon],
+  imports: [Kv, Pill, RouterLink, Tip, More, AttentionList, StatusIcon, WriteControl],
   template: `
     <div class="screen-head">
       <div>
@@ -46,7 +47,8 @@ interface UsageColumn {
         <button
           class="btn"
           type="button"
-          [disabled]="builtIn().stopRequested || stopping()"
+          [disabled]="builtIn().stopRequested"
+          [appWrite]="busy().includes('stop')"
           [appTip]="w().stopNote"
           (click)="stop.emit()"
         >
@@ -56,7 +58,7 @@ interface UsageColumn {
     }
     @if (problem(); as item) {
       <section>
-        <app-attention [items]="[item]" (acted)="acted.emit($event)" />
+        <app-attention [items]="[item]" [busy]="busy()" (acted)="acted.emit($event)" />
       </section>
     }
     <section>
@@ -249,8 +251,8 @@ export class BuiltInPane {
   readonly title = input.required<string>();
   /** The day of the price table, already in words; `null` before it is read. */
   readonly pricesAsOf = input<string | null>(null);
-  /** A stop request is on its way. */
-  readonly stopping = input(false);
+  /** The acts that are being sent: Stop and the button of the fix are busy. */
+  readonly busy = input<readonly StageAct[]>([]);
   /** Stop was pressed. */
   readonly stop = output();
   /** The button of a stopped run that starts it again was pressed. */

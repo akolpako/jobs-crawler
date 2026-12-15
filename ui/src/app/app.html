@@ -11,7 +11,7 @@
         <app-pipeline
           [stages]="pipeline.stages()"
           [current]="stage()"
-          [starting]="pipeline.starting()"
+          [busy]="pipeline.busyActs()"
           (act)="pipeline.act($event)"
         />
         <span class="start-error" aria-live="polite">

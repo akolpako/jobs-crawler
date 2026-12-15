@@ -1241,6 +1241,30 @@ describe('EvaluatePage', () => {
       );
     expect(element.querySelector('[pane] app-pill')?.textContent).toContain('Running');
   });
+
+  it('sends one stop from the pane and stays busy until the runs are read again', async () => {
+    const running = builtInRunOf({ status: 'running', finishedAt: null }, { stopReason: null });
+    await openRuns([], [running]);
+    const stop = () => element.querySelector<HTMLButtonElement>('[pane] .actions button')!;
+
+    stop().click();
+    stop().click();
+    const post = http.expectOne({ method: 'POST', url: '/api/evaluation/runs/e1/stop' });
+    post.flush(running);
+    const reread = await vi.waitFor(() => {
+      TestBed.tick();
+      return http.expectOne('/api/runs?stage=evaluate&page=0');
+    });
+    stop().click();
+
+    expect(stop().getAttribute('aria-disabled')).toBe('true');
+    http.expectNone({ method: 'POST', url: '/api/evaluation/runs/e1/stop' });
+    reread.flush(page([running]));
+    await vi.waitFor(async () => {
+      await render();
+      expect(stop().hasAttribute('aria-disabled')).toBe(false);
+    });
+  });
 });
 
 describe('EvaluatePage after a failed read', () => {

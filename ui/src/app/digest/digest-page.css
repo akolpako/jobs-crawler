@@ -46,8 +46,10 @@ h2 small {
   position: relative;
   overflow-x: auto;
 }
+/* An error with an address or an id has no place to break: it breaks anywhere. */
 .message {
   margin-top: 10px;
+  overflow-wrap: anywhere;
 }
 .cell-st {
   display: inline-flex;

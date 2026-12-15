@@ -10,34 +10,100 @@ const ALREADY_RUNNING = {
 const LONG_REFUSAL =
   'The collection was refused: the configuration of the source group north-west-region-collector-primary-instance-0001 ' +
   'names no search words and no location, and the schedule of that group is switched off until a person confirms it.';
+const FOUR_HUNDRED_CHARACTERS = 'The configuration names no search words and no location. '
+  .repeat(7)
+  .trim();
+const UNBREAKABLE_TOKEN = `Refused: https://example.com/${'a1b2c3d4e5'.repeat(18)}`;
 
-const SCREENS = ['/review', '/evaluate', '/collect/runs'] as const;
-const WIDTHS = [390, 360] as const;
-const LANGUAGES = ['en', 'ru', 'de'] as const;
+type Language = keyof typeof ALREADY_RUNNING;
+type Answer = { readonly status: number; readonly detail: string } | 'started';
 
-/** The play button of Collect in the strip, pressed and agreed; the answer of the server is the test's. */
-async function startCollection(page: Page): Promise<void> {
-  await page.locator('header.topbar li.stage[data-stage="collect"] button.run').click();
+const LANGUAGES: readonly Language[] = ['en', 'ru', 'de'];
+const NARROW = [390, 360] as const;
+const WIDE = [899, 900, 901, 1024, 1280, 1440] as const;
+const DARK_WIDTHS: readonly number[] = [360, 390, 900, 1440];
+
+/** Where the error of a start stands on a screen, which button starts the collection and which controls it must spare. */
+interface Place {
+  readonly error: string;
+  readonly play: string;
+  readonly controls: string;
+  readonly applied: string;
+  readonly axe: string;
+}
+
+const IN_STRIP: Place = {
+  error: 'header.topbar .start-error .notice-warn',
+  play: 'header.topbar li.stage[data-stage="collect"] button.run',
+  controls: 'header.topbar li.stage a, header.topbar li.stage button',
+  applied: 'header.topbar li.stage[data-stage="applied"] > a',
+  axe: 'header.topbar',
+};
+const ON_DIGEST: Place = {
+  error: 'app-digest-page .notice-warn.message',
+  play: 'app-digest-page li.stage[data-stage="collect"] button.run',
+  controls: 'app-digest-page .box.flow li.stage a, app-digest-page .box.flow li.stage button',
+  applied: 'app-digest-page li.stage[data-stage="applied"] a.tile',
+  axe: 'app-digest-page',
+};
+const SCREENS: Readonly<Record<string, Place>> = {
+  '/review': IN_STRIP,
+  '/evaluate': IN_STRIP,
+  '/collect/runs': IN_STRIP,
+  '/digest': ON_DIGEST,
+};
+
+/** Answers the starts of a collection (`/api/runs`) or of the built-in evaluation; the test changes the answer. */
+async function answerStarts(
+  page: Page,
+  path: string,
+  first: Answer,
+): Promise<(answer: Answer) => void> {
+  let answer = first;
+  await page.route(
+    (url) => url.pathname === path,
+    (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      if (answer === 'started') return route.fulfill({ status: 200, json: { runId: 'run-1' } });
+      const { status, detail } = answer;
+      return route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ title: 'Refused', status, detail }),
+      });
+    },
+  );
+  return (next) => {
+    answer = next;
+  };
+}
+
+/** The Collect stage is offered a failed built-in evaluation to run again: a problem row with a fix button. */
+async function showFailedEvaluation(page: Page): Promise<void> {
+  await page.route('**/api/pipeline', async (route) => {
+    const response = await route.fetch();
+    const pipeline = await response.json();
+    pipeline.attention = [
+      ...pipeline.attention,
+      { kind: 'evaluation_failed', reason: 'rate_limited', error: null },
+    ];
+    await route.fulfill({ response, json: pipeline });
+  });
+}
+
+/** The play button of Collect, pressed and agreed; the answer of the server is the test's. */
+async function startCollection(page: Page, place: Place): Promise<void> {
+  await page.locator(place.play).click();
+  await agree(page);
+}
+
+async function agree(page: Page): Promise<void> {
   const question = page.getByRole('alertdialog');
   await expect(question).toBeVisible();
   await question.locator('button.primary').click();
 }
 
-function refuseStarts(page: Page, status: number, detail: string): Promise<void> {
-  return page.route(
-    (url) => url.pathname === '/api/runs',
-    (route) =>
-      route.request().method() === 'POST'
-        ? route.fulfill({
-            status,
-            contentType: 'application/problem+json',
-            body: JSON.stringify({ title: 'Refused', status, detail }),
-          })
-        : route.fallback(),
-  );
-}
-
-/** The whole text is on the screen, inside it, and nothing stands over it or below it but the screen itself. */
+/** The whole text is on the screen, inside it, and nothing stands over it. */
 async function expectReadable(page: Page, error: Locator, text: string): Promise<void> {
   await expect(error).toHaveText(text);
   const width = page.viewportSize()!.width;
@@ -45,6 +111,7 @@ async function expectReadable(page: Page, error: Locator, text: string): Promise
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(width);
   expect(await error.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  expect(await error.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
   expect(await scrollsSideways(error)).toBe(false);
   const covered = await error.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -56,6 +123,10 @@ async function expectReadable(page: Page, error: Locator, text: string): Promise
     return points.filter(([x, y]) => !element.contains(document.elementFromPoint(x, y))).length;
   });
   expect(covered).toBe(0);
+}
+
+/** Below the strip the sheet starts under the error, not under its first line. */
+async function expectSheetBelow(page: Page, error: Locator): Promise<void> {
   await expect
     .poll(() =>
       error.evaluate(
@@ -67,30 +138,198 @@ async function expectReadable(page: Page, error: Locator, text: string): Promise
     .toBeGreaterThanOrEqual(-0.5);
 }
 
-for (const width of WIDTHS) {
-  for (const theme of ['light', 'dark'] as const) {
-    for (const language of LANGUAGES) {
-      test.describe(`The error of a start at ${width}px, ${theme}, ${language}`, () => {
-        test.use({ colorScheme: theme, viewport: { width, height: 844 } });
+/** Every stage link and button is inside the screen, touches the error nowhere and is what a click at its middle hits. */
+async function expectControlsFree(page: Page, place: Place): Promise<void> {
+  const trouble = await page.evaluate(({ error, controls }) => {
+    const errorBox = document.querySelector(error)!.getBoundingClientRect();
+    const found = [...document.querySelectorAll(controls)].filter((control) => {
+      const box = control.getBoundingClientRect();
+      return box.width > 1 && box.height > 1;
+    });
+    const problems = found.flatMap((control) => {
+      const box = control.getBoundingClientRect();
+      const label = `${control.tagName} ${control.getAttribute('aria-label') ?? control.textContent?.trim()}`;
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return [
+        ...(box.left < 0 || box.right > window.innerWidth ? [`${label} leaves the screen`] : []),
+        ...(box.left < errorBox.right - 0.5 &&
+        box.right > errorBox.left + 0.5 &&
+        box.top < errorBox.bottom - 0.5 &&
+        box.bottom > errorBox.top + 0.5
+          ? [`${label} meets the error`]
+          : []),
+        ...(hit && control.contains(hit) ? [] : [`${label} is covered`]),
+      ];
+    });
+    return found.length === 0 ? ['no control found'] : problems;
+  }, place);
+  expect(trouble).toEqual([]);
+}
 
-        for (const screen of SCREENS) {
-          test(`is read in full on ${screen}`, async ({ page }) => {
-            await speaking(page, language);
-            await page.goto(screen);
-            const error = page.locator('header.topbar .start-error .notice-warn');
+/** The error is read in full and spares every control; the page does not scroll sideways. */
+async function expectClear(
+  page: Page,
+  place: Place,
+  text: string,
+  options: { readonly below: boolean },
+): Promise<void> {
+  const error = page.locator(place.error);
+  await expectReadable(page, error, text);
+  if (options.below) await expectSheetBelow(page, error);
+  await expectControlsFree(page, place);
+}
 
-            await refuseStarts(page, 409, 'Collecting.');
-            await startCollection(page);
-            await expectReadable(page, error, ALREADY_RUNNING[language]);
+function heightOf(page: Page, selector: string): Promise<number> {
+  return page.locator(selector).evaluate((element) => element.getBoundingClientRect().height);
+}
 
-            await page.unroute((url) => url.pathname === '/api/runs');
-            await refuseStarts(page, 400, LONG_REFUSAL);
-            await startCollection(page);
-            await expectReadable(page, error, LONG_REFUSAL);
-            await expectAccessible(page, 'header.topbar');
-          });
-        }
+/** Play and a link of the strip answer a real click after the error: the question opens, a stage screen follows. */
+async function expectClickable(page: Page, place: Place): Promise<void> {
+  await page.locator(place.play).click();
+  const question = page.getByRole('alertdialog');
+  await expect(question).toBeVisible();
+  await question.getByRole('button').first().click();
+  await expect(question).toHaveCount(0);
+  await page.locator(place.applied).click();
+  await expect(page).toHaveURL(/\/applied$/);
+}
+
+const WIDTH_LOOKS = [
+  ...NARROW.flatMap((width) =>
+    LANGUAGES.flatMap((language) => [
+      { width, theme: 'light', language } as const,
+      { width, theme: 'dark', language } as const,
+    ]),
+  ),
+  ...WIDE.flatMap((width) =>
+    LANGUAGES.flatMap((language) => [
+      { width, theme: 'light', language } as const,
+      ...(DARK_WIDTHS.includes(width) ? ([{ width, theme: 'dark', language }] as const) : []),
+    ]),
+  ),
+];
+
+for (const { width, theme, language } of WIDTH_LOOKS) {
+  test.describe(`The error of a start at ${width}px, ${theme}, ${language}`, () => {
+    test.use({ colorScheme: theme, viewport: { width, height: 844 } });
+
+    for (const [screen, place] of Object.entries(SCREENS)) {
+      test(`is read in full on ${screen}`, async ({ page }) => {
+        await speaking(page, language);
+        await page.goto(screen);
+        const below = place === IN_STRIP;
+        const answer = await answerStarts(page, '/api/runs', {
+          status: 409,
+          detail: 'Collecting.',
+        });
+        await page.locator(place.play).waitFor();
+        const restHeight = await heightOf(page, place.axe);
+
+        await startCollection(page, place);
+        await expectClear(page, place, ALREADY_RUNNING[language], { below });
+
+        answer({ status: 400, detail: LONG_REFUSAL });
+        await startCollection(page, place);
+        await expectClear(page, place, LONG_REFUSAL, { below });
+
+        answer({ status: 422, detail: FOUR_HUNDRED_CHARACTERS });
+        await startCollection(page, place);
+        await expectClear(page, place, FOUR_HUNDRED_CHARACTERS, { below });
+
+        answer({ status: 422, detail: UNBREAKABLE_TOKEN });
+        await startCollection(page, place);
+        await expectClear(page, place, UNBREAKABLE_TOKEN, { below });
+        await expectAccessible(page, place.axe);
+        await expectClickable(page, place);
+
+        await page.goto(screen);
+        await page.locator(place.play).waitFor();
+        answer('started');
+        await startCollection(page, place);
+        await expect(page.locator(place.error)).toHaveCount(0);
+        await expect.poll(() => heightOf(page, place.axe)).toBe(restHeight);
       });
     }
-  }
+  });
 }
+
+const SCROLLING_WIDTHS = [900, 1024, 1179] as const;
+
+for (const width of SCROLLING_WIDTHS) {
+  test.describe(`The error of a start from a scrolled page at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    test('stays in view with the strip', async ({ page }) => {
+      await answerStarts(page, '/api/runs', { status: 400, detail: LONG_REFUSAL });
+      await page.goto('/collect/runs');
+      await page.locator(IN_STRIP.play).waitFor();
+      await page.locator('main#main').evaluate((main) => {
+        main.style.paddingBottom = '3000px';
+      });
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+
+      await startCollection(page, IN_STRIP);
+
+      const error = page.locator(IN_STRIP.error);
+      await expectReadable(page, error, LONG_REFUSAL);
+      await expect(error).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(IN_STRIP.play)).toBeInViewport({ ratio: 1 });
+      await expectControlsFree(page, IN_STRIP);
+    });
+  });
+}
+
+const FIX_WIDTHS = [...NARROW, ...WIDE];
+
+for (const width of FIX_WIDTHS) {
+  test.describe(`The error of a start from a problem row at ${width}px`, () => {
+    test.use({ viewport: { width, height: 844 } });
+
+    for (const language of width === 390 || width === 900 ? LANGUAGES : (['en'] as const)) {
+      for (const [screen, place, fix] of [
+        ['/evaluate', IN_STRIP, 'app-evaluation-problem button.btn'],
+        ['/digest', ON_DIGEST, 'app-digest-page app-attention li button.btn'],
+      ] as const) {
+        test(`is read in full on ${screen}, ${language}`, async ({ page }) => {
+          await speaking(page, language);
+          await showFailedEvaluation(page);
+          const answer = await answerStarts(page, '/api/evaluation/runs', {
+            status: 400,
+            detail: FOUR_HUNDRED_CHARACTERS,
+          });
+          await page.goto(screen);
+
+          await page.locator(fix).click();
+          await agree(page);
+          await expectClear(page, place, FOUR_HUNDRED_CHARACTERS, { below: place === IN_STRIP });
+
+          answer({ status: 422, detail: UNBREAKABLE_TOKEN });
+          await page.locator(fix).click();
+          await agree(page);
+          await expectClear(page, place, UNBREAKABLE_TOKEN, { below: place === IN_STRIP });
+          await expectAccessible(page, place.axe);
+        });
+      }
+    }
+  });
+}
+
+test.describe('The errors of two stages', () => {
+  test.use({ viewport: { width: 1280, height: 844 } });
+
+  test('show only the last one, in the same row', async ({ page }) => {
+    await showFailedEvaluation(page);
+    await answerStarts(page, '/api/runs', { status: 400, detail: LONG_REFUSAL });
+    await answerStarts(page, '/api/evaluation/runs', { status: 422, detail: UNBREAKABLE_TOKEN });
+    await page.goto('/evaluate');
+
+    await startCollection(page, IN_STRIP);
+    await expectClear(page, IN_STRIP, LONG_REFUSAL, { below: true });
+    await page.locator('app-evaluation-problem button.btn').click();
+    await agree(page);
+
+    await expect(page.locator('header.topbar .notice-warn')).toHaveCount(1);
+    await expectClear(page, IN_STRIP, UNBREAKABLE_TOKEN, { below: true });
+  });
+});

@@ -105,6 +105,9 @@ Russian and German name these things one way each, on every screen and in Onboar
   hairlines, a block is a section under a hairline, a brief is plain text. Only a card that stands for one thing
   (a source, a rule group, a proposal) keeps a frame. A form page that is read line by line is at most 760–820px
   wide: a frame is no wider than what is in it.
+- The error of a failed start (Play of a stage, a fix button of a problem row) has a row of its own under the
+  strip, as wide as the screen: it wraps, breaks a long word, and covers no stage and no button at any width. On
+  Digest it stands under the flow. Only the last error is shown.
 - List and pane scroll separately; the sheet is as tall as the window; rail and side panel are sticky.
 - A row of a vacancy list shows the role in up to two lines and then an ellipsis, the whole role in its bubble
   while it is cut and in the pane; company and place follow in one line, the company cut first, a date never.

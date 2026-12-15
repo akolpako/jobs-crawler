@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18n } from '../../i18n/i18n';
+import { expectBusy, expectIdle } from '../../api/write-testing';
 import { DraftChanges, SaveBar } from './save-bar';
 
 @Component({
@@ -38,8 +39,11 @@ describe('SaveBar', () => {
     fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
     element = fixture.nativeElement;
+    document.body.append(element);
     await fixture.whenStable();
   });
+
+  afterEach(() => element.remove());
 
   const button = (text: string) =>
     [...element.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -96,18 +100,28 @@ describe('SaveBar', () => {
     );
   });
 
-  it('holds the save while a question waits and both buttons while a save runs', async () => {
+  it('holds the save while a question waits', async () => {
     host.changes.set({ changed: 1, added: 0, removed: 0 });
     host.hold.set(true);
     await fixture.whenStable();
-    expect(button('Save as version 4').disabled).toBe(true);
-    expect(button('Discard').disabled).toBe(false);
 
-    host.hold.set(false);
+    expect(button('Save as version 4').disabled).toBe(true);
+    expectIdle(button('Discard'));
+  });
+
+  it('keeps the focus and takes no press on either button while a save runs', async () => {
+    host.changes.set({ changed: 1, added: 0, removed: 0 });
+    await fixture.whenStable();
+    button('Save as version 4').focus();
+
     host.busy.set(true);
     await fixture.whenStable();
-    expect(button('Save as version 4').disabled).toBe(true);
-    expect(button('Discard').disabled).toBe(true);
+    button('Save as version 4').click();
+    button('Discard').click();
+
+    expectBusy(button('Save as version 4'), button('Discard'));
+    expect(document.activeElement).toBe(button('Save as version 4'));
+    expect(host.events).toEqual([]);
   });
 
   describe('in Russian', () => {

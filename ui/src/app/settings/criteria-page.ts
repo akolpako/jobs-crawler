@@ -21,6 +21,7 @@ import { HasUnsavedChanges, unsavedChanges } from '../routing/unsaved-changes';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EditLine } from '../shared/edit-line/edit-line';
 import { LoadProblem } from '../shared/load-problem/load-problem';
+import { WriteControl } from '../shared/writes';
 import { SaveBar } from '../shared/save-bar/save-bar';
 import { signed } from '../shared/score/score';
 import { SaveConflict } from '../shared/save-conflict/save-conflict';
@@ -77,7 +78,16 @@ interface VersionRow {
  */
 @Component({
   selector: 'app-criteria-page',
-  imports: [DataTable, CellTemplate, EditLine, SaveBar, SaveConflict, CriteriaPart, LoadProblem],
+  imports: [
+    DataTable,
+    CellTemplate,
+    EditLine,
+    SaveBar,
+    SaveConflict,
+    CriteriaPart,
+    LoadProblem,
+    WriteControl,
+  ],
   templateUrl: './criteria-page.html',
   styleUrl: './criteria-page.css',
 })
@@ -482,6 +492,7 @@ export class CriteriaPage implements HasUnsavedChanges {
   }
 
   protected async save(reevaluate: boolean): Promise<void> {
+    if (this.saving()) return;
     this.saving.set(true);
     this.conflict.set(null);
     const weightsOnly = onlyWeightsChanged(this.draft(), this.active());

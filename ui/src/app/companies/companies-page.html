@@ -66,7 +66,8 @@
           <button
             type="submit"
             class="btn"
-            [disabled]="addForm().invalid() || addForm().submitting()"
+            [appWrite]="addForm().submitting()"
+            [disabled]="addForm().invalid()"
           >
             {{ t().companies.add }}
           </button>
@@ -207,7 +208,8 @@
           <button
             type="submit"
             class="btn primary"
-            [disabled]="editForm().invalid() || editForm().submitting() || conflict() !== null"
+            [appWrite]="editForm().submitting()"
+            [disabled]="editForm().invalid() || conflict() !== null"
           >
             {{ t().shared.actions.save }}
           </button>

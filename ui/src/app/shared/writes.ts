@@ -52,7 +52,7 @@ export class Writes {
 @Directive({
   selector: '[appWrite]',
   host: {
-    '[attr.aria-disabled]': "busy() ? 'true' : null",
+    '[attr.aria-disabled]': "busy() || inactive() ? 'true' : null",
     '[attr.aria-busy]': "busy() ? 'true' : null",
   },
 })
@@ -62,6 +62,12 @@ export class WriteControl {
     alias: 'appWrite',
     transform: (value: boolean | '') => value === true,
   });
+
+  /**
+   * The control is inactive for a reason of its own (it waits for something), not because a request runs: it says
+   * `aria-disabled` but takes its click, as it may answer with the reason.
+   */
+  readonly inactive = input(false, { alias: 'appWriteInactive' });
 
   constructor() {
     const control = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

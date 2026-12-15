@@ -16,6 +16,7 @@ import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { DayField } from '../../shared/day-field/day-field';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
+import { WriteControl } from '../../shared/writes';
 import { I18n } from '../../i18n/i18n';
 
 /** The longest channel or salary the server takes. */
@@ -36,7 +37,7 @@ interface DetailsDraft {
  */
 @Component({
   selector: 'app-details-form',
-  imports: [FormField, DayField, StatusIcon],
+  imports: [FormField, DayField, StatusIcon, WriteControl],
   template: `
     <form
       class="pane-form"
@@ -81,7 +82,12 @@ interface DetailsDraft {
         <button type="button" class="btn" (click)="cancelled.emit()">
           {{ t().applied.details.cancel }} <kbd>Esc</kbd>
         </button>
-        <button type="submit" class="btn primary" [disabled]="busy() || draft().appliedAt === ''">
+        <button
+          type="submit"
+          class="btn primary"
+          [appWrite]="busy()"
+          [disabled]="draft().appliedAt === ''"
+        >
           {{ t().applied.details.save }}
         </button>
       </div>

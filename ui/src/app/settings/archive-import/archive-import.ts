@@ -6,11 +6,15 @@ import { problemMessage } from '../../api/problem';
 import type { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
 import { Confirmation } from '../../shared/confirm/confirmation';
+import { Writes } from '../../shared/writes';
 import { ArchiveWords, importedWords, importQuestion } from '../archive-words';
 import { ImportPreview } from '../import-preview/import-preview';
 
 /** How long the line of a whole database imported stays before the app loads anew. */
 export const RELOAD_MS = 1500;
+
+/** The target of the import in `Writes`. */
+const IMPORT_TARGET = 'archive-import';
 
 /** Where the import stands; `bad` is a file the preview refused or could not check. */
 type Step = 'none' | 'checking' | 'preview' | 'importing' | 'done' | 'bad';
@@ -163,6 +167,7 @@ function failure(t: Catalog, error: unknown): Failure {
 export class ArchiveImport {
   private readonly api = inject(JobsApi);
   private readonly confirmation = inject(Confirmation);
+  private readonly writes = inject(Writes);
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().settings.archive);
@@ -207,7 +212,11 @@ export class ArchiveImport {
     this.step.set('none');
   }
 
-  protected async confirm(): Promise<void> {
+  protected confirm(): Promise<void> {
+    return this.writes.run(IMPORT_TARGET, () => this.importFile());
+  }
+
+  private async importFile(): Promise<void> {
     const file = this.file();
     const preview = this.preview();
     if (!file || !preview) return;

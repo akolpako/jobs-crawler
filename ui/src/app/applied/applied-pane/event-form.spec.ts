@@ -5,6 +5,7 @@ import { Application } from '../../api/application';
 import { flushProblem } from '../../api/problem-testing';
 import { application } from '../test-data';
 import { EventDraft, EventForm } from './event-form';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../../api/write-testing';
 
 const TODAY = '2026-12-01';
 
@@ -112,6 +113,29 @@ describe('EventForm', () => {
   function errorText(): string | undefined {
     return element.querySelector('.notice-error')?.textContent?.trim();
   }
+
+  it('sends one request for two presses, keeps the focus on Add and the note after a refusal', async () => {
+    await render(INTERVIEWED);
+    await type('Call on Friday.');
+    addButton().focus();
+
+    const last = await expectOneRequestPerPress({
+      http,
+      request: { method: 'PATCH', url: `/api/applications/${INTERVIEWED.id}` },
+      press: () => addButton().click(),
+      settle: async () => {
+        await answered();
+        await vi.waitFor(() => expectIdle(addButton()));
+      },
+    });
+    fixture.detectChanges();
+
+    expectBusy(addButton());
+    expect(document.activeElement).toBe(addButton());
+    expect(element.querySelector('textarea')!.value).toBe('Call on Friday.');
+    last.flush(INTERVIEWED);
+    await answered();
+  });
 
   it('offers a note and the next statuses, the current one again', async () => {
     await render(INTERVIEWED);

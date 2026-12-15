@@ -5,6 +5,7 @@ import { Application } from '../../api/application';
 import { flushProblem } from '../../api/problem-testing';
 import { application } from '../test-data';
 import { DetailsForm } from './details-form';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../../api/write-testing';
 
 const TODAY = '2026-12-01';
 
@@ -124,6 +125,30 @@ describe('DetailsForm', () => {
     await answered();
 
     expect(saved).toBe(1);
+  });
+
+  it('sends one request for two presses, keeps the focus on Save and what was typed after a refusal', async () => {
+    await render(WITH_EVENTS);
+    await type(1, 'A recruiter');
+    const button = () => element.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    button().focus();
+
+    const last = await expectOneRequestPerPress({
+      http,
+      request: { method: 'PATCH', url: `/api/applications/${WITH_EVENTS.id}` },
+      press: () => button().click(),
+      settle: async () => {
+        await answered();
+        await vi.waitFor(() => expectIdle(button()));
+      },
+    });
+    fixture.detectChanges();
+
+    expectBusy(button());
+    expect(document.activeElement).toBe(button());
+    expect(inputs()[1].value).toBe('A recruiter');
+    last.flush(WITH_EVENTS);
+    await answered();
   });
 
   it('shows a 400 in the form and keeps what was typed', async () => {

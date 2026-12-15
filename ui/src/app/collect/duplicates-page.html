@@ -100,7 +100,7 @@
         </button>
       }
       @for (action of actions(); track action) {
-        <button type="button" class="btn" [disabled]="busy()" (click)="act(action)">
+        <button type="button" class="btn" [appWrite]="busy()" (click)="act(action)">
           @switch (action) {
             @case ('split') {
               {{ t().collect.pairs.split }}

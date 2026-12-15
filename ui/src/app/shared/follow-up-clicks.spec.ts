@@ -24,13 +24,21 @@ describe('FollowUpClicks', () => {
   const bubble = () => document.querySelector('.tip-bubble');
   const part = (selector: string) => fixture.nativeElement.querySelector(selector) as HTMLElement;
 
-  function fire(target: HTMLElement, type: string, at: number, x = 10, y = 10): MouseEvent {
+  function fire(
+    target: HTMLElement,
+    type: string,
+    at: number,
+    x = 10,
+    y = 10,
+    detail = 1,
+  ): MouseEvent {
     now = at;
     const event = new MouseEvent(type, {
       bubbles: type !== 'mouseenter',
       cancelable: true,
       clientX: x,
       clientY: y,
+      detail,
     });
     target.dispatchEvent(event);
     return event;
@@ -90,6 +98,37 @@ describe('FollowUpClicks', () => {
     pressOnChip(1600);
 
     expect(bubble()?.textContent).toBe('Stack: Java');
+  });
+
+  describe('a click of the keyboard', () => {
+    const KEYBOARD = 0;
+
+    it('is not swallowed after a pointer click that started a write', () => {
+      const click = fire(part('.chip'), 'click', 1200, 0, 0, KEYBOARD);
+
+      expect(click.defaultPrevented).toBe(false);
+    });
+
+    it('starts no guard: a pointer click that follows it is taken', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(Host);
+      document.body.append(fixture.nativeElement);
+      fixture.detectChanges();
+      fire(part('.start'), 'click', 1000, 0, 0, KEYBOARD);
+
+      const click = fire(part('.chip'), 'click', 1200, 0, 0);
+
+      expect(click.defaultPrevented).toBe(false);
+    });
+
+    it('leaves a write of the keyboard with no click to follow', () => {
+      fire(part('.chip'), 'click', 1100, 10, 10, KEYBOARD);
+      fire(part('.start'), 'click', 1200, 0, 0, KEYBOARD);
+
+      const [, , , , , click] = pressOnChip(1250);
+
+      expect(click.defaultPrevented).toBe(false);
+    });
   });
 
   it('opens the bubble of a hover that no press goes with', () => {

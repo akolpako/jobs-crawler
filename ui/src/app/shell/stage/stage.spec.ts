@@ -198,6 +198,40 @@ describe('Stage', () => {
       },
     );
 
+    describe.each(['strip', 'large'] as const)('the inactive Stop in the %s', (size) => {
+      const ACCENT = 'rgb(1, 2, 3)';
+      const INACTIVE = 'rgb(4, 5, 6)';
+
+      function stopOf(stage: Partial<StageView>, busy: boolean): HTMLButtonElement {
+        const { element, fixture } = render(stage, size);
+        element.style.setProperty('--accent', ACCENT);
+        element.style.setProperty('--line-strong', INACTIVE);
+        fixture.componentRef.setInput('busy', busy);
+        fixture.detectChanges();
+        return element.querySelector('button.run.stop') as HTMLButtonElement;
+      }
+
+      const background = (button: HTMLButtonElement) => getComputedStyle(button).backgroundColor;
+
+      it('is in the accent colour when it takes a press', () => {
+        const stop = stopOf({ running: true, run: { act: 'stop', tip: 'Stop' } }, false);
+
+        expect(background(stop)).toBe(ACCENT);
+      });
+
+      it('has the inactive look while its request runs', () => {
+        const stop = stopOf({ running: true, run: { act: 'stop', tip: 'Stop' } }, true);
+
+        expect(background(stop)).toBe(INACTIVE);
+      });
+
+      it('has the inactive look while the run is stopping', () => {
+        const stop = stopOf({ running: true, run: { act: 'stopping', tip: 'Stopping' } }, false);
+
+        expect(background(stop)).toBe(INACTIVE);
+      });
+    });
+
     it('greys play out when nothing waits', () => {
       const { element } = render({ run: { act: 'off', tip: 'Nothing to evaluate' } });
 

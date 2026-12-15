@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
+import { WriteControl } from '../writes';
 
 /** What a draft changes: items changed, added and removed. */
 export interface DraftChanges {
@@ -27,6 +28,7 @@ export interface DraftChanges {
  */
 @Component({
   selector: 'app-save-bar',
+  imports: [WriteControl],
   template: `
     @if (total() > 0 || refused()) {
       <div #bar class="bar" role="region" [attr.aria-label]="label() ?? t().shared.saveBar.label">
@@ -39,7 +41,7 @@ export interface DraftChanges {
               type="button"
               class="btn"
               data-edit-handoff
-              [disabled]="busy()"
+              [appWrite]="busy()"
               (click)="discard.emit()"
             >
               {{ t().shared.actions.discard }}
@@ -49,7 +51,8 @@ export interface DraftChanges {
               type="button"
               class="btn primary"
               data-edit-handoff
-              [disabled]="busy() || holdSave()"
+              [appWrite]="busy()"
+              [disabled]="holdSave()"
               (click)="save.emit()"
             >
               {{ saveLabel() ?? t().shared.actions.save }}
@@ -116,7 +119,7 @@ export class SaveBar {
   readonly saveLabel = input<string>();
   /** Name of the bar for screen readers. */
   readonly label = input<string>();
-  /** While a save runs: both buttons wait. */
+  /** While a save runs: both buttons take no press and keep the focus. */
   readonly busy = input(false);
   /** The save waits for an answer to the projected question. */
   readonly holdSave = input(false);

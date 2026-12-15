@@ -97,7 +97,7 @@
       <button type="button" class="btn" (click)="closed.emit()">
         {{ t().applied.register.cancel }}
       </button>
-      <button type="submit" class="btn primary" [disabled]="!ready() || busy()">
+      <button type="submit" class="btn primary" [appWrite]="busy()" [disabled]="!ready()">
         {{ t().applied.register.submit }}
       </button>
     </div>

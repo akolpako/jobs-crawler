@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { ImportPreview as Preview } from '../../api/archive';
 import { CellTemplate, Column, DataTable, TableRow } from '../../shared/data-table/data-table';
+import { WriteControl } from '../../shared/writes';
 import {
   ArchiveWords,
   collectionName,
@@ -23,7 +24,7 @@ interface Line {
  */
 @Component({
   selector: 'app-import-preview',
-  imports: [DataTable, CellTemplate],
+  imports: [DataTable, CellTemplate, WriteControl],
   template: `
     <div class="body">
       <p class="note kind">{{ kindLine() }}</p>
@@ -51,10 +52,10 @@ interface Line {
     <div class="foot">
       <span class="say" role="status">{{ busy() ? w().importingKeepOpen : w().asksOnceMore }}</span>
       <span class="acts">
-        <button type="button" class="btn" [disabled]="busy()" (click)="cancelled.emit()">
+        <button type="button" class="btn" [appWrite]="busy()" (click)="cancelled.emit()">
           {{ w().cancel }}
         </button>
-        <button type="button" class="btn primary" [disabled]="busy()" (click)="confirmed.emit()">
+        <button type="button" class="btn primary" [appWrite]="busy()" (click)="confirmed.emit()">
           {{ goLabel() }}
         </button>
       </span>

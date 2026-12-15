@@ -16,6 +16,7 @@ import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Question } from '../shared/confirm/question';
 import { I18n } from '../i18n/i18n';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../api/write-testing';
 
 const VACANCIES = {
   items: [
@@ -547,6 +548,70 @@ describe('CompaniesPage', () => {
         await render();
       },
     );
+  });
+
+  describe('a repeated press on Save and Add', () => {
+    const form = () => element.querySelector('form[aria-label="Your marks of the company"]')!;
+    const save = () => form().querySelector<HTMLButtonElement>('button[type=submit]')!;
+    const add = () => element.querySelector<HTMLButtonElement>('form.add button')!;
+    const nameOfCompany = () => form().querySelector<HTMLInputElement>('input.field')!;
+    const nameToAdd = () => element.querySelector<HTMLInputElement>('#new-company')!;
+
+    function type(field: HTMLInputElement, value: string): void {
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+    }
+
+    it('sends one save, keeps the focus on Save and the name after a 500 and a failure', async () => {
+      await open('/companies?id=c1');
+      type(nameOfCompany(), 'Halden Pay Group');
+      await render();
+      save().focus();
+
+      const put = { method: 'PUT', url: '/api/companies/c1' };
+      const press = () => save().click();
+      const settled = () => vi.waitFor(() => expectIdle(save()));
+      press();
+      press();
+      const first = await vi.waitFor(() => http.expectOne(put));
+      TestBed.tick();
+      expectBusy(save());
+      expect(document.activeElement).toBe(save());
+      first.flush(null, { status: 500, statusText: 'Down' });
+      await render();
+      await settled();
+      press();
+      const second = await vi.waitFor(() => http.expectOne(put));
+      second.error(new ProgressEvent('error'));
+      await render();
+      await settled();
+
+      expect(nameOfCompany().value).toBe('Halden Pay Group');
+    });
+
+    it('sends one add per press, keeps the focus on Add and the name after a refusal', async () => {
+      await open('/companies');
+      type(nameToAdd(), 'Gurten Software');
+      await render();
+      add().focus();
+
+      const last = await expectOneRequestPerPress({
+        http,
+        request: { method: 'POST', url: '/api/companies' },
+        press: () => add().click(),
+        settle: async () => {
+          await render();
+          await vi.waitFor(() => expectIdle(add()));
+        },
+      });
+      TestBed.tick();
+
+      expectBusy(add());
+      expect(document.activeElement).toBe(add());
+      expect(nameToAdd().value).toBe('Gurten Software');
+      last.flush(company({ id: 'c4', name: 'Gurten Software', shortBrief: null }));
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/companies?id=c4'));
+    });
   });
 
   it('adds a company by hand and selects it', async () => {

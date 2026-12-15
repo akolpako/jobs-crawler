@@ -6,6 +6,7 @@ import { problemMessage } from '../../api/problem';
 import { I18n } from '../../i18n/i18n';
 import { Confirm } from '../../shared/confirm/confirm';
 import { Question } from '../../shared/confirm/question';
+import { WriteControl } from '../../shared/writes';
 
 /**
  * The key of the provider, saved apart from the form of the models. Without a key it is a password field; once saved
@@ -15,7 +16,7 @@ import { Question } from '../../shared/confirm/question';
  */
 @Component({
   selector: 'app-ai-key-card',
-  imports: [Confirm],
+  imports: [Confirm, WriteControl],
   template: `
     <section class="sec" [attr.aria-label]="w().title">
       <div class="sec-head">
@@ -38,11 +39,16 @@ import { Question } from '../../shared/confirm/question';
                 (input)="typed.set(field.value)"
               />
             </label>
-            <button type="submit" class="btn primary" [disabled]="busy() || !typed().trim()">
+            <button
+              type="submit"
+              class="btn primary"
+              [appWrite]="busy()"
+              [disabled]="!typed().trim()"
+            >
               {{ w().save }}
             </button>
             @if (key().set) {
-              <button type="button" class="btn" [disabled]="busy()" (click)="cancel()">
+              <button type="button" class="btn" [appWrite]="busy()" (click)="cancel()">
                 {{ w().cancel }}
               </button>
             }
@@ -60,16 +66,16 @@ import { Question } from '../../shared/confirm/question';
               }
             </span>
             <span class="acts">
-              <button type="button" class="btn" [disabled]="busy()" (click)="replace()">
+              <button type="button" class="btn" [appWrite]="busy()" (click)="replace()">
                 {{ w().replace }}
               </button>
-              <button type="button" class="btn danger" [disabled]="busy()" (click)="askDelete()">
+              <button type="button" class="btn danger" [appWrite]="busy()" (click)="askDelete()">
                 {{ w().delete }}
               </button>
             </span>
           </div>
           <div class="check">
-            <button type="button" class="btn" [disabled]="busy()" (click)="check()">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="check()">
               {{ w().check }}
             </button>
             <span class="result" [class]="outcome()?.kind ?? ''" role="status">{{
@@ -160,6 +166,7 @@ export class AiKeyCard {
   }
 
   protected async check(): Promise<void> {
+    if (this.busy()) return;
     this.message.set(null);
     this.checking.set(true);
     try {

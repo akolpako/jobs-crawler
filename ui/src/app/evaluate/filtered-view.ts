@@ -1,3 +1,4 @@
+import { WriteControl } from '../shared/writes';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -72,6 +73,7 @@ import { shownOnce } from '../shared/shown-once';
     KeyHints,
     EvaluationProblem,
     RouterLink,
+    WriteControl,
   ],
   template: `
     <app-sheet variant="split" [stackPane]="!phone()" [paneLabel]="t().evaluate.pane">
@@ -152,7 +154,7 @@ import { shownOnce } from '../shared/shown-once';
               <button
                 type="button"
                 class="btn"
-                [disabled]="returning()"
+                [appWrite]="returning()"
                 (click)="returnToQueue(vacancy.id)"
               >
                 {{ t().evaluate.filtered.returnToQueue }}
@@ -401,6 +403,7 @@ export class FilteredView {
   }
 
   protected async returnToQueue(id: string): Promise<void> {
+    if (this.returning()) return;
     this.returning.set(true);
     this.message.set(null);
     try {

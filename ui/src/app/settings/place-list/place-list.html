@@ -26,7 +26,7 @@
             <button
               type="button"
               class="add"
-              [disabled]="busy()"
+              [appWrite]="busy()"
               [attr.aria-label]="w().updateTownsOf(country.place.name)"
               (click)="updateTowns(country.id)"
             >
@@ -36,7 +36,7 @@
             <button
               type="button"
               class="btn small"
-              [disabled]="busy()"
+              [appWrite]="busy()"
               (click)="updateTowns(country.id)"
             >
               {{ t().common.retry }}
@@ -105,7 +105,8 @@
           <button
             type="button"
             class="btn small primary"
-            [disabled]="busy() || !name().trim() || name().trim() === line.place.name"
+            [appWrite]="busy()"
+            [disabled]="!name().trim() || name().trim() === line.place.name"
             (click)="rename(line)"
           >
             {{ w().save }}
@@ -126,15 +127,15 @@
             <button
               type="button"
               class="btn small"
-              [disabled]="busy()"
+              [appWrite]="busy()"
               (click)="startRenaming(line)"
             >
               {{ w().rename }}
             </button>
-            <button type="button" class="btn small" [disabled]="busy()" (click)="move.emit()">
+            <button type="button" class="btn small" [appWrite]="busy()" (click)="move.emit()">
               {{ w().moveButton }}
             </button>
-            <button type="button" class="btn small" [disabled]="busy()" (click)="merge.emit()">
+            <button type="button" class="btn small" [appWrite]="busy()" (click)="merge.emit()">
               {{ w().mergeButton }}
             </button>
           }
@@ -142,8 +143,8 @@
             type="button"
             class="btn small danger"
             [class.is-off]="line.holds"
-            [disabled]="busy()"
-            [attr.aria-disabled]="line.holds ? 'true' : null"
+            [appWrite]="busy()"
+            [appWriteInactive]="!!line.holds"
             [appTip]="line.holds ? line.place.name + ' ' + line.holds : w().deleteThis"
             (click)="askToDelete(line)"
           >
@@ -177,7 +178,7 @@
                   icon="remove"
                   [label]="w().removeSpellingOf(spelling.raw)"
                   [hint]="w().removeSpellingHint"
-                  [disabled]="busy()"
+                  [busy]="busy()"
                   (click)="removeSpelling.emit(spelling)"
               /></span>
             </li>

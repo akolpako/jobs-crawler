@@ -20,6 +20,11 @@ import {
   USAGE,
 } from './ai-testing';
 import { PIPELINE } from '../../pipeline/test-data';
+import {
+  expectFocusInSaveBar,
+  expectSaveBarIdle,
+  pressSaveTwice,
+} from '../../shared/save-bar/save-bar-testing';
 
 const CHECKED = checked([HAIKU, SONNET, SONNET_OLD, OPUS]);
 
@@ -422,6 +427,41 @@ describe('AiPage', () => {
   });
 
   describe('Save', () => {
+    const PUT = { method: 'PUT', url: '/api/model/settings' };
+    const sent = () => vi.waitFor(() => http.expectOne(PUT));
+
+    async function pickedInDocument(): Promise<void> {
+      await open();
+      document.body.appendChild(element);
+      await pick('economy');
+    }
+
+    describe('pressed twice while it runs', () => {
+      afterEach(() => element.remove());
+
+      it('sends one request, keeps the focus on Save and the choice after a 500', async () => {
+        await pickedInDocument();
+
+        const put = await pressSaveTwice(element, sent);
+        put.flush(null, { status: 500, statusText: 'Down' });
+
+        await expectSaveBarIdle(element);
+        expect(radio('economy').checked).toBe(true);
+        expect(element.querySelector('fieldset')!.disabled).toBe(false);
+      });
+
+      it('leaves the focus in the bar after a 409', async () => {
+        await pickedInDocument();
+
+        const put = await pressSaveTwice(element, sent);
+        flushProblem(put, 409, 'AI settings changed since they were read, or are gone');
+        await fixture.whenStable();
+
+        expectFocusInSaveBar(element);
+        expect(radio('economy').checked).toBe(true);
+      });
+    });
+
     it('sends the tier without models and takes the stored version', async () => {
       await open(CHECKED, ACCEPTED_KEY, {
         ...SETTINGS,

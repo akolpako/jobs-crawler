@@ -1,5 +1,6 @@
 import { Component, input } from '@angular/core';
 import { Tip } from '../tip/tip';
+import { WriteControl } from '../writes';
 
 export type IconButtonIcon = 'edit' | 'remove';
 
@@ -10,7 +11,7 @@ export type IconButtonIcon = 'edit' | 'remove';
  */
 @Component({
   selector: 'app-icon-button',
-  imports: [Tip],
+  imports: [Tip, WriteControl],
   template: `
     <button
       type="button"
@@ -18,7 +19,7 @@ export type IconButtonIcon = 'edit' | 'remove';
       [attr.aria-label]="label()"
       [appTip]="hint() ?? label()"
       [tipSilent]="!hint()"
-      [disabled]="disabled()"
+      [appWrite]="busy()"
     >
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
         @if (icon() === 'edit') {
@@ -54,9 +55,11 @@ export type IconButtonIcon = 'edit' | 'remove';
     button.remove:hover {
       color: var(--red);
     }
-    button:disabled {
+    button[aria-disabled='true'],
+    button[aria-disabled='true']:hover {
+      background: none;
+      color: var(--faint);
       cursor: not-allowed;
-      opacity: 0.5;
     }
     .i {
       width: 16px;
@@ -77,5 +80,6 @@ export class IconButton {
   readonly label = input.required<string>();
   /** A longer tooltip, such as what removing leads to; the label when `null`. */
   readonly hint = input<string | null>(null);
-  readonly disabled = input(false);
+  /** A write of what the button acts on is on its way: it takes no press and keeps the focus. */
+  readonly busy = input(false);
 }

@@ -5,6 +5,12 @@ import { SchedulePage } from './schedule-page';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
+import {
+  expectFocusInSaveBar,
+  expectSaveBarIdle,
+  pressSaveTwice,
+  saveButtonOf,
+} from '../shared/save-bar/save-bar-testing';
 
 const SETTINGS: Settings = {
   titleRules: { pass: ['java'], fail: [], overrides: [] },
@@ -192,6 +198,43 @@ describe('SchedulePage', () => {
     expect(element.querySelector('.notice-ok')?.textContent).toBe(
       'Saved. Collections follow the new schedule.',
     );
+  });
+
+  describe('a save that runs', () => {
+    const PUT = { method: 'PUT', url: '/api/settings' };
+    const sent = () => vi.waitFor(() => http.expectOne(PUT));
+
+    async function typed(): Promise<void> {
+      await open();
+      document.body.appendChild(element);
+      await enter('input[type=time]', '07:30');
+    }
+
+    afterEach(() => element.remove());
+
+    it('sends one request for two presses, keeps the focus on Save and the time typed', async () => {
+      await typed();
+
+      const put = await pressSaveTwice(element, sent);
+      put.flush(null, { status: 500, statusText: 'Down' });
+      await fixture.whenStable();
+
+      await expectSaveBarIdle(element);
+      expect(element.querySelector<HTMLInputElement>('input[type=time]')!.value).toBe('07:30');
+      saveButtonOf(element).click();
+      (await sent()).flush(null, { status: 500, statusText: 'Down' });
+    });
+
+    it('leaves the focus in the bar after a 409', async () => {
+      await typed();
+
+      const put = await pressSaveTwice(element, sent);
+      flushProblem(put, 409, 'Settings changed since it was read, or is gone');
+      await fixture.whenStable();
+
+      expectFocusInSaveBar(element);
+      expect(element.querySelector<HTMLInputElement>('input[type=time]')!.value).toBe('07:30');
+    });
   });
 
   describe('a save refused as stale', () => {

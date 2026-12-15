@@ -33,6 +33,7 @@ import {
   townsText,
 } from './place-options';
 import { I18n } from '../../i18n/i18n';
+import { WriteControl } from '../writes';
 
 /** What is ticked in the dialog: places, or remote work instead of them. */
 export interface PlaceChoice {
@@ -164,12 +165,13 @@ const IN_DISTRICT: readonly PlaceKind[] = ['city'];
             <button
               type="button"
               class="btn small primary"
-              [disabled]="busy() || !form.name.trim() || !form.at"
+              [appWrite]="busy()"
+              [disabled]="!form.name.trim() || !form.at"
               (click)="createOwn(form)"
             >
               {{ t().shared.actions.create }}
             </button>
-            <button type="button" class="btn small" [disabled]="busy()" (click)="back()">
+            <button type="button" class="btn small" [appWrite]="busy()" (click)="back()">
               {{ t().shared.actions.back }}
             </button>
           </div>
@@ -259,7 +261,8 @@ const IN_DISTRICT: readonly PlaceKind[] = ['city'];
           <button
             type="button"
             class="btn primary"
-            [disabled]="busy() || nothingChosen()"
+            [appWrite]="busy()"
+            [disabled]="nothingChosen()"
             (click)="saved.emit(chosen())"
           >
             {{ t().shared.actions.save }}
@@ -268,7 +271,7 @@ const IN_DISTRICT: readonly PlaceKind[] = ['city'];
       </div>
     </dialog>
   `,
-  imports: [NgTemplateOutlet],
+  imports: [NgTemplateOutlet, WriteControl],
   styleUrl: './place-dialog.css',
 })
 export class PlaceDialog {

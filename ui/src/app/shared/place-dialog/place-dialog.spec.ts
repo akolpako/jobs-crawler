@@ -6,6 +6,7 @@ import { PlaceChoice, PlaceDialog, PlaceToStore } from './place-dialog';
 import { placeOptions } from './place-options';
 import { I18n } from '../../i18n/i18n';
 import { Language } from '../../i18n/language';
+import { expectBusy } from '../../api/write-testing';
 
 @Component({
   imports: [PlaceDialog],
@@ -176,6 +177,20 @@ describe('PlaceDialog', () => {
 
       expect(remote).toEqual({ placeIds: [], remote: true });
       expect(host.chosen()).toEqual({ placeIds: ['bern'], remote: false });
+    });
+
+    it('takes no press on Save while the save runs, and keeps the focus', async () => {
+      await show();
+      await click(option('Winterthur'));
+      button('Save').focus();
+      host.busy.set(true);
+      await fixture.whenStable();
+
+      await click(button('Save'));
+
+      expectBusy(button('Save'));
+      expect(document.activeElement).toBe(button('Save'));
+      expect(host.saved).toEqual([]);
     });
 
     it('saves what is ticked, not while nothing is', async () => {
@@ -437,6 +452,19 @@ describe('PlaceDialog', () => {
           added: 'Added Suurstoffi and, above it, Mägenwil and Aargau (CH-AG).',
         },
       ]);
+    });
+
+    it('takes no press on Create or Back while the place is stored', async () => {
+      await startForm();
+      await click(option('Zug'));
+      host.busy.set(true);
+      await fixture.whenStable();
+
+      await click(button('Create'));
+      await click(button('Back'));
+
+      expectBusy(button('Create'), button('Back'));
+      expect(host.stored).toEqual([]);
     });
 
     it('waits for a name and a place to stand in', async () => {

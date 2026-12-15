@@ -3,6 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CriteriaVersion } from '../api/criteria';
 import { CriteriaPage } from './criteria-page';
 import { I18n } from '../i18n/i18n';
+import {
+  expectFocusInSaveBar,
+  expectSaveBarIdle,
+  pressSaveTwice,
+} from '../shared/save-bar/save-bar-testing';
+import { expectBusy, expectIdle } from '../api/write-testing';
 import { flushProblem } from '../api/problem-testing';
 import { questionOnLeaving } from '../routing/unsaved-changes-testing';
 
@@ -401,6 +407,70 @@ describe('CriteriaPage', () => {
     expect(element.querySelector('.notice-ok')?.textContent).toBe(
       'Saved as version 4. Only weights or labels changed: 7 evaluated vacancies keep their evaluation with a new score.',
     );
+  });
+
+  describe('a save that runs', () => {
+    const PUT = (r: { method: string; url: string }) =>
+      r.method === 'PUT' && r.url === '/api/criteria';
+    const sent = () => vi.waitFor(() => http.expectOne(PUT));
+
+    async function weightChanged(): Promise<void> {
+      await open();
+      await openItem('Pluses', 'Lead scope');
+      await type('Weight', '5');
+    }
+
+    it('sends one request for two presses, keeps the focus on Save and the weight after a 500', async () => {
+      await weightChanged();
+
+      const put = await pressSaveTwice(element, sent);
+      put.flush(null, { status: 500, statusText: 'Down' });
+      await settle();
+
+      await expectSaveBarIdle(element);
+      expect(saveBar()?.textContent).toContain('1 changed');
+    });
+
+    it('leaves the focus in the bar after a 409', async () => {
+      await weightChanged();
+
+      const put = await pressSaveTwice(element, sent);
+      flushProblem(put, 409, 'Criteria changed since they were read');
+      await settle();
+
+      expectFocusInSaveBar(element);
+      expect(saveBar()?.textContent).toContain('1 changed');
+    });
+
+    describe('after the question', () => {
+      async function asked(): Promise<void> {
+        await open();
+        await openItem('Pluses', 'Lead scope');
+        await type('Text', 'Lead or Staff scope');
+        await click('Save as version 4');
+        (await vi.waitFor(() => http.expectOne('/api/criteria/reevaluation'))).flush({ count: 12 });
+        await settle();
+      }
+
+      it('sends one request for two presses on a choice and keeps the focus on it', async () => {
+        await asked();
+        const again = button('Save and evaluate again');
+        const wording = button('Save, a change of wording only');
+        again.focus();
+
+        again.click();
+        again.click();
+        const put = await sent();
+        TestBed.tick();
+
+        expectBusy(again, wording);
+        expect(document.activeElement).toBe(again);
+        put.flush(null, { status: 500, statusText: 'Down' });
+        await settle();
+        expect(element.querySelector('.notice-error')).not.toBeNull();
+        expectIdle(button('Save as version 4'));
+      });
+    });
   });
 
   it('puts an older version in the draft with its differences marked', async () => {

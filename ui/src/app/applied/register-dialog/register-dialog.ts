@@ -17,6 +17,7 @@ import { JobsApi } from '../../api/jobs-api';
 import { problemMessage } from '../../api/problem';
 import { DayField } from '../../shared/day-field/day-field';
 import { StatusIcon } from '../../shared/status-icon/status-icon';
+import { WriteControl } from '../../shared/writes';
 import { appliedDay } from '../applied-view';
 import { I18n } from '../../i18n/i18n';
 
@@ -55,7 +56,7 @@ interface FileRow {
  */
 @Component({
   selector: 'app-register-dialog',
-  imports: [FormField, StatusIcon, DayField],
+  imports: [FormField, StatusIcon, DayField, WriteControl],
   templateUrl: './register-dialog.html',
   styleUrl: './register-dialog.css',
 })

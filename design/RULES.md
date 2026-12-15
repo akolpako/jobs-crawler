@@ -241,7 +241,7 @@ shows each tab as its letter or icon and count, only the selected one with its n
   `aria-disabled`, `aria-busy`, focus kept, no change of label. The second click of a double click and a held key
   send nothing. All decisions on one vacancy are one target, on every screen, and a question before a write is
   part of it, so a second press opens no second question. The second click or tap of a double press that started
-  a write does nothing, whatever the redraw put under the pointer (`FollowUpClicks`).
+  a write does nothing, whatever the redraw put under the pointer (`FollowUpClicks`). A click of the keyboard (Enter, Space) is no press of that kind: it neither starts the guard nor is held by it. A control inactive for its own reason (an invalid form, nothing changed) stays `disabled`; one that is only busy is never `disabled`, which would drop the focus.
 - **Optimistic or not.** Decisions in a list (counters, ring, pane) change at once and roll back with a notice
   when the request fails. Forms that write records wait for the server.
 - **A failed read** is one problem row with Retry; the blocks that depend on it are left out, not shown empty.

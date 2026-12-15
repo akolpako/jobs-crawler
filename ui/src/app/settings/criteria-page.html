@@ -282,10 +282,10 @@
         <div class="confirm" role="group" [attr.aria-label]="w().saveGroup">
           <p>{{ w().wouldGoBack(count) }}</p>
           <div class="actions">
-            <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">
+            <button type="button" class="btn primary" [appWrite]="saving()" (click)="save(true)">
               {{ w().saveAgain }}
             </button>
-            <button type="button" class="btn" [disabled]="saving()" (click)="save(false)">
+            <button type="button" class="btn" [appWrite]="saving()" (click)="save(false)">
               {{ w().saveWording }}
             </button>
             <button #cancelSave type="button" class="btn" (click)="closeQuestion()">
@@ -297,7 +297,7 @@
         <div class="confirm" role="group" [attr.aria-label]="w().saveGroup">
           <p>{{ w().noneGoBack }}</p>
           <div class="actions">
-            <button type="button" class="btn primary" [disabled]="saving()" (click)="save(true)">
+            <button type="button" class="btn primary" [appWrite]="saving()" (click)="save(true)">
               {{ w().save }}
             </button>
             <button #cancelSave type="button" class="btn" (click)="closeQuestion()">

@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModelKey } from '../../api/model';
 import { flushProblem } from '../../api/problem-testing';
+import { expectBusy, expectIdle, expectOneRequestPerPress } from '../../api/write-testing';
 import { AiKeyCard } from './ai-key-card';
 import { ACCEPTED_KEY, KEY, NO_KEY } from './ai-testing';
 
@@ -48,7 +49,7 @@ describe('AiKeyCard', () => {
   }
 
   async function checkAnswered(): Promise<void> {
-    await vi.waitFor(() => expect(button('Check key').disabled).toBe(false));
+    await vi.waitFor(() => expectIdle(button('Check key')));
   }
 
   afterEach(() => http.verify());
@@ -114,6 +115,61 @@ describe('AiKeyCard', () => {
       expect(element.querySelector('.result')!.classList).toContain(kind);
     },
   );
+
+  describe('a press on Check key', () => {
+    afterEach(() => element.remove());
+
+    it('sends one check, keeps the focus and checks again after a refusal', async () => {
+      await open(ACCEPTED_KEY);
+      document.body.appendChild(element);
+      button('Check key').focus();
+
+      const last = await expectOneRequestPerPress({
+        http,
+        request: { method: 'POST', url: '/api/model/key/check' },
+        press: () => button('Check key').click(),
+        settle: () =>
+          vi.waitFor(() => {
+            fixture.detectChanges();
+            expectIdle(button('Check key'));
+          }),
+      });
+      fixture.detectChanges();
+
+      expectBusy(button('Check key'), button('Replace'), button('Delete'));
+      expect(document.activeElement).toBe(button('Check key'));
+      last.flush(ACCEPTED_KEY);
+      await checkAnswered();
+    });
+  });
+
+  describe('Save key', () => {
+    const PUT = { method: 'PUT', url: '/api/model/key' };
+
+    afterEach(() => element.remove());
+
+    it('sends one request for a press and Enter in the field, and keeps the key typed after a refusal', async () => {
+      await open(NO_KEY);
+      document.body.appendChild(element);
+      const field = element.querySelector<HTMLInputElement>('input[type=password]')!;
+      field.value = TYPED;
+      field.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      button('Save key').focus();
+
+      button('Save key').click();
+      element.querySelector('form')!.dispatchEvent(new Event('submit'));
+      const put = http.expectOne(PUT);
+      fixture.detectChanges();
+
+      expectBusy(button('Save key'));
+      expect(document.activeElement).toBe(button('Save key'));
+      expect(field.disabled).toBe(true);
+      flushProblem(put, 400, 'This is not an API key.');
+      await vi.waitFor(() => expectIdle(button('Save key')));
+      expect(element.querySelector<HTMLInputElement>('input[type=password]')!.value).toBe(TYPED);
+    });
+  });
 
   it('keeps the key in use while a new one is typed, until Cancel', async () => {
     await open(ACCEPTED_KEY);

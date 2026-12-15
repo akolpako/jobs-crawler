@@ -6,6 +6,7 @@ import { LoadProblem } from '../shared/load-problem/load-problem';
 import { problemMessage } from '../api/problem';
 import { I18n } from '../i18n/i18n';
 import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
+import { WriteControl } from '../shared/writes';
 
 /**
  * The main language: the interface, the server's messages and the agent's texts. A pick is saved at once with the
@@ -13,7 +14,7 @@ import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
  */
 @Component({
   selector: 'app-language-page',
-  imports: [LoadProblem],
+  imports: [LoadProblem, WriteControl],
   template: `
     <div class="screen-head">
       <div>
@@ -29,13 +30,14 @@ import { Language, LANGUAGES, OWN_NAMES } from '../i18n/language';
         <h3 class="card-head" id="language-card">{{ words().card }}</h3>
         <div role="radiogroup" aria-labelledby="language-card">
           @for (option of options(); track option.code) {
-            <label class="row" [class.off]="disabled()">
+            <label class="row" [class.off]="!loaded() || saving()">
               <input
                 type="radio"
                 name="language"
                 [value]="option.code"
                 [checked]="chosen() === option.code"
-                [disabled]="disabled()"
+                [appWrite]="saving()"
+                [disabled]="!loaded()"
                 (change)="pick(option.code)"
               />
               <span [attr.lang]="option.code"
@@ -153,7 +155,7 @@ export class LanguagePage {
   });
 
   protected readonly saving = signal(false);
-  protected readonly disabled = computed(() => this.saving() || !this.settings.hasValue());
+  protected readonly loaded = computed(() => this.settings.hasValue());
   /** The radio that is on: the stored language, or the one being saved. */
   protected readonly chosen = linkedSignal<Language>(() =>
     this.settings.hasValue() ? this.settings.value().language : this.language(),
@@ -172,7 +174,7 @@ export class LanguagePage {
   }
 
   protected async pick(language: Language): Promise<void> {
-    if (!this.settings.hasValue()) return;
+    if (this.saving() || !this.settings.hasValue()) return;
     const current = this.settings.value();
     this.chosen.set(language);
     this.message.set(null);

@@ -7,6 +7,7 @@ import { flushProblem } from '../api/problem-testing';
 import { PIPELINE } from '../pipeline/test-data';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { Confirmation } from '../shared/confirm/confirmation';
+import { expectBusy, expectIdle } from '../api/write-testing';
 import { CONFIG_PREVIEW, FULL_PREVIEW } from './archive-testing';
 import { I18n } from '../i18n/i18n';
 import { ExportPage, RELOAD_MS } from './export-page';
@@ -246,6 +247,26 @@ describe('ExportPage', () => {
     vi.advanceTimersByTime(RELOAD_MS);
     expect(loads).toEqual(['/settings/export']);
     vi.useRealTimers();
+  });
+
+  it('asks one question and sends one import for two presses, busy while it runs', async () => {
+    await opened();
+    await previewed(FULL_FILE);
+    const ask = vi.spyOn(TestBed.inject(Confirmation), 'ask');
+
+    button('Replace the database…').click();
+    button('Replace the database…').click();
+    await turn();
+    TestBed.inject(Confirmation).answer(true);
+    await turn();
+    button('Replacing…').click();
+    TestBed.tick();
+
+    expect(ask).toHaveBeenCalledTimes(1);
+    expectBusy(button('Replacing…'), button('Cancel'));
+    flushProblem(http.expectOne('/api/import'), 409, 'A collection is already running: runs run-1');
+    await turn();
+    expectIdle(button('Replace the database…'), button('Cancel'));
   });
 
   it('keeps the preview with the reason when a collection runs', async () => {

@@ -182,7 +182,8 @@ good once the page is saved. ...
 ## Versions
 
 - **A change a user would notice has a line in `CHANGELOG.md`** under Unreleased, in the same pull request, and under **Updating** what it asks of them: a copy of the skill to make again, a setting to check, a change of the stored documents (a schema step) so that they take the backup seriously. Nothing to do is also an answer.
-- **A version is a tag `vX.Y.Z` on `main`,** set by the owner, never by a pull request. The number lives only in the tag: `pom.xml` and `ui/package.json` keep theirs and the application shows none. The commit of the tag is one where CI is green. A commit of only `*.md` files starts no CI run of its own, so for it the last run before it counts, provided every commit since that run changed only `*.md` files. In that commit Unreleased of `CHANGELOG.md` is renamed to the version with its date, and an empty Unreleased stands above it.
+- **A version is a tag `vX.Y.Z` on `main`,** set by the owner, never by a pull request. The number lives only in the tag: `pom.xml` and `ui/package.json` keep theirs and the application shows none. The tag stands on the head of `main` after the release pull request is merged: it renames Unreleased of `CHANGELOG.md` to the version with its date, puts an empty Unreleased above it, and nothing else. CI is green on that commit. A commit of only `*.md` files starts no CI run of its own, so for it the last run before it counts, provided every commit since that run changed only `*.md` files.
+- **Two commands, run by the owner, set a version:** `scripts/release.sh prepare X.Y.Z` opens the pull request that renames Unreleased; after its merge `scripts/release.sh tag` checks the tag, Unreleased and CI, asks, and pushes only the tag.
 - **Users install and update to the newest tag,** so what lies on `main` after it reaches them only with the next version.
 
 ## Checks before a push

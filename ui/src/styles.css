@@ -191,7 +191,7 @@
   .work {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--top) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     min-width: 0;
   }
   /* The screen's landmark: one column, as the screen itself was the cell before. */
@@ -227,16 +227,24 @@
       --top: 0px;
     }
   }
+  /* The strip keeps its 50px row; the error of a start takes a row of its own below it, the width of the screen, so
+     it covers no stage and no button at any width. */
   .topbar {
     position: sticky;
     top: 0;
     z-index: 5;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 50px auto;
     align-items: center;
     padding: 0 12px;
     background: var(--bg);
     overflow-x: auto;
     scrollbar-width: none;
+  }
+  /* With an error the strip leaves with the page: a sticky one would keep the error over what scrolls under it. */
+  .topbar:has(.start-error > *) {
+    position: relative;
   }
   /* A screen: side panel and sheet, or the sheet alone. */
   .screen {
@@ -258,18 +266,9 @@
     .app:not(.bare) {
       grid-template-rows: auto minmax(0, 1fr);
     }
-    /* Likewise the strip: the screen below it takes the rest, so a screen that is still empty does not sink. */
-    .work {
-      grid-template-rows: auto minmax(0, 1fr);
-    }
-    /* Relative, not static: the strip's absolutely placed screen-reader texts stay inside its scroller. The strip
-       keeps its 50px row; an error of a start takes a row of its own below it, the width of the screen. */
+    /* Relative, not static: the strip's absolutely placed screen-reader texts stay inside its scroller. */
     .topbar {
       position: relative;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: 50px auto;
-      align-items: center;
       padding: 0 8px;
     }
   }
@@ -515,22 +514,13 @@
   .screen > router-outlet {
     display: none;
   }
+  /* The error of a start wraps inside the screen, also around a long word. */
   .start-error {
-    margin-left: 12px;
-    white-space: nowrap;
+    min-width: 0;
   }
-  /* On a phone the error of a start has a row of its own under the strip: it wraps, never leaves the screen and
-     covers nothing. */
-  @media (max-width: 899px) {
-    .start-error {
-      min-width: 0;
-      margin-left: 0;
-      white-space: normal;
-    }
-    .start-error > .notice-warn {
-      display: block;
-      margin-bottom: 8px;
-      overflow-wrap: anywhere;
-    }
+  .start-error > .notice-warn {
+    display: block;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
   }
 }

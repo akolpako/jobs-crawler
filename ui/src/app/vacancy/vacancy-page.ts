@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   TemplateRef,
   viewChild,
@@ -64,6 +65,11 @@ import {
 } from './vacancy-view';
 import { I18n } from '../i18n/i18n';
 import { reasonLabel } from '../shared/mark-words';
+
+interface Message {
+  readonly kind: 'ok' | 'error';
+  readonly text: string;
+}
 
 /** The target of the writes on one vacancy: every decision on it, as in Review and Prepare. */
 function target(id: string): string {
@@ -147,7 +153,11 @@ export class VacancyPage {
    * the other.
    */
   protected readonly busy = computed(() => this.writes.has(target(this.id())));
-  protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** What the last action came to; another vacancy starts without one. */
+  protected readonly message = linkedSignal<string, Message | null>({
+    source: this.id,
+    computation: () => null,
+  });
   protected readonly note = signal({ text: '' });
   protected readonly noteForm = form(this.note);
 
@@ -361,12 +371,11 @@ export class VacancyPage {
 
   /** Asks first, since it cannot be taken back; the question counts as part of the write. */
   protected applied(): void {
-    const vacancy = this.loaded();
-    if (!vacancy) return;
-    this.write(vacancy.id, async () => {
+    this.write(async (vacancy) => {
       if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
       this.followUps.started();
       await this.send(
+        vacancy,
         () => this.api.setStatus(vacancy.id, { status: 'applied' }),
         this.t().vacancy.done.applied,
       );
@@ -382,10 +391,10 @@ export class VacancyPage {
   }
 
   protected setWatched(watched: boolean): void {
-    const id = this.id();
-    this.write(id, () =>
+    this.write((vacancy) =>
       this.send(
-        () => this.api.setWatched(id, watched),
+        vacancy,
+        () => this.api.setWatched(vacancy.id, watched),
         watched ? this.t().vacancy.done.watched : this.t().vacancy.done.unwatched,
       ),
     );
@@ -393,9 +402,10 @@ export class VacancyPage {
 
   /** Merges this vacancy into the one it is linked to; Split takes it back. */
   protected merge(): void {
-    const id = this.id();
-    this.write(id, async () => {
+    this.write(async (vacancy) => {
+      const id = vacancy.id;
       await this.send(
+        vacancy,
         () => this.api.mergeVacancy(id).then(() => this.api.readVacancy(id)),
         this.t().vacancy.done.merged,
       );
@@ -404,9 +414,12 @@ export class VacancyPage {
   }
 
   protected split(): void {
-    const id = this.id();
-    this.write(id, async () => {
-      await this.send(() => this.api.splitVacancy(id), this.t().vacancy.done.split);
+    this.write(async (vacancy) => {
+      await this.send(
+        vacancy,
+        () => this.api.splitVacancy(vacancy.id),
+        this.t().vacancy.done.split,
+      );
       this.reloadGroup();
     });
   }
@@ -462,9 +475,13 @@ export class VacancyPage {
   }
 
   protected notDuplicate(): void {
-    const id = this.id();
-    this.write(id, async () => {
-      await this.send(() => this.api.notDuplicate(id), this.t().vacancy.done.kept, false);
+    this.write(async (vacancy) => {
+      await this.send(
+        vacancy,
+        () => this.api.notDuplicate(vacancy.id),
+        this.t().vacancy.done.kept,
+        false,
+      );
       this.reloadGroup();
     });
   }
@@ -473,33 +490,38 @@ export class VacancyPage {
     event.preventDefault();
     submit(this.noteForm, async () => {
       const text = this.note().text.trim();
-      if (text === '') return;
+      const vacancy = this.loaded();
+      if (text === '' || !vacancy) return;
       try {
-        this.show(await this.api.addNote(this.id(), text));
+        this.show(await this.api.addNote(vacancy.id, text));
         this.note.set({ text: '' });
         this.noteForm().reset();
-        this.message.set({ kind: 'ok', text: this.t().vacancy.done.noteAdded });
+        this.succeeded(vacancy, this.t().vacancy.done.noteAdded);
       } catch (error) {
-        this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+        this.refused(vacancy, error);
       }
     });
   }
 
   private change(decision: StatusDecision, done: string): void {
-    const id = this.id();
-    this.write(id, () => this.send(() => this.api.setStatus(id, decision), done));
+    this.write((vacancy) =>
+      this.send(vacancy, () => this.api.setStatus(vacancy.id, decision), done),
+    );
   }
 
-  /** Runs a decision on the vacancy unless one runs on it already. */
-  private write(id: string, action: () => Promise<void>): void {
-    void this.writes.run(target(id), () => {
+  /** Runs a decision on the vacancy shown unless one runs on it already. */
+  private write(action: (vacancy: VacancyDetail) => Promise<void>): void {
+    const vacancy = this.loaded();
+    if (!vacancy) return;
+    void this.writes.run(target(vacancy.id), () => {
       this.followUps.started();
-      return action();
+      return action(vacancy);
     });
   }
 
   /** Sends a decision and shows its outcome; a refusal leaves the controls as they were. */
   private async send(
+    vacancy: VacancyDetail,
     request: () => Promise<VacancyDetail>,
     done: string,
     movesPipeline = true,
@@ -507,11 +529,25 @@ export class VacancyPage {
     this.message.set(null);
     try {
       this.show(await request());
-      this.message.set({ kind: 'ok', text: done });
+      this.succeeded(vacancy, done);
       if (movesPipeline) this.pipeline.reload();
     } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
+      this.refused(vacancy, error);
     }
+  }
+
+  /** Says nothing once another vacancy is shown: it would be read as about that one. */
+  private succeeded(vacancy: VacancyDetail, text: string): void {
+    if (vacancy.id === this.id()) this.message.set({ kind: 'ok', text });
+  }
+
+  /** A refusal is not lost when another vacancy is shown: it names the one it is about. */
+  private refused(vacancy: VacancyDetail, error: unknown): void {
+    const text = problemMessage(error, this.t().problem);
+    this.message.set({
+      kind: 'error',
+      text: vacancy.id === this.id() ? text : `${vacancy.role}: ${text}`,
+    });
   }
 
   /** The answer about another vacancy than the one shown now is not drawn. */

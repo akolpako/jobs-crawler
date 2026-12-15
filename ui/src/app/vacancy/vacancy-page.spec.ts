@@ -16,6 +16,7 @@ import { DuplicateDecision, Related } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { expectOneRequestPerPress } from '../api/write-testing';
 import { FOLLOW_UP_MS } from '../shared/follow-up-clicks';
+import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 
 describe('VacancyPage', () => {
@@ -776,6 +777,71 @@ describe('VacancyPage', () => {
       await settle();
 
       expect(problem()).toBeUndefined();
+    });
+  });
+
+  describe('another vacancy opened before the answer', () => {
+    const STATUS = { method: 'PATCH', url: '/api/vacancies/v1/status' };
+
+    async function openAnother(): Promise<void> {
+      fixture.componentRef.setInput('id', 'v2');
+      TestBed.tick();
+      http.expectOne('/api/vacancies/v2').flush(detail({ id: 'v2', role: 'Java Lead' }));
+      await settle();
+    }
+
+    const notice = () => element.querySelector('.message')?.textContent;
+
+    it('says nothing there about a decision that was taken, and reads the strip again', async () => {
+      const reload = vi.spyOn(TestBed.inject(PipelineStore), 'reload');
+      button('Shortlist')!.click();
+      const request = http.expectOne(STATUS);
+      await openAnother();
+
+      request.flush(detail({ status: 'shortlisted' }));
+      await settle();
+
+      expect(element.querySelector('h1')?.textContent).toBe('Java Lead');
+      expect(element.querySelector('app-pill')?.textContent).toContain('New');
+      expect(notice()).toBeUndefined();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the vacancy whose decision was refused', async () => {
+      button('Shortlist')!.click();
+      const request = http.expectOne(STATUS);
+      await openAnother();
+
+      flushProblem(request, 409, 'Changed meanwhile.');
+      await settle();
+
+      expect(notice()).toBe('Tech Lead Payments: Changed meanwhile.');
+    });
+
+    it('drops the notice of the vacancy left', async () => {
+      button('Shortlist')!.click();
+      http.expectOne(STATUS).flush(detail({ status: 'shortlisted' }));
+      await settle();
+      expect(notice()).toContain('Shortlisted.');
+
+      await openAnother();
+
+      expect(notice()).toBeUndefined();
+    });
+
+    it('says nothing there about a note that was added', async () => {
+      const textarea = element.querySelector('textarea')!;
+      textarea.value = 'Call the recruiter';
+      textarea.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      element.querySelector<HTMLButtonElement>('form button')!.click();
+      const request = http.expectOne({ method: 'POST', url: '/api/vacancies/v1/decisions' });
+      await openAnother();
+
+      request.flush(detail());
+      await settle();
+
+      expect(notice()).toBeUndefined();
     });
   });
 

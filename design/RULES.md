@@ -210,7 +210,7 @@ shows each tab as its letter or icon and count, only the selected one with its n
 | paths of files | `app-files` |
 | the key strip | `app-key-hints` |
 
-- Shared helpers next to them: `keys.ts` (`ignoredKey`: a key typed in a field, with a modifier or in an open question is not the screen's), `focus.ts` (moves the focus to what the next render shows), `text-lines.ts`
+- Shared helpers next to them: `keys.ts` (`ignoredKey`: a key typed in a field, with a modifier or in an open question is not the screen's), `focus.ts` (moves the focus to what the next render shows), `writes.ts` (a write control against a repeated press: `Writes`, `appWrite`, `heldKey`), `text-lines.ts`
   (lines that start with `- ` are a list), `status-words.ts` and `mark-words.ts` (the words of statuses and
   marks), `file-size.ts`, the folded state of hints in `help/`.
 
@@ -237,6 +237,9 @@ shows each tab as its letter or icon and count, only the selected one with its n
 - **Refusals.** A 400 shows the server's sentence at its field or in its form, which keeps what was typed. A 409
   keeps the draft as typed and shows the server's sentence with "Reload and keep my changes"; that reads the
   stored version and puts the unsaved changes on top. A refusal is never shown before the server answers.
+- **A repeated press.** A button that sends a request is inactive for its own target while the request runs:
+  `aria-disabled`, `aria-busy`, focus kept, no change of label. The second click of a double click and a held key
+  send nothing.
 - **Optimistic or not.** Decisions in a list (counters, ring, pane) change at once and roll back with a notice
   when the request fails. Forms that write records wait for the server.
 - **A failed read** is one problem row with Retry; the blocks that depend on it are left out, not shown empty.

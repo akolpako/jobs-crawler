@@ -2,6 +2,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CriteriaVersion } from '../api/criteria';
 import { flushProblem } from '../api/problem-testing';
+import { expectOneRequestPerPress } from '../api/write-testing';
 import { RuleProposal } from '../api/proposal';
 import { PIPELINE } from '../pipeline/test-data';
 import { Confirmation } from '../shared/confirm/confirmation';
@@ -373,6 +374,63 @@ describe('ProposalsPage', () => {
     expect(
       words(card('Remove “fullstack” from the pass words').querySelector('.notice-error')),
     ).toBe('This proposal was answered in the chat meanwhile. The page shows it as stored now.');
+  });
+
+  describe('a repeated press', () => {
+    const TITLE = 'Remove “fullstack” from the pass words';
+    const OTHER = 'Change the hard rule Language';
+    const DECISION = { method: 'POST', url: '/api/rule-proposals/p2/decision' };
+    const ACCEPTED: RuleProposal = { ...WAITING, status: 'accepted', appliedTo: 4 };
+
+    async function settle(): Promise<void> {
+      await turn();
+      http.match('/api/rule-proposals').forEach((read) => read.flush(PROPOSALS));
+      http.match('/api/pipeline').forEach((read) => read.flush(PIPELINE));
+      await fixture.whenStable();
+    }
+
+    it('sends one decision, and again after a refusal', async () => {
+      await open();
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: DECISION,
+        press: () => button('Accept', card(TITLE)).click(),
+        settle,
+      });
+      await turn();
+
+      expect(button('Accept', card(TITLE)).getAttribute('aria-busy')).toBe('true');
+      request.flush(ACCEPTED);
+      await settle();
+    });
+
+    it('keeps the other card free and each card busy until its own answer', async () => {
+      await open();
+
+      button('Accept', card(TITLE)).click();
+      button('Reject…', card(OTHER)).click();
+      await turn();
+
+      expect(button('Reject', card(OTHER)).hasAttribute('aria-disabled')).toBe(false);
+      expect(button('Accept', card(TITLE)).getAttribute('aria-disabled')).toBe('true');
+      http.expectOne(DECISION).flush(ACCEPTED);
+      await settle();
+    });
+
+    it('asks once for a double activation and releases the card when the question is cancelled', async () => {
+      await open();
+      const asked = vi.spyOn(TestBed.inject(Confirmation), 'ask').mockResolvedValue(false);
+
+      button('Accept', card(OTHER)).click();
+      button('Accept', card(OTHER)).click();
+      await turn();
+      http.expectOne('/api/criteria/reevaluation').flush({ count: 86 });
+      await settle();
+
+      expect(asked).toHaveBeenCalledTimes(1);
+      expect(button('Accept', card(OTHER)).hasAttribute('aria-disabled')).toBe(false);
+    });
   });
 
   describe('a rejection refused as the proposal changed meanwhile', () => {

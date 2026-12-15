@@ -343,10 +343,6 @@
   .btn:hover {
     background: var(--panel-2);
   }
-  .btn:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
   .btn svg.i {
     width: 16px;
     height: 16px;
@@ -376,6 +372,19 @@
     border-color: rgba(255, 255, 255, 0.45);
     background: transparent;
     color: #fff;
+  }
+  /* Inactive, disabled or busy: a step of ink, never opacity. A variant of a button (primary, a component's danger)
+     does not colour it, hence !important. */
+  .btn:is(:disabled, [aria-disabled='true']) {
+    cursor: not-allowed;
+    border-color: var(--line-strong) !important;
+    background: var(--panel-2) !important;
+    color: var(--faint) !important;
+  }
+  .btn:is(:disabled, [aria-disabled='true']) kbd {
+    border-color: var(--line-strong);
+    background: transparent;
+    color: var(--faint);
   }
   .field {
     padding: 4px 10px;

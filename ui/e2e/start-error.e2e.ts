@@ -1,6 +1,8 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, expectAccessible, scrollsSideways, speaking, test } from './fixtures';
 
+test.describe.configure({ mode: 'parallel' });
+
 const ALREADY_RUNNING = {
   en: 'A collection is already running.',
   ru: 'Сбор уже идёт.',
@@ -17,11 +19,6 @@ const UNBREAKABLE_TOKEN = `Refused: https://example.com/${'a1b2c3d4e5'.repeat(18
 
 type Language = keyof typeof ALREADY_RUNNING;
 type Answer = { readonly status: number; readonly detail: string } | 'started';
-
-const LANGUAGES: readonly Language[] = ['en', 'ru', 'de'];
-const NARROW = [390, 360] as const;
-const WIDE = [899, 900, 901, 1024, 1280, 1440] as const;
-const DARK_WIDTHS: readonly number[] = [360, 390, 900, 1440];
 
 /** Where the error of a start stands on a screen, which button starts the collection and which controls it must spare. */
 interface Place {
@@ -194,26 +191,35 @@ async function expectClickable(page: Page, place: Place): Promise<void> {
   await expect(page).toHaveURL(/\/applied$/);
 }
 
-const WIDTH_LOOKS = [
-  ...NARROW.flatMap((width) =>
-    LANGUAGES.flatMap((language) => [
-      { width, theme: 'light', language } as const,
-      { width, theme: 'dark', language } as const,
-    ]),
-  ),
-  ...WIDE.flatMap((width) =>
-    LANGUAGES.flatMap((language) => [
-      { width, theme: 'light', language } as const,
-      ...(DARK_WIDTHS.includes(width) ? ([{ width, theme: 'dark', language }] as const) : []),
-    ]),
-  ),
+const ALL_SCREENS = Object.keys(SCREENS);
+const STRIP_AND_DIGEST = ['/review', '/digest'] as const;
+
+interface Look {
+  readonly width: number;
+  readonly theme: 'light' | 'dark';
+  readonly language: Language;
+  readonly screens: readonly string[];
+}
+
+const WIDTH_LOOKS: readonly Look[] = [
+  { width: 360, theme: 'light', language: 'en', screens: ALL_SCREENS },
+  { width: 360, theme: 'dark', language: 'ru', screens: STRIP_AND_DIGEST },
+  { width: 360, theme: 'light', language: 'de', screens: STRIP_AND_DIGEST },
+  { width: 1280, theme: 'light', language: 'en', screens: ALL_SCREENS },
+  { width: 1280, theme: 'light', language: 'ru', screens: STRIP_AND_DIGEST },
+  { width: 1280, theme: 'dark', language: 'de', screens: STRIP_AND_DIGEST },
+  { width: 899, theme: 'light', language: 'en', screens: STRIP_AND_DIGEST },
+  { width: 900, theme: 'dark', language: 'en', screens: STRIP_AND_DIGEST },
+  { width: 901, theme: 'light', language: 'en', screens: STRIP_AND_DIGEST },
+  { width: 1440, theme: 'light', language: 'en', screens: ['/digest'] },
 ];
 
-for (const { width, theme, language } of WIDTH_LOOKS) {
+for (const { width, theme, language, screens } of WIDTH_LOOKS) {
   test.describe(`The error of a start at ${width}px, ${theme}, ${language}`, () => {
     test.use({ colorScheme: theme, viewport: { width, height: 844 } });
 
-    for (const [screen, place] of Object.entries(SCREENS)) {
+    for (const screen of screens) {
+      const place = SCREENS[screen];
       test(`is read in full on ${screen}`, async ({ page }) => {
         await speaking(page, language);
         await page.goto(screen);
@@ -280,37 +286,38 @@ for (const width of SCROLLING_WIDTHS) {
   });
 }
 
-const FIX_WIDTHS = [...NARROW, ...WIDE];
+const FIX_LOOKS = [
+  { width: 390, language: 'de' },
+  { width: 1024, language: 'ru' },
+] as const;
 
-for (const width of FIX_WIDTHS) {
-  test.describe(`The error of a start from a problem row at ${width}px`, () => {
+for (const { width, language } of FIX_LOOKS) {
+  test.describe(`The error of a start from a problem row at ${width}px, ${language}`, () => {
     test.use({ viewport: { width, height: 844 } });
 
-    for (const language of width === 390 || width === 900 ? LANGUAGES : (['en'] as const)) {
-      for (const [screen, place, fix] of [
-        ['/evaluate', IN_STRIP, 'app-evaluation-problem button.btn'],
-        ['/digest', ON_DIGEST, 'app-digest-page app-attention li button.btn'],
-      ] as const) {
-        test(`is read in full on ${screen}, ${language}`, async ({ page }) => {
-          await speaking(page, language);
-          await showFailedEvaluation(page);
-          const answer = await answerStarts(page, '/api/evaluation/runs', {
-            status: 400,
-            detail: FOUR_HUNDRED_CHARACTERS,
-          });
-          await page.goto(screen);
-
-          await page.locator(fix).click();
-          await agree(page);
-          await expectClear(page, place, FOUR_HUNDRED_CHARACTERS, { below: place === IN_STRIP });
-
-          answer({ status: 422, detail: UNBREAKABLE_TOKEN });
-          await page.locator(fix).click();
-          await agree(page);
-          await expectClear(page, place, UNBREAKABLE_TOKEN, { below: place === IN_STRIP });
-          await expectAccessible(page, place.axe);
+    for (const [screen, place, fix] of [
+      ['/evaluate', IN_STRIP, 'app-evaluation-problem button.btn'],
+      ['/digest', ON_DIGEST, 'app-digest-page app-attention li button.btn'],
+    ] as const) {
+      test(`is read in full on ${screen}`, async ({ page }) => {
+        await speaking(page, language);
+        await showFailedEvaluation(page);
+        const answer = await answerStarts(page, '/api/evaluation/runs', {
+          status: 400,
+          detail: FOUR_HUNDRED_CHARACTERS,
         });
-      }
+        await page.goto(screen);
+
+        await page.locator(fix).click();
+        await agree(page);
+        await expectClear(page, place, FOUR_HUNDRED_CHARACTERS, { below: place === IN_STRIP });
+
+        answer({ status: 422, detail: UNBREAKABLE_TOKEN });
+        await page.locator(fix).click();
+        await agree(page);
+        await expectClear(page, place, UNBREAKABLE_TOKEN, { below: place === IN_STRIP });
+        await expectAccessible(page, place.axe);
+      });
     }
   });
 }

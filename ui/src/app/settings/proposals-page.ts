@@ -240,7 +240,7 @@ export class ProposalsPage {
     if (stored.find((p) => p.id === id)?.status !== 'pending') {
       this.note(id, { kind: 'error', text: this.w().reasonNotSaved });
     }
-    this.proposals.value.set(stored);
+    this.take(stored);
     this.conflict.set(null);
   }
 
@@ -271,11 +271,34 @@ export class ProposalsPage {
           kind: 'error',
           text: this.w().answeredInChat,
         });
-        this.proposals.reload();
+        await this.readAgain();
         return;
       }
       this.note(proposal.id, { kind: 'error', text: problemMessage(error, this.t().problem) });
     }
+  }
+
+  /** The card stays busy until it shows what is stored: a press on the old state would be refused again. */
+  private async readAgain(): Promise<void> {
+    try {
+      this.take(await this.api.readRuleProposals());
+    } catch {
+      // The line of the card says the refusal all the same; the next answer is refused again and reads again.
+    }
+  }
+
+  /**
+   * Shows the proposals as read, an answered one staying answered: a list read for one card may have left the server
+   * before the answer of another.
+   */
+  private take(stored: RuleProposal[]): void {
+    const shown = new Map(this.all().map((p) => [p.id, p]));
+    this.proposals.value.set(
+      stored.map((read) => {
+        const known = shown.get(read.id);
+        return read.status === 'pending' && known && known.status !== 'pending' ? known : read;
+      }),
+    );
   }
 
   private closeReason(id: string): void {

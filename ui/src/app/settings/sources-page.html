@@ -26,7 +26,7 @@
           [adapter]="adapter"
           [enabled]="draft.enabled"
           [dirty]="dirty(draft)"
-          [busy]="saving() === draft.id"
+          [busy]="writes.has(target(draft.id))"
           [message]="messages()[draft.id] ?? null"
           [conflict]="conflicts()[draft.id] ?? null"
           (reloaded)="reloadKeeping(draft.id)"
@@ -131,6 +131,7 @@
               [label]="w().skippedIcon"
               [text]="w().skipped(name(draft))"
               [fix]="w().removeSource"
+              [busy]="writes.has(target(draft.id))"
               (retried)="remove(draft.id)"
             />
           } @else {
@@ -223,7 +224,7 @@
                 tipSilent
                 [attr.data-reset]="draft.id"
                 [attr.aria-label]="w().resetLimitsOf(name(draft))"
-                [disabled]="resetting() === draft.id || saving() === draft.id"
+                [appWrite]="writes.has(target(draft.id))"
                 (click)="resetLimits(draft.id)"
               >
                 <svg class="i" viewBox="0 0 24 24" aria-hidden="true">

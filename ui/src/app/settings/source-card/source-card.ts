@@ -2,6 +2,7 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { I18n } from '../../i18n/i18n';
 import { SourceBadge } from '../../api/source';
 import { SaveConflict } from '../../shared/save-conflict/save-conflict';
+import { WriteControl } from '../../shared/writes';
 
 /** What a save of the card said: done, or what went wrong. */
 export interface CardMessage {
@@ -18,7 +19,7 @@ export interface CardMessage {
  */
 @Component({
   selector: 'app-source-card',
-  imports: [SaveConflict],
+  imports: [SaveConflict, WriteControl],
   template: `
     <section class="src" [class.dirty]="dirty()" [attr.aria-label]="name()">
       <div class="head">
@@ -36,7 +37,8 @@ export interface CardMessage {
             type="checkbox"
             role="switch"
             [checked]="adapter() && enabled()"
-            [disabled]="!adapter() || busy()"
+            [disabled]="!adapter()"
+            [appWrite]="busy()"
             (change)="switched($event)"
           />
           {{ w().collect }}
@@ -67,7 +69,7 @@ export interface CardMessage {
               type="button"
               class="btn small"
               data-edit-handoff
-              [disabled]="busy()"
+              [appWrite]="busy()"
               (click)="discard.emit()"
             >
               {{ w().discard }}
@@ -76,7 +78,8 @@ export interface CardMessage {
               type="button"
               class="btn small primary"
               data-edit-handoff
-              [disabled]="busy() || conflict() !== null"
+              [appWrite]="busy()"
+              [disabled]="conflict() !== null"
               (click)="save.emit()"
             >
               {{ w().save }}
@@ -183,7 +186,7 @@ export class SourceCard {
   readonly enabled = input(false);
   /** The draft differs from what is saved. */
   readonly dirty = input(false);
-  /** A save runs: the switch and the buttons wait. */
+  /** A write of this source is on its way: the switch and the buttons take no press. */
   readonly busy = input(false);
   readonly message = input<CardMessage | null>(null);
   /** The server's words of a save refused as stale: the save waits until the source is read again. */

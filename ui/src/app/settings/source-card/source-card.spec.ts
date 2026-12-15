@@ -104,9 +104,18 @@ describe('SourceCard', () => {
 
     host.busy.set(true);
     fixture.detectChanges();
-    expect(button('Save')!.disabled).toBe(true);
-    expect(button('Discard')!.disabled).toBe(true);
-    expect(toggle.disabled).toBe(true);
+    button('Save')!.click();
+    button('Discard')!.click();
+    toggle.click();
+
+    const controls = [button('Save')!, button('Discard')!, toggle];
+    expect(controls.map((control) => control.getAttribute('aria-disabled'))).toEqual([
+      'true',
+      'true',
+      'true',
+    ]);
+    expect([host.saved, host.discarded, host.toggled]).toEqual([1, 1, []]);
+    expect(toggle.checked).toBe(true);
   });
 
   it('shows the message of the last save', () => {

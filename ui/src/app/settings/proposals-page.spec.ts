@@ -433,6 +433,118 @@ describe('ProposalsPage', () => {
     });
   });
 
+  describe('writes of two cards', () => {
+    const TITLE = 'Remove “fullstack” from the pass words';
+    const OTHER = 'Change the minus Commute';
+    const DECISION = '/api/rule-proposals';
+    const ANSWERS = { decidedVia: 'ui', decidedAt: '2026-11-26T08:00:00Z' } as const;
+    const ACCEPTED: Record<string, RuleProposal> = {
+      p2: { ...WAITING, ...ANSWERS, status: 'accepted', appliedTo: 4 },
+      p4: { ...COMMUTE, ...ANSWERS, status: 'accepted', appliedTo: 8 },
+    };
+    const accept = (title: string) => button('Accept', card(title));
+
+    async function answered(): Promise<void> {
+      await turn();
+      http.match('/api/pipeline').forEach((read) => read.flush(PIPELINE));
+      http.match('/api/criteria').forEach((read) => read.flush({ version: 8 }));
+      await turn();
+    }
+
+    it.each<[string, string, string, string]>([
+      [TITLE, 'p2', OTHER, 'p4'],
+      [OTHER, 'p4', TITLE, 'p2'],
+    ])('keeps “%s” protected after the other card is answered', async (title, id, other, first) => {
+      await open([COMMUTE, WAITING]);
+      accept(title).click();
+      accept(other).click();
+      const later = http.expectOne(`${DECISION}/${id}/decision`);
+      http.expectOne(`${DECISION}/${first}/decision`).flush(ACCEPTED[first]);
+      await answered();
+
+      accept(title).click();
+      button('Reject…', card(title)).click();
+      TestBed.tick();
+
+      expect(accept(title).getAttribute('aria-disabled')).toBe('true');
+      expect(button('Reject…', card(title)).getAttribute('aria-disabled')).toBe('true');
+      expect(card(title).querySelector('textarea')).toBeNull();
+      http.expectNone(`${DECISION}/${id}/decision`);
+      later.flush(ACCEPTED[id]);
+      await answered();
+    });
+
+    it('sends one rejection, and again after a refusal, the reason kept', async () => {
+      await open();
+      button('Reject…', card(TITLE)).click();
+      await fixture.whenStable();
+      const field = card(TITLE).querySelector('textarea')!;
+      field.value = 'Not yet';
+      field.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: { url: `${DECISION}/p2/decision` },
+        press: () => button('Reject', card(TITLE)).click(),
+        settle: async () => {
+          await answered();
+          await fixture.whenStable();
+          const reload = card(TITLE).querySelector<HTMLButtonElement>('app-save-conflict button');
+          if (!reload) return;
+          reload.click();
+          http.expectOne(DECISION).flush(PROPOSALS);
+          await turn();
+          await fixture.whenStable();
+        },
+      });
+
+      expect(request.request.body).toEqual({ decision: 'rejected', reason: 'Not yet' });
+      request.flush({ ...WAITING, ...ANSWERS, status: 'rejected', reason: 'Not yet' });
+      await answered();
+    });
+
+    it('holds a refused card until the proposals are read again', async () => {
+      await open();
+      accept(TITLE).click();
+      flushProblem(
+        http.expectOne(`${DECISION}/p2/decision`),
+        409,
+        'Proposal p2 is accepted already',
+      );
+      await answered();
+
+      accept(TITLE).click();
+
+      expect(accept(TITLE).getAttribute('aria-busy')).toBe('true');
+      http.expectNone(`${DECISION}/p2/decision`);
+      http.expectOne(DECISION).flush([LANGUAGE, ACCEPTED['p2'], REJECTED]);
+      await answered();
+      expect(() => accept(TITLE)).toThrow();
+    });
+
+    it('keeps an answered card answered when the read for another card is older', async () => {
+      await open([COMMUTE, WAITING]);
+      accept(TITLE).click();
+      flushProblem(
+        http.expectOne(`${DECISION}/p2/decision`),
+        409,
+        'Proposal p2 is accepted already',
+      );
+      await answered();
+      const read = http.expectOne(DECISION);
+      accept(OTHER).click();
+      http.expectOne(`${DECISION}/p4/decision`).flush(ACCEPTED['p4']);
+      await answered();
+
+      read.flush([COMMUTE, ACCEPTED['p2']]);
+      await answered();
+
+      expect(() => accept(OTHER)).toThrow();
+      expect(words(card(OTHER).querySelector('.answered'))).toContain('Accepted');
+    });
+  });
+
   describe('a rejection refused as the proposal changed meanwhile', () => {
     const TITLE = 'Remove “fullstack” from the pass words';
     const REASON = 'Not yet: the next 20 titles first';

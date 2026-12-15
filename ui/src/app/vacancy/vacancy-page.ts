@@ -32,6 +32,10 @@ import { Similar, siteMarks } from '../duplicates/similar';
 import { injectCompareRoute } from '../routing/compare-route';
 import { injectBackLink } from '../routing/back-link';
 import { ignoredKey } from '../shared/keys';
+import { heldKey, WriteControl, Writes } from '../shared/writes';
+import { FollowUpClicks } from '../shared/follow-up-clicks';
+import { Confirmation } from '../shared/confirm/confirmation';
+import { applyQuestion } from '../prepare/prepare-view';
 import { reviewsText } from '../review/vacancy-preview/vacancy-preview';
 import { shortDay, vacancyFacts } from '../review/review-view';
 import { CompanyAvatar } from '../shared/company-avatar/company-avatar';
@@ -61,6 +65,11 @@ import {
 import { I18n } from '../i18n/i18n';
 import { reasonLabel } from '../shared/mark-words';
 
+/** The target of the writes on one vacancy: every decision on it, as in Review and Prepare. */
+function target(id: string): string {
+  return `vacancy:${id}`;
+}
+
 /**
  * One vacancy with everything stored about it: text, its score and why, the filter quote, the company's red
  * flags and brief, the user's notes and the history. The user changes its status and adds notes here.
@@ -86,6 +95,7 @@ import { reasonLabel } from '../shared/mark-words';
     PlaceName,
     Similar,
     CompareHost,
+    WriteControl,
   ],
   templateUrl: './vacancy-page.html',
   styleUrl: './vacancy-page.css',
@@ -98,6 +108,9 @@ export class VacancyPage {
   protected readonly logos = inject(CompanyLogos);
   private readonly pipeline = inject(PipelineStore);
   private readonly router = inject(Router);
+  private readonly confirmation = inject(Confirmation);
+  private readonly writes = inject(Writes);
+  private readonly followUps = new FollowUpClicks();
   private readonly compareRoute = injectCompareRoute();
   /** The list the app came from; Review without one. */
   protected readonly back = injectBackLink();
@@ -129,7 +142,11 @@ export class VacancyPage {
   private readonly sources = this.api.sources();
 
   protected readonly rejecting = signal(false);
-  protected readonly busy = signal(false);
+  /**
+   * A decision on the vacancy is asked or in flight: all its decisions take no press, since one would undo or refuse
+   * the other.
+   */
+  protected readonly busy = computed(() => this.writes.has(target(this.id())));
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
   protected readonly note = signal({ text: '' });
   protected readonly noteForm = form(this.note);
@@ -334,46 +351,64 @@ export class VacancyPage {
   }
 
   protected shortlist(): void {
-    void this.change({ status: 'shortlisted' }, this.t().vacancy.done.shortlisted);
+    this.change({ status: 'shortlisted' }, this.t().vacancy.done.shortlisted);
   }
 
   protected reject(reason: string): void {
     this.rejecting.set(false);
-    void this.change({ status: 'rejected', reason }, this.t().vacancy.done.rejected);
+    this.change({ status: 'rejected', reason }, this.t().vacancy.done.rejected);
   }
 
+  /** Asks first, since it cannot be taken back; the question counts as part of the write. */
   protected applied(): void {
-    void this.change({ status: 'applied' }, this.t().vacancy.done.applied);
+    const vacancy = this.loaded();
+    if (!vacancy) return;
+    this.write(vacancy.id, async () => {
+      if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
+      this.followUps.started();
+      await this.send(
+        () => this.api.setStatus(vacancy.id, { status: 'applied' }),
+        this.t().vacancy.done.applied,
+      );
+    });
   }
 
   protected backToReview(): void {
-    void this.change({ status: 'new' }, this.t().vacancy.done.backToReview);
+    this.change({ status: 'new' }, this.t().vacancy.done.backToReview);
   }
 
   protected returnToQueue(): void {
-    void this.change({ status: 'fetched' }, this.t().vacancy.done.returnToQueue);
+    this.change({ status: 'fetched' }, this.t().vacancy.done.returnToQueue);
   }
 
   protected setWatched(watched: boolean): void {
-    void this.request(
-      () => this.api.setWatched(this.id(), watched),
-      watched ? this.t().vacancy.done.watched : this.t().vacancy.done.unwatched,
+    const id = this.id();
+    this.write(id, () =>
+      this.send(
+        () => this.api.setWatched(id, watched),
+        watched ? this.t().vacancy.done.watched : this.t().vacancy.done.unwatched,
+      ),
     );
   }
 
   /** Merges this vacancy into the one it is linked to; Split takes it back. */
   protected merge(): void {
     const id = this.id();
-    void this.request(
-      () => this.api.mergeVacancy(id).then(() => this.api.readVacancy(id)),
-      this.t().vacancy.done.merged,
-    ).then(() => this.reloadGroup());
+    this.write(id, async () => {
+      await this.send(
+        () => this.api.mergeVacancy(id).then(() => this.api.readVacancy(id)),
+        this.t().vacancy.done.merged,
+      );
+      this.reloadGroup();
+    });
   }
 
   protected split(): void {
-    void this.request(() => this.api.splitVacancy(this.id()), this.t().vacancy.done.split).then(
-      () => this.reloadGroup(),
-    );
+    const id = this.id();
+    this.write(id, async () => {
+      await this.send(() => this.api.splitVacancy(id), this.t().vacancy.done.split);
+      this.reloadGroup();
+    });
   }
 
   protected openOther(id: string): void {
@@ -402,7 +437,7 @@ export class VacancyPage {
 
   /** As in Review: `s` shortlists, `x` opens the reasons, `Esc` closes them; `r` opens the menu of similar postings. */
   protected onKey(event: KeyboardEvent): void {
-    if (ignoredKey(event)) return;
+    if (ignoredKey(event) || heldKey(event)) return;
     if (this.rejecting()) {
       // The reason picker takes the keys; an Esc typed right after x can come before it listens (P35).
       if (event.key === 'Escape') this.rejecting.set(false);
@@ -426,18 +461,12 @@ export class VacancyPage {
     return null;
   }
 
-  protected async notDuplicate(): Promise<void> {
-    this.busy.set(true);
-    this.message.set(null);
-    try {
-      this.show(await this.api.notDuplicate(this.id()));
-      this.message.set({ kind: 'ok', text: this.t().vacancy.done.kept });
+  protected notDuplicate(): void {
+    const id = this.id();
+    this.write(id, async () => {
+      await this.send(() => this.api.notDuplicate(id), this.t().vacancy.done.kept, false);
       this.reloadGroup();
-    } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
-    } finally {
-      this.busy.set(false);
-    }
+    });
   }
 
   protected addNote(event: Event): void {
@@ -456,25 +485,38 @@ export class VacancyPage {
     });
   }
 
-  private change(decision: StatusDecision, done: string): Promise<void> {
-    return this.request(() => this.api.setStatus(this.id(), decision), done);
+  private change(decision: StatusDecision, done: string): void {
+    const id = this.id();
+    this.write(id, () => this.send(() => this.api.setStatus(id, decision), done));
   }
 
-  private async request(send: () => Promise<VacancyDetail>, done: string): Promise<void> {
-    this.busy.set(true);
+  /** Runs a decision on the vacancy unless one runs on it already. */
+  private write(id: string, action: () => Promise<void>): void {
+    void this.writes.run(target(id), () => {
+      this.followUps.started();
+      return action();
+    });
+  }
+
+  /** Sends a decision and shows its outcome; a refusal leaves the controls as they were. */
+  private async send(
+    request: () => Promise<VacancyDetail>,
+    done: string,
+    movesPipeline = true,
+  ): Promise<void> {
     this.message.set(null);
     try {
-      this.show(await send());
+      this.show(await request());
       this.message.set({ kind: 'ok', text: done });
-      this.pipeline.reload();
+      if (movesPipeline) this.pipeline.reload();
     } catch (error) {
       this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
-    } finally {
-      this.busy.set(false);
     }
   }
 
+  /** The answer about another vacancy than the one shown now is not drawn. */
   private show(vacancy: VacancyDetail): void {
+    if (vacancy.id !== this.id()) return;
     this.vacancy.value.set(vacancy);
   }
 }

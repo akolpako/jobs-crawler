@@ -8,7 +8,8 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { DuplicateOriginal, Review } from '../api/review';
 import { source } from '../collect/test-data';
-import { FOLLOW_UP_MS, ReviewPage } from './review-page';
+import { ReviewPage } from './review-page';
+import { FOLLOW_UP_MS } from '../shared/follow-up-clicks';
 import { DuplicateDecision, RelatedMember } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, list, review, row } from './test-data';

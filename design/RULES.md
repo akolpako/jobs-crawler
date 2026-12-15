@@ -210,7 +210,7 @@ shows each tab as its letter or icon and count, only the selected one with its n
 | paths of files | `app-files` |
 | the key strip | `app-key-hints` |
 
-- Shared helpers next to them: `keys.ts` (`ignoredKey`: a key typed in a field, with a modifier or in an open question is not the screen's), `focus.ts` (moves the focus to what the next render shows), `writes.ts` (a write control against a repeated press: `Writes`, `appWrite`, `heldKey`), `text-lines.ts`
+- Shared helpers next to them: `keys.ts` (`ignoredKey`: a key typed in a field, with a modifier or in an open question is not the screen's), `focus.ts` (moves the focus to what the next render shows), `writes.ts` (a write control against a repeated press: `Writes`, `appWrite`, `heldKey`), `follow-up-clicks.ts` (`FollowUpClicks`: the rest of a double press that started a write), `text-lines.ts`
   (lines that start with `- ` are a list), `status-words.ts` and `mark-words.ts` (the words of statuses and
   marks), `file-size.ts`, the folded state of hints in `help/`.
 
@@ -239,7 +239,9 @@ shows each tab as its letter or icon and count, only the selected one with its n
   stored version and puts the unsaved changes on top. A refusal is never shown before the server answers.
 - **A repeated press.** A button that sends a request is inactive for its own target while the request runs:
   `aria-disabled`, `aria-busy`, focus kept, no change of label. The second click of a double click and a held key
-  send nothing.
+  send nothing. All decisions on one vacancy are one target, on every screen, and a question before a write is
+  part of it, so a second press opens no second question. The second click or tap of a double press that started
+  a write does nothing, whatever the redraw put under the pointer (`FollowUpClicks`).
 - **Optimistic or not.** Decisions in a list (counters, ring, pane) change at once and roll back with a notice
   when the request fails. Forms that write records wait for the server.
 - **A failed read** is one problem row with Retry; the blocks that depend on it are left out, not shown empty.

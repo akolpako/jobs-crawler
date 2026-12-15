@@ -43,6 +43,7 @@ import {
 import { Outcome } from './vacancy-row/vacancy-row';
 import { ignoredKey } from '../shared/keys';
 import { heldKey, Writes } from '../shared/writes';
+import { FollowUpClicks } from '../shared/follow-up-clicks';
 import { arrangeLists, home, Move } from './review-moves';
 import { I18n } from '../i18n/i18n';
 import { reasonLabel } from '../shared/mark-words';
@@ -56,21 +57,6 @@ const OTHER_LISTS: ReadonlySet<string> = new Set([WATCH_LIST, DUPLICATES_LIST, R
 
 /** Keys that move through the page and keep repeating while held; every other key acts once per press. */
 const MOVING_KEYS: readonly string[] = ['j', 'k', 'h', 'l', 'ArrowUp', 'ArrowDown'];
-
-/**
- * A click this soon after the click that started a write, and this near it, is the rest of the same press: the
- * second click of a double click, the second tap of a double tap. The usual double-click time of a desktop, and a
- * finger's slop.
- */
-export const FOLLOW_UP_MS = 500;
-const FOLLOW_UP_PX = 32;
-
-/** Where and when a click landed, by `performance.now()`. */
-interface Press {
-  readonly x: number;
-  readonly y: number;
-  readonly at: number;
-}
 
 /** The target of the writes on one vacancy: its decision and the undo of it. */
 function target(id: string): string {
@@ -142,18 +128,11 @@ export class ReviewPage {
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   private readonly writes = inject(Writes);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly followUps = new FollowUpClicks();
   /**
    * A request on the vacancy is in flight: its controls take no press. Deciding another vacancy is never held up.
    */
   protected readonly busy = (id: string): boolean => this.writes.has(target(id));
-  /**
-   * The last click on the page, and the one that started the last write; `null` for none or a write from a key.
-   * Fields of the view, not signals: nothing is drawn from them.
-   */
-  private lastClick: Press | null = null;
-  private writeClick: Press | null = null;
-
   /** The list key from the query (`?list=`), so switching lists keeps the page; absent, the first one with rows. */
   readonly list = input<string>();
   /** The other vacancy of Compare, from the query. */
@@ -434,7 +413,6 @@ export class ReviewPage {
       media.addEventListener('change', listener);
       inject(DestroyRef).onDestroy(() => media.removeEventListener('change', listener));
     }
-    this.swallowFollowUpClicks();
     // Leaving a list forgets its decisions, so they are gone when the user comes back, and closes the picker.
     let shown: string | null = null;
     effect(() => {
@@ -448,31 +426,10 @@ export class ReviewPage {
     });
   }
 
-  /**
-   * A decision redraws the row and the pane at once, so a link, a menu or a button of the next vacancy may now stand
-   * under the pointer. The second click of a double click or a double tap that started a write does nothing, whatever
-   * it lands on. Capture: before any control of the page sees it.
-   */
-  private swallowFollowUpClicks(): void {
-    const page = this.host.nativeElement;
-    const click = (event: MouseEvent) => {
-      const press = { x: event.clientX, y: event.clientY, at: performance.now() };
-      if (follows(this.writeClick, press)) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-      this.lastClick = press;
-    };
-    page.addEventListener('click', click, true);
-    this.destroyRef.onDestroy(() => page.removeEventListener('click', click, true));
-  }
-
   /** Starts the write of a vacancy unless one runs on it already. */
   private write(id: string, action: () => Promise<void>): void {
     void this.writes.run(target(id), () => {
-      // The click that started it, if a click did: a key leaves the last click long past.
-      this.writeClick = soonAfter(this.lastClick, performance.now()) ? this.lastClick : null;
+      this.followUps.started();
       return action();
     });
   }
@@ -870,18 +827,6 @@ function navItem(
         count,
       };
   }
-}
-
-/** Whether a moment comes soon enough after the press to belong to it. */
-function soonAfter(first: Press | null, at: number): first is Press {
-  return first !== null && at - first.at < FOLLOW_UP_MS;
-}
-
-/** Whether a press is the second of a double click or a double tap whose first is `first`. */
-function follows(first: Press | null, press: Press): boolean {
-  return (
-    soonAfter(first, press.at) && Math.hypot(press.x - first.x, press.y - first.y) < FOLLOW_UP_PX
-  );
 }
 
 /** A rejection or a return to Review keeps whether the row was on the watch list as this visit shows it. */

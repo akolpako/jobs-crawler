@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Question } from './question';
 import { I18n } from '../../i18n/i18n';
+import { WriteControl } from '../writes';
 
 /**
  * A modal question before something that cannot be taken back: the question, what will happen, Cancel and the button
@@ -19,6 +20,7 @@ import { I18n } from '../../i18n/i18n';
  */
 @Component({
   selector: 'app-confirm',
+  imports: [WriteControl],
   template: `
     <dialog
       #dialog
@@ -44,7 +46,7 @@ import { I18n } from '../../i18n/i18n';
         <button #cancelButton type="button" class="btn" (click)="answered.emit(false)">
           {{ question().cancel ?? t().shared.actions.cancel }}
         </button>
-        <button type="button" class="btn primary" (click)="answered.emit(true)">
+        <button type="button" class="btn primary" appWrite (click)="answered.emit(true)">
           {{ question().confirm }}
         </button>
       </div>

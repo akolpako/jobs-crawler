@@ -164,6 +164,38 @@ describe('PreparePane', () => {
     expect(events).toEqual(['reason commute']);
   });
 
+  it('holds Mark applied, Reject and the reasons while a decision is busy, and Open still opens', () => {
+    const element = render({ busy: true });
+    const buttons = [...element.querySelectorAll<HTMLButtonElement>('.actions button')];
+
+    expect(
+      buttons.map((b) => [
+        b.getAttribute('aria-busy'),
+        b.getAttribute('aria-disabled'),
+        b.disabled,
+      ]),
+    ).toEqual([
+      ['true', 'true', false],
+      ['true', 'true', false],
+      [null, null, false],
+    ]);
+    buttons.forEach((b) => b.click());
+
+    expect(events).toEqual(['open']);
+  });
+
+  it('holds the reasons while the rejection is busy', () => {
+    const element = render({
+      rejecting: true,
+      busy: true,
+      reasons: [{ key: 'commute', label: 'Commute', recent: 2 }],
+    });
+
+    (element.querySelector('app-reason-picker button') as HTMLButtonElement).click();
+
+    expect(events).toEqual([]);
+  });
+
   it('says it was applied today and leads to its application', () => {
     const element = render({
       list: 'apply',

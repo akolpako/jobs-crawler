@@ -34,6 +34,8 @@ import { Confirmation } from '../shared/confirm/confirmation';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { KeyHint, KeyHints } from '../shared/key-hints/key-hints';
 import { ignoredKey } from '../shared/keys';
+import { heldKey, Writes } from '../shared/writes';
+import { FollowUpClicks } from '../shared/follow-up-clicks';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Pager } from '../shared/pager/pager';
 import { ScreenNav, ScreenNavItem, ScreenNavLabel } from '../shared/screen-nav/screen-nav';
@@ -68,6 +70,11 @@ function listKeys(w: Catalog['review']['keys'], closed: boolean): KeyHint[] {
     { keys: ['r'], label: w.similar },
     { keys: ['o'], label: w.open },
   ];
+}
+
+/** The target of the writes on one vacancy: Mark applied and Reject, as in Review and on its own page. */
+function target(id: string): string {
+  return `vacancy:${id}`;
 }
 
 /** Your CV is where a missing or unreadable CV is fixed. */
@@ -117,6 +124,8 @@ export class PreparePage {
   private readonly router = inject(Router);
   private readonly confirmation = inject(Confirmation);
   private readonly pipeline = inject(PipelineStore);
+  private readonly writes = inject(Writes);
+  private readonly followUps = new FollowUpClicks();
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly compareRoute = injectCompareRoute();
   private readonly i18n = inject(I18n);
@@ -314,6 +323,14 @@ export class PreparePage {
     const vacancy = this.loaded();
     return vacancy?.id === this.current() ? vacancy : null;
   });
+  /**
+   * Mark applied is asked or in flight on the shown vacancy, or its rejection is: neither takes a press, since the
+   * second would be refused over the first.
+   */
+  protected readonly busy = computed(() => {
+    const id = this.vacancy()?.id;
+    return id !== undefined && this.writes.has(target(id));
+  });
   private readonly companyRead = this.api.company(() => this.vacancy()?.companyId ?? null);
   protected readonly company = computed(() =>
     this.companyRead.hasValue() ? this.companyRead.value() : null,
@@ -486,15 +503,18 @@ export class PreparePage {
   }
 
   /** Mark applied on any vacancy of To apply: asks first, since it cannot be taken back. */
-  protected async markApplied(): Promise<void> {
+  protected markApplied(): Promise<void> {
     const vacancy = this.waiting();
-    if (!vacancy || this.open()?.id !== 'apply') return;
-    if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
-    this.decide(vacancy, { status: 'applied' }, { kind: 'applied' });
+    if (!vacancy || this.open()?.id !== 'apply') return Promise.resolve();
+    return this.write(vacancy, async () => {
+      if (!(await this.confirmation.ask(applyQuestion(this.t(), vacancy)))) return;
+      this.followUps.started();
+      await this.decide(vacancy, { status: 'applied' }, { kind: 'applied' });
+    });
   }
 
   protected startReject(): void {
-    if (this.waiting() && this.open()?.id !== 'closed') this.rejecting.set(true);
+    if (this.waiting() && !this.busy() && this.open()?.id !== 'closed') this.rejecting.set(true);
   }
 
   protected reject(reason: string): void {
@@ -503,15 +523,25 @@ export class PreparePage {
     const found = this.reasons().find((r) => r.key === reason);
     const label = found ? reasonLabel(this.t().shared.marks, found) : reason;
     this.rejecting.set(false);
-    this.decide(
-      vacancy,
-      { status: 'rejected', reason },
-      { kind: 'rejected', label, started: vacancy.preparation !== null },
+    void this.write(vacancy, () =>
+      this.decide(
+        vacancy,
+        { status: 'rejected', reason },
+        { kind: 'rejected', label, started: vacancy.preparation !== null },
+      ),
     );
   }
 
+  /** Runs a decision on the vacancy unless one runs on it already. */
+  private write(vacancy: VacancyDetail, action: () => Promise<void>): Promise<void> {
+    return this.writes.run(target(vacancy.id), () => {
+      this.followUps.started();
+      return action();
+    });
+  }
+
   protected onKey(event: KeyboardEvent): void {
-    if (ignoredKey(event)) return;
+    if (ignoredKey(event) || heldKey(event)) return;
     if (this.rejecting()) {
       // The reason picker takes the keys; an Esc typed before it listens still closes it.
       if (event.key === 'Escape') this.rejecting.set(false);
@@ -552,27 +582,26 @@ export class PreparePage {
    * Sends the decision and marks the row once the server took it. A refusal is shown with the vacancy's role; on 409
    * the vacancy changed elsewhere, so it and its list are read again.
    */
-  private decide(
+  private async decide(
     vacancy: VacancyDetail,
     decision: Parameters<JobsApi['setStatus']>[1],
     outcome: PrepareOutcome,
-  ): void {
+  ): Promise<void> {
     const list = this.open()?.id ?? null;
     this.error.set(null);
-    this.api.setStatus(vacancy.id, decision).then(
-      () => {
-        if (this.decisions().list !== list) return;
-        this.decisions.update((decisions) => ({
-          list,
-          items: { ...decisions.items, [vacancy.id]: outcome },
-        }));
-        this.pipeline.reload();
-      },
-      (error: unknown) => {
-        this.error.set(`${vacancy.role}: ${problemMessage(error, this.t().problem)}`);
-        if (error instanceof HttpErrorResponse && error.status === 409) this.readAgain();
-      },
-    );
+    try {
+      await this.api.setStatus(vacancy.id, decision);
+    } catch (error) {
+      this.error.set(`${vacancy.role}: ${problemMessage(error, this.t().problem)}`);
+      if (error instanceof HttpErrorResponse && error.status === 409) this.readAgain();
+      return;
+    }
+    if (this.decisions().list !== list) return;
+    this.decisions.update((decisions) => ({
+      list,
+      items: { ...decisions.items, [vacancy.id]: outcome },
+    }));
+    this.pipeline.reload();
   }
 
   /** The status of the vacancy changed elsewhere: the refusal stays on the page while the list drops the row. */

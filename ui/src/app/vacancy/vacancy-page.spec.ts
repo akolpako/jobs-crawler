@@ -1,4 +1,8 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
@@ -10,6 +14,9 @@ import { flushProblem } from '../api/problem-testing';
 import { en } from '../i18n/en';
 import { DuplicateDecision, Related } from '../api/duplicate';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
+import { expectOneRequestPerPress } from '../api/write-testing';
+import { FOLLOW_UP_MS } from '../shared/follow-up-clicks';
+import { Confirmation } from '../shared/confirm/confirmation';
 
 describe('VacancyPage', () => {
   let fixture: ComponentFixture<VacancyPage>;
@@ -22,8 +29,11 @@ describe('VacancyPage', () => {
   let journal: DuplicateDecision[] = [];
   /** The addresses the server fails to read. */
   let down: string[] = [];
+  /** What `performance.now()` gives the page: a step of the test is one press, `settle` lets the press end. */
+  let now = 0;
 
   beforeEach(async () => {
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(VacancyPage);
@@ -76,6 +86,7 @@ describe('VacancyPage', () => {
 
   /** Answers the company and the strip until nothing more is asked. */
   async function settle(): Promise<void> {
+    now += FOLLOW_UP_MS;
     for (let round = 0; round < 10; round++) {
       TestBed.tick();
       await new Promise((resolve) => setTimeout(resolve));
@@ -109,6 +120,7 @@ describe('VacancyPage', () => {
     http.verify();
     group = [];
     journal = [];
+    vi.restoreAllMocks();
   });
 
   it('shows the vacancy with its score in rule texts, the company, notes, history and text', () => {
@@ -764,6 +776,368 @@ describe('VacancyPage', () => {
       await settle();
 
       expect(problem()).toBeUndefined();
+    });
+  });
+
+  describe('a repeated press', () => {
+    const STATUS = { method: 'PATCH', url: '/api/vacancies/v1/status' };
+    const STATUS_V2 = { method: 'PATCH', url: '/api/vacancies/v2/status' };
+    const confirmation = () => TestBed.inject(Confirmation);
+
+    /** The two clicks of a double click on what is at the place of the control then; the second may find nothing. */
+    function doubleClick(find: () => HTMLElement | null | undefined): () => void {
+      let detail = 2;
+      return () => {
+        detail = detail === 1 ? 2 : 1;
+        click(find(), detail);
+      };
+    }
+
+    /** The two taps of a double tap: a phone may count each as a first click. */
+    function doubleTap(find: () => HTMLElement | null | undefined): () => void {
+      return () => click(find(), 1);
+    }
+
+    function click(control: HTMLElement | null | undefined, detail: number): void {
+      control?.dispatchEvent(new MouseEvent('click', { detail, bubbles: true, cancelable: true }));
+      TestBed.tick();
+    }
+
+    /** A key held down: the first keydown, then one that repeats. */
+    function held(key: string): () => void {
+      let repeat = true;
+      return () => {
+        repeat = !repeat;
+        keydown(key, repeat);
+      };
+    }
+
+    function keydown(key: string, repeat = false): void {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
+      );
+      TestBed.tick();
+    }
+
+    async function showing(vacancy: VacancyDetail): Promise<void> {
+      fixture.componentRef.setInput('id', vacancy.id);
+      TestBed.tick();
+      http.expectOne(`/api/vacancies/${vacancy.id}`).flush(vacancy);
+      await settle();
+    }
+
+    function fail(request: TestRequest, status: 409 | 500 | 0): void {
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else if (status === 409) flushProblem(request, status, 'Changed meanwhile.');
+      else request.flush(null, { status, statusText: 'Internal Server Error' });
+    }
+
+    const block = () => element.querySelector('section.duplicate');
+    const reason = () => element.querySelector<HTMLButtonElement>('app-reason-picker button');
+    const shortlisted = () => showing(detail({ id: 'v2', status: 'shortlisted' }));
+
+    it('shortlists once for a double click on Shortlist', async () => {
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: STATUS,
+          press: doubleClick(() => button('Shortlist')),
+          settle,
+        })
+      ).flush(detail({ status: 'shortlisted' }));
+      await settle();
+
+      expect(element.querySelector('app-pill')?.textContent).toContain('Shortlisted');
+      expect(element.querySelectorAll('.notice-error')).toHaveLength(0);
+    });
+
+    it('asks nothing when the second click lands on Mark applied in the place of Shortlist', async () => {
+      const ask = vi.spyOn(confirmation(), 'ask');
+
+      click(button('Shortlist'), 1);
+      http.expectOne(STATUS).flush(detail({ status: 'shortlisted' }));
+      await settle();
+      click(button('Mark applied'), 2);
+
+      expect(ask).not.toHaveBeenCalled();
+      expect(element.querySelector('app-pill')?.textContent).toContain('Shortlisted');
+    });
+
+    it('asks nothing when the second tap of a phone lands on Mark applied', async () => {
+      const ask = vi.spyOn(confirmation(), 'ask');
+      const tap = doubleTap(() => element.querySelector<HTMLElement>('.actions .btn.primary'));
+
+      tap();
+      http.expectOne(STATUS).flush(detail({ status: 'shortlisted' }));
+      now -= FOLLOW_UP_MS;
+      await settle();
+      tap();
+
+      expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('shortlists once for a held s', async () => {
+      (await expectOneRequestPerPress({ http, request: STATUS, press: held('s'), settle })).flush(
+        detail({ status: 'shortlisted' }),
+      );
+      await settle();
+
+      expect(element.querySelector('app-pill')?.textContent).toContain('Shortlisted');
+    });
+
+    it('rejects once for a double click on a reason', async () => {
+      const press = doubleClick(reason);
+      const request = await expectOneRequestPerPress({
+        http,
+        request: STATUS,
+        press: () => {
+          if (!reason()) click(button('Reject'), 1);
+          press();
+        },
+        settle,
+      });
+      expect(request.request.body).toEqual({ status: 'rejected', reason: 'minus_2' });
+      request.flush(detail({ status: 'rejected', rejectReason: 'minus_2' }));
+      await settle();
+
+      expect(element.querySelector('app-pill')?.textContent).toContain('Rejected');
+    });
+
+    it('rejects once for x and a held 1', async () => {
+      const one = held('1');
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: STATUS,
+          press: () => {
+            if (!reason()) keydown('x');
+            one();
+          },
+          settle,
+        })
+      ).flush(detail({ status: 'rejected', rejectReason: 'minus_2' }));
+      await settle();
+
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+    });
+
+    it('opens no reasons with x while a decision is in flight', () => {
+      click(button('Shortlist'), 1);
+      keydown('x');
+
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+      http.expectOne(STATUS).flush(detail({ status: 'shortlisted' }));
+    });
+
+    it('holds every decision while one is in flight, keeping the focus and the words', async () => {
+      const shortlist = button('Shortlist')!;
+      shortlist.focus();
+
+      click(shortlist, 1);
+      await fixture.whenStable();
+      const actions = [...element.querySelectorAll<HTMLButtonElement>('.actions button')];
+
+      expect(
+        actions.map((b) => [b.getAttribute('aria-disabled'), b.getAttribute('aria-busy')]),
+      ).toEqual(actions.map(() => ['true', 'true']));
+      expect(actions.some((b) => b.disabled)).toBe(false);
+      expect(document.activeElement).toBe(shortlist);
+      expect(actions.map((b) => label(b))).toEqual(['Shortlist', 'Reject', 'Watch']);
+
+      click(button('Watch'), 1);
+      http.expectNone({ method: 'PUT', url: '/api/vacancies/v1/watch' });
+      http.expectOne(STATUS).flush(detail({ status: 'shortlisted' }));
+      await settle();
+
+      expect(button('Mark applied')?.hasAttribute('aria-busy')).toBe(false);
+    });
+
+    it('watches once for a double click on Watch, and unwatches once for one on Unwatch', async () => {
+      const watch = { method: 'PUT', url: '/api/vacancies/v1/watch' };
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: watch,
+          press: doubleClick(() => button('Watch')),
+          settle,
+        })
+      ).flush(detail({ watched: true }));
+      await settle();
+      const unwatch = { method: 'DELETE', url: '/api/vacancies/v1/watch' };
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: unwatch,
+          press: doubleClick(() => button('Unwatch')),
+          settle,
+        })
+      ).flush(detail());
+      await settle();
+
+      expect(button('Watch')).toBeDefined();
+    });
+
+    it('sends a shortlisted vacancy back once for a double click on Back to Review', async () => {
+      await shortlisted();
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: STATUS_V2,
+          press: doubleClick(() => button('Back to Review')),
+          settle,
+        })
+      ).flush(detail({ id: 'v2' }));
+      await settle();
+
+      expect(button('Shortlist')).toBeDefined();
+    });
+
+    it('returns a filtered vacancy to the queue once for a double click', async () => {
+      await showing(detail({ id: 'v2', status: 'filtered' }));
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: STATUS_V2,
+        press: doubleClick(() => button('Return to the queue')),
+        settle,
+      });
+      expect(request.request.body).toEqual({ status: 'fetched' });
+      request.flush(detail({ id: 'v2', status: 'fetched' }));
+      await settle();
+    });
+
+    it('keeps a pair apart once for a double click on Not a duplicate', async () => {
+      await showing(
+        detail({ id: 'v2', duplicateOf: { vacancyId: 'v1', similarity: 0.74, kind: 'doubtful' } }),
+      );
+      const unlink = { method: 'DELETE', url: '/api/vacancies/v2/duplicate' };
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: unlink,
+          press: doubleClick(() => block()?.querySelectorAll<HTMLButtonElement>('button')[1]),
+          settle,
+        })
+      ).flush(detail({ id: 'v2' }));
+      await settle();
+
+      expect(block()).toBeNull();
+    });
+
+    it('merges once for a double click on Merge, and splits once for one on Split', async () => {
+      await showing(
+        detail({ id: 'v2', duplicateOf: { vacancyId: 'v1', similarity: 0.74, kind: 'doubtful' } }),
+      );
+      const merge = { method: 'POST', url: '/api/vacancies/v2/merge' };
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: merge,
+          press: doubleClick(() => block()?.querySelector('button')),
+          settle,
+        })
+      ).flush(detail({ id: 'v1' }));
+      await vi
+        .waitFor(() => http.expectOne('/api/vacancies/v2'))
+        .then((r) => r.flush(detail({ id: 'v2', status: 'merged', mergedInto: 'v1' })));
+      await settle();
+      http.match('/api/vacancies/v1').forEach((r) => r.flush(detail({ id: 'v1' })));
+      const split = { method: 'POST', url: '/api/vacancies/v2/split' };
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: split,
+          press: doubleClick(() => element.querySelector('.merged-note button')),
+          settle,
+        })
+      ).flush(detail({ id: 'v2', status: 'fetched' }));
+      await settle();
+
+      expect(element.querySelector('.merged-note')).toBeNull();
+    });
+
+    it('adds a note once for a double click on Add note, keeping the text after a refusal', async () => {
+      const textarea = element.querySelector('textarea') as HTMLTextAreaElement;
+      textarea.value = 'Call the recruiter';
+      textarea.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      const post = { method: 'POST', url: '/api/vacancies/v1/decisions' };
+
+      (
+        await expectOneRequestPerPress({
+          http,
+          request: post,
+          press: doubleClick(() => element.querySelector('form button')),
+          settle,
+        })
+      ).flush(detail());
+      await settle();
+
+      expect(textarea.value).toBe('');
+    });
+
+    describe('Mark applied', () => {
+      it('asks first with the question of Prepare, and sends nothing on Cancel', async () => {
+        await shortlisted();
+
+        click(button('Mark applied'), 1);
+        await vi.waitFor(() => expect(confirmation().question()).not.toBeNull());
+
+        expect(confirmation().question()).toEqual({
+          title: 'Mark as applied?',
+          text: 'Tech Lead Payments at Halden Pay AG moves to Applied, dated today. This cannot be taken back.',
+          confirm: 'Mark applied',
+        });
+        confirmation().answer(false);
+        await settle();
+        http.expectNone(STATUS_V2);
+        expect(button('Mark applied')?.hasAttribute('aria-busy')).toBe(false);
+      });
+
+      it('marks the vacancy applied once the question is answered', async () => {
+        await shortlisted();
+
+        click(button('Mark applied'), 1);
+        await vi.waitFor(() => expect(confirmation().question()).not.toBeNull());
+        confirmation().answer(true);
+        const request = await vi.waitFor(() => http.expectOne(STATUS_V2));
+        expect(request.request.body).toEqual({ status: 'applied' });
+        request.flush(detail({ id: 'v2', status: 'applied' }));
+        await settle();
+
+        expect(element.querySelector('app-pill')?.textContent).toContain('Applied');
+        expect(element.querySelector('.notice-ok')).not.toBeNull();
+      });
+
+      it.each([409, 500, 0] as const)(
+        'opens one question for a double click and sends once, and again after a %i',
+        async (status) => {
+          await shortlisted();
+          const ask = vi.spyOn(confirmation(), 'ask');
+
+          click(button('Mark applied'), 1);
+          click(button('Mark applied'), 2);
+          await vi.waitFor(() => expect(confirmation().question()).not.toBeNull());
+          click(button('Mark applied'), 1);
+          expect(ask).toHaveBeenCalledTimes(1);
+          confirmation().answer(true);
+          fail(await vi.waitFor(() => http.expectOne(STATUS_V2)), status);
+          await settle();
+          click(button('Mark applied'), 1);
+          await vi.waitFor(() => expect(confirmation().question()).not.toBeNull());
+          confirmation().answer(true);
+          (await vi.waitFor(() => http.expectOne(STATUS_V2))).flush(
+            detail({ id: 'v2', status: 'applied' }),
+          );
+          await settle();
+
+          expect(ask).toHaveBeenCalledTimes(2);
+          expect(element.querySelector('app-pill')?.textContent).toContain('Applied');
+        },
+      );
     });
   });
 });

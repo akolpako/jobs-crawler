@@ -6,8 +6,8 @@
 // A film scene (`onboarding`, `tour`) writes its frames into `<output>/<scene>-<theme>/` with a list of them and
 // the time each one stays (`<scene>.ffconcat`), which ffmpeg turns into a GIF. A frame is a screenshot of a settled
 // page, so a film has as many frames as the page had states, not 25 a second: a few hundred kilobytes instead of
-// megabytes. The scene `screens` writes one PNG per screen, `<output>/<screen>.png`, in the light theme only. Without
-// a scene all of them are taken.
+// megabytes. The scene `screens` writes one PNG per screen and theme, `<output>/<screen>-<theme>.png`. Without a scene
+// all of them are taken.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -252,7 +252,7 @@ async function tour(film, page, request) {
 }
 
 /** The screens of the README's table, each as it opens. */
-async function screens(page, request, dir) {
+async function screens(page, request, dir, theme) {
   await request.post(`${server}/e2e/reset`);
   await request.post(`${server}/e2e/runs`);
   const shot = async (name, url, ready) => {
@@ -260,7 +260,7 @@ async function screens(page, request, dir) {
     await page.waitForLoadState('networkidle');
     if (ready) await ready();
     await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(dir, `${name}.png`), animations: 'disabled' });
+    await page.screenshot({ path: path.join(dir, `${name}-${theme}.png`), animations: 'disabled' });
   };
 
   await shot('evaluate', '/evaluate?view=filtered');
@@ -278,9 +278,7 @@ async function screens(page, request, dir) {
 
 const FILMS = { onboarding, tour };
 const SCENES = { ...FILMS, screens };
-const names = (asked.length > 0 ? asked : Object.keys(SCENES)).filter(
-  (name) => name !== 'screens' || theme === 'light',
-);
+const names = asked.length > 0 ? asked : Object.keys(SCENES);
 const browser = await chromium.launch();
 try {
   for (const name of names) {
@@ -304,7 +302,7 @@ try {
       await scene(film, page, context.request);
       await film.close(name);
     } else {
-      await scene(page, context.request, out);
+      await scene(page, context.request, out, theme);
     }
     await context.close();
   }

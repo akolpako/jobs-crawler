@@ -1,13 +1,14 @@
-<p align="center">
-  <img src="ui/public/favicon.svg" width="96" height="96" alt="">
-</p>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/banner-narrow-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/images/banner-narrow-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+    <img src="docs/images/banner-light.svg" alt="jobs-crawler: stop wasting time on the wrong jobs" width="100%">
+  </picture>
+</h1>
 
-<h1 align="center">jobs-crawler</h1>
-
 <p align="center">
-  <b>A job search pipeline on your own machine</b><br>
-  It collects vacancies from job sites, scores them against your criteria with an AI<br>
-  and tracks your applications. It never applies or writes to anyone for you.
+  <b>A job search pipeline on your own machine</b>
 </p>
 
 <p align="center">
@@ -17,12 +18,30 @@
 </p>
 
 <p align="center">
+  <a href="#countries-and-sites"><img src="docs/images/country-ch.svg" width="20" height="15" alt="Switzerland" title="Switzerland"></a>&nbsp;
+  <a href="#countries-and-sites"><img src="docs/images/country-es.svg" width="20" height="15" alt="Spain" title="Spain"></a>
+</p>
+
+<p align="center">
   <a href="#install">Install</a> ·
   <a href="#choose-who-evaluates">Who evaluates</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#countries-and-sites">Countries and sites</a> ·
+  <a href="#limitations">Limitations</a> ·
   <a href="#update">Update</a> ·
   <a href="#documentation">Docs</a>
+</p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/pipeline-narrow-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/images/pipeline-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pipeline-dark.svg">
+  <img src="docs/images/pipeline-light.svg" alt="Five stages: Collect searches your sites, Evaluate has the AI score each vacancy with reasons, Review is where you shortlist or reject, Prepare (optional) fits your CV, Applied tracks the answers" width="100%">
+</picture>
+
+<p align="center">
+  Collecting, scoring and tracking in one app with a web interface.<br>
+  The AI is your choice: your own agent, with no API key on the server, or your API key.
 </p>
 
 <picture>
@@ -45,13 +64,19 @@ docker compose up -d --build
 
 The first build takes several minutes. Then open <http://localhost:8731>.
 
+> [!WARNING]
+> There is no login. Anyone who reaches the port can read and change all your data, your CV included, and spend money on your AI key. The app listens on `localhost` only: do not open its port to a network. More in [SECURITY](SECURITY.md).
+
 ### Set it up
 
 The app starts with a short onboarding. Most pages have defaults you can keep, and everything can be changed later in Settings.
 
+> [!IMPORTANT]
+> Every site is off until you switch it on. Some sites forbid automated access in their terms of use: read them first.
+
 1. **What you look for:** your countries, two to five search words, and the words a job title must or must not have.
 2. **What matters to you:** hard rules that drop a vacancy, and pluses and minuses with weights that score the rest.
-3. **Where to search:** every site is off until you switch it on. Some forbid automated access in their terms, so read them first.
+3. **Where to search:** switch on the sites you want.
 4. **Who evaluates:** your agent or your API key, see [below](#choose-who-evaluates).
 
 <details>
@@ -113,12 +138,12 @@ Enter the key in Settings → AI and set the limits of a run. A run starts only 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/review.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"><br><b>Review.</b> A vacancy and why it got its score.</td>
-    <td width="50%"><img src="docs/images/evaluate.png" alt="Evaluate: a vacancy filtered out by two hard rules, each with its quote marked in the text"><br><b>Evaluate.</b> What was filtered out, with the quote that did it.</td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png"><img src="docs/images/review-light.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"></picture><br><b>Review.</b> A vacancy and why it got its score.</td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/evaluate-dark.png"><img src="docs/images/evaluate-light.png" alt="Evaluate: a vacancy filtered out by two hard rules, each with its quote marked in the text"></picture><br><b>Evaluate.</b> What was filtered out, with the quote that did it.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/criteria.png" alt="Settings, Criteria: hard rules, pluses and minuses with weights"><br><b>Criteria.</b> Your rules, pluses and minuses.</td>
-    <td><img src="docs/images/sources.png" alt="Settings, Sources: a card for each job site with its switch, search words and locations"><br><b>Sources.</b> A switch, search words and locations for each site.</td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/criteria-dark.png"><img src="docs/images/criteria-light.png" alt="Settings, Criteria: hard rules, pluses and minuses with weights"></picture><br><b>Criteria.</b> Your rules, pluses and minuses.</td>
+    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sources-dark.png"><img src="docs/images/sources-light.png" alt="Settings, Sources: a card for each job site with its switch, search words and locations"></picture><br><b>Sources.</b> A switch, search words and locations for each site.</td>
   </tr>
 </table>
 
@@ -133,6 +158,13 @@ The interface speaks English, German and Russian, has a light and a dark theme, 
 
 More countries will follow. [How to add a country or a site](docs/countries.md).
 
+## Limitations
+
+- Only Switzerland and Spain so far.
+- Made for one person: no login, and it listens on `localhost` only.
+- Evaluation with an API key works only with Claude (Anthropic) for now.
+- It never applies or writes to anyone for you.
+
 ## Update
 
 ```sh
@@ -142,17 +174,16 @@ git checkout "$(git tag --sort=-v:refname | head -n 1)"
 docker compose up -d --build
 ```
 
-The server updates the database by itself on start. There is no way back except [the backup](docs/configuration.md#backup-and-restore). What changed, and whether you have to do anything: [CHANGELOG](CHANGELOG.md).
+The server updates the database by itself on start. There is no way back except [the backup](docs/configuration.md#backup-and-restore). If you copied the /jobs skill instead of linking it, copy it again ([how](docs/skill.md)). What changed, and whether you have to do anything: [CHANGELOG](CHANGELOG.md).
 
 ## Your data
 
 Everything is stored in the MongoDB on your machine. This is what leaves it:
 
 - **To the AI** (your agent, or Anthropic with your key): the vacancies and your criteria. The text of your CV goes there only for advice on it.
+- **To the AI's web search:** the names of companies, for their briefs.
 - **To the job sites you switched on:** your search words and locations.
 - **Downloads:** company logos, and the towns of your countries from geonames.org.
-
-There is no login: the app is made for one person and listens on `localhost` only. Do not open its port to a network. More in [SECURITY](SECURITY.md).
 
 ## Documentation
 

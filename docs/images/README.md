@@ -13,7 +13,27 @@ It needs Chromium for Playwright (`cd ui && npx playwright install chromium`) an
 |---|---|---|
 | `tour-light.gif`, `tour-dark.gif` | `tour` | Digest, a vacancy filtered out, the review with the keyboard, an application marked as sent, Applied |
 | `onboarding-light.gif`, `onboarding-dark.gif` | `onboarding` | the ten pages of the onboarding of a new installation |
-| `evaluate.png`, `review.png`, `criteria.png`, `sources.png` | `screens` | the four screens of the README's table, in the light theme |
+| `evaluate-light.png`, `evaluate-dark.png`, `review-*.png`, `criteria-*.png`, `sources-*.png` | `screens` | the four screens of the README's table, in the light and the dark theme |
+
+## Drawn pictures
+
+The banner, the picture of the five stages and the social preview are drawn, not taken from the app: SVG files made by [`scripts/readme-art/make.py`](../../scripts/readme-art/make.py) from the stage pictures of the UI and the font Host Grotesk, with the text turned into outlines, because GitHub shows an SVG without its fonts.
+
+| File | Shows |
+|---|---|
+| `banner-light.svg`, `banner-dark.svg`, `banner-narrow-*.svg` | the logo, the name and the slogan; the narrow pair is for a phone |
+| `pipeline-light.svg`, `pipeline-dark.svg`, `pipeline-narrow-*.svg` | the five stages with two or three words each; the narrow pair is a column for a phone |
+| `country-ch.svg`, `country-es.svg` | the countries of the app, at the top of the README; written by hand, not by the script |
+| `social-preview.svg`, `social-preview.png` | the card GitHub shows when a link to the repository is shared, 1280 by 640; not used in the README |
+
+```sh
+python3 -m venv /tmp/art && /tmp/art/bin/pip install fonttools brotli uharfbuzz
+/tmp/art/bin/python scripts/readme-art/make.py docs/images
+```
+
+The PNG of the social preview is made from its SVG with Chromium (for example a Playwright screenshot of the SVG at 1280 by 640) and uploaded by hand in the settings of the repository: General, Social preview.
+
+## How the films are made
 
 The scenes are in [`ui/readme/tour.mjs`](../../ui/readme/tour.mjs). A film is a list of states, not a video: each step takes a screenshot of the settled page and says how long it stays, and ffmpeg joins them with one palette per film. That keeps a 30-second GIF under a megabyte and its text sharp. The pointer and the key pressed are drawn into the page, because a screenshot has neither.
 

@@ -1,5 +1,16 @@
 # Contributing
 
+## How to contribute
+
+- **A bug or a site that stopped working** is an issue first: what the run or the screen says, word for word, and no text of a vacancy.
+- **A new site or a new country** is an issue before it is code. Whether a site is taken depends on its terms of use, and that is the owner's decision. A country is a small file: [docs/countries.md](docs/countries.md); a site is one adapter: [docs/architecture.md](docs/architecture.md#adding-a-site).
+- **A small fix** needs no issue: open the pull request.
+- **To build and run the code** see [docs/development.md](docs/development.md): Java 25, Maven, Node 26 and Docker.
+- **A pull request is one piece of work.** Its description says what changes for the user and which decisions were taken. The checks of [Checks before a push](#checks-before-a-push) pass on your machine before you open it; CI runs them again.
+- **Your contribution is under Apache-2.0**, the licence of the repository. Send only what you wrote yourself.
+
+The rest of this file is the rules the code, the tests and the commits follow. The build enforces most of them.
+
 ## Code style
 
 Java is formatted by palantir-java-format: run `mvn spotless:apply` before a commit; `mvn verify` fails on unformatted code (`spotless:check`).
@@ -43,6 +54,31 @@ Several server instances may share one database, so the server keeps no state be
 - **Uniqueness lives in indexes**, not in locks: one running run per stage, source and built-in run (the agent and a built-in run each keep their own record of an evaluation stage), one company per `nameKey`, one place per code and per `nameKey` under its parent, one spelling of a place per key. A duplicate key means another instance got there first.
 - **One collection at a time** on all instances through the `collect` lock (`CollectLock`, ShedLock in Mongo).
 
+### Stored data
+
+A stored document outlives the code that wrote it: a user updates to a newer version and expects the database to open.
+
+- **A change starts on a database written by any earlier version,** with no step by hand.
+- **A new field reads with a default** when a document lacks it; nothing more is needed.
+- **A document the new code cannot read otherwise gets a `SchemaStep`:** appended to `SchemaSteps` with the next number, `SchemaSteps.LATEST` moved to it, safe to run again, with a test that runs it on a document of the old shape. How the steps run is in [docs/architecture.md](docs/architecture.md#changing-the-stored-documents).
+- **A step that reached `main` is never edited, removed or renumbered.** Databases have gone through it: a fix is a new step.
+- **A field is not renamed and does not change its meaning in place.** Add the new one, move the data in a step, drop the old one in the same step.
+- **What users keep outside the database holds to the same rule:** an export archive of an older `schemaVersion` still imports.
+- **A preset directory is the exception.** Loading one at start (`JOBS_PRESET`) is a tool for tests, the test stand and a demo copy, not a way to keep a configuration: its format may change, and `presets/example` changes with it in the same commit.
+- **There is no way back, and none is promised.** A server older than its database does not start; two versions of the server never share a database. The way back for a user is the backup taken before the update.
+
+Wrong:
+
+```java
+record SourceDocument(String id, List<String> searchWords) {}   // renamed from `keywords`: stored sources lose theirs
+```
+
+Right:
+
+```java
+record SourceDocument(String id, List<String> searchWords) {}   // and a SchemaStep that moves `keywords` to it
+```
+
 ### Design
 
 - **One reason to change a class.** A use case service orders the steps of one use case; a separate concern (the run journal of a stage, a cache of companies for one call) is its own class. A rule that changes an entity's state lives in the domain type, not in the service.
@@ -50,7 +86,7 @@ Several server instances may share one database, so the server keeps no state be
 - **Javadoc says why, not what.** Only on public API and only where the name and the types do not say everything. No references to the plan or to other documents outside the repository: state the fact itself. No retelling of the signature and no history of the decision; that is in the commit.
 - **One file per carried type.** Views and DTOs of a resource live in their own files next to the tool or controller that uses them, not nested in it. A nested type is a private detail of one class; in `adapter.in` it is never `public` (`ArchitectureTest`).
 - **A refusal has its own type.** What the client must fix is an `InvalidValueException` (wrong data: REST 400) or an `IllegalTransitionException` (the state does not allow the change: REST 409), both `RefusedException` of `domain`, or an exception of a port (`UnknownVacancyException`, `ConcurrentUpdateException`…). Their message goes to the client as it is. `IllegalArgumentException` and `IllegalStateException` stay for invariants, Mongo documents and source answers: like any other exception they are a fault of the server, REST answers 500 and MCP a general error text, both with `log.error` and the stack. REST and MCP catch only the refusals, never `RuntimeException` or the two standard ones. A refusal is shown in the user's main language: it carries a `Message` (a key and its values), not a ready text. To add one, put a constant in the enum of keys of its resource next to the code that refuses (`VacancyRefusal`, `ConfigRefusal`…; key `<resource>.<what>`), write its template in `src/main/resources/i18n/messages.properties`, `messages_ru.properties` and `messages_de.properties` (`MessageFormat`: an apostrophe is `''`, input of the user or the agent is a value `{0}`, never part of the template), and throw `new InvalidValueException(VacancyRefusal.NOT_LINKED.with(id))`. No word agrees with a number: the number stands after a colon or as a quantity (`characters: 120`). `MessageCatalogTest` checks that the keys and placeholders match in all three files. `getMessage()` is the English text, which goes to the log; the adapters write `message()` in the main language.
-- **A package per resource.** `domain`, `application`, `port.in`, `port.out`, `adapter.in.rest` and `adapter.in.mcp` split into the same resources (`collect`, `evaluation`, `vacancy`, `company`, `config`, `run`, `review`, `pipeline`, `tracker`, `duplicate`, `proposal`, `place`, `onboarding`, `model`, `cv`; `shared` for what several of them use; README "Structure"). A new class goes into the package of its resource; a new resource is a new package in each layer it reaches. Within a layer the resources depend on each other one way only, which `ArchitectureTest` checks; a type another resource needs is `public`, the rest stay package-private. A package past 30 files splits or records why it does not. It splits into sub-packages named after its parts, inside its resource. In `ui/src/app/shared/` a widget imports neither `@angular/common/http` nor `@angular/router` (ESLint): it takes its data through inputs; what links to routes lives in `shell/`.
+- **A package per resource.** `domain`, `application`, `port.in`, `port.out`, `adapter.in.rest` and `adapter.in.mcp` split into the same resources (`collect`, `evaluation`, `vacancy`, `company`, `config`, `run`, `review`, `pipeline`, `tracker`, `duplicate`, `proposal`, `place`, `onboarding`, `model`, `cv`; `shared` for what several of them use; [docs/architecture.md](docs/architecture.md)). A new class goes into the package of its resource; a new resource is a new package in each layer it reaches. Within a layer the resources depend on each other one way only, which `ArchitectureTest` checks; a type another resource needs is `public`, the rest stay package-private. A package past 30 files splits or records why it does not. It splits into sub-packages named after its parts, inside its resource. In `ui/src/app/shared/` a widget imports neither `@angular/common/http` nor `@angular/router` (ESLint): it takes its data through inputs; what links to routes lives in `shell/`.
 - **Flat control flow.** Return early instead of nesting `if`s, no `else` after `return` or `throw`. A `switch` over an enum or a sealed type is an exhaustive switch expression without `default`. A private method does one step and is named after its intent.
 
 Wrong:
@@ -71,7 +107,7 @@ public class EvaluationService implements EvaluateUseCase {
 
 ### Tests
 
-Load the `java-junit` skill (installed by sdd-kit) before writing or changing a test. Its rules on fixtures, asserts, comments and control flow apply to every test here, slice and embedded-Mongo tests included; only its parts on Mockito and on out-of-process resources stay with unit tests.
+The rules below hold for every test here, slice and embedded-Mongo tests included. An agent that has the `java-junit` skill loads it before writing or changing a test: its rules on fixtures, asserts, comments and control flow are the same; only its parts on Mockito and on out-of-process resources stay with unit tests.
 
 - **Test data comes from a fixture.** Fixtures live in `domain/fixture`. A type that has one is never built with `new` or its factory in a test, an expected value included; a missing customization is a new `withXxx()`. Only the type's own test (`RunTest` for `Run.start`) calls them. A run is `RunFixture.collect()` or `RunFixture.evaluation(stage)`; criteria stored as the first version are `CriteriaFixture.create().firstVersion(at)`.
 - **Ids do not depend on other tests.** A fixture keeps no static mutable state: no static counter, no `synchronized`. A default id is a constant (`vacancy-1`); a test that stores two gives the second its own with `withXxx()`. Ids that must differ in one test come from an instance the test owns (`Journeys`), so a failing test shows the same ids alone and in the suite. `TestArchitectureTest` checks the static state and the calls of the point above.
@@ -133,6 +169,7 @@ The repository is public. What lands in it, in a file, a commit message, a pull 
 - **No code copied from other projects.** Ideas and facts are taken from them, never their code.
 - **No logos of the job sites, no published builds.** The jar and the images are built by each user and are not published.
 - **A new site adapter** is switched off by default, sends an honest `User-Agent` and is written after reading the site's terms. How an adapter identifies itself to a site is the owner's decision.
+- **Pictures of the app come from the test data.** The screenshots of the tests and the pictures of the README are taken from `E2eData`, never from an installation in use: [docs/images/README.md](docs/images/README.md).
 
 Wrong:
 
@@ -150,22 +187,22 @@ Right:
 
 ## Commits
 
-- **Subject up to 72 characters:** `<what was done> (<step>)`, in English, imperative or a noun phrase, no period at the end: `Undo for a removed hard rule (4.12)`. A commit outside a plan step has no brackets.
+- **Subject up to 72 characters:** what was done, in English, imperative or a noun phrase, no period at the end: `Undo for a removed hard rule`.
 - **Details go in the body**, after a blank line, wrapped at 72: what changed for the user, the decisions taken, what old documents do without a migration.
-- **One step, one commit** where possible; a review fix of the same step is its own commit with the same step number.
+- **One piece of work, one commit** where possible; a review fix of it is its own commit.
 - **A branch and a pull request.** Work goes into a branch and a pull request to `main`. The owner merges it.
-- **Done means merged and green.** A piece of work is finished when its pull request is merged and CI on `main` is green; a red run is fixed before the next step.
+- **Done means merged and green.** A piece of work is finished when its pull request is merged and CI on `main` is green; a red run is fixed before the next one.
 
 Wrong:
 
 ```
-Undo for a removed hard rule: the criteria page keeps a removed rule for 10 seconds and puts it back in its place when the user presses Undo, ... (4.12)
+Undo for a removed hard rule: the criteria page keeps a removed rule for 10 seconds and puts it back in its place when the user presses Undo, ...
 ```
 
 Right:
 
 ```
-Undo for a removed hard rule (4.12)
+Undo for a removed hard rule
 
 The criteria page keeps a removed rule for 10 seconds and puts it
 back in its place when the user presses Undo. The rule is gone for
@@ -174,7 +211,7 @@ good once the page is saved. ...
 
 ## UI work
 
-- **Read the rules first.** Before any change to the interface read `design/RULES.md` whole: the house rules of every screen, the layout, the tokens, which shared widget does what, the behaviour and the glossary. How a screen looks and behaves now is in its code, its tests and on the test stand; chapter 9 of the specification (`_docs/architecture/09-ui.md`) holds the behaviour agreed for it. A text of the interface names a thing as the glossary does, in all three languages.
+- **Read the rules first.** Before any change to the interface read `design/RULES.md` whole: the house rules of every screen, the layout, the tokens, which shared widget does what, the behaviour and the glossary. How a screen looks and behaves now is in its code, its tests and on the test stand. A text of the interface names a thing as the glossary does, in all three languages.
 - **A UI change is done when,** on top of its own criteria, the empty state, a loading error, a 409 conflict (where the screen saves), the 390px width and the dark theme are each covered by a test or a screenshot, and axe passes. Accessibility is checked in e2e with `@axe-core/playwright` (an example is in `ui/e2e/criteria.e2e.ts`).
 - **Every text of the interface comes from the catalogs** of `ui/src/app/i18n/` in all three languages: a key in `en.ts`, and the same key in `ru.ts` and `de.ts`, which `ng build` refuses to build without (`Catalog`). A component takes `protected readonly t = inject(I18n).t` and writes `{{ t().settings.parts.language }}`; a text with a number, a name or a case is a function of the catalog (`plural` for the forms of a count), dates and numbers come from `I18n.formats()`. `npm run lint` (`i18n:check`) refuses a text node or a static `aria-label`, `title`, `placeholder` or `alt` with letters in a template; a word that is the same in every language (`LinkedIn`) goes into the words of `ui/scripts/i18n-allow.json`, whose folders are those not translated yet. A string in TypeScript is not checked by the script: the review checks it.
 - **A class in a template never has the name of a Tailwind utility** (`fixed`, `sticky`, `hidden`, `block`…): the utilities are global and change the layout.
@@ -189,6 +226,7 @@ good once the page is saved. ...
 ## Checks before a push
 
 - **Everything passes locally first:** `mvn verify`, and in `ui/` `npm run lint` (`api:check`, `i18n:check`, then `ng lint`), `ng test`, `ng build` and the whole `npm run e2e:docker`. While working run only the e2e files you touched (`npm run e2e:docker -- review.e2e.ts`); the whole set runs once, before the first push.
+- **A changed look takes the README pictures again:** `scripts/readme-images.sh` (a few minutes, needs ffmpeg); look at each picture before committing it. CI does not run it.
 - **A changed REST DTO is regenerated:** `scripts/openapi.sh` rewrites `api/openapi.yaml` and `ui/src/app/api/generated/openapi.ts`; both go into the same commit. `mvn verify` and `npm run lint` fail on a stale one.
 - **One piece of work, one pull request.** Its first push comes after the local checks; review and CI fixes are later pushes to the same branch. Keep pushes few: each one starts a full CI run of about 11 minutes, so the fixes of one round go out together.
 - **CI runs the whole set on the pull request,** e2e included. On `main` after the merge it runs without e2e. A change of only `*.md` files starts no CI (`paths-ignore` in `ci-queue.yml`).

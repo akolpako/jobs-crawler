@@ -17,7 +17,7 @@ COPY --from=ui /ui/dist/ui/browser/ ui/dist/ui/browser/
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests
 
 # curl-impersonate gives LinkedIn requests the TLS and HTTP/2 fingerprint of Chrome. The release publishes
-# no checksums: the SHA-256 here is the point of trust, raised by hand with the version (README, CI).
+# no checksums: the SHA-256 here is the point of trust, raised by hand with the version (docs/development.md).
 FROM alpine:3 AS curl-impersonate
 ARG TARGETARCH
 ARG CURL_IMPERSONATE_VERSION=2.3.3

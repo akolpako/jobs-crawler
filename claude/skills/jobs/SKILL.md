@@ -5,7 +5,7 @@ description: Job search pipeline on the jobs-crawler server (MCP `jobs`). Comman
 
 # /jobs
 
-The `jobs-crawler` server (the MCP server named `jobs`, tools `mcp__jobs__*`) collects vacancies and keeps all the state; its README describes its behaviour. The skill runs the evaluation and shows the result.
+The `jobs-crawler` server (the MCP server named `jobs`, tools `mcp__jobs__*`) collects vacancies and keeps all the state; the `docs/` of its repository describe its behaviour. The skill runs the evaluation and shows the result.
 
 | Command | Does |
 |---|---|

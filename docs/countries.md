@@ -27,7 +27,7 @@ A file `src/main/resources/countries/<CC>.json`, named after the ISO 3166 code o
 
 The file is read once, at start. A broken one stops the server with an error that names the file: an unknown field, a missing one, a code that is not the file's, a word repeated in a list.
 
-The places of a country need no file. The regions of every country come from Unicode CLDR and the cities of the world from GeoNames, both in the build; the towns of a country are downloaded from GeoNames when a user first chooses it.
+The places of a country need no file. The regions of every country come from Unicode CLDR, with their names in English, German and French, and the cities of the world from GeoNames, both in the build; the towns of a country are downloaded from GeoNames when a user first chooses it.
 
 With several countries chosen, their presets are merged: the words and suffixes of all of them are offered, and a site of the whole world searches in each country.
 
@@ -36,8 +36,9 @@ With several countries chosen, their presets are merged: the words and suffixes 
 1. Write `src/main/resources/countries/<CC>.json`. Take the words from the job sites of the country themselves: how titles name a developer there, how an internship is called, which legal forms close a company name.
 2. Run `mvn test -Dtest='CountryPreset*'`: the tests read every preset of the build.
 3. Add a site of the country, or check that a site of the whole world finds vacancies there. A site declares its countries in `countries()` of its adapter; an empty set means the whole world. See [Adding a site](architecture.md#adding-a-site).
-4. Start the server on an empty database and walk the onboarding with the new country chosen: its search words, title words and sites must show.
+4. If the country names its regions in another language, add that language: the file of CLDR in `src/main/resources/places/cldr/` and a line in `COUNTRY_LANGUAGES` of `Regions.java`, as Spanish for Spain. Without it a region written in that language is not recognised.
+5. Start the server on an empty database and walk the onboarding with the new country chosen: its search words, title words and sites must show.
 
-Nothing else changes: the onboarding, the settings and the UI read the presets and the adapters.
+The onboarding, the settings and the UI need no change: they read the presets and the adapters.
 
 A country added after the onboarding, in Settings → Places, gets its places and the file of its towns, but not the rest of its preset: its company suffixes and the words of the duplicate check are added to the settings by hand ([Places data](configuration.md#places-data)).

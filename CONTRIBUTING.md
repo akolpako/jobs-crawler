@@ -14,7 +14,7 @@ Before you write code, read what your change touches:
 | [docs/development.md](docs/development.md) | building, running and testing: Java 25, Maven, Node 26, Docker |
 | [docs/code-style.md](docs/code-style.md) | the server: nullness, state, stored data, design |
 | [docs/testing.md](docs/testing.md) | any test |
-| [design/RULES.md](design/RULES.md), whole, and [ui/CLAUDE.md](ui/CLAUDE.md) | any change of the interface |
+| [docs/ui-rules.md](docs/ui-rules.md), whole, and [ui/CLAUDE.md](ui/CLAUDE.md) | any change of the interface |
 
 The build checks about half of these rules; the review checks the rest.
 

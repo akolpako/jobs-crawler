@@ -89,7 +89,7 @@ On the next start the source shows up in Settings → Sources, switched off.
 
 `ui/` is Angular with Tailwind; the same server serves the built files and answers `index.html` for UI addresses such as `/collect/runs`, so a reload stays on the page. Under `npm start` the dev server proxies `/api` and keeps the `Host` header, so the origin check passes without `JOBS_WEB_ALLOWED_ORIGINS`.
 
-Shared widgets live in `ui/src/app/shared/`, one folder and test each ([design/RULES.md](../design/RULES.md)). They take their data through inputs and import neither `@angular/common/http` nor `@angular/router` (ESLint). What links to routes, the rail and the strip of the five stages, lives in `ui/src/app/shell/`.
+Shared widgets live in `ui/src/app/shared/`, one folder and test each ([ui-rules.md](ui-rules.md)). They take their data through inputs and import neither `@angular/common/http` nor `@angular/router` (ESLint). What links to routes, the rail and the strip of the five stages, lives in `ui/src/app/shell/`.
 
 | Screen | Shows |
 |---|---|

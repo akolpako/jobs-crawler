@@ -1,10 +1,12 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark) and (min-width: 601px)" srcset="docs/images/banner-dark.svg">
-    <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/banner-narrow-dark.svg">
+  <a href="docs/images/banner-light.svg#gh-light-mode-only"><picture>
     <source media="(max-width: 600px)" srcset="docs/images/banner-narrow-light.svg">
     <img src="docs/images/banner-light.svg" alt="jobs-crawler: stop wasting time on the wrong jobs" width="100%">
-  </picture>
+  </picture></a>
+  <a href="docs/images/banner-dark.svg#gh-dark-mode-only"><picture>
+    <source media="(max-width: 600px)" srcset="docs/images/banner-narrow-dark.svg">
+    <img src="docs/images/banner-dark.svg" alt="jobs-crawler: stop wasting time on the wrong jobs" width="100%">
+  </picture></a>
 </h1>
 
 <p align="center">
@@ -32,22 +34,24 @@
   <a href="#documentation">Docs</a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark) and (min-width: 601px)" srcset="docs/images/pipeline-dark.svg">
-  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/pipeline-narrow-dark.svg">
-  <source media="(max-width: 600px)" srcset="docs/images/pipeline-narrow-light.svg">
-  <img src="docs/images/pipeline-light.svg" alt="Five stages: Collect searches your sites, Evaluate has the AI score each vacancy with reasons, Review is where you shortlist or reject, Prepare (optional) fits your CV, Applied tracks the answers" width="100%">
-</picture>
+<p>
+  <a href="docs/images/pipeline-light.svg#gh-light-mode-only"><picture>
+    <source media="(max-width: 600px)" srcset="docs/images/pipeline-narrow-light.svg">
+    <img src="docs/images/pipeline-light.svg" alt="Five stages: Collect searches your sites, Evaluate has the AI score each vacancy with reasons, Review is where you shortlist or reject, Prepare (optional) fits your CV, Applied tracks the answers" width="100%">
+  </picture></a>
+  <a href="docs/images/pipeline-dark.svg#gh-dark-mode-only"><picture>
+    <source media="(max-width: 600px)" srcset="docs/images/pipeline-narrow-dark.svg">
+    <img src="docs/images/pipeline-dark.svg" alt="Five stages: Collect searches your sites, Evaluate has the AI score each vacancy with reasons, Review is where you shortlist or reject, Prepare (optional) fits your CV, Applied tracks the answers" width="100%">
+  </picture></a>
+</p>
 
 <p align="center">
   Collecting, scoring and tracking in one app with a web interface.<br>
   The AI is your choice: your own agent, with no API key on the server, or your API key.
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/tour-dark.gif">
-  <img src="docs/images/tour-light.gif" alt="A day with jobs-crawler: the Digest, a vacancy filtered out with the quote that did it, the review of the green band with the keyboard, an application marked as sent" width="100%">
-</picture>
+<a href="docs/images/tour-light.gif#gh-light-mode-only"><picture><img src="docs/images/tour-light.gif" alt="A day with jobs-crawler: the Digest, a vacancy filtered out with the quote that did it, the review of the green band with the keyboard, an application marked as sent" width="100%"></picture></a>
+<a href="docs/images/tour-dark.gif#gh-dark-mode-only"><picture><img src="docs/images/tour-dark.gif" alt="A day with jobs-crawler: the Digest, a vacancy filtered out with the quote that did it, the review of the green band with the keyboard, an application marked as sent" width="100%"></picture></a>
 
 <p align="center"><sub>Made-up data: no company and no vacancy in these pictures exists.</sub></p>
 
@@ -82,10 +86,8 @@ The app starts with a short onboarding. Most pages have defaults you can keep, a
 <details>
 <summary><b>See the onboarding</b> (30 seconds)</summary>
 <br>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/onboarding-dark.gif">
-  <img src="docs/images/onboarding-light.gif" alt="The ten pages of the onboarding: language, country, search words, title filter, hard rules, pluses and minuses, sources, evaluation, CV and a summary" width="100%">
-</picture>
+<a href="docs/images/onboarding-light.gif#gh-light-mode-only"><picture><img src="docs/images/onboarding-light.gif" alt="The ten pages of the onboarding: language, country, search words, title filter, hard rules, pluses and minuses, sources, evaluation, CV and a summary" width="100%"></picture></a>
+<a href="docs/images/onboarding-dark.gif#gh-dark-mode-only"><picture><img src="docs/images/onboarding-dark.gif" alt="The ten pages of the onboarding: language, country, search words, title filter, hard rules, pluses and minuses, sources, evaluation, CV and a summary" width="100%"></picture></a>
 </details>
 
 Then press the play button on **Collect**.
@@ -138,12 +140,12 @@ Enter the key in Settings → AI and set the limits of a run. A run starts only 
 
 <table>
   <tr>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.png"><img src="docs/images/review-light.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"></picture><br><b>Review.</b> A vacancy and why it got its score.</td>
-    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/evaluate-dark.png"><img src="docs/images/evaluate-light.png" alt="Evaluate: a vacancy filtered out by two hard rules, each with its quote marked in the text"></picture><br><b>Evaluate.</b> What was filtered out, with the quote that did it.</td>
+    <td width="50%"><a href="docs/images/review-light.png#gh-light-mode-only"><img src="docs/images/review-light.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"></a><a href="docs/images/review-dark.png#gh-dark-mode-only"><img src="docs/images/review-dark.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"></a><br><b>Review.</b> A vacancy and why it got its score.</td>
+    <td width="50%"><a href="docs/images/evaluate-light.png#gh-light-mode-only"><img src="docs/images/evaluate-light.png" alt="Evaluate: a vacancy filtered out by two hard rules, each with its quote marked in the text"></a><a href="docs/images/evaluate-dark.png#gh-dark-mode-only"><img src="docs/images/evaluate-dark.png" alt="Evaluate: a vacancy filtered out by two hard rules, each with its quote marked in the text"></a><br><b>Evaluate.</b> What was filtered out, with the quote that did it.</td>
   </tr>
   <tr>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/criteria-dark.png"><img src="docs/images/criteria-light.png" alt="Settings, Criteria: hard rules, pluses and minuses with weights"></picture><br><b>Criteria.</b> Your rules, pluses and minuses.</td>
-    <td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sources-dark.png"><img src="docs/images/sources-light.png" alt="Settings, Sources: a card for each job site with its switch, search words and locations"></picture><br><b>Sources.</b> A switch, search words and locations for each site.</td>
+    <td><a href="docs/images/criteria-light.png#gh-light-mode-only"><img src="docs/images/criteria-light.png" alt="Settings, Criteria: hard rules, pluses and minuses with weights"></a><a href="docs/images/criteria-dark.png#gh-dark-mode-only"><img src="docs/images/criteria-dark.png" alt="Settings, Criteria: hard rules, pluses and minuses with weights"></a><br><b>Criteria.</b> Your rules, pluses and minuses.</td>
+    <td><a href="docs/images/sources-light.png#gh-light-mode-only"><img src="docs/images/sources-light.png" alt="Settings, Sources: a card for each job site with its switch, search words and locations"></a><a href="docs/images/sources-dark.png#gh-dark-mode-only"><img src="docs/images/sources-dark.png" alt="Settings, Sources: a card for each job site with its switch, search words and locations"></a><br><b>Sources.</b> A switch, search words and locations for each site.</td>
   </tr>
 </table>
 

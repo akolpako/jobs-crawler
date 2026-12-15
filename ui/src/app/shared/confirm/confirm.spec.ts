@@ -75,6 +75,14 @@ describe('Confirm', () => {
     expect(fixture.componentInstance.answers).toEqual([true]);
   });
 
+  it('goes ahead once for a double click on its button', async () => {
+    const go = buttons(await ask())[1];
+    go.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true, cancelable: true }));
+    go.dispatchEvent(new MouseEvent('click', { detail: 2, bubbles: true, cancelable: true }));
+
+    expect(fixture.componentInstance.answers).toEqual([true]);
+  });
+
   it('answers Cancel with the button and with Esc', async () => {
     buttons(await ask())[0].click();
     const dialog = await ask();

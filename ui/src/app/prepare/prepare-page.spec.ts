@@ -13,6 +13,8 @@ import { VacancyDetail, VacancyPage, VacancySummary } from '../api/vacancy';
 import { duplicateVacancy, relatedMember, systemDecision } from '../duplicates/test-data';
 import { company, detail, summary } from '../review/test-data';
 import { Confirmation } from '../shared/confirm/confirmation';
+import { FOLLOW_UP_MS } from '../shared/follow-up-clicks';
+import { expectOneRequestPerPress } from '../api/write-testing';
 import { PreparePage } from './prepare-page';
 import { CvResponse } from '../api/cv';
 import { cvFit, cvResponse, finding, storedCv } from './cv/test-data';
@@ -99,6 +101,12 @@ describe('PreparePage', () => {
   /** The similar postings are not answered yet: their reads wait in `heldRelated`. */
   let relatedHeld = false;
   let heldRelated: TestRequest[] = [];
+  /** What `performance.now()` gives the page: a step of the test is one press, `settle` lets the press end. */
+  let now = 0;
+
+  beforeEach(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+  });
 
   async function open(
     url: string,
@@ -146,6 +154,7 @@ describe('PreparePage', () => {
 
   /** Answers the lists, the vacancy of the current row, its group and its company until nothing more is asked. */
   async function settle(): Promise<void> {
+    now += FOLLOW_UP_MS;
     for (let round = 0; round < 10; round++) {
       harness.detectChanges();
       TestBed.tick();
@@ -264,6 +273,7 @@ describe('PreparePage', () => {
     cvDown = false;
     fitHeld = false;
     relatedHeld = false;
+    vi.restoreAllMocks();
   });
 
   it('opens To apply, the lists counted in the side panel without labels, Closed behind Other on a phone', async () => {
@@ -616,6 +626,176 @@ describe('PreparePage', () => {
 
       expect(element.querySelector('app-reason-picker')).toBeNull();
       expect(http.match({ method: 'PATCH' })).toEqual([]);
+    });
+  });
+
+  describe('a repeated press', () => {
+    const confirmation = () => TestBed.inject(Confirmation);
+    const reason = () => element.querySelector<HTMLButtonElement>('app-reason-picker button');
+    const url = () => TestBed.inject(Router).url;
+
+    function click(control: HTMLElement | null | undefined, detail: number): void {
+      control?.dispatchEvent(new MouseEvent('click', { detail, bubbles: true, cancelable: true }));
+      TestBed.tick();
+    }
+
+    function keydown(key: string, repeat = false): void {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
+      );
+      TestBed.tick();
+    }
+
+    /** The two clicks of a double click on what is at the place of the control then; the second may find nothing. */
+    function doubleClick(find: () => HTMLElement | null | undefined): () => void {
+      let detail = 2;
+      return () => {
+        detail = detail === 1 ? 2 : 1;
+        click(find(), detail);
+      };
+    }
+
+    function fail(request: TestRequest, status: 409 | 500 | 0): void {
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else if (status === 409) flushProblem(request, status, 'Changed meanwhile.');
+      else request.flush(null, { status, statusText: 'Internal Server Error' });
+    }
+
+    async function asked(): Promise<void> {
+      await vi.waitFor(() => expect(confirmation().question()).not.toBeNull());
+    }
+
+    it('asks once for a double click on Mark applied, sends once, and opens nothing under the pointer', async () => {
+      await open('/prepare?list=apply', { apply: [AAREBLICK, ROTSEE] });
+      const ask = vi.spyOn(confirmation(), 'ask');
+      const before = url();
+
+      click(button('Mark applied'), 1);
+      click(button('Mark applied'), 2);
+      await asked();
+      click(button('Mark applied'), 1);
+      confirmation().answer(true);
+      (await patch('v3')).flush(detail({ id: 'v3', status: 'applied' }));
+      await new Promise((resolve) => setTimeout(resolve));
+      harness.detectChanges();
+      click(element.querySelector<HTMLElement>('app-prepare-pane .actions a'), 1);
+      await settle();
+
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(url()).toBe(before);
+      expect(texts('app-prepare-pane .state-note > span')).toEqual(['Applied today.']);
+    });
+
+    it('holds Mark applied and Reject while the question is open and while its request is in flight', async () => {
+      await open('/prepare?list=apply', { apply: [AAREBLICK] });
+      const mark = button('Mark applied');
+      mark.focus();
+
+      click(mark, 1);
+      await asked();
+      harness.detectChanges();
+      const held = () =>
+        [button('Mark applied'), button('Reject x')].map((b) => [
+          b.getAttribute('aria-disabled'),
+          b.getAttribute('aria-busy'),
+          b.disabled,
+        ]);
+      expect(held()).toEqual([
+        ['true', 'true', false],
+        ['true', 'true', false],
+      ]);
+      expect(document.activeElement).toBe(mark);
+      confirmation().answer(true);
+      const request = await patch('v3');
+      click(button('Reject x'), 1);
+      keydown('x');
+      harness.detectChanges();
+
+      expect(element.querySelector('app-reason-picker')).toBeNull();
+      expect(held()[1]).toEqual(['true', 'true', false]);
+      request.flush(detail({ id: 'v3', status: 'applied' }));
+      await settle();
+      http.expectNone({ method: 'PATCH' });
+    });
+
+    it.each([409, 500, 0] as const)(
+      'offers Mark applied again after a %i, without a second request or message',
+      async (status) => {
+        await open('/prepare?list=apply', { apply: [AAREBLICK] });
+
+        click(button('Mark applied'), 1);
+        await asked();
+        confirmation().answer(true);
+        fail(await patch('v3'), status);
+        await settle();
+        const refused = texts('.notice-error');
+        click(button('Mark applied'), 1);
+        await asked();
+        confirmation().answer(true);
+        (await patch('v3')).flush(detail({ id: 'v3', status: 'applied' }));
+        await settle();
+
+        expect(refused).toHaveLength(1);
+        expect(texts('.notice-error')).toEqual([]);
+        expect(texts('app-prepare-pane .state-note > span')).toEqual(['Applied today.']);
+      },
+    );
+
+    it('rejects once for a double click on a reason, also after a refusal', async () => {
+      await open('/prepare?list=apply', { apply: [HALDEN, SIHLTAL] });
+      const press = doubleClick(reason);
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: { method: 'PATCH', url: '/api/vacancies/v1/status' },
+        press: () => {
+          if (!reason()) click(button('Reject x'), 1);
+          press();
+        },
+        settle,
+      });
+      expect(request.request.body).toEqual({ status: 'rejected', reason: 'commute' });
+      request.flush(detail({ id: 'v1', status: 'rejected' }));
+      await settle();
+
+      expect(texts('app-eval-list li.decided .outcome')).toEqual(['Rejected: commute.']);
+    });
+
+    it('rejects once for x and a held 1', async () => {
+      await open('/prepare?list=apply', { apply: [HALDEN] });
+      let repeat = true;
+
+      const request = await expectOneRequestPerPress({
+        http,
+        request: { method: 'PATCH', url: '/api/vacancies/v1/status' },
+        press: () => {
+          repeat = !repeat;
+          if (!reason()) keydown('x');
+          harness.detectChanges();
+          keydown('1', repeat);
+        },
+        settle,
+      });
+      request.flush(detail({ id: 'v1', status: 'rejected' }));
+      await settle();
+
+      expect(texts('app-prepare-pane .state-note > span')).toEqual(['Rejected: commute.']);
+    });
+
+    it('stays on Prepare when the second click lands on Show in Rejected', async () => {
+      await open('/prepare?list=apply', { apply: [HALDEN] });
+      const before = url();
+      click(button('Reject x'), 1);
+      harness.detectChanges();
+
+      click(reason(), 1);
+      (await patch('v1')).flush(detail({ id: 'v1', status: 'rejected' }));
+      await new Promise((resolve) => setTimeout(resolve));
+      harness.detectChanges();
+      click(element.querySelector<HTMLElement>('app-prepare-pane .actions a'), 1);
+      await settle();
+
+      expect(url()).toBe(before);
     });
   });
 

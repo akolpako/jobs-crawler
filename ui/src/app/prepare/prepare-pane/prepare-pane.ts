@@ -36,6 +36,7 @@ import { CvFitPart } from '../cv/cv-fit';
 import { PrepareListId } from '../prepare-lists';
 import { dayOf, outcomeText, PrepareOutcome } from '../prepare-view';
 import { I18n } from '../../i18n/i18n';
+import { WriteControl } from '../../shared/writes';
 
 /** The tabs of the pane: the CV for this vacancy with its recommendations, or the vacancy itself. */
 export type PrepareTab = 'cv' | 'vacancy';
@@ -52,6 +53,7 @@ export type PrepareTab = 'cv' | 'vacancy';
 @Component({
   selector: 'app-prepare-pane',
   imports: [
+    WriteControl,
     NgTemplateOutlet,
     RouterLink,
     Chip,
@@ -87,6 +89,7 @@ export type PrepareTab = 'cv' | 'vacancy';
     @if (rejecting()) {
       <app-reason-picker
         [reasons]="reasons()"
+        [busy]="busy()"
         (chosen)="reason.emit($event)"
         (cancelled)="cancelled.emit()"
       />
@@ -110,10 +113,15 @@ export type PrepareTab = 'cv' | 'vacancy';
             }}</a>
           }
         } @else if (list() === 'apply') {
-          <button type="button" class="btn primary" (click)="markApplied.emit()">
+          <button
+            type="button"
+            class="btn primary"
+            [appWrite]="busy()"
+            (click)="markApplied.emit()"
+          >
             {{ t().review.actions.markApplied }}
           </button>
-          <button type="button" class="btn" (click)="reject.emit()">
+          <button type="button" class="btn" [appWrite]="busy()" (click)="reject.emit()">
             {{ t().review.actions.reject }} <kbd>x</kbd>
           </button>
         }
@@ -403,6 +411,8 @@ export class PreparePane {
   readonly outcome = input<PrepareOutcome | null>(null);
   /** The reason picker stands instead of the actions. */
   readonly rejecting = input(false);
+  /** A decision on the vacancy is asked or in flight: Mark applied, Reject and the reasons take no press. */
+  readonly busy = input(false);
   readonly reasons = input<readonly RejectReason[]>([]);
 
   /** The open tab, picked by a click or an arrow key. */

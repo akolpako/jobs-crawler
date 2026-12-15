@@ -55,7 +55,7 @@
             }
             <span class="sub">{{ note.why }}</span></span
           >
-          <button type="button" class="btn" [disabled]="busy()" (click)="split()">
+          <button type="button" class="btn" [appWrite]="busy()" (click)="split()">
             {{ t().review.actions.split }}
           </button>
         </div>
@@ -64,45 +64,46 @@
       @if (rejecting()) {
         <app-reason-picker
           [reasons]="reasons()"
+          [busy]="busy()"
           (chosen)="reject($event)"
           (cancelled)="rejecting.set(false)"
         />
       } @else {
         <div class="actions">
           @if (actions().shortlist) {
-            <button type="button" class="btn primary" [disabled]="busy()" (click)="shortlist()">
+            <button type="button" class="btn primary" [appWrite]="busy()" (click)="shortlist()">
               {{ t().review.actions.shortlist }} <kbd>s</kbd>
             </button>
           }
           @if (actions().applied) {
-            <button type="button" class="btn primary" [disabled]="busy()" (click)="applied()">
+            <button type="button" class="btn primary" [appWrite]="busy()" (click)="applied()">
               {{ t().review.actions.markApplied }}
             </button>
           }
           @if (actions().reject) {
-            <button type="button" class="btn" [disabled]="busy()" (click)="rejecting.set(true)">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="rejecting.set(true)">
               {{ t().review.actions.reject }} <kbd>x</kbd>
             </button>
           }
           @switch (watchAction()) {
             @case ('watch') {
-              <button type="button" class="btn" [disabled]="busy()" (click)="setWatched(true)">
+              <button type="button" class="btn" [appWrite]="busy()" (click)="setWatched(true)">
                 {{ t().review.actions.watch }}
               </button>
             }
             @case ('unwatch') {
-              <button type="button" class="btn" [disabled]="busy()" (click)="setWatched(false)">
+              <button type="button" class="btn" [appWrite]="busy()" (click)="setWatched(false)">
                 {{ t().review.actions.unwatch }}
               </button>
             }
           }
           @if (actions().backToReview) {
-            <button type="button" class="btn" [disabled]="busy()" (click)="backToReview()">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="backToReview()">
               {{ t().review.actions.backToReview }}
             </button>
           }
           @if (actions().returnToQueue) {
-            <button type="button" class="btn" [disabled]="busy()" (click)="returnToQueue()">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="returnToQueue()">
               {{ t().vacancy.returnToQueue }}
             </button>
           }
@@ -131,10 +132,10 @@
             }}</a>.
           </p>
           <div class="actions">
-            <button type="button" class="btn" [disabled]="busy()" (click)="merge()">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="merge()">
               {{ t().vacancy.mergeIntoIt }}
             </button>
-            <button type="button" class="btn" [disabled]="busy()" (click)="notDuplicate()">
+            <button type="button" class="btn" [appWrite]="busy()" (click)="notDuplicate()">
               {{ t().review.actions.notDuplicate }}
             </button>
             <button type="button" class="btn" (click)="compareWith(link.vacancyId)">
@@ -232,7 +233,7 @@
         <form (submit)="addNote($event)" [attr.aria-label]="t().vacancy.addANote">
           <label class="field-label" for="note">{{ t().vacancy.noteLabel }}</label>
           <textarea id="note" class="field" rows="3" [formField]="noteForm.text"></textarea>
-          <button type="submit" class="btn" [disabled]="noteForm().submitting()">
+          <button type="submit" class="btn" [appWrite]="noteForm().submitting()">
             {{ t().vacancy.addNote }}
           </button>
         </form>

@@ -118,6 +118,24 @@ li + li {
   .wait {
     min-height: calc(2lh + 1.5 * var(--t-meta));
   }
+  /* What was asked has a line of its own under the time and the outcome, and wraps instead of being cut. */
+  .first {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .first app-pill {
+    margin-left: auto;
+  }
+  .first .asked {
+    display: block;
+    order: 1;
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+  .first .what {
+    overflow: visible;
+    white-space: normal;
+  }
   .facts {
     column-gap: 8px;
   }

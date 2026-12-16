@@ -3,6 +3,8 @@ import {
   dayMasks,
   expect,
   expectAccessible,
+  expectReadsInFull,
+  expectWithin,
   layoutShifts,
   lowControls,
   scrollsSideways,
@@ -321,6 +323,9 @@ function attempts(count: number) {
 
 test.describe('The requests of a source', () => {
   const REQUESTS = /\/api\/runs\/[^/]+\/requests/;
+  const LONG_QUERY = 'Senior Java Engineer, Spring Boot and Kotlin';
+  /** The height of a row of three lines with its padding. */
+  const THREE_LINES = 84;
   const ENDED = { status: 'ok', finishedAt: '2026-11-13T07:00:00Z', next: null };
 
   const requestsDialog = (page: Page) => page.getByRole('dialog', { name: 'Requests to LinkedIn' });
@@ -471,30 +476,37 @@ test.describe('The requests of a source', () => {
   });
 
   for (const language of ['en', 'ru', 'de'] as const) {
-    test(`take two lines each on a phone, ${language}`, async ({ page, request }) => {
-      await page.setViewportSize(PHONE);
-      await speaking(page, language);
-      await storeWaitingRun(request);
-      await page.route(REQUESTS, async (route) => {
-        const response = await route.fetch();
-        const json = await response.json();
-        json.requests.items[0].retryAfter = '120';
-        json.requests.items[0].search.keywords = 'Senior Java Engineer, Spring Boot and Kotlin';
-        await route.fulfill({ response, json });
-      });
-      await page.goto('/collect/runs');
-      expect((await sourceName(page).boundingBox())?.height).toBeGreaterThanOrEqual(40);
-      await sourceName(page).click();
-      const dialog = page.locator('app-run-requests-dialog');
-      await expect(dialog.locator('li')).toHaveCount(3);
+    for (const width of [390, 360]) {
+      test(`say in full what was asked at ${width}px, ${language}`, async ({ page, request }) => {
+        await page.setViewportSize({ width, height: PHONE.height });
+        await speaking(page, language);
+        await storeWaitingRun(request);
+        await page.route(REQUESTS, async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          const [long] = json.requests.items;
+          long.retryAfter = '120';
+          long.search = { keywords: LONG_QUERY, location: 'Zurich', page: 128 };
+          await route.fulfill({ response, json });
+        });
+        await page.goto('/collect/runs');
+        expect((await sourceName(page).boundingBox())?.height).toBeGreaterThanOrEqual(40);
+        await sourceName(page).click();
+        const dialog = page.locator('app-run-requests-dialog');
+        const rows = dialog.locator('li');
+        await expect(rows).toHaveCount(3);
 
-      expect(await scrollsSideways(dialog.locator('li').first())).toBe(false);
-      const heights = await dialog
-        .locator('li')
-        .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).clientHeight));
-      expect(Math.max(...heights)).toBeLessThanOrEqual(62);
-      expect(await lowControls(dialog)).toEqual([]);
-    });
+        await expect(rows.nth(0).locator('.what')).toHaveText(`${LONG_QUERY}, Zurich`);
+        await expect(rows.nth(1).locator('.what')).toHaveText('Java, Zurich');
+        for (const row of await rows.all()) {
+          await expectReadsInFull(row.locator('.what'));
+          await expectWithin(row, '.what, .page, app-pill, .facts span');
+        }
+        expect((await rows.nth(1).boundingBox())!.height).toBeLessThanOrEqual(THREE_LINES);
+        expect(await scrollsSideways(rows.first())).toBe(false);
+        expect(await lowControls(dialog)).toEqual([]);
+      });
+    }
   }
 
   for (const look of [

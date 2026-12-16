@@ -132,10 +132,7 @@ final class BuiltInRating {
                 continue;
             }
             take(reply, open);
-            if (open.gone() || open.none()) {
-                return Optional.empty();
-            }
-            if (corrections.size() == BuiltInFilter.CORRECTIONS) {
+            if (open.gone() || open.none() || corrections.size() == BuiltInFilter.CORRECTIONS) {
                 open.store(beforeRedFlag);
                 open.giveUp();
                 return Optional.empty();

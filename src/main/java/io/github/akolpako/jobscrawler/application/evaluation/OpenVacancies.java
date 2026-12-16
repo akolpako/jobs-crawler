@@ -81,10 +81,13 @@ final class OpenVacancies<S> {
                 .forEach(part -> reasons.putIfAbsent(part.id(), part.problem()));
     }
 
-    /** Stores the parts on open vacancies together, or each alone when the server refuses one of them. */
+    /**
+     * Stores the parts on open vacancies together, or each alone when the server refuses one of them; nothing when the
+     * batch is gone.
+     */
     void store(List<S> parts) {
         List<S> given = onOpen(parts);
-        if (given.isEmpty()) {
+        if (gone || given.isEmpty()) {
             return;
         }
         try {

@@ -7,7 +7,7 @@ Decisions of the owner for every screen. Read them before any change of the inte
 1. **One fact, one place per screen.** A count or status shown on a tile, row or badge is not repeated as text beside it; the detail goes into the bubble. No captions under the stage tiles.
 2. **No explanations on the page.** A heading has no sub-line. "How it works" is one collapsed hint per screen; the rest goes into an empty state or a bubble.
 3. **A problem is one sentence and one button** named after the fix: "Evaluation stopped: Anthropic rejected the API key." [Replace key]. An error code stands in brackets at the end.
-4. **Defaults, zeros and empty sections are not printed** ("ok", "any time", "0 closed", "not recorded", "—"). A row speaks only when it differs.
+4. **Defaults, zeros and empty sections are not printed** ("ok", "any time", "0 closed", "not recorded", "—"). A row speaks only when it differs. One exception: a band of Review with nothing left shows a quiet 0.
 5. **A chip names what was found in the vacancy** ("Senior with ownership"), up to three words; the rule's name and text are in the bubble. Without such a phrase it is the short name of the user's own rule, and never says more than the rule.
 6. **Long generated text** is one sentence, up to three facts and a collapsed "More…" that repeats neither. Passed checks collapse into a count.
 7. **Dates and numbers:** "11 Nov", "Nov 2026", "yesterday 15:58", with the year only when it is not this one; "15.6k", `99+`, with the exact number in the bubble. A period stands once, in the heading of its block.

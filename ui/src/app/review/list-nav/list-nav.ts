@@ -25,7 +25,7 @@ export interface ListNavItem {
   /** The band colouring the badge: `green`, `yellow` or `red`. */
   readonly tone?: string;
   readonly icon?: ListIcon;
-  /** Rows still to decide; in a passive list, its rows. */
+  /** Rows still to decide; in a passive list, its rows. A band shows a zero, grey; another list hides it. */
   readonly count: number;
   /** Nothing in it waits for a decision (Rejected): its count is grey and stays out of the count of "Other". */
   readonly passive?: boolean;
@@ -92,8 +92,10 @@ const STEPS: Readonly<Record<string, number>> = {
               <span class="text">
                 <span class="name">{{ item.name }}</span>
               </span>
-              @if (item.count > 0) {
-                <span class="n" [class.quiet]="item.passive">{{ item.count }}</span>
+              @if (item.count > 0 || item.mark) {
+                <span class="n" [class.quiet]="item.passive || item.count === 0">{{
+                  item.count
+                }}</span>
               }
             </button>
           }

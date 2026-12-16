@@ -40,7 +40,13 @@ final class RequestLog implements AnswerLog {
     /** Names the attempt the run sends once {@code wait} is over. */
     void plan(SiteRequest<?> request, int attempt, WaitReason reason, Duration wait) {
         next = new NextAttempt(
-                reason, clock.instant().plus(wait), request.endpoint(), request.target(), request.search(), attempt);
+                reason,
+                clock.instant().plus(wait),
+                wait,
+                request.endpoint(),
+                request.target(),
+                request.search(),
+                attempt);
     }
 
     /** Sends one attempt and records it with what came back, an exception of the source included. */

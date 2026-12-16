@@ -115,6 +115,7 @@ export function nextAttempt(overrides: Partial<RunNextAttempt> = {}): RunNextAtt
     reason: 'throttled',
     at: at(14, 3),
     secondsLeft: 96,
+    pauseSeconds: 120,
     endpoint: 'search',
     target: 'page=2',
     search: { keywords: 'Java', location: 'Zurich', page: 2 },

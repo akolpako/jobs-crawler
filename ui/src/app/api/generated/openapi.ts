@@ -2493,6 +2493,8 @@ export interface components {
             /** Format: int32 */
             readonly attempt: number;
             readonly endpoint: components["schemas"]["RequestEndpoint"];
+            /** Format: int64 */
+            readonly pauseSeconds: number | null;
             readonly reason: components["schemas"]["WaitReason"];
             readonly search: components["schemas"]["RunSearchBody"] | null;
             /** Format: int64 */

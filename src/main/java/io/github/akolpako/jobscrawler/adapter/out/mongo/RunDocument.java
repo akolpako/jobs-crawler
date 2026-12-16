@@ -32,6 +32,7 @@ import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.run.WaitReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -649,31 +650,39 @@ public record RunDocument(
         }
     }
 
-    /** @param search absent when the request is not a search */
+    /**
+     * @param pauseMs absent in a run stored before it existed
+     * @param search  absent when the request is not a search
+     */
     record NextAttemptDocument(
             String reason,
             Instant at,
+            @Nullable Long pauseMs,
             String endpoint,
             String target,
             @Nullable SearchDocument search,
             int attempt) {
 
         static @Nullable NextAttemptDocument from(RunState state) {
-            return state instanceof RunState.Running(NextAttempt next) && next != null
-                    ? new NextAttemptDocument(
-                            Keys.of(next.reason()),
-                            next.at(),
-                            Keys.of(next.endpoint()),
-                            next.target(),
-                            SearchDocument.from(next.search()),
-                            next.attempt())
-                    : null;
+            if (!(state instanceof RunState.Running(NextAttempt next)) || next == null) {
+                return null;
+            }
+            Duration pause = next.pause();
+            return new NextAttemptDocument(
+                    Keys.of(next.reason()),
+                    next.at(),
+                    pause == null ? null : pause.toMillis(),
+                    Keys.of(next.endpoint()),
+                    next.target(),
+                    SearchDocument.from(next.search()),
+                    next.attempt());
         }
 
         NextAttempt toDomain() {
             return new NextAttempt(
                     Keys.parse(WaitReason.class, reason),
                     at,
+                    pauseMs == null ? null : Duration.ofMillis(pauseMs),
                     Keys.parse(RequestEndpoint.class, endpoint),
                     target,
                     search == null ? null : search.toDomain(),

@@ -4,17 +4,19 @@ import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
 import io.github.akolpako.jobscrawler.domain.run.RequestSearch;
 import io.github.akolpako.jobscrawler.domain.run.WaitReason;
+import java.time.Duration;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /**
  * The attempt a running collect run waits for, by default the third one of the second page of the search "java" in
- * Zurich, at 08:02 on 14 November 2026 after the site's check.
+ * Zurich, at 08:02 on 14 November 2026 after a pause of two minutes for the site's check.
  */
 public final class NextAttemptFixture {
 
     private WaitReason reason = WaitReason.THROTTLED;
     private Instant at = Instant.parse("2026-11-14T08:02:00Z");
+    private @Nullable Duration pause = Duration.ofMinutes(2);
     private RequestEndpoint endpoint = RequestEndpoint.SEARCH;
     private String target = "page=2";
     private @Nullable RequestSearch search = new RequestSearch("java", "Zurich", 2);
@@ -33,6 +35,17 @@ public final class NextAttemptFixture {
 
     public NextAttemptFixture at(Instant at) {
         this.at = at;
+        return this;
+    }
+
+    public NextAttemptFixture withPause(Duration pause) {
+        this.pause = pause;
+        return this;
+    }
+
+    /** As stored before the length of the pause was recorded. */
+    public NextAttemptFixture withoutPause() {
+        this.pause = null;
         return this;
     }
 
@@ -58,6 +71,6 @@ public final class NextAttemptFixture {
     }
 
     public NextAttempt build() {
-        return new NextAttempt(reason, at, endpoint, target, search, attempt);
+        return new NextAttempt(reason, at, pause, endpoint, target, search, attempt);
     }
 }

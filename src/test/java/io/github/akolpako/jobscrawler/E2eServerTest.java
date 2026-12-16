@@ -150,6 +150,7 @@ class E2eServerTest {
                 client.get().uri("/api/runs/" + id + "/requests").retrieve().body(String.class);
         assertThat(JsonPath.<String>read(requests, "$.next.reason")).isEqualTo("throttled");
         assertThat(JsonPath.<Integer>read(requests, "$.next.secondsLeft")).isBetween(1, 120);
+        assertThat(JsonPath.<Integer>read(requests, "$.next.pauseSeconds")).isEqualTo(120);
         assertThat(JsonPath.<List<String>>read(requests, "$.requests.items[*].outcome"))
                 .containsExactly("throttled", "throttled", "ok");
     }

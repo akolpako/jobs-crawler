@@ -968,7 +968,7 @@ export const de: Catalog = {
         page_cap: 'Eine Suche erreichte ihr Seitenbudget vor der letzten Seite.',
         blocked: 'Die Quelle hat die Anfragen abgelehnt.',
         throttled:
-          'Die Seite hat auf alle drei Versuche einer Anfrage „zu viele Anfragen“ geantwortet; der nächste Lauf folgt im üblichen Abstand.',
+          'Die Seite hat auf jeden Versuch einer Anfrage „zu viele Anfragen“ geantwortet; der nächste Lauf folgt im üblichen Abstand.',
         skipped: 'Der Lauf sendete keine Anfrage und hält den nächsten nicht auf.',
         budget: 'Das tägliche Anfragebudget der Quelle ist aufgebraucht; sie wartet bis morgen.',
         empty:

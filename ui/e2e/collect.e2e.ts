@@ -89,7 +89,7 @@ test.describe('The start of a run', () => {
   }
 });
 
-/** The runs `E2eRuns` stores include a LinkedIn run stopped after three “too many requests” in a row. */
+/** The runs `E2eRuns` stores include a LinkedIn run stopped after “too many requests” to every attempt. */
 test.describe('Collect, runs', () => {
   test.beforeEach(async ({ request }) => {
     expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);

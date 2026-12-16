@@ -17,6 +17,8 @@ import org.jspecify.annotations.Nullable;
  *                    its check ({@code throttled})
  * @param at          when the attempt is sent
  * @param secondsLeft until then by the server's clock; 0 when the attempt is being sent
+ * @param pauseSeconds the whole wait for the attempt, from the moment it began; {@code null} in a run stored before it
+ *                    was recorded
  * @param endpoint    {@code search} or {@code posting}
  * @param target      {@code page=2} for a search, the posting's id
  * @param search      {@code null} when the request is not a search
@@ -26,6 +28,7 @@ record RunNextAttemptBody(
         @KeysOf(WaitReason.class) String reason,
         Instant at,
         long secondsLeft,
+        @Nullable Long pauseSeconds,
         @KeysOf(RequestEndpoint.class) String endpoint,
         String target,
         @Nullable RunSearchBody search,
@@ -37,6 +40,7 @@ record RunNextAttemptBody(
                         ApiKeys.of(next.reason()),
                         next.at(),
                         next.secondsLeft(run.readAt()),
+                        next.pauseSeconds(),
                         ApiKeys.of(next.endpoint()),
                         next.target(),
                         RunSearchBody.from(next.search()),

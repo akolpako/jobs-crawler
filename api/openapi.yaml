@@ -6712,6 +6712,11 @@ components:
           format: int32
         endpoint:
           $ref: "#/components/schemas/RequestEndpoint"
+        pauseSeconds:
+          type:
+          - integer
+          - "null"
+          format: int64
         reason:
           $ref: "#/components/schemas/WaitReason"
         search:
@@ -6727,6 +6732,7 @@ components:
       - at
       - attempt
       - endpoint
+      - pauseSeconds
       - reason
       - search
       - secondsLeft

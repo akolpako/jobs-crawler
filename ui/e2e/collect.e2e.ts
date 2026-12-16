@@ -357,14 +357,18 @@ test.describe('The requests of a source', () => {
 
     const dialog = requestsDialog(page);
     await expect(dialog.locator('.wait')).toContainText(
-      /^LinkedIn answered: too many requests\. Attempt 3 at \d\d:\d\d:\d\d, in \d+ s/,
+      /^Pause of 2 min: LinkedIn answered “too many requests”\. Attempt 3 at \d\d:\d\d:\d\d, in (1 min )?\d+ s/,
     );
     await expect(dialog.locator('li .asked')).toHaveText([
       'Java, Zurich, page 2',
       'Java, Zurich, page 2',
       'Java, Zurich, page 1',
     ]);
-    await expect(dialog.locator('app-pill')).toHaveText(['Too many requests', 'Too many requests', 'OK']);
+    await expect(dialog.locator('app-pill')).toHaveText([
+      'Too many requests',
+      'Too many requests',
+      'OK',
+    ]);
     await expect(dialog.locator('li').last()).toContainText('HTTP 200');
     await expect(dialog.locator('li').last()).toContainText('10 cards');
 
@@ -509,6 +513,37 @@ test.describe('The requests of a source', () => {
     }
   }
 
+  for (const language of ['en', 'ru', 'de'] as const) {
+    for (const viewport of [PHONE, { width: 1440, height: 900 }]) {
+      test(`keep the list still while the pause counts down at ${viewport.width}px, ${language}`, async ({
+        page,
+        request,
+      }) => {
+        await page.setViewportSize(viewport);
+        await speaking(page, language);
+        await storeWaitingRun(request);
+        await page.route(REQUESTS, async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          json.next = { ...json.next, pauseSeconds: 155, secondsLeft: 61 };
+          await route.fulfill({ response, json });
+        });
+        await page.goto('/collect/runs');
+        await sourceName(page).click();
+        const dialog = page.locator('app-run-requests-dialog');
+        const left = dialog.locator('.left');
+        const list = dialog.locator('.list');
+        await expect(left).toBeVisible();
+        const top = (await list.boundingBox())!.y;
+
+        await expect(left).toContainText(/\D5\d\D*$/);
+
+        expect((await list.boundingBox())!.y).toBe(top);
+        expect(await scrollsSideways(dialog.locator('.wait'))).toBe(false);
+      });
+    }
+  }
+
   for (const look of [
     { name: 'light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
     { name: 'dark', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
@@ -533,7 +568,7 @@ test.describe('The requests of a source', () => {
         const dialog = await open(page);
         await expectAccessible(page, 'app-run-requests-dialog');
         await expect(dialog).toHaveScreenshot(`requests-running-${look.name}.png`, {
-          mask: await dayMasks(page, { 'app-run-requests-dialog .left': 60 }),
+          mask: await dayMasks(page, { 'app-run-requests-dialog .left': 120 }),
         });
 
         ended = true;

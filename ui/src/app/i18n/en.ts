@@ -2070,6 +2070,10 @@ export const en = {
       skippedMark: 'Skipped',
       skippedLine: (n: number) =>
         `${num(n)} ${n === 1 ? 'vacancy was' : 'vacancies were'} skipped by the built-in evaluation.`,
+      skippedNext: (n: number): string =>
+        n === 1
+          ? `The model gave no usable answer, so new runs pass over it for up to 7 days; ${EVALUATE_AGAIN} makes the next run take it.`
+          : `The model gave no usable answer, so new runs pass over them for up to 7 days; ${EVALUATE_AGAIN} makes the next run take them.`,
       skippedWhy: (reason: string) => `Skipped: ${reason}`,
       evaluateAgainAll: EVALUATE_AGAIN,
       evaluateAgainOne: 'Evaluate this one again',

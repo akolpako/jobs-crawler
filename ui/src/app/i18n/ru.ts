@@ -2012,6 +2012,8 @@ export const ru: Catalog = {
       inBatch: (until) => `в пачке до ${until}`,
       skippedMark: 'Пропущена',
       skippedLine: (count: number) => `Встроенная оценка пропустила вакансии: ${num(count)}.`,
+      skippedNext: (count: number) =>
+        `Модель не дала годного ответа, поэтому новые запуски обходят ${count === 1 ? 'её' : 'их'} до 7 дней; после «${EVALUATE_AGAIN}» следующий запуск возьмёт ${count === 1 ? 'её' : 'их'}.`,
       skippedWhy: (reason: string) => `Пропущена: ${reason}`,
       evaluateAgainAll: EVALUATE_AGAIN,
       evaluateAgainOne: 'Оценить эту заново',

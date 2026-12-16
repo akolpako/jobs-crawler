@@ -121,9 +121,11 @@ export function batchText(
             (selectedChange)="segment.set($event)"
           />
           @if (skippedCount() > 0 && !busy()) {
-            <div class="notice">
+            <div class="notice long">
               <app-status-icon kind="info" [label]="w().skippedMark" reach />
-              <span>{{ w().skippedLine(skippedCount()) }}</span>
+              <span
+                >{{ w().skippedLine(skippedCount()) }} {{ w().skippedNext(skippedCount()) }}</span
+              >
               <button type="button" class="btn" [appWrite]="resetting()" (click)="reset()">
                 {{ w().evaluateAgainAll }}
               </button>
@@ -263,7 +265,12 @@ export function batchText(
     .notice .btn {
       white-space: nowrap;
     }
-    /* Beside the button the reason would have a few words to a line. */
+    /* Beside the button the sentences of the list would have a few words to a line, and on a phone so would a reason. */
+    .long .btn {
+      grid-column: 2;
+      justify-self: start;
+      margin-top: 8px;
+    }
     @media (max-width: 899px) {
       section > .notice .btn {
         grid-column: 2;

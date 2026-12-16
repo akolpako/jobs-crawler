@@ -807,6 +807,14 @@ describe('EvaluatePage', () => {
     );
   });
 
+  it('says why they are skipped, for how long and what Evaluate again does', async () => {
+    await openWaiting(SKIPPED);
+
+    expect(element.querySelector('app-waiting-view [list] .notice > span')?.textContent).toContain(
+      'The model gave no usable answer, so new runs pass over it for up to 7 days; Evaluate again makes the next run take it.',
+    );
+  });
+
   it('lets the next built-in run take the skipped vacancies again', async () => {
     await openWaiting(SKIPPED);
 
@@ -980,8 +988,13 @@ describe('EvaluatePage', () => {
       'limit',
     );
   });
-  async function openRuns(agent: object[], builtIns: object[]): Promise<void> {
-    await open('/evaluate?view=runs');
+  async function openRuns(
+    agent: object[],
+    builtIns: object[],
+    pipeline: Pipeline = PIPELINE,
+  ): Promise<void> {
+    await open('/evaluate?view=runs', false);
+    await answer('/api/pipeline', pipeline);
     await answer('/api/runs?stage=filter&page=0', page(agent));
     await answer('/api/runs?stage=rating&page=0', page([]));
     await answer('/api/runs?stage=evaluate&page=0', page(builtIns));
@@ -1207,6 +1220,38 @@ describe('EvaluatePage', () => {
       },
     });
     await answer('/api/runs?stage=evaluate&page=0', page([builtInRunOf()]));
+  });
+
+  describe('vacancies an earlier built-in run refused', () => {
+    const LATER_DONE = builtInRunOf({ id: 'e2' }, { stopReason: 'done' });
+
+    function skippedRow(): Element | null {
+      return element.querySelector('app-evaluation-runs-view [list] app-attention li');
+    }
+
+    async function openAfterLaterRun(builtIn: Partial<Pipeline['evaluate']['builtIn']>) {
+      await openRuns([], [LATER_DONE], withBuiltIn(builtIn));
+    }
+
+    it('says how many are skipped after a later run that is done, and leads to them', async () => {
+      await openAfterLaterRun({ skipped: 2 });
+
+      expect(skippedRow()?.querySelector('.text')?.textContent).toBe(
+        '2 vacancies were skipped by the built-in evaluation.',
+      );
+      expect(skippedRow()?.querySelector('a')?.textContent?.trim()).toBe('To evaluate');
+      expect(skippedRow()?.querySelector('a')?.getAttribute('href')).toBe('/evaluate?view=waiting');
+    });
+
+    it.each([
+      ['none is skipped', { skipped: 0 }],
+      ['a run goes', { skipped: 2, state: 'running' as const, runId: 'e3' }],
+      ['a run stops', { skipped: 2, state: 'stopping' as const, runId: 'e3' }],
+    ])('says nothing while %s', async (_, builtIn) => {
+      await openAfterLaterRun(builtIn);
+
+      expect(skippedRow()).toBeNull();
+    });
   });
 
   it('marks a run stopped at its limit and lists the vacancies it skipped', async () => {

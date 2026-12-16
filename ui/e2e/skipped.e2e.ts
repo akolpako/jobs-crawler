@@ -159,6 +159,20 @@ for (const [look, use] of Object.entries(LOOKS)) {
       await expectAccessible(page, 'app-evaluate-page');
     });
 
+    test('Runs says how many are skipped and leads to them', async ({ page, request }) => {
+      await skipTwo(request);
+      await page.goto('/evaluate?view=runs');
+      const row = page.locator('app-evaluation-runs-view [list] app-attention');
+
+      await expect(row).toContainText('2 vacancies were skipped by the built-in evaluation.');
+      await expect(row).toHaveScreenshot(`skipped-runs-${look}.png`);
+      await expectAccessible(page, 'app-evaluate-page');
+      await row.getByRole('link', { name: 'To evaluate' }).click();
+
+      await expect(page).toHaveURL(/\/evaluate\?view=waiting$/);
+      await expect(skippedRows(page)).toHaveCount(2);
+    });
+
     test('the pane of a skipped vacancy offers to evaluate that one again', async ({
       page,
       request,

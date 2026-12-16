@@ -66,7 +66,7 @@ describe('RunRequestsDialog', () => {
 
   describe('of a run that goes', () => {
     it.each([
-      ['throttled', 'LinkedIn showed its check. Attempt 3 at 14:03:00'],
+      ['throttled', 'LinkedIn answered: too many requests. Attempt 3 at 14:03:00'],
       ['unavailable', 'LinkedIn failed or did not answer. Attempt 3 at 14:03:00'],
       ['pause', 'Pause between requests. Attempt 3 at 14:03:00'],
     ] as const)('says why it waits and until when: %s', async (reason, words) => {
@@ -260,6 +260,6 @@ describe('RunRequestsDialog', () => {
     await answer(runRequests([request()], { next: nextAttempt() }));
 
     expect(text('h2')).toBe('Requests of a run');
-    expect(text('[role=status]')).toContain('The site showed its check.');
+    expect(text('[role=status]')).toContain('The site answered: too many requests.');
   });
 });

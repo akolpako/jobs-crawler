@@ -952,7 +952,7 @@ export const ru: Catalog = {
         limit: 'Лимит текстов исчерпан',
         page_cap: 'Достигнут лимит страниц',
         blocked: 'Сайт заблокировал',
-        throttled: 'Остановлен проверкой сайта',
+        throttled: 'Остановлен: слишком много запросов',
         skipped: 'Запросов не было',
         budget: 'Дневной лимит исчерпан',
         empty: 'Ничего не найдено',
@@ -963,7 +963,7 @@ export const ru: Catalog = {
         page_cap: 'Запрос дошёл до лимита страниц раньше последней страницы.',
         blocked: 'Источник отказал в запросах.',
         throttled:
-          'Сайт трижды подряд показал проверку на один запрос; следующий запуск — в обычный интервал.',
+          'На все три попытки одного запроса сайт ответил «слишком много запросов»; следующий запуск — в обычный интервал.',
         skipped: 'Запуск не отправил ни одного запроса и не задерживает следующий.',
         budget: 'Дневной лимит запросов источника исчерпан; он ждёт до завтра.',
         empty:
@@ -1821,7 +1821,7 @@ export const ru: Catalog = {
     wouldBeNew: (count) => `новых было бы: ${num(count)}`,
     fresh: (count) => `новых: ${num(count)}`,
     sourceBlocked: (name) => `${name} заблокирован`,
-    sourceThrottled: (name) => `${name} остановлен проверкой сайта`,
+    sourceThrottled: (name) => `${name} остановлен: слишком много запросов`,
     sourceFailed: (name) => `${name}: сбой`,
     sourceBudget: (name) => `${name}: бюджет исчерпан`,
     today: 'Сегодня',
@@ -1869,7 +1869,7 @@ export const ru: Catalog = {
         blocked: (name, code) =>
           `${name} остановлен: сайт заблокировал поиск${code ? ` (код ${code})` : ''}.`,
         throttled: (name, code) =>
-          `${name} остановлен: сайт каждый раз показывал проверку${code ? ` (код ${code})` : ''}.`,
+          `${name} остановлен: на каждую попытку одного запроса сайт отвечал «слишком много запросов»${code ? ` (код ${code})` : ''}.`,
         budget: (name) => `${name} израсходовал все запросы на сегодня.`,
         empty: (name) => `${name} ничего не нашёл: возможно, сайт изменился.`,
         failed: (name, error) => `${name}: сбой${error ? ` (${error})` : ''}.`,
@@ -1909,7 +1909,7 @@ export const ru: Catalog = {
         waits: {
           pause: () => 'Пауза между запросами.',
           unavailable: (name) => `${name}: сбой или нет ответа.`,
-          throttled: (name) => `${name}: сайт показал проверку.`,
+          throttled: (name) => `${name}: слишком много запросов.`,
         },
         attemptAt: (attempt, time) => `Попытка ${num(attempt)} в ${time}`,
         left: (seconds) => `, через ${num(seconds)} с`,
@@ -1923,8 +1923,8 @@ export const ru: Catalog = {
         ms: (count) => `${num(count)} мс`,
         cards: (count) => n(count, 'карточка', 'карточки', 'карточек'),
         outcomes: {
-          ok: 'Ответ получен',
-          throttled: 'Проверка сайта',
+          ok: 'OK',
+          throttled: 'Слишком много запросов',
           blocked: 'Заблокирован',
           gone: 'Снята',
           unavailable: 'Недоступен',

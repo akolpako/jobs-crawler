@@ -957,7 +957,7 @@ export const de: Catalog = {
         limit: 'Textbudget aufgebraucht',
         page_cap: 'Seitenbudget erreicht',
         blocked: 'Von der Seite gesperrt',
-        throttled: 'Von der Prüfung der Seite gestoppt',
+        throttled: 'Gestoppt: zu viele Anfragen',
         skipped: 'Keine Anfrage gesendet',
         budget: 'Tagesbudget aufgebraucht',
         empty: 'Nichts gefunden',
@@ -968,7 +968,7 @@ export const de: Catalog = {
         page_cap: 'Eine Suche erreichte ihr Seitenbudget vor der letzten Seite.',
         blocked: 'Die Quelle hat die Anfragen abgelehnt.',
         throttled:
-          'Die Seite zeigte bei einer Anfrage dreimal in Folge ihre Prüfung; der nächste Lauf folgt im üblichen Abstand.',
+          'Die Seite hat auf alle drei Versuche einer Anfrage „zu viele Anfragen“ geantwortet; der nächste Lauf folgt im üblichen Abstand.',
         skipped: 'Der Lauf sendete keine Anfrage und hält den nächsten nicht auf.',
         budget: 'Das tägliche Anfragebudget der Quelle ist aufgebraucht; sie wartet bis morgen.',
         empty:
@@ -1836,7 +1836,7 @@ export const de: Catalog = {
     wouldBeNew: (n) => `${num(n)} wären neu`,
     fresh: (n) => `${num(n)} neu`,
     sourceBlocked: (name) => `${name} blockiert`,
-    sourceThrottled: (name) => `${name} von der Prüfung der Seite gestoppt`,
+    sourceThrottled: (name) => `${name} gestoppt: zu viele Anfragen`,
     sourceFailed: (name) => `${name} fehlgeschlagen`,
     sourceBudget: (name) => `${name} ohne Budget`,
     today: 'Heute',
@@ -1884,7 +1884,7 @@ export const de: Catalog = {
         blocked: (name, code) =>
           `${name} gestoppt: Die Seite hat die Suche blockiert${code ? ` (Code ${code})` : ''}.`,
         throttled: (name, code) =>
-          `${name} gestoppt: Die Seite hat jedes Mal ihre Prüfung gezeigt${code ? ` (Code ${code})` : ''}.`,
+          `${name} gestoppt: Die Seite hat auf jeden Versuch einer Anfrage „zu viele Anfragen“ geantwortet${code ? ` (Code ${code})` : ''}.`,
         budget: (name) => `${name} hat alle Anfragen für heute verbraucht.`,
         empty: (name) => `${name} hat nichts gefunden: Die Seite hat sich vielleicht geändert.`,
         failed: (name, error) => `${name} fehlgeschlagen${error ? ` (${error})` : ''}.`,
@@ -1925,7 +1925,7 @@ export const de: Catalog = {
         waits: {
           pause: () => 'Pause zwischen Anfragen.',
           unavailable: (name) => `${name} ist ausgefallen oder hat nicht geantwortet.`,
-          throttled: (name) => `${name} hat die Prüfung gezeigt.`,
+          throttled: (name) => `${name} hat geantwortet: zu viele Anfragen.`,
         },
         attemptAt: (attempt, time) => `Versuch ${num(attempt)} um ${time}`,
         left: (seconds) => `, in ${num(seconds)} s`,
@@ -1939,8 +1939,8 @@ export const de: Catalog = {
         ms: (n) => `${num(n)} ms`,
         cards: (n) => `${num(n)} ${plural('de', n, { one: 'Karte', other: 'Karten' })}`,
         outcomes: {
-          ok: 'Beantwortet',
-          throttled: 'Prüfung der Seite',
+          ok: 'OK',
+          throttled: 'Zu viele Anfragen',
           blocked: 'Blockiert',
           gone: 'Entfernt',
           unavailable: 'Nicht erreichbar',

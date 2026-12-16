@@ -1770,7 +1770,15 @@ export const ru: Catalog = {
         `Запросов сегодня: ${num(used)} из ${num(limit)}; счёт начинается заново в полночь`,
     },
     blocked: (count) => `заблокирован ${num(count)}× подряд`,
+    pause: {
+      interval: (name, ago, from) =>
+        `${name}: последний сбор был меньше ${ago} назад. Снова запустить можно с ${from}.`,
+      blocked: (name, until) => `${name} на паузе до ${until}: сайт блокировал запросы.`,
+      hours: (count) => n(count, 'часа', 'часов', 'часов'),
+      minutes: (count) => n(count, 'минуты', 'минут', 'минут'),
+    },
     question: {
+      readFailedOneTitle: (name) => `Собрать: ${name}?`,
       readFailedTitle: 'Собрать со всех включённых источников?',
       readFailedText: 'Источники не прочитались, поэтому неизвестно, сколько запросов уйдёт.',
       collect: 'Собрать',
@@ -1782,7 +1790,10 @@ export const ru: Catalog = {
       upTo: (count, raw) => `не больше ${count} ${word(raw, 'запроса', 'запросов', 'запросов')}`,
       searchTitle: (who, most) => `Искать: ${who}, без сохранения, ${most}?`,
       collectTitle: (who, most) => `Собрать: ${who}, ${most}?`,
-      resting: (name, until) => `${name} отдыхает до ${until}`,
+      close: 'Закрыть',
+      paused: (name, until) => `${name} на паузе до ${until}.`,
+      pausedByBlocks: (name, until, count) =>
+        `${name} на паузе до ${until}: сайт заблокировал ${count === 1 ? 'последнюю попытку' : `последние ${n(count, 'попытку', 'попытки', 'попыток')}`}.`,
       noBudget: (name) => `У ${name} на сегодня не осталось запросов.`,
     },
     triggers: {
@@ -1880,6 +1891,7 @@ export const ru: Catalog = {
       alreadyRunning: 'Сбор уже идёт. Дождитесь его окончания.',
       startedRuns: (count) => n(count, 'запуск', 'запуска', 'запусков'),
       started: (runs) => `Сбор начат: ${runs}.`,
+      nothingStarted: 'Ничего не запущено.',
       startedSkipped: (runs, skipped) => `Сбор начат: ${runs}, пропущено: ${num(skipped)}.`,
       nothingToRequest: 'Запрашивать было нечего.',
       requests: {

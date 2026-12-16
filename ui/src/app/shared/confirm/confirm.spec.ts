@@ -69,6 +69,13 @@ describe('Confirm', () => {
     expect(buttons(dialog).map((b) => b.textContent?.trim())).toEqual(['Stay', 'Merge']);
   });
 
+  it('has only the button that goes back when there is nothing to go ahead with', async () => {
+    const dialog = await ask({ ...MERGE, confirm: null, cancel: 'Close' });
+
+    expect(buttons(dialog).map((b) => b.textContent?.trim())).toEqual(['Close']);
+    expect(document.activeElement).toBe(buttons(dialog)[0]);
+  });
+
   it('goes ahead with its button', async () => {
     buttons(await ask())[1].click();
 

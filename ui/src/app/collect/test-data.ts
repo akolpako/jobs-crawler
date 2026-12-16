@@ -1,4 +1,4 @@
-import { Launch, Run, RunNextAttempt, RunRequest, RunRequests } from '../api/run';
+import { Launch, Run, RunNextAttempt, RunPause, RunRequest, RunRequests } from '../api/run';
 import { Schemas } from '../api/schemas';
 import { SourceConfig } from '../api/source';
 
@@ -135,4 +135,27 @@ export function runRequests(
     requests: { items, page: 0, size: 100, total: items.length },
     ...overrides,
   };
+}
+
+/** The pause of a source collected less than six hours ago, unless overridden. */
+export function pause(overrides: Partial<RunPause> = {}): RunPause {
+  return {
+    reason: 'interval',
+    allowedFrom: at(18),
+    minIntervalMinutes: 360,
+    blockedInARow: null,
+    ...overrides,
+  };
+}
+
+/** A run its paused source kept from sending anything, with the server's own English reason. */
+export function pausedRun(overrides: Partial<Run> = {}): Run {
+  return run({
+    source: 'linkedin',
+    status: 'failed',
+    marks: ['skipped'],
+    errors: ['The previous run of LinkedIn started less than 6 hours ago'],
+    pause: pause(),
+    ...overrides,
+  });
 }

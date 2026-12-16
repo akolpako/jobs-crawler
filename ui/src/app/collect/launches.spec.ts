@@ -8,19 +8,20 @@ import {
   sourceRows,
 } from './launches';
 import { en } from '../i18n/en';
-import { at, launch, refusal, run } from './test-data';
+import { at, launch, pausedRun, refusal, run } from './test-data';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
 
 const F = new Formats('en-GB');
 const WORDS = { w: en.collect, f: F };
+const NOON = new Date(at(12));
 
 const names = (source: string | null) =>
   ({ jobsch: 'jobs.ch', linkedin: 'LinkedIn' })[source ?? ''] ?? '—';
 
 describe('launchRow', () => {
   it('says when, who and what came of a good start', () => {
-    expect(launchRow(WORDS, launch(), names)).toEqual({
+    expect(launchRow(WORDS, launch(), names, NOON)).toEqual({
       id: 'l1',
       status: 'ok',
       statusText: 'Succeeded',
@@ -46,6 +47,7 @@ describe('launchRow', () => {
         ],
       }),
       names,
+      NOON,
     );
 
     expect(row.status).toBe('warn');
@@ -69,6 +71,7 @@ describe('launchRow', () => {
         ],
       }),
       names,
+      NOON,
     );
 
     expect(row.status).toBe('warn');
@@ -81,6 +84,7 @@ describe('launchRow', () => {
       WORDS,
       launch({ status: 'failed', runs: [run({ status: 'failed', errors: ['timed out'] })] }),
       names,
+      NOON,
     );
 
     expect(row.status).toBe('fail');
@@ -96,6 +100,7 @@ describe('launchRow', () => {
         ],
       }),
       names,
+      NOON,
     );
 
     expect(row.summary).toBe('LinkedIn blocked');
@@ -118,6 +123,7 @@ describe('launchRow', () => {
         ],
       }),
       names,
+      NOON,
     );
 
     expect(row.status).toBe('ok');
@@ -133,11 +139,21 @@ describe('launchRow', () => {
         ],
       }),
       names,
+      NOON,
     );
 
     expect(row.status).toBe('idle');
     expect(row.statusText).toBe('Skipped');
     expect(row.summary).toBe('jobs.ch ran 12 minutes ago');
+  });
+
+  it('is skipped with the pause of its source in words, to read in full', () => {
+    const row = launchRow(WORDS, launch({ runs: [pausedRun()] }), names, NOON);
+
+    expect(row.summary).toBe(
+      'LinkedIn was collected less than 6 hours ago. It can start again from 18:00.',
+    );
+    expect(row.wraps).toBe(true);
   });
 
   it('counts what a dry run would add', () => {
@@ -148,6 +164,7 @@ describe('launchRow', () => {
         runs: [run({ marks: ['budget', 'limit'], counters: { ...run().counters, closed: 2 } })],
       }),
       names,
+      NOON,
     );
 
     expect(row.title).toBe('06:00, schedule, dry run');
@@ -156,7 +173,7 @@ describe('launchRow', () => {
   });
 
   it('is running until the last run ends', () => {
-    const row = launchRow(WORDS, launch({ status: 'running', finishedAt: null }), names);
+    const row = launchRow(WORDS, launch({ status: 'running', finishedAt: null }), names, NOON);
 
     expect(row.status).toBe('run');
     expect(row.took).toBe('running');
@@ -271,7 +288,7 @@ describe('launchProblems', () => {
       refusal: refusal(999),
     });
 
-    expect(launchProblems(en.collect, launch({ runs: [run(), blocked] }), names)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [run(), blocked] }), names, NOON)).toEqual([
       {
         status: 'warn',
         label: 'Blocked',
@@ -285,7 +302,7 @@ describe('launchProblems', () => {
   it('offers to collect again after a failed run', () => {
     const failed = run({ status: 'failed', errors: ['search timed out three times'] });
 
-    expect(launchProblems(en.collect, launch({ runs: [failed] }), names)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [failed] }), names, NOON)).toEqual([
       {
         status: 'fail',
         text: 'jobs.ch failed (search timed out three times).',
@@ -298,8 +315,18 @@ describe('launchProblems', () => {
   it('tells why a source did not run, without a button', () => {
     const skipped = run({ status: 'failed', marks: ['skipped'], errors: ['ran 12 minutes ago'] });
 
-    expect(launchProblems(en.collect, launch({ runs: [skipped] }), names)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [skipped] }), names, NOON)).toEqual([
       { status: 'idle', label: 'Did not run', text: 'jobs.ch did not run (ran 12 minutes ago).' },
+    ]);
+  });
+
+  it('tells the pause of a source in words, not the error of the server', () => {
+    expect(launchProblems(WORDS, launch({ runs: [pausedRun()] }), names, NOON)).toEqual([
+      {
+        status: 'idle',
+        label: 'Did not run',
+        text: 'LinkedIn was collected less than 6 hours ago. It can start again from 18:00.',
+      },
     ]);
   });
 
@@ -307,7 +334,7 @@ describe('launchProblems', () => {
     const limited = run({ marks: ['limit', 'page_cap'] });
 
     expect(
-      launchProblems(en.collect, launch({ runs: [limited] }), names).map((item) => [
+      launchProblems(WORDS, launch({ runs: [limited] }), names, NOON).map((item) => [
         item.status,
         item.text,
         item.fix,
@@ -323,7 +350,7 @@ describe('launchProblems', () => {
   });
 
   it('says nothing about a run that went as it should', () => {
-    expect(launchProblems(en.collect, launch(), names)).toEqual([]);
+    expect(launchProblems(WORDS, launch(), names, NOON)).toEqual([]);
   });
 });
 
@@ -344,7 +371,7 @@ describe('duration', () => {
 
 describe('launchRow in Russian', () => {
   it('says when, who and what came of a good start', () => {
-    expect(launchRow({ w: ru.collect, f: new Formats('ru') }, launch(), names)).toEqual({
+    expect(launchRow({ w: ru.collect, f: new Formats('ru') }, launch(), names, NOON)).toEqual({
       id: 'l1',
       status: 'ok',
       statusText: 'Успешно',

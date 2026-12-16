@@ -16,16 +16,15 @@ import { form, FormField, submit } from '@angular/forms/signals';
 import { Router, RouterLink } from '@angular/router';
 import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
-import { isSkipped, Run } from '../api/run';
 import { SourceConfig } from '../api/source';
 import { VacancyPage } from '../api/vacancy';
 import { failedReads, Read, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
-import type { Catalog } from '../i18n/en';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
-import { collectQuestion } from './collect-question';
+import { CollectMessage, collectMessage, SkippedStart } from './collect-message';
+import { CollectAsk, collectQuestion, collectRequest } from './collect-question';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { LoadProblem } from '../shared/load-problem/load-problem';
@@ -181,7 +180,8 @@ export class RunsPage {
     if (!launch) return null;
     const names = this.names();
     const words = this.words();
-    const row = launchRow(words, launch, names);
+    const now = new Date();
+    const row = launchRow(words, launch, names, now);
     const fresh = sum(launch.runs, (run) => run.counters.new);
     // A run that goes is listed before its first request: its name opens what it waits for.
     const listed = launch.runs.some(
@@ -190,8 +190,8 @@ export class RunsPage {
     const sources = listed ? sourceRows(words.w, launch, names) : [];
     return {
       launch,
-      title: `${dayLabel(words, new Date(launch.startedAt), new Date())} ${row.title.split(',')[0]}`,
-      problems: launchProblems(words.w, launch, names),
+      title: `${dayLabel(words, new Date(launch.startedAt), now)} ${row.title.split(',')[0]}`,
+      problems: launchProblems(words, launch, names, now),
       sources,
       table: sources.map((data): TableRow<SourceRow> => ({ key: data.id, data })),
       fresh: launch.dryRun ? 0 : fresh,
@@ -374,43 +374,70 @@ export class RunsPage {
 
   protected start(event: Event): void {
     event.preventDefault();
-    submit(this.collectForm, () =>
-      this.pipeline.write('collect', () => this.askAndCollect(), this.readLaunches),
+    submit(this.collectForm, () => {
+      const { source, dryRun } = this.collect();
+      return this.pipeline.write(
+        'collect',
+        () => {
+          this.collectMessage.set(null);
+          return this.askAndCollect({ source: source || null, dryRun });
+        },
+        this.readLaunches,
+      );
+    });
+  }
+
+  /** Starts a source its pause held back, alone and live or dry as the start that skipped it. */
+  protected startAnyway(again: NonNullable<SkippedStart['again']>): void {
+    void this.pipeline.write(
+      'collect',
+      () => this.askAndCollect({ ...again, force: true }),
+      this.readLaunches,
     );
   }
 
-  private async askAndCollect(): Promise<boolean> {
-    const { source, dryRun } = this.collect();
-    const ask = { source: source || null, dryRun };
-    this.collectMessage.set(null);
+  /** The message of the last start stays until the new one has its own: its button has the focus. */
+  private async askAndCollect(ask: CollectAsk): Promise<boolean> {
     const words = { t: this.t(), f: this.i18n.formats() };
     // Read fresh: the budget and rest of a source change by the minute, and it may have been switched off.
     const sources = await this.api.readSources().catch(() => null);
     const gone = sources?.find((s) => s.id === ask.source && !canStart(s));
     if (gone) {
       const text = this.t().collect.runs.sourceOff(gone.badge?.name ?? gone.id);
-      this.collectMessage.set({ kind: 'warn', text, skipped: [] });
+      this.showMessage({ kind: 'warn', text, skipped: [] });
       this.sources.reload();
       return false;
     }
-    if (!(await this.confirmation.ask(collectQuestion(words, sources, ask, new Date()))))
-      return false;
+    const question = collectQuestion(words, sources, ask, new Date());
+    if (!(await this.confirmation.ask(question))) return false;
     try {
-      const started = await this.api.startCollection(ask);
+      const started = await this.api.startCollection(collectRequest(ask, question));
       const runs = await Promise.all(started.runIds.map((id) => this.api.run(id)));
-      this.collectMessage.set(collectMessage(this.t(), runs));
+      this.showMessage(collectMessage(words, runs, this.names(), new Date()));
     } catch (error) {
       const text =
         error instanceof HttpErrorResponse && error.status === 409 && error.error?.runIds
           ? this.t().collect.runs.alreadyRunning
           : problemMessage(error, this.t().problem);
-      this.collectMessage.set({ kind: 'error', text, skipped: [] });
+      // A refused "Start anyway" can be pressed again.
+      this.showMessage({ kind: 'error', text, skipped: this.collectMessage()?.skipped ?? [] });
     }
     this.pageIndex.set(0);
     this.picked.set(null);
     this.keep({ launch: null }); // the new start is shown, not the one picked before
     this.pipeline.collected();
     return true;
+  }
+
+  /** The focus moves to the message when the button that had it goes with the old one. */
+  private showMessage(message: CollectMessage): void {
+    const box = () => this.host.querySelector<HTMLElement>('.start-result');
+    const held = box()?.contains(document.activeElement) ?? false;
+    this.collectMessage.set(message);
+    if (!held) return;
+    focusWhenRendered(this.injector, () =>
+      box()?.contains(document.activeElement) ? null : box(),
+    );
   }
 
   /** The buttons that start a collection here stay busy until the list shows the start. */
@@ -454,30 +481,3 @@ interface FreshAnswer {
 
 /** What stays on screen of that read. */
 type FreshKept = Omit<FreshAnswer, 'loading'>;
-
-interface CollectMessage {
-  readonly kind: 'ok' | 'warn' | 'error';
-  readonly text: string;
-  /** Runs that sent no request, with the reason. */
-  readonly skipped: readonly { readonly source: string; readonly reason: string }[];
-}
-
-/** Says how many of the new runs started and why the others were skipped. */
-function collectMessage(t: Catalog, runs: readonly Run[]): CollectMessage {
-  const w = t.collect.runs;
-  const skipped = runs.filter(isSkipped).map((run) => ({
-    source: run.source ?? '—',
-    reason: run.errors[0] ?? skipReason(t, run),
-  }));
-  const started = runs.length - skipped.length;
-  const startedText = w.startedRuns(started);
-  const text =
-    skipped.length === 0 ? w.started(startedText) : w.startedSkipped(startedText, skipped.length);
-  return { kind: started > 0 ? 'ok' : 'warn', text, skipped };
-}
-
-function skipReason(t: Catalog, run: Run): string {
-  return run.marks.includes('budget')
-    ? t.shared.runMarks.hints.budget
-    : t.collect.runs.nothingToRequest;
-}

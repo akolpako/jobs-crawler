@@ -46,9 +46,11 @@ import { WriteControl } from '../writes';
         <button #cancelButton type="button" class="btn" (click)="answered.emit(false)">
           {{ question().cancel ?? t().shared.actions.cancel }}
         </button>
-        <button type="button" class="btn primary" appWrite (click)="answered.emit(true)">
-          {{ question().confirm }}
-        </button>
+        @if (question().confirm; as confirm) {
+          <button type="button" class="btn primary" appWrite (click)="answered.emit(true)">
+            {{ confirm }}
+          </button>
+        }
       </div>
     </dialog>
   `,

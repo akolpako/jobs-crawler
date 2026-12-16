@@ -10,7 +10,7 @@ import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
-import { at, launch, refusal, request, run, runRequests, source } from './test-data';
+import { at, launch, pausedRun, refusal, request, run, runRequests, source } from './test-data';
 import { summary } from '../review/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { tipOf } from '../shared/tip/tip-testing';
@@ -440,30 +440,102 @@ describe('RunsPage', () => {
     TestBed.inject(Confirmation).answer(false);
   });
 
-  it('says which sources were skipped and why', async () => {
-    await answerLaunches([]);
-    (await clickCollect()).flush({ runIds: ['r1', 'r2'] });
-    await vi
-      .waitFor(() => http.expectOne('/api/runs/r1'))
-      .then((get) => get.flush(run({ status: 'running' })));
-    await vi
-      .waitFor(() => http.expectOne('/api/runs/r2'))
-      .then((get) =>
-        get.flush(
-          run({
-            id: 'r2',
-            source: 'linkedin',
-            status: 'failed',
-            marks: ['skipped'],
-            errors: ['Held off'],
-          }),
-        ),
-      );
-    await answerReload();
+  describe('a source skipped because of its pause', () => {
+    const LINKEDIN = source('linkedin', {
+      badge: { name: 'LinkedIn', letter: 'in', color: '#0a66c2' },
+      keywords: ['java'],
+      nextRunAt: new Date(Date.now() + 86_400_000).toISOString(),
+      nextRunReason: 'interval',
+    });
+    const message = () => element.querySelector<HTMLElement>('.start-result');
+    const anyway = () => message()?.querySelector<HTMLButtonElement>('button') ?? null;
+    const confirmation = () => TestBed.inject(Confirmation);
 
-    const message = element.querySelector('[aria-live]')?.textContent;
-    expect(message).toContain('Collection started: 1 run, skipped: 1.');
-    expect(message).toContain('linkedin: Held off');
+    beforeEach(() => document.body.append(element));
+    afterEach(() => element.remove());
+
+    async function answerRuns(...runs: ReturnType<typeof run>[]): Promise<void> {
+      await vi.waitFor(() =>
+        runs.forEach((each) => http.expectOne(`/api/runs/${each.id}`).flush(each)),
+      );
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        http.match(LAUNCHES_URL).forEach((reload) => reload.flush(page([])));
+        answerPipeline();
+        fixture.detectChanges();
+        expect(element.querySelector('button[type=submit]')?.hasAttribute('aria-busy')).toBe(false);
+      });
+      await fixture.whenStable();
+    }
+
+    async function skipped(): Promise<void> {
+      await answerLaunches([]);
+      (await clickCollect()).flush({ runIds: ['r1', 'r2'] });
+      await answerRuns(run({ status: 'running' }), pausedRun({ id: 'r2', dryRun: true }));
+    }
+
+    async function pressAnyway(): Promise<void> {
+      anyway()!.focus();
+      anyway()!.click();
+      await vi.waitFor(() => http.expectOne('/api/sources').flush([SOURCES[0], LINKEDIN]));
+      await vi.waitFor(() => expect(confirmation().question()).not.toBeNull());
+    }
+
+    async function startAnyway(): Promise<TestRequest> {
+      await pressAnyway();
+      confirmation().answer(true);
+      return vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/runs' }));
+    }
+
+    it('is named beside what started, with its button', async () => {
+      await skipped();
+
+      expect(message()?.querySelector('p')?.textContent).toBe(
+        'Collection started: 1 run, skipped: 1.',
+      );
+      expect(message()?.querySelector('li')?.textContent).toContain(
+        'linkedin was collected less than 6 hours ago.',
+      );
+      expect(anyway()?.textContent?.trim()).toBe('Start anyway');
+    });
+
+    it('starts alone and forced, dry as before, and the focus goes to the new message', async () => {
+      await skipped();
+
+      const post = await startAnyway();
+
+      expect(post.request.body).toEqual({ source: 'linkedin', dryRun: true, force: true });
+      post.flush({ runIds: ['r3'] });
+      await answerRuns(run({ id: 'r3', source: 'linkedin', status: 'running' }));
+      expect(message()?.textContent?.trim()).toBe('Collection started: 1 run.');
+      expect(document.activeElement).toBe(message());
+    });
+
+    it('keeps its message and button on Cancel', async () => {
+      await skipped();
+      await pressAnyway();
+
+      expect(confirmation().question()?.title).toBe(
+        'Search LinkedIn without saving, up to 30 requests?',
+      );
+      confirmation().answer(false);
+      await fixture.whenStable();
+
+      http.expectNone({ method: 'POST', url: '/api/runs' });
+      expect(document.activeElement).toBe(anyway());
+    });
+
+    it('can be pressed again after a collection that runs refused it', async () => {
+      await skipped();
+
+      flushProblem(await startAnyway(), 409, 'A collection is already running: runs r1', {
+        runIds: ['r1'],
+      });
+      await answerRuns();
+
+      expect(message()?.textContent).toContain('A collection is already running.');
+      expect(document.activeElement).toBe(anyway());
+    });
   });
 
   it('warns when every source was skipped for its budget', async () => {
@@ -477,8 +549,10 @@ describe('RunsPage', () => {
     const notice = element.querySelector('[aria-live] div');
     expect(notice?.className).toContain('notice-warn');
     expect(notice?.textContent).toContain(
-      'jobsch: The daily request budget of the source is spent',
+      'jobs.ch: The daily request budget of the source is spent',
     );
+    expect(notice?.textContent).toContain('Nothing was started.');
+    expect(notice?.querySelector('button')).toBeNull();
   });
 
   describe('the fix of a failed run', () => {

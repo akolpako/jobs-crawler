@@ -1,5 +1,5 @@
 import { SourceConfig } from '../api/source';
-import { collectQuestion } from './collect-question';
+import { collectQuestion, collectRequest } from './collect-question';
 import { at, source } from './test-data';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
@@ -23,7 +23,7 @@ const SWISSDEVJOBS = source('swissdevjobs', {
   keywords: ['java'],
   limits: { ...LIMITS, pagesPerQuery: 1, textsPerRun: 10 },
 });
-const LINKEDIN_RESTING = source('linkedin', {
+const LINKEDIN_PAUSED = source('linkedin', {
   keywords: ['java'],
   badge: { name: 'LinkedIn', letter: 'in', color: '#0a66c2' },
   nextRunAt: at(18),
@@ -42,6 +42,7 @@ describe('collectQuestion', () => {
       title: 'Collect from 2 sources, up to 341 requests?',
       text: '',
       confirm: 'Collect',
+      force: false,
     });
   });
 
@@ -54,23 +55,24 @@ describe('collectQuestion', () => {
     );
   });
 
-  it('names a resting source and does not count its requests', () => {
-    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, LINKEDIN_RESTING], LIVE, NOON)).toEqual({
+  it('names a paused source and does not count its requests', () => {
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, LINKEDIN_PAUSED], LIVE, NOON)).toEqual({
       title: 'Collect from swissdevjobs, up to 21 requests?',
-      text: 'LinkedIn is resting until 18:00 (blocked 2× in a row).',
+      text: 'LinkedIn is paused until 18:00: the site blocked the last 2 attempts.',
       confirm: 'Collect',
+      force: false,
     });
   });
 
-  it('gives the day of a rest that ends on another day', () => {
+  it('gives the day of a pause that ends on another day', () => {
     const tomorrow = sourceWith({ nextRunAt: at(9, 10, 17), nextRunReason: 'interval' });
 
     expect(collectQuestion({ t: en, f: F }, [tomorrow], LIVE, NOON).text).toBe(
-      'jobsch is resting until 17 Nov 2026, 09:10.',
+      'jobsch is paused until 17 Nov 2026, 09:10.',
     );
   });
 
-  it('counts a rest that is over as no rest', () => {
+  it('counts a pause that is over as no pause', () => {
     const rested = sourceWith({ nextRunAt: at(11), nextRunReason: 'interval' });
 
     expect(collectQuestion({ t: en, f: F }, [rested], LIVE, NOON).title).toBe(
@@ -101,6 +103,7 @@ describe('collectQuestion', () => {
       title: 'Search jobs.ch without saving, up to 120 requests?',
       text: '',
       confirm: 'Search',
+      force: false,
     });
   });
 
@@ -113,13 +116,76 @@ describe('collectQuestion', () => {
     ).toBe('Collect from off, up to 230 requests?');
   });
 
-  it('says when no source would send a request', () => {
-    expect(collectQuestion({ t: en, f: F }, [LINKEDIN_RESTING], LIVE, NOON)).toEqual({
-      title: 'No source sends requests now',
-      text: 'LinkedIn is resting until 18:00 (blocked 2× in a row).',
+  it('forces the start when every source picked is paused', () => {
+    expect(collectQuestion({ t: en, f: F }, [LINKEDIN_PAUSED], LIVE, NOON)).toEqual({
+      title: 'Collect from LinkedIn, up to 230 requests?',
+      text: 'LinkedIn is paused until 18:00: the site blocked the last 2 attempts.',
       confirm: 'Start anyway',
+      force: true,
     });
-    expect(collectQuestion({ t: en, f: F }, [], LIVE, NOON).text).toBe('No source is enabled.');
+  });
+
+  it('forces the one source its message starts anyway, live or dry', () => {
+    const interval = sourceWith({ nextRunAt: at(18), nextRunReason: 'interval' });
+    const ask = { source: 'jobsch', dryRun: true, force: true };
+
+    expect(collectQuestion({ t: en, f: F }, [SWISSDEVJOBS, interval], ask, NOON)).toEqual({
+      title: 'Search jobsch without saving, up to 30 requests?',
+      text: 'jobsch is paused until 18:00.',
+      confirm: 'Start anyway',
+      force: true,
+    });
+  });
+
+  it('says one block as the last attempt', () => {
+    const blockedOnce = { ...LINKEDIN_PAUSED, blockedInARow: 1 };
+
+    expect(collectQuestion({ t: en, f: F }, [blockedOnce], LIVE, NOON).text).toBe(
+      'LinkedIn is paused until 18:00: the site blocked the last attempt.',
+    );
+  });
+
+  it('counts only the paused sources with budget when it forces', () => {
+    const spent = sourceWith({ requestsToday: 400 });
+
+    const question = collectQuestion({ t: en, f: F }, [LINKEDIN_PAUSED, spent], LIVE, NOON);
+
+    expect(question.title).toBe('Collect from LinkedIn, up to 230 requests?');
+    expect(question.text).toContain('jobsch has no requests left today.');
+    expect(question.force).toBe(true);
+  });
+
+  it.each([
+    ['in an ordinary start', LIVE],
+    ['in a forced one', { source: 'linkedin', dryRun: false, force: true }],
+  ])('offers no start of a paused source without budget %s', (_, ask) => {
+    const spent = { ...LINKEDIN_PAUSED, requestsToday: 400 };
+
+    expect(collectQuestion({ t: en, f: F }, [spent], ask, NOON)).toEqual({
+      title: 'No source sends requests now',
+      text: 'LinkedIn is paused until 18:00: the site blocked the last 2 attempts. LinkedIn has no requests left today.',
+      confirm: null,
+      cancel: 'Close',
+      force: false,
+    });
+  });
+
+  it('offers no start when no source is enabled', () => {
+    const question = collectQuestion({ t: en, f: F }, [], LIVE, NOON);
+
+    expect(question.text).toBe('No source is enabled.');
+    expect(question.confirm).toBeNull();
+  });
+
+  it('names the source of a forced start when the sources could not be read', () => {
+    const ask = { source: 'linkedin', name: 'LinkedIn', dryRun: false, force: true };
+
+    expect(collectQuestion({ t: en, f: F }, null, ask, NOON)).toEqual({
+      title: 'Collect from LinkedIn?',
+      text: 'The sources could not be read, so how many requests it sends is not known.',
+      confirm: 'Start anyway',
+      force: true,
+    });
   });
 
   it('still asks when the sources could not be read', () => {
@@ -127,7 +193,18 @@ describe('collectQuestion', () => {
       title: 'Collect from every enabled source?',
       text: 'The sources could not be read, so how many requests it sends is not known.',
       confirm: 'Collect',
+      force: false,
     });
+  });
+});
+
+describe('collectRequest', () => {
+  it('sends force only for a question that forces', () => {
+    const ordinary = collectQuestion({ t: en, f: F }, [JOBS_CH], LIVE, NOON);
+    const forced = collectQuestion({ t: en, f: F }, [LINKEDIN_PAUSED], LIVE, NOON);
+
+    expect(collectRequest(LIVE, ordinary)).toEqual({ source: null, dryRun: false });
+    expect(collectRequest(LIVE, forced)).toEqual({ source: null, dryRun: false, force: true });
   });
 });
 
@@ -139,12 +216,13 @@ describe('collectQuestion in Russian', () => {
       title: 'Собрать: 2 источника, не больше 341 запроса?',
       text: '',
       confirm: 'Собрать',
+      force: false,
     });
   });
 
-  it('names a resting source with the time it rests until', () => {
-    expect(collectQuestion(RU, [SWISSDEVJOBS, LINKEDIN_RESTING], LIVE, NOON).text).toBe(
-      'LinkedIn отдыхает до 18:00 (заблокирован 2× подряд).',
+  it('names a paused source with the time it is paused until', () => {
+    expect(collectQuestion(RU, [SWISSDEVJOBS, LINKEDIN_PAUSED], LIVE, NOON).text).toBe(
+      'LinkedIn на паузе до 18:00: сайт заблокировал последние 2 попытки.',
     );
   });
 });

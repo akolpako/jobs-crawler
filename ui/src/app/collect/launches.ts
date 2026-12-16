@@ -5,6 +5,7 @@ import type { AttentionItem } from '../digest/attention/attention';
 import { KvPair } from '../shared/kv/kv';
 import { RunDay, RunRow } from '../shared/run-list/run-list';
 import { StatusKind } from '../shared/status-icon/status-icon';
+import { pauseWords } from './cooldown-words';
 
 type Words = Catalog['collect'];
 
@@ -48,20 +49,41 @@ export interface LaunchWords {
   readonly f: Formats;
 }
 
-export function launchRow({ w, f }: LaunchWords, launch: Launch, names: SourceNames): LaunchRow {
+export function launchRow(
+  words: LaunchWords,
+  launch: Launch,
+  names: SourceNames,
+  now: Date,
+): LaunchRow {
+  const { w, f } = words;
   const status = launchStatus(launch);
+  const paused = status === 'idle' ? pausedSummary(words, launch, names, now) : null;
   const trigger = w.triggers[launch.trigger] ?? launch.trigger;
   return {
     id: launch.launchId,
     status,
     statusText: w.status[status],
     title: `${f.time(new Date(launch.startedAt))}, ${trigger}${launch.dryRun ? w.dryRunSuffix : ''}`,
-    summary: summary(w, launch, status, names),
+    summary: paused ?? summary(w, launch, status, names),
+    ...(paused === null ? {} : { wraps: true }),
     took:
       launch.finishedAt === null
         ? w.result.running
         : duration(w, launch.startedAt, launch.finishedAt),
   };
+}
+
+/** Why a start sent nothing, when that is the pause of a source; `null` for another reason. */
+function pausedSummary(
+  words: LaunchWords,
+  launch: Launch,
+  names: SourceNames,
+  now: Date,
+): string | null {
+  for (const run of launch.runs) {
+    if (run.pause) return pauseWords(words, names(run.source), run.pause, now);
+  }
+  return null;
 }
 
 /** What came of a start in a few words: its new vacancies, or why it sent nothing; the problems are in its pane. */
@@ -94,8 +116,8 @@ export function launchDays(
   for (const launch of launches) {
     const day = dayLabel(words, new Date(launch.startedAt), now);
     const last = days.at(-1);
-    if (last?.day === day) last.rows.push(launchRow(words, launch, names));
-    else days.push({ day, rows: [launchRow(words, launch, names)] });
+    if (last?.day === day) last.rows.push(launchRow(words, launch, names, now));
+    else days.push({ day, rows: [launchRow(words, launch, names, now)] });
   }
   return days;
 }
@@ -184,20 +206,34 @@ export function markPairs(
  * What went wrong or is worth knowing about each run of a start, one sentence each with the button named after the
  * fix; a run that went as it should says nothing.
  */
-export function launchProblems(w: Words, launch: Launch, names: SourceNames): AttentionItem[] {
-  return launch.runs.flatMap((run) => runProblems(w, run, names(run.source)));
+export function launchProblems(
+  words: LaunchWords,
+  launch: Launch,
+  names: SourceNames,
+  now: Date,
+): AttentionItem[] {
+  return launch.runs.flatMap((run) => {
+    const name = names(run.source);
+    return isSkipped(run) ? skipProblem(words, run, name, now) : runProblems(words.w, run, name);
+  });
+}
+
+/** Why a run sent nothing: the pause of its source, else what the server wrote down. */
+function skipProblem(words: LaunchWords, run: Run, name: string, now: Date): AttentionItem[] {
+  const { labels, problems } = words.w.runs;
+  const reason = run.errors[0];
+  if (run.pause) {
+    return [{ status: 'idle', label: labels.idle, text: pauseWords(words, name, run.pause, now) }];
+  }
+  return reason
+    ? [{ status: 'idle', label: labels.idle, text: problems.skipped(name, reason) }]
+    : [];
 }
 
 function runProblems(w: Words, run: Run, name: string): AttentionItem[] {
   const p = w.runs.problems;
   const fix = w.runs.fixes;
   const settings = { fix: fix.sourceSettings, link: '/settings/sources' };
-  if (isSkipped(run)) {
-    const reason = run.errors[0];
-    return reason
-      ? [{ status: 'idle', label: w.runs.labels.idle, text: p.skipped(name, reason) }]
-      : [];
-  }
   const code = refusedWith(run);
   if (run.marks.includes('blocked')) {
     return [

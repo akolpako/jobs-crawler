@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { computed, effect, inject, Service, signal, untracked } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { problemMessage } from '../api/problem';
-import { collectQuestionNow } from '../collect/collect-question';
+import { collectQuestionNow, collectRequest } from '../collect/collect-question';
 import { Formats, I18n } from '../i18n/i18n';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { injectNextChange } from '../shared/next-change';
@@ -211,10 +211,10 @@ export class PipelineStore {
     this.startFailure.set(null);
     const ask = { source: null, dryRun: false };
     const words = { t: this.i18n.t(), f: this.i18n.formats() };
-    if (!(await this.confirmation.ask(await collectQuestionNow(words, this.api, ask))))
-      return false;
+    const question = await collectQuestionNow(words, this.api, ask);
+    if (!(await this.confirmation.ask(question))) return false;
     try {
-      await this.api.startCollection(ask);
+      await this.api.startCollection(collectRequest(ask, question));
     } catch (error) {
       this.startFailure.set({ error, what: 'collect' });
     }

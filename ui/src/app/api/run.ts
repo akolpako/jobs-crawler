@@ -34,6 +34,9 @@ export function isSkipped(run: Run): boolean {
   return run.marks.includes('skipped');
 }
 
+/** Why a collect run sent nothing: its source was paused; a run skipped for another reason has none. */
+export type RunPause = Schemas['RunPauseBody'];
+
 export type RunMark = Schemas['RunMark'];
 
 /** The mark of a run in words of the catalog; the key in words for a mark the catalog does not know. */

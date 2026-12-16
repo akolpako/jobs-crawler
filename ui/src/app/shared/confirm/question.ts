@@ -4,8 +4,8 @@ export interface Question {
   readonly title: string;
   /** What will happen; empty for none. */
   readonly text: string;
-  /** The label of the button that goes ahead, such as "Merge". */
-  readonly confirm: string;
+  /** The label of the button that goes ahead, such as "Merge"; `null` when there is nothing to go ahead with. */
+  readonly confirm: string | null;
   /** A line after the text with a link that answers Cancel and opens a screen; none when not given. */
   readonly link?: QuestionLink;
   /** The label of the button that goes back; Cancel when not given. */

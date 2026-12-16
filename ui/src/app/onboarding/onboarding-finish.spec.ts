@@ -113,7 +113,15 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
     http.expectOne('/api/onboarding').flush({ needed: true, vacancies: 0 });
     await turn();
     http.expectOne('/api/onboarding/countries').flush(PRESETS);
+    await pageDrawn();
     await turn();
+  }
+
+  async function pageDrawn(): Promise<void> {
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.querySelector('#ob-h')).not.toBeNull();
+    });
   }
 
   afterEach(() => {

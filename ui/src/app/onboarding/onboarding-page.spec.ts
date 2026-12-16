@@ -74,6 +74,10 @@ describe('OnboardingPage', () => {
     http.expectOne('/api/onboarding').flush({ needed: true, vacancies });
     TestBed.tick();
     countries(http.expectOne('/api/onboarding/countries'));
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.querySelector('#ob-h')).not.toBeNull();
+    });
     await turn();
   }
 
@@ -555,9 +559,9 @@ describe('OnboardingPage', () => {
 
       await imported();
       http.expectOne('/api/settings').flush(SETTINGS);
+      await vi.waitFor(() => expect(TestBed.inject(I18n).language()).toBe('de'));
       await turn();
 
-      expect(TestBed.inject(I18n).language()).toBe('de');
       expect(TestBed.inject(Router).url).toBe('/digest');
       expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
       expect((await TestBed.inject(OnboardingGate).read()).needed).toBe(false);

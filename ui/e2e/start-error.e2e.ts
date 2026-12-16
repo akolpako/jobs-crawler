@@ -57,6 +57,7 @@ async function answerStarts(
   first: Answer,
 ): Promise<(answer: Answer) => void> {
   let answer = first;
+  await enableASource(page);
   await page.route(
     (url) => url.pathname === path,
     (route) => {
@@ -73,6 +74,15 @@ async function answerStarts(
   return (next) => {
     answer = next;
   };
+}
+
+/** The sources of the test data are off, and a start that would ask none of them has no button to agree. */
+async function enableASource(page: Page): Promise<void> {
+  await page.route('**/api/sources', async (route) => {
+    const response = await route.fetch();
+    const [first, ...rest] = await response.json();
+    await route.fulfill({ response, json: [{ ...first, enabled: true, adapter: true }, ...rest] });
+  });
 }
 
 /** The Collect stage is offered a failed built-in evaluation to run again: a problem row with a fix button. */

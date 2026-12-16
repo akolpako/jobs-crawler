@@ -1784,7 +1784,15 @@ export const de: Catalog = {
         `${num(used)} von ${num(limit)} Anfragen heute; die Zählung beginnt um Mitternacht neu`,
     },
     blocked: (n) => `${num(n)}× in Folge blockiert`,
+    pause: {
+      interval: (name, ago, from) =>
+        `Aus ${name} wurde vor weniger als ${ago} gesammelt. Ein neuer Start ist ab ${from} möglich.`,
+      blocked: (name, until) => `${name} pausiert bis ${until}: Die Seite hat Anfragen blockiert.`,
+      hours: (n) => `${num(n)} ${n === 1 ? 'Stunde' : 'Stunden'}`,
+      minutes: (n) => `${num(n)} ${n === 1 ? 'Minute' : 'Minuten'}`,
+    },
     question: {
+      readFailedOneTitle: (name) => `Aus ${name} sammeln?`,
       readFailedTitle: 'Aus allen aktiven Quellen sammeln?',
       readFailedText:
         'Die Quellen ließen sich nicht lesen, daher ist unbekannt, wie viele Anfragen gesendet werden.',
@@ -1797,7 +1805,10 @@ export const de: Catalog = {
       upTo: (n, count) => `höchstens ${n} ${count === 1 ? 'Anfrage' : 'Anfragen'}`,
       searchTitle: (who, most) => `${who} ohne Speichern durchsuchen, ${most}?`,
       collectTitle: (who, most) => `Aus ${who} sammeln, ${most}?`,
-      resting: (name, until) => `${name} pausiert bis ${until}`,
+      close: 'Schließen',
+      paused: (name, until) => `${name} pausiert bis ${until}.`,
+      pausedByBlocks: (name, until, n) =>
+        `${name} pausiert bis ${until}: Die Seite hat ${n === 1 ? 'den letzten Versuch' : `die letzten ${num(n)} Versuche`} blockiert.`,
       noBudget: (name) => `${name} hat heute keine Anfragen mehr.`,
     },
     triggers: {
@@ -1895,6 +1906,7 @@ export const de: Catalog = {
       alreadyRunning: 'Eine Sammlung läuft bereits. Warten Sie, bis sie fertig ist.',
       startedRuns: (n) => (n === 1 ? '1 Lauf' : `${num(n)} Läufe`),
       started: (runs) => `Sammlung gestartet: ${runs}.`,
+      nothingStarted: 'Es wurde nichts gestartet.',
       startedSkipped: (runs, skipped) =>
         `Sammlung gestartet: ${runs}, übersprungen: ${num(skipped)}.`,
       nothingToRequest: 'Es gab nichts abzufragen.',

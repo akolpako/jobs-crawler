@@ -93,6 +93,22 @@ describe('PipelineStore', () => {
     expect(store.startError()).toBeNull();
   });
 
+  it('forces the start the user agreed to while every source is paused', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    const done = store.start();
+    http
+      .expectOne('/api/sources')
+      .flush([source('jobsch', { nextRunAt: tomorrow, nextRunReason: 'interval' })]);
+    await vi.waitFor(() => expect(confirmation.question()?.confirm).toBe('Start anyway'));
+    confirmation.answer(true);
+
+    const request = await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/runs' }));
+    expect(request.request.body).toEqual({ source: null, dryRun: false, force: true });
+    request.flush({ runIds: ['r1'] });
+    await readAgain();
+    await done;
+  });
+
   it('says when a collection is already running', async () => {
     const done = store.start();
     await askedToCollect();

@@ -41,6 +41,17 @@ const DAYS: RunDay[] = [
 ];
 
 describe('RunList', () => {
+  it('wraps only a summary that asks for it', () => {
+    const [day] = DAYS;
+    const rows = [day.rows[0], { ...day.rows[0], id: 'w', wraps: true }];
+    const fixture = TestBed.createComponent(RunList);
+    fixture.componentRef.setInput('days', [{ ...day, rows }]);
+    fixture.detectChanges();
+    const summaries: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('.sub')];
+
+    expect(summaries.map((each) => each.classList.contains('wraps'))).toEqual([false, true]);
+  });
+
   it('groups the starts by day and marks the current one', () => {
     const fixture = TestBed.createComponent(RunList);
     fixture.componentRef.setInput('days', DAYS);

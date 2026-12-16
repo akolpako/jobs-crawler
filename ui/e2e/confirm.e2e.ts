@@ -3,7 +3,7 @@ import { expect, expectAccessible, SERVER, test } from './fixtures';
 
 /**
  * The question before a live collection. The sources of the e2e data are off, so the question says no source sends
- * requests; the tests answer it with Cancel or Esc only, and no collection starts.
+ * requests; it has no button that starts one, only Close.
  */
 test.describe('Question before a collection', () => {
   test.beforeEach(async ({ page }) => {
@@ -16,7 +16,7 @@ test.describe('Question before a collection', () => {
     return runs.total as number;
   }
 
-  test('asks before the play button collects and starts nothing on Cancel', async ({
+  test('asks before the play button collects and starts nothing on Close', async ({
     page,
     request,
   }) => {
@@ -26,8 +26,9 @@ test.describe('Question before a collection', () => {
     const question = page.getByRole('alertdialog', { name: 'No source sends requests now' });
     await expect(question).toBeVisible();
     await expect(question).toContainText('No source is enabled.');
-    await expect(question.getByRole('button', { name: 'Cancel' })).toBeFocused();
-    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(question.getByRole('button')).toHaveText(['Close']);
+    await expect(question.getByRole('button', { name: 'Close' })).toBeFocused();
+    await question.getByRole('button', { name: 'Close' }).click();
 
     await expect(question).toHaveCount(0);
     expect(await runsStarted(request)).toBe(before);

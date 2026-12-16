@@ -1823,7 +1823,17 @@ export const en = {
         `${num(used)} of ${num(limit)} requests today; the count starts again at midnight`,
     },
     blocked: (n: number) => `blocked ${num(n)}× in a row`,
+    /** Why a source was not started and from when it can be. */
+    pause: {
+      interval: (name: string, ago: string, from: string) =>
+        `${name} was collected less than ${ago} ago. It can start again from ${from}.`,
+      blocked: (name: string, until: string) =>
+        `${name} is paused until ${until}: the site blocked requests.`,
+      hours: (n: number) => `${num(n)} ${n === 1 ? 'hour' : 'hours'}`,
+      minutes: (n: number) => `${num(n)} ${n === 1 ? 'minute' : 'minutes'}`,
+    },
     question: {
+      readFailedOneTitle: (name: string) => `Collect from ${name}?`,
       readFailedTitle: 'Collect from every enabled source?',
       readFailedText: 'The sources could not be read, so how many requests it sends is not known.',
       collect: 'Collect',
@@ -1835,7 +1845,10 @@ export const en = {
       upTo: (n: string, count: number) => `up to ${n} ${count === 1 ? 'request' : 'requests'}`,
       searchTitle: (who: string, most: string) => `Search ${who} without saving, ${most}?`,
       collectTitle: (who: string, most: string) => `Collect from ${who}, ${most}?`,
-      resting: (name: string, until: string) => `${name} is resting until ${until}`,
+      close: 'Close',
+      paused: (name: string, until: string) => `${name} is paused until ${until}.`,
+      pausedByBlocks: (name: string, until: string, n: number) =>
+        `${name} is paused until ${until}: the site blocked the last ${n === 1 ? 'attempt' : `${num(n)} attempts`}.`,
       noBudget: (name: string) => `${name} has no requests left today.`,
     },
     triggers: {
@@ -1935,6 +1948,7 @@ export const en = {
       alreadyRunning: 'A collection is already running. Wait until it finishes.',
       startedRuns: (n: number) => (n === 1 ? '1 run' : `${num(n)} runs`),
       started: (runs: string) => `Collection started: ${runs}.`,
+      nothingStarted: 'Nothing was started.',
       startedSkipped: (runs: string, skipped: number) =>
         `Collection started: ${runs}, skipped: ${num(skipped)}.`,
       nothingToRequest: 'There was nothing to request.',

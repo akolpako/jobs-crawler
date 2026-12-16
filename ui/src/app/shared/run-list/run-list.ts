@@ -22,6 +22,8 @@ export interface RunRow {
   readonly title: string;
   /** Such as `11 new, LinkedIn blocked`. */
   readonly summary: string;
+  /** The summary is a sentence to read in full: it takes more lines where one is too narrow. */
+  readonly wraps?: boolean;
   /** Such as `4 min`; `running` while a run is. */
   readonly took: string;
   /** Tags before the duration, such as `limit`. */
@@ -60,7 +62,7 @@ export interface RunDay {
                 <app-status-icon [kind]="row.status" [label]="row.statusText" />
                 <span class="text">
                   <b>{{ row.title }}</b>
-                  <span class="sub">{{ row.summary }}</span>
+                  <span class="sub" [class.wraps]="row.wraps">{{ row.summary }}</span>
                 </span>
                 <span class="end">
                   @for (mark of row.marks ?? []; track mark.text) {
@@ -91,7 +93,7 @@ export interface RunDay {
                 <app-status-icon [kind]="row.status" [label]="row.statusText" />
                 <span class="text">
                   <b>{{ row.title }}</b>
-                  <span class="sub">{{ row.summary }}</span>
+                  <span class="sub" [class.wraps]="row.wraps">{{ row.summary }}</span>
                 </span>
                 <span class="end">
                   @for (mark of row.marks ?? []; track mark.text) {
@@ -175,6 +177,10 @@ export interface RunDay {
       font-size: var(--t-meta);
       white-space: nowrap;
       text-overflow: ellipsis;
+    }
+    .sub.wraps {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     .end {
       display: flex;

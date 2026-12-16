@@ -45,12 +45,25 @@
       </div>
       <div aria-live="polite">
         @if (collectMessage(); as message) {
-          <div class="message" [class]="'notice-' + message.kind">
+          <div class="message start-result" tabindex="-1" [class]="'notice-' + message.kind">
             <p>{{ message.text }}</p>
             @if (message.skipped.length > 0) {
               <ul>
-                @for (skip of message.skipped; track $index) {
-                  <li>{{ skip.source }}: {{ skip.reason }}</li>
+                @for (skip of message.skipped; track skip.runId) {
+                  <li>
+                    <span class="why" [id]="'skipped-' + skip.runId">{{ skip.text }}</span>
+                    @if (skip.again; as again) {
+                      <button
+                        type="button"
+                        class="btn"
+                        [attr.aria-describedby]="'skipped-' + skip.runId"
+                        [appWrite]="pipeline.busyActs().includes('collect')"
+                        (click)="startAnyway(again)"
+                      >
+                        {{ t().collect.question.anyway }}
+                      </button>
+                    }
+                  </li>
                 }
               </ul>
             }

@@ -3364,6 +3364,10 @@ components:
           type:
           - boolean
           - "null"
+        force:
+          type:
+          - boolean
+          - "null"
         source:
           type:
           - string
@@ -6727,6 +6731,30 @@ components:
       - search
       - secondsLeft
       - target
+    RunPauseBody:
+      type: object
+      properties:
+        allowedFrom:
+          type: string
+          format: date-time
+        blockedInARow:
+          type:
+          - integer
+          - "null"
+          format: int32
+        minIntervalMinutes:
+          type: integer
+          format: int32
+        reason:
+          type: string
+          enum:
+          - interval
+          - blocked
+      required:
+      - allowedFrom
+      - blockedInARow
+      - minIntervalMinutes
+      - reason
     RunRefusalBody:
       type: object
       properties:
@@ -6912,6 +6940,10 @@ components:
           type:
           - string
           - "null"
+        pause:
+          oneOf:
+          - $ref: "#/components/schemas/RunPauseBody"
+          - type: "null"
         refusal:
           oneOf:
           - $ref: "#/components/schemas/RunRefusalBody"
@@ -6943,6 +6975,7 @@ components:
       - launchId
       - marks
       - model
+      - pause
       - refusal
       - source
       - stage

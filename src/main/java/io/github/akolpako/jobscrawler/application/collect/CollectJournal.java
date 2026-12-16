@@ -103,9 +103,8 @@ public final class CollectJournal {
     }
 
     /** Ends a run that will not collect. */
-    Run skip(Run run, String reason, Instant now) {
-        run.mark(RunMark.SKIPPED);
-        run.fail(reason, now);
+    Run skip(Run run, NextRun next, int minIntervalMinutes, String reason, Instant now) {
+        run.skipPaused(next, minIntervalMinutes, reason, now);
         Run skipped = runs.update(run);
         log.info(RunEndLine.of(skipped));
         return skipped;

@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
@@ -24,9 +25,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CollectServiceScheduleTest extends CollectHarness {
 
@@ -39,6 +44,10 @@ class CollectServiceScheduleTest extends CollectHarness {
                 .withMinIntervalMinutes(60)
                 .build());
         jobsch.withPages("java", List.of(card("a1")));
+    }
+
+    private static CollectCommand forced(@Nullable String source, boolean dryRun) {
+        return new CollectCommand(source, dryRun, RunTrigger.MANUAL, true);
     }
 
     @Nested
@@ -191,9 +200,62 @@ class CollectServiceScheduleTest extends CollectHarness {
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
                     .hasMarks(RunMark.SKIPPED)
-                    .hasFailedWith("The previous run of 'jobsch' started less"
-                            + " than 60 minutes ago (limits.minIntervalMinutes), the source is skipped;"
-                            + " the next run is allowed from 2026-11-14T08:59:30Z");
+                    .hasFailedWith("The previous run of jobsch site started less than 1 hour ago, the source is"
+                            + " skipped; the next run is allowed from 2026-11-14T08:59:30Z")
+                    .wasPaused(new NextRun.Interval(Instant.parse("2026-11-14T08:59:30Z")), 60);
+        }
+
+        @ParameterizedTest
+        @CsvSource({"90, 90 minutes", "120, 2 hours", "1, 1 minute"})
+        void start_withinInterval_namesItsLength(int minutes, String length) {
+            sourceConfigs.replace(SourceConfigFixture.create()
+                    .withId("jobsch")
+                    .withMinIntervalMinutes(minutes)
+                    .build());
+            service().start(CollectCommand.ALL);
+
+            List<String> runIds = service().start(CollectCommand.ALL);
+
+            assertThat(runs.get(runIds.getFirst()).errors())
+                    .singleElement()
+                    .asString()
+                    .contains("started less than " + length + " ago,");
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {false, true})
+        void start_forcedWithinInterval_collects(boolean dryRun) {
+            service().start(CollectCommand.ALL);
+
+            List<String> runIds = serviceAt(HALF_HOUR_LATER).start(forced(null, dryRun));
+
+            RunsAssert.assertThat(runsOf(runIds)).singleElement().isOk().hasMarks();
+        }
+
+        @Test
+        void start_afterForcedRun_countsTheIntervalFromIt() {
+            service().start(CollectCommand.ALL);
+            serviceAt(HALF_HOUR_LATER).start(forced("jobsch", false));
+
+            List<String> runIds = serviceAt(HOUR_LATER).start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds))
+                    .singleElement()
+                    .wasPaused(new NextRun.Interval(Instant.parse("2026-11-14T09:29:30Z")), 60);
+        }
+
+        @Test
+        void start_forcedWithSpentBudget_sendsNoRequest() {
+            sourceConfigs.replace(SourceConfigFixture.create()
+                    .withId("jobsch")
+                    .withMinIntervalMinutes(60)
+                    .withRequestsPerDay(1)
+                    .build());
+            service().start(CollectCommand.ALL);
+
+            serviceAt(HALF_HOUR_LATER).start(forced("jobsch", false));
+
+            SourceRequestsAssert.assertThat(jobsch).hasRequests("search java 0");
         }
 
         @Test
@@ -327,8 +389,28 @@ class CollectServiceScheduleTest extends CollectHarness {
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
                     .hasMarks(RunMark.SKIPPED)
-                    .hasFailedWith("'jobsch' blocked the last 1 attempt, the source is cooling down and skipped;"
-                            + " the next run is allowed from 2026-11-14T13:59:30Z");
+                    .hasFailedWith("jobsch site blocked the last 1 attempt, the source is cooling down and skipped;"
+                            + " the next run is allowed from 2026-11-14T13:59:30Z")
+                    .wasPaused(new NextRun.Blocked(Instant.parse("2026-11-14T13:59:30Z"), 1, 1), 60);
+        }
+
+        @Test
+        void start_forcedWithinCooldown_sendsRequests() {
+            serviceAt(TWO_HOURS_LATER).start(forced("jobsch", false));
+
+            SourceRequestsAssert.assertThat(jobsch).hasRequests("search java 0", "search java 0", "text a1");
+        }
+
+        @Test
+        void start_forcedRunBlockedAgain_coolsDownForTwoBlocksInARow() {
+            jobsch.failOn("search java 0", new SourceBlockedException("jobs.ch search 'java' page 0: HTTP 429"));
+            serviceAt(TWO_HOURS_LATER).start(forced("jobsch", false));
+
+            List<String> runIds = serviceAt(SIX_HOURS_LATER).start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds))
+                    .singleElement()
+                    .wasPaused(new NextRun.Blocked(Instant.parse("2026-11-14T21:59:30Z"), 2, 1), 60);
         }
 
         @Test
@@ -367,7 +449,7 @@ class CollectServiceScheduleTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasFailedWith("'jobsch' blocked the last 2 attempts in a row, the source is cooling down and"
+                    .hasFailedWith("jobsch site blocked the last 2 attempts in a row, the source is cooling down and"
                             + " skipped; the next run is allowed from 2026-11-15T01:59:30Z");
         }
     }

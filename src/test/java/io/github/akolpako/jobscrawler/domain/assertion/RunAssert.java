@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
@@ -127,6 +128,15 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         isNotNull();
         Assertions.assertThat(actual.state()).as("state of %s", subject()).isEqualTo(new RunState.Running(expected));
         return this;
+    }
+
+    /** Skipped without a request because {@code next} held its source, with the minimum interval of that time. */
+    public RunAssert wasPaused(NextRun next, int minIntervalMinutes) {
+        isNotNull();
+        Assertions.assertThat(actual.state())
+                .as("state of %s", subject())
+                .isEqualTo(new RunState.Paused(actual.finishedAt().orElseThrow(), next, minIntervalMinutes));
+        return hasMarks(RunMark.SKIPPED);
     }
 
     /** The journal of the attempts, in the order sent; none when called without arguments. */

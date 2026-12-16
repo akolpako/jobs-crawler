@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -34,7 +35,10 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public abstract class RunRepositoryContract {
 
@@ -914,6 +918,21 @@ public abstract class RunRepositoryContract {
                 .get()
                 .extracting(Run::state)
                 .isEqualTo(new RunState.Finished(RunStatus.FAILED, FINISHED_AT));
+    }
+
+    static Stream<NextRun> pauses() {
+        return Stream.of(
+                new NextRun.Interval(FINISHED_AT),
+                new NextRun.Blocked(FINISHED_AT, 2, 3),
+                new NextRun.Blocked(FINISHED_AT, 1, null));
+    }
+
+    @ParameterizedTest
+    @MethodSource("pauses")
+    void findById_pausedRun_keepsWhyItWasSkipped(NextRun next) {
+        Run stored = repository().insert(RunFixture.collect().paused(next, 360).build());
+
+        assertThat(repository().findById(stored.id())).get(RunAssert.RUN).wasPaused(next, 360);
     }
 
     @Test

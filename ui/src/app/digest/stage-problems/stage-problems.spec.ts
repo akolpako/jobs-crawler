@@ -11,7 +11,7 @@ describe('StageProblems', () => {
   function render(
     stage: ProblemStage,
     items: Partial<Attention>[],
-    { skipped = 0, sayingSkipped = true } = {},
+    { skipped = 0, sayingSkipped = true, onRuns = false } = {},
   ): HTMLElement {
     const pipeline: Pipeline = {
       ...PIPELINE,
@@ -30,6 +30,7 @@ describe('StageProblems', () => {
     const fixture = TestBed.createComponent(StageProblems);
     fixture.componentRef.setInput('stage', stage);
     fixture.componentRef.setInput('skipped', sayingSkipped);
+    fixture.componentRef.setInput('onRuns', onRuns);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -85,6 +86,28 @@ describe('StageProblems', () => {
 
   it('leaves the skipped vacancies to a screen that says them itself', () => {
     expect(render('evaluate', [], { skipped: 2, sayingSkipped: false }).textContent).toBe('');
+  });
+
+  const buttons = (element: HTMLElement) =>
+    [...element.querySelectorAll('.btn')].map((button) => button.textContent?.trim());
+
+  it.each<[ProblemStage, Partial<Attention>]>([
+    ['collect', { kind: 'source_empty' }],
+    ['collect', { kind: 'run_failed', stage: 'collect' }],
+    ['evaluate', { kind: 'run_failed', stage: 'rating' }],
+    ['evaluate', { kind: 'evaluation_failed', reason: 'fault' }],
+  ])('has no button on the runs of %s that would only open them: %o', (stage, item) => {
+    expect(buttons(render(stage, [item], { onRuns: true }))).toEqual([]);
+  });
+
+  it('leads to the runs from the other screens of a stage', () => {
+    expect(buttons(render('collect', [{ kind: 'source_empty' }]))).toEqual(['See runs']);
+  });
+
+  it('keeps on the runs the buttons that lead elsewhere', () => {
+    const element = render('collect', [{ kind: 'source_blocked' }], { onRuns: true });
+
+    expect(buttons(element)).toEqual(['Source settings']);
   });
 
   it('keeps each stage to its own problems, and says nothing without one', () => {

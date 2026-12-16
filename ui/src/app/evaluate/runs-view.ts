@@ -141,7 +141,7 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
           </div>
         </div>
         @if (ready()) {
-          <app-stage-problems stage="evaluate" />
+          <app-stage-problems stage="evaluate" onRuns />
           <app-toolbar
             [segments]="segments()"
             [segmentsLabel]="t().evaluate.runs.kindsLabel"

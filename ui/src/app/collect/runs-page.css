@@ -69,6 +69,21 @@
   gap: 8px;
   white-space: nowrap;
 }
+/* Text that opens something: a hairline underline, as a link. */
+.source-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline var(--line-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.source-name:hover {
+  color: var(--accent-strong);
+  text-decoration-color: var(--accent);
+}
 .total {
   padding-left: 26px;
   color: var(--muted);
@@ -91,7 +106,8 @@ section h3 small {
   margin: 10px 0 0;
 }
 @media (max-width: 899px) {
-  .check {
+  .check,
+  .source-name {
     min-height: 40px;
   }
   .note a {

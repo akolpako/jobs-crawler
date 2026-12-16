@@ -26,6 +26,8 @@ export interface SourceRow {
   readonly merged: number | '';
   readonly fetched: number | '';
   readonly requests: number | '';
+  /** Its requests can be read: the run is going or sent some. */
+  readonly opens: boolean;
 }
 
 /** `jobsch` reads as the name its adapter gives, such as `jobs.ch`. */
@@ -118,6 +120,7 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
     merged: blank(run.counters.merged),
     fetched: blank(run.counters.fetched),
     requests: blank(run.counters.requests),
+    opens: run.status === 'running' || run.counters.requests > 0,
   }));
   if (launch.runs.length < 2) return rows;
   const total = (count: (run: Run) => number) => blank(sum(launch.runs, count));
@@ -134,6 +137,7 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
       merged: total((run) => run.counters.merged),
       fetched: total((run) => run.counters.fetched),
       requests: total((run) => run.counters.requests),
+      opens: false,
     },
   ];
 }

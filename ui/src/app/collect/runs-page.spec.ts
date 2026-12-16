@@ -10,7 +10,7 @@ import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
-import { at, launch, refusal, run, source } from './test-data';
+import { at, launch, refusal, request, run, runRequests, source } from './test-data';
 import { summary } from '../review/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { tipOf } from '../shared/tip/tip-testing';
@@ -563,6 +563,83 @@ describe('RunsPage', () => {
     expect(before).not.toContain(null);
     expect(clocks()[0]).toBe(before[0]);
     expect(clocks()[1]).toBe(before[1]);
+  });
+
+  describe('the requests of a source', () => {
+    const REQUESTS_URL = '/api/runs/r1/requests?page=0';
+    const name = () => element.querySelector<HTMLButtonElement>('[data-run="r1"]')!;
+    const dialog = () => element.querySelector('app-run-requests-dialog');
+
+    async function answerRequests(): Promise<void> {
+      TestBed.tick();
+      http.expectOne(REQUESTS_URL).flush(runRequests([request()], { status: 'ok' }));
+      await fixture.whenStable();
+    }
+
+    async function openFromAddress(
+      id: string,
+      answer: (request: TestRequest) => void,
+    ): Promise<void> {
+      fixture.componentRef.setInput('requests', id);
+      TestBed.tick();
+      http.expectOne(LAUNCHES_URL).flush(page([launch()]));
+      await answerFresh();
+      answer(http.expectOne(`/api/runs/${id}/requests?page=0`));
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => document.body.append(element));
+    afterEach(() => element.remove());
+
+    it('opens from the name of the source, keeps it in the address and gives the focus back', async () => {
+      await answerLaunches([launch()]);
+      expect(name().getAttribute('aria-label')).toBe('jobs.ch, show its requests');
+
+      name().click();
+      await answerRequests();
+
+      expect(dialog()?.querySelector('h2')?.textContent).toBe('Requests to jobs.ch');
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/?launch=l1&requests=r1'));
+
+      dialog()!.querySelector<HTMLButtonElement>('header button')!.click();
+      await fixture.whenStable();
+
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(name());
+      await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/?launch=l1'));
+    });
+
+    it('opens from the address, and the focus goes to the name of the source on Close', async () => {
+      await openFromAddress('r1', (asked) =>
+        asked.flush(runRequests([request()], { status: 'ok' })),
+      );
+
+      dialog()!.querySelector<HTMLButtonElement>('header button')!.click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(name());
+    });
+
+    it('gives the focus to the current start when the list does not show the run', async () => {
+      await openFromAddress('gone', (asked) => flushProblem(asked, 404, 'Unknown run: gone'));
+      expect(dialog()?.textContent).toContain('There is no such run.');
+
+      dialog()!.querySelector<HTMLButtonElement>('header button')!.click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(element.querySelector('app-run-list .is-current'));
+    });
+
+    it.each([
+      ['is going and sent none yet', { status: 'running' as const }, true],
+      ['ended without one', { status: 'failed' as const }, false],
+    ])('of a run that %s: the name opens them or not', async (_case, overrides, opens) => {
+      const counters = { ...run().counters, requests: 0 };
+      await answerLaunches([launch({ runs: [run({ ...overrides, counters })] })]);
+
+      expect(name() !== null).toBe(opens);
+      expect(pane().querySelector('app-data-table tbody b')?.textContent).toBe('jobs.ch');
+    });
   });
 
   it('reads the runs again when the strip started a collection', async () => {

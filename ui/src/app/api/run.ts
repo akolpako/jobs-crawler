@@ -24,6 +24,11 @@ export type RunPage = Narrows<
   RunsPage
 >;
 
+/** The requests of a collect run, a page of them, and its next attempt (`GET /api/runs/{id}/requests`). */
+export type RunRequests = Schemas['RunRequestsResponse'];
+export type RunRequest = Schemas['RunRequestBody'];
+export type RunNextAttempt = Schemas['RunNextAttemptBody'];
+
 /** A run that sent no request: held off by the interval, out of budget, without adapter or never started. */
 export function isSkipped(run: Run): boolean {
   return run.marks.includes('skipped');

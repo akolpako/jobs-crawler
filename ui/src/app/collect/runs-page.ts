@@ -3,7 +3,9 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
+  Injector,
   input,
   linkedSignal,
   signal,
@@ -34,6 +36,7 @@ import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Tip } from '../shared/tip/tip';
 import { Who } from '../shared/who/who';
 import { AttentionList } from '../digest/attention/attention';
+import { focusWhenRendered } from '../shared/focus';
 import { shownOnce } from '../shared/shown-once';
 import { injectNextChange } from '../shared/next-change';
 import { WriteControl } from '../shared/writes';
@@ -50,6 +53,7 @@ import {
   sum,
 } from './launches';
 import { rawStatus } from './raw-page';
+import { RunRequestsDialog } from './run-requests/run-requests-dialog';
 import { SideReads } from './side-reads';
 import { RunList } from '../shared/run-list/run-list';
 
@@ -82,6 +86,7 @@ const NEW_SHOWN = 3;
     WriteControl,
     Tip,
     Who,
+    RunRequestsDialog,
   ],
   templateUrl: './runs-page.html',
   styleUrl: './runs-page.css',
@@ -93,6 +98,8 @@ export class RunsPage {
   protected readonly pipeline = inject(PipelineStore);
   private readonly confirmation = inject(Confirmation);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly nextChange = injectNextChange();
   protected readonly logos = inject(CompanyLogos);
   protected readonly phone = phoneWidth();
@@ -101,6 +108,8 @@ export class RunsPage {
   readonly page = input<string>();
   /** The start from the query (`?launch=`); the first on the page when absent or not on it. */
   readonly launch = input<string>();
+  /** The run whose requests are open, from the query (`?requests=`). */
+  readonly requests = input<string>();
 
   protected readonly pageIndex = linkedSignal(() => pageOf(this.page()));
   protected readonly launches = this.api.launches(this.pageIndex);
@@ -172,8 +181,11 @@ export class RunsPage {
     const words = this.words();
     const row = launchRow(words, launch, names);
     const fresh = sum(launch.runs, (run) => run.counters.new);
-    const counted = launch.runs.some((run) => run.counters.found > 0 || run.counters.requests > 0);
-    const sources = counted ? sourceRows(words.w, launch, names) : [];
+    // A run that goes is listed before its first request: its name opens what it waits for.
+    const listed = launch.runs.some(
+      (run) => run.status === 'running' || run.counters.found > 0 || run.counters.requests > 0,
+    );
+    const sources = listed ? sourceRows(words.w, launch, names) : [];
     return {
       launch,
       title: `${dayLabel(words, new Date(launch.startedAt), new Date())} ${row.title.split(',')[0]}`,
@@ -182,6 +194,17 @@ export class RunsPage {
       table: sources.map((data): TableRow<SourceRow> => ({ key: data.id, data })),
       fresh: launch.dryRun ? 0 : fresh,
     };
+  });
+
+  /** The run whose requests are shown in a window; `null` for none. */
+  protected readonly requestsOf = linkedSignal(() => this.requests() || null);
+  /** What the list knows of that run; `null` for a run that is not on the page. */
+  protected readonly requestsRun = computed(() => {
+    const id = this.requestsOf();
+    const run = this.items()
+      .flatMap((launch) => launch.runs)
+      .find((each) => each.id === id);
+    return run ? { source: this.names()(run.source), sent: run.counters.requests } : null;
   });
 
   /** The new vacancies of the start shown, its first few; nothing is read for a dry run or one that found none. */
@@ -316,6 +339,26 @@ export class RunsPage {
   protected pick(launchId: string): void {
     this.picked.set(launchId);
     this.keep({ launch: launchId });
+  }
+
+  /** The start is kept with the run, so a newer one does not take its place under the window. */
+  protected openRequests(runId: string): void {
+    const launch = this.current();
+    this.picked.set(launch);
+    this.requestsOf.set(runId);
+    this.keep({ launch, requests: runId });
+  }
+
+  /** The focus returns to the name of the source, or to the current start when its pane does not show the run. */
+  protected closeRequests(runId: string): void {
+    this.requestsOf.set(null);
+    this.keep({ requests: null });
+    focusWhenRendered(
+      this.injector,
+      () =>
+        this.host.querySelector<HTMLElement>(`[data-run="${CSS.escape(runId)}"]`) ??
+        this.host.querySelector<HTMLElement>('app-run-list .is-current'),
+    );
   }
 
   private keep(query: Record<string, string | null>): void {

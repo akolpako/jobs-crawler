@@ -1,7 +1,10 @@
-import { type Page } from '@playwright/test';
+import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import {
+  dayMasks,
   expect,
   expectAccessible,
+  expectReadsInFull,
+  expectWithin,
   layoutShifts,
   lowControls,
   scrollsSideways,
@@ -293,4 +296,251 @@ test.describe('The clock of a going start', () => {
     await expect(page.locator('app-runs-page .st.run .hand')).toHaveCount(2);
     expect(await turnsSince(page)).toEqual([null, null]);
   });
+});
+
+/** The attempts of a run as the API lists them, newest first: `count` searches, page by page. */
+function attempts(count: number) {
+  return Array.from({ length: count }, (_, index) => {
+    const n = count - index;
+    return {
+      n,
+      endpoint: 'search',
+      target: `page=${n}`,
+      search: { keywords: 'Java', location: 'Zurich', page: n },
+      attempt: 1,
+      sentAt: new Date(Date.parse('2026-11-13T06:00:00Z') + n * 4000).toISOString(),
+      ms: 640,
+      status: 200,
+      outcome: 'ok',
+      retryAfter: null,
+      found: 10,
+      fabric: null,
+      pop: null,
+      setCookieNames: [],
+    };
+  });
+}
+
+test.describe('The requests of a source', () => {
+  const REQUESTS = /\/api\/runs\/[^/]+\/requests/;
+  const LONG_QUERY = 'Senior Java Engineer, Spring Boot and Kotlin';
+  /** The height of a row of three lines with its padding. */
+  const THREE_LINES = 84;
+  const ENDED = { status: 'ok', finishedAt: '2026-11-13T07:00:00Z', next: null };
+
+  const requestsDialog = (page: Page) => page.getByRole('dialog', { name: 'Requests to LinkedIn' });
+  const sourceName = (page: Page) => page.locator('app-runs-page button.source-name').first();
+
+  async function storeWaitingRun(request: APIRequestContext): Promise<void> {
+    expect((await request.post(`${SERVER}/e2e/waiting-run`)).ok()).toBe(true);
+  }
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/collect/runs');
+    await sourceName(page).click();
+    await expect(requestsDialog(page).locator('li').first()).toBeVisible();
+    return requestsDialog(page);
+  }
+
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  test('open by the keyboard, say what the run waits for and stay over a reload', async ({
+    page,
+    request,
+  }) => {
+    await storeWaitingRun(request);
+    await page.goto('/collect/runs');
+    await sourceName(page).focus();
+    await page.keyboard.press('Enter');
+
+    const dialog = requestsDialog(page);
+    await expect(dialog.locator('.wait')).toContainText(
+      /^LinkedIn showed its check\. Attempt 3 at \d\d:\d\d:\d\d, in \d+ s/,
+    );
+    await expect(dialog.locator('li .asked')).toHaveText([
+      'Java, Zurich, page 2',
+      'Java, Zurich, page 2',
+      'Java, Zurich, page 1',
+    ]);
+    await expect(dialog.locator('app-pill')).toHaveText(['Site check', 'Site check', 'Answered']);
+    await expect(dialog.locator('li').last()).toContainText('HTTP 200');
+    await expect(dialog.locator('li').last()).toContainText('10 cards');
+
+    await expect(page).toHaveURL(/requests=[0-9a-f]+/);
+    await page.reload();
+    await expect(dialog.locator('li')).toHaveCount(3);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(sourceName(page)).toBeFocused();
+    await expect(page).not.toHaveURL(/requests=/);
+  });
+
+  test('follow the run until it ends, then keep the list and ask no more', async ({
+    page,
+    request,
+  }) => {
+    await storeWaitingRun(request);
+    let reads = 0;
+    let ended = false;
+    await page.route(REQUESTS, async (route) => {
+      reads++;
+      const response = await route.fetch();
+      const json = await response.json();
+      await route.fulfill({ response, json: ended ? { ...json, ...ENDED } : json });
+    });
+    const dialog = await open(page);
+    await expect.poll(() => reads).toBeGreaterThan(2);
+
+    ended = true;
+
+    await expect(dialog.locator('.wait')).toHaveCount(0);
+    await expect(dialog.locator('li')).toHaveCount(3);
+    const last = reads;
+    await page.waitForTimeout(3000);
+    expect(reads).toBe(last);
+  });
+
+  test('keep the row being read and the focus while new ones come in', async ({
+    page,
+    request,
+  }) => {
+    await storeWaitingRun(request);
+    let total = 150;
+    await page.route(REQUESTS, async (route) => {
+      const asked = Number(new URL(route.request().url()).searchParams.get('page'));
+      const response = await route.fetch();
+      const json = await response.json();
+      const items = attempts(++total).slice(asked * 100, (asked + 1) * 100);
+      await route.fulfill({
+        response,
+        json: { ...json, requests: { items, page: asked, size: 100, total } },
+      });
+    });
+    const dialog = await open(page);
+    const list = dialog.getByRole('region', { name: 'Requests, newest first' });
+    const row = dialog
+      .locator('li')
+      .filter({ has: page.locator('.page', { hasText: /page 120$/ }) });
+    await list.focus();
+    await row.evaluate((element) =>
+      element.parentElement!.parentElement!.scrollTo(0, (element as HTMLElement).offsetTop - 7),
+    );
+    const before = (await row.boundingBox())!.y;
+    const seen = total;
+
+    await expect(dialog.locator('li').first()).toContainText(`page ${seen + 2}`);
+
+    expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThanOrEqual(1);
+    await expect(list).toBeFocused();
+
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await expect(dialog.locator('li').last()).toContainText(/page 1(?!\d)/);
+    await expect(list).toBeFocused();
+  });
+
+  test('of an earlier run say that they were not recorded', async ({ page, request }) => {
+    expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);
+    await page.goto('/collect/runs');
+    await sourceName(page).click();
+
+    await expect(page.locator('app-run-requests-dialog')).toContainText(
+      'The requests of this run were not recorded.',
+    );
+    await expectAccessible(page, 'app-run-requests-dialog');
+  });
+
+  test('of a run the server does not know say so', async ({ page }) => {
+    await page.goto('/collect/runs?requests=000000000000000000000000');
+
+    await expect(page.getByRole('dialog')).toContainText('There is no such run.');
+    await expectAccessible(page, 'app-run-requests-dialog');
+  });
+
+  test('say that the read failed, and Retry shows them', async ({ page, request }) => {
+    await storeWaitingRun(request);
+    await page.route(REQUESTS, (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto('/collect/runs');
+    await sourceName(page).click();
+    const dialog = requestsDialog(page);
+    await expect(dialog.locator('app-load-problem')).toBeVisible();
+    await expectAccessible(page, 'app-run-requests-dialog');
+
+    await page.unroute(REQUESTS);
+    await dialog.getByRole('button', { name: 'Retry' }).click();
+
+    await expect(dialog.locator('li')).toHaveCount(3);
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  });
+
+  for (const language of ['en', 'ru', 'de'] as const) {
+    for (const width of [390, 360]) {
+      test(`say in full what was asked at ${width}px, ${language}`, async ({ page, request }) => {
+        await page.setViewportSize({ width, height: PHONE.height });
+        await speaking(page, language);
+        await storeWaitingRun(request);
+        await page.route(REQUESTS, async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          const [long] = json.requests.items;
+          long.retryAfter = '120';
+          long.search = { keywords: LONG_QUERY, location: 'Zurich', page: 128 };
+          await route.fulfill({ response, json });
+        });
+        await page.goto('/collect/runs');
+        expect((await sourceName(page).boundingBox())?.height).toBeGreaterThanOrEqual(40);
+        await sourceName(page).click();
+        const dialog = page.locator('app-run-requests-dialog');
+        const rows = dialog.locator('li');
+        await expect(rows).toHaveCount(3);
+
+        await expect(rows.nth(0).locator('.what')).toHaveText(`${LONG_QUERY}, Zurich`);
+        await expect(rows.nth(1).locator('.what')).toHaveText('Java, Zurich');
+        for (const row of await rows.all()) {
+          await expectReadsInFull(row.locator('.what'));
+          await expectWithin(row, '.what, .page, app-pill, .facts span');
+        }
+        expect((await rows.nth(1).boundingBox())!.height).toBeLessThanOrEqual(THREE_LINES);
+        expect(await scrollsSideways(rows.first())).toBe(false);
+        expect(await lowControls(dialog)).toEqual([]);
+      });
+    }
+  }
+
+  for (const look of [
+    { name: 'light', colorScheme: 'light', viewport: { width: 1440, height: 900 } },
+    { name: 'dark', colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
+    { name: 'phone', colorScheme: 'light', viewport: PHONE },
+    { name: 'phone-dark', colorScheme: 'dark', viewport: PHONE },
+  ] as const) {
+    test.describe(look.name, () => {
+      test.use({ colorScheme: look.colorScheme, viewport: look.viewport });
+
+      test('look as agreed while the run goes and once it ended', async ({ page, request }) => {
+        await storeWaitingRun(request);
+        let ended = false;
+        await page.route(REQUESTS, async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          json.next = { ...json.next, at: '2026-11-13T13:03:20Z', secondsLeft: 96 };
+          json.requests.items.forEach((item: { n: number; sentAt: string }) => {
+            item.sentAt = `2026-11-13T13:00:0${item.n}Z`;
+          });
+          await route.fulfill({ response, json: ended ? { ...json, ...ENDED } : json });
+        });
+        const dialog = await open(page);
+        await expectAccessible(page, 'app-run-requests-dialog');
+        await expect(dialog).toHaveScreenshot(`requests-running-${look.name}.png`, {
+          mask: await dayMasks(page, { 'app-run-requests-dialog .left': 60 }),
+        });
+
+        ended = true;
+        await expect(dialog.locator('.wait')).toHaveCount(0);
+        await expectAccessible(page, 'app-run-requests-dialog');
+        await expect(dialog).toHaveScreenshot(`requests-ended-${look.name}.png`);
+      });
+    });
+  }
 });

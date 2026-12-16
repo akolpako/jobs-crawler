@@ -46,6 +46,7 @@ export class Formats {
   private readonly dayTimeFormat: Intl.DateTimeFormat;
   private readonly longDayFormat: Intl.DateTimeFormat;
   private readonly timeFormat: Intl.DateTimeFormat;
+  private readonly clockFormat: Intl.DateTimeFormat;
   private readonly dateFormat: Intl.DateTimeFormat;
   private readonly monthFormat: Intl.DateTimeFormat;
   private readonly numberFormat: Intl.NumberFormat;
@@ -75,6 +76,12 @@ export class Formats {
     this.timeFormat = new Intl.DateTimeFormat(locale, {
       hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
+    });
+    this.clockFormat = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
       hourCycle: 'h23',
     });
     this.dateFormat = new Intl.DateTimeFormat(locale, {
@@ -132,6 +139,11 @@ export class Formats {
   /** `06:00`. */
   time(at: string | Date): string {
     return this.timeFormat.format(toDate(at));
+  }
+
+  /** `06:00:20`. */
+  clock(at: string | Date): string {
+    return this.clockFormat.format(toDate(at));
   }
 
   /** `16 Nov 2026`. */

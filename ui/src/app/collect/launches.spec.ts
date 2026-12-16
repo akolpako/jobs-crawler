@@ -8,7 +8,7 @@ import {
   sourceRows,
 } from './launches';
 import { en } from '../i18n/en';
-import { at, launch, request, run } from './test-data';
+import { at, launch, refusal, run } from './test-data';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
 
@@ -267,7 +267,7 @@ describe('launchProblems', () => {
     const blocked = run({
       source: 'linkedin',
       marks: ['blocked'],
-      requests: [request('ok', 200), request('blocked', 999)],
+      refusal: refusal(999),
     });
 
     expect(launchProblems(en.collect, launch({ runs: [run(), blocked] }), names)).toEqual([

@@ -232,14 +232,10 @@ function runProblems(w: Words, run: Run, name: string): AttentionItem[] {
   return items;
 }
 
-/** The HTTP status of the last request the site refused, such as `999`; `null` when none says one. */
+/** The HTTP status of the answer that refused the run, such as `999`; `null` when it is not known. */
 function refusedWith(run: Run): string | null {
-  const refused = run.requests.filter(
-    (request) =>
-      (request.outcome === 'blocked' || request.outcome === 'throttled') && request.status !== null,
-  );
-  const status = refused.at(-1)?.status;
-  return status === undefined || status === null ? null : String(status);
+  const status = run.refusal?.status ?? null;
+  return status === null ? null : String(status);
 }
 
 export function duration(w: Words, from: string, to: string): string {

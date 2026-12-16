@@ -1781,6 +1781,43 @@ paths:
           description: A fault of the server
       tags:
       - run-controller
+  /api/runs/{id}/requests:
+    get:
+      operationId: runRequests
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunRequestsResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - run-controller
   /api/settings:
     get:
       operationId: settingsGet
@@ -5709,6 +5746,27 @@ components:
       - page
       - size
       - total
+    PageResponseRunRequestBody:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunRequestBody"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
+      required:
+      - items
+      - page
+      - size
+      - total
     PageResponseVacancySummaryResponse:
       type: object
       properties:
@@ -6639,6 +6697,36 @@ components:
       - budget
       - empty
       - stopped
+    RunNextAttemptBody:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        attempt:
+          type: integer
+          format: int32
+        endpoint:
+          $ref: "#/components/schemas/RequestEndpoint"
+        reason:
+          $ref: "#/components/schemas/WaitReason"
+        search:
+          oneOf:
+          - $ref: "#/components/schemas/RunSearchBody"
+          - type: "null"
+        secondsLeft:
+          type: integer
+          format: int64
+        target:
+          type: string
+      required:
+      - at
+      - attempt
+      - endpoint
+      - reason
+      - search
+      - secondsLeft
+      - target
     RunRefusalBody:
       type: object
       properties:
@@ -6657,11 +6745,17 @@ components:
         secondsFromStart:
           type: integer
           format: int64
+        status:
+          type:
+          - integer
+          - "null"
+          format: int32
       required:
       - headers
       - request
       - searchPage
       - secondsFromStart
+      - status
     RunRefusedBody:
       type: object
       properties:
@@ -6701,6 +6795,11 @@ components:
           type:
           - string
           - "null"
+        found:
+          type:
+          - integer
+          - "null"
+          format: int32
         ms:
           type: integer
           format: int64
@@ -6717,6 +6816,10 @@ components:
           type:
           - string
           - "null"
+        search:
+          oneOf:
+          - $ref: "#/components/schemas/RunSearchBody"
+          - type: "null"
         sentAt:
           type: string
           format: date-time
@@ -6735,15 +6838,38 @@ components:
       - attempt
       - endpoint
       - fabric
+      - found
       - ms
       - "n"
       - outcome
       - pop
       - retryAfter
+      - search
       - sentAt
       - setCookieNames
       - status
       - target
+    RunRequestsResponse:
+      type: object
+      properties:
+        finishedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        next:
+          oneOf:
+          - $ref: "#/components/schemas/RunNextAttemptBody"
+          - type: "null"
+        requests:
+          $ref: "#/components/schemas/PageResponseRunRequestBody"
+        status:
+          $ref: "#/components/schemas/RunStatus"
+      required:
+      - finishedAt
+      - next
+      - requests
+      - status
     RunResponse:
       type: object
       properties:
@@ -6790,10 +6916,6 @@ components:
           oneOf:
           - $ref: "#/components/schemas/RunRefusalBody"
           - type: "null"
-        requests:
-          type: array
-          items:
-            $ref: "#/components/schemas/RunRequestBody"
         source:
           type:
           - string
@@ -6822,12 +6944,27 @@ components:
       - marks
       - model
       - refusal
-      - requests
       - source
       - stage
       - startedAt
       - status
       - trigger
+    RunSearchBody:
+      type: object
+      properties:
+        keywords:
+          type: string
+        location:
+          type:
+          - string
+          - "null"
+        page:
+          type: integer
+          format: int32
+      required:
+      - keywords
+      - location
+      - page
     RunStage:
       type: string
       enum:
@@ -8024,3 +8161,9 @@ components:
       - status
       - titleMatch
       - watched
+    WaitReason:
+      type: string
+      enum:
+      - pause
+      - unavailable
+      - throttled

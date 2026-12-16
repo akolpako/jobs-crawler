@@ -10,7 +10,7 @@ import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
-import { at, launch, request, run, source } from './test-data';
+import { at, launch, refusal, run, source } from './test-data';
 import { summary } from '../review/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { tipOf } from '../shared/tip/tip-testing';
@@ -136,7 +136,7 @@ describe('RunsPage', () => {
             id: 'r2',
             source: 'linkedin',
             marks: ['blocked'],
-            requests: [request('blocked', 999)],
+            refusal: refusal(999),
           }),
         ],
       }),

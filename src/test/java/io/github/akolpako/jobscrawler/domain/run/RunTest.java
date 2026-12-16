@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
+import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.shared.IllegalTransitionException;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -321,5 +323,78 @@ class RunTest {
 
         assertThatThrownBy(() -> run.count(new RunCounters(1, 1, 0, 1, 0, 2, 0, 0, 0, 0)))
                 .isInstanceOf(IllegalTransitionException.class);
+    }
+
+    @Test
+    void planNext_running_waitsForIt() {
+        NextAttempt next = NextAttemptFixture.create().build();
+        Run run = RunFixture.collect().build();
+
+        run.planNext(next);
+
+        RunAssert.assertThat(run).isWaitingFor(next);
+    }
+
+    @Test
+    void planNext_null_waitsForNothing() {
+        Run run = RunFixture.collect()
+                .waitingFor(NextAttemptFixture.create().build())
+                .build();
+
+        run.planNext(null);
+
+        RunAssert.assertThat(run).isWaitingFor(null);
+    }
+
+    @Test
+    void planNext_finished_throws() {
+        Run run = RunFixture.collect().succeeded().build();
+        NextAttempt next = NextAttemptFixture.create().build();
+
+        assertThatThrownBy(() -> run.planNext(next)).isInstanceOf(IllegalTransitionException.class);
+    }
+
+    @Test
+    void succeed_waiting_dropsTheNextAttempt() {
+        Run run = RunFixture.collect()
+                .waitingFor(NextAttemptFixture.create().build())
+                .build();
+
+        run.succeed(FINISHED_AT);
+
+        assertThat(run.state()).isEqualTo(new RunState.Finished(RunStatus.OK, FINISHED_AT));
+    }
+
+    @Test
+    void refusalStatus_refusedByTheLastRequest_isItsStatus() {
+        Run run = RunFixture.collect()
+                .withJournal(
+                        SourceRequestFixture.create().withFound(10).build(),
+                        SourceRequestFixture.create()
+                                .withN(2)
+                                .answered(999, RequestOutcome.BLOCKED)
+                                .build())
+                .blockedBy(new RunRefusal(2, 9, List.of(), 2))
+                .build();
+
+        RunAssert.assertThat(run).hasRefusalStatus(999);
+    }
+
+    @Test
+    void refusalStatus_noRequestsRecorded_isUnknown() {
+        Run run = RunFixture.collect()
+                .blockedBy(new RunRefusal(2, 9, List.of(), 2))
+                .build();
+
+        RunAssert.assertThat(run).hasRefusalStatus(null);
+    }
+
+    @Test
+    void refusalStatus_throttledRunThatGoesOn_isUnknown() {
+        Run run = RunFixture.collect()
+                .withJournal(SourceRequestFixture.create().build())
+                .build();
+
+        RunAssert.assertThat(run).hasRefusalStatus(null);
     }
 }

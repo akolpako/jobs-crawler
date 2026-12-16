@@ -109,10 +109,7 @@ public class MongoRunRepository implements RunRepository {
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .skip(paging.offset())
                 .limit(paging.size());
-        List<Run> items = mongo.find(page, RunDocument.class).stream()
-                .map(RunDocument::toDomain)
-                .toList();
-        return new ResultPage<>(items, paging, total);
+        return new ResultPage<>(listed(page), paging, total);
     }
 
     @Override
@@ -140,9 +137,7 @@ public class MongoRunRepository implements RunRepository {
                                 where("counters.requests").gt(0), where("marks").is(Keys.of(RunMark.BLOCKED))))
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .limit(limit);
-        return mongo.find(recent, RunDocument.class).stream()
-                .map(RunDocument::toDomain)
-                .toList();
+        return listed(recent);
     }
 
     @Override
@@ -164,9 +159,7 @@ public class MongoRunRepository implements RunRepository {
                                 Keys.of(RunMark.EMPTY)))
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .limit(limit);
-        return mongo.find(recent, RunDocument.class).stream()
-                .map(RunDocument::toDomain)
-                .toList();
+        return listed(recent);
     }
 
     @Override
@@ -197,9 +190,7 @@ public class MongoRunRepository implements RunRepository {
     public List<Run> findStartedSince(RunStage stage, Instant since) {
         Query started = query(where("stage").is(Keys.of(stage)).and("startedAt").gte(since))
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")));
-        return mongo.find(started, RunDocument.class).stream()
-                .map(RunDocument::toDomain)
-                .toList();
+        return listed(started);
     }
 
     @Override
@@ -209,9 +200,7 @@ public class MongoRunRepository implements RunRepository {
         ofStage.with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .skip(paging.offset())
                 .limit(paging.size());
-        List<Run> items = mongo.find(ofStage, RunDocument.class).stream()
-                .map(RunDocument::toDomain)
-                .toList();
+        List<Run> items = listed(ofStage);
         return new ResultPage<>(items, paging, total);
     }
 
@@ -265,11 +254,10 @@ public class MongoRunRepository implements RunRepository {
                                         .filter(ObjectId.class::isInstance)
                                         .toList())));
         Map<String, List<Run>> byLaunch = new HashMap<>();
-        for (RunDocument document : mongo.find(runs, RunDocument.class)) {
-            Run run = document.toDomain();
+        for (Run run : listed(runs)) {
             String launch = run.launchId();
-            byLaunch.computeIfAbsent(launch == null ? document.id() : launch, key -> new ArrayList<>())
-                    .add(run);
+            String key = launch == null ? Objects.requireNonNull(run.id(), "stored run has no id") : launch;
+            byLaunch.computeIfAbsent(key, id -> new ArrayList<>()).add(run);
         }
         Comparator<Run> bySource = Comparator.comparing(run -> Objects.requireNonNullElse(run.source(), ""));
         List<List<Run>> items = keys.stream()
@@ -279,5 +267,13 @@ public class MongoRunRepository implements RunRepository {
                 .filter(launch -> !launch.isEmpty())
                 .toList();
         return new ResultPage<>(items, paging, total);
+    }
+
+    /** Reads only the last of the {@code requests} of each run: a run may have hundreds. */
+    private List<Run> listed(Query query) {
+        query.fields().slice("requests", -1);
+        return mongo.find(query, RunDocument.class).stream()
+                .map(RunDocument::toListed)
+                .toList();
     }
 }

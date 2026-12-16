@@ -41,7 +41,9 @@ final class RequestJournal {
                 heard.fabric(),
                 heard.pop(),
                 heard.retryAfter(),
-                heard.setCookieNames()));
+                heard.setCookieNames(),
+                null,
+                null));
     }
 
     /**
@@ -65,7 +67,9 @@ final class RequestJournal {
                 last.fabric(),
                 last.pop(),
                 last.retryAfter(),
-                last.setCookieNames()));
+                last.setCookieNames(),
+                last.search(),
+                last.found()));
     }
 
     private int attempt(Sent sent) {

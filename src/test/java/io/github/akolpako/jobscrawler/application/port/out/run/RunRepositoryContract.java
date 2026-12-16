@@ -8,12 +8,16 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
+import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -23,7 +27,9 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.run.WaitReason;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -867,5 +873,117 @@ public abstract class RunRepositoryContract {
         assertThat(repository().findLaunches(new Paging(0, 10)))
                 .extracting(ResultPage::items, ResultPage::total)
                 .containsExactly(List.of(), 0L);
+    }
+
+    @Test
+    void update_runWaitingForSearch_isFoundWithItsNextAttempt() {
+        NextAttempt next =
+                NextAttemptFixture.create().ofSearch("java", "Zurich", 2).build();
+        Run run = repository().insert(RunFixture.collect().build());
+        run.planNext(next);
+
+        Run saved = repository().update(run);
+
+        assertThat(repository().findById(saved.id())).get(RunAssert.RUN).isWaitingFor(next);
+    }
+
+    @Test
+    void insert_runWaitingForPosting_isFoundWithItsNextAttempt() {
+        NextAttempt next = NextAttemptFixture.create()
+                .withReason(WaitReason.PAUSE)
+                .ofPosting("4000000101")
+                .withAttempt(1)
+                .build();
+
+        Run stored = repository().insert(RunFixture.collect().waitingFor(next).build());
+
+        assertThat(repository().findById(stored.id())).get(RunAssert.RUN).isWaitingFor(next);
+    }
+
+    @Test
+    void update_waitingRunInterrupted_isFoundWithoutTheNextAttempt() {
+        Run run = repository()
+                .insert(RunFixture.collect()
+                        .waitingFor(NextAttemptFixture.create().build())
+                        .build());
+        run.fail("interrupted", FINISHED_AT);
+
+        Run saved = repository().update(run);
+
+        assertThat(repository().findById(saved.id()))
+                .get()
+                .extracting(Run::state)
+                .isEqualTo(new RunState.Finished(RunStatus.FAILED, FINISHED_AT));
+    }
+
+    @Test
+    void findLaunches_runWithRequests_hasOnlyTheLastAndItsRefusalStatus() {
+        Run stored = repository().insert(refusedOnTheSecondRequest());
+
+        List<List<Run>> launches = repository().findLaunches(new Paging(0, 10)).items();
+
+        RunsAssert.assertThat(launches.getFirst())
+                .singleElement()
+                .hasJournal(stored.requests().getLast())
+                .hasRefusalStatus(999);
+    }
+
+    @Test
+    void findRecent_runWithRequests_hasOnlyTheLast() {
+        Run stored = repository().insert(refusedOnTheSecondRequest());
+
+        RunsAssert.assertThat(repository().findRecent(new Paging(0, 10)).items())
+                .singleElement()
+                .hasJournal(stored.requests().getLast());
+    }
+
+    @Test
+    void findRecentOfStage_runWithRequests_hasOnlyTheLast() {
+        Run stored = repository().insert(refusedOnTheSecondRequest());
+
+        RunsAssert.assertThat(repository()
+                        .findRecent(RunStage.COLLECT, new Paging(0, 10))
+                        .items())
+                .singleElement()
+                .hasJournal(stored.requests().getLast());
+    }
+
+    @Test
+    void findRecentAttempts_runWithRequests_hasOnlyTheLast() {
+        Run stored = repository().insert(refusedOnTheSecondRequest());
+
+        RunsAssert.assertThat(repository().findRecentAttempts("jobsch", 4))
+                .singleElement()
+                .hasJournal(stored.requests().getLast());
+    }
+
+    @Test
+    void update_runOfAList_isRefusedAndKeepsItsRequests() {
+        Run stored = repository().insert(refusedOnTheSecondRequest());
+        Run listed = repository()
+                .findRecent(RunStage.COLLECT, new Paging(0, 10))
+                .items()
+                .getFirst();
+
+        assertThatThrownBy(() -> repository().update(listed)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(repository().findById(stored.id())).get(RunAssert.RUN).hasSameStateAs(stored);
+    }
+
+    private static Run refusedOnTheSecondRequest() {
+        SourceRequest answered = SourceRequestFixture.create()
+                .ofSearch("java", null, 1)
+                .withFound(10)
+                .build();
+        SourceRequest refused = SourceRequestFixture.create()
+                .withN(2)
+                .ofSearch("java", null, 2)
+                .answered(999, RequestOutcome.BLOCKED)
+                .build();
+        return RunFixture.collect()
+                .withRequests(2)
+                .withJournal(answered, refused)
+                .blockedBy(new RunRefusal(2, 9, List.of(), 2))
+                .succeeded()
+                .build();
     }
 }

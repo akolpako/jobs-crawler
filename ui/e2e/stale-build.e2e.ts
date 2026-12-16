@@ -34,7 +34,6 @@ const LAUNCHES = {
           },
           marks: [],
           errors: [],
-          requests: [],
           startedAt: STARTED,
           finishedAt: FINISHED,
         },

@@ -2,15 +2,21 @@ package io.github.akolpako.jobscrawler.domain.run;
 
 import java.time.Instant;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /** Whether a {@link Run} is still running or how and when it ended: only an ended run has an end. */
 public sealed interface RunState {
 
-    RunState RUNNING = new Running();
+    /** Running without a known next attempt. */
+    RunState RUNNING = new Running(null);
 
     RunStatus status();
 
-    record Running() implements RunState {
+    /**
+     * @param next the attempt a collection run waits for or is sending; {@code null} while the last answer is being
+     *             stored and for a run that sends no requests
+     */
+    record Running(@Nullable NextAttempt next) implements RunState {
 
         @Override
         public RunStatus status() {

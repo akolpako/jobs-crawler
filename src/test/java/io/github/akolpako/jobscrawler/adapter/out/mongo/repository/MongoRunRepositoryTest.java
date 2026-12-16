@@ -8,7 +8,10 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepositoryContract;
+import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
+import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
+import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
@@ -25,6 +28,7 @@ import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.Test;
@@ -410,5 +414,113 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .extracting(index ->
                         index.getIndexFields().stream().map(IndexField::getKey).toList())
                 .isEqualTo(List.of("source", "startedAt"));
+    }
+
+    @Test
+    void insert_waitingRun_storesTheNextAttemptAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .waitingFor(NextAttemptFixture.create()
+                        .ofSearch("java", "Zurich", 2)
+                        .at(FINISHED_AT)
+                        .build())
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("nextAttempt.reason", "throttled")
+                .hasField("nextAttempt.at", Date.from(FINISHED_AT))
+                .hasField("nextAttempt.endpoint", "search")
+                .hasField("nextAttempt.target", "page=2")
+                .hasField(
+                        "nextAttempt.search",
+                        new Document("keywords", "java")
+                                .append("location", "Zurich")
+                                .append("page", 2))
+                .hasField("nextAttempt.attempt", 3);
+    }
+
+    @Test
+    void update_waitingRunEnded_storesNoNextAttempt() {
+        Run run = repository.insert(RunFixture.collect()
+                .waitingFor(NextAttemptFixture.create().build())
+                .build());
+        run.succeed(FINISHED_AT);
+
+        repository.update(run);
+
+        documents.assertThat(RunDocument.COLLECTION, run.id()).hasNoFields("nextAttempt");
+    }
+
+    @Test
+    void insert_searchWithFoundCards_storesThemAsInPlan() {
+        Run stored = repository.insert(RunFixture.collect()
+                .withJournal(SourceRequestFixture.create()
+                        .ofSearch("java", null, 1)
+                        .withFound(10)
+                        .build())
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField("requests[0].search", new Document("keywords", "java").append("page", 1))
+                .hasField("requests[0].found", 10);
+    }
+
+    @Test
+    void find_runningStoredBeforeNextAttemptAndSearch_readsNeither() {
+        ObjectId id = insertWithOldRequests(document -> document.append("status", "running"));
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(RunAssert.RUN)
+                .isWaitingFor(null)
+                .hasJournal(
+                        SourceRequestFixture.create()
+                                .answered(200, RequestOutcome.OK)
+                                .build(),
+                        SourceRequestFixture.create().withN(2).build());
+    }
+
+    @Test
+    void findLaunches_throttledStoredBeforeRefusalStatus_readsItFromTheLastRequest() {
+        insertWithOldRequests(document -> document.append("status", "ok")
+                .append("finishedAt", FINISHED_AT)
+                .append("marks", List.of("throttled"))
+                .append("refusal", new Document("request", 2).append("secondsFromStart", 14L)));
+
+        List<Run> launch = repository.findLaunches(new Paging(0, 10)).items().getFirst();
+
+        RunsAssert.assertThat(launch)
+                .singleElement()
+                .hasJournal(SourceRequestFixture.create().withN(2).build())
+                .hasRefusalStatus(429);
+    }
+
+    private ObjectId insertWithOldRequests(UnaryOperator<Document> more) {
+        ObjectId id = new ObjectId();
+        Document run = new Document("_id", id)
+                .append("stage", "collect")
+                .append("source", "linkedin")
+                .append("dryRun", false)
+                .append("counters", new Document("requests", 2))
+                .append("marks", List.of())
+                .append("errors", List.of())
+                .append("startedAt", STARTED_AT)
+                .append("requests", List.of(oldRequest(1, 200, "ok"), oldRequest(2, 429, "throttled")));
+        mongo.insert(more.apply(run), RunDocument.COLLECTION);
+        return id;
+    }
+
+    private static Document oldRequest(int n, int status, String outcome) {
+        return new Document("n", n)
+                .append("endpoint", "search")
+                .append("target", "start=0")
+                .append("attempt", 1)
+                .append("sentAt", STARTED_AT)
+                .append("ms", 900L)
+                .append("status", status)
+                .append("outcome", outcome)
+                .append("fabric", "prod-lor1")
+                .append("pop", "pop-ezh1")
+                .append("setCookieNames", List.of("ccookie"));
     }
 }

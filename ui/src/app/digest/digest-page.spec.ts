@@ -210,7 +210,7 @@ describe('DigestPage', () => {
               id: 'r2',
               source: 'swissdevjobs',
               marks: ['blocked'],
-              refusal: { request: 2, secondsFromStart: 4, headers: [], searchPage: 2 },
+              refusal: { request: 2, secondsFromStart: 4, headers: [], searchPage: 2, status: 429 },
               counters: { ...run().counters, found: 20, new: 0 },
             }),
           ],

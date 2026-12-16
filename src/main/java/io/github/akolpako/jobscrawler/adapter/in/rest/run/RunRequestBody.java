@@ -10,11 +10,11 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One attempt a LinkedIn run sent to the site.
+ * One attempt a run sent to its site.
  *
  * @param n              the number of the attempt in the run, repeats included, from 1
  * @param endpoint       {@code search} or {@code posting}
- * @param target         {@code start=10} for a search page, the posting's number
+ * @param target         {@code page=2} for a search ({@code start=10} in older runs), the posting's id
  * @param attempt        the attempt of the same request, from 1
  * @param ms             how long the attempt took, refused ones included
  * @param status         the HTTP status; {@code null} when no answer came
@@ -24,6 +24,9 @@ import org.jspecify.annotations.Nullable;
  * @param pop            the answer's {@code x-li-pop}; {@code null} when it had none
  * @param retryAfter     the answer's {@code Retry-After} as written; {@code null} when it had none
  * @param setCookieNames the names of the cookies the answer set, without values
+ * @param search         {@code null} when the request was not a search and in a run stored before it was recorded
+ * @param found          the cards on the page of search results; {@code null} when the answer was none and in a run
+ *                       stored before it was recorded
  */
 public record RunRequestBody(
         int n,
@@ -37,7 +40,9 @@ public record RunRequestBody(
         @Nullable String fabric,
         @Nullable String pop,
         @Nullable String retryAfter,
-        List<String> setCookieNames) {
+        List<String> setCookieNames,
+        @Nullable RunSearchBody search,
+        @Nullable Integer found) {
 
     static RunRequestBody from(SourceRequest request) {
         return new RunRequestBody(
@@ -52,6 +57,8 @@ public record RunRequestBody(
                 request.fabric(),
                 request.pop(),
                 request.retryAfter(),
-                request.setCookieNames());
+                request.setCookieNames(),
+                RunSearchBody.from(request.search()),
+                request.found());
     }
 }

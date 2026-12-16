@@ -772,6 +772,22 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/runs/{id}/requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["runRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -2131,6 +2147,15 @@ export interface components {
             /** Format: int64 */
             readonly total: number;
         };
+        readonly PageResponseRunRequestBody: {
+            readonly items: readonly components["schemas"]["RunRequestBody"][];
+            /** Format: int32 */
+            readonly page: number;
+            /** Format: int32 */
+            readonly size: number;
+            /** Format: int64 */
+            readonly total: number;
+        };
         readonly PageResponseVacancySummaryResponse: {
             readonly items: readonly components["schemas"]["VacancySummaryResponse"][];
             /** Format: int32 */
@@ -2461,6 +2486,18 @@ export interface components {
         };
         /** @enum {string} */
         readonly RunMark: "limit" | "page_cap" | "blocked" | "throttled" | "skipped" | "budget" | "empty" | "stopped";
+        readonly RunNextAttemptBody: {
+            /** Format: date-time */
+            readonly at: string;
+            /** Format: int32 */
+            readonly attempt: number;
+            readonly endpoint: components["schemas"]["RequestEndpoint"];
+            readonly reason: components["schemas"]["WaitReason"];
+            readonly search: components["schemas"]["RunSearchBody"] | null;
+            /** Format: int64 */
+            readonly secondsLeft: number;
+            readonly target: string;
+        };
         readonly RunRefusalBody: {
             readonly headers: readonly string[];
             /** Format: int32 */
@@ -2469,6 +2506,8 @@ export interface components {
             readonly searchPage: number | null;
             /** Format: int64 */
             readonly secondsFromStart: number;
+            /** Format: int32 */
+            readonly status: number | null;
         };
         readonly RunRefusedBody: {
             readonly company: string | null;
@@ -2484,6 +2523,8 @@ export interface components {
             readonly attempt: number;
             readonly endpoint: components["schemas"]["RequestEndpoint"];
             readonly fabric: string | null;
+            /** Format: int32 */
+            readonly found: number | null;
             /** Format: int64 */
             readonly ms: number;
             /** Format: int32 */
@@ -2491,12 +2532,20 @@ export interface components {
             readonly outcome: components["schemas"]["RequestOutcome"];
             readonly pop: string | null;
             readonly retryAfter: string | null;
+            readonly search: components["schemas"]["RunSearchBody"] | null;
             /** Format: date-time */
             readonly sentAt: string;
             readonly setCookieNames: readonly string[];
             /** Format: int32 */
             readonly status: number | null;
             readonly target: string;
+        };
+        readonly RunRequestsResponse: {
+            /** Format: date-time */
+            readonly finishedAt: string | null;
+            readonly next: components["schemas"]["RunNextAttemptBody"] | null;
+            readonly requests: components["schemas"]["PageResponseRunRequestBody"];
+            readonly status: components["schemas"]["RunStatus"];
         };
         readonly RunResponse: {
             readonly builtIn: components["schemas"]["BuiltInRunBody"] | null;
@@ -2512,13 +2561,18 @@ export interface components {
             readonly marks: readonly components["schemas"]["RunMark"][];
             readonly model: string | null;
             readonly refusal: components["schemas"]["RunRefusalBody"] | null;
-            readonly requests: readonly components["schemas"]["RunRequestBody"][];
             readonly source: string | null;
             readonly stage: components["schemas"]["RunStage"];
             /** Format: date-time */
             readonly startedAt: string;
             readonly status: components["schemas"]["RunStatus"];
             readonly trigger: components["schemas"]["RunTrigger"] | null;
+        };
+        readonly RunSearchBody: {
+            readonly keywords: string;
+            readonly location: string | null;
+            /** Format: int32 */
+            readonly page: number;
         };
         /** @enum {string} */
         readonly RunStage: "collect" | "filter" | "rating" | "evaluate" | "cv";
@@ -2916,6 +2970,8 @@ export interface components {
             readonly titleMatch: string | null;
             readonly watched: boolean;
         };
+        /** @enum {string} */
+        readonly WaitReason: "pause" | "unavailable" | "throttled";
     };
     responses: never;
     parameters: never;
@@ -5348,6 +5404,48 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly runRequests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly page?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["RunRequestsResponse"];
                 };
             };
             /** @description Refused by the server */

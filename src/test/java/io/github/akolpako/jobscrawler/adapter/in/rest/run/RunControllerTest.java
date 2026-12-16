@@ -12,14 +12,17 @@ import io.github.akolpako.jobscrawler.application.port.in.collect.CollectUseCase
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
 import io.github.akolpako.jobscrawler.application.port.in.run.QueryRunsUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.run.RunRequests;
 import io.github.akolpako.jobscrawler.application.port.in.shared.SettingsNotConfiguredException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
+import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -29,6 +32,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -73,8 +77,7 @@ class RunControllerTest {
                           "closed": 0, "merged": 4, "taken": 0, "submitted": 0},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
-             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null,
-             "requests": []}""";
+             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null}""";
 
     @Autowired
     private MockMvcTester mvc;
@@ -94,39 +97,6 @@ class RunControllerTest {
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo("{\"items\": [" + FINISHED_JSON + "], \"page\": 0, \"size\": 50, \"total\": 1}");
-    }
-
-    @Test
-    void list_linkedInRun_returnsItsJournal() {
-        Paging paging = new Paging(0, RunController.PAGE_SIZE);
-        Run linkedIn = Run.restore(new RunSnapshot(
-                "r4",
-                RunStage.COLLECT,
-                "linkedin",
-                false,
-                "launch-1",
-                RunTrigger.SCHEDULE,
-                new RunState.Finished(RunStatus.OK, FINISHED_AT),
-                RunCounters.ZERO,
-                Set.of(),
-                List.of(),
-                STARTED_AT,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                1L,
-                List.of(SourceRequestFixture.create().sentAt(STARTED_AT, 900).build())));
-        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(linkedIn), paging, 1));
-
-        assertThat(mvc.get().uri("/api/runs")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                {"items": [{"id": "r4",
-                            "requests": [{"n": 1, "endpoint": "search", "target": "start=0", "attempt": 1, "sentAt": "2026-11-14T08:00:00Z",
-                              "ms": 900, "status": 429, "outcome": "throttled", "fabric": "prod-lor1",
-                              "pop": "pop-ezh1", "retryAfter": null, "setCookieNames": ["ccookie"]}]}]}""");
     }
 
     @Test
@@ -152,7 +122,10 @@ class RunControllerTest {
                 null,
                 null,
                 2L,
-                List.of()));
+                List.of(SourceRequestFixture.create()
+                        .withN(2)
+                        .answered(999, RequestOutcome.BLOCKED)
+                        .build())));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(FINISHED, failed)), paging, 1));
 
         assertThat(mvc.get().uri("/api/runs?stage=collect"))
@@ -165,7 +138,7 @@ class RunControllerTest {
                                      {"id": "r3", "status": "failed",
                                       "refusal": {"request": 2, "secondsFromStart": 14,
                                                   "headers": ["Retry-After", "X-Li-Uuid"],
-                                                  "searchPage": 2}}]}],
+                                                  "searchPage": 2, "status": 999}}]}],
                  "total": 1}""");
     }
 
@@ -415,5 +388,80 @@ class RunControllerTest {
                 .isProblem(
                         HttpStatus.CONFLICT,
                         "Settings are not configured: finish the onboarding or import a config archive first");
+    }
+
+    @Test
+    void requests_waitingRun_returnsThePageAndWhatItWaitsFor() {
+        Paging paging = new Paging(0, RunController.REQUESTS_PAGE_SIZE);
+        Instant readAt = STARTED_AT.plusSeconds(24);
+        RunState waiting = new RunState.Running(NextAttemptFixture.create()
+                .ofSearch("java", "Zurich", 2)
+                .at(STARTED_AT.plusSeconds(120))
+                .build());
+        ResultPage<SourceRequest> page = new ResultPage<>(
+                List.of(
+                        SourceRequestFixture.create()
+                                .withN(2)
+                                .ofSearch("java", "Zurich", 2)
+                                .sentAt(STARTED_AT.plusSeconds(3), 900)
+                                .build(),
+                        SourceRequestFixture.create()
+                                .ofSearch("java", "Zurich", 1)
+                                .sentAt(STARTED_AT, 700)
+                                .withFound(10)
+                                .build()),
+                paging,
+                2);
+        given(runs.requests("r1", paging)).willReturn(Optional.of(new RunRequests(waiting, readAt, page)));
+
+        assertThat(mvc.get().uri("/api/runs/r1/requests?page=0"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                {"status": "running", "finishedAt": null,
+                 "next": {"reason": "throttled", "at": "2026-11-14T08:02:00Z", "secondsLeft": 96,
+                          "endpoint": "search", "target": "page=2",
+                          "search": {"keywords": "java", "location": "Zurich", "page": 2}, "attempt": 3},
+                 "requests": {
+                   "items": [{"n": 2, "endpoint": "search", "target": "page=2", "attempt": 1,
+                              "sentAt": "2026-11-14T08:00:03Z", "ms": 900, "status": 429, "outcome": "throttled",
+                              "fabric": "prod-lor1", "pop": "pop-ezh1", "retryAfter": null,
+                              "setCookieNames": ["ccookie"],
+                              "search": {"keywords": "java", "location": "Zurich", "page": 2}, "found": null},
+                             {"n": 1, "endpoint": "search", "target": "page=1", "attempt": 1,
+                              "sentAt": "2026-11-14T08:00:00Z", "ms": 700, "status": 200, "outcome": "ok",
+                              "fabric": "prod-lor1", "pop": "pop-ezh1", "retryAfter": null,
+                              "setCookieNames": ["ccookie"],
+                              "search": {"keywords": "java", "location": "Zurich", "page": 1}, "found": 10}],
+                   "page": 0, "size": 100, "total": 2}}""");
+    }
+
+    @Test
+    void requests_endedRunWithoutRecord_returnsAnEmptyPageAndNoNext() {
+        Paging paging = new Paging(0, RunController.REQUESTS_PAGE_SIZE);
+        given(runs.requests("r1", paging))
+                .willReturn(Optional.of(new RunRequests(
+                        FINISHED.state(), FINISHED_AT.plusSeconds(60), new ResultPage<>(List.of(), paging, 0))));
+
+        assertThat(mvc.get().uri("/api/runs/r1/requests"))
+                .hasStatusOk()
+                .bodyJson()
+                .isStrictlyEqualTo("""
+                {"status": "ok", "finishedAt": "2026-11-14T08:10:00Z", "next": null,
+                 "requests": {"items": [], "page": 0, "size": 100, "total": 0}}""");
+    }
+
+    @Test
+    void requests_unknownId_returnsNotFound() {
+        given(runs.requests("r9", new Paging(0, RunController.REQUESTS_PAGE_SIZE)))
+                .willReturn(Optional.empty());
+
+        ProblemAssert.assertThat(mvc.get().uri("/api/runs/r9/requests")).isProblem(HttpStatus.NOT_FOUND, "No run r9");
+    }
+
+    @Test
+    void requests_negativePage_returnsBadRequest() {
+        ProblemAssert.assertThat(mvc.get().uri("/api/runs/r1/requests?page=-1"))
+                .isProblem(HttpStatus.BAD_REQUEST, "page must not be negative");
     }
 }

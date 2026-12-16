@@ -13,6 +13,9 @@ import java.util.Optional;
 /**
  * Journal of pipeline runs. At most one run of a stage and source is running at a time. Every write raises the
  * version; a write of an older version is refused.
+ *
+ * <p>The methods marked as lists are for reading only: their runs carry the last of their
+ * {@link Run#requests() requests} and no version, so {@link #update} refuses them.
  */
 public interface RunRepository {
 
@@ -46,7 +49,7 @@ public interface RunRepository {
     /** The run of the stage and source that started last, in any status. */
     Optional<Run> findLatest(RunStage stage, String source);
 
-    /** Every run, latest start first. */
+    /** Every run, latest start first. A list. */
     ResultPage<Run> findRecent(Paging paging);
 
     /**
@@ -59,6 +62,7 @@ public interface RunRepository {
      * The latest collect runs of the source that sent it requests, latest start first, at most {@code limit}: not
      * marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED}, in any status and dry runs included, with
      * {@code counters.requests} above zero or marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED}.
+     * A list.
      */
     List<Run> findRecentAttempts(String source, int limit);
 
@@ -69,7 +73,7 @@ public interface RunRepository {
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#THROTTLED},
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BUDGET},
      * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED} or
-     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#EMPTY}.
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#EMPTY}. A list.
      */
     List<Run> findRecentSearched(String source, int limit);
 
@@ -82,15 +86,16 @@ public interface RunRepository {
     /** The run of the stage that started last among those the agent submitted to; for evaluation stages. */
     Optional<Run> findLatestSubmitted(RunStage stage);
 
-    /** The runs of one stage that started at {@code since} or later, latest start first. */
+    /** The runs of one stage that started at {@code since} or later, latest start first. A list. */
     List<Run> findStartedSince(RunStage stage, Instant since);
 
-    /** The runs of one stage, latest start first. */
+    /** The runs of one stage, latest start first. A list. */
     ResultPage<Run> findRecent(RunStage stage, Paging paging);
 
     /**
      * Collect runs by launch, latest launch first; {@code total} counts launches. The runs of a launch share its
      * {@link Run#launchId()} and are ordered by source; a run stored before launches existed is a launch of its own.
+     * A list.
      */
     ResultPage<List<Run>> findLaunches(Paging paging);
 }

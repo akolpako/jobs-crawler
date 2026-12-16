@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.in.rest.run;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
@@ -21,6 +22,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
@@ -37,7 +39,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -77,7 +84,8 @@ class RunControllerTest {
                           "closed": 0, "merged": 4, "taken": 0, "submitted": 0},
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
-             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null}""";
+             "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null,
+             "pause": null}""";
 
     @Autowired
     private MockMvcTester mvc;
@@ -87,6 +95,65 @@ class RunControllerTest {
 
     @Autowired
     private CollectUseCase collect;
+
+    private static Run paused(String id, NextRun next) {
+        return Run.restore(new RunSnapshot(
+                id,
+                RunStage.COLLECT,
+                "jobsch",
+                false,
+                "launch-1",
+                RunTrigger.MANUAL,
+                new RunState.Paused(FINISHED_AT, next, 360),
+                RunCounters.ZERO,
+                Set.of(RunMark.SKIPPED),
+                List.of("The source is skipped"),
+                STARTED_AT,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                1L,
+                List.of()));
+    }
+
+    static Stream<Arguments> pausedRuns() {
+        return Stream.of(
+                arguments(new NextRun.Interval(FINISHED_AT), """
+                        {"reason": "interval", "allowedFrom": "2026-11-14T08:10:00Z", "minIntervalMinutes": 360,
+                         "blockedInARow": null}"""),
+                arguments(new NextRun.Blocked(FINISHED_AT, 2, 3), """
+                        {"reason": "blocked", "allowedFrom": "2026-11-14T08:10:00Z", "minIntervalMinutes": 360,
+                         "blockedInARow": 2}"""));
+    }
+
+    @ParameterizedTest
+    @MethodSource("pausedRuns")
+    void get_pausedRun_saysWhyItWasSkipped(NextRun next, String pause) {
+        given(runs.find("r2")).willReturn(Optional.of(paused("r2", next)));
+
+        assertThat(mvc.get().uri("/api/runs/r2"))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("{\"status\": \"failed\", \"marks\": [\"skipped\"], \"pause\": " + pause + "}");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void start_forceGiven_passesItOn(boolean force) {
+        CollectCommand command = new CollectCommand("jobsch", false, RunTrigger.MANUAL, force);
+        given(collect.start(command)).willReturn(List.of("r1"));
+
+        assertThat(mvc.post()
+                        .uri("/api/runs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"source\": \"jobsch\", \"force\": " + force + "}"))
+                .hasStatus(HttpStatus.ACCEPTED);
+        verify(collect).start(command);
+    }
 
     @Test
     void list_storedRuns_returnsPageOfRuns() {

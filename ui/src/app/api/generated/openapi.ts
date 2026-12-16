@@ -1355,6 +1355,7 @@ export interface components {
         };
         readonly CollectRequest: {
             readonly dryRun?: boolean | null;
+            readonly force?: boolean | null;
             readonly source?: string | null;
         };
         readonly CollectResponse: {
@@ -2498,6 +2499,16 @@ export interface components {
             readonly secondsLeft: number;
             readonly target: string;
         };
+        readonly RunPauseBody: {
+            /** Format: date-time */
+            readonly allowedFrom: string;
+            /** Format: int32 */
+            readonly blockedInARow: number | null;
+            /** Format: int32 */
+            readonly minIntervalMinutes: number;
+            /** @enum {string} */
+            readonly reason: "interval" | "blocked";
+        };
         readonly RunRefusalBody: {
             readonly headers: readonly string[];
             /** Format: int32 */
@@ -2560,6 +2571,7 @@ export interface components {
             readonly launchId: string | null;
             readonly marks: readonly components["schemas"]["RunMark"][];
             readonly model: string | null;
+            readonly pause: components["schemas"]["RunPauseBody"] | null;
             readonly refusal: components["schemas"]["RunRefusalBody"] | null;
             readonly source: string | null;
             readonly stage: components["schemas"]["RunStage"];

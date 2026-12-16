@@ -10,6 +10,7 @@ import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -58,6 +59,8 @@ public final class RunFixture {
     private List<SourceRequest> requests = List.of();
     private @Nullable NextAttempt nextAttempt;
     private List<String> survivedErrors = List.of();
+    private @Nullable NextRun pausedBy;
+    private int pausedInterval;
 
     private RunFixture(
             RunStage stage, @Nullable String source, @Nullable String launchId, @Nullable RunTrigger trigger) {
@@ -275,6 +278,13 @@ public final class RunFixture {
         return this;
     }
 
+    /** Skipped at its start because {@code next} held its source, with this minimum interval. */
+    public RunFixture paused(NextRun next, int minIntervalMinutes) {
+        this.pausedBy = next;
+        this.pausedInterval = minIntervalMinutes;
+        return this;
+    }
+
     public Run build() {
         String launch = launchId;
         RunTrigger startedBy = trigger;
@@ -314,7 +324,10 @@ public final class RunFixture {
         }
         Instant finished = finishedAMinuteLater ? startedAt.plus(Duration.ofMinutes(1)) : finishedAt;
         String failure = error;
-        if (finished != null && failure != null) {
+        NextRun held = pausedBy;
+        if (held != null) {
+            run.skipPaused(held, pausedInterval, "The source is skipped", startedAt);
+        } else if (finished != null && failure != null) {
             run.fail(failure, finished);
         } else if (finished != null) {
             run.succeed(finished);

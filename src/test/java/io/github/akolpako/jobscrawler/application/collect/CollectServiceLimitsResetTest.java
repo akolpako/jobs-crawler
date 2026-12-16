@@ -122,7 +122,7 @@ class CollectServiceLimitsResetTest extends CollectHarness {
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
                     .hasMarks(RunMark.SKIPPED)
-                    .hasFailedWith("'jobsch' blocked the last 1 attempt, the source is cooling down and skipped;"
+                    .hasFailedWith("jobsch site blocked the last 1 attempt, the source is cooling down and skipped;"
                             + " the next run is allowed from 2026-11-14T16:00:30Z");
         }
     }

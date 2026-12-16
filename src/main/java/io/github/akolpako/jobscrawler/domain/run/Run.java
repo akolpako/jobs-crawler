@@ -110,7 +110,7 @@ public final class Run {
                     "Run " + id + " of CV advice for " + advice.target() + " has source " + source);
         }
         StopReason reason = advice.stopReason();
-        if ((reason != null) != state instanceof RunState.Finished
+        if ((reason != null) != state instanceof RunState.Ended
                 || (reason != null && reason.status() != state.status())) {
             throw new IllegalArgumentException("Run " + id + " is " + state.status() + " but ended " + reason);
         }
@@ -136,7 +136,7 @@ public final class Run {
                 yield true;
             }
         };
-        if (ended != state instanceof RunState.Finished) {
+        if (ended != state instanceof RunState.Ended) {
             throw new IllegalArgumentException(
                     "Run " + id + " is " + state.status() + (ended ? " with" : " without") + " the reason of its end");
         }
@@ -424,6 +424,19 @@ public final class Run {
         finish(RunStatus.FAILED, now);
     }
 
+    /**
+     * Ends a collect run that sends nothing because its source is paused: failed, marked {@link RunMark#SKIPPED}.
+     *
+     * @param error              English, for the journal
+     * @param minIntervalMinutes {@code limits.minIntervalMinutes} of the source now
+     */
+    public void skipPaused(NextRun next, int minIntervalMinutes, String error, Instant now) {
+        requireNotBuiltIn();
+        mark(RunMark.SKIPPED);
+        addError(error);
+        state = new RunState.Paused(now, next, minIntervalMinutes);
+    }
+
     /** Records the models a run of the built-in evaluation chose; they stay until its end. */
     public void chooseModels(ChosenModels models) {
         requireRunning();
@@ -608,7 +621,7 @@ public final class Run {
 
     /** When the run ended; empty while it is {@link RunStatus#RUNNING}. */
     public Optional<Instant> finishedAt() {
-        return state instanceof RunState.Finished finished ? Optional.of(finished.at()) : Optional.empty();
+        return state instanceof RunState.Ended ended ? Optional.of(ended.at()) : Optional.empty();
     }
 
     /**

@@ -3,7 +3,6 @@ package io.github.akolpako.jobscrawler.application.collect;
 import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.domain.config.Settings;
-import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import java.time.Instant;
@@ -19,7 +18,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Stores the runs of one start of the collector under a shared launch id. A source whose previous run started less
  * than {@code limits.minIntervalMinutes} ago, or that is cooling down after blocks, ends skipped at once and sends no
- * request. After the last source of a collection that is not a dry run, the logos its postings showed are
+ * request, unless the command forces the collection. After the last source of a collection that is not a dry run, the logos its postings showed are
  * downloaded for the companies that have none, still under the collect lock.
  */
 public final class LaunchRuns {
@@ -50,12 +49,15 @@ public final class LaunchRuns {
         try {
             for (SelectedSource source : selected) {
                 String id = source.config().id();
-                Optional<NextRun> next = journal.coolingUntil(source.config(), now);
+                Optional<NextRun> next =
+                        command.force() ? Optional.empty() : journal.coolingUntil(source.config(), now);
                 Run run = journal.start(id, command, launchId, now);
                 inserted.add(run);
                 runIds.add(Objects.requireNonNull(run.id(), "inserted run has no id"));
                 if (next.isPresent()) {
-                    inserted.set(inserted.size() - 1, journal.skip(run, skipReason(source.config(), next.get()), now));
+                    int minInterval = source.config().limits().minIntervalMinutes();
+                    String reason = skipReason(source.adapter().badge().name(), minInterval, next.get());
+                    inserted.set(inserted.size() - 1, journal.skip(run, next.get(), minInterval, reason, now));
                     continue;
                 }
                 ready.add(collections.create(source.adapter(), source.config(), settings, appliedLinks, run));
@@ -85,18 +87,21 @@ public final class LaunchRuns {
         }
     }
 
-    private static String skipReason(SourceConfig config, NextRun next) {
-        String id = config.id();
+    private static String skipReason(String name, int minIntervalMinutes, NextRun next) {
         return switch (next) {
             case NextRun.Interval interval ->
-                "The previous run of '" + id + "' started less than "
-                        + config.limits().minIntervalMinutes()
-                        + " minutes ago (limits.minIntervalMinutes), the source is"
-                        + " skipped; the next run is allowed from " + interval.at();
+                "The previous run of " + name + " started less than " + length(minIntervalMinutes)
+                        + " ago, the source is skipped; the next run is allowed from " + interval.at();
             case NextRun.Blocked blocked ->
-                "'" + id + "' blocked the last " + blocked.inARow()
+                name + " blocked the last " + blocked.inARow()
                         + (blocked.inARow() == 1 ? " attempt" : " attempts in a row") + ", the source is cooling down"
                         + " and skipped; the next run is allowed from " + blocked.at();
         };
+    }
+
+    private static String length(int minutes) {
+        boolean hours = minutes % 60 == 0;
+        int count = hours ? minutes / 60 : minutes;
+        return count + (hours ? " hour" : " minute") + (count == 1 ? "" : "s");
     }
 }

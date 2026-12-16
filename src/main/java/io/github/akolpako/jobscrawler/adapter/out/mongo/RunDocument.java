@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
+import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
@@ -34,6 +35,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import org.bson.types.Decimal128;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
@@ -59,6 +61,8 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                        existed
  * @param nextAttempt     the attempt a running collect run waits for; absent in every other run, between two attempts
  *                        and in runs stored before it existed
+ * @param pause           exactly in a collect run skipped because its source was paused; absent in every other run and
+ *                        in runs skipped before it existed
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
  *                startup sets it to 0
  */
@@ -85,6 +89,7 @@ public record RunDocument(
         @Nullable CvAdviceDocument cvAdvice,
         @Nullable List<RequestDocument> requests,
         @Nullable NextAttemptDocument nextAttempt,
+        @Nullable PauseDocument pause,
         @Version @Nullable Long version) {
 
     public static final String COLLECTION = "runs";
@@ -114,6 +119,7 @@ public record RunDocument(
                         ? null
                         : run.requests().stream().map(RequestDocument::from).toList(),
                 NextAttemptDocument.from(run.state()),
+                PauseDocument.from(run.state()),
                 run.version());
     }
 
@@ -124,8 +130,13 @@ public record RunDocument(
             throw new IllegalArgumentException("Run " + id + " is " + status + (end == null ? " without" : " with")
                     + " finishedAt: a run has it exactly when it is no longer running");
         }
+        PauseDocument paused = pause;
+        if (paused != null && (parsed != RunStatus.FAILED || end == null)) {
+            throw new IllegalArgumentException(
+                    "Run " + id + " is " + status + " but has a pause: only a failed run has");
+        }
         if (end != null) {
-            return new RunState.Finished(parsed, end);
+            return paused == null ? new RunState.Finished(parsed, end) : paused.toDomain(end);
         }
         NextAttemptDocument next = nextAttempt;
         return new RunState.Running(next == null ? null : next.toDomain());
@@ -179,6 +190,47 @@ public record RunDocument(
         return stored == null
                 ? List.of()
                 : stored.stream().map(RequestDocument::toDomain).toList();
+    }
+
+    /**
+     * Why a skipped run was held back.
+     *
+     * @param reason        {@code interval} or {@code blocked}
+     * @param blockedInARow only with {@code blocked}
+     * @param searchPage    only with {@code blocked}, and only when the refused request was a search
+     */
+    record PauseDocument(
+            String reason,
+            Instant allowedFrom,
+            int minIntervalMinutes,
+            @Nullable Integer blockedInARow,
+            @Nullable Integer searchPage) {
+
+        private static final String INTERVAL = "interval";
+        private static final String BLOCKED = "blocked";
+
+        static @Nullable PauseDocument from(RunState state) {
+            if (!(state instanceof RunState.Paused paused)) {
+                return null;
+            }
+            int minutes = paused.minIntervalMinutes();
+            return switch (paused.next()) {
+                case NextRun.Interval interval -> new PauseDocument(INTERVAL, interval.at(), minutes, null, null);
+                case NextRun.Blocked blocked ->
+                    new PauseDocument(BLOCKED, blocked.at(), minutes, blocked.inARow(), blocked.searchPage());
+            };
+        }
+
+        RunState.Paused toDomain(Instant end) {
+            NextRun next = switch (reason) {
+                case INTERVAL -> new NextRun.Interval(allowedFrom);
+                case BLOCKED ->
+                    new NextRun.Blocked(
+                            allowedFrom, Objects.requireNonNull(blockedInARow, "blockedInARow"), searchPage);
+                default -> throw new IllegalArgumentException("Unknown reason of a pause: " + reason);
+            };
+            return new RunState.Paused(end, next, minIntervalMinutes);
+        }
     }
 
     /**

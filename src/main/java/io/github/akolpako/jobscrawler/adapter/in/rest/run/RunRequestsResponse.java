@@ -26,7 +26,7 @@ record RunRequestsResponse(
     static RunRequestsResponse from(RunRequests run) {
         return new RunRequestsResponse(
                 ApiKeys.of(run.state().status()),
-                run.state() instanceof RunState.Finished finished ? finished.at() : null,
+                run.state() instanceof RunState.Ended ended ? ended.at() : null,
                 RunNextAttemptBody.from(run),
                 PageResponse.of(run.requests(), RunRequestBody::from));
     }

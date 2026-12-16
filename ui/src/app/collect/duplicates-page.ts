@@ -23,6 +23,7 @@ import { injectCompareRoute } from '../routing/compare-route';
 import { SiteMarks } from '../shared/compare/compare';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { LoadProblem } from '../shared/load-problem/load-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { Pill } from '../shared/pill/pill';
 import { NgTemplateOutlet } from '@angular/common';
 import { phoneWidth } from '../evaluate/phone';
@@ -133,6 +134,7 @@ function ordered(pair: DuplicatePair): [DuplicateVacancy | null, DuplicateVacanc
     Timeline,
     CompareHost,
     LoadProblem,
+    StageProblems,
     Pill,
     NgTemplateOutlet,
     WriteControl,

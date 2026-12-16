@@ -39,7 +39,7 @@ import { Sheet } from '../shared/sheet/sheet';
 import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { EvalList, EvalRow } from './eval-list';
-import { EvaluationProblem } from './evaluation-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { sourceFacts } from './filtered-view';
 import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
@@ -102,7 +102,7 @@ export function batchText(
     StatusIcon,
     RouterLink,
     KeyHints,
-    EvaluationProblem,
+    StageProblems,
     WriteControl,
   ],
   template: `
@@ -114,7 +114,7 @@ export function batchText(
           </div>
         </div>
         @if (ready()) {
-          <app-evaluation-problem />
+          <app-stage-problems stage="evaluate" [skipped]="false" />
           <app-toolbar
             [segments]="segments()"
             [selected]="segment()"

@@ -12,6 +12,7 @@
     </div>
     <!-- The filters, the list and the pane come together once the reads that set their heights answer. -->
     @if (ready()) {
+      <app-stage-problems stage="collect" />
       <app-toolbar
         [segments]="segments()"
         [selected]="segment()"

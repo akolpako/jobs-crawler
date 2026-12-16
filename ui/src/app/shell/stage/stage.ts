@@ -10,21 +10,17 @@ import { StageAct, stageTip, StageView } from './stage-view';
  * One stage: picture, name and marks, a link to its screen. Marks: `AI` with the number waiting for evaluation (pale
  * when nothing waits), amber `!` on a problem, violet number waiting for the user, the round button of Collect and
  * Evaluate (play, Stop while the built-in evaluation runs, grey when it cannot start).
- * `strip` is a tab; `large` (Digest) a tile with the marks on its corners and its name under it, nothing more. A stage
- * has one bubble, on its link: the problem or the state of its run and its numbers; the marks carry none of their own.
- * In the strip a count over 99 reads `99+`, the exact one is in the bubble; under 900px only the open stage shows its
- * name, so all five fit on a phone.
+ * `strip` is a tab with no bubble: its problem is told on the screen of the stage, its counts and problem to a screen
+ * reader in the link. A count over 99 reads `99+`; under 900px only the open stage shows its name, so all five fit on
+ * a phone. `large` (Digest) is a tile with the marks on its corners and its name under it, with one bubble on its link:
+ * the problem or the state of its run and its numbers; the marks carry none of their own.
  */
 @Component({
   selector: 'li[app-stage]',
   imports: [RouterLink, StagePicture, Tip, WriteControl],
   template: `
     @if (size() === 'strip') {
-      <a
-        [routerLink]="stage().link"
-        [appTip]="tip()"
-        [attr.aria-current]="current() ? 'page' : null"
-      >
+      <a [routerLink]="stage().link" [attr.aria-current]="current() ? 'page' : null">
         <app-stage-picture
           class="pic"
           [key]="stage().key"
@@ -157,7 +153,7 @@ export class Stage {
   readonly act = output<StageAct>();
 
   protected readonly t = inject(I18n).t;
-  /** The bubble of the stage; none when it has nothing to say beyond its name. */
+  /** The bubble of the tile; none when the stage has nothing to say beyond its name. */
   protected readonly tip = computed(() => {
     const parts = stageTip(this.stage());
     return parts ? this.t().pipeline.tip(this.stage().name, parts) : null;

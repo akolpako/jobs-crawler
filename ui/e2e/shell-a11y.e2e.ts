@@ -36,8 +36,57 @@ test.describe('Shell', () => {
     await expect(page).toHaveURL(/\/collect\/runs$/);
   });
 
+  for (const viewport of [WIDE, PHONE]) {
+    test.describe(`the strip at ${viewport.width}px`, () => {
+      test.use({ viewport, hasTouch: true });
+
+      test('opens no bubble on a stage: mouse, keyboard or long press', async ({ page }) => {
+        await page.goto('/review');
+        const links = page.locator('header li.stage > a:not(.run)');
+        await expect(links).toHaveCount(5);
+        const finger = await page.context().newCDPSession(page);
+
+        for (const link of await links.all()) {
+          await link.hover();
+          await expect(page.locator('.tip-bubble')).toBeHidden();
+          await link.focus();
+          await expect(page.locator('.tip-bubble')).toBeHidden();
+          const box = (await link.boundingBox())!;
+          const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          await finger.send('Input.dispatchTouchEvent', {
+            type: 'touchStart',
+            touchPoints: [point],
+          });
+          await page.waitForTimeout(700);
+          await expect(page.locator('.tip-bubble')).toBeHidden();
+          await finger.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+        }
+      });
+    });
+  }
+
   test.describe('on a phone', () => {
     test.use({ viewport: PHONE });
+
+    for (const view of ['runs', 'raw', 'duplicates']) {
+      test(`says what is wrong with a source on Collect → ${view}`, async ({ page }) => {
+        await page.route(/\/api\/pipeline$/, async (route) => {
+          const response = await route.fetch();
+          const pipeline = await response.json();
+          const empty = { kind: 'source_empty', source: 'jobsch', name: 'jobs.ch' };
+          await route.fulfill({
+            response,
+            json: { ...pipeline, attention: [empty, ...pipeline.attention] },
+          });
+        });
+        await page.goto(`/collect/${view}`);
+
+        await expect(
+          page.getByText('jobs.ch found nothing: the site may have changed.'),
+        ).toBeVisible();
+        await expectAccessible(page, 'app-stage-problems');
+      });
+    }
 
     test('keeps the title of the screen for a screen reader', async ({ page }) => {
       await page.goto('/collect/runs');

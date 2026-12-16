@@ -156,7 +156,7 @@ test.describe('Built-in evaluation', () => {
       'Evaluation stopped: no known model is available to the API key.',
     );
     await page.goto('/evaluate');
-    const problem = page.locator('app-evaluation-problem');
+    const problem = page.locator('app-stage-problems');
     await expect(problem).toContainText(
       'Evaluation stopped: no known model is available to the API key.',
     );

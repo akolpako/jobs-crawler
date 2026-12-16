@@ -29,6 +29,7 @@ import { collectQuestion } from './collect-question';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { LoadProblem } from '../shared/load-problem/load-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { Pager } from '../shared/pager/pager';
 import { Pill, PillTone } from '../shared/pill/pill';
 import { Sheet } from '../shared/sheet/sheet';
@@ -82,6 +83,7 @@ const NEW_SHOWN = 3;
     StatusIcon,
     EmptyState,
     LoadProblem,
+    StageProblems,
     AttentionList,
     WriteControl,
     Tip,

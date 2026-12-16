@@ -21,6 +21,7 @@ import { placeText, shortDay } from '../review/review-view';
 import { I18n } from '../i18n/i18n';
 import { Chip } from '../shared/chip/chip';
 import { LoadProblem } from '../shared/load-problem/load-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { Tip } from '../shared/tip/tip';
 import { shownOnce } from '../shared/shown-once';
 import { offered, storedCountries } from './offered-sources';
@@ -129,6 +130,7 @@ export function titleWhy(t: Catalog, vacancy: VacancySummary): string {
     Chip,
     Tip,
     LoadProblem,
+    StageProblems,
   ],
   templateUrl: './raw-page.html',
   styles: `

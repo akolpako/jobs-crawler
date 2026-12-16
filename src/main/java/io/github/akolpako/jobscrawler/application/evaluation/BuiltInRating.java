@@ -88,12 +88,26 @@ final class BuiltInRating {
             stop = rate(batch);
         } catch (ProviderException e) {
             batches.release(batch);
+            translateBeforeFailing(e);
             throw e;
         }
+        translateAccepted();
+        return stop;
+    }
+
+    /** The ratings stored before the failure left the queue, so no later run would translate them. */
+    private void translateBeforeFailing(ProviderException failure) {
+        try {
+            translateAccepted();
+        } catch (ProviderException e) {
+            failure.addSuppressed(e);
+        }
+    }
+
+    private void translateAccepted() {
         List<Vacancy> rated = List.copyOf(accepted);
         accepted.clear();
         followUps.translations().translate(rated);
-        return stop;
     }
 
     /**

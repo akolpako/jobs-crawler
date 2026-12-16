@@ -220,9 +220,10 @@ export class DuplicatesPage {
     SEGMENTS.includes(this.segment()) ? '' : this.segment(),
   );
 
-  /** The list, its filters and the pane come together once the pairs and the sources answer. */
+  /** The list, its filters and the pane come together once the pairs, the sources and the pipeline answer. */
   protected readonly ready = shownOnce(
     () =>
+      !this.pipeline.loading() &&
       (this.pairs.hasValue() || this.pairs.error() !== undefined) &&
       (this.sources.hasValue() || this.sources.error() !== undefined),
   );

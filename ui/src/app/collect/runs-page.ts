@@ -303,9 +303,10 @@ export class RunsPage {
     return cells.filter((cell): cell is { label: string; value: number } => cell.value !== '');
   }
 
-  /** The form, the list and the pane come together once the runs and the sources answer, so nothing moves. */
+  /** The form, the list and the pane come together once the runs, the sources and the pipeline answer. */
   protected readonly ready = shownOnce(
     () =>
+      !this.pipeline.loading() &&
       (this.launches.hasValue() || this.launches.error() !== undefined) &&
       (this.sources.hasValue() || this.sources.error() !== undefined),
   );

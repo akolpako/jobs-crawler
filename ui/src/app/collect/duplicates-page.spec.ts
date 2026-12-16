@@ -14,6 +14,7 @@ import {
 } from '../duplicates/test-data';
 import { DuplicatesPage, segmentCount, segmentVerdicts } from './duplicates-page';
 import { Formats } from '../i18n/i18n';
+import { attention, PIPELINE } from '../pipeline/test-data';
 
 const F = new Formats('en-GB');
 
@@ -153,6 +154,35 @@ describe('DuplicatesPage', () => {
   afterEach(() => {
     http.match('/api/pipeline');
     http.verify();
+  });
+
+  it('draws nothing of the list before the pipeline, then the problem with the list', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'collect/duplicates', component: DuplicatesPage }]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    harness = await RouterTestingHarness.create();
+    void harness.navigateByUrl('/collect/duplicates');
+    await vi.waitFor(() => listRequest().flush(page([])));
+    http.expectOne('/api/sources').flush([]);
+    const pipeline = await vi.waitFor(() => http.expectOne('/api/pipeline'));
+    await new Promise((resolve) => setTimeout(resolve));
+    harness.detectChanges();
+    element = harness.routeNativeElement as HTMLElement;
+
+    expect(element.querySelector('app-toolbar')).toBeNull();
+
+    pipeline.flush({
+      ...PIPELINE,
+      attention: [attention({ kind: 'source_empty', name: 'jobs.ch' })],
+    });
+    await settle();
+
+    expect(element.querySelector('app-stage-problems .text')?.textContent).toContain('jobs.ch');
+    expect(element.querySelector('app-toolbar')).not.toBeNull();
   });
 
   it('asks for every verdict but no duplicate', async () => {

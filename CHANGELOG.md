@@ -13,6 +13,7 @@ The first version. What the program does:
 - A model that fills an optional part of its answer with blank strings, such as the rejection next to a rating, is read as if it left the part out: the vacancy keeps its rating. A rejection filled only in part is refused, and the model is told how to correct it.
 - Web UI on <http://localhost:8731>, in English, Russian or German: Digest, Collect, Evaluate, Review (shortlist, reject, watch list, duplicates), Prepare (your CV: what an applicant tracking system reads, recommendations for it), Applied, Companies with briefs and logos, and Settings (places, schedule, export and import).
 - On Collect → Runs the source list, "Dry run" and "Collect now" stay in one row at every window width: the source list gives way, and in a narrow pane the other two get smaller.
+- The source list of that row offers only the sources that are switched on. A source switched off since the screen was opened gets no request.
 - Backup and restore of the database with `scripts/backup.sh` and `scripts/restore.sh`; the export of the configuration as a preset.
 
 ### Updating

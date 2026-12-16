@@ -1875,7 +1875,7 @@ export const en = {
       form: 'Collect now',
       source: 'Source',
       allEnabled: 'All enabled sources',
-      disabled: ' (disabled)',
+      sourceOff: (name: string) => `${name} is switched off, so nothing was sent.`,
       dryRun: 'Dry run',
       dryRunHint: 'A dry run only searches and counts: it saves nothing.',
       collectNow: 'Collect now',

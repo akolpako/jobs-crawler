@@ -15,13 +15,14 @@ import { Router, RouterLink } from '@angular/router';
 import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { isSkipped, Run } from '../api/run';
+import { SourceConfig } from '../api/source';
 import { failedReads, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
-import { collectQuestionNow } from './collect-question';
+import { collectQuestion } from './collect-question';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { EmptyState } from '../shared/empty-state/empty-state';
 import { LoadProblem } from '../shared/load-problem/load-problem';
@@ -106,7 +107,17 @@ export class RunsPage {
   protected readonly sourceList = computed(() => readList(this.sources));
   private readonly side = inject(SideReads, { optional: true })?.sideReads ?? [];
 
-  protected readonly collect = signal({ source: '', dryRun: false });
+  /** The sources a start can name; the server would also collect a disabled one. */
+  protected readonly startable = computed(() => this.sourceList().filter(canStart));
+
+  /** What the form asks for; a picked source that stops being offered falls back to all enabled ones. */
+  protected readonly collect = linkedSignal<readonly SourceConfig[], CollectChoice>({
+    source: () => this.startable(),
+    computation: (offered, previous) => {
+      const choice = previous?.value ?? { source: '', dryRun: false };
+      return offered.some((s) => s.id === choice.source) ? choice : { ...choice, source: '' };
+    },
+  });
   protected readonly collectForm = form(this.collect);
   protected readonly collectMessage = signal<CollectMessage | null>(null);
 
@@ -303,7 +314,16 @@ export class RunsPage {
     const ask = { source: source || null, dryRun };
     this.collectMessage.set(null);
     const words = { t: this.t(), f: this.i18n.formats() };
-    if (!(await this.confirmation.ask(await collectQuestionNow(words, this.api, ask))))
+    // Read fresh: the budget and rest of a source change by the minute, and it may have been switched off.
+    const sources = await this.api.readSources().catch(() => null);
+    const gone = sources?.find((s) => s.id === ask.source && !canStart(s));
+    if (gone) {
+      const text = this.t().collect.runs.sourceOff(gone.badge?.name ?? gone.id);
+      this.collectMessage.set({ kind: 'warn', text, skipped: [] });
+      this.sources.reload();
+      return false;
+    }
+    if (!(await this.confirmation.ask(collectQuestion(words, sources, ask, new Date()))))
       return false;
     try {
       const started = await this.api.startCollection(ask);
@@ -331,6 +351,17 @@ export class RunsPage {
     this.launches.reload();
     return shown;
   };
+}
+
+/** What the start form holds; an empty source is every enabled one. */
+interface CollectChoice {
+  readonly source: string;
+  readonly dryRun: boolean;
+}
+
+/** Whether a start may name the source: it is switched on and this server can collect it. */
+function canStart(source: SourceConfig): boolean {
+  return source.enabled && source.adapter;
 }
 
 /** A new vacancy of a start in its pane. */

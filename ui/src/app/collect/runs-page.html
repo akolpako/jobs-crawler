@@ -21,11 +21,8 @@
             [attr.aria-label]="t().collect.runs.source"
           >
             <option value="">{{ t().collect.runs.allEnabled }}</option>
-            @for (source of sourceList(); track source.id) {
-              <option [value]="source.id">
-                {{ source.badge?.name ?? source.id
-                }}{{ source.enabled ? '' : t().collect.runs.disabled }}
-              </option>
+            @for (source of startable(); track source.id) {
+              <option [value]="source.id">{{ source.badge?.name ?? source.id }}</option>
             }
           </select>
           <label class="check" [appTip]="t().collect.runs.dryRunHint">

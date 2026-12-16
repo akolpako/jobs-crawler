@@ -1837,7 +1837,7 @@ export const de: Catalog = {
       form: 'Jetzt sammeln',
       source: 'Quelle',
       allEnabled: 'Alle aktiven Quellen',
-      disabled: ' (inaktiv)',
+      sourceOff: (name) => `${name} ist inaktiv, daher wurde nichts gesendet.`,
       dryRun: 'Probelauf',
       dryRunHint: 'Ein Probelauf sucht und zählt nur: Er speichert nichts.',
       collectNow: 'Jetzt sammeln',

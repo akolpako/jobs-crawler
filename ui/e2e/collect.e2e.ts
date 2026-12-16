@@ -52,7 +52,12 @@ test.describe('The start of a run', () => {
     await page.route('**/api/sources', async (route) => {
       const response = await route.fetch();
       const [first, ...rest] = await response.json();
-      const long = { ...first, enabled: false, badge: { ...first.badge, name: LONG_SOURCE } };
+      const long = {
+        ...first,
+        enabled: true,
+        adapter: true,
+        badge: { ...first.badge, name: LONG_SOURCE },
+      };
       await route.fulfill({ response, json: [long, ...rest] });
     });
   });

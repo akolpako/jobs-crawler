@@ -179,6 +179,100 @@ describe('RunsPage', () => {
     expect(pane().querySelector('.note a')?.textContent?.trim()).toBe('All 9');
   });
 
+  describe('the new vacancies between two polls', () => {
+    const rows = () =>
+      [...pane().querySelectorAll('app-who')].map((who) => who.textContent?.trim());
+
+    async function freshRequest(): Promise<TestRequest> {
+      return vi.waitFor(() => {
+        TestBed.tick();
+        const [request] = http
+          .match((request) => request.url === '/api/vacancies')
+          .filter((request) => !request.cancelled);
+        expect(request).toBeDefined();
+        return request;
+      });
+    }
+
+    function answerWith(request: TestRequest, ...roles: string[]): Promise<unknown> {
+      const items = roles.map((role) => summary({ id: role, role }));
+      request.flush({ items, page: 0, size: 20, total: items.length });
+      return fixture.whenStable();
+    }
+
+    async function poll(): Promise<TestRequest> {
+      TestBed.inject(PipelineStore).collected();
+      await vi.waitFor(() => {
+        TestBed.tick();
+        http.expectOne(LAUNCHES_URL).flush(page([launch(), launch({ launchId: 'l2' })]));
+      });
+      answerPipeline();
+      return freshRequest();
+    }
+
+    beforeEach(async () => {
+      TestBed.tick();
+      http.expectOne(LAUNCHES_URL).flush(page([launch(), launch({ launchId: 'l2' })]));
+      await answerWith(await freshRequest(), 'First role');
+    });
+
+    it('keeps the rows until the answer replaces them', async () => {
+      const request = await poll();
+      fixture.detectChanges();
+
+      expect(rows()).toEqual([expect.stringContaining('First role')]);
+
+      await answerWith(request, 'Second role', 'First role');
+
+      expect(rows()).toEqual([
+        expect.stringContaining('Second role'),
+        expect.stringContaining('First role'),
+      ]);
+    });
+
+    it('keeps the rows when the read fails, and Retry reads again', async () => {
+      (await poll()).flush(null, { status: 503, statusText: 'Down' });
+      await fixture.whenStable();
+
+      expect(rows()).toHaveLength(1);
+
+      element.querySelector<HTMLButtonElement>('app-load-problem button')!.click();
+      const retried = await freshRequest();
+      fixture.detectChanges();
+
+      expect(rows()).toHaveLength(1);
+
+      await answerWith(retried, 'Second role');
+
+      expect(rows()).toEqual([expect.stringContaining('Second role')]);
+      expect(element.querySelector('app-load-problem')).toBeNull();
+    });
+
+    it('keeps the load problem while the next poll reads again', async () => {
+      (await poll()).flush(null, { status: 503, statusText: 'Down' });
+      await fixture.whenStable();
+
+      await poll();
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-load-problem')).not.toBeNull();
+      expect(rows()).toHaveLength(1);
+    });
+
+    it('shows no rows of the previous start after another is picked', async () => {
+      (element.querySelectorAll('app-run-list .runrow')[1] as HTMLElement).click();
+      const request = await freshRequest();
+      fixture.detectChanges();
+
+      expect(rows()).toEqual([]);
+
+      request.flush(null, { status: 503, statusText: 'Down' });
+      await fixture.whenStable();
+
+      expect(rows()).toEqual([]);
+    });
+  });
+
   it('marks a dry run and reads no new vacancies for it', async () => {
     await answerLaunches([launch({ dryRun: true })]);
 

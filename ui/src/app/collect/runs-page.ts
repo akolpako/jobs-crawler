@@ -16,7 +16,8 @@ import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { isSkipped, Run } from '../api/run';
 import { SourceConfig } from '../api/source';
-import { failedReads, readList } from '../api/failed-reads';
+import { VacancyPage } from '../api/vacancy';
+import { failedReads, Read, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
 import type { Catalog } from '../i18n/en';
 import { problemMessage } from '../api/problem';
@@ -190,31 +191,54 @@ export class RunsPage {
     return { status: [], launchId: detail.launch.launchId, source: '', q: '', page: 0 };
   });
 
+  /**
+   * The new vacancies and the failure last answered for the start shown. A poll reads them again, and both stay until
+   * its answer: the block of the pane and the load problem keep their places.
+   */
+  private readonly freshRead = linkedSignal<FreshAnswer, FreshKept>({
+    source: () => ({
+      launchId: this.detail()?.launch.launchId,
+      found: this.freshOfLaunch.hasValue() ? this.freshOfLaunch.value() : undefined,
+      error: this.freshOfLaunch.error(),
+      loading: this.freshOfLaunch.isLoading(),
+    }),
+    computation: ({ launchId, found, error, loading }, previous) => {
+      const kept = previous?.value.launchId === launchId ? previous?.value : undefined;
+      return {
+        launchId,
+        found: found ?? kept?.found,
+        error: error ?? (loading ? kept?.error : undefined),
+      };
+    },
+  });
+  private readonly freshProblem: Read = {
+    error: computed(() => this.freshRead().error),
+    reload: () => this.freshOfLaunch.reload(),
+  };
+
   protected readonly failed = failedReads(
     () => this.t().problem,
-    () => [this.launches, this.sources, this.freshOfLaunch, ...this.side],
+    () => [this.launches, this.sources, this.freshProblem, ...this.side],
   );
 
   protected readonly freshRows = computed<TableRow<FreshRow>[]>(() => {
     const detail = this.detail();
-    if (!detail || detail.fresh === 0 || !this.freshOfLaunch.hasValue()) return [];
-    return this.freshOfLaunch
-      .value()
-      .items.slice(0, NEW_SHOWN)
-      .map((vacancy) => {
-        const status = rawStatus(this.t(), vacancy);
-        return {
-          key: vacancy.id,
-          data: {
-            role: vacancy.role,
-            company: vacancy.company,
-            logo: this.logos.logo(vacancy.companyId),
-            status: status.text,
-            tone: status.tone,
-            hint: status.hint ?? null,
-          },
-        };
-      });
+    const found = this.freshRead().found;
+    if (!detail || detail.fresh === 0 || !found) return [];
+    return found.items.slice(0, NEW_SHOWN).map((vacancy) => {
+      const status = rawStatus(this.t(), vacancy);
+      return {
+        key: vacancy.id,
+        data: {
+          role: vacancy.role,
+          company: vacancy.company,
+          logo: this.logos.logo(vacancy.companyId),
+          status: status.text,
+          tone: status.tone,
+          hint: status.hint ?? null,
+        },
+      };
+    });
   });
 
   protected readonly freshColumns = computed<readonly Column[]>(() => {
@@ -373,6 +397,17 @@ interface FreshRow {
   readonly tone: PillTone;
   readonly hint: string | null;
 }
+
+/** What the read of the new vacancies of a start says now. */
+interface FreshAnswer {
+  readonly launchId: string | undefined;
+  readonly found: VacancyPage | undefined;
+  readonly error: unknown;
+  readonly loading: boolean;
+}
+
+/** What stays on screen of that read. */
+type FreshKept = Omit<FreshAnswer, 'loading'>;
 
 interface CollectMessage {
   readonly kind: 'ok' | 'warn' | 'error';

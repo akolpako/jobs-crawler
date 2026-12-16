@@ -2,8 +2,10 @@ package io.github.akolpako.jobscrawler.adapter.out.source.tecnoempleo;
 
 import io.github.akolpako.jobscrawler.adapter.out.source.CrawlerUserAgent;
 import io.github.akolpako.jobscrawler.adapter.out.source.RetryAfter;
+import io.github.akolpako.jobscrawler.application.port.out.collect.AnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
@@ -31,6 +33,7 @@ import java.util.function.Function;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -73,13 +76,23 @@ public class TecnoempleoSource implements VacancySource {
 
     private final RestClient client;
     private final Clock clock;
+    private final AnswerLog answers;
 
+    @Autowired
     public TecnoempleoSource(RestClient.Builder builder, Clock clock) {
+        this(
+                builder.baseUrl(BASE_URL)
+                        .defaultHeader(HttpHeaders.USER_AGENT, CrawlerUserAgent.VALUE)
+                        .defaultHeader(HttpHeaders.ACCEPT, MediaType.TEXT_HTML_VALUE)
+                        .build(),
+                clock,
+                AnswerLog.NONE);
+    }
+
+    private TecnoempleoSource(RestClient client, Clock clock, AnswerLog answers) {
+        this.client = client;
         this.clock = clock;
-        this.client = builder.baseUrl(BASE_URL)
-                .defaultHeader(HttpHeaders.USER_AGENT, CrawlerUserAgent.VALUE)
-                .defaultHeader(HttpHeaders.ACCEPT, MediaType.TEXT_HTML_VALUE)
-                .build();
+        this.answers = answers;
     }
 
     @Override
@@ -105,6 +118,12 @@ public class TecnoempleoSource implements VacancySource {
     @Override
     public SourceConfig defaultConfig() {
         return DEFAULT_CONFIG;
+    }
+
+    /** Keeps nothing of the site between requests: only the one who hears its answers differs. */
+    @Override
+    public VacancySource session(AnswerLog answers) {
+        return new TecnoempleoSource(client, clock, answers);
     }
 
     /** The site searches all of Spain, one of its provinces or a region that is one province. */
@@ -226,12 +245,16 @@ public class TecnoempleoSource implements VacancySource {
         return answer;
     }
 
-    private static Answer read(ClientHttpResponse response) throws IOException {
-        byte[] body = response.getBody().readNBytes(MAX_BODY + 1);
-        return new Answer(
-                response.getStatusCode(),
-                HttpHeaders.copyOf(response.getHeaders()),
-                body.length > MAX_BODY ? null : new String(body, StandardCharsets.UTF_8));
+    private Answer read(ClientHttpResponse response) throws IOException {
+        HttpStatusCode status = response.getStatusCode();
+        HttpHeaders headers = HttpHeaders.copyOf(response.getHeaders());
+        try {
+            byte[] body = response.getBody().readNBytes(MAX_BODY + 1);
+            return new Answer(
+                    status, headers, body.length > MAX_BODY ? null : new String(body, StandardCharsets.UTF_8));
+        } finally {
+            answers.answered(SiteAnswer.of(status.value(), headers.getFirst(HttpHeaders.RETRY_AFTER)));
+        }
     }
 
     private static boolean hasCheckSign(String body) {

@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.adapter.out.source.linkedin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -11,9 +10,9 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import io.github.akolpako.jobscrawler.adapter.out.source.SentRequests;
 import io.github.akolpako.jobscrawler.adapter.out.source.VacancySourceContract;
-import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
@@ -22,11 +21,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFou
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
-import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
-import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
-import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
-import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.io.IOException;
@@ -35,7 +30,6 @@ import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -168,7 +162,7 @@ class LinkedInSourceTest extends VacancySourceContract {
         givenSearchResponse(withSuccess(html("search-page.html"), MediaType.TEXT_HTML)
                 .header(HttpHeaders.SET_COOKIE, "lidc=\"b=VGST07\"; Path=/"));
         givenSearchResponse(page("search-page.html"));
-        VacancySource run = source.session();
+        VacancySource run = source.session(heard);
         run.search(JAVA_IN_SWITZERLAND, Duration.ofDays(1), 0);
 
         run.search(JAVA_IN_SWITZERLAND, Duration.ofDays(1), 0);
@@ -419,7 +413,7 @@ class LinkedInSourceTest extends VacancySourceContract {
         void session_afterCheck_sendsNoCookieOfTheCheck() {
             givenSearchResponse(checkPage());
             givenSearchResponse(page("search-page.html"));
-            VacancySource run = source.session();
+            VacancySource run = source.session(heard);
             assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
                     .isExactlyInstanceOf(SourceThrottledException.class);
 
@@ -699,190 +693,46 @@ class LinkedInSourceTest extends VacancySourceContract {
     }
 
     @Nested
-    class Journal {
+    class Answers {
 
-        private static final Instant SENT_AT = Instant.parse("2026-11-21T21:10:00Z");
-        private static final String CHECK_COOKIE_VALUE = "example-check";
-        private static final String GUEST_COOKIE_VALUE = "\"v=2&example-guest-value\"";
-
-        private final MutableClock clock = new MutableClock(SENT_AT);
-        private final VacancySource run = new LinkedInSource(builder, clock).session();
+        private final VacancySource run = source.session(heard);
 
         @Test
-        void journal_checkThenPassedRepeatThenPostingGone_recordsEveryAttempt() {
-            givenCheckThenPassedRepeatThenPostingGone();
+        void session_check_reportsTheHeadersOfTheSiteAndCookieNamesWithoutValues() {
+            givenSearchResponse(checkPage().header("x-li-fabric", "prod-lor1").header("x-li-pop", "pop-ezh1"));
 
-            searchTwiceAndFetchText();
+            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
+                    .isExactlyInstanceOf(SourceThrottledException.class);
 
-            assertThat(run.journal())
-                    .containsExactly(
-                            SourceRequestFixture.create().sentAt(SENT_AT, 900).build(),
-                            SourceRequestFixture.create()
-                                    .withN(2)
-                                    .withAttempt(2)
-                                    .sentAt(SENT_AT.plusMillis(900), 400)
-                                    .answered(200, RequestOutcome.OK)
-                                    .withHeaders("prod-lva1", null, null)
-                                    .withSetCookieNames("bcookie", "lidc")
-                                    .build(),
-                            SourceRequestFixture.create()
-                                    .withN(3)
-                                    .ofPosting(OPEN_ID)
-                                    .sentAt(SENT_AT.plusMillis(1300), 300)
-                                    .answered(404, RequestOutcome.GONE)
-                                    .withHeaders(null, null, null)
-                                    .withSetCookieNames()
-                                    .build());
+            assertThat(heard.answers())
+                    .containsExactly(new SiteAnswer(429, "prod-lor1", "pop-ezh1", null, List.of("ccookie")));
         }
 
         @Test
-        void journal_answersSettingCookies_holdsNoCookieValue() {
-            givenCheckThenPassedRepeatThenPostingGone();
+        void session_postingGone_reportsNotFound() {
+            givenPostingResponse(OPEN_ID, withStatus(HttpStatus.NOT_FOUND));
 
-            searchTwiceAndFetchText();
+            assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isInstanceOf(VacancyNotFoundException.class);
 
-            assertThat(run.journal().toString())
-                    .doesNotContain(CHECK_COOKIE_VALUE, "example-guest-value", "example-lidc-value");
+            assertThat(heard.answers()).containsExactly(SiteAnswer.of(404, null));
         }
 
         @Test
-        void journal_blockWithRetryAfterAndTimeout_recordsThemWithoutAnswerForTheTimeout() {
-            givenSearchResponse(tooManyRequests().header(HttpHeaders.RETRY_AFTER, "3600"));
+        void session_laterPageRefused_reportsTheRefusal() {
+            server.expect(requestTo(SECOND_PAGE_URL)).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+
+            run.search(JAVA_IN_SWITZERLAND, DAY, 1);
+
+            assertThat(heard.answers()).containsExactly(SiteAnswer.of(400, null));
+        }
+
+        @Test
+        void session_timeout_reportsNothing() {
             givenPostingResponse(OPEN_ID, withException(new SocketTimeoutException("read timed out")));
 
-            searchThenFetchTextBothFailing();
-
-            assertThat(run.journal())
-                    .extracting(
-                            SourceRequest::endpoint,
-                            SourceRequest::status,
-                            SourceRequest::outcome,
-                            SourceRequest::retryAfter)
-                    .containsExactly(
-                            tuple(RequestEndpoint.SEARCH, 429, RequestOutcome.BLOCKED, "3600"),
-                            tuple(RequestEndpoint.POSTING, null, RequestOutcome.UNAVAILABLE, null));
-        }
-
-        @Test
-        void journal_captchaPagesAnsweredOk_recordsThemBlocked() {
-            givenSearchResponse(page("captcha-200.html"));
-            givenPostingResponse(OPEN_ID, page("captcha-200.html"));
-
-            searchThenFetchTextBlocked();
-
-            assertThat(run.journal())
-                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
-                    .containsExactly(
-                            tuple(RequestEndpoint.SEARCH, 200, RequestOutcome.BLOCKED),
-                            tuple(RequestEndpoint.POSTING, 200, RequestOutcome.BLOCKED));
-        }
-
-        @Test
-        void journal_unreadablePagesAnsweredOk_recordsThemAsErrors() {
-            givenSearchResponse(page("job-posting-open.html"));
-            givenPostingResponse(CLOSED_ID, page("job-posting-open.html"));
-
-            searchThenFetchTextUnreadable();
-
-            assertThat(run.journal())
-                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
-                    .containsExactly(
-                            tuple(RequestEndpoint.SEARCH, 200, RequestOutcome.ERROR),
-                            tuple(RequestEndpoint.POSTING, 200, RequestOutcome.ERROR));
-        }
-
-        @Test
-        void journal_postingWithoutDescription_recordsItAsError() {
-            givenPostingResponse(
-                    OPEN_ID,
-                    withSuccess(
-                            html("job-posting-open.html")
-                                    .replace("show-more-less-html__markup", "show-more-less-html__skeleton"),
-                            MediaType.TEXT_HTML));
-
-            assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isExactlyInstanceOf(SourceException.class);
-
-            assertThat(run.journal())
-                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
-                    .containsExactly(tuple(RequestEndpoint.POSTING, 200, RequestOutcome.ERROR));
-        }
-
-        @Test
-        void journal_openCheckWithoutBannerOrApplyButton_recordsItAsError() {
-            givenPostingResponse(
-                    CLOSED_ID,
-                    withSuccess(
-                            html("job-posting-closed.html")
-                                    .replace(CLOSED_BANNER, "<figure class=\"topcard__flavor-row\">"),
-                            MediaType.TEXT_HTML));
-
-            assertThatThrownBy(() -> run.isOpen(CLOSED_ID)).isExactlyInstanceOf(SourceException.class);
-
-            assertThat(run.journal())
-                    .extracting(SourceRequest::endpoint, SourceRequest::status, SourceRequest::outcome)
-                    .containsExactly(tuple(RequestEndpoint.POSTING, 200, RequestOutcome.ERROR));
-        }
-
-        @Test
-        void journal_sourceOutsideARun_isEmpty() {
-            givenSearchResponse(page("search-page.html"));
-            source.search(JAVA_IN_SWITZERLAND, DAY, 0);
-
-            List<SourceRequest> journal = source.journal();
-
-            assertThat(journal).isEmpty();
-        }
-
-        private void givenCheckThenPassedRepeatThenPostingGone() {
-            givenSearchResponse(after(
-                    Duration.ofMillis(900),
-                    checkPage().header("x-li-fabric", "prod-lor1").header("x-li-pop", "pop-ezh1")));
-            givenSearchResponse(after(
-                    Duration.ofMillis(400),
-                    withSuccess(new ClassPathResource("linkedin/search-page.html"), MediaType.TEXT_HTML)
-                            .header(HttpHeaders.SET_COOKIE, "bcookie=" + GUEST_COOKIE_VALUE + "; Path=/")
-                            .header(HttpHeaders.SET_COOKIE, "lidc=example-lidc-value; Path=/")
-                            .header("x-li-fabric", "prod-lva1")));
-            givenPostingResponse(OPEN_ID, after(Duration.ofMillis(300), withStatus(HttpStatus.NOT_FOUND)));
-        }
-
-        private ResponseCreator after(Duration took, ResponseCreator response) {
-            return request -> {
-                clock.advance(took);
-                return response.createResponse(request);
-            };
-        }
-
-        private void searchTwiceAndFetchText() {
-            try {
-                run.search(JAVA_IN_SWITZERLAND, DAY, 0);
-            } catch (SourceThrottledException e) {
-                run.search(JAVA_IN_SWITZERLAND, DAY, 0);
-            }
-            try {
-                run.fetchText(OPEN_ID);
-            } catch (VacancyNotFoundException e) {
-                return;
-            }
-            throw new AssertionError("the posting should be gone");
-        }
-
-        private void searchThenFetchTextBlocked() {
-            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
-                    .isExactlyInstanceOf(SourceBlockedException.class);
-            assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isExactlyInstanceOf(SourceBlockedException.class);
-        }
-
-        private void searchThenFetchTextUnreadable() {
-            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
-                    .isExactlyInstanceOf(SourceException.class);
-            assertThatThrownBy(() -> run.fetchText(CLOSED_ID)).isExactlyInstanceOf(SourceException.class);
-        }
-
-        private void searchThenFetchTextBothFailing() {
-            assertThatThrownBy(() -> run.search(JAVA_IN_SWITZERLAND, DAY, 0))
-                    .isExactlyInstanceOf(SourceBlockedException.class);
             assertThatThrownBy(() -> run.fetchText(OPEN_ID)).isExactlyInstanceOf(SourceUnavailableException.class);
+
+            assertThat(heard.answers()).isEmpty();
         }
     }
 

@@ -1,10 +1,10 @@
 package io.github.akolpako.jobscrawler.adapter.out.source.linkedin;
 
 import io.github.akolpako.jobscrawler.adapter.out.source.RetryAfter;
-import io.github.akolpako.jobscrawler.adapter.out.source.linkedin.RequestJournal.Heard;
-import io.github.akolpako.jobscrawler.adapter.out.source.linkedin.RequestJournal.Sent;
+import io.github.akolpako.jobscrawler.application.port.out.collect.AnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
@@ -14,9 +14,6 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFou
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
-import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
-import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
-import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -26,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -50,6 +48,9 @@ final class LinkedInSession implements VacancySource {
     /** The cookie the site's check page sets and reads before it loads the address again. */
     private static final String CHECK_COOKIE = "ccookie";
 
+    private static final String FABRIC = "x-li-fabric";
+    private static final String POP = "x-li-pop";
+
     private static final List<String> LOGIN_PATHS = List.of("/login", "/authwall", "/checkpoint", "/uas/");
 
     /**
@@ -61,13 +62,14 @@ final class LinkedInSession implements VacancySource {
     private final LinkedInSource source;
     private final RestClient client;
     private final Clock clock;
+    private final AnswerLog answers;
     private final GuestCookies cookies = new GuestCookies();
-    private final RequestJournal journal = new RequestJournal();
 
-    LinkedInSession(LinkedInSource source, RestClient client, Clock clock) {
+    LinkedInSession(LinkedInSource source, RestClient client, Clock clock, AnswerLog answers) {
         this.source = source;
         this.client = client;
         this.clock = clock;
+        this.answers = answers;
     }
 
     @Override
@@ -91,8 +93,8 @@ final class LinkedInSession implements VacancySource {
     }
 
     @Override
-    public List<SourceRequest> journal() {
-        return journal.requests();
+    public VacancySource session(AnswerLog answers) {
+        return source.session(answers);
     }
 
     /**
@@ -106,22 +108,16 @@ final class LinkedInSession implements VacancySource {
             throw new IllegalArgumentException("page must not be negative: " + page);
         }
         String request = "LinkedIn search '" + query.keywords() + "' page " + page;
-        Answer answer = get(
-                uri -> searchUri(uri, query, period, page),
-                referer(query),
-                request,
-                new Sent(RequestEndpoint.SEARCH, "start=" + page * CARDS_PER_PAGE, clock.instant()));
+        Answer answer = get(uri -> searchUri(uri, query, period, page), referer(query), request);
         if (page > 0 && answer.status().is4xxClientError() && !answer.isBlock() && !answer.isCheck()) {
             return new SearchPage(List.of(), true);
         }
         String body = answer.requireOk(request);
         SearchCards cards = SearchCards.parse(body);
         if (cards.items() == 0 && containsCaptcha(body)) {
-            journal.endLastAs(RequestOutcome.BLOCKED);
             throw new SourceBlockedException(request + ": captcha, blocked");
         }
         if (page == 0 && cards.cards().isEmpty()) {
-            journal.endLastAs(RequestOutcome.ERROR);
             throw new SourceException(
                     request + ": no card on the first page (" + cards.items() + " list items), not a search result");
         }
@@ -141,7 +137,6 @@ final class LinkedInSession implements VacancySource {
             throw new VacancyNotFoundException(request + ": no longer accepting applications");
         }
         if (posting.text().isEmpty()) {
-            journal.endLastAs(RequestOutcome.ERROR);
             throw new SourceException(request + ": response has no description");
         }
         return new PostingText(posting.text(), posting.attrs(), posting.logoUrl());
@@ -163,18 +158,14 @@ final class LinkedInSession implements VacancySource {
         if (posting.closed() != posting.applyButton()) {
             return posting.applyButton();
         }
-        journal.endLastAs(RequestOutcome.ERROR);
         throw new SourceException(request + ": cannot tell whether it is open (closed banner " + posting.closed()
                 + ", apply button " + posting.applyButton() + ")");
     }
 
     /** @throws VacancyNotFoundException when the site answers "not found" with an empty body */
     private JobPosting posting(String externalId, String request) {
-        Answer answer = get(
-                uri -> uri.path("/jobs-guest/jobs/api/jobPosting/{id}").build(externalId),
-                SEARCH_PAGE,
-                request,
-                new Sent(RequestEndpoint.POSTING, externalId, clock.instant()));
+        Answer answer =
+                get(uri -> uri.path("/jobs-guest/jobs/api/jobPosting/{id}").build(externalId), SEARCH_PAGE, request);
         if (answer.status().isSameCodeAs(HttpStatus.NOT_FOUND) && answer.body().isBlank()) {
             throw new VacancyNotFoundException(request + ": HTTP 404 without a page", true);
         }
@@ -182,10 +173,8 @@ final class LinkedInSession implements VacancySource {
         JobPosting posting = JobPosting.parse(body);
         if (!posting.isOf(externalId)) {
             if (posting.numbers().isEmpty() && containsCaptcha(body)) {
-                journal.endLastAs(RequestOutcome.BLOCKED);
                 throw new SourceBlockedException(request + ": captcha, blocked");
             }
-            journal.endLastAs(RequestOutcome.ERROR);
             throw new SourceException(request + ": response is not of this posting " + posting.numbers());
         }
         return posting;
@@ -218,27 +207,24 @@ final class LinkedInSession implements VacancySource {
     }
 
     /**
-     * Sends one attempt and writes it into the journal of the session, with or without an answer.
+     * Sends one attempt.
      *
      * @param referer the search page whose script sends the request
      */
-    private Answer get(Function<UriBuilder, URI> uri, String referer, String request, Sent sent) {
+    private Answer get(Function<UriBuilder, URI> uri, String referer, String request) {
         try {
             return client.get()
                     .uri(uri)
                     .headers(headers -> browserHeaders(headers, referer))
                     .exchange(
                             (httpRequest, response) -> answer(
-                                    sent,
                                     response.getStatusCode(),
                                     response.getHeaders(),
                                     response.getBody().readNBytes(MAX_BODY)),
                             false);
         } catch (ResourceAccessException e) {
-            journal.add(sent, clock.instant(), Heard.noAnswer(RequestOutcome.UNAVAILABLE));
             throw new SourceUnavailableException(request + ": " + e.getMessage(), e);
         } catch (RestClientException e) {
-            journal.add(sent, clock.instant(), Heard.noAnswer(RequestOutcome.ERROR));
             throw new SourceException(request + ": " + e.getMessage(), e);
         }
     }
@@ -249,21 +235,34 @@ final class LinkedInSession implements VacancySource {
     }
 
     /**
-     * Writes the answer into the journal and takes its cookies when it is neither a block nor the site's check: a
-     * repeat goes without them.
+     * Reports the answer and takes its cookies when it is neither a block nor the site's check: a repeat goes without
+     * them.
      */
-    private Answer answer(Sent sent, HttpStatusCode status, HttpHeaders headers, byte[] body) {
+    private Answer answer(HttpStatusCode status, HttpHeaders headers, byte[] body) {
         Answer answer = new Answer(
                 status,
                 headers.getLocation(),
                 RetryAfter.of(headers, clock),
                 List.copyOf(headers.headerNames()),
                 new String(body, StandardCharsets.UTF_8));
-        journal.add(sent, clock.instant(), Heard.answer(status.value(), answer.outcome(sent.endpoint()), headers));
+        answers.answered(reported(status, headers));
         if (!answer.isTooManyRequests() && !answer.isBlock()) {
             cookies.take(headers.getOrEmpty(HttpHeaders.SET_COOKIE), clock.instant());
         }
         return answer;
+    }
+
+    /** Only the names of the cookies the answer sets are reported, never their values. */
+    private static SiteAnswer reported(HttpStatusCode status, HttpHeaders headers) {
+        return new SiteAnswer(
+                status.value(),
+                headers.getFirst(FABRIC),
+                headers.getFirst(POP),
+                headers.getFirst(HttpHeaders.RETRY_AFTER),
+                headers.getOrEmpty(HttpHeaders.SET_COOKIE).stream()
+                        .map(GuestCookies::name)
+                        .flatMap(Optional::stream)
+                        .toList());
     }
 
     private static boolean containsCaptcha(String body) {
@@ -299,23 +298,6 @@ final class LinkedInSession implements VacancySource {
                 throw new SourceUnavailableException(what);
             }
             throw new SourceException(status.is3xxRedirection() ? what + ", redirect to " + location : what);
-        }
-
-        /** How the journal names this answer by its status; the request renames it when the page says otherwise. */
-        RequestOutcome outcome(RequestEndpoint endpoint) {
-            if (status.isSameCodeAs(HttpStatus.OK)) {
-                return RequestOutcome.OK;
-            }
-            if (isCheck()) {
-                return RequestOutcome.THROTTLED;
-            }
-            if (isBlock()) {
-                return RequestOutcome.BLOCKED;
-            }
-            if (endpoint == RequestEndpoint.POSTING && status.isSameCodeAs(HttpStatus.NOT_FOUND) && body.isBlank()) {
-                return RequestOutcome.GONE;
-            }
-            return status.is5xxServerError() ? RequestOutcome.UNAVAILABLE : RequestOutcome.ERROR;
         }
 
         /**

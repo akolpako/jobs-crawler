@@ -57,7 +57,11 @@ final class TextFetch {
                 .sorted(Comparator.comparing(SourceVacancy::postedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
         try {
-            pages.askEach(queue, this::download, this::take);
+            pages.askEach(
+                    queue,
+                    pending -> SiteRequest.posting(
+                            pending.externalId(), () -> download(pending), Answer.Gone.class::isInstance),
+                    this::take);
         } catch (BareNotFoundInARow e) {
             run.progress().addError(BARE_NOT_FOUND_ERROR);
         }

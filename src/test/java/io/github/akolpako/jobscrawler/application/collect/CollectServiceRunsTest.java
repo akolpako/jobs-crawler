@@ -19,16 +19,13 @@ import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
-import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
-import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Duration;
@@ -151,7 +148,7 @@ class CollectServiceRunsTest extends CollectHarness {
             List<String> runIds = service().start(CollectCommand.ALL);
 
             RunsAssert.assertThat(runsOf(runIds)).singleElement().hasFailedWith(CollectService.INTERRUPTED);
-            SourceRequestsAssert.assertThat(jobsch).hasRequests("search java 0");
+            SourceRequestsAssert.assertThat(jobsch).hasNoRequests();
         }
 
         @Test
@@ -570,32 +567,6 @@ class CollectServiceRunsTest extends CollectHarness {
             service().start(DRY_RUN);
 
             assertThat(vacancies.findByStatus(VacancyStatus.TITLE_REJECTED)).hasSize(1);
-        }
-    }
-
-    @Nested
-    class Journal {
-
-        @Test
-        void start_sourceKeepingAJournal_storesItWithTheRun() {
-            SourceRequest refused = SourceRequestFixture.create().build();
-            SourceRequest repeated = SourceRequestFixture.create()
-                    .withN(2)
-                    .withAttempt(2)
-                    .answered(200, RequestOutcome.OK)
-                    .build();
-            jobsch.withJournal(refused, repeated);
-
-            List<String> runIds = service().start(CollectCommand.ALL);
-
-            RunsAssert.assertThat(runsOf(runIds)).singleElement().isOk().hasJournal(refused, repeated);
-        }
-
-        @Test
-        void start_sourceKeepingNoJournal_storesNone() {
-            List<String> runIds = service().start(CollectCommand.ALL);
-
-            RunsAssert.assertThat(runsOf(runIds)).singleElement().isOk().hasJournal();
         }
     }
 }

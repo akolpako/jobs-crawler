@@ -1,14 +1,15 @@
 package io.github.akolpako.jobscrawler.application.fake;
 
+import io.github.akolpako.jobscrawler.application.port.out.collect.AnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFoundException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
-import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.shared.Message;
 import io.github.akolpako.jobscrawler.domain.shared.MessageKey;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
@@ -30,7 +31,8 @@ import java.util.Set;
  * A job site with fixed search results and texts. Requests are logged as {@code search <keywords> <page>} (with
  * {@code @<location>} after the keywords when the search has one),
  * {@code text <externalId>} and {@code open <externalId>}, the period of each search apart; {@link #failOn} makes a
- * request throw before it succeeds.
+ * request throw before it succeeds. The session hears a 200 for a request that succeeds and nothing for one that
+ * throws, unless {@link #withAnswers} says what the site answers.
  * A vacancy is open while the site has its text and it is not {@link #withClosed closed}.
  */
 public final class FakeVacancySource implements VacancySource {
@@ -43,7 +45,8 @@ public final class FakeVacancySource implements VacancySource {
     private final List<String> requests = new ArrayList<>();
     private final List<Duration> searchPeriods = new ArrayList<>();
     private int sessions;
-    private List<SourceRequest> journal = List.of();
+    private final Map<String, Deque<SiteAnswer>> answers = new HashMap<>();
+    private AnswerLog heardBy = AnswerLog.NONE;
     private Set<String> countries = Set.of();
     private Optional<URI> termsUrl = Optional.empty();
     private final Set<String> refusedLocations = new HashSet<>();
@@ -54,8 +57,9 @@ public final class FakeVacancySource implements VacancySource {
 
     /** Counts the sessions started; the requests of every session reach this same site. */
     @Override
-    public VacancySource session() {
+    public VacancySource session(AnswerLog answers) {
         sessions++;
+        heardBy = answers;
         return this;
     }
 
@@ -99,15 +103,10 @@ public final class FakeVacancySource implements VacancySource {
         return this;
     }
 
-    /** The journal every session reports, as a site that keeps one would after its requests. */
-    public FakeVacancySource withJournal(SourceRequest... requests) {
-        this.journal = List.of(requests);
+    /** What the site answers to the next calls of {@code request}, in turn; {@link #failOn} stays apart. */
+    public FakeVacancySource withAnswers(String request, SiteAnswer... given) {
+        answers.computeIfAbsent(request, key -> new ArrayDeque<>()).addAll(Arrays.asList(given));
         return this;
-    }
-
-    @Override
-    public List<SourceRequest> journal() {
-        return journal;
     }
 
     /** The next calls of {@code request} throw these errors in turn, the calls after them succeed. */
@@ -213,8 +212,14 @@ public final class FakeVacancySource implements VacancySource {
 
     private void request(String request) {
         requests.add(request);
-        Deque<RuntimeException> queued = failures.get(request);
-        if (queued != null && !queued.isEmpty()) {
+        Deque<RuntimeException> queued = failures.getOrDefault(request, new ArrayDeque<>());
+        Deque<SiteAnswer> given = answers.getOrDefault(request, new ArrayDeque<>());
+        if (!given.isEmpty()) {
+            heardBy.answered(given.removeFirst());
+        } else if (queued.isEmpty()) {
+            heardBy.answered(SiteAnswer.of(200, null));
+        }
+        if (!queued.isEmpty()) {
             throw queued.removeFirst();
         }
     }

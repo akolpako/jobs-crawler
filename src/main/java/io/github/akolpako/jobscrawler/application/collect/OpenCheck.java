@@ -51,7 +51,11 @@ final class OpenCheck {
                 .filter(pending -> !pending.ref().gone() && pending.lastSeenAt().isBefore(searchedFrom))
                 .sorted(Comparator.comparing(SourceVacancy::lastSeenAt))
                 .toList();
-        pages.askEach(queue, pending -> run.source().isOpen(pending.externalId()), this::take);
+        pages.askEach(
+                queue,
+                pending -> SiteRequest.posting(
+                        pending.externalId(), () -> run.source().isOpen(pending.externalId()), stillOpen -> !stillOpen),
+                this::take);
     }
 
     private void take(SourceVacancy pending, Boolean open) {

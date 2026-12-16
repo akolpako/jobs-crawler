@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.github.akolpako.jobscrawler.application.port.out.collect.AnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
@@ -131,7 +132,7 @@ class LinkedInSourceWireTest {
     void session_nextRequest_sendsBackTheCookiesTheSiteSet() {
         site.answersSearchPage();
         site.answersSearchPage();
-        VacancySource run = source.session();
+        VacancySource run = source.session(AnswerLog.NONE);
 
         run.search(JAVA_IN_SWITZERLAND, DAY, 0);
         run.search(JAVA_IN_SWITZERLAND, DAY, 1);
@@ -145,9 +146,9 @@ class LinkedInSourceWireTest {
     void session_newRun_startsWithoutCookies() {
         site.answersSearchPage();
         site.answersSearchPage();
-        source.session().search(JAVA_IN_SWITZERLAND, DAY, 0);
+        source.session(AnswerLog.NONE).search(JAVA_IN_SWITZERLAND, DAY, 0);
 
-        source.session().search(JAVA_IN_SWITZERLAND, DAY, 0);
+        source.session(AnswerLog.NONE).search(JAVA_IN_SWITZERLAND, DAY, 0);
 
         assertThat(site.received())
                 .extracting(request -> request.headers().get("Cookie"))

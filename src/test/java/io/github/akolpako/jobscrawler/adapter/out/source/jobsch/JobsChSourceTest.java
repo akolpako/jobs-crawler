@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.adapter.out.source.SentRequests;
 import io.github.akolpako.jobscrawler.adapter.out.source.VacancySourceContract;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
@@ -301,7 +302,7 @@ class JobsChSourceTest extends VacancySourceContract {
                     - Fluent German and English
                     - Kafka
                     - PostgreSQL
-                    Questions? Call Jane Doe, +41 00 000 00 00.
+                    Questions? Write to jobs@example.com.
                     - Example Street 1 3000 Bern""");
         }
 
@@ -336,6 +337,16 @@ class JobsChSourceTest extends VacancySourceContract {
             String text = source.fetchText(JOB_ID).text();
 
             assertThat(text).isEqualTo("Senior Java Engineer\nBuild our ticketing platform.");
+        }
+
+        @Test
+        void session_textOfTheEmployerPage_reportsTheAnswerOfTheSiteOnly() {
+            givenJobResponse(invitationTo(EMPLOYER_URL));
+            server.expect(requestTo(EMPLOYER_URL)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+            source.session(heard).fetchText(JOB_ID);
+
+            assertThat(heard.answers()).containsExactly(SiteAnswer.of(200, null));
         }
 
         @Test

@@ -4,9 +4,9 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottl
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
 import io.github.akolpako.jobscrawler.domain.config.SourceLimits;
+import io.github.akolpako.jobscrawler.domain.run.WaitReason;
 import java.time.Duration;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +19,9 @@ import org.slf4j.LoggerFactory;
  * request is repeated twice after waits of its own, in place of the pause; a third check in a row goes up to the run.
  * There is no limit to the checks of one run: each request has its three attempts. A source is one host, so this is
  * the host's request queue.
+ *
+ * <p>Between the budget and the wait the record of the run is written with the attempt that follows, see
+ * {@link CollectProgress#await}; a run closed by another instance ends there, before it sends anything.
  */
 final class PoliteCaller {
 
@@ -39,16 +42,21 @@ final class PoliteCaller {
     private final int requestsPerDay;
     private final Sleeper sleeper;
     private final RandomGenerator random;
-    private int requests;
-    private int throttled;
-    private int repeatsPassed;
+    private final CollectProgress progress;
 
-    PoliteCaller(SourceThrottle throttle, SourceLimits limits, Sleeper sleeper, RandomGenerator random) {
+    /** @param progress the record of the run, which keeps every attempt */
+    PoliteCaller(
+            SourceThrottle throttle,
+            SourceLimits limits,
+            Sleeper sleeper,
+            RandomGenerator random,
+            CollectProgress progress) {
         this.throttle = throttle;
         this.pause = limits.pause();
         this.requestsPerDay = limits.requestsPerDay();
         this.sleeper = sleeper;
         this.random = random;
+        this.progress = progress;
     }
 
     /**
@@ -58,19 +66,22 @@ final class PoliteCaller {
      * @throws SourceThrottledException        when the site showed its check on the last repeat too
      * @throws RequestBudgetExhaustedException when the daily budget runs out before an attempt
      * @throws CollectionInterruptedException  when the thread is interrupted while waiting
+     * @throws LostCollectRun                  when another instance closed the run before an attempt
      */
-    <T> T call(Supplier<T> request) {
+    <T> T call(SiteRequest<T> request) {
         Duration gap = gap(Duration.ZERO);
+        WaitReason reason = WaitReason.PAUSE;
         int retry = 0;
         int repeat = 0;
         while (true) {
             throttle.take(requestsPerDay);
+            int attempt = 1 + retry + repeat;
+            progress.await(request, attempt, reason, throttle.rest(gap));
+            // Asked again: the write took a part of the pause.
             sleep(throttle.rest(gap));
-            requests++;
             try {
-                T answer = request.get();
+                T answer = progress.send(request, attempt);
                 if (repeat > 0) {
-                    repeatsPassed++;
                     log.info("Repeat {} of {} passed", repeat, THROTTLE_DELAYS.size());
                 }
                 return answer;
@@ -79,28 +90,22 @@ final class PoliteCaller {
                     throw e;
                 }
                 gap = gap(RETRY_DELAYS.get(retry++));
+                reason = WaitReason.UNAVAILABLE;
             } catch (SourceThrottledException e) {
                 gap = afterCheck(e, repeat++);
+                reason = WaitReason.THROTTLED;
             } finally {
                 throttle.requestEnded();
             }
         }
     }
 
-    /** Requests sent so far, retries included. */
-    int requests() {
-        return requests;
-    }
-
     /**
-     * Counts the site's check on attempt {@code repeat} (0 for the first) and tells how long to wait before the next.
+     * Tells, after the site's check on attempt {@code repeat} (0 for the first), how long to wait before the next.
      *
      * @throws SourceThrottledException when it was the last repeat
      */
     private Duration afterCheck(SourceThrottledException e, int repeat) {
-        if (repeat == 0) {
-            throttled++;
-        }
         if (repeat == THROTTLE_DELAYS.size()) {
             log.info("{}, refused {} times in a row, the run of the source stops", e.getMessage(), repeat + 1);
             throw e;
@@ -108,16 +113,6 @@ final class PoliteCaller {
         Duration wait = jittered(THROTTLE_DELAYS.get(repeat));
         log.info("{}, repeat {} of {} in {} s", e.getMessage(), repeat + 1, THROTTLE_DELAYS.size(), wait.toSeconds());
         return wait;
-    }
-
-    /** Requests whose first attempt the site answered with its check. */
-    int throttled() {
-        return throttled;
-    }
-
-    /** Repeats after the site's check that got the answer. */
-    int repeatsPassed() {
-        return repeatsPassed;
     }
 
     private Duration gap(Duration delay) {

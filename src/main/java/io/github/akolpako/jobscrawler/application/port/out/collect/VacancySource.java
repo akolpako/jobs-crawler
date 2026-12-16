@@ -2,11 +2,9 @@ package io.github.akolpako.jobscrawler.application.port.out.collect;
 
 import io.github.akolpako.jobscrawler.domain.config.SearchQuery;
 import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
-import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.shared.Message;
 import java.net.URI;
 import java.time.Duration;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -67,19 +65,11 @@ public interface VacancySource {
 
     /**
      * The source for the requests of one collection run. A site that sets cookies for a guest keeps them in the
-     * session it returns, for that run only; the next run starts a new session. By default nothing is kept.
+     * session it returns, for that run only; the next run starts a new session.
+     *
+     * @param answers told of every answer the site gives to the session
      */
-    default VacancySource session() {
-        return this;
-    }
-
-    /**
-     * The attempts this session has sent so far, in the order sent, for the record of its run. A site whose refusals
-     * are still being learned keeps them; by default nothing is kept.
-     */
-    default List<SourceRequest> journal() {
-        return List.of();
-    }
+    VacancySource session(AnswerLog answers);
 
     /**
      * Reads one page of search results, newest first.

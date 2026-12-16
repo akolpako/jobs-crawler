@@ -57,7 +57,8 @@ class ArchitectureTest {
                     || javaClass.getName().endsWith(".adapter.out.cv.DocxPart")
                     || javaClass.getName().endsWith(".adapter.in.rest.cv.CvFindingBody$Values")
                     || javaClass.getName().endsWith(".adapter.out.model.anthropic.AnthropicConversation")
-                    || javaClass.getName().endsWith(".application.evaluation.BuiltInBriefs"));
+                    || javaClass.getName().endsWith(".application.evaluation.BuiltInBriefs")
+                    || javaClass.getName().endsWith(".application.evaluation.OpenVacancies"));
 
     @ArchTest
     static final ArchRule core_does_not_depend_on_frameworks = noClasses()

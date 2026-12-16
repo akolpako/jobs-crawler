@@ -39,10 +39,19 @@ class RatingRejectionTest {
     }
 
     @Test
-    void new_foundOverThreeWords_throws() {
-        assertThatThrownBy(() -> new RatingRejection("language", "German C1 required", "Fluent German at C1 level"))
+    void new_foundOverThreeWordsOnAChip_isKept() {
+        RatingRejection rejection = new RatingRejection("language", "German C1 required", "Fluent German at C1 level");
+
+        assertThat(rejection.found()).isEqualTo("Fluent German at C1 level");
+    }
+
+    @Test
+    void new_foundLongerThanAChip_throws() {
+        String found = "Fluent German at C1 level for the daily work with all clients";
+
+        assertThatThrownBy(() -> new RatingRejection("language", "German C1 required", found))
                 .isInstanceOf(InvalidValueException.class)
-                .hasMessage("The finding \"Fluent German at C1 level\" is too long: words: 5, characters: 25; "
+                .hasMessage("The finding \"" + found + "\" is too long: words: 12, characters: 61; "
                         + "allowed are words: 3, characters: 30");
     }
 }

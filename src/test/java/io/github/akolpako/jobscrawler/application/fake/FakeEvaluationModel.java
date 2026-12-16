@@ -273,7 +273,12 @@ public final class FakeEvaluationModel implements EvaluationModel {
     /** The verdicts and places given, and parts on other vacancies not in shape. */
     public static FilterReply answered(
             List<FilterSubmission> verdicts, List<SpellingAnswer> places, List<InvalidPart> invalid) {
-        return new FilterReply.Answered(verdicts, places, USAGE, "answer " + verdicts.size(), invalid);
+        return new FilterReply.Answered(verdicts, places, USAGE, "answer " + verdicts.size(), invalid, List.of());
+    }
+
+    /** The verdicts given, and answers on places not in shape. */
+    public static FilterReply answeredWithWrongPlaces(List<FilterSubmission> verdicts, List<InvalidPart> places) {
+        return new FilterReply.Answered(verdicts, List.of(), USAGE, "answer " + verdicts.size(), List.of(), places);
     }
 
     public static FilterReply malformed(String problem) {

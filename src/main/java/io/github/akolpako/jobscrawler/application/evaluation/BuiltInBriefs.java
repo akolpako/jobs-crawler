@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -54,13 +55,16 @@ final class BuiltInBriefs {
     /**
      * Writes the briefs the companies of the batch need after its ratings.
      *
+     * @param tried the companies a brief was tried for, which get no second one; those tried here are added
      * @return the batch with the companies as saved, when a brief found a recent red flag a company did not have;
      *     empty otherwise
      * @throws ProviderException when the provider gave no answer for another reason than a refused request
      */
-    Optional<Batch> write(Batch batch, List<RatingSubmission> ratings) {
+    Optional<Batch> write(Batch batch, List<RatingSubmission> ratings, Set<String> tried) {
         LocalDate today = steps.stores().calendar().today();
-        List<Company> needing = needing(batch, ratings, today);
+        List<Company> needing = needing(batch, ratings, today).stream()
+                .filter(company -> !tried.contains(idOf(company)))
+                .toList();
         if (!wanted || needing.isEmpty()) {
             return Optional.empty();
         }
@@ -70,6 +74,7 @@ final class BuiltInBriefs {
             if (meter.beforeCall().isPresent()) {
                 break;
             }
+            tried.add(idOf(company));
             Optional<Company> written = brief(company, cityOf(batch, company));
             written.ifPresent(found -> saved.put(idOf(found), found));
             skipped += written.isPresent() ? 0 : 1;

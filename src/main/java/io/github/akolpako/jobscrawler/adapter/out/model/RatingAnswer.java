@@ -6,25 +6,27 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
-import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
- * the batch id. Turned into submissions it is checked as the agent's are; what fails goes back to the model
- * to correct.
+ * the batch id. A fault of content goes back to the model to correct; one of form is put right: a finding or a quote of
+ * a number the rating does not mark, a second one for a number and an empty one are left out, for the rest see
+ * {@link AnswerWords}.
  */
-record RatingAnswer(@Nullable List<RatingJson> ratings) {
+record RatingAnswer(@Nullable List<JsonNode> ratings) {
 
     /** The ratings item by item; a rating not in shape fails only its own vacancy. */
-    AnswerParts<RatingSubmission> submissions() {
-        List<RatingJson> given = ratings;
+    AnswerParts<RatingSubmission> submissions(JsonMapper json, Criteria criteria) {
         return AnswerParts.read(
-                given == null ? List.of() : given,
-                rating -> ReplyFields.required(rating.vacancyId(), "vacancyId"),
-                RatingJson::toSubmission);
+                ratings,
+                AnswerParts.Subject.VACANCY,
+                item -> json.treeToValue(item, RatingJson.class).toSubmission(criteria));
     }
 
     record RatingJson(
@@ -39,46 +41,49 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
             @Nullable List<FindingJson> plusFound,
             @Nullable List<FindingJson> minusFound) {
 
-        RatingSubmission toSubmission() {
+        RatingSubmission toSubmission(Criteria criteria) {
             String id = ReplyFields.required(vacancyId, "vacancyId");
-            try {
-                RejectJson rejection = reject;
-                if (rejection != null && !rejection.isBlank()) {
-                    return new RatingSubmission(id, rejection.toDomain());
-                }
-                return new RatingSubmission(
-                        id,
-                        new RatingVerdict(
-                                orEmpty(plus),
-                                orEmpty(minus),
-                                givenMarks(),
-                                ReplyFields.nonBlank(summary, "summary"),
-                                quotes(),
-                                findings(plusFound, "plusFound"),
-                                findings(minusFound, "minusFound")));
-            } catch (InvalidValueException | MalformedReplyException e) {
-                throw new MalformedReplyException("Vacancy " + id + ": " + e.getMessage());
+            RejectJson rejection = reject;
+            if (rejection != null && !rejection.isBlank()) {
+                return new RatingSubmission(id, rejection.toDomain());
             }
-        }
-
-        private List<Criteria.Mark> givenMarks() {
-            List<Criteria.Mark> all = new ArrayList<>();
-            orEmpty(marks).stream()
-                    .filter(key -> !Criteria.OTHER.equals(key))
-                    .forEach(key -> all.add(Criteria.Mark.of(ReplyFields.nonBlank(key, "marks"))));
-            String own = other;
-            if (own != null && !own.isBlank()) {
-                all.add(Criteria.Mark.other(own));
-            }
-            return all;
+            return new RatingSubmission(
+                    id,
+                    new RatingVerdict(
+                            orEmpty(plus),
+                            orEmpty(minus),
+                            AnswerWords.marks(id, marks, other, criteria),
+                            ReplyFields.nonBlank(summary, "summary"),
+                            quotes(),
+                            findings(plusFound, orEmpty(plus)),
+                            findings(minusFound, orEmpty(minus))));
         }
 
         private List<MinusQuote> quotes() {
-            return orEmpty(minusQuotes).stream().map(QuoteJson::toDomain).toList();
+            Map<Integer, MinusQuote> byMinus = new LinkedHashMap<>();
+            for (QuoteJson given : orEmpty(minusQuotes)) {
+                Integer n = given.n();
+                String quote = given.quote();
+                if (n != null
+                        && quote != null
+                        && !quote.isBlank()
+                        && orEmpty(minus).contains(n)) {
+                    byMinus.putIfAbsent(n, new MinusQuote(n, quote));
+                }
+            }
+            return List.copyOf(byMinus.values());
         }
 
-        private static List<Finding> findings(@Nullable List<FindingJson> given, String field) {
-            return orEmpty(given).stream().map(found -> found.toDomain(field)).toList();
+        private static List<Finding> findings(@Nullable List<FindingJson> all, List<Integer> marked) {
+            Map<Integer, Finding> byNumber = new LinkedHashMap<>();
+            for (FindingJson given : orEmpty(all)) {
+                Integer n = given.n();
+                String words = AnswerWords.found(given.words());
+                if (n != null && words != null && marked.contains(n)) {
+                    byNumber.putIfAbsent(n, new Finding(n, words));
+                }
+            }
+            return List.copyOf(byNumber.values());
         }
     }
 
@@ -100,38 +105,16 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
                 return new RatingRejection(
                         ReplyFields.nonBlank(criterion, "reject.criterion"),
                         ReplyFields.nonBlank(quote, "reject.quote"),
-                        found);
+                        AnswerWords.found(found));
             } catch (MalformedReplyException e) {
                 throw new MalformedReplyException(e.getMessage() + WHAT_TO_DO);
             }
         }
     }
 
-    record QuoteJson(@Nullable Integer n, @Nullable String quote) {
+    record QuoteJson(@Nullable Integer n, @Nullable String quote) {}
 
-        MinusQuote toDomain() {
-            Integer number = n;
-            if (number == null) {
-                throw new MalformedReplyException("The field minusQuotes.n is missing");
-            }
-            return new MinusQuote(number, ReplyFields.nonBlank(quote, "minusQuotes.quote"));
-        }
-    }
-
-    record FindingJson(@Nullable Integer n, @Nullable String words) {
-
-        Finding toDomain(String field) {
-            Integer number = n;
-            if (number == null) {
-                throw new MalformedReplyException("The field " + field + ".n is missing");
-            }
-            String given = words;
-            if (given == null) {
-                throw new MalformedReplyException("The field " + field + ".words is missing");
-            }
-            return new Finding(number, given);
-        }
-    }
+    record FindingJson(@Nullable Integer n, @Nullable String words) {}
 
     private static <T> List<T> orEmpty(@Nullable List<T> list) {
         return list == null ? List.of() : list;

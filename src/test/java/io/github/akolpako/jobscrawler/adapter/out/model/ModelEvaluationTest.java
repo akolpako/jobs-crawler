@@ -174,6 +174,18 @@ class ModelEvaluationTest {
         }
 
         @Test
+        void filter_correctionOfPart_asksOnlyForIt() {
+            evaluation.filter(call(
+                    true,
+                    List.of(new ModelCorrection("{}", "Vacancy v1: The field role is missing", "the vacancies [v1]"))));
+
+            assertThat(client.request().turns().get(2).text())
+                    .isEqualTo("The server did not take a part of the answer: Vacancy v1: The field role is missing\n"
+                            + "Everything else is stored. Call the tool again with only the vacancies [v1], and leave"
+                            + " out all the others; a list with nothing to correct is empty.");
+        }
+
+        @Test
         void filter_emptyEarlierAnswer_goesBackAsPlaceholder() {
             evaluation.filter(call(true, List.of(new ModelCorrection("", "no tool call"))));
 
@@ -255,14 +267,82 @@ class ModelEvaluationTest {
                             "{\"verdicts\": \"all pass\", \"places\": []}",
                             "The answer does not follow the schema of submit_filter"),
                     Arguments.of(
-                            "{\"verdicts\": [{\"role\": \"R\", \"verdict\": \"pass\"}]}",
-                            "The field vacancyId is missing"),
-                    Arguments.of(
-                            "{\"verdicts\": [], \"places\": [{\"key\": \"bern\", \"remote\": true, \"unsure\": true}]}",
-                            "Place bern: give exactly one of paths, remote, unsure or ambiguous"),
-                    Arguments.of(
-                            "{\"verdicts\": [], \"places\": [{\"key\": \"bern\", \"paths\": [[{\"kind\": \"town\"}]]}]}",
-                            "Unknown PlaceKind town"));
+                            "{\"verdicts\": [], \"places\": 1}",
+                            "The answer does not follow the schema of submit_filter"));
+        }
+
+        private static final String V2_PASSES = "{\"vacancyId\": \"v2\", \"role\": \"R\", \"verdict\": \"pass\"}";
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = ';',
+                quoteCharacter = '`',
+                value = {
+                    "{\"key\": \"bern\", \"remote\": true, \"unsure\": true}; "
+                            + "Place bern: give exactly one of paths, remote, unsure or ambiguous",
+                    "{\"key\": \"bern\", \"paths\": [[{\"kind\": \"town\"}]]}; Place bern: Unknown PlaceKind town"
+                })
+        void filter_onePlaceNotInShape_keepsVerdictsAndNamesIt(String place, String problem) {
+            FilterReply reply = answering("{\"verdicts\": [" + V2_PASSES + "], \"places\": [" + place + "]}");
+
+            assertThat(reply).isInstanceOfSatisfying(FilterReply.Answered.class, answered -> {
+                assertThat(answered.verdicts())
+                        .extracting(FilterSubmission::vacancyId)
+                        .containsExactly("v2");
+                assertThat(answered.invalidPlaces()).containsExactly(new InvalidPart("bern", problem));
+            });
+        }
+
+        @Test
+        void filter_verdictWithoutVacancyId_keepsOthers() {
+            FilterReply reply = answering(
+                    "{\"verdicts\": [{\"role\": \"R\", \"verdict\": \"pass\"}, " + V2_PASSES + "], \"places\": []}");
+
+            assertThat(reply).isInstanceOfSatisfying(FilterReply.Answered.class, answered -> {
+                assertThat(answered.verdicts())
+                        .extracting(FilterSubmission::vacancyId)
+                        .containsExactly("v2");
+                assertThat(answered.invalid()).isEmpty();
+            });
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = '|',
+                value = {
+                    "OT engineering, not Java | OT engineering, not Java",
+                    "Payment settlement and clearing infrastructure | Payment settlement and clearing infrastructure",
+                    "A role for somebody who runs the plants and only now and then writes code "
+                            + "| A role for somebody who runs the plants and only now and…"
+                })
+        void filter_foundPastTheLimitAskedFor_isTaken(String found, String taken) {
+            FilterReply reply = answering("""
+                    {"verdicts": [{"vacancyId": "v1", "role": "R", "verdict": "reject",
+                      "rules": [{"criterion": "level", "quote": "Junior role", "found": "%s"}]}],
+                     "places": []}""".formatted(found));
+
+            assertThat(reply).isInstanceOfSatisfying(FilterReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.verdicts())
+                        .extracting(submission -> submission.verdict().rules())
+                        .containsExactly(List.of(FilterResultFixture.rule("level", "Junior role", taken)));
+            });
+        }
+
+        @Test
+        void filter_markWithoutUnclearAndLongOther_dropsMarkAndKeepsOther() {
+            FilterReply reply = answering("""
+                    {"verdicts": [{"vacancyId": "v1", "role": "R", "verdict": "pass", "marks": ["level", "office", ""],
+                      "other": "Start date and contract unclear"}], "places": []}""");
+
+            assertThat(reply).isInstanceOfSatisfying(FilterReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.verdicts())
+                        .extracting(submission -> submission.verdict().marks())
+                        .containsExactly(List.of(
+                                Criteria.Mark.of("office"),
+                                new Criteria.Mark(Criteria.OTHER, "Start date and contract unclear")));
+            });
         }
 
         @ParameterizedTest
@@ -276,7 +356,7 @@ class ModelEvaluationTest {
                         .extracting(FilterSubmission::vacancyId)
                         .containsExactly("v2");
                 assertThat(answered.invalid()).singleElement().satisfies(part -> {
-                    assertThat(part.vacancyId()).isEqualTo("v1");
+                    assertThat(part.id()).isEqualTo("v1");
                     assertThat(part.problem()).startsWith(problem);
                 });
             });
@@ -307,10 +387,8 @@ class ModelEvaluationTest {
                                     + " \"rules\": [{\"criterion\": \" \", \"quote\": \"q\"}]}",
                             "Vacancy v1: The field criterion is blank"),
                     Arguments.of(
-                            "{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"reject\","
-                                    + " \"rules\": [{\"criterion\": \"level\", \"quote\": \"q\","
-                                    + " \"found\": \"Junior role with no ownership\"}]}",
-                            "Vacancy v1: The finding \"Junior role with no ownership\" is too long"));
+                            "{\"vacancyId\": \"v1\", \"role\": \"R\", \"verdict\": \"pass\", \"rules\": \"none\"}",
+                            "Vacancy v1: it does not follow the schema"));
         }
     }
 
@@ -517,17 +595,30 @@ class ModelEvaluationTest {
         }
 
         @Test
-        void rate_findingWithoutWords_failsOnlyItsVacancy() {
+        void rate_findingsAndQuotesNotInForm_areLeftOutOrKeptWhole() {
             RatingReply reply = rating("""
-                    {"ratings": [{"vacancyId": "v1", "plus": [1], "summary": "Payments in Java",
-                      "plusFound": [{"n": 1}]}]}""");
+                    {"ratings": [{"vacancyId": "v1", "plus": [1, 2], "minus": [3], "summary": "Payments in Java",
+                      "marks": ["level"],
+                      "plusFound": [{"n": 1}, {"n": 2, "words": "Java and Spring, some Go"},
+                        {"n": 2, "words": "Java"}, {"n": 4, "words": "Own product"}],
+                      "minusFound": [{"n": 3, "words": " "}],
+                      "minusQuotes": [{"n": 1, "quote": "Agency."}, {"n": 3, "quote": "German is a plus."},
+                        {"n": 3, "quote": "Java."}]}]}""");
 
-            assertThat(reply)
-                    .isInstanceOfSatisfying(
-                            RatingReply.Answered.class,
-                            answered -> assertThat(answered.invalid())
-                                    .containsExactly(
-                                            new InvalidPart("v1", "Vacancy v1: The field plusFound.words is missing")));
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.ratings())
+                        .containsExactly(new RatingSubmission(
+                                "v1",
+                                new RatingVerdict(
+                                        List.of(1, 2),
+                                        List.of(3),
+                                        List.of(),
+                                        "Payments in Java",
+                                        List.of(new MinusQuote(3, "German is a plus.")),
+                                        List.of(new Finding(2, "Java and Spring, some Go")),
+                                        List.of())));
+            });
         }
 
         @Test

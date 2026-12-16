@@ -23,6 +23,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
@@ -109,6 +110,12 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                         .filter(rating -> !rating.vacancyId().equals(invalid.id()))
                         .toList(),
                 List.of(new InvalidPart(invalid.id(), summaryMissing(invalid))));
+    }
+
+    private static RatingReply ratingOnly(Vacancy vacancy, RatingCall call) {
+        return rated(fitting(call.batch()).stream()
+                .filter(rating -> rating.vacancyId().equals(vacancy.id()))
+                .toList());
     }
 
     private static RatingReply rejectingWith(String reject, RatingCall call) {
@@ -229,6 +236,81 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                             posting.role(),
                             posting.company()))
                     .hasErrors(summaryMissing(posting));
+        }
+
+        @Test
+        void run_correctionReturnsOnlyTheCorrectedVacancy_ratesAll() {
+            Vacancy other = store(
+                    vacancies,
+                    journeys.discovered("Senior Java Engineer", COMPANY_ID, COMPANY, NOW)
+                            .fetched());
+            model.thenRates(call -> summaryMissingFor(posting, call)).thenRates(call -> ratingOnly(posting, call));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .extracting(ModelCorrection::only)
+                    .containsExactly("the vacancies [" + posting.id() + "]");
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+            VacancyAssert.assertThat(vacancies.get(other)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_correctionsFailAgain_keepsRatingsOfFirstAnswer() {
+            Vacancy other = store(
+                    vacancies,
+                    journeys.discovered("Senior Java Engineer", COMPANY_ID, COMPANY, NOW)
+                            .fetched());
+            model.thenRates(call -> summaryMissingFor(posting, call))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> rated(List.of()));
+
+            Run run = startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(other)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasErrors("Vacancy " + posting.id() + ": the answer gave nothing for it");
+        }
+
+        @Test
+        void run_companyRatedInTwoAnswers_getsOneBrief() {
+            store(
+                    vacancies,
+                    journeys.discovered("Senior Java Engineer", COMPANY_ID, COMPANY, NOW)
+                            .fetched());
+            model.thenRates(call -> summaryMissingFor(posting, call));
+
+            startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+        }
+
+        @Test
+        void run_longFindingAndUnknownMark_ratesWithoutCorrection() {
+            model.thenRates(call -> ReadRatings.read(
+                    call,
+                    call.batch().vacancies().stream()
+                            .map(vacancy -> "{\"vacancyId\": \"" + vacancy.id()
+                                    + "\", \"plus\": [1], \"summary\": \"Fits\", \"marks\": [\"level\"],"
+                                    + " \"plusFound\": [{\"n\": 1, \"words\": \"OT engineering, not Java\"}]}")
+                            .collect(Collectors.joining(", ", "{\"ratings\": [", "]}"))));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            VacancyAssert.assertThat(vacancies.get(posting))
+                    .hasStatus(VacancyStatus.NEW)
+                    .evaluation()
+                    .hasScore(PLUS_ONE);
+            assertThat(vacancies
+                            .get(posting)
+                            .evaluation()
+                            .findRating()
+                            .orElseThrow()
+                            .plusFound())
+                    .containsExactly(new Finding(1, "OT engineering, not Java"));
+            RunAssert.assertThat(run).hasRefused().hasErrors();
         }
 
         @Test
@@ -440,6 +522,21 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .extracting(Company::redFlags)
                     .asInstanceOf(InstanceOfAssertFactories.LIST)
                     .hasSize(1);
+        }
+
+        @Test
+        void run_secondRatingAfterRedFlagNeverUsable_keepsFirstRatings() {
+            model.thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRates(FakeEvaluationModel::ratingAll)
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(4);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasRefused().hasErrors();
         }
 
         @Test

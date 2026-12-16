@@ -687,9 +687,9 @@ class EvaluationToolsTest {
                                         "quote",
                                         "German C1",
                                         "found",
-                                        "Fluent German at C1 level"))),
-                        "Stelle v1: Der Befund „Fluent German at C1 level“ ist zu lang: Wörter: 5, "
-                                + "Zeichen: 25; erlaubt sind Wörter: 3, Zeichen: 30"),
+                                        "Fluent German at C1 level for the daily work with all clients"))),
+                        "Stelle v1: Der Befund „Fluent German at C1 level for the daily work with all clients“ ist "
+                                + "zu lang: Wörter: 12, Zeichen: 61; erlaubt sind Wörter: 3, Zeichen: 30"),
                 Arguments.of(
                         Map.of("vacancyId", "v1", "verdict", "pass"),
                         "Tool (evaluation_submit_filter) input validation failed: Validation failed: JSON schema "

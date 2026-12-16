@@ -39,6 +39,9 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
      */
     public static final int OTHER_MAX_LENGTH = 30;
 
+    /** The longest text of an {@value #OTHER} mark that is stored: the earlier limit, which the badge still shows well. */
+    public static final int OTHER_ACCEPTED_LENGTH = 60;
+
     public Criteria {
         hardRules = List.copyOf(hardRules);
         plus = List.copyOf(plus);
@@ -81,8 +84,7 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
      * @param text the vacancy text; {@code null} when the vacancy has none, then every quote is missed
      * @throws InvalidValueException when the verdict names a plus, minus or mark the criteria do not have, quotes
      *                                  a minus it does not mark or one minus twice, gives a finding of a plus or minus
-     *                                  it does not mark, two of one, or one over {@value Finding#MAX_WORDS} words or
-     *                                  {@value Finding#MAX_LENGTH} characters
+     *                                  it does not mark, two of one, or one over {@value Finding#ACCEPTED_LENGTH} characters
      */
     public Rating rate(RatingVerdict verdict, @Nullable String text) {
         requireKnown(verdict.plus(), numbers(plus), EvaluationRefusal.UNKNOWN_PLUS_NUMBERS);

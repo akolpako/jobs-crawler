@@ -56,7 +56,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -280,6 +282,20 @@ class ModelEvaluationTest {
             });
         }
 
+        @Test
+        void filter_passWithBlankRule_isAPass() {
+            FilterReply reply = answering("""
+                    {"verdicts": [{"vacancyId": "v1", "role": "R", "verdict": "pass",
+                      "rules": [{"criterion": "", "quote": ""}]}], "places": []}""");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            FilterReply.Answered.class,
+                            answered -> assertThat(answered.verdicts())
+                                    .containsExactly(new FilterSubmission(
+                                            "v1", "R", new FilterVerdict(Verdict.PASS, List.of(), List.of()))));
+        }
+
         static Stream<Arguments> invalidVerdict() {
             return Stream.of(
                     Arguments.of(
@@ -420,6 +436,49 @@ class ModelEvaluationTest {
                                       {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}"""))));
         }
 
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "{}",
+                    "{\"criterion\": \"\", \"quote\": \"\"}",
+                    "{\"criterion\": \" \", \"quote\": \" \", \"found\": \"\"}"
+                })
+        void rate_blankReject_readsTheRating(String reject) {
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"summary\": \"Fits\","
+                    + " \"reject\": " + reject + "}]}");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.ratings())
+                        .containsExactly(new RatingSubmission(
+                                "v1", new RatingVerdict(List.of(1), List.of(), List.of(), "Fits")));
+            });
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = ';',
+                value = {
+                    "{\"criterion\": \"\", \"quote\": \"Junior role\"}; reject.criterion is blank",
+                    "{\"criterion\": \"level\", \"quote\": \" \"}; reject.quote is blank",
+                    "{\"criterion\": \"level\"}; reject.quote is missing",
+                    "{\"found\": \"Junior level\"}; reject.criterion is missing"
+                })
+        void rate_partlyFilledReject_isNotTakenAndSaysWhatToDo(String reject, String problem) {
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"summary\": \"Fits\","
+                    + " \"reject\": " + reject + "}]}");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings()).isEmpty();
+                assertThat(answered.invalid())
+                        .containsExactly(new InvalidPart(
+                                "v1",
+                                "Vacancy v1: The field " + problem + ". To rate the vacancy, leave reject"
+                                        + " out; to reject it, give the key of one of the hard rules as"
+                                        + " criterion and a quote"));
+            });
+        }
+
         @Test
         void rate_findings_readIntoTheVerdict() {
             RatingReply reply = rating("""
@@ -525,6 +584,18 @@ class ModelEvaluationTest {
                     .doesNotContain(VacancyFixture.TEXT)
                     .doesNotContain("Java, Spring, Kafka")
                     .doesNotContain("hardRules");
+        }
+
+        @Test
+        void brief_blankRatingAndRedFlag_keepWhatIsStored() {
+            BriefReply reply = brief("""
+                    {"text": "Parcels.", "findings": {
+                       "redFlags": [{"fact": "", "source": "", "date": ""}],
+                       "rating": {"value": 0, "source": ""}}}""");
+
+            assertThat(reply)
+                    .isEqualTo(new BriefReply.Written(
+                            new BriefUpdate(BriefUpdate.Kind.SHORT, "Parcels.", null, null, null), USAGE));
         }
 
         @Test

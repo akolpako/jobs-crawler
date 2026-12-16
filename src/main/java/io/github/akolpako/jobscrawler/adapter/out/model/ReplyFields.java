@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import java.util.Arrays;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 
@@ -21,6 +22,14 @@ final class ReplyFields {
             throw new MalformedReplyException("The field " + field + " is blank");
         }
         return given;
+    }
+
+    /**
+     * Whether nothing of an optional object is filled: a model may send it with blank strings where it means to leave
+     * it out.
+     */
+    static boolean allBlank(@Nullable String... values) {
+        return Arrays.stream(values).allMatch(value -> value == null || value.isBlank());
     }
 
     static <E extends Enum<E>> E parse(Class<E> type, String key) {

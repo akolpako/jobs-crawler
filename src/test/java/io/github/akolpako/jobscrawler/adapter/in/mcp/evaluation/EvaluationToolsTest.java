@@ -1111,6 +1111,51 @@ class EvaluationToolsTest {
     }
 
     @Test
+    void submitRating_blankReject_isSubmittedAsRating() {
+        given(evaluate.submitRating(eq("b2"), anyList())).willReturn(new Submitted(List.of(), List.of(), 0));
+
+        mcp.call(
+                "evaluation_submit_rating",
+                Map.of(
+                        "batchId",
+                        "b2",
+                        "ratings",
+                        List.of(Map.of(
+                                "vacancyId",
+                                "v1",
+                                "plus",
+                                List.of(1),
+                                "summary",
+                                "Fits",
+                                "reject",
+                                Map.of("criterion", "", "quote", "")))));
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1", new RatingVerdict(List.of(1), List.of(), List.of(), "Fits"))));
+    }
+
+    @Test
+    void submitRating_rejectWithoutCriterion_answersWhatToDo() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "reject",
+                                        Map.of("criterion", "", "quote", "Stack: Django."))))))
+                .isError("Stelle v1: reject braucht in criterion den Schlüssel einer harten Regel und ein quote; "
+                        + "zum Bewerten reject weglassen");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @Test
     void submitRating_ratingWithoutSummary_answersError() {
         ToolCallAssert.assertThat(mcp.call(
                         "evaluation_submit_rating",

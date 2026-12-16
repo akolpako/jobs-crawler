@@ -55,7 +55,9 @@ final class VacancyPages {
     }
 
     <T> void askEach(
-            List<SourceVacancy> queue, Function<SourceVacancy, T> request, BiConsumer<SourceVacancy, T> answer) {
+            List<SourceVacancy> queue,
+            Function<SourceVacancy, SiteRequest<T>> request,
+            BiConsumer<SourceVacancy, T> answer) {
         int limit = run.config().limits().textsPerRun();
         for (int i = 0; i < queue.size(); i++) {
             if (i == limit) {
@@ -65,7 +67,7 @@ final class VacancyPages {
             SourceVacancy pending = queue.get(i);
             T value;
             try {
-                value = run.caller().call(() -> request.apply(pending));
+                value = run.caller().call(request.apply(pending));
             } catch (SourceBlockedException | SourceThrottledException e) {
                 throw e;
             } catch (SourceUnavailableException e) {

@@ -92,9 +92,9 @@ final class CardIntake {
     private void search(SearchQuery query) {
         for (int page = 0; ; page++) {
             int number = page;
-            run.progress().searching(number + 1);
-            SearchPage result = run.caller().call(() -> run.source().search(query, run.period(), number));
-            run.progress().searched();
+            SearchPage result = run.caller()
+                    .call(SiteRequest.search(
+                            query, number + 1, () -> run.source().search(query, run.period(), number)));
             accept(result.cards());
             run.progress().progress();
             if (result.last() || result.cards().isEmpty()) {

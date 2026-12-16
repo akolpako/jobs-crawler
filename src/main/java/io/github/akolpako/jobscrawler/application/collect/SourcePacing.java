@@ -24,8 +24,8 @@ public final class SourcePacing {
         this.clock = clock;
     }
 
-    PoliteCaller caller(SourceConfig config) {
+    PoliteCaller caller(SourceConfig config, CollectProgress progress) {
         SourceThrottle throttle = new SourceThrottle(config.id(), budget, clock, clock.zone());
-        return new PoliteCaller(throttle, config.limits(), sleeper, random);
+        return new PoliteCaller(throttle, config.limits(), sleeper, random, progress);
     }
 }

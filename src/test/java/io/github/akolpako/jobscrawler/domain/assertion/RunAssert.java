@@ -129,7 +129,7 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         return this;
     }
 
-    /** The journal of the attempts, in the order sent; none for a run of a source that keeps none. */
+    /** The journal of the attempts, in the order sent; none when called without arguments. */
     public RunAssert hasJournal(SourceRequest... expected) {
         isNotNull();
         Assertions.assertThat(actual.requests()).as("journal of %s", subject()).containsExactly(expected);

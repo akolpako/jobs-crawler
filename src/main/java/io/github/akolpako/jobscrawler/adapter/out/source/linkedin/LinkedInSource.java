@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.source.linkedin;
 
+import io.github.akolpako.jobscrawler.application.port.out.collect.AnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
@@ -93,23 +94,23 @@ public class LinkedInSource implements VacancySource {
 
     /** A session of the requests of one run, sharing the cookies the site sets for the guest. */
     @Override
-    public VacancySource session() {
-        return new LinkedInSession(this, client, clock);
+    public VacancySource session(AnswerLog answers) {
+        return new LinkedInSession(this, client, clock, answers);
     }
 
     /** One request outside a run: a session of its own, without cookies. */
     @Override
     public SearchPage search(SearchQuery query, Duration period, int page) {
-        return session().search(query, period, page);
+        return session(AnswerLog.NONE).search(query, period, page);
     }
 
     @Override
     public PostingText fetchText(String externalId) {
-        return session().fetchText(externalId);
+        return session(AnswerLog.NONE).fetchText(externalId);
     }
 
     @Override
     public boolean isOpen(String externalId) {
-        return session().isOpen(externalId);
+        return session(AnswerLog.NONE).isOpen(externalId);
     }
 }

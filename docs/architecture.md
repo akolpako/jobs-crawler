@@ -65,6 +65,7 @@ A job site is one adapter and its test. The collector, the REST API and the UI f
 | `search` | one page of cards. It gets the period to look back over (from the start of the last complete search, a day to 30 days; a week before the first); a site that lists every open posting ignores it |
 | `fetchText` | the text of a posting |
 | `isOpen` | whether the posting is still open |
+| `session(answers)` | the source for the requests of one run, with the guest cookies of that run if the site sets any. It reports the status and `Retry-After` of every answer of the site to `answers`, once, also when the answer cannot be used; the collector makes the record of the run from it. An answer of the employer's page is not reported |
 | `locationRefusal(location)`, optional | why the site cannot search in this kind of location, as a `Message` with its key in the three `messages*.properties`. Settings refuses such a new location; a collection skips its searches, writes the reason to the run's errors and spends no request |
 
 What the adapter must keep to:

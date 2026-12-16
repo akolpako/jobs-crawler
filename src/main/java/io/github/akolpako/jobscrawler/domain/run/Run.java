@@ -379,7 +379,7 @@ public final class Run {
     }
 
     /**
-     * Replaces the journal of the attempts the run has sent so far; the source keeps it whole for the run, so each
+     * Replaces the journal of the attempts the run has sent so far; the collector keeps it whole for the run, so each
      * write carries all of it.
      */
     public void recordRequests(List<SourceRequest> requests) {
@@ -629,7 +629,7 @@ public final class Run {
 
     /**
      * The HTTP status of the answer {@link #refusal()} describes: a refusal ends the run, so it is the last attempt of
-     * the journal. {@code null} when the run was not refused or its source kept no journal.
+     * the journal. {@code null} when the run was not refused or is older than the journal of its source.
      */
     public @Nullable Integer refusalStatus() {
         if (refusal == null || requests.isEmpty()) {
@@ -666,7 +666,8 @@ public final class Run {
     }
 
     /**
-     * The attempts the run sent to a site that keeps a journal of them, in the order sent; empty for every other run.
+     * The attempts a collect run sent to its site, in the order sent; empty for every other run and for one older than
+     * the journal of its source.
      * A run of a list has only the last one.
      */
     public List<SourceRequest> requests() {

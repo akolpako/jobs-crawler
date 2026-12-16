@@ -19,6 +19,7 @@ The first version. What the program does:
 - On Collect → Runs the source list, "Dry run" and "Collect now" stay in one row at every window width: the source list gives way, and in a narrow pane the other two get smaller.
 - The source list of that row offers only the sources that are switched on. A source switched off since the screen was opened gets no request.
 - `runs_last` of the MCP tools says with which HTTP status a site refused a run and lists no requests of a run any more; `GET /api/runs/{id}/requests` gives them by pages. The `/jobs` skill needs no new copy for it.
+- A collection records every request it sends to any of the four sites, repeats included, and writes it while it runs: `GET /api/runs/{id}/requests` shows what was asked, what the site answered, how many cards a page had, and the next attempt with its reason and time while the source waits. Runs of jobs.ch, SwissDevJobs and Tecnoempleo from before this have no such list. A collection that another instance of the server has closed sends no further request.
 - Backup and restore of the database with `scripts/backup.sh` and `scripts/restore.sh`; the export of the configuration as a preset.
 
 ### Updating

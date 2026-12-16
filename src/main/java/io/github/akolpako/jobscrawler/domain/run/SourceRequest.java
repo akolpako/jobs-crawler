@@ -10,9 +10,9 @@ import org.jspecify.annotations.Nullable;
  * Holds no cookie value.
  *
  * @param n              the number of the attempt in the run, repeats included, counted from 1
- * @param target         what the request named: {@code start=10} for a search page, the posting's number
+ * @param target         what the request named: {@code page=2} for a search ({@code start=10} in older runs), the posting's id
  * @param attempt        the attempt of the same request, counted from 1
- * @param ms             how long the attempt took, refused ones included
+ * @param ms             how long the attempt took until its answer was read, refused ones included
  * @param status         the HTTP status; {@code null} when no answer came
  * @param fabric         the site's {@code x-li-fabric} header; {@code null} when the answer had none
  * @param pop            the site's {@code x-li-pop} header; {@code null} when the answer had none

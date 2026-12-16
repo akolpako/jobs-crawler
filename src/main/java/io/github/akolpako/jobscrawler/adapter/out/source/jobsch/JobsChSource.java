@@ -8,8 +8,10 @@ import io.github.akolpako.jobscrawler.adapter.out.source.jobsch.JobsChResponses.
 import io.github.akolpako.jobscrawler.adapter.out.source.jobsch.JobsChResponses.JobDetail;
 import io.github.akolpako.jobscrawler.adapter.out.source.jobsch.JobsChResponses.LanguageSkill;
 import io.github.akolpako.jobscrawler.adapter.out.source.jobsch.JobsChResponses.SearchResponse;
+import io.github.akolpako.jobscrawler.application.port.out.collect.AnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.PostingText;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBadge;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
@@ -44,6 +46,7 @@ import org.jsoup.nodes.Element;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -51,6 +54,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClient.RequestHeadersSpec.ConvertibleClientHttpResponse;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriBuilder;
 
@@ -93,14 +97,25 @@ public class JobsChSource implements VacancySource {
     private final RestClient client;
     private final Clock clock;
     private final EmployerPage employerPage;
+    private final AnswerLog answers;
 
+    @Autowired
     public JobsChSource(RestClient.Builder builder, EmployerPage employerPage, Clock clock) {
-        this.clock = clock;
+        this(
+                builder.baseUrl(BASE_URL)
+                        .defaultHeader(HttpHeaders.USER_AGENT, CrawlerUserAgent.VALUE)
+                        .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
+                        .build(),
+                employerPage,
+                clock,
+                AnswerLog.NONE);
+    }
+
+    private JobsChSource(RestClient client, EmployerPage employerPage, Clock clock, AnswerLog answers) {
+        this.client = client;
         this.employerPage = employerPage;
-        this.client = builder.baseUrl(BASE_URL)
-                .defaultHeader(HttpHeaders.USER_AGENT, CrawlerUserAgent.VALUE)
-                .defaultHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE)
-                .build();
+        this.clock = clock;
+        this.answers = answers;
     }
 
     @Override
@@ -126,6 +141,12 @@ public class JobsChSource implements VacancySource {
     @Override
     public SourceConfig defaultConfig() {
         return DEFAULT_CONFIG;
+    }
+
+    /** Keeps nothing of the site between requests: only the one who hears its answers differs. */
+    @Override
+    public VacancySource session(AnswerLog answers) {
+        return new JobsChSource(client, employerPage, clock, answers);
     }
 
     /**
@@ -306,28 +327,35 @@ public class JobsChSource implements VacancySource {
     private <T> T get(Function<UriBuilder, URI> uri, Class<T> type, String request, boolean vacancyLookup) {
         try {
             return client.get().uri(uri).exchangeForRequiredValue((httpRequest, response) -> {
-                HttpStatusCode status = response.getStatusCode();
-                MediaType contentType = response.getHeaders().getContentType();
-                boolean json = contentType != null && contentType.isCompatibleWith(MediaType.APPLICATION_JSON);
-                if (status.is2xxSuccessful() && json) {
-                    T body = response.bodyTo(type);
-                    if (body == null) {
-                        throw new SourceException(request + ": empty response");
-                    }
-                    return body;
+                SiteAnswer answer = SiteAnswer.of(
+                        response.getStatusCode().value(), response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+                try {
+                    return read(response, type, request, vacancyLookup);
+                } finally {
+                    answers.answered(answer);
                 }
-                throw failure(
-                        status,
-                        json ? "" : read(response.getBody()),
-                        request,
-                        vacancyLookup,
-                        RetryAfter.of(response.getHeaders(), clock));
             });
         } catch (ResourceAccessException e) {
             throw new SourceUnavailableException(request + ": " + e.getMessage(), e);
         } catch (RestClientException e) {
             throw new SourceException(request + ": " + e.getMessage(), e);
         }
+    }
+
+    private <T> T read(ConvertibleClientHttpResponse response, Class<T> type, String request, boolean vacancyLookup)
+            throws IOException {
+        HttpStatusCode status = response.getStatusCode();
+        MediaType contentType = response.getHeaders().getContentType();
+        boolean json = contentType != null && contentType.isCompatibleWith(MediaType.APPLICATION_JSON);
+        if (status.is2xxSuccessful() && json) {
+            T body = response.bodyTo(type);
+            if (body == null) {
+                throw new SourceException(request + ": empty response");
+            }
+            return body;
+        }
+        String text = json ? "" : read(response.getBody());
+        throw failure(status, text, request, vacancyLookup, RetryAfter.of(response.getHeaders(), clock));
     }
 
     private static SourceException failure(

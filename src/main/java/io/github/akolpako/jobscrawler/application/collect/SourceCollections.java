@@ -37,9 +37,10 @@ public final class SourceCollections {
 
     SourceCollection create(
             VacancySource source, SourceConfig config, Settings settings, Set<String> appliedLinks, Run run) {
-        PoliteCaller caller = pacing.caller(config);
-        VacancySource session = source.session();
-        CollectProgress progress = new CollectProgress(run, runs, caller, session, clock);
+        RequestLog requests = new RequestLog(clock);
+        VacancySource session = source.session(requests);
+        CollectProgress progress = new CollectProgress(run, runs, requests, clock);
+        PoliteCaller caller = pacing.caller(config, progress);
         List<Run> searched = runs.findRecentSearched(source.id(), CardsExpected.SEARCHES_COMPARED);
         Instant lastSearch = searched.isEmpty() ? null : searched.getFirst().startedAt();
         Duration period = SearchPeriod.since(lastSearch, clock.instant());

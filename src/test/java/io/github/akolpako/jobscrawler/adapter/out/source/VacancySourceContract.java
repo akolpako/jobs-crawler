@@ -3,7 +3,9 @@ package io.github.akolpako.jobscrawler.adapter.out.source;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.akolpako.jobscrawler.application.fake.FakeAnswerLog;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SearchPage;
+import io.github.akolpako.jobscrawler.application.port.out.collect.SiteAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceBlockedException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancyNotFoundException;
@@ -40,6 +42,9 @@ public abstract class VacancySourceContract {
 
     /** The clock the adapter under test is built with: a {@code Retry-After} in seconds counts from it. */
     protected static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-21T21:10:00Z"), ZoneOffset.UTC);
+
+    /** What the sessions of the adapter under test report. */
+    protected final FakeAnswerLog heard = new FakeAnswerLog();
 
     /** The adapter under test, bound to the stubbed site. */
     protected abstract VacancySource adapter();
@@ -246,6 +251,56 @@ public abstract class VacancySourceContract {
                 .asInstanceOf(InstanceOfAssertFactories.type(SourceBlockedException.class))
                 .extracting(SourceBlockedException::retryAfter)
                 .isEqualTo(expected);
+    }
+
+    @Test
+    void session_search_reportsItsAnswerOnce() {
+        SearchQuery query = givenSearchWithCards();
+
+        adapter().session(heard).search(query, Duration.ofDays(1), 0);
+
+        assertThat(heard.answers()).extracting(SiteAnswer::status).containsExactly(200);
+    }
+
+    @Test
+    void session_fetchText_reportsItsAnswerOnce() {
+        String id = givenOpenVacancy();
+
+        adapter().session(heard).fetchText(id);
+
+        assertThat(heard.answers()).extracting(SiteAnswer::status).containsExactly(200);
+    }
+
+    @Test
+    void session_isOpen_reportsItsAnswerOnce() {
+        String id = givenOpenVacancy();
+
+        adapter().session(heard).isOpen(id);
+
+        assertThat(heard.answers()).extracting(SiteAnswer::status).containsExactly(200);
+    }
+
+    @Test
+    void session_blocked_reportsStatusAndRetryAfterAsWritten() {
+        SearchQuery query = givenSearchBlockedWithRetryAfter("3600");
+
+        assertThatThrownBy(() -> adapter().session(heard).search(query, Duration.ofDays(1), 0))
+                .isInstanceOf(SourceBlockedException.class);
+
+        assertThat(heard.answers())
+                .singleElement()
+                .extracting(SiteAnswer::status, SiteAnswer::retryAfter)
+                .containsExactly(429, "3600");
+    }
+
+    @Test
+    void session_answerOfUnknownShape_isReported() {
+        SearchQuery query = givenSearchOfUnknownShape();
+
+        assertThatThrownBy(() -> adapter().session(heard).search(query, Duration.ofDays(1), 0))
+                .isExactlyInstanceOf(SourceException.class);
+
+        assertThat(heard.answers()).extracting(SiteAnswer::status).containsExactly(200);
     }
 
     @Test

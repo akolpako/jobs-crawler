@@ -2028,6 +2028,8 @@ export const de: Catalog = {
       inBatch: (until) => `in einem Stapel bis ${until}`,
       skippedMark: 'Übersprungen',
       skippedLine: (n: number) => `Von der eingebauten Bewertung übersprungen: ${vacancies(n)}.`,
+      skippedNext: (n: number) =>
+        `Das Modell gab keine brauchbare Antwort, daher lassen neue Läufe ${n === 1 ? 'diese Stelle' : 'diese Stellen'} bis zu 7 Tage aus; nach „${EVALUATE_AGAIN}“ nimmt der nächste Lauf sie wieder.`,
       skippedWhy: (reason: string) => `Übersprungen: ${reason}`,
       evaluateAgainAll: EVALUATE_AGAIN,
       evaluateAgainOne: 'Diese neu bewerten',

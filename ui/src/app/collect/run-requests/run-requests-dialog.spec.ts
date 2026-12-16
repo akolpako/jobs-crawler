@@ -66,15 +66,40 @@ describe('RunRequestsDialog', () => {
 
   describe('of a run that goes', () => {
     it.each([
-      ['throttled', 'LinkedIn answered: too many requests. Attempt 3 at 14:03:00'],
-      ['unavailable', 'LinkedIn failed or did not answer. Attempt 3 at 14:03:00'],
-      ['pause', 'Pause between requests. Attempt 3 at 14:03:00'],
-    ] as const)('says why it waits and until when: %s', async (reason, words) => {
+      ['throttled', 'Pause of 2 min: LinkedIn answered “too many requests”.'],
+      ['unavailable', 'Pause of 2 min: LinkedIn failed or did not answer.'],
+      ['pause', 'Pause of 2 min between requests.'],
+    ] as const)('says how long the pause is, why and until when: %s', async (reason, why) => {
       await answer(runRequests([request()], { next: nextAttempt({ reason }) }));
 
-      expect(text('[role=status]')).toBe(words);
-      expect(text('.left')).toBe(', in 96 s');
+      expect(text('[role=status]')).toBe(`${why} Attempt 3 at 14:03:00`);
+      expect(text('.left')).toBe(', in 1 min 36 s');
       expect(text('.next')).toBe('Java, Zurich, page 2');
+      expect(text('.wait')).toContain(`Attempt 3 at 14:03:00, in 1 min 36 s`);
+    });
+
+    it.each([
+      [7, 'Pause of 7 s between requests.'],
+      [155, 'Pause of 2 min 35 s between requests.'],
+      [180, 'Pause of 3 min between requests.'],
+    ])('names a pause of %s seconds in minutes and seconds', async (pauseSeconds, why) => {
+      const next = nextAttempt({ reason: 'pause', pauseSeconds, secondsLeft: pauseSeconds });
+
+      await answer(runRequests([request()], { next }));
+
+      expect(text('.why')).toBe(why);
+    });
+
+    it.each([
+      ['throttled', 'Pause: LinkedIn answered “too many requests”.'],
+      ['unavailable', 'Pause: LinkedIn failed or did not answer.'],
+      ['pause', 'Pause between requests.'],
+    ] as const)('names a pause of unknown length without one: %s', async (reason, why) => {
+      const next = nextAttempt({ reason, pauseSeconds: null });
+
+      await answer(runRequests([request()], { next }));
+
+      expect(text('.why')).toBe(why);
     });
 
     it('counts down by itself and leaves the announced words alone', async () => {
@@ -84,7 +109,7 @@ describe('RunRequestsDialog', () => {
 
       await settle(1000);
 
-      expect(text('.left')).toBe(', in 95 s');
+      expect(text('.left')).toBe(', in 1 min 35 s');
       expect(element.querySelector('[role=status]')).toBe(announced);
       expect(announced.textContent).toBe(words);
     });
@@ -106,15 +131,14 @@ describe('RunRequestsDialog', () => {
       expect(text('.left')).toBe(', in 10 s');
     });
 
-    it('says that it asks once the time is up, and keeps the attempt for a reader', async () => {
+    it('says only that it asks once the time is up, with no word of a pause', async () => {
       await answer(runRequests([request()], { next: nextAttempt({ secondsLeft: 1 }) }));
 
       await settle(1000);
 
-      expect(text('.wait')).toContain('Asking now');
+      expect(text('.wait')).toBe('Asking nowJava, Zurich, page 2');
       expect(element.querySelector('.left')).toBeNull();
-      expect(element.querySelector('[role=status]')?.className).toContain('sr-only');
-      expect(text('[role=status]')).toContain('Attempt 3');
+      expect(text('[role=status]')).toBe('');
     });
 
     it('says that the next request is prepared while none is planned', async () => {
@@ -260,6 +284,6 @@ describe('RunRequestsDialog', () => {
     await answer(runRequests([request()], { next: nextAttempt() }));
 
     expect(text('h2')).toBe('Requests of a run');
-    expect(text('[role=status]')).toContain('The site answered: too many requests.');
+    expect(text('[role=status]')).toContain('The site answered “too many requests”.');
   });
 });

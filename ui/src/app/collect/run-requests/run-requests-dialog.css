@@ -40,8 +40,12 @@ h2 {
 /* As tall as its longest state, so the list under it stays where it is when a wait ends. */
 .wait {
   box-sizing: content-box;
-  min-height: calc(1lh + 1.5 * var(--t-meta));
+  min-height: calc(2lh + 1.5 * var(--t-meta));
   font-variant-numeric: tabular-nums;
+}
+/* The reason on its own line: a countdown that gets shorter then never moves where the text wraps. */
+.why {
+  display: block;
 }
 .next {
   display: block;
@@ -116,7 +120,7 @@ li + li {
 }
 @media (max-width: 599px) {
   .wait {
-    min-height: calc(2lh + 1.5 * var(--t-meta));
+    min-height: calc(3lh + 1.5 * var(--t-meta));
   }
   /* What was asked has a line of its own under the time and the outcome, and wraps instead of being cut. */
   .first {

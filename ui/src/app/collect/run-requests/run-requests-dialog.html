@@ -11,13 +11,15 @@
     } @else if (going()) {
       <div class="line wait">
         <!-- Announced once per attempt: the countdown and the sending stand outside the status. -->
-        <span role="status" [class.sr-only]="secondsLeft() === 0">{{ attempt() }}</span>
+        <span role="status"
+          ><span class="why">{{ why() }}</span> {{ attempt() }}</span
+        >
         @if (next() === null) {
           <span>{{ w().preparing }}</span>
         } @else if (secondsLeft() === 0) {
           <span>{{ w().asking }}</span>
         } @else {
-          <span class="left">{{ w().left(secondsLeft()) }}</span>
+          <span class="left">{{ left() }}</span>
         }
         @if (askedNext(); as asked) {
           <span class="next">

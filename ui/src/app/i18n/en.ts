@@ -1965,14 +1965,18 @@ export const en = {
         nothingSent: 'This run sent no request.',
         notRecorded: 'The requests of this run were not recorded.',
         unknown: 'There is no such run.',
+        /** How `waits` starts; `length` is `null` when the run does not say how long the pause is. */
+        pauseOf: (length: string | null) => (length === null ? 'Pause' : `Pause of ${length}`),
         waits: {
-          pause: () => 'Pause between requests.',
-          unavailable: (name: string) => `${name} failed or did not answer.`,
-          throttled: (name: string) => `${name} answered: too many requests.`,
+          pause: (pause: string) => `${pause} between requests.`,
+          unavailable: (pause: string, name: string) =>
+            `${pause}: ${name} failed or did not answer.`,
+          throttled: (pause: string, name: string) =>
+            `${pause}: ${name} answered “too many requests”.`,
         },
         attemptAt: (attempt: number, time: string) => `Attempt ${num(attempt)} at ${time}`,
         /** Follows `attemptAt`. */
-        left: (seconds: number) => `, in ${num(seconds)} s`,
+        left: (length: string) => `, in ${length}`,
         asking: 'Asking now',
         preparing: 'Preparing the next request',
         /** The search of a run from before its words were recorded: `Search, start=10`. */

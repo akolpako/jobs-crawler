@@ -283,6 +283,13 @@ export function duration(w: Words, from: string, to: string): string {
   return seconds < 60 ? w.seconds(seconds) : w.minutes(Math.round(seconds / 60));
 }
 
+/** A wait in full, unlike the rounded `duration` of a run: `2 min 35 s`, `2 min`, `35 s`. */
+export function waitLength(w: Words, seconds: number): string {
+  if (seconds < 60) return w.seconds(seconds);
+  const minutes = w.minutes(Math.floor(seconds / 60));
+  return seconds % 60 === 0 ? minutes : `${minutes} ${w.seconds(seconds % 60)}`;
+}
+
 export function sum(runs: readonly Run[], count: (run: Run) => number): number {
   return runs.reduce((total, run) => total + count(run), 0);
 }

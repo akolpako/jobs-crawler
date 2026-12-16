@@ -26,6 +26,7 @@ import { injectNextChange } from '../../shared/next-change';
 import { Pager } from '../../shared/pager/pager';
 import { Pill } from '../../shared/pill/pill';
 import { Tip } from '../../shared/tip/tip';
+import { waitLength } from '../launches';
 import { askedFor, requestRow } from './request-rows';
 
 /** How often the requests of a run that goes are read again. */
@@ -111,12 +112,19 @@ export class RunRequestsDialog {
   });
 
   protected readonly next = computed(() => this.shown()?.next ?? null);
+  /** That a pause goes on, how long all of it is when the run says so, and why. */
+  protected readonly why = computed(() => {
+    const next = this.next();
+    if (next === null || this.secondsLeft() === 0) return '';
+    const w = this.w();
+    const seconds = next.pauseSeconds;
+    const length = seconds === null ? null : waitLength(this.t().collect, seconds);
+    return w.waits[next.reason](w.pauseOf(length), this.source() ?? w.site);
+  });
   protected readonly attempt = computed(() => {
     const next = this.next();
-    if (next === null) return '';
-    const w = this.w();
-    const why = w.waits[next.reason](this.source() ?? w.site);
-    return `${why} ${w.attemptAt(next.attempt, this.i18n.formats().clock(next.at))}`;
+    if (next === null || this.secondsLeft() === 0) return '';
+    return this.w().attemptAt(next.attempt, this.i18n.formats().clock(next.at));
   });
   protected readonly askedNext = computed(() => {
     const next = this.next();
@@ -142,7 +150,11 @@ export class RunRequestsDialog {
     const due = this.due();
     return due === null ? 0 : Math.max(0, due.moment - performance.now());
   });
-  protected readonly secondsLeft = computed(() => Math.ceil(this.msLeft() / 1000));
+  /** Rounded to milliseconds first: a float remainder would show a second more than the whole pause. */
+  protected readonly secondsLeft = computed(() => Math.ceil(Math.round(this.msLeft()) / 1000));
+  protected readonly left = computed(() =>
+    this.w().left(waitLength(this.t().collect, this.secondsLeft())),
+  );
 
   constructor() {
     afterNextRender(() => {

@@ -22,7 +22,7 @@
         (change)="chooseSource(sourceField.value)"
       >
         <option value="">{{ t().collect.raw.allSources }}</option>
-        @for (option of sourceList(); track option.id) {
+        @for (option of sourceOptions(); track option.id) {
           <option [value]="option.id" [selected]="option.id === chosenSource()">
             {{ option.badge?.name ?? option.id }}
           </option>

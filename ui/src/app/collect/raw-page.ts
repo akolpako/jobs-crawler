@@ -23,6 +23,7 @@ import { Chip } from '../shared/chip/chip';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { Tip } from '../shared/tip/tip';
 import { shownOnce } from '../shared/shown-once';
+import { offered, storedCountries } from './offered-sources';
 import { SideReads } from './side-reads';
 
 /** How long the search waits for the user to stop typing. */
@@ -199,7 +200,14 @@ export class RawPage {
   protected readonly pageIndex = linkedSignal(() => pageOf(this.page()));
 
   protected readonly sources = this.api.sources();
-  protected readonly sourceList = computed(() => readList(this.sources));
+  private readonly sourceList = computed(() => readList(this.sources));
+  private readonly places = this.api.places();
+  /** What the source filter offers; the source of the address stays in it, or the filter would not say it. */
+  protected readonly sourceOptions = computed(() => {
+    const countries = storedCountries(this.places.hasValue() ? this.places.value().places : []);
+    const chosen = this.chosenSource();
+    return this.sourceList().filter((s) => s.id === chosen || offered(s, countries));
+  });
   private readonly side = inject(SideReads, { optional: true })?.sideReads ?? [];
   protected readonly vacancies = this.api.vacancies(() => ({
     ...SEGMENT_QUERY[this.segment()],
@@ -286,17 +294,18 @@ export class RawPage {
     return pageWithin(this.pageIndex(), size, total) !== this.pageIndex();
   });
 
-  /** The filters and the table come together once the list, its sources and its counts answer. */
+  /** The filters and the table come together once the list, its sources, the places and the counts answer. */
   protected readonly ready = shownOnce(
     () =>
       !this.pipeline.loading() &&
       (this.vacancies.hasValue() || this.vacancies.error() !== undefined) &&
-      (this.sources.hasValue() || this.sources.error() !== undefined),
+      (this.sources.hasValue() || this.sources.error() !== undefined) &&
+      (this.places.hasValue() || this.places.error() !== undefined),
   );
 
   protected readonly failed = failedReads(
     () => this.t().problem,
-    () => [this.vacancies, this.sources, ...this.side],
+    () => [this.vacancies, this.sources, this.places, ...this.side],
   );
 
   constructor() {

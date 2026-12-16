@@ -13,6 +13,7 @@ import { JobsApi } from '../api/jobs-api';
 import { focusWhenRendered } from '../shared/focus';
 import { Formats, I18n } from '../i18n/i18n';
 import { blockedWords, timeWords } from '../collect/cooldown-words';
+import { offered, storedCountries } from '../collect/offered-sources';
 import { SourceConfig } from '../api/source';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -91,7 +92,7 @@ const NO_QUERY: PlaceQuery = { text: '', kinds: [] };
  * The sources: a card per source with its switch, keywords, locations and limits in read mode. A keyword is edited in
  * place by its pencil; a location is chosen as a place in the place dialog, which can also store a place the server
  * knows. Each source saves on its own with its version; a 409 reads the source again and says so. A source without
- * an adapter is read only and can be removed.
+ * an adapter is read only and can be removed. A source that is off and works in no chosen country has no card.
  */
 @Component({
   selector: 'app-sources-page',
@@ -151,6 +152,18 @@ export class SourcesPage implements HasUnsavedChanges {
         return isDirty(kept) ? kept : toDraft(source);
       }),
   });
+  private readonly countries = computed(() => storedCountries(this.entries()));
+  /** It only grows while the page lives: a card saved as off keeps its place and its message. */
+  private readonly listed = linkedSignal<readonly string[], ReadonlySet<string>>({
+    source: () =>
+      this.drafts()
+        .filter((draft) => offered(this.stored(draft), this.countries()))
+        .map((draft) => draft.id),
+    computation: (ids, previous) => new Set([...(previous?.value ?? []), ...ids]),
+  });
+  protected readonly cards = computed(() =>
+    this.drafts().filter((draft) => this.listed().has(draft.id)),
+  );
   protected readonly editing = signal<Editing | null>(null);
   /** The sources whose limits are open from their one line into the list. */
   protected readonly openLimits = signal<ReadonlySet<string>>(new Set());

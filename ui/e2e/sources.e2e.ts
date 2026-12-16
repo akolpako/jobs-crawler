@@ -66,6 +66,24 @@ test.describe('Settings, sources', () => {
     });
   });
 
+  test('has a card for the site of a country once the country is among the places', async ({
+    page,
+  }) => {
+    await expect(card(page, 'jobs.ch')).toBeVisible();
+    await expect(card(page, 'Tecnoempleo')).toHaveCount(0);
+
+    const nav = page.getByRole('navigation', { name: 'Settings' });
+    await nav.getByRole('button', { name: /Places/ }).click();
+    await page.getByRole('button', { name: '+ Add a place' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('combobox').first().fill('Spain');
+    await dialog.getByRole('option', { name: /^Spain/ }).click();
+    await expect(dialog).toBeHidden();
+    await nav.getByRole('button', { name: /Sources/ }).click();
+
+    await expect(card(page, 'Tecnoempleo')).toBeVisible();
+  });
+
   test('a source without an adapter is read only and cannot be switched on', async ({ page }) => {
     const careers = card(page, 'careers');
     await expect(careers.locator('.skipped')).toContainText(

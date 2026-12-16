@@ -50,6 +50,13 @@ const SWISSDEVJOBS = source('swissdevjobs', {
 });
 
 const PLACES: Places = { places: TREE };
+const SPAIN = { ...TREE[0], place: place('es', 'Spain', { kind: 'country', code: 'ES' }) };
+const TECNOEMPLEO = source('tecnoempleo', {
+  enabled: false,
+  countries: ['ES'],
+  badge: { name: 'Tecnoempleo', letter: 'T', color: '#1f4fd1' },
+  version: 2,
+});
 const AT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 const local = (at: string) => AT.format(new Date(at));
 const RESET_AT = '2026-12-02T13:05:00Z';
@@ -59,7 +66,10 @@ describe('SourcesPage', () => {
   let http: HttpTestingController;
   let element: HTMLElement;
 
-  async function open(sources: SourceConfig[] = [JOBSCH, LINKEDIN, SWISSDEVJOBS]): Promise<void> {
+  async function open(
+    sources: SourceConfig[] = [JOBSCH, LINKEDIN, SWISSDEVJOBS],
+    places: Places = PLACES,
+  ): Promise<void> {
     TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SourcesPage);
@@ -67,9 +77,14 @@ describe('SourcesPage', () => {
     document.body.appendChild(element);
     TestBed.tick();
     http.expectOne('/api/sources').flush(sources);
-    http.expectOne('/api/places').flush(PLACES);
+    http.expectOne('/api/places').flush(places);
     await settle();
   }
+
+  const cards = () =>
+    [...element.querySelectorAll('app-source-card section')].map((s) =>
+      s.getAttribute('aria-label'),
+    );
 
   async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve));
@@ -1187,6 +1202,68 @@ describe('SourcesPage', () => {
       expect(next.request.body.version).toBe(5);
       next.flush({ ...JOBSCH, version: 6 });
       await settle();
+    });
+  });
+
+  describe('the sources of the chosen countries', () => {
+    const SPANISH_AND_SWISS = { ...TECNOEMPLEO, countries: ['ES', 'CH'] };
+
+    it('has no card for a source that is off and works in no chosen country', async () => {
+      await open([JOBSCH, LINKEDIN, TECNOEMPLEO]);
+
+      expect(cards()).toEqual(['jobs.ch', 'LinkedIn']);
+    });
+
+    it('has a card for a source of several countries when one is chosen', async () => {
+      await open([SPANISH_AND_SWISS]);
+
+      expect(cards()).toEqual(['Tecnoempleo']);
+    });
+
+    it('has a card for every source while no country is stored', async () => {
+      await open([JOBSCH, TECNOEMPLEO], { places: [] });
+
+      expect(cards()).toEqual(['jobs.ch', 'Tecnoempleo']);
+    });
+
+    it('keeps the card of a source switched off and saved until the page is left', async () => {
+      await open([{ ...TECNOEMPLEO, enabled: true }]);
+      await click(card('Tecnoempleo').querySelector<HTMLInputElement>('input[role="switch"]')!);
+      await click(button('Save', card('Tecnoempleo')));
+      http.expectOne('/api/sources/tecnoempleo').flush({ ...TECNOEMPLEO, version: 3 });
+      await settle();
+
+      expect(cards()).toEqual(['Tecnoempleo']);
+    });
+
+    it('shows no card before the places answer', async () => {
+      TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(SourcesPage);
+      element = fixture.nativeElement;
+      TestBed.tick();
+      http.expectOne('/api/sources').flush([JOBSCH, TECNOEMPLEO]);
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+
+      expect(cards()).toEqual([]);
+
+      http.expectOne('/api/places').flush(PLACES);
+      await settle();
+
+      expect(cards()).toEqual(['jobs.ch']);
+    });
+
+    it('gets the card when its country is stored with a place chosen here', async () => {
+      await open([JOBSCH, TECNOEMPLEO]);
+      const post = await pickFromCatalog();
+      post.flush(place('magenwil', 'Mägenwil', { parentId: 'ag' }));
+      await new Promise((resolve) => setTimeout(resolve));
+      TestBed.tick();
+      http.expectOne('/api/places').flush({ places: [...TREE, SPAIN] });
+      await settle();
+
+      expect(cards()).toEqual(['jobs.ch', 'Tecnoempleo']);
     });
   });
 

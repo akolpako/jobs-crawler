@@ -45,7 +45,7 @@ A preset is for a copy brought up without hands. `docker compose` loads one only
 JOBS_PRESET_DIR="/path/to/my-preset"
 ```
 
-Which sites the collector reads is the user's choice in Settings → Sources, not code. On every start, after the preset, the server stores a switched off config for each source adapter the database has none for, so a new adapter shows up in Settings on its own. A config without an adapter (a preset naming a site this server cannot read) is shown read only and never collected: it gets no runs.
+Which sites the collector reads is the user's choice in Settings → Sources, not code. On every start, after the preset, the server stores a switched off config for each source adapter the database has none for, so a new adapter shows up in Settings on its own. A source that is switched off and works only in countries that are not among the places has no card there and is not in the source filter of Collect → Raw: add its country in Settings → Places. While no country is stored, every source shows. A config without an adapter (a preset naming a site this server cannot read) is shown read only and never collected: it gets no runs.
 
 Changes to stored settings, sources, criteria and companies go through the UI: editing them in the preset has no effect once they are in the database. Adding a source or a company to the preset adds it on the next start. The format is described in [`presets/example/README.md`](../presets/example/README.md).
 

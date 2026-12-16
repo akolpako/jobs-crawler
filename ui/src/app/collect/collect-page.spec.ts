@@ -159,7 +159,7 @@ describe('CollectPage and its view after a failed read', () => {
           else if (url === '/api/sources') request.flush([source('jobsch')]);
           else if (url === '/api/settings') request.flush(SETTINGS);
           else if (url === '/api/pipeline') request.flush(null, DOWN);
-          else request.flush({ items: [], page: 0, size: 20, total: 0 });
+          else request.flush({ items: [], places: [], page: 0, size: 20, total: 0 });
         }
       }
       harness.detectChanges();

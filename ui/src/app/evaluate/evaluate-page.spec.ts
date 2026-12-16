@@ -614,10 +614,10 @@ describe('EvaluatePage', () => {
     await answer('/api/criteria/versions', []);
     await render();
 
-    expect(element.querySelector('app-evaluation-problem .text')?.textContent).toBe(
+    expect(element.querySelector('app-stage-problems .text')?.textContent).toBe(
       'Evaluation stopped: Anthropic rejected the API key.',
     );
-    const fix = element.querySelector('app-evaluation-problem a.btn');
+    const fix = element.querySelector('app-stage-problems a.btn');
     expect(fix?.textContent?.trim()).toBe('Replace key');
     expect(fix?.getAttribute('href')).toBe('/settings/ai');
   });

@@ -17,7 +17,7 @@ import { KeyHints } from '../shared/key-hints/key-hints';
 import { Kv, KvPair } from '../shared/kv/kv';
 import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionItem, AttentionList } from '../digest/attention/attention';
-import { EvaluationProblem } from './evaluation-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { shownOnce } from '../shared/shown-once';
 import { injectNextChange } from '../shared/next-change';
 import { RunDay, RunList, RunRow } from '../shared/run-list/run-list';
@@ -123,7 +123,7 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
     KeyHints,
     Toolbar,
     BuiltInPane,
-    EvaluationProblem,
+    StageProblems,
     LoadProblem,
     AttentionList,
   ],
@@ -141,10 +141,7 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
           </div>
         </div>
         @if (ready()) {
-          <app-evaluation-problem />
-          @if (skipped(); as row) {
-            <app-attention class="skipped-row" [items]="[row]" />
-          }
+          <app-stage-problems stage="evaluate" onRuns />
           <app-toolbar
             [segments]="segments()"
             [segmentsLabel]="t().evaluate.runs.kindsLabel"
@@ -219,10 +216,6 @@ export function runFacts(t: Catalog, run: Run): KvPair[] {
   styleUrl: './evaluate.css',
   styles: `
     .list {
-      margin-top: 12px;
-    }
-    .skipped-row {
-      display: block;
       margin-top: 12px;
     }
   `,
@@ -344,24 +337,6 @@ export class EvaluationRunsView {
     this.rating.reload();
     this.builtIns.reload();
   }
-
-  /**
-   * The vacancies built-in runs gave up on that still wait, whichever run refused them: a later run passes over them
-   * and ends as done, so this says it apart from the runs. `null` while none is skipped or a run goes.
-   */
-  protected readonly skipped = computed<AttentionItem | null>(() => {
-    const builtIn = this.pipeline.value()?.evaluate.builtIn;
-    if (!builtIn || builtIn.state !== 'idle' || builtIn.skipped === 0) return null;
-    const t = this.t();
-    return {
-      status: 'info',
-      label: t.evaluate.waiting.skippedMark,
-      text: t.evaluate.waiting.skippedLine(builtIn.skipped),
-      fix: t.evaluate.nav.waiting,
-      link: '/evaluate',
-      queryParams: { view: 'waiting' },
-    };
-  });
 
   /** A step that got back fewer verdicts than it gave out says so once, as a problem of its own. */
   protected shortBy(run: Run): AttentionItem | null {

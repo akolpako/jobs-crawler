@@ -21,7 +21,9 @@ const COLLECT: StageRun = { act: 'collect', tip: 'Collect now' };
 
 describe('Stage', () => {
   function render(stage: Partial<StageView>, size: 'strip' | 'large' = 'strip', current = false) {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: '**', children: [] }])],
+    });
     const fixture = TestBed.createComponent(Stage);
     fixture.componentRef.setInput('stage', { ...REST, ...stage });
     fixture.componentRef.setInput('size', size);
@@ -43,7 +45,6 @@ describe('Stage', () => {
 
       expect(link?.getAttribute('href')).toBe('/evaluate');
       expect(link?.textContent).toContain('Evaluate');
-      expect(link?.getAttribute('aria-description')).toBe('Evaluate: 31 filtered by hard rules');
       expect(link?.hasAttribute('title')).toBe(false);
       expect(marks(element)).toEqual(['cnt ai none']);
       expect(element.classList).not.toContain('running');
@@ -67,9 +68,33 @@ describe('Stage', () => {
       expect(marks(element)).toEqual(['cnt warn', 'cnt you']);
       expect(element.querySelector('.cnt.warn .sr-only')?.textContent).toBe(': LinkedIn blocked');
       expect(element.querySelector('.cnt.you')?.textContent).toContain('6');
-      expect(element.querySelector('a')?.getAttribute('aria-description')).toBe(
-        'Evaluate: LinkedIn blocked; 31 filtered by hard rules',
-      );
+    });
+
+    it.each(['mouseenter', 'focusin', 'click'])('opens no bubble on %s', (event) => {
+      const { element, fixture } = render({ problem: 'LinkedIn blocked', waitingForAgent: 333 });
+      const link = element.querySelector('a') as HTMLAnchorElement;
+
+      link.dispatchEvent(new MouseEvent(event, { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(document.querySelector('.tip-bubble:not([hidden])')).toBeNull();
+      expect(link.hasAttribute('aria-description')).toBe(false);
+    });
+
+    it('tells a screen reader its name, problem and exact counts', () => {
+      const { element } = render({
+        problem: 'LinkedIn blocked',
+        waitingForAgent: 333,
+        waitingForUser: 120,
+      });
+      const spoken = [...element.querySelectorAll('.word, .sr-only')].map((it) => it.textContent);
+
+      expect(spoken).toEqual([
+        'Evaluate',
+        ': 333 wait for evaluation',
+        ': LinkedIn blocked',
+        ' 120 wait for you',
+      ]);
     });
 
     it('marks the open stage', () => {
@@ -122,17 +147,6 @@ describe('Stage', () => {
 
       expect(element.querySelector('.cnt.ai')?.textContent).toContain('AI 99');
       expect(element.querySelector('.cnt.ai')?.textContent).not.toContain('99+');
-    });
-
-    it('says in its bubble the whole sentence behind the state line', () => {
-      const { element } = render({
-        state: '2 skipped',
-        stateTip: 'The built-in evaluation skips 2 vacancies until a reset',
-      });
-
-      expect(element.querySelector('a')?.getAttribute('aria-description')).toBe(
-        'Evaluate: The built-in evaluation skips 2 vacancies until a reset; 31 filtered by hard rules',
-      );
     });
 
     it('has the name in its own element, which a phone hides on the stages that are not open', () => {
@@ -289,6 +303,20 @@ describe('Stage', () => {
       );
       expect(element.querySelector('.state')).toBeNull();
       expect(element.querySelector('button.run.stop')).not.toBeNull();
+    });
+
+    it('says in its bubble the whole sentence behind the state line', () => {
+      const { element } = render(
+        {
+          state: '2 skipped',
+          stateTip: 'The built-in evaluation skips 2 vacancies until a reset',
+        },
+        'large',
+      );
+
+      expect(element.querySelector('a')?.getAttribute('aria-description')).toBe(
+        'Evaluate: The built-in evaluation skips 2 vacancies until a reset; 31 filtered by hard rules',
+      );
     });
 
     it('shows the violet mark when the user has something waiting', () => {

@@ -10,7 +10,7 @@ Decisions of the owner for every screen. Read them before any change of the inte
 4. **Defaults, zeros and empty sections are not printed** ("ok", "any time", "0 closed", "not recorded", "—"). A row speaks only when it differs. One exception: a band of Review with nothing left shows a quiet 0.
 5. **A chip names what was found in the vacancy** ("Senior with ownership"), up to three words; the rule's name and text are in the bubble. Without such a phrase it is the short name of the user's own rule, and never says more than the rule.
 6. **Long generated text** is one sentence, up to three facts and a collapsed "More…" that repeats neither. Passed checks collapse into a count.
-7. **Dates and numbers:** "11 Nov", "Nov 2026", "yesterday 15:58", with the year only when it is not this one; "15.6k", `99+`, with the exact number in the bubble. A period stands once, in the heading of its block.
+7. **Dates and numbers:** "11 Nov", "Nov 2026", "yesterday 15:58", with the year only when it is not this one; "15.6k", `99+`, with the exact number in the bubble; in the top strip, which has no bubble, the exact one is on the screen of the stage and in the words a screen reader hears. A period stands once, in the heading of its block.
 8. **Meaning never by colour alone:** an icon, a word or a dot carries it too. A native `title` is never the only carrier of a fact.
 9. **Budget:** about 280 visible words on a stage screen at 1440 with the pane open.
 10. **Phone** (under 900px): everything that waits for the user is visible without sideways scrolling, what is pressed is at least 40px tall, no key letters in buttons. At 390px only a table may scroll sideways, in its own region.

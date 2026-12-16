@@ -13,6 +13,7 @@
 
     <!-- The form, the list and the pane come together once the reads that set their heights answer. -->
     @if (ready()) {
+      <app-stage-problems stage="collect" onRuns />
       <div class="collect-box">
         <form class="collect" (submit)="start($event)" [attr.aria-label]="t().collect.runs.form">
           <select

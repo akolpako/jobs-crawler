@@ -147,10 +147,50 @@ function attentionItem(t: Catalog, item: Attention): Ranked {
   }
 }
 
-/** The row of a stopped built-in evaluation, which Evaluate shows above its lists; `null` while nothing stopped it. */
-export function evaluationFailure(t: Catalog, pipeline: Pipeline | null): AttentionItem | null {
-  const failed = pipeline?.attention.find((item) => item.kind === 'evaluation_failed');
-  return failed ? builtInFailed(t, failed.reason ?? '', failed.error) : null;
+/** The stages whose screens say what is wrong with them. */
+export type ProblemStage = 'collect' | 'evaluate';
+
+/** The rows of what is wrong at a stage, which its screen shows above its lists; all of them, unlike the Digest. */
+export function stageProblems(
+  t: Catalog,
+  pipeline: Pipeline | null,
+  stage: ProblemStage,
+): AttentionItem[] {
+  return (pipeline?.attention ?? [])
+    .filter((item) => problemStage(item) === stage)
+    .map((item) => attentionItem(t, item).item);
+}
+
+function problemStage(item: Attention): ProblemStage | null {
+  switch (item.kind) {
+    case 'source_blocked':
+    case 'source_empty':
+    case 'budget_spent':
+      return 'collect';
+    case 'run_failed':
+      return item.stage === 'collect' ? 'collect' : 'evaluate';
+    case 'evaluation_failed':
+      return 'evaluate';
+    default:
+      return null;
+  }
+}
+
+/**
+ * The vacancies built-in runs gave up on that still wait, as Evaluate says it: a later run passes over them and ends as
+ * done. `null` while none is skipped or a run goes.
+ */
+export function skippedItem(t: Catalog, pipeline: Pipeline | null): AttentionItem | null {
+  const builtIn = pipeline?.evaluate.builtIn;
+  if (!builtIn || builtIn.state !== 'idle' || builtIn.skipped === 0) return null;
+  return {
+    status: 'info',
+    label: t.evaluate.waiting.skippedMark,
+    text: t.evaluate.waiting.skippedLine(builtIn.skipped),
+    fix: t.evaluate.nav.waiting,
+    link: '/evaluate',
+    queryParams: { view: 'waiting' },
+  };
 }
 
 /** The vacancies the built-in evaluation skips, while it rests and nothing stopped it. */

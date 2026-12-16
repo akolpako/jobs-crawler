@@ -39,7 +39,7 @@ import { Segment, Toolbar } from '../shared/toolbar/toolbar';
 import { MinusMark, minusMarks, VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { ratingBreakdown, ratingChips, recentRedFlags } from '../vacancy/vacancy-view';
 import { EvalList, EvalRow } from './eval-list';
-import { EvaluationProblem } from './evaluation-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { followEvaluation } from './follow-evaluation';
 import { groupName } from './group-name';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
@@ -119,7 +119,7 @@ export function ratedCounts(
     VacancyText,
     RouterLink,
     KeyHints,
-    EvaluationProblem,
+    StageProblems,
   ],
   template: `
     <app-sheet variant="split" [stackPane]="!phone()" [paneLabel]="t().evaluate.pane">
@@ -130,7 +130,7 @@ export function ratedCounts(
           </div>
         </div>
         @if (ready()) {
-          <app-evaluation-problem />
+          <app-stage-problems stage="evaluate" />
           <app-toolbar
             [segments]="segments()"
             [selected]="segment()"

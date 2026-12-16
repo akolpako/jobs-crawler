@@ -296,7 +296,7 @@ for (const { width, language } of FIX_LOOKS) {
     test.use({ viewport: { width, height: 844 } });
 
     for (const [screen, place, fix] of [
-      ['/evaluate', IN_STRIP, 'app-evaluation-problem button.btn'],
+      ['/evaluate', IN_STRIP, 'app-stage-problems button.btn'],
       ['/digest', ON_DIGEST, 'app-digest-page app-attention li button.btn'],
     ] as const) {
       test(`is read in full on ${screen}`, async ({ page }) => {
@@ -333,7 +333,7 @@ test.describe('The errors of two stages', () => {
 
     await startCollection(page, IN_STRIP);
     await expectClear(page, IN_STRIP, LONG_REFUSAL, { below: true });
-    await page.locator('app-evaluation-problem button.btn').click();
+    await page.locator('app-stage-problems button.btn').click();
     await agree(page);
 
     await expect(page.locator('header.topbar .notice-warn')).toHaveCount(1);

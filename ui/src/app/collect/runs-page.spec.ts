@@ -14,6 +14,7 @@ import { at, launch, refusal, request, run, runRequests, source } from './test-d
 import { summary } from '../review/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { tipOf } from '../shared/tip/tip-testing';
+import { attention, PIPELINE } from '../pipeline/test-data';
 
 const SOURCES = [
   source('jobsch', {
@@ -692,5 +693,33 @@ describe('RunsPage without the sources', () => {
 
     expect(element.querySelector('app-load-problem')).toBeNull();
     expect(element.querySelectorAll('select option')).toHaveLength(2);
+  });
+});
+
+describe('RunsPage with the pipeline answering last', () => {
+  it('draws nothing of the list before it, then the problem with the list', async () => {
+    TestBed.configureTestingModule({ providers: [provideHttpClientTesting(), provideRouter([])] });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(RunsPage);
+    const element = fixture.nativeElement as HTMLElement;
+    TestBed.tick();
+    const pipeline = http.expectOne('/api/pipeline');
+    http.expectOne('/api/sources').flush(SOURCES);
+    http.expectOne(LAUNCHES_URL).flush(page([]));
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+
+    expect(element.querySelector('form.collect')).toBeNull();
+    expect(element.querySelector('app-empty-state')).toBeNull();
+
+    pipeline.flush({
+      ...PIPELINE,
+      attention: [attention({ kind: 'source_empty', name: 'jobs.ch' })],
+    });
+    await fixture.whenStable();
+
+    expect(element.querySelector('app-stage-problems .text')?.textContent).toContain('jobs.ch');
+    expect(element.querySelector('app-empty-state')).not.toBeNull();
+    http.verify();
   });
 });

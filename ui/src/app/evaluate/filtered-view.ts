@@ -42,7 +42,7 @@ import { Tip } from '../shared/tip/tip';
 import { VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { markChip } from '../vacancy/vacancy-view';
 import { EvalList, EvalRow } from './eval-list';
-import { EvaluationProblem } from './evaluation-problem';
+import { StageProblems } from '../digest/stage-problems/stage-problems';
 import { followEvaluation } from './follow-evaluation';
 import { currentOf, listAction, vacancyKeys } from './list-keys';
 import { phoneWidth } from './phone';
@@ -71,7 +71,7 @@ import { shownOnce } from '../shared/shown-once';
     Tip,
     VacancyText,
     KeyHints,
-    EvaluationProblem,
+    StageProblems,
     RouterLink,
     WriteControl,
   ],
@@ -84,7 +84,7 @@ import { shownOnce } from '../shared/shown-once';
           </div>
         </div>
         @if (ready()) {
-          <app-evaluation-problem />
+          <app-stage-problems stage="evaluate" />
           <div aria-live="polite">
             @if (message(); as note) {
               <p #line class="message" tabindex="-1" [class]="'notice-' + note.kind">

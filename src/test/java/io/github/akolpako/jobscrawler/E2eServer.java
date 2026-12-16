@@ -34,7 +34,7 @@ import org.springframework.web.servlet.function.ServerResponse;
  * the example preset and {@link E2eData}, on the MongoDB server of the e2e containers or on the embedded one.
  * {@code POST /e2e/reset} restores the data before each test, {@code POST /e2e/reset-empty} empties the database as
  * on a new installation without a preset; {@code POST /e2e/proposals}, {@code POST /e2e/runs},
- * {@code POST /e2e/filter-batch} and {@code POST /e2e/skipped} add what only some tests need. Started in a container
+ * {@code POST /e2e/waiting-run}, {@code POST /e2e/filter-batch} and {@code POST /e2e/skipped} add what only some tests need. Started in a container
  * by {@link E2eWorkers}; never part of the built jar.
  *
  * <p>The server reaches nothing outside the machine, whatever flags it is started with: the sources can be
@@ -172,6 +172,10 @@ public final class E2eServer {
                     })
                     .POST("/e2e/runs", request -> {
                         runs.seed();
+                        return ServerResponse.noContent().build();
+                    })
+                    .POST("/e2e/waiting-run", request -> {
+                        runs.seedWaiting();
                         return ServerResponse.noContent().build();
                     })
                     .build();

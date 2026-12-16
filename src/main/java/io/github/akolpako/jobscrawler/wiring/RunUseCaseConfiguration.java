@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.wiring;
 
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.run.RunQueryService;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -10,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 class RunUseCaseConfiguration {
 
     @Bean
-    RunQueryService runQueryService(RunRepository runs) {
-        return new RunQueryService(runs);
+    RunQueryService runQueryService(RunRepository runs, Clock clock) {
+        return new RunQueryService(runs, clock);
     }
 }

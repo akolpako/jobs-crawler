@@ -9,6 +9,7 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -55,6 +56,7 @@ public final class RunFixture {
     private @Nullable String vacancyId;
     private String cvId = CvFixture.CV_ID;
     private List<SourceRequest> requests = List.of();
+    private @Nullable NextAttempt nextAttempt;
     private List<String> survivedErrors = List.of();
 
     private RunFixture(
@@ -228,6 +230,12 @@ public final class RunFixture {
         return this;
     }
 
+    /** Waiting for {@code next}, while it goes. */
+    public RunFixture waitingFor(NextAttempt next) {
+        this.nextAttempt = next;
+        return this;
+    }
+
     /** With the journal of the attempts a LinkedIn run sent. */
     public RunFixture withJournal(SourceRequest... requests) {
         this.requests = List.of(requests);
@@ -288,6 +296,10 @@ public final class RunFixture {
         survivedErrors.forEach(run::addError);
         if (!requests.isEmpty()) {
             run.recordRequests(requests);
+        }
+        NextAttempt next = nextAttempt;
+        if (next != null) {
+            run.planNext(next);
         }
         String named = model;
         if (named != null) {

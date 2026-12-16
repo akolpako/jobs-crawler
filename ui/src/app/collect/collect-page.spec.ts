@@ -93,7 +93,7 @@ describe('CollectPage', () => {
       id: 'r2',
       source: 'linkedin',
       marks: ['blocked'],
-      refusal: { request: 5, secondsFromStart: 40, headers: [], searchPage: 2 },
+      refusal: { request: 5, secondsFromStart: 40, headers: [], searchPage: 2, status: 429 },
     });
     await load(SETTINGS, [launch({ runs: [run(), blocked] })]);
 

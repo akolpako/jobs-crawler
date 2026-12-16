@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownFileSource;
 import java.io.BufferedReader;
@@ -15,6 +16,7 @@ import java.net.ProxySelector;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -131,6 +133,23 @@ class E2eServerTest {
         assertThat(statusOf(client, "/api/settings")).isEqualTo(200);
         assertThat(client.get().uri("/api/onboarding").retrieve().body(String.class))
                 .contains("\"needed\":false");
+    }
+
+    @Test
+    void waitingRun_afterReset_waitsAfterTwoRefusals() {
+        RestClient client = local();
+        client.post().uri("/e2e/reset").retrieve().toBodilessEntity();
+
+        client.post().uri("/e2e/waiting-run").retrieve().toBodilessEntity();
+
+        String launches = client.get().uri("/api/runs?stage=collect").retrieve().body(String.class);
+        String id = JsonPath.read(launches, "$.items[0].runs[0].id");
+        String requests =
+                client.get().uri("/api/runs/" + id + "/requests").retrieve().body(String.class);
+        assertThat(JsonPath.<String>read(requests, "$.next.reason")).isEqualTo("throttled");
+        assertThat(JsonPath.<Integer>read(requests, "$.next.secondsLeft")).isBetween(1, 120);
+        assertThat(JsonPath.<List<String>>read(requests, "$.requests.items[*].outcome"))
+                .containsExactly("throttled", "throttled", "ok");
     }
 
     private static RestClient local() {

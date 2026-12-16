@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunSnapshot;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
+import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -103,7 +104,7 @@ public final class FakeRunRepository implements RunRepository {
                 .filter(run -> Collections.disjoint(run.marks(), INCOMPLETE_SEARCH))
                 .sorted(Comparator.comparing(Run::startedAt).reversed())
                 .limit(limit)
-                .map(FakeRunRepository::copy)
+                .map(FakeRunRepository::listed)
                 .toList();
     }
 
@@ -129,7 +130,7 @@ public final class FakeRunRepository implements RunRepository {
         return runs.values().stream()
                 .filter(run -> run.stage() == stage && !run.startedAt().isBefore(since))
                 .sorted(Comparator.comparing(Run::startedAt).reversed())
-                .map(FakeRunRepository::copy)
+                .map(FakeRunRepository::listed)
                 .toList();
     }
 
@@ -141,7 +142,7 @@ public final class FakeRunRepository implements RunRepository {
                 .sorted(Comparator.comparing(Run::startedAt).reversed())
                 .skip(paging.offset())
                 .limit(paging.size())
-                .map(FakeRunRepository::copy)
+                .map(FakeRunRepository::listed)
                 .toList();
         return new ResultPage<>(items, paging, ofStage.size());
     }
@@ -153,7 +154,7 @@ public final class FakeRunRepository implements RunRepository {
             if (run.stage() == RunStage.COLLECT) {
                 String launch = run.launchId();
                 launches.computeIfAbsent(launch == null ? id : launch, key -> new ArrayList<>())
-                        .add(copy(run));
+                        .add(listed(run));
             }
         });
         Comparator<List<Run>> byStart = Comparator.comparing(launch -> launch.stream()
@@ -207,7 +208,7 @@ public final class FakeRunRepository implements RunRepository {
                 .filter(run -> run.counters().requests() > 0 || run.marks().contains(RunMark.BLOCKED))
                 .sorted(Comparator.comparing(Run::startedAt).reversed())
                 .limit(limit)
-                .map(FakeRunRepository::copy)
+                .map(FakeRunRepository::listed)
                 .toList();
     }
 
@@ -232,7 +233,16 @@ public final class FakeRunRepository implements RunRepository {
         return copy(run, Objects.requireNonNull(run.id()), run.version());
     }
 
+    private static Run listed(Run run) {
+        List<SourceRequest> sent = run.requests();
+        return copy(run, Objects.requireNonNull(run.id()), null, sent.isEmpty() ? sent : List.of(sent.getLast()));
+    }
+
     private static Run copy(Run run, String id, Long version) {
+        return copy(run, id, version, run.requests());
+    }
+
+    private static Run copy(Run run, String id, Long version, List<SourceRequest> requests) {
         return Run.restore(new RunSnapshot(
                 id,
                 run.stage(),
@@ -253,6 +263,6 @@ public final class FakeRunRepository implements RunRepository {
                 run.builtIn().orElse(null),
                 run.cvAdvice().orElse(null),
                 version,
-                run.requests()));
+                requests));
     }
 }

@@ -35,7 +35,6 @@ export function run(overrides: Partial<Run> = {}): Run {
     builtIn: null,
     cvAdvice: null,
     refusal: null,
-    requests: [],
     startedAt: at(6),
     finishedAt: at(6, 4),
     ...overrides,
@@ -83,23 +82,7 @@ export function source(id: string, overrides: Partial<SourceConfig> = {}): Sourc
   };
 }
 
-/** A request of a run to its site with the outcome and the HTTP status it got. */
-export function request(
-  outcome: Schemas['RequestOutcome'],
-  status: number | null,
-): Schemas['RunRequestBody'] {
-  return {
-    n: 1,
-    endpoint: 'search',
-    target: 'https://jobs.example.com/search?page=1',
-    attempt: 1,
-    sentAt: at(6),
-    ms: 120,
-    status,
-    outcome,
-    fabric: null,
-    pop: null,
-    retryAfter: null,
-    setCookieNames: [],
-  };
+/** The answer that refused a run, with the HTTP status it had. */
+export function refusal(status: number | null): Schemas['RunRefusalBody'] {
+  return { request: 2, secondsFromStart: 14, headers: [], searchPage: 1, status };
 }

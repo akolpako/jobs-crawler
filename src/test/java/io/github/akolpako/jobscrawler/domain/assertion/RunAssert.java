@@ -6,12 +6,14 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
@@ -108,6 +110,22 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
     public RunAssert hasRefusal(@Nullable RunRefusal expected) {
         isNotNull();
         Assertions.assertThat(actual.refusal()).as("refusal of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** @param expected {@code null} when the run was not refused or no answer of it was recorded */
+    public RunAssert hasRefusalStatus(@Nullable Integer expected) {
+        isNotNull();
+        Assertions.assertThat(actual.refusalStatus())
+                .as("HTTP status of the refusal of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
+    /** Running and waiting for {@code expected}; {@code null} when it knows no next attempt. */
+    public RunAssert isWaitingFor(@Nullable NextAttempt expected) {
+        isNotNull();
+        Assertions.assertThat(actual.state()).as("state of %s", subject()).isEqualTo(new RunState.Running(expected));
         return this;
     }
 

@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 class RunController {
 
     static final int PAGE_SIZE = 50;
+    static final int REQUESTS_PAGE_SIZE = 100;
 
     private final QueryRunsUseCase runs;
     private final CollectUseCase collect;
@@ -61,6 +62,14 @@ class RunController {
     RunResponse get(@PathVariable String id) {
         return runs.find(id)
                 .map(RunResponse::from)
+                .orElseThrow(() -> new NotFoundException(RestRefusal.NO_RUN.with(id)));
+    }
+
+    /** What the run asked its site for, newest first, and the attempt it waits for while it goes. */
+    @GetMapping("/{id}/requests")
+    RunRequestsResponse requests(@PathVariable String id, @RequestParam(defaultValue = "0") int page) {
+        return runs.requests(id, Requests.paging(page, REQUESTS_PAGE_SIZE))
+                .map(RunRequestsResponse::from)
                 .orElseThrow(() -> new NotFoundException(RestRefusal.NO_RUN.with(id)));
     }
 

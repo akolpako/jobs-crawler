@@ -387,6 +387,16 @@ public final class Run {
         this.requests = List.copyOf(Objects.requireNonNull(requests, "requests"));
     }
 
+    /**
+     * Records the attempt the run sends next, with the reason it waits for it; the end of the run drops it.
+     *
+     * @param next {@code null} when the last attempt was answered and the next one is not known yet
+     */
+    public void planNext(@Nullable NextAttempt next) {
+        requireRunning();
+        state = new RunState.Running(next);
+    }
+
     /** Records an error the run survived, such as one vacancy whose text could not be read. */
     public void addError(String error) {
         requireRunning();
@@ -618,6 +628,18 @@ public final class Run {
     }
 
     /**
+     * The HTTP status of the answer {@link #refusal()} describes: a refusal ends the run, so it is the last attempt of
+     * the journal. {@code null} when the run was not refused or its source kept no journal.
+     */
+    public @Nullable Integer refusalStatus() {
+        if (refusal == null || requests.isEmpty()) {
+            return null;
+        }
+        SourceRequest last = requests.getLast();
+        return last.outcome().isRefusal() ? last.status() : null;
+    }
+
+    /**
      * The model the agent named when it took the first batch of this evaluation run; {@code null} when it named none,
      * and for a collect run.
      */
@@ -645,12 +667,13 @@ public final class Run {
 
     /**
      * The attempts the run sent to a site that keeps a journal of them, in the order sent; empty for every other run.
+     * A run of a list has only the last one.
      */
     public List<SourceRequest> requests() {
         return requests;
     }
 
-    /** The optimistic lock version of the stored run; {@code null} until the run is saved. */
+    /** The optimistic lock version of the stored run; {@code null} until the run is saved and for a run of a list. */
     public @Nullable Long version() {
         return version;
     }

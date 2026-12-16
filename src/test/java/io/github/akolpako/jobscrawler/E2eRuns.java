@@ -1,7 +1,10 @@
 package io.github.akolpako.jobscrawler;
 
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
+import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
@@ -13,6 +16,8 @@ import java.time.Instant;
  * which jobs.ch ran out of its text budget and of the pages of a query while swissdevjobs ended plain, and an earlier
  * dry run of jobs.ch by hand, and before it a scheduled LinkedIn run the site stopped with its check. Only that one
  * is a problem: Collect shows it as a warning.
+ *
+ * <p>{@link #seedWaiting} stores another one apart from them: a LinkedIn run that goes, refused twice on one page.
  */
 final class E2eRuns {
 
@@ -59,6 +64,47 @@ final class E2eRuns {
                 .startedAt(SCHEDULED_AT.plusSeconds(315))
                 .withCounters(new RunCounters(17, 4, 1, 3, 3, 7, 0, 0, 0, 0))
                 .succeededAt(SCHEDULED_AT.plusSeconds(352))
+                .build());
+    }
+
+    /**
+     * A LinkedIn run started by hand two minutes ago: the first page found ten cards, the second one was answered
+     * twice with the site's check, and its third attempt goes in two minutes. The times are of now, so that the server
+     * counts a real wait.
+     */
+    void seedWaiting() {
+        Instant now = Instant.now();
+        Instant startedAt = now.minusSeconds(120);
+        runs.insert(RunFixture.collect()
+                .withSource("linkedin")
+                .withLaunchId("e2e-waiting")
+                .startedAt(startedAt)
+                .withCounters(new RunCounters(10, 4, 1, 3, 0, 3, 0, 0, 0, 0))
+                .withJournal(
+                        SourceRequestFixture.create()
+                                .ofSearch("Java", "Zurich", 1)
+                                .sentAt(startedAt.plusSeconds(1), 640)
+                                .withSetCookieNames()
+                                .withFound(10)
+                                .build(),
+                        SourceRequestFixture.create()
+                                .withN(2)
+                                .ofSearch("Java", "Zurich", 2)
+                                .sentAt(startedAt.plusSeconds(4), 310)
+                                .answered(429, RequestOutcome.THROTTLED)
+                                .build(),
+                        SourceRequestFixture.create()
+                                .withN(3)
+                                .ofSearch("Java", "Zurich", 2)
+                                .withAttempt(2)
+                                .sentAt(startedAt.plusSeconds(64), 290)
+                                .answered(429, RequestOutcome.THROTTLED)
+                                .build())
+                .waitingFor(NextAttemptFixture.create()
+                        .ofSearch("Java", "Zurich", 2)
+                        .withAttempt(3)
+                        .at(now.plusSeconds(120))
+                        .build())
                 .build());
     }
 }

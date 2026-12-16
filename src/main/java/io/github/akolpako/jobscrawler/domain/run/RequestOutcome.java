@@ -13,5 +13,10 @@ public enum RequestOutcome {
     /** The site failed or did not answer in time. */
     UNAVAILABLE,
     /** Any other answer the request cannot use. */
-    ERROR
+    ERROR;
+
+    /** Whether the site refused to answer an automated request. */
+    public boolean isRefusal() {
+        return this == THROTTLED || this == BLOCKED;
+    }
 }

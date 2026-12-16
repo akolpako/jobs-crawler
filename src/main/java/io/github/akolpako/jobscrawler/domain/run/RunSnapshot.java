@@ -19,9 +19,10 @@ import org.jspecify.annotations.Nullable;
  *                        when the agent opened it, and for every other stage
  * @param builtIn         exactly for a run of the stage {@link RunStage#EVALUATE}
  * @param cvAdvice        exactly for a run of the stage {@link RunStage#CV}
- * @param version         the stored version; {@code null} only for a document stored before versions existed
+ * @param version         the stored version; {@code null} for a document stored before versions existed and for a run
+ *                        of a list, which is not written back
  * @param requests        the attempts the run sent to a site that keeps a journal of them; empty for every other
- *                        run and a run stored before the journal existed
+ *                        run and a run stored before the journal existed; only the last one for a run of a list
  */
 public record RunSnapshot(
         String id,

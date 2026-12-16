@@ -18,6 +18,9 @@ import org.jspecify.annotations.Nullable;
  * @param pop            the site's {@code x-li-pop} header; {@code null} when the answer had none
  * @param retryAfter     the {@code Retry-After} header as the site wrote it; {@code null} when the answer had none
  * @param setCookieNames the names of the cookies the answer set, without their values
+ * @param search         {@code null} when the request was not a search and in a run stored before it was recorded
+ * @param found          the cards on the page of search results; {@code null} when the answer was none and in a run
+ *                       stored before it was recorded
  */
 public record SourceRequest(
         int n,
@@ -31,7 +34,9 @@ public record SourceRequest(
         @Nullable String fabric,
         @Nullable String pop,
         @Nullable String retryAfter,
-        List<String> setCookieNames) {
+        List<String> setCookieNames,
+        @Nullable RequestSearch search,
+        @Nullable Integer found) {
 
     public SourceRequest {
         if (n < 1) {
@@ -42,6 +47,9 @@ public record SourceRequest(
         }
         if (ms < 0) {
             throw new IllegalArgumentException("ms must not be negative: " + ms);
+        }
+        if (found != null && found < 0) {
+            throw new IllegalArgumentException("found must not be negative: " + found);
         }
         Objects.requireNonNull(endpoint, "endpoint");
         Objects.requireNonNull(target, "target");

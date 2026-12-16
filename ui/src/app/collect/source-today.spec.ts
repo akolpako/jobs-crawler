@@ -15,7 +15,7 @@ function blocked(searchPage: number | null): Run {
   return run({
     source: 'linkedin',
     marks: ['blocked'],
-    refusal: { request: 5, secondsFromStart: 40, headers: [], searchPage },
+    refusal: { request: 5, secondsFromStart: 40, headers: [], searchPage, status: 429 },
   });
 }
 

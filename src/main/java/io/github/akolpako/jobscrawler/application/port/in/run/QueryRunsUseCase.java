@@ -23,4 +23,7 @@ public interface QueryRunsUseCase {
     ResultPage<List<Run>> launches(Paging paging);
 
     Optional<Run> find(String id);
+
+    /** A page of the requests the run sent, newest first; empty when there is no such run. */
+    Optional<RunRequests> requests(String id, Paging paging);
 }

@@ -12,9 +12,11 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
+import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestEndpoint;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
+import io.github.akolpako.jobscrawler.domain.run.RequestSearch;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -26,6 +28,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.RunTrigger;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import io.github.akolpako.jobscrawler.domain.run.WaitReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -54,6 +57,8 @@ import org.springframework.data.mongodb.core.mapping.Field;
  * @param cvAdvice        exactly in a run of the stage {@code cv}
  * @param requests        the attempts a LinkedIn run sent; absent in every other run and in runs stored before it
  *                        existed
+ * @param nextAttempt     the attempt a running collect run waits for; absent in every other run, between two attempts
+ *                        and in runs stored before it existed
  * @param version the optimistic lock version; {@code null} only in a document stored before versioning, until the
  *                startup sets it to 0
  */
@@ -79,6 +84,7 @@ public record RunDocument(
         @Nullable BuiltInDocument builtIn,
         @Nullable CvAdviceDocument cvAdvice,
         @Nullable List<RequestDocument> requests,
+        @Nullable NextAttemptDocument nextAttempt,
         @Version @Nullable Long version) {
 
     public static final String COLLECTION = "runs";
@@ -107,6 +113,7 @@ public record RunDocument(
                 run.requests().isEmpty()
                         ? null
                         : run.requests().stream().map(RequestDocument::from).toList(),
+                NextAttemptDocument.from(run.state()),
                 run.version());
     }
 
@@ -117,10 +124,26 @@ public record RunDocument(
             throw new IllegalArgumentException("Run " + id + " is " + status + (end == null ? " without" : " with")
                     + " finishedAt: a run has it exactly when it is no longer running");
         }
-        return end == null ? RunState.RUNNING : new RunState.Finished(parsed, end);
+        if (end != null) {
+            return new RunState.Finished(parsed, end);
+        }
+        NextAttemptDocument next = nextAttempt;
+        return new RunState.Running(next == null ? null : next.toDomain());
     }
 
     public Run toDomain() {
+        return toDomain(version);
+    }
+
+    /**
+     * The run of a list, read with only the last of its {@code requests}. It has no version, so that a write of it,
+     * which would lose the others, is refused.
+     */
+    public Run toListed() {
+        return toDomain(null);
+    }
+
+    private Run toDomain(@Nullable Long readVersion) {
         RunStage parsedStage = Keys.parse(RunStage.class, stage);
         RunTrigger parsedTrigger = Keys.parseNullable(RunTrigger.class, trigger);
         if (parsedTrigger == null && parsedStage == RunStage.COLLECT) {
@@ -147,7 +170,7 @@ public record RunDocument(
                 builtInRunId,
                 builtIn == null ? null : builtIn.toDomain(id),
                 cvAdvice == null ? null : cvAdvice.toDomain(id),
-                version,
+                readVersion,
                 storedRequests()));
     }
 
@@ -506,6 +529,8 @@ public record RunDocument(
      * @param fabric     absent when the answer had no {@code x-li-fabric}
      * @param pop        absent when the answer had no {@code x-li-pop}
      * @param retryAfter absent when the answer had no {@code Retry-After}
+     * @param search     absent when the request was not a search and in runs stored before it existed
+     * @param found      absent when the answer was no page of results and in runs stored before it existed
      */
     record RequestDocument(
             int n,
@@ -519,7 +544,9 @@ public record RunDocument(
             @Nullable String fabric,
             @Nullable String pop,
             @Nullable String retryAfter,
-            List<String> setCookieNames) {
+            List<String> setCookieNames,
+            @Nullable SearchDocument search,
+            @Nullable Integer found) {
 
         static RequestDocument from(SourceRequest request) {
             return new RequestDocument(
@@ -534,7 +561,9 @@ public record RunDocument(
                     request.fabric(),
                     request.pop(),
                     request.retryAfter(),
-                    request.setCookieNames());
+                    request.setCookieNames(),
+                    SearchDocument.from(request.search()),
+                    request.found());
         }
 
         SourceRequest toDomain() {
@@ -550,7 +579,53 @@ public record RunDocument(
                     fabric,
                     pop,
                     retryAfter,
-                    setCookieNames);
+                    setCookieNames,
+                    search == null ? null : search.toDomain(),
+                    found);
+        }
+    }
+
+    /** @param location absent when the source searches the whole country */
+    record SearchDocument(String keywords, @Nullable String location, int page) {
+
+        static @Nullable SearchDocument from(@Nullable RequestSearch search) {
+            return search == null ? null : new SearchDocument(search.keywords(), search.location(), search.page());
+        }
+
+        RequestSearch toDomain() {
+            return new RequestSearch(keywords, location, page);
+        }
+    }
+
+    /** @param search absent when the request is not a search */
+    record NextAttemptDocument(
+            String reason,
+            Instant at,
+            String endpoint,
+            String target,
+            @Nullable SearchDocument search,
+            int attempt) {
+
+        static @Nullable NextAttemptDocument from(RunState state) {
+            return state instanceof RunState.Running(NextAttempt next) && next != null
+                    ? new NextAttemptDocument(
+                            Keys.of(next.reason()),
+                            next.at(),
+                            Keys.of(next.endpoint()),
+                            next.target(),
+                            SearchDocument.from(next.search()),
+                            next.attempt())
+                    : null;
+        }
+
+        NextAttempt toDomain() {
+            return new NextAttempt(
+                    Keys.parse(WaitReason.class, reason),
+                    at,
+                    Keys.parse(RequestEndpoint.class, endpoint),
+                    target,
+                    search == null ? null : search.toDomain(),
+                    attempt);
         }
     }
 }

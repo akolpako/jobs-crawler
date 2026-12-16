@@ -35,6 +35,13 @@ describe('StatusIcon', () => {
     expect(new Set(glyphs).size).toBe(6);
   });
 
+  it.each(['ok', 'fail', 'warn', 'run', 'idle', 'info'] as const)(
+    'gives %s a hand that turns only while running',
+    (kind) => {
+      expect(render(kind).querySelectorAll('.hand')).toHaveLength(kind === 'run' ? 1 : 0);
+    },
+  );
+
   it('takes a word of its own', () => {
     expect(render('idle', 'Skipped').textContent?.trim()).toBe('Skipped');
   });

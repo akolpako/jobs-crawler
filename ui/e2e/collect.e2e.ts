@@ -234,3 +234,63 @@ test.describe('Collect without the sources', () => {
     }
   });
 });
+
+test.describe('The clock of a going start', () => {
+  let answers: number;
+
+  test.beforeEach(async ({ page, request }) => {
+    expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);
+    answers = 0;
+    // The newest start and its first source are still going; each answer has found more.
+    await page.route(/\/api\/runs\?stage=collect/, async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const [newest] = json.items;
+      newest.status = 'running';
+      newest.finishedAt = null;
+      newest.runs[0].status = 'running';
+      newest.runs[0].counters.found = 500 + ++answers;
+      await route.fulfill({ response, json });
+    });
+  });
+
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  /** When the turn of each clock began: in the list of starts and in the table of sources. */
+  function turnsSince(page: Page) {
+    return page
+      .locator('app-runs-page .st.run .hand')
+      .evaluateAll((hands) => hands.map((hand) => hand.getAnimations()[0]?.startTime ?? null));
+  }
+
+  test('turns, and goes on turning over the polls', async ({ page }) => {
+    await page.goto('/collect/runs');
+    const found = page.locator('app-runs-page [pane] tbody tr').first().locator('td').nth(1);
+    await expect(page.locator('app-runs-page .st.run .hand')).toHaveCount(2);
+    await expect.poll(() => turnsSince(page)).not.toContain(null);
+    const before = await turnsSince(page);
+    const seen = answers;
+
+    await expect.poll(() => answers).toBeGreaterThan(seen);
+    await expect(found).toHaveText(String(500 + answers));
+
+    expect(await turnsSince(page)).toEqual(before);
+    const others = page.locator('app-runs-page .st:not(.run)');
+    await expect(others.first()).toBeVisible();
+    expect(
+      await others.evaluateAll((icons) =>
+        icons.flatMap((icon) => icon.getAnimations({ subtree: true })),
+      ),
+    ).toEqual([]);
+  });
+
+  test('stands still with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/collect/runs');
+
+    await expect(page.locator('app-runs-page .st.run .hand')).toHaveCount(2);
+    expect(await turnsSince(page)).toEqual([null, null]);
+  });
+});

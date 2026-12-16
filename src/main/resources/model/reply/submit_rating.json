@@ -16,10 +16,10 @@
           "minus": {"type": "array", "description": "Numbers of the minuses the text shows", "items": {"type": "integer"}},
           "marks": {"type": "array", "description": "Keys of hard rules whose unclear fits the vacancy", "items": {"type": "string"}},
           "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"},
-          "summary": {"type": "string", "description": "One line: what the job is and why it fits or not; always given, with reject it says why the vacancy fails"},
+          "summary": {"type": "string", "description": "One line: what the job is and why it fits or not; always given; with reject it is not stored"},
           "reject": {
             "type": "object",
-            "description": "Only when the vacancy plainly fails a hard rule: then it is filtered out instead of rated",
+            "description": "Only to reject a vacancy that plainly fails a hard rule: it is then filtered out, and plus and minus are left out. To rate, leave reject out altogether; never send it with blank fields",
             "additionalProperties": false,
             "required": ["criterion", "quote"],
             "properties": {

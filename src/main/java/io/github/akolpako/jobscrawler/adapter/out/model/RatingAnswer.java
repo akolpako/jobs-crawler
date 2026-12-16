@@ -43,13 +43,8 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
             String id = ReplyFields.required(vacancyId, "vacancyId");
             try {
                 RejectJson rejection = reject;
-                if (rejection != null) {
-                    return new RatingSubmission(
-                            id,
-                            new RatingRejection(
-                                    ReplyFields.nonBlank(rejection.criterion(), "reject.criterion"),
-                                    ReplyFields.nonBlank(rejection.quote(), "reject.quote"),
-                                    rejection.found()));
+                if (rejection != null && !rejection.isBlank()) {
+                    return new RatingSubmission(id, rejection.toDomain());
                 }
                 return new RatingSubmission(
                         id,
@@ -90,7 +85,27 @@ record RatingAnswer(@Nullable List<RatingJson> ratings) {
     record RejectJson(
             @Nullable String criterion,
             @Nullable String quote,
-            @Nullable String found) {}
+            @Nullable String found) {
+
+        private static final String WHAT_TO_DO = ". To rate the vacancy, leave reject out; to reject it, give the key"
+                + " of one of the hard rules as criterion and a quote";
+
+        boolean isBlank() {
+            return ReplyFields.allBlank(criterion, quote, found);
+        }
+
+        /** A rejection filled only in part is never read as a rating: the model is told how to give either. */
+        RatingRejection toDomain() {
+            try {
+                return new RatingRejection(
+                        ReplyFields.nonBlank(criterion, "reject.criterion"),
+                        ReplyFields.nonBlank(quote, "reject.quote"),
+                        found);
+            } catch (MalformedReplyException e) {
+                throw new MalformedReplyException(e.getMessage() + WHAT_TO_DO);
+            }
+        }
+    }
 
     record QuoteJson(@Nullable Integer n, @Nullable String quote) {
 

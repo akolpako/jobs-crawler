@@ -65,6 +65,7 @@ record FilterAnswer(
             return given == null
                     ? List.of()
                     : given.stream()
+                            .filter(rule -> !rule.isBlank())
                             .map(rule ->
                                     new RuleBreach(nonBlank(rule.criterion(), "criterion"), rule.quote(), rule.found()))
                             .toList();
@@ -89,7 +90,12 @@ record FilterAnswer(
     record RuleJson(
             @Nullable String criterion,
             @Nullable String quote,
-            @Nullable String found) {}
+            @Nullable String found) {
+
+        boolean isBlank() {
+            return ReplyFields.allBlank(criterion, quote, found);
+        }
+    }
 
     record PlaceJson(
             @Nullable String key,

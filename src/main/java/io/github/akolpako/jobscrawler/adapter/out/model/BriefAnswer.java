@@ -21,7 +21,7 @@ record BriefAnswer(@Nullable String text, @Nullable FindingsJson findings) {
             if (found == null) {
                 return new BriefUpdate(BriefUpdate.Kind.SHORT, brief, null, null, null);
             }
-            List<RedFlagJson> flags = found.redFlags();
+            List<RedFlagJson> flags = filled(found.redFlags());
             RatingJson rating = found.rating();
             String style = found.interviewStyle();
             return new BriefUpdate(
@@ -30,11 +30,23 @@ record BriefAnswer(@Nullable String text, @Nullable FindingsJson findings) {
                     flags == null
                             ? null
                             : flags.stream().map(RedFlagJson::toDomain).toList(),
-                    rating == null ? null : rating.toDomain(),
+                    rating == null || rating.isBlank() ? null : rating.toDomain(),
                     style == null ? null : ReplyFields.parse(Company.InterviewStyle.class, style));
         } catch (InvalidValueException e) {
             throw new MalformedReplyException(String.valueOf(e.getMessage()));
         }
+    }
+
+    /**
+     * The red flags without the blank ones; {@code null}, which keeps the stored ones, when only blank ones were given.
+     */
+    private static @Nullable List<RedFlagJson> filled(@Nullable List<RedFlagJson> given) {
+        if (given == null || given.isEmpty()) {
+            return given;
+        }
+        List<RedFlagJson> filled =
+                given.stream().filter(flag -> !flag.isBlank()).toList();
+        return filled.isEmpty() ? null : filled;
     }
 
     record FindingsJson(
@@ -46,6 +58,10 @@ record BriefAnswer(@Nullable String text, @Nullable FindingsJson findings) {
             @Nullable String fact,
             @Nullable String source,
             @Nullable String date) {
+
+        boolean isBlank() {
+            return ReplyFields.allBlank(fact, source, date);
+        }
 
         Company.RedFlag toDomain() {
             String month = ReplyFields.nonBlank(date, "redFlags.date");
@@ -64,6 +80,11 @@ record BriefAnswer(@Nullable String text, @Nullable FindingsJson findings) {
             @Nullable Double value,
             @Nullable Integer reviews,
             @Nullable String source) {
+
+        /** A zero counts as blank: the schema requires a number, so a model with nothing to say sends one. */
+        boolean isBlank() {
+            return ReplyFields.allBlank(source) && (value == null || value == 0) && (reviews == null || reviews == 0);
+        }
 
         Company.EmployerRating toDomain() {
             Double given = value;

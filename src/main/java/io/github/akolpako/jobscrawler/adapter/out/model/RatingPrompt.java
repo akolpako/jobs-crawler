@@ -40,8 +40,9 @@ final class RatingPrompt {
 
     static String batch(RatingCall call, JsonMapper json) {
         LocalDate today = call.today();
-        return "Today is " + today + ". The batch to rate. Give a rating or a rejection for every vacancy, then call "
-                + ModelEvaluation.SUBMIT_RATING + ".\n"
+        return "Today is " + today
+                + ". The batch to rate. Give a rating or a rejection for every vacancy (no reject field "
+                + "in a rating), then call " + ModelEvaluation.SUBMIT_RATING + ".\n"
                 + json.writeValueAsString(new BatchJson(
                         call.batch().vacancies().stream().map(VacancyJson::from).toList(),
                         call.batch().companies().stream()

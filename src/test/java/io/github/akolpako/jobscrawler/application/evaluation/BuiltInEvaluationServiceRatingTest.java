@@ -8,6 +8,7 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.akolpako.jobscrawler.adapter.out.model.ReadRatings;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
@@ -42,6 +43,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
@@ -109,6 +111,15 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                 List.of(new InvalidPart(invalid.id(), summaryMissing(invalid))));
     }
 
+    private static RatingReply rejectingWith(String reject, RatingCall call) {
+        return ReadRatings.read(
+                call,
+                call.batch().vacancies().stream()
+                        .map(vacancy -> "{\"vacancyId\": \"" + vacancy.id()
+                                + "\", \"plus\": [1], \"summary\": \"Fits\", \"reject\": " + reject + "}")
+                        .collect(Collectors.joining(", ", "{\"ratings\": [", "]}")));
+    }
+
     @Nested
     class Rates {
 
@@ -151,6 +162,38 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .asString()
                     .startsWith("Vacancy ");
             VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void run_blankReject_ratesWithoutCorrectionOrRefusal() {
+            model.thenRates(call -> rejectingWith("{\"criterion\": \"\", \"quote\": \"\"}", call));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            VacancyAssert.assertThat(vacancies.get(posting))
+                    .hasStatus(VacancyStatus.NEW)
+                    .evaluation()
+                    .hasScore(PLUS_ONE);
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.DONE).hasRefused();
+        }
+
+        @Test
+        void run_rejectAlwaysWithoutCriterion_neitherRatesNorRejects() {
+            String reject = "{\"criterion\": \"\", \"quote\": \"Junior role\"}";
+            model.thenRates(call -> rejectingWith(reject, call))
+                    .thenRates(call -> rejectingWith(reject, call))
+                    .thenRates(call -> rejectingWith(reject, call));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .singleElement()
+                    .asString()
+                    .contains("leave reject out");
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            assertThat(service.status().skipped()).isEqualTo(2);
         }
 
         @Test

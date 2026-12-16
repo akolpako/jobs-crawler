@@ -70,8 +70,8 @@ record RatingInput(
     RatingSubmission toSubmission() {
         String id = Objects.requireNonNull(vacancyId, "vacancyId");
         RejectInput rejection = reject;
-        if (rejection != null) {
-            return new RatingSubmission(id, rejection.toDomain());
+        if (rejection != null && !rejection.isBlank()) {
+            return new RatingSubmission(id, rejection.toDomain(id));
         }
         List<Integer> givenPlus = plus;
         List<Integer> givenMinus = minus;

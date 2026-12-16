@@ -31,6 +31,8 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoLegacyDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.OpenRunIndex;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.MasterKeyFile;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -58,6 +60,8 @@ import org.springframework.context.annotation.Import;
     MongoEvaluateLock.class,
     MongoSchemaStore.class,
     MongoLegacyDocuments.class,
+    MasterKeyFile.class,
+    SecretCipher.class,
     MongoArchiveLoader.class,
     JsonlFullArchiveWriter.class,
     MongoApplicationRepository.class,

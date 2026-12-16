@@ -44,7 +44,9 @@ RUN set -eu; \
 FROM eclipse-temurin:25-jre-alpine
 COPY --from=curl-impersonate /curl/curl-impersonate /usr/local/bin/curl-impersonate
 COPY --from=curl-impersonate /curl/licenses/ /usr/local/share/licenses/curl-impersonate/
-RUN addgroup -S app && adduser -S app -G app
+# The numbers are fixed: the master key on the volume is readable only by the user that wrote it, also after the base
+# image changes. An empty named volume takes the owner and the mode of /secrets from the image.
+RUN addgroup -S -g 101 app && adduser -S -u 100 -G app app && install -d -o app -g app -m 700 /secrets
 USER app
 WORKDIR /app
 COPY --from=build /build/target/jobs-crawler.jar app.jar

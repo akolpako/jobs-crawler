@@ -14,6 +14,13 @@ money on the key of your AI provider. Do not open that port to a network
 without protection of your own in front of it, such as a reverse proxy with
 authentication or a VPN.
 
+## The key of your AI provider
+
+The key is stored in the database encrypted. The master key is in a file on
+the same machine, outside the database: whoever reads only the database, or a
+copy of it, does not get the key; whoever reads both gets it. Where the file
+is: [docs/configuration.md](docs/configuration.md#master-key).
+
 ## Supported versions
 
 Only the newest version (the newest tag) is supported.

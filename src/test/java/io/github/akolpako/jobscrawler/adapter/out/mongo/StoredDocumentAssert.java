@@ -1,12 +1,16 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.assertj.core.api.AbstractAssert;
 import org.assertj.core.api.Assertions;
 import org.bson.Document;
+import org.bson.types.Binary;
 
 /**
  * A raw Mongo document. Fields are named by a path of keys joined by dots, with an index after a list:
@@ -57,6 +61,23 @@ public final class StoredDocumentAssert extends AbstractAssert<StoredDocumentAss
                 .as("unexpected fields of %s", subject())
                 .isEmpty();
         return this;
+    }
+
+    /** Looks into every value, lists, nested documents and the bytes of binaries included. */
+    public StoredDocumentAssert holdsNowhere(String text) {
+        isNotNull();
+        Assertions.assertThat(textOf(actual)).as("values of %s", subject()).doesNotContain(text);
+        return this;
+    }
+
+    private static String textOf(Object value) {
+        return switch (value) {
+            case Document document -> textOf(document.values());
+            case Collection<?> values ->
+                values.stream().map(StoredDocumentAssert::textOf).collect(Collectors.joining("\n"));
+            case Binary binary -> new String(binary.getData(), StandardCharsets.ISO_8859_1);
+            case null, default -> String.valueOf(value);
+        };
     }
 
     private Object valueAt(String path) {

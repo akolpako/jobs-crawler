@@ -19,7 +19,24 @@ scripts/backup.sh ~/backups/jobs                # writes ~/backups/jobs/jobs-<da
 scripts/restore.sh <archive> jobs_copy          # the archive into database jobs_copy
 ```
 
-`backup.sh` dumps the database `jobs` of the compose MongoDB (another one as the second argument) into one gzipped `mongodump` archive; `restore.sh` drops the collections the archive holds in the named database, and always its `schema` collection, so the schema number comes only from the archive (an archive without one goes through every schema step on the next start), and writes them back, renaming the database on the way, so a copy can be checked by a second server (`SPRING_MONGODB_URI=mongodb://localhost:27731/jobs_copy java -jar target/jobs-crawler.jar --server.port=8732`). Restoring into `jobs` asks first. Take a backup before rebuilding the app and before an upgrade that changes stored documents. The archive is a copy of the database for this server, not the export of the UI. It holds no key of an AI provider: `model_keys` stays out of the backup and keeps its value through a restore. It does hold your CV and the recommendations on it (`cv`, `cv_files`, `cv_fits`): personal data, keep the archive to yourself.
+`backup.sh` dumps the database `jobs` of the compose MongoDB (another one as the second argument) into one gzipped `mongodump` archive; `restore.sh` drops the collections the archive holds in the named database, and always its `schema` collection, so the schema number comes only from the archive (an archive without one goes through every schema step on the next start), and writes them back, renaming the database on the way, so a copy can be checked by a second server (`SPRING_MONGODB_URI=mongodb://localhost:27731/jobs_copy java -jar target/jobs-crawler.jar --server.port=8732`). Restoring into `jobs` asks first. Take a backup before rebuilding the app and before an upgrade that changes stored documents. The archive is a copy of the database for this server, not the export of the UI. It holds no key of an AI provider: `model_keys` stays out of the backup and keeps its value through a restore. The [file of the master key](#master-key) is not in it either. It does hold your CV and the recommendations on it (`cv`, `cv_files`, `cv_fits`): personal data, keep the archive to yourself.
+
+## Master key
+
+The key of the AI provider is stored in the database encrypted (AES-256-GCM, `model_keys.sealedKey`); its last four characters stay readable. The master key that encrypts it is in a file outside the database, which the server creates itself when it first stores such a key, readable only by the user it runs as. There is nothing to set up.
+
+| Server | File |
+|---|---|
+| `docker compose` | `/secrets/master.key` on the volume `app-secrets` |
+| a jar or `mvn spring-boot:run` | `~/.jobs-crawler/master.key` |
+
+`JOBS_SECRETS_FILE` (`jobs.secrets.file`) names another file.
+
+- **What it protects from:** a program that reads MongoDB through its port, and a copy of the database or of its volume, get no key. Whoever can read both the database and the file (root, whoever controls Docker, a full copy of the disk) reads the key, and whoever reaches the port of the server can spend money on it.
+- **The file is lost or is another one:** the server starts, all other data is intact, and the key counts as not entered; the log has a `WARN` with the reason and the path. Enter the key again in Settings → AI. `docker compose down -v` deletes the file together with the database.
+- **The file is damaged or cannot be read:** the server never changes an existing file, so a new key is refused until you put back a copy of the file, delete it or let the server read it. The log says which.
+- **A new master key:** delete the file and enter the key of the provider again.
+- **Several servers on one database** must read one file. A jar next to the container has a file of its own: a key entered in one counts as not entered in the other, until `JOBS_SECRETS_FILE` of both names the same file.
 
 ## Update
 

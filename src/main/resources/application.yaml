@@ -117,6 +117,12 @@ management:
 # (adapter.in.scheduler, DowntimeCollection). Off by default, so that tests and a server started from the IDE never
 # send requests to job sites on their own; docker-compose.yml switches it on.
 
+# The file of the master key, with which the key of the AI provider is encrypted in the database (MasterKeyFile). The
+# server creates it when it first stores such a key. docker-compose.yml puts it on a volume of its own.
+jobs:
+  secrets:
+    file: ${user.home}/.jobs-crawler/master.key
+
 # jobs.web.allowed-origins: origins allowed besides the server's own loopback origin
 # (OriginFilter), for example http://jobs.home.lan:8731. Empty by default.
 

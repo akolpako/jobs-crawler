@@ -3,14 +3,20 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Updates;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.Keys;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.SealedKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SettingsDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
 import io.github.akolpako.jobscrawler.application.port.out.config.LegacyDocuments;
 import io.github.akolpako.jobscrawler.domain.company.CompanyNames;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
@@ -25,7 +31,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.bson.BsonType;
 import org.bson.Document;
+import org.bson.conversions.Bson;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -45,13 +53,16 @@ public class MongoLegacyDocuments implements LegacyDocuments {
             SourceConfigDocument.COLLECTION);
 
     private static final String NAME_KEY = "nameKey";
+    private static final String PLAIN_KEY = "key";
 
     private final MongoOperations mongo;
     private final Clock clock;
+    private final SecretCipher cipher;
 
-    MongoLegacyDocuments(MongoOperations mongo, Clock clock) {
+    MongoLegacyDocuments(MongoOperations mongo, Clock clock, SecretCipher cipher) {
         this.mongo = mongo;
         this.clock = clock;
+        this.cipher = cipher;
     }
 
     @Override
@@ -175,5 +186,36 @@ public class MongoLegacyDocuments implements LegacyDocuments {
                 .inc(Versioned.FIELD, 1);
         return Math.toIntExact(
                 mongo.updateMulti(watched, back, VacancyDocument.COLLECTION).getModifiedCount());
+    }
+
+    /**
+     * On the driver's collection: on DEBUG the template logs the body of an update. A document another server wrote
+     * between the read and the update is read again.
+     */
+    @Override
+    public int encryptModelKeys() {
+        MongoCollection<Document> keys = mongo.getCollection(ModelKeyDocument.COLLECTION);
+        Bson plain = Filters.type(PLAIN_KEY, BsonType.STRING);
+        int encrypted = 0;
+        for (Document stored = keys.find(plain).first();
+                stored != null;
+                stored = keys.find(plain).first()) {
+            encrypted += encrypt(keys, stored);
+        }
+        return encrypted;
+    }
+
+    private int encrypt(MongoCollection<Document> keys, Document stored) {
+        String id = stored.getString("_id");
+        SealedKeyDocument sealed = cipher.seal(ModelKeyDocument.COLLECTION, id, stored.getString(PLAIN_KEY));
+        Document sealedKey =
+                new Document("v", sealed.v()).append("nonce", sealed.nonce()).append("text", sealed.text());
+        return (int) keys.updateOne(
+                        Filters.and(Filters.eq("_id", id), Filters.eq(Versioned.FIELD, stored.get(Versioned.FIELD))),
+                        Updates.combine(
+                                Updates.set("sealedKey", sealedKey),
+                                Updates.unset(PLAIN_KEY),
+                                Updates.inc(Versioned.FIELD, 1L)))
+                .getModifiedCount();
     }
 }

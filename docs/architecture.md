@@ -10,7 +10,7 @@ Hexagonal, one Maven module:
 | `adapter.in.mcp` | MCP tools for the agent |
 | `adapter.in.scheduler` | scheduled runs |
 | `adapter.in.startup` | work done on every start: the schema steps, loading the preset, closing interrupted runs |
-| `adapter.out.mongo` | the stored documents (`*Document`); its parts `repository` (the repositories and stores of the outbound ports), `lock` (ShedLock locks), `schema` (schema version, steps on raw documents, indexes) and `archive` (export and import files) |
+| `adapter.out.mongo` | the stored documents (`*Document`); its parts `repository` (the repositories and stores of the outbound ports), `secret` (the file of the master key and the encryption of the AI provider's key with it), `lock` (ShedLock locks), `schema` (schema version, steps on raw documents, indexes) and `archive` (export and import files) |
 | `adapter.out.model` | calls to the model provider; `anthropic/` |
 | `adapter.out.cv` | reading a CV file: PDF and .docx |
 | `adapter.out.onboarding` | the country presets of Onboarding, read from `src/main/resources/countries/` at start |

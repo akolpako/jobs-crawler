@@ -9,12 +9,14 @@ import static org.springframework.data.mongodb.core.query.Query.query;
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCriteriaRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSettingsRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
@@ -24,12 +26,15 @@ import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -73,6 +78,9 @@ class SchemaMigrationIntegrationTest {
     @Autowired
     private MongoApplicationRepository applications;
 
+    @Autowired
+    private MongoModelKeyRepository modelKeys;
+
     private String legacyVacancyId;
 
     @BeforeEach
@@ -103,8 +111,8 @@ class SchemaMigrationIntegrationTest {
     void migrate_databaseWithoutNumber_reachesCurrent() {
         int version = migrate.migrate();
 
-        assertThat(version).isEqualTo(10);
-        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 10);
+        assertThat(version).isEqualTo(11);
+        documents.assertThat(MongoSchemaStore.COLLECTION, MongoSchemaStore.ID).hasField("schemaVersion", 11);
     }
 
     @Test
@@ -167,6 +175,25 @@ class SchemaMigrationIntegrationTest {
     }
 
     @Test
+    void migrate_databaseAtSchema10_encryptsTheModelKey() {
+        mongo.insert(
+                new Document("_id", "anthropic")
+                        .append("key", ModelKeyFixture.KEY)
+                        .append("hint", "AbCd")
+                        .append("savedAt", Date.from(ModelKeyFixture.SAVED_AT))
+                        .append("version", 0L),
+                ModelKeyDocument.COLLECTION);
+        mongo.insert(
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 10),
+                MongoSchemaStore.COLLECTION);
+
+        migrate.migrate();
+
+        assertThat(modelKeys.find(ProviderKind.ANTHROPIC))
+                .contains(ModelKeyFixture.create().withVersion(1L).build());
+    }
+
+    @Test
     void migrate_secondStart_writesNothing() {
         migrate.migrate();
         Map<String, List<Document>> afterFirst = everyDocument();
@@ -179,11 +206,11 @@ class SchemaMigrationIntegrationTest {
     @Test
     void migrate_databaseNewerThanServer_stops() {
         mongo.insert(
-                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 11),
+                new Document("_id", MongoSchemaStore.ID).append(MongoSchemaStore.FIELD, 12),
                 MongoSchemaStore.COLLECTION);
 
         assertThatThrownBy(migrate::migrate)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("The database is at schema 11, newer than this server's 10; update the server");
+                .hasMessage("The database is at schema 12, newer than this server's 11; update the server");
     }
 }

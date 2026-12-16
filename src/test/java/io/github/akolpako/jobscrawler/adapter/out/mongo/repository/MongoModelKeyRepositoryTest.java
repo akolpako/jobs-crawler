@@ -1,26 +1,41 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.MasterKeyFile;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretProperties;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepositoryContract;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.bson.Document;
+import org.bson.types.Binary;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -38,21 +53,48 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
     @Autowired
     private StoredDocuments documents;
 
+    @Autowired
+    private MongoTemplate mongo;
+
+    @TempDir
+    private Path secrets;
+
     @Override
     protected ModelKeyRepository repository() {
         return repository;
     }
 
     @Test
-    void save_key_storesItWithHintUnderProvider() {
+    void save_key_storesItEncryptedWithHintUnderProvider() {
         repository.save(ModelKeyFixture.create().build());
 
         documents
                 .assertThat("model_keys", "anthropic")
-                .hasField("key", ModelKeyFixture.KEY)
+                .hasField("sealedKey.v", 1)
+                .hasFields("sealedKey.nonce", "sealedKey.text")
+                .holdsNowhere(SECRET_PART)
                 .hasField("hint", "AbCd")
                 .hasField("savedAt", Date.from(ModelKeyFixture.SAVED_AT))
-                .hasNoFields("checkedAt", "checkOutcome");
+                .hasNoFields("key", "checkedAt", "checkOutcome");
+    }
+
+    @Test
+    void save_overStoredKey_encryptsItAgain() {
+        ModelKey first = repository.save(ModelKeyFixture.create().build());
+        Binary text = storedText();
+
+        repository.save(first);
+
+        documents
+                .assertThat("model_keys", "anthropic")
+                .holdsNowhere(SECRET_PART)
+                .hasField("version", 1L);
+        assertThat(storedText()).isNotEqualTo(text);
+    }
+
+    private Binary storedText() {
+        return Objects.requireNonNull(mongo.findById("anthropic", Document.class, "model_keys"))
+                .getEmbedded(List.of("sealedKey", "text"), Binary.class);
     }
 
     @Test
@@ -87,22 +129,102 @@ class MongoModelKeyRepositoryTest extends ModelKeyRepositoryContract {
         }
     }
 
+    private MongoModelKeyRepository serverWithMasterKey(Path file) {
+        return new MongoModelKeyRepository(mongo, new SecretCipher(new MasterKeyFile(new SecretProperties(file))));
+    }
+
     @Nested
     @ExtendWith(OutputCaptureExtension.class)
-    class TemplateLogsOnDebug {
+    class MasterKeyLost {
 
-        private final Logger template = (Logger) LoggerFactory.getLogger(MongoTemplate.class);
-        private Level level;
+        private static final ModelKey NEW_KEY =
+                ModelKeyFixture.create().withKey("sk-test-1111111111111111WxYz").build();
+
+        private Path file;
+        private MongoModelKeyRepository server;
 
         @BeforeEach
-        void logTemplateOnDebug() {
-            level = template.getLevel();
-            template.setLevel(Level.DEBUG);
+        void loseMasterKeyOfStoredKey() throws IOException {
+            file = secrets.resolve("master.key");
+            server = serverWithMasterKey(file);
+            server.save(server.save(ModelKeyFixture.create().build()));
+            Files.delete(file);
+        }
+
+        @Test
+        void find_storedKey_isEmptyAndWarnsWithoutTheKey(CapturedOutput output) {
+            assertThat(server.find(ProviderKind.ANTHROPIC)).isEmpty();
+
+            assertThat(output.getAll())
+                    .contains("WARN", file.toString(), "is missing", "Enter the key again in Settings → AI")
+                    .doesNotContain(SECRET_PART);
+            assertThat(file).doesNotExist();
+        }
+
+        @Test
+        void save_newKey_takesThePlaceOfTheStoredOne() {
+            ModelKey saved = server.save(NEW_KEY);
+
+            assertThat(saved).isEqualTo(NEW_KEY.withVersion(2L));
+            assertThat(server.find(ProviderKind.ANTHROPIC)).contains(saved);
+        }
+
+        @Test
+        void save_newKeyWithAnotherMasterKey_takesThePlaceOfTheStoredOne() {
+            MongoModelKeyRepository other = serverWithMasterKey(secrets.resolve("other.key"));
+
+            ModelKey saved = other.save(NEW_KEY);
+
+            assertThat(other.find(ProviderKind.ANTHROPIC)).contains(saved);
+        }
+
+        @Test
+        void save_damagedMasterKey_refusesAndKeepsTheStoredKey() throws IOException {
+            Files.writeString(file, "damaged");
+            Document before = mongo.findById("anthropic", Document.class, "model_keys");
+
+            assertThatThrownBy(() -> server.save(NEW_KEY))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(file.toString());
+            assertThat(mongo.findById("anthropic", Document.class, "model_keys"))
+                    .isEqualTo(before);
+        }
+
+        @Test
+        void delete_storedKey_removesIt() {
+            server.delete(ProviderKind.ANTHROPIC);
+
+            assertThat(mongo.getCollection("model_keys").countDocuments()).isZero();
+        }
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class LogsOnDebug {
+
+        private final List<Logger> loggers = Stream.of(MongoTemplate.class.getName(), "org.mongodb.driver")
+                .map(name -> (Logger) LoggerFactory.getLogger(name))
+                .toList();
+        private List<Level> levels;
+
+        @BeforeEach
+        void logTemplateAndDriverOnDebug() {
+            levels = loggers.stream().map(Logger::getLevel).collect(Collectors.toCollection(ArrayList::new));
+            loggers.forEach(logger -> logger.setLevel(Level.DEBUG));
         }
 
         @AfterEach
-        void restoreLevel() {
-            template.setLevel(level);
+        void restoreLevels() {
+            IntStream.range(0, loggers.size()).forEach(i -> loggers.get(i).setLevel(levels.get(i)));
+        }
+
+        @Test
+        void find_storedKey_logsNoPartOfIt(CapturedOutput output) {
+            repository.save(ModelKeyFixture.create().build());
+
+            repository.find(ProviderKind.ANTHROPIC);
+
+            assertThat(output.getAll()).contains("sealedKey").doesNotContain(SECRET_PART);
         }
 
         @Test

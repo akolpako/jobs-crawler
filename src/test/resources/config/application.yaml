@@ -1,5 +1,9 @@
 # Tests download nothing: the towns of a country come from the saved files of src/test/resources/places/towns
 # (CH.zip); any other country fails as if GeoNames did not answer.
+# The master key of the tests, the e2e servers and the test stand stays out of the home folder of the person who runs
+# them; not in target either, which the e2e container mounts read-only.
 jobs:
+  secrets:
+    file: ${java.io.tmpdir}/jobs-crawler-test-${user.name}/master.key
   places:
     towns: classpath:places/towns/{country}.zip

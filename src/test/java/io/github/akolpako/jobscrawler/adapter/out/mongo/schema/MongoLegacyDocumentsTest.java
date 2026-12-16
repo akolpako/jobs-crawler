@@ -5,16 +5,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.data.mongodb.core.query.Criteria.where;
 import static org.springframework.data.mongodb.core.query.Query.query;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SliceClock;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoApplicationRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyRepository;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.Versioned;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.MasterKeyFile;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretProperties;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
@@ -22,13 +29,21 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -37,12 +52,20 @@ import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
@@ -51,6 +74,8 @@ class MongoLegacyDocumentsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-14T08:00:00Z");
     private static final Instant MIGRATED_AT = SliceClock.NOW;
+
+    private static final Instant KEY_CHECKED_AT = Instant.parse("2026-12-05T09:01:00Z");
 
     private static final TitleRules RULES = new TitleRules(List.of("engineer"), List.of(), List.of());
 
@@ -74,6 +99,12 @@ class MongoLegacyDocumentsTest {
 
     @Autowired
     private StoredDocuments documents;
+
+    @Autowired
+    private MongoModelKeyRepository modelKeys;
+
+    @TempDir
+    private Path secrets;
 
     @AfterEach
     void rebuildSharedCompanyIndexAsStartupDoes() {
@@ -409,5 +440,97 @@ class MongoLegacyDocumentsTest {
 
         assertThat(changed).isZero();
         assertThat(applications.findById(updated.id())).contains(updated);
+    }
+
+    private void plainKeyBefore11() {
+        modelKeys.save(ModelKeyFixture.create()
+                .withCheck(KEY_CHECKED_AT, KeyCheckOutcome.ACCEPTED)
+                .withOffered(KEY_CHECKED_AT, OfferedModelFixture.create())
+                .build());
+        mongo.updateFirst(
+                query(where("_id").is("anthropic")),
+                new Update().set("key", ModelKeyFixture.KEY).unset("sealedKey"),
+                ModelKeyDocument.COLLECTION);
+    }
+
+    private Document storedKey() {
+        return mongo.findById("anthropic", Document.class, ModelKeyDocument.COLLECTION);
+    }
+
+    @Test
+    void encryptModelKeys_plainKey_isEncryptedAndReadAsBefore() {
+        plainKeyBefore11();
+
+        int encrypted = legacy.encryptModelKeys();
+
+        assertThat(encrypted).isEqualTo(1);
+        documents
+                .assertThat(ModelKeyDocument.COLLECTION, "anthropic")
+                .hasNoFields("key")
+                .holdsNowhere(ModelKeyFixture.KEY);
+        assertThat(modelKeys.find(ProviderKind.ANTHROPIC))
+                .contains(ModelKeyFixture.create()
+                        .withCheck(KEY_CHECKED_AT, KeyCheckOutcome.ACCEPTED)
+                        .withOffered(KEY_CHECKED_AT, OfferedModelFixture.create())
+                        .withVersion(1L)
+                        .build());
+    }
+
+    @Test
+    void encryptModelKeys_secondTime_changesNothing() {
+        plainKeyBefore11();
+        legacy.encryptModelKeys();
+        Document afterFirst = storedKey();
+
+        int second = legacy.encryptModelKeys();
+
+        assertThat(second).isZero();
+        assertThat(storedKey()).isEqualTo(afterFirst);
+    }
+
+    @Test
+    void encryptModelKeys_masterKeyCannotBeCreated_stopsAndKeepsThePlainKey() throws IOException {
+        plainKeyBefore11();
+        Document before = storedKey();
+        Path folder = Files.writeString(secrets.resolve("secrets"), "a file where the folder should be");
+        MongoLegacyDocuments server = new MongoLegacyDocuments(
+                mongo,
+                Clock.systemUTC(),
+                new SecretCipher(new MasterKeyFile(new SecretProperties(folder.resolve("master.key")))));
+
+        assertThatThrownBy(server::encryptModelKeys)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining(folder.resolve("master.key").toString())
+                .hasMessageNotContaining(ModelKeyFixture.KEY);
+        assertThat(storedKey()).isEqualTo(before);
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class TemplateLogsOnDebug {
+
+        private final Logger template = (Logger) LoggerFactory.getLogger(MongoTemplate.class);
+        private Level level;
+
+        @BeforeEach
+        void logTemplateOnDebug() {
+            plainKeyBefore11();
+            level = template.getLevel();
+            template.setLevel(Level.DEBUG);
+        }
+
+        @AfterEach
+        void restoreLevel() {
+            template.setLevel(level);
+        }
+
+        @Test
+        void encryptModelKeys_plainKey_logsNoPartOfIt(CapturedOutput output) {
+            int before = output.getAll().length();
+
+            legacy.encryptModelKeys();
+
+            assertThat(output.getAll().substring(before)).doesNotContain(ModelKeyFixture.KEY);
+        }
     }
 }

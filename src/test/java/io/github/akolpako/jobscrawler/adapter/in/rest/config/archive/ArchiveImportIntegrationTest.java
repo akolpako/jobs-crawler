@@ -184,7 +184,7 @@ class ArchiveImportIntegrationTest {
         mvc.post().uri("/api/import").contentType(ZIP).content(archive).exchange();
 
         assertThat(mongo.findById(vacancy.id(), Document.class, "vacancies")).containsEntry("placeKey", "bern");
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 10);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 11);
     }
 
     @Test
@@ -199,7 +199,7 @@ class ArchiveImportIntegrationTest {
 
         assertThat(mongo.findById(application.id(), Document.class, "applications"))
                 .containsEntry("version", 0L);
-        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 10);
+        assertThat(mongo.findById("schema", Document.class, "schema")).containsEntry("schemaVersion", 11);
     }
 
     @Test
@@ -325,7 +325,7 @@ class ArchiveImportIntegrationTest {
                 application.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 10", "\"schemaVersion\": 8"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 11", "\"schemaVersion\": 8"));
         return ZipFiles.zip(files);
     }
 
@@ -338,7 +338,7 @@ class ArchiveImportIntegrationTest {
                 vacancy.toJson(JsonWriterSettings.builder()
                                 .outputMode(JsonMode.EXTENDED)
                                 .build()) + "\n");
-        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 10", "\"schemaVersion\": 4"));
+        files.put(MANIFEST, files.get(MANIFEST).replace("\"schemaVersion\": 11", "\"schemaVersion\": 4"));
         return ZipFiles.zip(files);
     }
 }

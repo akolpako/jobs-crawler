@@ -797,6 +797,26 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(undo).not.toHaveAttribute('aria-busy');
     });
 
+    test('says 0 on a band cleared by its last decision, selected or not', async ({ page }) => {
+      const review = new ReviewScreen(page);
+      await review.open('red');
+      const count = review.tab('Red').locator('.n');
+
+      for (const viewport of [{ width: 390, height: 844 }, page.viewportSize()!]) {
+        await test.step(`at ${viewport.width}px`, async () => {
+          await page.setViewportSize(viewport);
+          await review.tab('Red').click();
+          if (await review.current.count()) await review.press('s');
+          await expect(count).toHaveText('0');
+          await expectAccessible(page, 'app-list-nav');
+          await review.tab('Green').click();
+          await expect(count).toHaveText('0');
+          if (viewport.width < 900) await expectOneRow(review.lists, '[role=tab], .other-btn');
+          await expectAccessible(page, 'app-list-nav');
+        });
+      }
+    });
+
     test('shows Rejected as agreed', async ({ page }) => {
       const review = new ReviewScreen(page);
       await review.open('yellow');
@@ -891,13 +911,14 @@ for (const [look, options] of Object.entries(LOOKS)) {
   test.describe(`Review, ${look}, nothing to show`, () => {
     test.use(options);
 
-    test('says an empty list once and prints no zero', async ({ page }) => {
+    test('says an empty list once, with a 0 on the bands only', async ({ page }) => {
       await everyListEmpty(page);
       await page.goto('/review');
 
       await expect(page.locator('app-review-page app-empty-state')).toHaveCount(1);
       await expect(page.locator('app-review-page .pane-empty')).toHaveCount(0);
-      await expect(page.locator('app-list-nav .n')).toHaveCount(0);
+      await expect(page.locator('app-list-nav [role=tab] .n')).toHaveText(['0', '0', '0']);
+      await expect(page.locator('app-list-nav .other-btn .n')).toHaveCount(0);
       await expect(page.locator('app-review-progress')).toHaveCount(0);
       await expect(page).toHaveScreenshot(`review-empty-${look}.png`);
       await expectAccessible(page, 'app-review-page');

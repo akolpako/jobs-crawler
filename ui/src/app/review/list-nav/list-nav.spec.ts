@@ -41,7 +41,7 @@ describe('ListNav', () => {
     expect(element.querySelector('.label')?.textContent).toBe('Other lists');
   });
 
-  it('marks the selected tab and prints no count for a list with nothing left', () => {
+  it('marks the selected tab', () => {
     expect(tabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual([
       'true',
       'false',
@@ -49,8 +49,30 @@ describe('ListNav', () => {
       'false',
     ]);
     expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1, -1, -1]);
-    expect(tabs()[1].querySelector('.n')).toBeNull();
-    expect(tabs()[0].querySelector('.n')?.textContent).not.toBe('0');
+  });
+
+  it('shows a grey 0 on a band with nothing left, also the selected one', () => {
+    fixture.componentRef.setInput('selected', 'B');
+    fixture.detectChanges();
+
+    expect(tabs()[1].querySelector('.n')?.textContent?.trim()).toBe('0');
+    expect(tabs()[1].querySelector('.n')?.classList).toContain('quiet');
+    expect(tabs()[0].querySelector('.n')?.classList).not.toContain('quiet');
+  });
+
+  it('prints no count for another list with nothing left', () => {
+    fixture.componentRef.setInput(
+      'items',
+      ITEMS.map((item) => ({ ...item, count: 0 })),
+    );
+    fixture.detectChanges();
+
+    expect(tabs().map((tab) => tab.querySelector('.n')?.textContent?.trim())).toEqual([
+      '0',
+      '0',
+      undefined,
+      undefined,
+    ]);
   });
 
   it('selects a list by a click', () => {

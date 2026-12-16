@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
+import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
@@ -30,7 +31,9 @@ import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Translation;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -97,6 +100,38 @@ class BuiltInEvaluationServiceTranslationTest extends BuiltInHarness {
                     .containsExactly(
                             tuple(ModelTableFixture.HAIKU, FakeEvaluationModel.USAGE.plus(FakeEvaluationModel.USAGE)),
                             tuple(ModelTableFixture.SONNET, FakeEvaluationModel.USAGE));
+        }
+    }
+
+    @Nested
+    class CorrectionFails {
+
+        private Vacancy second;
+
+        @BeforeEach
+        void firstAnswerRatesOneOfTwo() {
+            second = store(vacancies, journeys.discovered(NOW).fetched());
+            model.thenRates(call -> rated(List.of(new RatingSubmission(
+                            first.id(), new RatingVerdict(List.of(1), List.of(), List.of(), "Fits")))))
+                    .thenRatingFails(ProviderFailure.RATE_LIMITED);
+        }
+
+        @Test
+        void run_ratingStoredBeforeTheFailure_isTranslated() {
+            Run run = startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(first))
+                    .hasStatus(VacancyStatus.NEW)
+                    .hasTranslation(new Translation("de", MainLanguage.EN, "[en] " + VacancyFixture.TEXT, NOW));
+            VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasFailedWith("Anthropic answered with RATE_LIMITED");
+        }
+
+        @Test
+        void run_translationFailsToo_endsWithTheFailureOfTheRating() {
+            model.thenTranslationFails(ProviderFailure.UNAVAILABLE);
+
+            RunAssert.assertThat(startedAndRun()).hasFailedWith("Anthropic answered with RATE_LIMITED");
         }
     }
 

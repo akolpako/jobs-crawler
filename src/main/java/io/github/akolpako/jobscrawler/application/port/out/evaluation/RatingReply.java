@@ -14,7 +14,7 @@ public sealed interface RatingReply {
     /** The answer as the model gave it, to hand back in a {@link ModelCorrection}. */
     String answer();
 
-    /** @param invalid the ratings not in the shape asked for, one per vacancy; the others stand */
+    /** @param invalid the ratings not in the shape asked for; the others stand */
     record Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer, List<InvalidPart> invalid)
             implements RatingReply {
 

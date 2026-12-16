@@ -2,7 +2,6 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
-import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
@@ -19,27 +18,32 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
-import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The step of the hard rules and places of one run: a call of the small model per batch, its answer submitted as the
- * agent's would be. An answer the server does not take goes back to the model with the refusal, at most
- * {@value #CORRECTIONS} times; a verdict not in shape fails only its own vacancy, and only that vacancy goes back.
- * Then the verdicts are submitted one by one and the run gives up, each with its own reason, on the vacancies still
- * without one. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
+ * agent's would be. Every verdict the server takes is stored at once; only the vacancies and places still open go back
+ * to the model with what is wrong, at most {@value #CORRECTIONS} times. Then the run gives up, each with its own
+ * reason, on the vacancies still without a verdict. A vacancy given up on goes back to the queue at once, so no lease of the run runs out, and the run passes
  * it over from then on. Every batch the run drops is put back the same way, and so is a batch still unsettled after
  * {@link StageBatches#BATCH_TIME}.
  */
 final class BuiltInFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(BuiltInFilter.class);
 
     /** The most vacancies of one call. */
     static final int BATCH = 10;
@@ -87,9 +91,16 @@ final class BuiltInFilter {
         }
     }
 
-    /** Asks the model and submits its answer, correcting it while the server refuses it. */
+    /** Asks the model and stores what is right in its answer, asking again for the rest. */
     private Optional<StopReason> filter(Batch batch) {
         List<ModelCorrection> corrections = new ArrayList<>();
+        OpenPlaces places = new OpenPlaces(batch);
+        OpenVacancies<FilterSubmission> open = new OpenVacancies<>(
+                batches,
+                batch,
+                FilterSubmission::vacancyId,
+                verdicts -> count(
+                        evaluate().submitFilter(batch.id(), verdicts, List.of(), places.given(), Actor.BUILT_IN)));
         Instant deadline = batches.deadline();
         ModelTarget asked = target.withCancel(batches.cancel(deadline));
         while (true) {
@@ -102,15 +113,15 @@ final class BuiltInFilter {
             if (reply == null) {
                 return Optional.empty();
             }
-            String problem = problemOf(batch, reply);
-            if (problem == null) {
+            take(batch, reply, open, places);
+            if (open.gone() || open.none() && places.wrong().isEmpty()) {
                 return Optional.empty();
             }
             if (corrections.size() == CORRECTIONS) {
-                giveUp(batch, reply, problem);
+                giveUp(batch, open);
                 return Optional.empty();
             }
-            corrections.add(new ModelCorrection(reply.answer(), problem));
+            corrections.add(correction(batch, reply, open, places));
         }
     }
 
@@ -143,80 +154,61 @@ final class BuiltInFilter {
         }
     }
 
-    /**
-     * Submits the answer.
-     *
-     * @return what to tell the model when the server did not take it; {@code null} when it took it, or when the batch
-     *     is gone (the criteria changed or the lease ran out)
-     */
-    private @Nullable String problemOf(Batch batch, FilterReply reply) {
-        return switch (reply) {
-            case FilterReply.Malformed malformed -> malformed.problem();
-            case FilterReply.Answered answered ->
-                gaps(batch, answered)
-                        .problem(MISSING)
-                        .orElseGet(() -> submit(batch, answered.verdicts(), answered.places()));
-        };
+    /** Stores what the server takes of the answer: the places first, since the last verdict frees those unanswered. */
+    private void take(Batch batch, FilterReply reply, OpenVacancies<FilterSubmission> open, OpenPlaces places) {
+        switch (reply) {
+            case FilterReply.Malformed malformed -> {
+                open.malformed(malformed.problem());
+                places.malformed(batch, malformed.problem());
+            }
+            case FilterReply.Answered answered -> {
+                places.take(answered);
+                submitPlaces(batch, answered.places(), places.given());
+                open.take(answered.verdicts(), answered.invalid());
+            }
+        }
     }
 
-    private @Nullable String submit(Batch batch, List<FilterSubmission> verdicts, List<SpellingAnswer> places) {
+    private void submitPlaces(Batch batch, List<SpellingAnswer> answers, Set<String> given) {
+        if (given.isEmpty()) {
+            return;
+        }
         try {
-            count(evaluate().submitFilter(batch.id(), verdicts, places, Actor.BUILT_IN));
-            return null;
-        } catch (InvalidValueException e) {
-            return String.valueOf(e.getMessage());
-        } catch (CriteriaChangedException | UnknownBatchException e) {
-            return null;
+            count(evaluate().submitFilter(batch.id(), List.of(), answers, given, Actor.BUILT_IN));
+        } catch (UnknownBatchException e) {
+            log.debug("The batch {} is gone before its places were stored", batch.id());
         }
     }
 
-    /**
-     * Submits what the server takes of the last answer verdict by verdict and gives up on every vacancy left without
-     * one; the spellings of places it did not take are freed. Nothing is given up on when the batch is gone meanwhile.
-     */
-    private void giveUp(Batch batch, FilterReply reply, String problem) {
-        Set<String> settled = new HashSet<>();
-        AnswerGaps gaps = new AnswerGaps(List.of(), List.of());
-        if (reply instanceof FilterReply.Answered answered) {
-            if (!submitOneByOne(batch, answered, settled)) {
-                return;
-            }
-            gaps = gaps(batch, answered);
+    private static ModelCorrection correction(
+            Batch batch, FilterReply reply, OpenVacancies<FilterSubmission> open, OpenPlaces places) {
+        List<String> problems = new ArrayList<>(open.problems(MISSING));
+        List<String> only = new ArrayList<>();
+        if (!open.none()) {
+            only.add("the vacancies " + open.ids());
         }
-        AnswerGaps open = gaps;
-        batch.vacancies().stream()
-                .map(BuiltInFilter::idOf)
-                .filter(id -> !settled.contains(id))
-                .forEach(id -> batches.refuse(batch, id, open.reasonFor(id, problem)));
-        batches.release(batch);
+        if (!places.wrong().isEmpty()) {
+            places.wrong().values().stream()
+                    .filter(line -> !problems.contains(line))
+                    .distinct()
+                    .forEach(problems::add);
+            only.add("the places " + places.wrong().keySet());
+        }
+        boolean nothingKept =
+                !open.none() && open.ids().size() == batch.vacancies().size();
+        return new ModelCorrection(
+                reply.answer(), String.join("\n", problems), nothingKept ? null : String.join(" and ", only));
     }
 
     /**
-     * Submits each verdict on a vacancy of the batch alone, once, and gives up on those the server refuses; then the
-     * answers on places.
-     *
-     * @param settled collects the vacancies that got a verdict or were given up on
-     * @return {@code false} when the batch is gone meanwhile
+     * Refuses the vacancies still open and frees the spellings without an answer the server took. A batch of places
+     * alone keeps them until its lease runs out: freed, they would be the next batch of this run again.
      */
-    private boolean submitOneByOne(Batch batch, FilterReply.Answered answered, Set<String> settled) {
-        Set<String> inBatch =
-                Set.copyOf(batch.vacancies().stream().map(BuiltInFilter::idOf).toList());
-        for (FilterSubmission verdict : answered.verdicts()) {
-            if (!inBatch.contains(verdict.vacancyId()) || !settled.add(verdict.vacancyId())) {
-                continue;
-            }
-            try {
-                count(evaluate().submitFilter(batch.id(), List.of(verdict), List.of(), Actor.BUILT_IN));
-            } catch (InvalidValueException e) {
-                batches.refuse(batch, verdict.vacancyId(), String.valueOf(e.getMessage()));
-            } catch (CriteriaChangedException | UnknownBatchException e) {
-                return false;
-            }
+    private void giveUp(Batch batch, OpenVacancies<FilterSubmission> open) {
+        open.giveUp();
+        if (!batch.vacancies().isEmpty()) {
+            batches.release(batch);
         }
-        if (!answered.places().isEmpty()) {
-            submit(batch, List.of(), answered.places());
-        }
-        return true;
     }
 
     private void count(Submitted submitted) {
@@ -235,19 +227,53 @@ final class BuiltInFilter {
         meter.change(run -> run.counted(new BuiltInCounters(passed, filtered, places)));
     }
 
-    private static AnswerGaps gaps(Batch batch, FilterReply.Answered answered) {
-        Set<String> given = Set.copyOf(answered.verdicts().stream()
-                .map(FilterSubmission::vacancyId)
-                .distinct()
-                .toList());
-        return AnswerGaps.of(batch, given, answered.invalid());
-    }
-
     private EvaluateUseCase evaluate() {
         return batches.evaluation();
     }
 
-    private static String idOf(Vacancy vacancy) {
-        return StageBatches.idOf(vacancy);
+    /** What the answers of a batch said about its places so far. */
+    private static final class OpenPlaces {
+
+        private final Set<String> keys;
+        private final Set<String> given = new HashSet<>();
+        private final Map<String, String> wrong = new LinkedHashMap<>();
+
+        OpenPlaces(Batch batch) {
+            this.keys = batch.places().spellings().stream()
+                    .map(task -> task.spelling().key())
+                    .collect(Collectors.toUnmodifiableSet());
+        }
+
+        void take(FilterReply.Answered answered) {
+            answered.invalidPlaces().stream()
+                    .filter(part -> keys.contains(part.id()))
+                    .forEach(part -> {
+                        given.add(part.id());
+                        wrong.put(part.id(), part.problem());
+                    });
+            answered.places().forEach(answer -> {
+                given.add(answer.key());
+                wrong.remove(answer.key());
+            });
+        }
+
+        /** An answer that cannot be read leaves every place open in a batch that has nothing else. */
+        void malformed(Batch batch, String problem) {
+            if (batch.vacancies().isEmpty()) {
+                keys.stream()
+                        .filter(key -> !given.contains(key) || wrong.containsKey(key))
+                        .forEach(key -> wrong.put(key, problem));
+            }
+        }
+
+        /** Keys of the spellings answered, rightly or not: the batch holds on to them when its last vacancy is done. */
+        Set<String> given() {
+            return Set.copyOf(given);
+        }
+
+        /** What is wrong with the last answer on a spelling, by its key. */
+        Map<String, String> wrong() {
+            return wrong;
+        }
     }
 }

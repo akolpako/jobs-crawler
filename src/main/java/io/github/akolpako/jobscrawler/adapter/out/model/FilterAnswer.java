@@ -9,34 +9,33 @@ import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKind;
 import io.github.akolpako.jobscrawler.domain.place.PlaceStep;
-import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The input of the tool {@code submit_filter}, in the shape of the input of {@code evaluation_submit_filter} without
- * the batch id. Turned into submissions it is checked as the agent's are; what fails goes back to the model
- * to correct.
+ * the batch id. A fault of content goes back to the model to correct; one of form is put right ({@link AnswerWords}).
  */
 record FilterAnswer(
-        @Nullable List<VerdictJson> verdicts, @Nullable List<PlaceJson> places) {
+        @Nullable List<JsonNode> verdicts, @Nullable List<JsonNode> places) {
 
     /** The verdicts item by item; a verdict not in shape fails only its own vacancy. */
-    AnswerParts<FilterSubmission> submissions() {
-        List<VerdictJson> given = verdicts;
+    AnswerParts<FilterSubmission> submissions(JsonMapper json, Criteria criteria) {
         return AnswerParts.read(
-                given == null ? List.of() : given,
-                verdict -> required(verdict.vacancyId(), "vacancyId"),
-                VerdictJson::toSubmission);
+                verdicts,
+                AnswerParts.Subject.VACANCY,
+                item -> json.treeToValue(item, VerdictJson.class).toSubmission(criteria));
     }
 
-    List<SpellingAnswer> answers() {
-        List<PlaceJson> given = places;
-        return given == null
-                ? List.of()
-                : given.stream().map(PlaceJson::toAnswer).toList();
+    /** The answers on places item by item; one not in shape fails only its own place. */
+    AnswerParts<SpellingAnswer> answers(JsonMapper json) {
+        return AnswerParts.read(
+                places,
+                AnswerParts.Subject.PLACE,
+                item -> json.treeToValue(item, PlaceJson.class).toAnswer());
     }
 
     record VerdictJson(
@@ -47,17 +46,15 @@ record FilterAnswer(
             @Nullable List<String> marks,
             @Nullable String other) {
 
-        FilterSubmission toSubmission() {
+        FilterSubmission toSubmission(Criteria criteria) {
             String id = required(vacancyId, "vacancyId");
-            try {
-                return new FilterSubmission(
-                        id,
-                        required(role, "role"),
-                        new FilterVerdict(
-                                parse(Verdict.class, required(verdict, "verdict")), breaches(), givenMarks()));
-            } catch (InvalidValueException | MalformedReplyException e) {
-                throw new MalformedReplyException("Vacancy " + id + ": " + e.getMessage());
-            }
+            return new FilterSubmission(
+                    id,
+                    required(role, "role"),
+                    new FilterVerdict(
+                            parse(Verdict.class, required(verdict, "verdict")),
+                            breaches(),
+                            AnswerWords.marks(id, marks, other, criteria)));
         }
 
         private List<RuleBreach> breaches() {
@@ -66,24 +63,11 @@ record FilterAnswer(
                     ? List.of()
                     : given.stream()
                             .filter(rule -> !rule.isBlank())
-                            .map(rule ->
-                                    new RuleBreach(nonBlank(rule.criterion(), "criterion"), rule.quote(), rule.found()))
+                            .map(rule -> new RuleBreach(
+                                    nonBlank(rule.criterion(), "criterion"),
+                                    rule.quote(),
+                                    AnswerWords.found(rule.found())))
                             .toList();
-        }
-
-        private List<Criteria.Mark> givenMarks() {
-            List<Criteria.Mark> all = new ArrayList<>();
-            List<String> keys = marks;
-            if (keys != null) {
-                keys.stream()
-                        .filter(key -> !Criteria.OTHER.equals(key))
-                        .forEach(key -> all.add(Criteria.Mark.of(nonBlank(key, "marks"))));
-            }
-            String own = other;
-            if (own != null && !own.isBlank()) {
-                all.add(Criteria.Mark.other(own));
-            }
-            return all;
         }
     }
 
@@ -116,14 +100,9 @@ record FilterAnswer(
                     .filter(Boolean::booleanValue)
                     .count();
             if (answers != 1) {
-                throw new MalformedReplyException(
-                        "Place " + spelling + ": give exactly one of paths, remote, unsure or ambiguous");
+                throw new MalformedReplyException("give exactly one of paths, remote, unsure or ambiguous");
             }
-            try {
-                return new SpellingAnswer(spelling, answer(given));
-            } catch (InvalidValueException e) {
-                throw new MalformedReplyException("Place " + spelling + ": " + e.getMessage());
-            }
+            return new SpellingAnswer(spelling, answer(given));
         }
 
         private PlaceAnswer answer(@Nullable List<List<StepJson>> given) {

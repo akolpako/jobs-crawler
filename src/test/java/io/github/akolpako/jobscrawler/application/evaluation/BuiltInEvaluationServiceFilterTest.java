@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.answered;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.answeredWithWrongPlaces;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.malformed;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.pass;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.reject;
@@ -8,10 +9,13 @@ import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationMode
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.akolpako.jobscrawler.adapter.out.model.ReadVerdicts;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.SkippedVacancy;
 import io.github.akolpako.jobscrawler.application.port.in.place.PlaceAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
@@ -25,6 +29,7 @@ import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
@@ -100,6 +105,8 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                         .toList(),
                 List.of(BERN_IN_UNKNOWN_PLACE));
     }
+
+    private static final List<InvalidPart> BERN_NOT_IN_SHAPE = List.of(new InvalidPart("bern", "Place bern: wrong"));
 
     private void bernWaits() {
         places.insertAlias(PlaceAliasFixture.create().unsaved().withRaw("Bern").build());
@@ -384,6 +391,120 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .singleElement()
                     .extracting(ModelCorrection::problem)
                     .isEqualTo("Give one verdict for every vacancy of the batch; missing: [" + second.id() + "]");
+        }
+
+        @Test
+        void run_oneBadAmongGood_storesGoodBeforeTheCorrection() {
+            Vacancy second = fetched();
+            model.then(call -> answered(List.of(wrongRole(first), pass(second)), List.of()))
+                    .then(call -> {
+                        VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.PASSED);
+                        return answered(List.of(pass(first)), List.of());
+                    });
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(2);
+            assertThat(model.calls().get(1).corrections())
+                    .extracting(ModelCorrection::only)
+                    .containsExactly("the vacancies [" + first.id() + "]");
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
+            VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_storedVacancyJudgedOtherwiseInCorrection_keepsFirstVerdict() {
+            Vacancy second = fetched();
+            model.then(call -> answered(List.of(wrongRole(first), pass(second)), List.of()))
+                    .then(call -> answered(List.of(pass(first), reject(second, "level")), List.of()));
+
+            startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.NEW);
+        }
+
+        @Test
+        void run_twoVerdictsRefused_firstCorrectionNamesBoth() {
+            Vacancy second = fetched();
+            model.then(call -> answered(List.of(wrongRole(first), wrongRole(second)), List.of()));
+
+            startedAndRun();
+
+            assertThat(model.calls().get(1).corrections()).singleElement().satisfies(correction -> {
+                assertThat(correction.problem())
+                        .contains("Vacancy " + first.id() + ":")
+                        .contains("Vacancy " + second.id() + ":");
+                assertThat(correction.only()).isNull();
+            });
+        }
+
+        @Test
+        void run_verdictOnUnknownVacancy_asksForTheMissingOneAndNamesIt() {
+            model.then(call -> answered(
+                    List.of(new FilterSubmission(
+                            "vacancy-unknown", first.role(), pass(first).verdict())),
+                    List.of()));
+
+            startedAndRun();
+
+            assertThat(model.calls().get(1).corrections())
+                    .extracting(ModelCorrection::problem)
+                    .containsExactly("Give one verdict for every vacancy of the batch; missing: [" + first.id()
+                            + "]\nNot vacancies of this batch: [vacancy-unknown]");
+        }
+
+        @Test
+        void run_markWithoutUnclearAndLongOther_passesWithoutCorrection() {
+            model.then(call -> ReadVerdicts.read(call, """
+                    {"verdicts": [{"vacancyId": "%s", "role": "%s", "verdict": "pass", "marks": ["level"],
+                      "other": "Start date and contract unclear"}], "places": []}""".formatted(first.id(), first.role())));
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(1);
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
+            assertThat(vacancies.get(first).evaluation().marks())
+                    .containsExactly(new Criteria.Mark(Criteria.OTHER, "Start date and contract unclear"));
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_wrongPlaceAmongGoodVerdicts_storesVerdictsAndAsksForThePlaceAlone() {
+            bernWaits();
+            model.then(call -> answeredWithWrongPlaces(List.of(pass(first)), BERN_NOT_IN_SHAPE))
+                    .then(call -> answered(List.of(), List.of(new SpellingAnswer("bern", new PlaceAnswer.Unsure()))));
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(2);
+            assertThat(model.calls().get(1).corrections())
+                    .containsExactly(new ModelCorrection("answer 1", "Place bern: wrong", "the places [bern]"));
+            RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(1, 0, 1, 1, 0, 0, 0, 1, 1));
+        }
+
+        @Test
+        void run_wrongAnswerOnPlaceOutsideTheBatch_asksNothingAgain() {
+            model.then(call -> answeredWithWrongPlaces(List.of(pass(first)), BERN_NOT_IN_SHAPE));
+
+            startedAndRun();
+
+            assertThat(model.calls()).hasSize(1);
+        }
+
+        @Test
+        void run_placeAlwaysNotInShape_endsWithoutAskingForever() {
+            bernWaits();
+            model.always(call -> answeredWithWrongPlaces(
+                    call.batch().vacancies().stream()
+                            .map(FakeEvaluationModel::pass)
+                            .toList(),
+                    BERN_NOT_IN_SHAPE));
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(6);
+            RunAssert.assertThat(run).hasStopReason(StopReason.DONE).hasRefused();
         }
     }
 
@@ -694,6 +815,20 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                             first.role(),
                             first.company()))
                     .hasErrors(verdictMissing(first));
+        }
+
+        @Test
+        void run_goodAnswerThenMalformedCorrections_keepsGoodAndRefusesOnlyTheBad() {
+            Vacancy second = fetched();
+            model.then(call -> verdictMissingFor(first, call)).always(call -> malformed("no tool call"));
+
+            Run run = startedAndRun();
+
+            assertThat(model.calls()).hasSize(3);
+            VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.NEW);
+            assertThat(run.builtIn().orElseThrow().refused())
+                    .extracting(RefusedVacancy::vacancyId, RefusedVacancy::reason)
+                    .containsExactly(tuple(first.id(), "no tool call"));
         }
 
         @Test

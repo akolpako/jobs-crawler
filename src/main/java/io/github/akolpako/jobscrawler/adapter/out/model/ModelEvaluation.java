@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
@@ -14,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.io.IOException;
 import java.io.InputStream;
@@ -105,11 +107,9 @@ class ModelEvaluation implements EvaluationModel {
         }
         String answer = json.writeValueAsString(input);
         try {
-            AnswerParts<RatingSubmission> parts =
-                    json.treeToValue(input, RatingAnswer.class).submissions();
+            AnswerParts<RatingSubmission> parts = json.treeToValue(input, RatingAnswer.class)
+                    .submissions(json, call.batch().criteria().criteria());
             return new RatingReply.Answered(parts.valid(), reply.usage(), answer, invalid(SUBMIT_RATING, parts));
-        } catch (MalformedReplyException e) {
-            return malformedRating(String.valueOf(e.getMessage()), reply, answer);
         } catch (JacksonException e) {
             return malformedRating(notInSchema(SUBMIT_RATING, e), reply, answer);
         }
@@ -193,17 +193,21 @@ class ModelEvaluation implements EvaluationModel {
         log.warn("The answer of the model by {} is not taken: {}; answer: {}", tool, problem, answer);
     }
 
-    /** The items on a vacancy not in shape, each logged with the item. */
+    /** The items not in shape, each logged with the item, as are those that do not say what they are about. */
     private List<InvalidPart> invalid(String tool, AnswerParts<?> parts) {
+        parts.unnamed()
+                .forEach(item -> log.warn(
+                        "A part of the answer of the model by {} names nothing it is about and is dropped: {}",
+                        tool,
+                        json.writeValueAsString(item)));
         return parts.invalid().stream()
                 .map(slip -> {
                     log.warn(
-                            "The answer of the model by {} on vacancy {} is not taken: {}; part: {}",
+                            "A part of the answer of the model by {} is not taken: {}; part: {}",
                             tool,
-                            slip.vacancyId(),
                             slip.problem(),
                             json.writeValueAsString(slip.item()));
-                    return new InvalidPart(slip.vacancyId(), slip.problem());
+                    return new InvalidPart(slip.id(), slip.problem());
                 })
                 .toList();
     }
@@ -236,10 +240,10 @@ class ModelEvaluation implements EvaluationModel {
                                 null,
                                 FILTER_MAX_TOKENS,
                                 target.cancel()));
-        return read(reply);
+        return read(reply, call.batch().criteria().criteria());
     }
 
-    private FilterReply read(ProviderReply reply) {
+    private FilterReply read(ProviderReply reply, Criteria criteria) {
         JsonNode input = reply.toolInput();
         if (input == null) {
             return malformedFilter(notCalled(reply, SUBMIT_FILTER), reply, reply.text());
@@ -247,11 +251,15 @@ class ModelEvaluation implements EvaluationModel {
         String answer = json.writeValueAsString(input);
         try {
             FilterAnswer parsed = json.treeToValue(input, FilterAnswer.class);
-            AnswerParts<FilterSubmission> parts = parsed.submissions();
+            AnswerParts<FilterSubmission> verdicts = parsed.submissions(json, criteria);
+            AnswerParts<SpellingAnswer> places = parsed.answers(json);
             return new FilterReply.Answered(
-                    parts.valid(), parsed.answers(), reply.usage(), answer, invalid(SUBMIT_FILTER, parts));
-        } catch (MalformedReplyException e) {
-            return malformedFilter(String.valueOf(e.getMessage()), reply, answer);
+                    verdicts.valid(),
+                    places.valid(),
+                    reply.usage(),
+                    answer,
+                    invalid(SUBMIT_FILTER, verdicts),
+                    invalid(SUBMIT_FILTER, places));
         } catch (JacksonException e) {
             return malformedFilter(notInSchema(SUBMIT_FILTER, e), reply, answer);
         }
@@ -259,7 +267,8 @@ class ModelEvaluation implements EvaluationModel {
 
     /**
      * The batch, then each earlier answer and why it was not taken. An answer goes back as the text of the model's
-     * turn, so that every provider takes it the same way.
+     * turn, so that every provider takes it the same way. When the server kept a part of it, the model is asked for the
+     * rest alone.
      */
     static List<ProviderTurn> turns(String batch, List<ModelCorrection> corrections) {
         List<ProviderTurn> turns = new ArrayList<>();
@@ -267,12 +276,20 @@ class ModelEvaluation implements EvaluationModel {
         for (ModelCorrection correction : corrections) {
             turns.add(new ProviderTurn(
                     ProviderTurn.Role.ASSISTANT, correction.answer().isBlank() ? "(no answer)" : correction.answer()));
-            turns.add(new ProviderTurn(
-                    ProviderTurn.Role.USER,
-                    "The server did not take this answer: " + correction.problem()
-                            + "\nCall the tool again with the whole answer corrected."));
+            turns.add(new ProviderTurn(ProviderTurn.Role.USER, request(correction)));
         }
         return turns;
+    }
+
+    private static String request(ModelCorrection correction) {
+        String only = correction.only();
+        if (only == null) {
+            return "The server did not take this answer: " + correction.problem()
+                    + "\nCall the tool again with the whole answer corrected.";
+        }
+        return "The server did not take a part of the answer: " + correction.problem()
+                + "\nEverything else is stored. Call the tool again with only " + only
+                + ", and leave out all the others; a list with nothing to correct is empty.";
     }
 
     static JsonNode schema(JsonMapper json, String tool) {

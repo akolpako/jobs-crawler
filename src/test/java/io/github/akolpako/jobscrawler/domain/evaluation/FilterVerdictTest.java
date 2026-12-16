@@ -93,10 +93,12 @@ class FilterVerdictTest {
     @CsvSource(
             delimiter = '|',
             value = {
-                "Fluent German at C1 level|The finding \"Fluent German at C1 level\" is too long: words: 5, "
-                        + "characters: 25; allowed are words: 3, characters: 30",
-                "Deutschkenntnisse-Verhandlungssicher|The finding \"Deutschkenntnisse-Verhandlungssicher\" is too "
-                        + "long: words: 1, characters: 36; allowed are words: 3, characters: 30"
+                "Fluent German at C1 level for the daily work with all clients|The finding \"Fluent German at C1 "
+                        + "level for the daily work with all clients\" is too long: words: 12, characters: 61; "
+                        + "allowed are words: 3, characters: 30",
+                "Deutschkenntnisse-Verhandlungssicher-Muttersprachniveau-Pflicht|The finding "
+                        + "\"Deutschkenntnisse-Verhandlungssicher-Muttersprachniveau-Pflicht\" is too "
+                        + "long: words: 1, characters: 63; allowed are words: 3, characters: 30"
             })
     void new_ruleWithFoundTooLong_throws(String found, String message) {
         List<RuleBreach> rules = List.of(FilterResultFixture.rule("language", "German C1 required", found));

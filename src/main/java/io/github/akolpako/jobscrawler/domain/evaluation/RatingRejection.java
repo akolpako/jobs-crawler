@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 public record RatingRejection(
         String criterion, String quote, @Nullable String found) {
 
-    /** @throws InvalidValueException when {@code found} is blank or too long ({@link Finding#MAX_WORDS}) */
+    /** @throws InvalidValueException when {@code found} is blank or too long ({@link Finding#ACCEPTED_LENGTH}) */
     public RatingRejection {
         Texts.requireNonBlank(criterion, "criterion");
         Texts.requireNonBlank(quote, "quote");

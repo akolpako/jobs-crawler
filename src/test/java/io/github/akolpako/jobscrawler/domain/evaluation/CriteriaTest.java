@@ -503,7 +503,10 @@ class CriteriaTest {
         @ParameterizedTest
         @CsvSource(
                 delimiter = '|',
-                value = {"Senior with real ownership | 4 | 26", "Payment settlement infrastructure | 3 | 33"})
+                value = {
+                    "Owner of the payment settlement and clearing infrastructure in Bern | 10 | 67",
+                    "Zahlungsverkehrsabwicklungsinfrastruktur-Gesamtverantwortlichkeit | 1 | 65"
+                })
         void rate_findingOverTheLimits_throws(String words, int wordCount, int length) {
             RatingVerdict verdict = found(List.of(new Finding(1, words)), List.of());
 
@@ -514,7 +517,12 @@ class CriteriaTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"Java, Spring, Kafka", "Full-stack-heavy", "Settlement platform owner"})
+        @ValueSource(
+                strings = {
+                    "Java, Spring, Kafka",
+                    "Senior with real ownership",
+                    "Payment settlement and clearing infrastructure"
+                })
         void rate_findingWithinTheLimits_isKept(String words) {
             Finding within = new Finding(1, words);
 

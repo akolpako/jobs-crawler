@@ -975,7 +975,7 @@ export const en = {
         limit: 'Text budget ran out',
         page_cap: 'Page budget reached',
         blocked: 'Blocked by the site',
-        throttled: 'Stopped by the site check',
+        throttled: 'Stopped: too many requests',
         skipped: 'Sent no request',
         budget: 'Daily budget spent',
         empty: 'Found nothing',
@@ -986,7 +986,7 @@ export const en = {
         page_cap: 'A query reached its page budget before the last page.',
         blocked: 'The source refused the requests.',
         throttled:
-          'The site showed its check three times in a row on one request; the next run goes at the usual interval.',
+          'The site answered “too many requests” to all three attempts of one request; the next run goes at the usual interval.',
         skipped: 'The run sent no request and does not hold off the next one.',
         budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
         empty:
@@ -1876,7 +1876,7 @@ export const en = {
     wouldBeNew: (n: number) => `${num(n)} would be new`,
     fresh: (n: number) => `${num(n)} new`,
     sourceBlocked: (name: string) => `${name} blocked`,
-    sourceThrottled: (name: string) => `${name} stopped by the site check`,
+    sourceThrottled: (name: string) => `${name} stopped: too many requests`,
     sourceFailed: (name: string) => `${name} failed`,
     sourceBudget: (name: string) => `${name} out of budget`,
     today: 'Today',
@@ -1925,7 +1925,7 @@ export const en = {
         blocked: (name: string, code: string | null) =>
           `${name} stopped: the site blocked the search${code ? ` (code ${code})` : ''}.`,
         throttled: (name: string, code: string | null) =>
-          `${name} stopped: the site showed its check every time${code ? ` (code ${code})` : ''}.`,
+          `${name} stopped: the site answered “too many requests” to every attempt of one request${code ? ` (code ${code})` : ''}.`,
         budget: (name: string) => `${name} used all its requests for today.`,
         empty: (name: string) => `${name} found nothing: the site may have changed.`,
         failed: (name: string, error: string | null) =>
@@ -1968,7 +1968,7 @@ export const en = {
         waits: {
           pause: () => 'Pause between requests.',
           unavailable: (name: string) => `${name} failed or did not answer.`,
-          throttled: (name: string) => `${name} showed its check.`,
+          throttled: (name: string) => `${name} answered: too many requests.`,
         },
         attemptAt: (attempt: number, time: string) => `Attempt ${num(attempt)} at ${time}`,
         /** Follows `attemptAt`. */
@@ -1984,8 +1984,8 @@ export const en = {
         ms: (n: number) => `${num(n)} ms`,
         cards: (n: number) => `${num(n)} ${plural('en', n, { one: 'card', other: 'cards' })}`,
         outcomes: {
-          ok: 'Answered',
-          throttled: 'Site check',
+          ok: 'OK',
+          throttled: 'Too many requests',
           blocked: 'Blocked',
           gone: 'Taken down',
           unavailable: 'Unavailable',

@@ -24,7 +24,7 @@ export interface RequestRow {
 }
 
 const TONES: Readonly<Record<RunRequest['outcome'], PillTone>> = {
-  ok: 'neutral',
+  ok: 'ok',
   throttled: 'warn',
   blocked: 'red',
   gone: 'neutral',

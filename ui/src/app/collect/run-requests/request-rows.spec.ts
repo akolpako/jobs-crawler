@@ -13,14 +13,14 @@ describe('requestRow', () => {
       n: 7,
       time: '14:03:00',
       asked: { what: 'Java, Zurich', page: 'page 2' },
-      outcome: 'Answered',
-      tone: 'neutral',
+      outcome: 'OK',
+      tone: 'ok',
       facts: ['attempt 1', 'HTTP 200', '640 ms', '10 cards'],
     });
   });
 
   it.each([
-    ['throttled', 'Site check'],
+    ['throttled', 'Too many requests'],
     ['blocked', 'Blocked'],
     ['gone', 'Taken down'],
     ['unavailable', 'Unavailable'],

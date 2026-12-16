@@ -13,13 +13,13 @@ describe('the marks of a run', () => {
     ]);
   });
 
-  it('name the stop by the site check in three languages', () => {
+  it('name the stop for too many requests in three languages', () => {
     expect(
       [en, ru, de].map((catalog) => runMarkWord(catalog.shared.runMarks, 'throttled')),
     ).toEqual([
-      'Stopped by the site check',
-      'Остановлен проверкой сайта',
-      'Von der Prüfung der Seite gestoppt',
+      'Stopped: too many requests',
+      'Остановлен: слишком много запросов',
+      'Gestoppt: zu viele Anfragen',
     ]);
   });
 

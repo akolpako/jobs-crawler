@@ -89,7 +89,7 @@ test.describe('The start of a run', () => {
   }
 });
 
-/** The runs `E2eRuns` stores include a LinkedIn run the site stopped with its check three times in a row. */
+/** The runs `E2eRuns` stores include a LinkedIn run stopped after three “too many requests” in a row. */
 test.describe('Collect, runs', () => {
   test.beforeEach(async ({ request }) => {
     expect((await request.post(`${SERVER}/e2e/runs`)).ok()).toBe(true);
@@ -106,7 +106,7 @@ test.describe('Collect, runs', () => {
     const pane = page.locator('app-runs-page [pane]');
     await expect(pane.locator('app-attention li')).toHaveCount(1);
     await expect(pane.locator('app-attention li .text')).toHaveText(
-      'LinkedIn stopped: the site showed its check every time.',
+      'LinkedIn stopped: the site answered “too many requests” to every attempt of one request.',
     );
     await expect(pane.getByRole('link', { name: 'Source settings' })).toHaveAttribute(
       'href',
@@ -357,14 +357,14 @@ test.describe('The requests of a source', () => {
 
     const dialog = requestsDialog(page);
     await expect(dialog.locator('.wait')).toContainText(
-      /^LinkedIn showed its check\. Attempt 3 at \d\d:\d\d:\d\d, in \d+ s/,
+      /^LinkedIn answered: too many requests\. Attempt 3 at \d\d:\d\d:\d\d, in \d+ s/,
     );
     await expect(dialog.locator('li .asked')).toHaveText([
       'Java, Zurich, page 2',
       'Java, Zurich, page 2',
       'Java, Zurich, page 1',
     ]);
-    await expect(dialog.locator('app-pill')).toHaveText(['Site check', 'Site check', 'Answered']);
+    await expect(dialog.locator('app-pill')).toHaveText(['Too many requests', 'Too many requests', 'OK']);
     await expect(dialog.locator('li').last()).toContainText('HTTP 200');
     await expect(dialog.locator('li').last()).toContainText('10 cards');
 

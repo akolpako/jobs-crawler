@@ -2,6 +2,8 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
 
 import com.mongodb.client.model.Filters;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.UnreadableSecretException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
@@ -10,6 +12,9 @@ import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import java.util.Optional;
 import org.bson.Document;
 import org.bson.conversions.Bson;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -17,24 +22,58 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
 /**
- * On DEBUG the template logs the body of an update and of a replacement, which {@link MongoOperations#save} of a stored
- * document is, but only the field names of an insert. A new key is therefore inserted through the template, and a
- * stored one is replaced in one step on the driver's collection, which the template does not log, guarded by its
- * version. A reader on any instance finds either the old document or the new one, never none.
+ * A key is stored encrypted ({@link SecretCipher}). One that cannot be decrypted, because the master key was lost or
+ * replaced, counts as not stored: it is not found, and a new key takes its place.
+ *
+ * <p>A new key is inserted through the template, and a stored one is replaced in one step on the driver's collection,
+ * guarded by its version. A reader on any instance finds either the old document or the new one, never none. On DEBUG
+ * the template logs the body of an update and of a replacement, but only the field names of an insert, so it logs not
+ * even the encrypted key.
  */
 @Repository
 public class MongoModelKeyRepository implements ModelKeyRepository {
 
-    private final MongoOperations mongo;
+    private static final Logger log = LoggerFactory.getLogger(MongoModelKeyRepository.class);
 
-    public MongoModelKeyRepository(MongoOperations mongo) {
+    private final MongoOperations mongo;
+    private final SecretCipher cipher;
+
+    public MongoModelKeyRepository(MongoOperations mongo, SecretCipher cipher) {
         this.mongo = mongo;
+        this.cipher = cipher;
     }
 
     @Override
     public Optional<ModelKey> find(ProviderKind provider) {
-        return Optional.ofNullable(mongo.findById(ModelKeyDocument.idOf(provider), ModelKeyDocument.class))
-                .map(ModelKeyDocument::toDomain);
+        ModelKeyDocument stored = stored(ModelKeyDocument.idOf(provider));
+        if (stored == null) {
+            return Optional.empty();
+        }
+        String key;
+        try {
+            key = open(stored);
+        } catch (UnreadableSecretException e) {
+            log.warn(
+                    "The stored key of {} is not read and counts as not entered: {}. Enter the key again in Settings → AI",
+                    provider.display(),
+                    e.getMessage());
+            return Optional.empty();
+        }
+        return Optional.of(stored.toDomain(key));
+    }
+
+    private @Nullable ModelKeyDocument stored(String id) {
+        return mongo.findById(id, ModelKeyDocument.class);
+    }
+
+    private String open(ModelKeyDocument stored) {
+        return cipher.open(ModelKeyDocument.COLLECTION, stored.id(), stored.sealedKey());
+    }
+
+    private ModelKeyDocument sealed(ModelKey key, long version) {
+        String id = ModelKeyDocument.idOf(key.provider());
+        return ModelKeyDocument.from(
+                key, cipher.seal(ModelKeyDocument.COLLECTION, id, key.key().value()), version);
     }
 
     @Override
@@ -44,14 +83,32 @@ public class MongoModelKeyRepository implements ModelKeyRepository {
             return replaceStored(key, stored);
         }
         try {
-            return mongo.insert(ModelKeyDocument.from(key, 0L)).toDomain();
+            mongo.insert(sealed(key, 0L));
+            return key.withVersion(0L);
         } catch (DuplicateKeyException e) {
-            throw new ConcurrentUpdateException(StoreRefusal.MODEL_KEY_STORED.with(), e);
+            return replaceUnreadable(key, e);
+        }
+    }
+
+    private ModelKey replaceUnreadable(ModelKey key, DuplicateKeyException duplicate) {
+        ModelKeyDocument stored = stored(ModelKeyDocument.idOf(key.provider()));
+        if (stored == null || readable(stored)) {
+            throw new ConcurrentUpdateException(StoreRefusal.MODEL_KEY_STORED.with(), duplicate);
+        }
+        return replaceStored(key, stored.version());
+    }
+
+    private boolean readable(ModelKeyDocument stored) {
+        try {
+            open(stored);
+            return true;
+        } catch (UnreadableSecretException e) {
+            return false;
         }
     }
 
     private ModelKey replaceStored(ModelKey key, long version) {
-        ModelKeyDocument replacement = ModelKeyDocument.from(key, version + 1);
+        ModelKeyDocument replacement = sealed(key, version + 1);
         Document body = new Document();
         mongo.getConverter().write(replacement, body);
         Bson stored = Filters.and(Filters.eq("_id", replacement.id()), Filters.eq(Versioned.FIELD, version));
@@ -61,7 +118,7 @@ public class MongoModelKeyRepository implements ModelKeyRepository {
         if (matched == 0) {
             throw new ConcurrentUpdateException(StoreRefusal.MODEL_KEY_CHANGED.with());
         }
-        return replacement.toDomain();
+        return key.withVersion(version + 1);
     }
 
     @Override

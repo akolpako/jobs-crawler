@@ -25,7 +25,10 @@ services:
       # Collections on the schedule of the settings and after a day of downtime; the schedule itself is in the UI.
       # CI sets JOBS_SCHEDULE_ENABLED=false, so its smoke test sends nothing to job sites.
       JOBS_SCHEDULE_ENABLED: "${JOBS_SCHEDULE_ENABLED:-true}"
+      # The master key that encrypts the key of the AI provider in the database; the server creates the file itself.
+      JOBS_SECRETS_FILE: /secrets/master.key
     volumes:
+      - app-secrets:/secrets
       # Read on every start when JOBS_PRESET_DIR is set in .env; what the database lacks is added. Without it the first start opens the onboarding.
       - "${JOBS_PRESET_DIR:-./presets/example}:/preset:ro"
     depends_on:
@@ -41,3 +44,4 @@ services:
 
 volumes:
   mongo-data:
+  app-secrets:

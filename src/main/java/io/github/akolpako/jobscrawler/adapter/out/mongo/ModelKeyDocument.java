@@ -17,6 +17,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * The key of one provider, by the provider's key as {@code _id}. It stays on this machine: neither the export, nor an
  * import, nor {@code scripts/backup.sh} touches this collection.
  *
+ * @param sealedKey    the key, encrypted; {@code null} only in a document this server did not write
  * @param hint         the last characters of the key, for a client that must not see the key
  * @param checkedAt    {@code null} until the server asks the provider about the key
  * @param checkOutcome {@code null} until the server asks the provider about the key
@@ -27,7 +28,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(ModelKeyDocument.COLLECTION)
 public record ModelKeyDocument(
         @Id String id,
-        String key,
+        @Nullable SealedKeyDocument sealedKey,
         String hint,
         Instant savedAt,
         @Nullable Instant checkedAt,
@@ -42,12 +43,12 @@ public record ModelKeyDocument(
         return Keys.of(provider);
     }
 
-    public static ModelKeyDocument from(ModelKey key, long version) {
+    public static ModelKeyDocument from(ModelKey key, SealedKeyDocument sealedKey, long version) {
         KeyCheck check = key.check();
         OfferedModels offered = key.offered();
         return new ModelKeyDocument(
                 idOf(key.provider()),
-                key.key().value(),
+                sealedKey,
                 key.key().hint(),
                 key.savedAt(),
                 check == null ? null : check.at(),
@@ -62,7 +63,7 @@ public record ModelKeyDocument(
     }
 
     // A document the domain refuses is a fault of the store, not of a client; its message names no part of the key.
-    public ModelKey toDomain() {
+    public ModelKey toDomain(String key) {
         try {
             return new ModelKey(
                     Keys.parse(ProviderKind.class, id), new ApiKey(key), savedAt, check(), offered(), version);
@@ -90,7 +91,7 @@ public record ModelKeyDocument(
                 at, offered.stream().map(OfferedModelDocument::toDomain).toList());
     }
 
-    /** The record's own text would hold the key. */
+    /** Short: the record's own text would hold the encrypted key and every model. */
     @Override
     public String toString() {
         return "ModelKeyDocument[id=" + id + ", hint=" + hint + ", version=" + version + "]";

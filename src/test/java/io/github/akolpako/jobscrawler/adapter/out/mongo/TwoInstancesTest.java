@@ -23,6 +23,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSettings
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSourceConfigRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.CollectPreparation;
 import io.github.akolpako.jobscrawler.application.collect.CollectService;
@@ -138,6 +139,9 @@ class TwoInstancesTest {
 
     @Autowired
     private MongoDatabaseFactory databases;
+
+    @Autowired
+    private SecretCipher cipher;
 
     private Instance first;
     private Instance second;
@@ -287,7 +291,7 @@ class TwoInstancesTest {
     @Test
     void startBuiltIn_otherInstanceRuns_isRefusedWithItsRun() {
         fetched(first.companies.insert(Company.named("Example AG")));
-        new MongoModelKeyRepository(mongo).save(ModelKeyFixture.create().build());
+        new MongoModelKeyRepository(mongo, cipher).save(ModelKeyFixture.create().build());
         QueuedExecutor queued = new QueuedExecutor();
         String running = first.builtIn(queued).start();
 
@@ -454,7 +458,7 @@ class TwoInstancesTest {
         }
 
         BuiltInEvaluationService builtIn(java.util.concurrent.Executor executor) {
-            MongoModelKeyRepository keys = new MongoModelKeyRepository(mongo);
+            MongoModelKeyRepository keys = new MongoModelKeyRepository(mongo, cipher);
             MongoModelSettingsRepository modelSettings = new MongoModelSettingsRepository(mongo);
             FakeModelTables tables =
                     new FakeModelTables(ModelTableFixture.create().build());

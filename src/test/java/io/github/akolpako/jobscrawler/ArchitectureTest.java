@@ -40,6 +40,7 @@ class ArchitectureTest {
     private static final String ADAPTERS = "..jobscrawler.adapter..";
     private static final String MONGO = "..jobscrawler.adapter.out.mongo..";
     private static final String MONGO_DOCUMENTS = "..jobscrawler.adapter.out.mongo";
+    private static final String MONGO_SECRETS = "..jobscrawler.adapter.out.mongo.secret";
     private static final String MONGO_REPOSITORIES = "..jobscrawler.adapter.out.mongo.repository";
     private static final String MONGO_LOCKS = "..jobscrawler.adapter.out.mongo.lock";
     private static final String MONGO_SCHEMA = "..jobscrawler.adapter.out.mongo.schema";
@@ -220,6 +221,8 @@ class ArchitectureTest {
             .consideringOnlyDependenciesInLayers()
             .layer("Documents")
             .definedBy(MONGO_DOCUMENTS)
+            .layer("Secrets")
+            .definedBy(MONGO_SECRETS)
             .layer("Repositories")
             .definedBy(MONGO_REPOSITORIES)
             .layer("Locks")
@@ -236,8 +239,10 @@ class ArchitectureTest {
             .mayOnlyBeAccessedByLayers("Schema", "Archive")
             .whereLayer("Repositories")
             .mayOnlyBeAccessedByLayers("Schema", "Archive")
+            .whereLayer("Secrets")
+            .mayOnlyBeAccessedByLayers("Repositories", "Schema")
             .whereLayer("Documents")
-            .mayOnlyBeAccessedByLayers("Repositories", "Schema", "Archive")
+            .mayOnlyBeAccessedByLayers("Secrets", "Repositories", "Schema", "Archive")
             .because("the parts of the Mongo adapter depend one way; see docs/architecture.md");
 
     @ArchTest

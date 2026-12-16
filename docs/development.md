@@ -8,6 +8,8 @@ JOBS_PRESET=presets/example mvn spring-boot:run   # server on :8731
 cd ui && npm ci && npm start                      # UI on :4200, /api proxied to :8731
 ```
 
+The server started this way is the real one: an AI key saved in it creates the [master key](configuration.md#master-key) `~/.jobs-crawler/master.key`. The tests, the e2e servers and the test stand keep theirs in the temporary folder of the system (`src/test/resources/config/application.yaml`).
+
 `mvn package` after `cd ui && npx ng build` bundles the UI into the jar.
 
 The rules of the code are in [code-style.md](code-style.md), those of the tests in [testing.md](testing.md).

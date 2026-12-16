@@ -1,6 +1,6 @@
 package io.github.akolpako.jobscrawler.application.port.out.config;
 
-/** Fills fields that documents stored by an older server lack and that the store needs, not the domain. */
+/** Brings documents stored by an older server to the form the store needs; the domain does not see the difference. */
 public interface LegacyDocuments {
 
     /**
@@ -51,4 +51,12 @@ public interface LegacyDocuments {
      * @return how many vacancies changed
      */
     int listFilterRules();
+
+    /**
+     * Encrypts the keys of AI providers stored in plain text and removes the plain text.
+     *
+     * @return how many keys were encrypted
+     * @throws IllegalStateException when the master key can be neither read nor created; the keys stay as they were
+     */
+    int encryptModelKeys();
 }

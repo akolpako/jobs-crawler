@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretProperties;
 import io.github.akolpako.jobscrawler.application.port.out.place.TownFileSource;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -16,6 +17,7 @@ import java.net.ProxySelector;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -150,6 +152,13 @@ class E2eServerTest {
         assertThat(JsonPath.<Integer>read(requests, "$.next.secondsLeft")).isBetween(1, 120);
         assertThat(JsonPath.<List<String>>read(requests, "$.requests.items[*].outcome"))
                 .containsExactly("throttled", "throttled", "ok");
+    }
+
+    @Test
+    void masterKey_ofTheStand_staysInTheTemporaryFolder() {
+        Path file = server.getBean(SecretProperties.class).file();
+
+        assertThat(file).startsWithRaw(Path.of(System.getProperty("java.io.tmpdir")));
     }
 
     private static RestClient local() {

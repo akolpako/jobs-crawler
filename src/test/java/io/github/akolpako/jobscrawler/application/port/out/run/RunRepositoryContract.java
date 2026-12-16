@@ -929,6 +929,15 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
+    void findRecent_runWithRequests_hasOnlyTheLast() {
+        Run stored = repository().insert(refusedOnTheSecondRequest());
+
+        RunsAssert.assertThat(repository().findRecent(new Paging(0, 10)).items())
+                .singleElement()
+                .hasJournal(stored.requests().getLast());
+    }
+
+    @Test
     void findRecentOfStage_runWithRequests_hasOnlyTheLast() {
         Run stored = repository().insert(refusedOnTheSecondRequest());
 

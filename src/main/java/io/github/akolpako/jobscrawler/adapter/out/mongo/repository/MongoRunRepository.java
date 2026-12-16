@@ -109,10 +109,7 @@ public class MongoRunRepository implements RunRepository {
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .skip(paging.offset())
                 .limit(paging.size());
-        List<Run> items = mongo.find(page, RunDocument.class).stream()
-                .map(RunDocument::toDomain)
-                .toList();
-        return new ResultPage<>(items, paging, total);
+        return new ResultPage<>(listed(page), paging, total);
     }
 
     @Override

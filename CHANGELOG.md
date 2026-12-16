@@ -16,6 +16,7 @@ The first version. What the program does:
 - A job site of a country that is not among your places has no card in Settings → Sources and is not in the source filter of Collect → Raw, unless it is switched on: Tecnoempleo shows once Spain is added in Settings → Places.
 - On Collect → Runs the source list, "Dry run" and "Collect now" stay in one row at every window width: the source list gives way, and in a narrow pane the other two get smaller.
 - The source list of that row offers only the sources that are switched on. A source switched off since the screen was opened gets no request.
+- `runs_last` of the MCP tools says with which HTTP status a site refused a run and lists no requests of a run any more; `GET /api/runs/{id}/requests` gives them by pages. The `/jobs` skill needs no new copy for it.
 - Backup and restore of the database with `scripts/backup.sh` and `scripts/restore.sh`; the export of the configuration as a preset.
 
 ### Updating

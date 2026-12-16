@@ -49,7 +49,7 @@ public interface RunRepository {
     /** The run of the stage and source that started last, in any status. */
     Optional<Run> findLatest(RunStage stage, String source);
 
-    /** Every run, latest start first. */
+    /** Every run, latest start first. A list. */
     ResultPage<Run> findRecent(Paging paging);
 
     /**

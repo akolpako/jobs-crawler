@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -90,7 +91,7 @@ class CollectToolsTest {
                   "trigger": "agent", "status": "running",
                   "counters": {"found": 40, "new": 12, "titleRejected": 3, "saved": 9, "fetched": 7,
                                "requests": 25, "closed": 0, "merged": 4, "taken": 0, "submitted": 0},
-                  "marks": ["limit"], "errors": [], "startedAt": "2026-11-15T08:00:00Z", "requests": []}]""");
+                  "marks": ["limit"], "errors": [], "startedAt": "2026-11-15T08:00:00Z"}]""");
     }
 
     @Test
@@ -112,6 +113,9 @@ class CollectToolsTest {
                 .withSource("linkedin")
                 .startedAt(STARTED_AT)
                 .withErrors("LinkedIn search 'java' page 1: HTTP 429, blocked")
+                .withJournal(SourceRequestFixture.create()
+                        .answered(429, RequestOutcome.BLOCKED)
+                        .build())
                 .blockedBy(new RunRefusal(2, 14, List.of("Retry-After", "X-Li-Uuid"), 2))
                 .succeededAt(STARTED_AT.plusSeconds(30)));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
@@ -120,25 +124,7 @@ class CollectToolsTest {
         ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
                 [{"id": "r1", "marks": ["blocked"],
                   "refusal": {"request": 2, "secondsFromStart": 14, "headers": ["Retry-After", "X-Li-Uuid"],
-                              "searchPage": 2}}]""");
-    }
-
-    @Test
-    void runsLast_linkedInRun_showsItsJournal() {
-        Run linkedIn = stored(RunFixture.collect()
-                .withSource("linkedin")
-                .startedAt(STARTED_AT)
-                .withJournal(
-                        SourceRequestFixture.create().sentAt(STARTED_AT, 900).build())
-                .succeededAt(STARTED_AT.plusSeconds(30)));
-        Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
-        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(linkedIn), paging, 1));
-
-        ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
-                [{"id": "r1",
-                  "requests": [{"n": 1, "endpoint": "search", "target": "start=0", "attempt": 1, "sentAt": "2026-11-15T08:00:00Z",
-                              "ms": 900, "status": 429, "outcome": "throttled", "fabric": "prod-lor1",
-                              "pop": "pop-ezh1", "setCookieNames": ["ccookie"]}]}]""");
+                              "searchPage": 2, "status": 429}}]""").hasNothingAt("/0/requests");
     }
 
     @Test

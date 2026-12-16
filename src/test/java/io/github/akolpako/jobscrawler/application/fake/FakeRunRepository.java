@@ -91,7 +91,7 @@ public final class FakeRunRepository implements RunRepository {
                 .sorted(Comparator.comparing(Run::startedAt).reversed())
                 .skip(paging.offset())
                 .limit(paging.size())
-                .map(FakeRunRepository::copy)
+                .map(FakeRunRepository::listed)
                 .toList();
         return new ResultPage<>(items, paging, runs.size());
     }

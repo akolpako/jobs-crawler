@@ -1938,6 +1938,46 @@ export const en = {
       startedSkipped: (runs: string, skipped: number) =>
         `Collection started: ${runs}, skipped: ${num(skipped)}.`,
       nothingToRequest: 'There was nothing to request.',
+      /** The window of the requests of one run. */
+      requests: {
+        open: (name: string) => `${name}, show its requests`,
+        title: (name: string) => `Requests to ${name}`,
+        unnamed: 'Requests of a run',
+        site: 'The site',
+        close: 'Close',
+        list: 'Requests, newest first',
+        pages: 'Pages of requests',
+        none: 'No request has gone out yet.',
+        nothingSent: 'This run sent no request.',
+        notRecorded: 'The requests of this run were not recorded.',
+        unknown: 'There is no such run.',
+        waits: {
+          pause: () => 'Pause between requests.',
+          unavailable: (name: string) => `${name} failed or did not answer.`,
+          throttled: (name: string) => `${name} showed its check.`,
+        },
+        attemptAt: (attempt: number, time: string) => `Attempt ${num(attempt)} at ${time}`,
+        /** Follows `attemptAt`. */
+        left: (seconds: number) => `, in ${num(seconds)} s`,
+        asking: 'Asking now',
+        preparing: 'Preparing the next request',
+        /** The search of a run from before its words were recorded: `Search, start=10`. */
+        search: (target: string) => `Search, ${target}`,
+        page: (page: number) => `page ${num(page)}`,
+        posting: (id: string) => `Posting ${id}`,
+        attempt: (attempt: number) => `attempt ${num(attempt)}`,
+        noAnswer: 'no answer',
+        ms: (n: number) => `${num(n)} ms`,
+        cards: (n: number) => `${num(n)} ${plural('en', n, { one: 'card', other: 'cards' })}`,
+        outcomes: {
+          ok: 'Answered',
+          throttled: 'Site check',
+          blocked: 'Blocked',
+          gone: 'Taken down',
+          unavailable: 'Unavailable',
+          error: 'No result',
+        },
+      },
     },
     raw: {
       search: 'Search role or company',

@@ -1,0 +1,88 @@
+<dialog #dialog aria-modal="true" [attr.aria-label]="title()" (cancel)="close($event)">
+  <header>
+    <h2>{{ title() }}</h2>
+    <button #closeButton type="button" class="btn" (click)="closed.emit()">{{ w().close }}</button>
+  </header>
+  @if (unknown()) {
+    <p class="state" role="alert">{{ w().unknown }}</p>
+  } @else {
+    @if (problem(); as message) {
+      <app-load-problem class="line" [text]="message" (retried)="retry()" />
+    } @else if (going()) {
+      <div class="line wait">
+        <!-- Announced once per attempt: the countdown and the sending stand outside the status. -->
+        <span role="status" [class.sr-only]="secondsLeft() === 0">{{ attempt() }}</span>
+        @if (next() === null) {
+          <span>{{ w().preparing }}</span>
+        } @else if (secondsLeft() === 0) {
+          <span>{{ w().asking }}</span>
+        } @else {
+          <span class="left">{{ w().left(secondsLeft()) }}</span>
+        }
+        @if (askedNext(); as asked) {
+          <span class="next">
+            <ng-container
+              [ngTemplateOutlet]="askedFor"
+              [ngTemplateOutletContext]="{ $implicit: asked }"
+            />
+          </span>
+        }
+      </div>
+    }
+    @if (shown(); as answer) {
+      @if (rows().length > 0) {
+        <div
+          #list
+          class="list"
+          tabindex="0"
+          role="region"
+          [attr.aria-label]="w().list"
+          [attr.aria-busy]="answer.requests.page !== page() || null"
+        >
+          <ol>
+            @for (row of rows(); track row.n) {
+              <li>
+                <span class="first">
+                  <span class="time">{{ row.time }}</span>
+                  <ng-container
+                    [ngTemplateOutlet]="askedFor"
+                    [ngTemplateOutletContext]="{ $implicit: row.asked }"
+                  />
+                  <app-pill [text]="row.outcome" [tone]="row.tone" />
+                </span>
+                <span class="facts">
+                  @for (fact of row.facts; track $index) {
+                    <span>{{ fact }}</span>
+                  }
+                </span>
+              </li>
+            }
+          </ol>
+        </div>
+        @if (answer.requests.total > answer.requests.size) {
+          <app-pager
+            class="pages"
+            [page]="answer.requests.page"
+            (pageChange)="goTo($event)"
+            [size]="answer.requests.size"
+            [total]="answer.requests.total"
+            [label]="w().pages"
+          />
+        }
+      } @else {
+        <p class="state">{{ empty() }}</p>
+      }
+    } @else if (problem() === null) {
+      <p class="state" role="status">{{ t().common.loading }}</p>
+    }
+  }
+</dialog>
+
+<ng-template #askedFor let-asked>
+  <span class="asked"
+    ><span class="what" [appTip]="asked.what" tipCut>{{ asked.what }}</span>
+    @if (asked.page) {
+      <span class="page">, {{ asked.page }}</span>
+    }
+  </span>
+</ng-template>

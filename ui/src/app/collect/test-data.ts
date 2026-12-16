@@ -1,4 +1,4 @@
-import { Launch, Run } from '../api/run';
+import { Launch, Run, RunNextAttempt, RunRequest, RunRequests } from '../api/run';
 import { Schemas } from '../api/schemas';
 import { SourceConfig } from '../api/source';
 
@@ -85,4 +85,53 @@ export function source(id: string, overrides: Partial<SourceConfig> = {}): Sourc
 /** The answer that refused a run, with the HTTP status it had. */
 export function refusal(status: number | null): Schemas['RunRefusalBody'] {
   return { request: 2, secondsFromStart: 14, headers: [], searchPage: 1, status };
+}
+
+/** One attempt on the second page of a search, answered with cards. */
+export function request(overrides: Partial<RunRequest> = {}): RunRequest {
+  return {
+    n: 1,
+    endpoint: 'search',
+    target: 'page=2',
+    search: { keywords: 'Java', location: 'Zurich', page: 2 },
+    attempt: 1,
+    sentAt: at(14),
+    ms: 640,
+    status: 200,
+    outcome: 'ok',
+    retryAfter: null,
+    found: 10,
+    fabric: null,
+    pop: null,
+    setCookieNames: [],
+    ...overrides,
+  };
+}
+
+/** The third attempt on that page, after the site's check. */
+export function nextAttempt(overrides: Partial<RunNextAttempt> = {}): RunNextAttempt {
+  return {
+    reason: 'throttled',
+    at: at(14, 3),
+    secondsLeft: 96,
+    endpoint: 'search',
+    target: 'page=2',
+    search: { keywords: 'Java', location: 'Zurich', page: 2 },
+    attempt: 3,
+    ...overrides,
+  };
+}
+
+/** The requests of a run that goes, unless overridden. */
+export function runRequests(
+  items: readonly RunRequest[],
+  overrides: Partial<RunRequests> = {},
+): RunRequests {
+  return {
+    status: 'running',
+    finishedAt: null,
+    next: null,
+    requests: { items, page: 0, size: 100, total: items.length },
+    ...overrides,
+  };
 }

@@ -242,6 +242,7 @@ describe('sourceRows', () => {
         merged: '',
         fetched: '',
         requests: 17,
+        opens: true,
       },
     ]);
   });

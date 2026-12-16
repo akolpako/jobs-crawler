@@ -128,10 +128,10 @@
           <li>
             @if (row.status; as status) {
               <span class="cell-st"
-                ><app-status-icon [kind]="status" [label]="row.result" /><b>{{
-                  row.source
-                }}</b></span
-              >
+                ><app-status-icon [kind]="status" [label]="row.result" /><ng-container
+                  [ngTemplateOutlet]="sourceName"
+                  [ngTemplateOutletContext]="{ $implicit: row }"
+              /></span>
             } @else {
               <span class="total-line">{{ row.source }}</span>
             }
@@ -156,10 +156,10 @@
           <ng-template appCell="source" let-row>
             @if (row.status; as status) {
               <span class="cell-st"
-                ><app-status-icon [kind]="status" [label]="row.result" /><b>{{
-                  row.source
-                }}</b></span
-              >
+                ><app-status-icon [kind]="status" [label]="row.result" /><ng-container
+                  [ngTemplateOutlet]="sourceName"
+                  [ngTemplateOutletContext]="{ $implicit: row }"
+              /></span>
             } @else {
               <span class="total">{{ row.source }}</span>
             }
@@ -194,3 +194,29 @@
     }
   }
 </ng-template>
+
+<ng-template #sourceName let-row>
+  @if (row.opens) {
+    <button
+      type="button"
+      class="source-name"
+      aria-haspopup="dialog"
+      [attr.aria-label]="t().collect.runs.requests.open(row.source)"
+      [attr.data-run]="row.id"
+      (click)="openRequests(row.id)"
+    >
+      <b>{{ row.source }}</b>
+    </button>
+  } @else {
+    <b>{{ row.source }}</b>
+  }
+</ng-template>
+
+@if (ready() && requestsOf(); as runId) {
+  <app-run-requests-dialog
+    [runId]="runId"
+    [source]="requestsRun()?.source ?? null"
+    [sent]="requestsRun()?.sent ?? null"
+    (closed)="closeRequests(runId)"
+  />
+}

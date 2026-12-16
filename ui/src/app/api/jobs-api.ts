@@ -35,7 +35,15 @@ import {
 } from './place';
 import { ProposalAnswer, RuleProposal } from './proposal';
 import { RejectReason, Review } from './review';
-import { CollectRequest, CollectResponse, LaunchPage, Run, RunPage, SkippedVacancy } from './run';
+import {
+  CollectRequest,
+  CollectResponse,
+  LaunchPage,
+  Run,
+  RunPage,
+  RunRequests,
+  SkippedVacancy,
+} from './run';
 import { Settings, TitleAudit, TitleRules, TitleRulesChange } from './settings';
 import { SourceConfig, SourceEdit } from './source';
 import { Stats } from './stats';
@@ -133,6 +141,14 @@ export class JobsApi {
       url: '/api/runs',
       params: { stage: 'collect', page: page() },
     }));
+  }
+
+  /** What a collect run asked its site for, newest first, and what it waits for while it goes. */
+  runRequests(query: () => { readonly id: string; readonly page: number }) {
+    return httpResource<RunRequests>(() => {
+      const { id, page } = query();
+      return { url: `/api/runs/${encodeURIComponent(id)}/requests`, params: { page } };
+    });
   }
 
   pipeline() {

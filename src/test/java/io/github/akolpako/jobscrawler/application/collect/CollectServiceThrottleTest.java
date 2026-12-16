@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.random.RandomGenerator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +28,10 @@ class CollectServiceThrottleTest extends CollectHarness {
 
     private static SourceThrottledException check(String request) {
         return new SourceThrottledException(request + ": HTTP 429", CHECK_HEADERS);
+    }
+
+    private static SourceThrottledException[] checks(String request, int inARow) {
+        return Stream.generate(() -> check(request)).limit(inARow).toArray(SourceThrottledException[]::new);
     }
 
     private void oneVacancyWithText() {
@@ -57,9 +62,9 @@ class CollectServiceThrottleTest extends CollectHarness {
         }
 
         @Test
-        void start_twoChecksThenRepeatPasses_waitsTwoMinutesBeforeSecondRepeat() {
+        void start_fiveChecksThenRepeatPasses_waitsTwoMinutesBeforeEachLaterRepeat() {
             oneVacancyWithText();
-            jobsch.failOn("text a1", check("text a1"), check("text a1"));
+            jobsch.failOn("text a1", checks("text a1", 5));
 
             List<String> runIds = service().start(CollectCommand.ALL);
 
@@ -68,8 +73,22 @@ class CollectServiceThrottleTest extends CollectHarness {
                             Duration.ofSeconds(1),
                             Duration.ofSeconds(1),
                             Duration.ofSeconds(15),
+                            Duration.ofSeconds(120),
+                            Duration.ofSeconds(120),
+                            Duration.ofSeconds(120),
                             Duration.ofSeconds(120));
             RunsAssert.assertThat(runsOf(runIds)).singleElement().isOk().hasMarks();
+        }
+
+        @Test
+        void start_fiveChecksOnEachOfTwoRequests_givesEachItsOwnAttempts() {
+            oneVacancyWithText();
+            jobsch.failOn("search java 0", checks("search java 0", 5)).failOn("text a1", checks("text a1", 5));
+
+            List<String> runIds = service().start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds)).singleElement().isOk().hasMarks();
+            assertThat(vacancies.findByStatus(VacancyStatus.DISCOVERED)).isEmpty();
         }
 
         @Test
@@ -130,6 +149,21 @@ class CollectServiceThrottleTest extends CollectHarness {
         }
 
         @Test
+        void start_budgetRunsOutBetweenRepeats_stopsAtTheLastAllowedAttempt() {
+            sourceConfigs.replace(SourceConfigFixture.create()
+                    .withId("jobsch")
+                    .withRequestsPerDay(4)
+                    .build());
+            oneVacancyWithText();
+            jobsch.failOn("text a1", checks("text a1", 5));
+
+            List<String> runIds = service().start(CollectCommand.ALL);
+
+            RunsAssert.assertThat(runsOf(runIds)).singleElement().isOk().hasMarks(RunMark.BUDGET);
+            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts("a1", "a1", "a1");
+        }
+
+        @Test
         void start_interruptedWhileWaiting_failsRun() {
             oneVacancyWithText();
             jobsch.failOn("search java 0", check("search java 0"));
@@ -142,20 +176,20 @@ class CollectServiceThrottleTest extends CollectHarness {
     }
 
     @Nested
-    class ThreeChecksInARow {
+    class SixChecksInARow {
 
-        private void threeChecksOnFirstText() {
+        private void sixChecksOnFirstText() {
             sourceConfigs.replace(SourceConfigFixture.create()
                     .withId("jobsch")
                     .withMinIntervalMinutes(60)
                     .build());
             oneVacancyWithText();
-            jobsch.failOn("text a1", check("text a1"), check("text a1"), check("text a1"));
+            jobsch.failOn("text a1", checks("text a1", 6));
         }
 
         @Test
-        void start_threeChecksInARow_endsOkMarkedThrottledWithRefusal() {
-            threeChecksOnFirstText();
+        void start_sixChecksInARow_endsOkMarkedThrottledWithRefusal() {
+            sixChecksOnFirstText();
             sleeper = clock::advance;
 
             List<String> runIds = service().start(CollectCommand.ALL);
@@ -164,22 +198,22 @@ class CollectServiceThrottleTest extends CollectHarness {
                     .singleElement()
                     .hasStatus(RunStatus.OK)
                     .hasMarks(RunMark.THROTTLED)
-                    .hasRefusal(new RunRefusal(4, 137, CHECK_HEADERS, null))
+                    .hasRefusal(new RunRefusal(7, 497, CHECK_HEADERS, null))
                     .hasErrors("text a1: HTTP 429");
         }
 
         @Test
-        void start_threeChecksInARow_stopsTheSource() {
-            threeChecksOnFirstText();
+        void start_sixChecksInARow_stopsTheSource() {
+            sixChecksOnFirstText();
 
             service().start(CollectCommand.ALL);
 
-            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts("a1", "a1", "a1");
+            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts("a1", "a1", "a1", "a1", "a1", "a1");
         }
 
         @Test
         void start_afterThrottledRun_collectsOnceIntervalPassed() {
-            threeChecksOnFirstText();
+            sixChecksOnFirstText();
             service().start(CollectCommand.ALL);
 
             List<String> runIds = serviceAt(NOW.plus(Duration.ofMinutes(61))).start(CollectCommand.ALL);
@@ -196,7 +230,7 @@ class CollectServiceThrottleTest extends CollectHarness {
             oneVacancyWithText();
             jobsch.failOn("search java 0", new SourceBlockedException("jobs.ch search 'java' page 0: HTTP 429"));
             service().start(CollectCommand.ALL);
-            jobsch.failOn("text a1", check("text a1"), check("text a1"), check("text a1"));
+            jobsch.failOn("text a1", checks("text a1", 6));
             serviceAt(NOW.plus(Duration.ofHours(6))).start(CollectCommand.ALL);
             jobsch.failOn("search java 0", new SourceBlockedException("jobs.ch search 'java' page 0: HTTP 429"));
             Instant third = NOW.plus(Duration.ofHours(7));

@@ -11,8 +11,8 @@ public enum RunMark {
     /** The source refused the requests; it is skipped until the next run. */
     BLOCKED,
     /**
-     * The site showed its check three times in a row on one request; the rest waits for the next run, which the
-     * check does not hold off. What the run stored stays, the run ends ok.
+     * The site showed its check on every attempt of one request; the rest waits for the next run, which the check does
+     * not hold off. What the run stored stays, the run ends ok.
      */
     THROTTLED,
     /**

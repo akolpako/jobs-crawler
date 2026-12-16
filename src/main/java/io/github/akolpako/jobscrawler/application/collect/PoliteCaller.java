@@ -16,9 +16,9 @@ import org.slf4j.LoggerFactory;
  * takes a request from the source's daily budget, then waits until the pause with random jitter has passed since the
  * run's last request; the first request of the run waits the whole pause. When the source fails or times out, the request is
  * retried twice, with a growing delay on top of the pause. When the site shows its check instead of the answer, the
- * request is repeated twice after waits of its own, in place of the pause; a third check in a row goes up to the run.
- * There is no limit to the checks of one run: each request has its three attempts. A source is one host, so this is
- * the host's request queue.
+ * request is repeated after each of the {@link #THROTTLE_DELAYS}, in place of the pause; a check on the last repeat too
+ * goes up to the run. There is no limit to the checks of one run: each request has its own attempts. A source is one
+ * host, so this is the host's request queue.
  *
  * <p>Between the budget and the wait the record of the run is written with the attempt that follows, see
  * {@link CollectProgress#await}; a run closed by another instance ends there, before it sends anything.
@@ -32,10 +32,15 @@ final class PoliteCaller {
     /** The pause grows by up to this share of itself at random. */
     static final double MAX_JITTER = 0.5;
     /**
-     * Waited after the end of a refused attempt before the first and the second repeat, in place of the pause; each
-     * grows at random like the pause.
+     * Waited after the end of a refused attempt before each repeat, in place of the pause; each grows at random like
+     * the pause. The waits stop growing because a longer one did not make an answer likelier.
      */
-    static final List<Duration> THROTTLE_DELAYS = List.of(Duration.ofSeconds(15), Duration.ofSeconds(120));
+    static final List<Duration> THROTTLE_DELAYS = List.of(
+            Duration.ofSeconds(15),
+            Duration.ofSeconds(120),
+            Duration.ofSeconds(120),
+            Duration.ofSeconds(120),
+            Duration.ofSeconds(120));
 
     private final SourceThrottle throttle;
     private final Duration pause;

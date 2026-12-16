@@ -54,9 +54,10 @@ class CollectServiceRequestsTest extends CollectHarness {
                 .withSetCookieNames();
     }
 
-    private static NextAttemptFixture next(WaitReason reason, int attempt, Instant at) {
+    private static NextAttemptFixture next(WaitReason reason, int attempt, Instant at, Duration pause) {
         return NextAttemptFixture.create()
                 .withReason(reason)
+                .withPause(pause)
                 .withAttempt(attempt)
                 .at(at);
     }
@@ -174,7 +175,7 @@ class CollectServiceRequestsTest extends CollectHarness {
             RunsAssert.assertThat(storedDuringWaits)
                     .singleElement()
                     .hasJournal()
-                    .isWaitingFor(next(WaitReason.PAUSE, 1, NOW.plusSeconds(1))
+                    .isWaitingFor(next(WaitReason.PAUSE, 1, NOW.plusSeconds(1), Duration.ofSeconds(1))
                             .ofSearch("java", null, 1)
                             .build());
         }
@@ -188,7 +189,7 @@ class CollectServiceRequestsTest extends CollectHarness {
 
             RunsAssert.assertThat(storedDuringWaits)
                     .last()
-                    .isWaitingFor(next(WaitReason.UNAVAILABLE, 2, NOW.plusSeconds(8))
+                    .isWaitingFor(next(WaitReason.UNAVAILABLE, 2, NOW.plusSeconds(8), Duration.ofSeconds(6))
                             .ofPosting("a1")
                             .build());
         }
@@ -214,7 +215,7 @@ class CollectServiceRequestsTest extends CollectHarness {
                                     .withAttempt(2)
                                     .answered(429, RequestOutcome.THROTTLED)
                                     .build())
-                    .isWaitingFor(next(WaitReason.THROTTLED, 3, NOW.plusSeconds(136))
+                    .isWaitingFor(next(WaitReason.THROTTLED, 3, NOW.plusSeconds(136), Duration.ofSeconds(120))
                             .ofSearch("java", null, 1)
                             .build());
         }

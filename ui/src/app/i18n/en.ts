@@ -986,7 +986,7 @@ export const en = {
         page_cap: 'A query reached its page budget before the last page.',
         blocked: 'The source refused the requests.',
         throttled:
-          'The site answered “too many requests” to all three attempts of one request; the next run goes at the usual interval.',
+          'The site answered “too many requests” to every attempt of one request; the next run goes at the usual interval.',
         skipped: 'The run sent no request and does not hold off the next one.',
         budget: 'The daily request budget of the source is spent; it waits until tomorrow.',
         empty:

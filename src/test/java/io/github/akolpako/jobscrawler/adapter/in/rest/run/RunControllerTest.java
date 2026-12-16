@@ -487,6 +487,7 @@ class RunControllerTest {
                 .isStrictlyEqualTo("""
                 {"status": "running", "finishedAt": null,
                  "next": {"reason": "throttled", "at": "2026-11-14T08:02:00Z", "secondsLeft": 96,
+                          "pauseSeconds": 120,
                           "endpoint": "search", "target": "page=2",
                           "search": {"keywords": "java", "location": "Zurich", "page": 2}, "attempt": 3},
                  "requests": {

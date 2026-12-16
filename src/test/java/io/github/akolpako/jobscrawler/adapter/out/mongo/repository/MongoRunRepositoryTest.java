@@ -429,6 +429,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                 .assertThat(RunDocument.COLLECTION, stored.id())
                 .hasField("nextAttempt.reason", "throttled")
                 .hasField("nextAttempt.at", Date.from(FINISHED_AT))
+                .hasField("nextAttempt.pauseMs", 120_000L)
                 .hasField("nextAttempt.endpoint", "search")
                 .hasField("nextAttempt.target", "page=2")
                 .hasField(
@@ -449,6 +450,21 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
         repository.update(run);
 
         documents.assertThat(RunDocument.COLLECTION, run.id()).hasNoFields("nextAttempt");
+    }
+
+    @Test
+    void find_waitingRunStoredWithoutThePause_readsItWithoutOne() {
+        Run stored = repository.insert(RunFixture.collect()
+                .waitingFor(NextAttemptFixture.create().build())
+                .build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(stored.id())),
+                new Update().unset("nextAttempt.pauseMs"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id()))
+                .get(RunAssert.RUN)
+                .isWaitingFor(NextAttemptFixture.create().withoutPause().build());
     }
 
     @Test

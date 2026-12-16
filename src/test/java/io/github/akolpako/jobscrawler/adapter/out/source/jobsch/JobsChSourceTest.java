@@ -302,7 +302,7 @@ class JobsChSourceTest extends VacancySourceContract {
                     - Fluent German and English
                     - Kafka
                     - PostgreSQL
-                    Questions? Call Jane Doe, +41 00 000 00 00.
+                    Questions? Write to jobs@example.com.
                     - Example Street 1 3000 Bern""");
         }
 

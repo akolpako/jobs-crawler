@@ -8,7 +8,7 @@ export type IconKind = StatusKind | 'info';
 
 /**
  * A ring with its own glyph per state, so the state is never colour alone; the word is in its bubble and for readers.
- * With `reach` the keyboard opens the bubble too.
+ * With `reach` the keyboard opens the bubble too. The long hand of the `run` clock turns: what it marks is going.
  */
 @Component({
   selector: 'app-status-icon',
@@ -27,7 +27,8 @@ export type IconKind = StatusKind | 'info';
             <path d="M6 3v3.6M6 8.7v.1" />
           }
           @case ('run') {
-            <path d="M6 3.2V6l1.9 1.2" />
+            <path d="M6 6l1.9 1.2" />
+            <path class="hand" d="M6 6V3.2" />
           }
           @case ('info') {
             <path d="M6 5.4v3.2M6 3.3v.1" />
@@ -74,6 +75,17 @@ export type IconKind = StatusKind | 'info';
     .run {
       color: var(--accent);
       border-style: dashed;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .hand {
+        transform-origin: 6px 6px;
+        animation: turn 4s linear infinite;
+      }
+      @keyframes turn {
+        to {
+          transform: rotate(1turn);
+        }
+      }
     }
     .idle {
       color: var(--faint);

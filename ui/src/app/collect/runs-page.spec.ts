@@ -539,6 +539,32 @@ describe('RunsPage', () => {
     poll.flush(page([launch()]));
   });
 
+  it('keeps the running clocks in place over a poll, so that they turn on', async () => {
+    const going = (found: number) =>
+      launch({
+        status: 'running',
+        finishedAt: null,
+        runs: [run({ status: 'running', counters: { ...run().counters, found } })],
+      });
+    const clocks = () => [
+      element.querySelector('app-run-list .st.run .hand'),
+      element.querySelector('app-data-table .st.run .hand'),
+    ];
+    await answerLaunches([going(1)]);
+    const before = clocks();
+
+    const poll = await vi.waitFor(() => http.expectOne(LAUNCHES_URL), {
+      timeout: RUNNING_POLL_MS + 1000,
+    });
+    poll.flush(page([going(2)]));
+    await answerFresh();
+    await fixture.whenStable();
+
+    expect(before).not.toContain(null);
+    expect(clocks()[0]).toBe(before[0]);
+    expect(clocks()[1]).toBe(before[1]);
+  });
+
   it('reads the runs again when the strip started a collection', async () => {
     await answerLaunches([]);
 

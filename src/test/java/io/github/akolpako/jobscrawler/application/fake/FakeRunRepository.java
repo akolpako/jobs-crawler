@@ -109,7 +109,6 @@ public final class FakeRunRepository implements RunRepository {
     @Override
     public synchronized List<Instant> findSearchedSince(String source, Instant after) {
         return searched(source)
-                .filter(run -> !run.marks().contains(RunMark.PAGE_CAP))
                 .map(Run::startedAt)
                 .filter(startedAt -> startedAt.isAfter(after))
                 .sorted()

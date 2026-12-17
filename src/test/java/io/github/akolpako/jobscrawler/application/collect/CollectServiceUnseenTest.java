@@ -105,14 +105,13 @@ class CollectServiceUnseenTest extends CollectHarness {
     }
 
     @Test
-    void start_searchesStoppedAtPageCap_keepsItInTheQueue() {
+    void start_searchesStoppedAtPageCap_closesItAsUnseen() {
         Vacancy vacancy = waitingForText();
-        jobsch.withText("v1", TEXT);
         searchedDaily("jobsch", 31, RunMark.PAGE_CAP);
 
         serviceAt(DAY_32).start(CollectCommand.ALL);
 
-        VacancyAssert.assertThat(vacancies.get(vacancy)).hasStatus(VacancyStatus.FETCHED);
+        VacancyAssert.assertThat(vacancies.get(vacancy)).isClosedFor(ClosedReason.UNSEEN);
     }
 
     @Test

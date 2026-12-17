@@ -680,7 +680,7 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
-    void findSearchedSince_stoppedAtPageCap_returnsEmpty() {
+    void findSearchedSince_stoppedAtPageCap_returnsIt() {
         repository()
                 .insert(RunFixture.collect()
                         .withMarks(RunMark.PAGE_CAP)
@@ -688,7 +688,7 @@ public abstract class RunRepositoryContract {
                         .succeededAt(STARTED_AT.plusSeconds(90))
                         .build());
 
-        assertThat(repository().findSearchedSince("jobsch", STARTED_AT)).isEmpty();
+        assertThat(repository().findSearchedSince("jobsch", STARTED_AT)).containsExactly(STARTED_AT.plusSeconds(60));
     }
 
     @Test

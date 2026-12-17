@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.application.port.in.cv.ManageCvUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.MergeDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.duplicate.QueryDuplicatesUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.QueryModelCallsUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RunBuiltInEvaluationUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ConfigureModelUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.model.ManageModelKeyUseCase;
@@ -99,6 +100,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
             ModelUsageQuery.class,
             ManageModelKeyUseCase.class,
             ManageCriteriaUseCase.class,
+            QueryModelCallsUseCase.class,
             RunBuiltInEvaluationUseCase.class,
             ManageCvUseCase.class,
             CheckCvUseCase.class,

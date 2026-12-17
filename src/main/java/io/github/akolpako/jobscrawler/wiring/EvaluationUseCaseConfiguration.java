@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.EvaluationStores;
 import io.github.akolpako.jobscrawler.application.evaluation.StepSaving;
 import io.github.akolpako.jobscrawler.application.evaluation.StepStores;
 import io.github.akolpako.jobscrawler.application.evaluation.WaitingWork;
+import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallQueryService;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
 import io.github.akolpako.jobscrawler.application.port.in.company.ManageCompaniesUseCase;
@@ -65,6 +66,11 @@ class EvaluationUseCaseConfiguration {
     @Bean
     BuiltInJournal builtInJournal(RunRepository runs, RefusalResets resets, Clock clock, ModelCallJournal calls) {
         return new BuiltInJournal(runs, resets, clock, calls);
+    }
+
+    @Bean
+    ModelCallQueryService modelCallQueryService(RunRepository runs, ModelCallJournal calls, Clock clock) {
+        return new ModelCallQueryService(runs, calls, clock);
     }
 
     @Bean

@@ -772,6 +772,38 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/runs/{id}/model-calls": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["modelCallList"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/runs/{id}/model-calls/{callId}/answer": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get: operations["modelCallAnswer"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/runs/{id}/requests": {
         readonly parameters: {
             readonly query?: never;
@@ -1324,6 +1356,36 @@ export interface components {
         /** @enum {string} */
         readonly BuiltInStatusState: "idle" | "running" | "stopping";
         /** @enum {string} */
+        readonly CallCause: "first" | "correction" | "red_flag";
+        readonly CallCorrectionBody: {
+            readonly only: string | null;
+            readonly problem: string;
+        };
+        readonly CallErrorBody: {
+            readonly kind: components["schemas"]["CallErrorKind"];
+            readonly problem: string;
+            readonly vacancyId: string;
+        };
+        /** @enum {string} */
+        readonly CallErrorKind: "whole_answer" | "part_shape" | "server_refused" | "missing" | "foreign" | "places" | "red_flag";
+        readonly CallPlacesBody: {
+            /** Format: int32 */
+            readonly answered: number;
+            /** Format: int32 */
+            readonly asked: number;
+            readonly wrong: readonly components["schemas"]["WrongPlaceBody"][];
+        };
+        readonly CallTokensBody: {
+            /** Format: int64 */
+            readonly cacheRead: number;
+            /** Format: int64 */
+            readonly cacheWrite: number;
+            /** Format: int64 */
+            readonly input: number;
+            /** Format: int64 */
+            readonly output: number;
+        };
+        /** @enum {string} */
         readonly CandidateStandingStatus: "open" | "closed" | "rejected";
         readonly ChangeBody: {
             /** Format: date-time */
@@ -1799,6 +1861,8 @@ export interface components {
             /** Format: int32 */
             readonly waitingForUser: number;
         };
+        /** @enum {string} */
+        readonly EvaluationStage: "filter" | "rating";
         readonly EventBody: {
             /** Format: date */
             readonly at: string;
@@ -1985,6 +2049,42 @@ export interface components {
             /** Format: int32 */
             readonly n: number;
             readonly quote: string;
+        };
+        readonly ModelAnswerResponse: {
+            readonly answer: string;
+        };
+        readonly ModelCallBody: {
+            readonly accepted: readonly string[];
+            /** Format: date-time */
+            readonly answerUntil: string | null;
+            readonly asked: readonly string[];
+            /** Format: date-time */
+            readonly at: string;
+            /** Format: int32 */
+            readonly attempt: number;
+            readonly batchId: string;
+            readonly cause: components["schemas"]["CallCause"];
+            readonly correction: components["schemas"]["CallCorrectionBody"] | null;
+            readonly costUsd: number | null;
+            /** Format: int64 */
+            readonly durationMs: number;
+            readonly errors: readonly components["schemas"]["CallErrorBody"][];
+            readonly failure: components["schemas"]["ProviderFailure"] | null;
+            readonly foreign: readonly string[];
+            readonly id: string;
+            readonly missing: readonly string[];
+            readonly model: string;
+            readonly places: components["schemas"]["CallPlacesBody"];
+            readonly provider: components["schemas"]["ProviderKind"];
+            /** Format: int32 */
+            readonly returned: number;
+            readonly stage: components["schemas"]["EvaluationStage"];
+            readonly stopReason: string | null;
+            readonly tokens: components["schemas"]["CallTokensBody"];
+        };
+        readonly ModelCallsResponse: {
+            readonly calls: readonly components["schemas"]["ModelCallBody"][];
+            readonly retries: readonly components["schemas"]["RetryBody"][];
         };
         readonly ModelChoicesBody: {
             readonly auto: boolean;
@@ -2272,6 +2372,8 @@ export interface components {
         /** @enum {string} */
         readonly ProposalStatus: "pending" | "accepted" | "rejected" | "outdated";
         /** @enum {string} */
+        readonly ProviderFailure: "key_rejected" | "billing" | "model_unavailable" | "rejected_request" | "too_large" | "rate_limited" | "unavailable" | "cancelled";
+        /** @enum {string} */
         readonly ProviderKind: "anthropic";
         readonly RatingBody: {
             readonly group: string;
@@ -2354,6 +2456,14 @@ export interface components {
             readonly key?: string | null;
             readonly paths?: readonly (readonly components["schemas"]["StepRequest"][])[] | null;
             readonly remote?: boolean | null;
+        };
+        readonly RetryBody: {
+            /** Format: int32 */
+            readonly calls: number;
+            readonly costUsd: number | null;
+            readonly reason: components["schemas"]["CallErrorKind"];
+            readonly stage: components["schemas"]["EvaluationStage"];
+            readonly tokens: components["schemas"]["CallTokensBody"];
         };
         readonly ReviewApplicationsBody: {
             /** Format: int32 */
@@ -2988,6 +3098,10 @@ export interface components {
         };
         /** @enum {string} */
         readonly WaitReason: "pause" | "unavailable" | "throttled";
+        readonly WrongPlaceBody: {
+            readonly key: string;
+            readonly problem: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -5420,6 +5534,87 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["RunResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelCallList: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelCallsResponse"];
+                };
+            };
+            /** @description Refused by the server */
+            readonly "4XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description A fault of the server */
+            readonly "5XX": {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    readonly modelCallAnswer: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly id: string;
+                readonly callId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description OK */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModelAnswerResponse"];
                 };
             };
             /** @description Refused by the server */

@@ -1,12 +1,17 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallCause;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RecordedCall;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -85,11 +90,48 @@ public record ModelCallDocument(
                 call.at().plus(KEPT));
     }
 
+    /** The call as recorded, without its answer: that is in {@link ModelAnswerDocument}. */
+    public RecordedCall toRecorded() {
+        Decimal128 cost = costUsd;
+        String failed = failure;
+        CorrectionDocument corrected = correction;
+        CallOutcome outcome = new CallOutcome(
+                asked,
+                returned,
+                accepted,
+                errors.stream().map(ErrorDocument::toError).toList(),
+                missing,
+                foreign,
+                places.toOutcome());
+        ModelCall call = new ModelCall(
+                runId,
+                Keys.parse(EvaluationStage.class, stage),
+                batchId,
+                attempt,
+                Keys.parse(CallCause.class, cause),
+                at,
+                Duration.ofMillis(durationMs),
+                Keys.parse(ProviderKind.class, provider),
+                model,
+                tokens.toUsage(),
+                cost == null ? null : cost.bigDecimalValue(),
+                stopReason,
+                failed == null ? null : Keys.parse(ProviderFailure.class, failed),
+                outcome,
+                corrected == null ? null : corrected.toCorrection(),
+                null);
+        return new RecordedCall(id, call, answerKept ? at.plus(ModelAnswerDocument.KEPT) : null);
+    }
+
     /** The tokens of the call. */
     public record TokensDocument(long input, long output, long cacheWrite, long cacheRead) {
 
         static TokensDocument from(TokenUsage usage) {
             return new TokensDocument(usage.input(), usage.output(), usage.cacheWrite(), usage.cacheRead());
+        }
+
+        TokenUsage toUsage() {
+            return new TokenUsage(input, output, cacheWrite, cacheRead, 0);
         }
     }
 
@@ -98,6 +140,10 @@ public record ModelCallDocument(
 
         static ErrorDocument from(CallError error) {
             return new ErrorDocument(error.vacancyId(), Keys.of(error.kind()), error.problem());
+        }
+
+        CallError toError() {
+            return new CallError(vacancyId, Keys.parse(CallErrorKind.class, kind), problem);
         }
     }
 
@@ -110,6 +156,13 @@ public record ModelCallDocument(
                     places.answered(),
                     places.wrong().stream().map(WrongPlaceDocument::from).toList());
         }
+
+        PlacesOutcome toOutcome() {
+            return new PlacesOutcome(
+                    asked,
+                    answered,
+                    wrong.stream().map(WrongPlaceDocument::toPart).toList());
+        }
     }
 
     /** A spelling still without a right answer. */
@@ -118,9 +171,19 @@ public record ModelCallDocument(
         static WrongPlaceDocument from(InvalidPart part) {
             return new WrongPlaceDocument(part.id(), part.problem());
         }
+
+        InvalidPart toPart() {
+            return new InvalidPart(key, problem);
+        }
     }
 
     /** What the server asked the model to fix in this call; the answer it corrects is in the call before. */
     public record CorrectionDocument(
-            String problem, @Nullable String only) {}
+            String problem, @Nullable String only) {
+
+        /** Without the corrected answer, which the journal does not repeat. */
+        ModelCorrection toCorrection() {
+            return new ModelCorrection("", problem, only);
+        }
+    }
 }

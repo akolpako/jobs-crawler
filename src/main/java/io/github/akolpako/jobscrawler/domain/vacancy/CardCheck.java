@@ -13,7 +13,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * The server's check of a model's verdict on a card. A card has no text, so a rejection stands only on what the card
  * shows: a rule counts when it is a rejecting hard rule of the criteria and its quote is in the role, the company, the
- * city or a fact of the card. A rejection with no rule left waits for the text instead of losing the vacancy.
+ * city, the workplace or the employment type of the card. The languages a site lists are its own guess, so no quote
+ * counts there. A rejection with no rule left waits for the text instead of losing the vacancy.
  */
 public final class CardCheck {
 
@@ -46,13 +47,7 @@ public final class CardCheck {
 
     private static List<String> fields(Vacancy card) {
         Attrs attrs = card.attrs();
-        return Stream.of(
-                        card.role(),
-                        card.company(),
-                        card.city(),
-                        attrs.language(),
-                        attrs.workplace(),
-                        attrs.employmentType())
+        return Stream.of(card.role(), card.company(), card.city(), attrs.workplace(), attrs.employmentType())
                 .filter(Objects::nonNull)
                 .toList();
     }

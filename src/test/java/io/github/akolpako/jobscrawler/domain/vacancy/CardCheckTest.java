@@ -35,7 +35,9 @@ class CardCheckTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Frontend Developer", "frontend  developer", "de: Fluent", "Example Labs", "Switzerland"})
+    @ValueSource(
+            strings = {"Frontend Developer", "frontend  developer", "Hybrid", "Full-time", "Example Labs", "Switzerland"
+            })
     void reject_quoteOnCard_stands(String quote) {
         CardVerdict verdict = rejectedBy(new RuleBreach("role", quote, "Frontend role"));
 
@@ -45,6 +47,12 @@ class CardCheckTest {
     @Test
     void reject_noQuoteOnCard_waitsForText() {
         assertThat(checked(rejectedBy(new RuleBreach("language", "German required"))))
+                .isEqualTo(CardVerdict.LATER);
+    }
+
+    @Test
+    void reject_quoteFromSiteLanguages_waitsForText() {
+        assertThat(checked(rejectedBy(new RuleBreach("language", "de: Fluent"))))
                 .isEqualTo(CardVerdict.LATER);
     }
 

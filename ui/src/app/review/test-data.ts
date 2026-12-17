@@ -114,6 +114,7 @@ export function detail(overrides: Partial<VacancyDetail> = {}): VacancyDetail {
     lease: null,
     duplicateOf: null,
     mergedInto: null,
+    closedReason: null,
     watched: false,
     decisions: [],
     history: [

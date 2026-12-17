@@ -127,12 +127,20 @@ public sealed interface VacancyState {
     }
 
     /**
-     * The employer took the vacancy down.
+     * The employer took the vacancy down, or no site showed it any more before its text was downloaded.
      *
      * @param preparation the preparation of a vacancy taken down while it was being prepared; {@code null} when
      *                    there was none
+     * @param reason      why it closed; a vacancy closed as {@link ClosedReason#UNSEEN} never had a preparation
      */
-    record Closed(@Nullable Preparation preparation) implements VacancyState {
+    record Closed(@Nullable Preparation preparation, ClosedReason reason) implements VacancyState {
+
+        public Closed {
+            Objects.requireNonNull(reason, "reason");
+            if (reason == ClosedReason.UNSEEN && preparation != null) {
+                throw new IllegalArgumentException("A vacancy closed unseen has no preparation");
+            }
+        }
 
         @Override
         public VacancyStatus status() {

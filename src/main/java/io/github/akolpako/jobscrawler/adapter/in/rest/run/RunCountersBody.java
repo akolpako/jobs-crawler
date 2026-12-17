@@ -7,7 +7,8 @@ import io.github.akolpako.jobscrawler.domain.run.RunCounters;
  * A collect run fills the first eight, an evaluation run {@code taken} and {@code submitted}. {@code new} is the
  * number of cards not seen before, the name the database uses; {@code requests} counts retries too.
  *
- * @param closed    vacancies the collect run found taken down by the employer
+ * @param closed    vacancies the collect run found taken down by the employer or closed because no search showed
+ *                  them for long
  * @param merged    vacancies of the source the collect run merged as duplicates into an earlier one; 0 also in a
  *                  run stored before they were counted
  * @param taken     vacancies handed out to the agent in batches

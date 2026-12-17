@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
@@ -78,6 +79,7 @@ public final class VacancyFixture {
     private @Nullable String city = "Bern";
     private List<String> placeIds = List.of();
     private boolean watched;
+    private ClosedReason closedReason = ClosedReason.TAKEN_DOWN;
 
     private VacancyFixture() {}
 
@@ -236,6 +238,12 @@ public final class VacancyFixture {
 
     /** The employer took it down before its text was downloaded: {@code closed}, never rated. */
     public VacancyFixture closedBeforeText() {
+        return in(VacancyStatus.CLOSED);
+    }
+
+    /** No site showed it in its searches while it waited for its text: {@code closed} as unseen, never rated. */
+    public VacancyFixture closedUnseen() {
+        closedReason = ClosedReason.UNSEEN;
         return in(VacancyStatus.CLOSED);
     }
 
@@ -404,7 +412,7 @@ public final class VacancyFixture {
             case PREPARING -> new VacancyState.Preparing(startedPreparation());
             case PREPARED -> new VacancyState.Prepared(startedPreparation());
             case APPLIED -> new VacancyState.Applied(preparation);
-            case CLOSED -> new VacancyState.Closed(preparation);
+            case CLOSED -> new VacancyState.Closed(preparation, closedReason);
             case MERGED -> new VacancyState.Merged(Objects.requireNonNull(primaryId, "merged needs a primary"));
             case DISCOVERED, FETCHED, PASSED, FILTERED, NEW, SHORTLISTED -> VacancyState.of(status);
         };

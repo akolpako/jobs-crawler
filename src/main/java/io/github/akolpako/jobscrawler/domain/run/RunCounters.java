@@ -10,7 +10,8 @@ package io.github.akolpako.jobscrawler.domain.run;
  * @param saved         vacancies stored
  * @param fetched       vacancy texts downloaded
  * @param requests      requests sent to the source, retries included
- * @param closed        vacancies found taken down by the employer
+ * @param closed        vacancies found taken down by the employer or that no search showed for long, see
+ *                      {@link io.github.akolpako.jobscrawler.domain.vacancy.UnseenPeriod}
  * @param merged        vacancies of the source the check for duplicates of the run merged into an earlier one; a
  *                      merge the user makes is not counted
  * @param taken         vacancies handed out in batches

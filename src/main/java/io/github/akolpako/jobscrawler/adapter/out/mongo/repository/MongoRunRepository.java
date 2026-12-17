@@ -27,6 +27,7 @@ import org.bson.types.ObjectId;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
 
@@ -142,24 +143,38 @@ public class MongoRunRepository implements RunRepository {
 
     @Override
     public List<Run> findRecentSearched(String source, int limit) {
-        Query recent = query(where("stage")
-                        .is(Keys.of(RunStage.COLLECT))
-                        .and("source")
-                        .is(source)
-                        .and("dryRun")
-                        .is(false)
-                        .and("status")
-                        .is(Keys.of(RunStatus.OK))
-                        .and("marks")
-                        .nin(
-                                Keys.of(RunMark.BLOCKED),
-                                Keys.of(RunMark.THROTTLED),
-                                Keys.of(RunMark.BUDGET),
-                                Keys.of(RunMark.SKIPPED),
-                                Keys.of(RunMark.EMPTY)))
+        Query recent = query(searched(source))
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .limit(limit);
         return listed(recent);
+    }
+
+    @Override
+    public List<Instant> findSearchedSince(String source, Instant after) {
+        Query since = query(searched(source).and("startedAt").gt(after))
+                .with(Sort.by(Sort.Order.asc("startedAt"), Sort.Order.asc("_id")));
+        since.fields().include("startedAt");
+        return mongo.find(since, Document.class, RunDocument.COLLECTION).stream()
+                .map(document -> document.getDate("startedAt").toInstant())
+                .toList();
+    }
+
+    private static Criteria searched(String source) {
+        return where("stage")
+                .is(Keys.of(RunStage.COLLECT))
+                .and("source")
+                .is(source)
+                .and("dryRun")
+                .is(false)
+                .and("status")
+                .is(Keys.of(RunStatus.OK))
+                .and("marks")
+                .nin(
+                        Keys.of(RunMark.BLOCKED),
+                        Keys.of(RunMark.THROTTLED),
+                        Keys.of(RunMark.BUDGET),
+                        Keys.of(RunMark.SKIPPED),
+                        Keys.of(RunMark.EMPTY));
     }
 
     @Override

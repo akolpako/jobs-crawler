@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DecisionNote;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -55,6 +56,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param placeIds    the places of the city; absent in documents stored before places, read as empty
  * @param watched     {@code true} when the user put the vacancy on the watch list; absent otherwise
  * @param mergedInto  the primary of a {@code merged} vacancy; absent in any other status
+ * @param closedReason why a {@code closed} vacancy closed; absent in any other status, and in documents closed before
+ *                     reasons, which read as {@code taken_down}
  * @param version   the optimistic lock version; {@code null} only in a document stored before versioning, until
  *                  the startup sets it to 0
  */
@@ -89,6 +92,7 @@ public record VacancyDocument(
         @Nullable List<String> placeIds,
         @Nullable Boolean watched,
         @Nullable String mergedInto,
+        @Nullable String closedReason,
         @Version @Nullable Long version) {
 
     public static final String COLLECTION = "vacancies";
@@ -99,6 +103,7 @@ public record VacancyDocument(
     public static final String FILTER_RULE = "filter.rules.criterion";
 
     public static final String MERGED_INTO = "mergedInto";
+    public static final String CLOSED_REASON = "closedReason";
 
     public static VacancyDocument from(Vacancy vacancy, String id) {
         Evaluation evaluation = vacancy.evaluation();
@@ -139,6 +144,7 @@ public record VacancyDocument(
                 vacancy.placeIds(),
                 vacancy.watched() ? Boolean.TRUE : null,
                 vacancy.mergedInto().orElse(null),
+                vacancy.closedReason().map(Keys::of).orElse(null),
                 vacancy.version());
     }
 
@@ -222,7 +228,10 @@ public record VacancyDocument(
             case PREPARING -> new VacancyState.Preparing(requirePreparation(prepared));
             case PREPARED -> new VacancyState.Prepared(requirePreparation(prepared));
             case APPLIED -> new VacancyState.Applied(prepared);
-            case CLOSED -> new VacancyState.Closed(prepared);
+            case CLOSED ->
+                new VacancyState.Closed(
+                        prepared,
+                        closedReason == null ? ClosedReason.TAKEN_DOWN : Keys.parse(ClosedReason.class, closedReason));
             case MERGED ->
                 new VacancyState.Merged(
                         Objects.requireNonNull(mergedInto, () -> "Merged vacancy " + id + " has no mergedInto"));

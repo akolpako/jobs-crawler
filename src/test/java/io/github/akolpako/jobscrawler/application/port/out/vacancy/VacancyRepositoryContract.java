@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
@@ -1061,6 +1062,33 @@ public abstract class VacancyRepositoryContract {
         List<Vacancy> found = repository().findDuplicates(DuplicateLink.Kind.DOUBTFUL);
 
         assertThat(found).extracting(Vacancy::id).containsExactly(doubtful.id());
+    }
+
+    @Test
+    void update_closedUnseen_isFoundWithItsReason() {
+        String id = stored(VacancyFixture.create().closedUnseen());
+
+        assertThat(repository().findById(id)).get(VacancyAssert.VACANCY).isClosedFor(ClosedReason.UNSEEN);
+    }
+
+    @Test
+    void findClosedUnseen_closedForEachReason_returnsUnseenOnly() {
+        String unseen = stored(VacancyFixture.create().closedUnseen());
+        String takenDown = stored(VacancyFixture.create().closedBeforeText());
+        String waiting = stored(VacancyFixture.create().discovered());
+
+        List<Vacancy> found = repository().findClosedUnseen("jobsch", List.of(unseen, takenDown, waiting));
+
+        assertThat(found).extracting(Vacancy::id).containsExactly(unseen);
+    }
+
+    @Test
+    void findClosedUnseen_postingOfOtherSource_findsNothing() {
+        String unseen = stored(VacancyFixture.create().closedUnseen());
+
+        List<Vacancy> found = repository().findClosedUnseen("swissdevjobs", List.of(unseen));
+
+        assertThat(found).isEmpty();
     }
 
     @Test

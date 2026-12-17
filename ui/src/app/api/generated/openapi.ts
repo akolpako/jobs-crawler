@@ -1415,6 +1415,8 @@ export interface components {
             /** Format: int32 */
             readonly start: number;
         };
+        /** @enum {string} */
+        readonly ClosedReason: "taken_down" | "unseen";
         readonly CollectRequest: {
             readonly dryRun?: boolean | null;
             readonly force?: boolean | null;
@@ -3005,6 +3007,7 @@ export interface components {
         readonly VacancyDetailResponse: {
             readonly attrs: components["schemas"]["AttrsBody"];
             readonly city: string | null;
+            readonly closedReason: components["schemas"]["ClosedReason"] | null;
             readonly company: string | null;
             readonly companyId: string | null;
             /** Format: int32 */

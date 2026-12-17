@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.config.StoredTitle;
 import io.github.akolpako.jobscrawler.domain.config.TitleOutcome;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -349,6 +350,15 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
                 .filter(ref -> ref.source().equals(source) && externalIds.contains(ref.externalId()))
                 .map(SourceRef::externalId)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    @Override
+    public synchronized List<Vacancy> findClosedUnseen(String source, Collection<String> externalIds) {
+        return select(vacancy ->
+                vacancy.closedReason().filter(ClosedReason.UNSEEN::equals).isPresent()
+                        && vacancy.sources().stream()
+                                .anyMatch(
+                                        ref -> ref.source().equals(source) && externalIds.contains(ref.externalId())));
     }
 
     @Override

@@ -3500,6 +3500,11 @@ components:
       - end
       - kind
       - start
+    ClosedReason:
+      type: string
+      enum:
+      - taken_down
+      - unseen
     CollectRequest:
       type: object
       properties:
@@ -8160,6 +8165,10 @@ components:
           type:
           - string
           - "null"
+        closedReason:
+          oneOf:
+          - $ref: "#/components/schemas/ClosedReason"
+          - type: "null"
         company:
           type:
           - string
@@ -8270,6 +8279,7 @@ components:
       required:
       - attrs
       - city
+      - closedReason
       - company
       - companyId
       - criteriaVersion

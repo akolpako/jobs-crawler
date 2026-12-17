@@ -658,6 +658,68 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
+    void findSearchedSince_runsBeforeAndAfter_returnsCompleteSearchesAfterEarliestFirst() {
+        repository()
+                .insert(RunFixture.collect()
+                        .startedAt(STARTED_AT)
+                        .succeededAt(STARTED_AT.plusSeconds(30))
+                        .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .startedAt(STARTED_AT.plusSeconds(120))
+                        .succeededAt(STARTED_AT.plusSeconds(150))
+                        .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .startedAt(STARTED_AT.plusSeconds(60))
+                        .succeededAt(STARTED_AT.plusSeconds(90))
+                        .build());
+
+        assertThat(repository().findSearchedSince("jobsch", STARTED_AT))
+                .containsExactly(STARTED_AT.plusSeconds(60), STARTED_AT.plusSeconds(120));
+    }
+
+    @Test
+    void findSearchedSince_stoppedAtPageCap_returnsIt() {
+        repository()
+                .insert(RunFixture.collect()
+                        .withMarks(RunMark.PAGE_CAP)
+                        .startedAt(STARTED_AT.plusSeconds(60))
+                        .succeededAt(STARTED_AT.plusSeconds(90))
+                        .build());
+
+        assertThat(repository().findSearchedSince("jobsch", STARTED_AT)).containsExactly(STARTED_AT.plusSeconds(60));
+    }
+
+    @Test
+    void findSearchedSince_incompleteDryOrOtherSource_returnsEmpty() {
+        repository()
+                .insert(RunFixture.collect()
+                        .withMarks(RunMark.EMPTY)
+                        .startedAt(STARTED_AT.plusSeconds(60))
+                        .succeededAt(STARTED_AT.plusSeconds(90))
+                        .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .dryRun()
+                        .startedAt(STARTED_AT.plusSeconds(120))
+                        .succeededAt(STARTED_AT.plusSeconds(150))
+                        .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .withSource("linkedin")
+                        .startedAt(STARTED_AT.plusSeconds(180))
+                        .succeededAt(STARTED_AT.plusSeconds(210))
+                        .build());
+        repository()
+                .insert(RunFixture.collect()
+                        .startedAt(STARTED_AT.plusSeconds(240))
+                        .build());
+
+        assertThat(repository().findSearchedSince("jobsch", STARTED_AT)).isEmpty();
+    }
+
+    @Test
     void findLatestCollected_laterRunsFailedDryOrSkipped_returnsLatestOk() {
         Run collected = repository()
                 .insert(RunFixture.collect()

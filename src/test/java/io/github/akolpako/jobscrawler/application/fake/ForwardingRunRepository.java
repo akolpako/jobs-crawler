@@ -69,6 +69,11 @@ public abstract class ForwardingRunRepository implements RunRepository {
     }
 
     @Override
+    public List<Instant> findSearchedSince(String source, Instant after) {
+        return delegate.findSearchedSince(source, after);
+    }
+
+    @Override
     public Optional<Run> findLatestCollected() {
         return delegate.findLatestCollected();
     }

@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.domain.config.TitleOutcome;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.HardRule;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -416,6 +417,19 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
                 .filter(ref -> ref.source().equals(source) && wanted.contains(ref.externalId()))
                 .map(VacancyDocument.SourceRefDocument::externalId)
                 .collect(Collectors.toUnmodifiableSet());
+    }
+
+    @Override
+    public List<Vacancy> findClosedUnseen(String source, Collection<String> externalIds) {
+        if (externalIds.isEmpty()) {
+            return List.of();
+        }
+        return find(query(where("status")
+                .is(Keys.of(VacancyStatus.CLOSED))
+                .and(VacancyDocument.CLOSED_REASON)
+                .is(Keys.of(ClosedReason.UNSEEN))
+                .and("sources")
+                .elemMatch(Criteria.where("source").is(source).and("externalId").in(externalIds))));
     }
 
     @Override

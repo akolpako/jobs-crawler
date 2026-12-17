@@ -44,6 +44,11 @@ public abstract class ForwardingVacancyRepository implements VacancyRepository {
     }
 
     @Override
+    public List<Vacancy> findClosedUnseen(String source, Collection<String> externalIds) {
+        return delegate.findClosedUnseen(source, externalIds);
+    }
+
+    @Override
     public List<Vacancy> findMergedInto(String primaryId) {
         return delegate.findMergedInto(primaryId);
     }

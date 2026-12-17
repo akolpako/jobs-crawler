@@ -229,7 +229,8 @@ async function tour(film, page, request) {
 
   await film.open('/digest', 2600);
 
-  await film.click(stage('evaluate'), 2800);
+  await film.click(stage('evaluate'), 1500);
+  await film.click(page.locator('app-screen-nav').getByRole('button', { name: /^Filtered/ }), 2800);
   await film.click(page.locator('app-screen-nav').getByRole('button', { name: /^Rated/ }), 1800);
 
   await film.click(stage('review'), 2200);

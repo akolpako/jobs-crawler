@@ -134,8 +134,24 @@ describe('EvaluatePage', () => {
     http.verify();
   });
 
+  it.each(['/evaluate', '/evaluate?view=nothing'])(
+    'opens To evaluate at %s and marks it in the menu',
+    async (url) => {
+      await open(url);
+      await answer('/api/vacancies?page=0&status=fetched&status=passed', page([]));
+      await answer('/api/sources', []);
+      await answer('/api/evaluation/skipped', []);
+      await render();
+
+      expect(element.querySelector('app-waiting-view')).not.toBeNull();
+      expect(element.querySelector('app-screen-nav .rows [aria-current]')?.textContent).toContain(
+        'To evaluate',
+      );
+    },
+  );
+
   it('counts all filtered vacancies once, though one may count under several rules', async () => {
-    await open('/evaluate');
+    await open('/evaluate?view=filtered');
     await answer('/api/vacancies?page=0&status=filtered', page([]));
     await answer('/api/sources', []);
     await answer('/api/criteria/versions', []);
@@ -182,7 +198,7 @@ describe('EvaluatePage', () => {
   });
 
   it('lists filtered out by criterion, rated by band, waiting and runs in the side panel', async () => {
-    await open('/evaluate');
+    await open('/evaluate?view=filtered');
     await answer('/api/vacancies?page=0&status=filtered', page([]));
     await answer('/api/sources', []);
     await answer('/api/criteria/versions', []);
@@ -424,7 +440,7 @@ describe('EvaluatePage', () => {
   });
 
   it('reads the open list again once the pipeline shows the evaluation decided more', async () => {
-    await open('/evaluate');
+    await open('/evaluate?view=filtered');
     await answer('/api/vacancies?page=0&status=filtered', page([]));
     await answer('/api/sources', []);
     await answer('/api/criteria/versions', []);
@@ -604,7 +620,7 @@ describe('EvaluatePage', () => {
   });
 
   it('says above the list that the built-in evaluation stopped, with the button of the fix', async () => {
-    await open('/evaluate', false);
+    await open('/evaluate?view=filtered', false);
     await answer(
       '/api/pipeline',
       withBuiltIn({}, [attention({ kind: 'evaluation_failed', reason: 'key_rejected' })]),
@@ -744,7 +760,7 @@ describe('EvaluatePage', () => {
   });
 
   it('shows nothing of a list until it is read, then the list and its pane together', async () => {
-    await open('/evaluate');
+    await open('/evaluate?view=filtered');
     await answer('/api/vacancies?page=0&status=filtered', page([summary()]));
     await answer('/api/sources', []);
     await answer('/api/criteria/versions', []);
@@ -979,6 +995,9 @@ describe('EvaluatePage', () => {
     expect(element.querySelector('app-run-list .sub')?.textContent).toBe('6 of 9 filtered');
     expect(element.querySelector('[pane] app-attention .text')?.textContent).toBe(
       '3 vacancies were not returned in time; they wait for evaluation again.',
+    );
+    expect(element.querySelector('[pane] app-attention a.btn')?.getAttribute('href')).toBe(
+      '/evaluate?view=waiting',
     );
     expect(element.querySelector('[pane] app-kv')?.textContent).toContain('Agent');
     expect(element.querySelector('[pane] .notice-error')?.textContent).toBe('Lease expired');

@@ -113,7 +113,7 @@ export class EvaluatePage {
   protected readonly t = inject(I18n).t;
   protected readonly pipeline = inject(PipelineStore);
 
-  /** From the query; `filtered` when absent or unknown. */
+  /** From the query; `waiting` (To evaluate) when absent or unknown. */
   readonly view = input<string>();
   /** A hard filter key in `filtered`, a group key in `rated`; absent for all. */
   readonly key = input<string>();
@@ -130,7 +130,7 @@ export class EvaluatePage {
   /** The skipped vacancies are a mark inside To evaluate: an old link to their list opens it. */
   protected readonly current = computed<EvaluateView>(() => {
     const view = this.view() === 'skipped' ? 'waiting' : (this.view() as EvaluateView);
-    return VIEWS.includes(view) ? view : 'filtered';
+    return VIEWS.includes(view) ? view : 'waiting';
   });
   protected readonly selected = computed(() => {
     const key = this.key();

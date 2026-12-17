@@ -29,6 +29,7 @@ describe('attentionItems', () => {
       ['fail', 'Halden Pay closed Tech Lead you are preparing.', 'Open', '/vacancy/v1'],
       ['idle', '9 vacancies wait for evaluation.', 'Evaluate', '/evaluate'],
     ]);
+    expect(items[3].queryParams).toEqual({ view: 'waiting' });
   });
 
   it('puts the error the server sends in brackets at the end', () => {

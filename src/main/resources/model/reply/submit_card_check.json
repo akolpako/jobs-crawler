@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdicts"],
+  "properties": {
+    "verdicts": {
+      "type": "array",
+      "description": "One verdict per card of the list",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["vacancyId", "role", "verdict"],
+        "properties": {
+          "vacancyId": {"type": "string", "description": "A card of the list"},
+          "role": {"type": "string", "description": "The role of this card, copied from the list"},
+          "verdict": {"type": "string", "enum": ["reject", "later", "download"]},
+          "rules": {
+            "type": "array",
+            "description": "For a reject only: every hard rule whose fail the card itself shows, each once, each with its own quote",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["criterion", "quote"],
+              "properties": {
+                "criterion": {"type": "string", "description": "The key of a hard rule whose fail the card shows"},
+                "quote": {"type": "string", "description": "The words that show this rule failing, character for character, from the role, the company, the city or a fact of attrs"},
+                "found": {"type": "string", "description": "In up to three words in language, at most 30 characters, what the card shows for this rule, e.g. Frontend role; product and tech names as written"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

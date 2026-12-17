@@ -6,6 +6,8 @@ import java.util.List;
 public enum GuidePart {
     /** The verdicts on the hard rules. */
     FILTER,
+    /** The verdicts on the cards of vacancies before their texts are downloaded. */
+    CARD_CHECK,
     /** The answers on the sites' spellings of places. */
     PLACES,
     /** The pluses, minuses, marks and summary of a rating. */

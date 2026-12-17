@@ -6,6 +6,9 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmi
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
@@ -18,6 +21,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.evaluation.CardVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
@@ -52,7 +56,30 @@ public final class FakeEvaluationModel implements EvaluationModel {
     private Function<BriefCall, BriefReply> otherBriefs = FakeEvaluationModel::plainBrief;
     private final Deque<Function<TranslationCall, TranslationReply>> translationScript = new ArrayDeque<>();
     private final List<TranslationCall> translationCalls = new ArrayList<>();
+    private final List<CardCall> cardCalls = new ArrayList<>();
     private boolean searchesWeb = true;
+
+    public List<CardCall> cardCalls() {
+        return List.copyOf(cardCalls);
+    }
+
+    /** Lets the text of every card be downloaded. */
+    @Override
+    public CardReply screenCards(CardCall call) {
+        cardCalls.add(call);
+        return new CardReply.Answered(
+                call.cards().stream()
+                        .map(card -> new CardSubmission(
+                                Objects.requireNonNull(card.id(), "a stored card has an id"),
+                                card.role(),
+                                CardVerdict.DOWNLOAD))
+                        .toList(),
+                USAGE,
+                "{}",
+                List.of(),
+                null,
+                0);
+    }
 
     /** Answers the next translation call so; once the script is used up by {@link #fromGerman}. */
     public FakeEvaluationModel thenTranslates(Function<TranslationCall, TranslationReply> reply) {

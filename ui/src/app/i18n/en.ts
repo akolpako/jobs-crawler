@@ -545,7 +545,16 @@ export const en = {
         (until ? `, and the cooldown after blocks until ${until} ends.` : '.'),
       resetDone: (name: string, perDay: number) =>
         `Limits reset. ${name} may send ${num(perDay)} requests today and run now.`,
-      card: { collect: 'Collect', discard: 'Discard', save: 'Save' },
+      card: {
+        collect: 'Collect',
+        discard: 'Discard',
+        save: 'Save',
+        cardCheck: 'Check cards with the model before downloading',
+        cardCheckSends:
+          'The role, company, city and other details of each new card go to the model provider, with your active hard rules and notes.',
+        cardCheckNoKey: 'Needs an API key:',
+        aiSettings: 'Settings → AI',
+      },
     },
     places: {
       title: 'Places',

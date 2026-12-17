@@ -8,6 +8,7 @@ import {
   newLocation,
   reachOf,
   reachWords,
+  rebaseSource,
   showLimit,
   SourceDraft,
   toDraft,
@@ -55,6 +56,15 @@ describe('sources draft', () => {
     expect(changed.keywords.map(wordState)).toEqual(['changed', 'removed', 'new']);
   });
 
+  it('counts, saves and keeps over a newer version the switch of the card check', () => {
+    const draft = { ...toDraft(SAVED), cardCheck: true };
+
+    expect(changesOf(draft)).toEqual({ changed: 1, added: 0, removed: 0 });
+    expect(toEdit(draft).cardCheck).toBe(true);
+    expect(rebaseSource(draft, { ...SAVED, version: 5 }).cardCheck).toBe(true);
+    expect(rebaseSource(toDraft(SAVED), { ...SAVED, cardCheck: true }).cardCheck).toBe(true);
+  });
+
   it('counts each keyword in each location, and each keyword once without locations', () => {
     const draft = toDraft(SAVED);
     const reach = reachOf(draft);
@@ -83,6 +93,7 @@ describe('sources draft', () => {
       }),
     ).toEqual({
       enabled: false,
+      cardCheck: false,
       keywords: ['Kotlin'],
       locations: [
         { query: 'Bern', placeId: null },

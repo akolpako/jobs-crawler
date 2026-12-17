@@ -1,5 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SourceBadge } from '../../api/source';
 import { CardMessage, SourceCard } from './source-card';
 
@@ -12,10 +13,13 @@ import { CardMessage, SourceCard } from './source-card';
       [badge]="badge()"
       [adapter]="adapter()"
       [enabled]="enabled()"
+      [cardCheck]="cardCheck()"
+      [keyStored]="keyStored()"
       [dirty]="dirty()"
       [busy]="busy()"
       [message]="message()"
       (toggled)="toggled.push($event)"
+      (cardCheckToggled)="checkToggled.push($event)"
       (save)="saved = saved + 1"
       (discard)="discarded = discarded + 1"
     >
@@ -29,16 +33,20 @@ class Host {
   readonly badge = signal<SourceBadge | null>({ name: 'jobs.ch', letter: 'J', color: '#1f4fd1' });
   readonly adapter = signal(true);
   readonly enabled = signal(true);
+  readonly cardCheck = signal(false);
+  readonly keyStored = signal<boolean | null>(null);
   readonly dirty = signal(false);
   readonly busy = signal(false);
   readonly message = signal<CardMessage | null>(null);
   readonly toggled: boolean[] = [];
+  readonly checkToggled: boolean[] = [];
   saved = 0;
   discarded = 0;
 }
 
 describe('SourceCard', () => {
   function render(change: (host: Host) => void = () => undefined) {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(Host);
     change(fixture.componentInstance);
     fixture.detectChanges();
@@ -116,6 +124,56 @@ describe('SourceCard', () => {
     ]);
     expect([host.saved, host.discarded, host.toggled]).toEqual([1, 1, []]);
     expect(toggle.checked).toBe(true);
+  });
+
+  describe('card check', () => {
+    const check = (element: HTMLElement) =>
+      element.querySelector<HTMLInputElement>('.check input[role="switch"]');
+
+    it('is left out while it is unknown whether a key is stored, and without an adapter', () => {
+      expect(check(render().element)).toBeNull();
+      TestBed.resetTestingModule();
+
+      const { element } = render((host) => {
+        host.adapter.set(false);
+        host.keyStored.set(true);
+      });
+
+      expect(check(element)).toBeNull();
+    });
+
+    it('shows the draft, says what goes to the provider and emits the flipped switch', () => {
+      const { element, host } = render((h) => {
+        h.keyStored.set(true);
+        h.cardCheck.set(true);
+      });
+      const input = check(element)!;
+
+      expect(input.closest('label')?.textContent?.trim()).toBe(
+        'Check cards with the model before downloading',
+      );
+      expect(input.checked).toBe(true);
+      expect(input.disabled).toBe(false);
+      const about = element.querySelector(`#${input.getAttribute('aria-describedby')}`);
+      expect(about?.textContent).toContain('go to the model provider');
+      expect(element.querySelector('.check a')).toBeNull();
+
+      input.click();
+
+      expect(host.checkToggled).toEqual([false]);
+    });
+
+    it('cannot be switched without a key and links to where the key is entered', () => {
+      const { element, host } = render((h) => h.keyStored.set(false));
+      const input = check(element)!;
+
+      input.click();
+
+      expect(input.disabled).toBe(true);
+      expect(host.checkToggled).toEqual([]);
+      expect(element.querySelector('.check a')?.getAttribute('href')).toBe('/settings/ai');
+      expect(element.querySelector('.check')?.textContent).toContain('Needs an API key:');
+    });
   });
 
   it('shows the message of the last save', () => {

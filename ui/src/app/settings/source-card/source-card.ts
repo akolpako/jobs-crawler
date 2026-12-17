@@ -1,4 +1,5 @@
 import { Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { I18n } from '../../i18n/i18n';
 import { SourceBadge } from '../../api/source';
 import { SaveConflict } from '../../shared/save-conflict/save-conflict';
@@ -13,13 +14,14 @@ export interface CardMessage {
 /**
  * One source in Settings: a bordered card with the badge, the name and the switch "Collect", which alone says on or
  * off, in its head. The lists are projected into
- * the body, the limits into `[limits]` across the whole card under it, the summary into `[foot]`. While
+ * the body; under it stands the switch of the card check, which needs a stored provider key. The limits go into
+ * `[limits]` across the whole card, the summary into `[foot]`. While
  * the card's draft differs from what is saved, the foot offers Discard and Save. A source without an adapter cannot
  * be switched on. The card keeps no draft: the page does.
  */
 @Component({
   selector: 'app-source-card',
-  imports: [SaveConflict, WriteControl],
+  imports: [SaveConflict, WriteControl, RouterLink],
   template: `
     <section class="src" [class.dirty]="dirty()" [attr.aria-label]="name()">
       <div class="head">
@@ -45,6 +47,31 @@ export interface CardMessage {
         </label>
       </div>
       <div class="body"><ng-content /></div>
+      @if (adapter() && keyStored() !== null) {
+        <div class="check">
+          <label class="switch">
+            <input
+              type="checkbox"
+              role="switch"
+              [checked]="cardCheck()"
+              [disabled]="!keyStored()"
+              [appWrite]="busy()"
+              [attr.aria-describedby]="id() + '-check-about'"
+              (change)="cardCheckSwitched($event)"
+            />
+            {{ w().cardCheck }}
+          </label>
+          <div class="about" [id]="id() + '-check-about'">
+            <p>{{ w().cardCheckSends }}</p>
+            @if (!keyStored()) {
+              <p>
+                {{ w().cardCheckNoKey }}
+                <a class="link" routerLink="/settings/ai">{{ w().aiSettings }}</a>
+              </p>
+            }
+          </div>
+        </div>
+      }
       <ng-content select="[limits]" />
       <div class="messages" aria-live="polite">
         @if (message(); as note) {
@@ -139,6 +166,16 @@ export interface CardMessage {
     .body {
       padding: 0 14px 12px;
     }
+    .check {
+      padding: 0 14px 12px;
+    }
+    .about {
+      color: var(--muted);
+      font-size: var(--t-meta);
+    }
+    .about p {
+      margin: 4px 0 0;
+    }
     .msg,
     .refused {
       margin: 12px 14px;
@@ -184,9 +221,13 @@ export class SourceCard {
   readonly adapter = input(true);
   /** The switch as the draft has it. */
   readonly enabled = input(false);
+  /** The switch of the card check as the draft has it. */
+  readonly cardCheck = input(false);
+  /** Whether a provider key is stored; `null` while that is unknown, which leaves the card check out. */
+  readonly keyStored = input<boolean | null>(null);
   /** The draft differs from what is saved. */
   readonly dirty = input(false);
-  /** A write of this source is on its way: the switch and the buttons take no press. */
+  /** A write of this source is on its way: the switches and the buttons take no press. */
   readonly busy = input(false);
   readonly message = input<CardMessage | null>(null);
   /** The server's words of a save refused as stale: the save waits until the source is read again. */
@@ -194,11 +235,17 @@ export class SourceCard {
 
   /** The user flips the switch. */
   readonly toggled = output<boolean>();
+  /** The user flips the switch of the card check. */
+  readonly cardCheckToggled = output<boolean>();
   readonly save = output<void>();
   readonly discard = output<void>();
   readonly reloaded = output<void>();
 
   protected switched(event: Event): void {
     this.toggled.emit((event.target as HTMLInputElement).checked);
+  }
+
+  protected cardCheckSwitched(event: Event): void {
+    this.cardCheckToggled.emit((event.target as HTMLInputElement).checked);
   }
 }

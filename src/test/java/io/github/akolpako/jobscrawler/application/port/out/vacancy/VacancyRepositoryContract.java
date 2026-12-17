@@ -686,6 +686,25 @@ public abstract class VacancyRepositoryContract {
     }
 
     @Test
+    void countBySource_vacanciesInSeveralStatuses_countsThoseOfTheStatusPerSource() {
+        repository().insert(discovered("jobsch", "a1"));
+        Vacancy onBoth = repository().insert(discovered("jobsch", "a2"));
+        repository()
+                .update(withExtraSource(
+                        withExtraSource(
+                                onBoth,
+                                new SourceRef(
+                                        "jobsch", "a3", "https://www.jobs.ch/en/vacancies/detail/a3/", null, NOW)),
+                        new SourceRef("linkedin", "l1", "https://www.linkedin.com/jobs/view/l1/", null, NOW)));
+        Vacancy fetched = repository().insert(discovered("jobsch", "a4"));
+        fetched.attachText("Java.", Attrs.NONE, LATER);
+        repository().update(fetched);
+
+        assertThat(repository().countBySource(VacancyStatus.DISCOVERED))
+                .containsOnly(entry("jobsch", 2L), entry("linkedin", 1L));
+    }
+
+    @Test
     void countByPlace_vacanciesInSeveralPlaces_countsEachPlace() {
         storedIn("a1", "Zug");
         storedIn("a2", "Zug, Baar");

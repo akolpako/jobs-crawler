@@ -40,6 +40,7 @@ const LINKEDIN = source('linkedin', {
   nextRunReason: 'blocked',
   blockedInARow: 2,
   blockedSearchPage: null,
+  textsWaiting: 0,
   version: 1,
 });
 const SWISSDEVJOBS = source('swissdevjobs', {

@@ -499,6 +499,15 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
     }
 
     @Override
+    public Map<String, Long> countBySource(VacancyStatus status) {
+        return count(Aggregation.newAggregation(
+                Aggregation.match(where("status").is(Keys.of(status))),
+                Aggregation.unwind("sources"),
+                Aggregation.group("_id", "sources.source"),
+                Aggregation.group("source").count().as("count")));
+    }
+
+    @Override
     public Map<String, Long> countByPlace() {
         return count(Aggregation.newAggregation(
                 Aggregation.unwind(VacancyDocument.PLACE_IDS),

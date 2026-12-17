@@ -32,6 +32,8 @@ import org.jspecify.annotations.Nullable;
  *                      {@code null} when {@code nextRunReason} is not {@code blocked}, the refused request was not a
  *                      search or the page was not recorded
  * @param limitsResetAt when the source's limits were last reset by hand; {@code null} when they never were
+ * @param textsWaiting vacancies of the source whose text is not loaded yet; a run loads at most
+ *                      {@code limits.textsPerRun} of them, freshest first
  * @param version       the version to send back with a change
  */
 record SourceBody(
@@ -50,6 +52,7 @@ record SourceBody(
         @Nullable Integer blockedInARow,
         @Nullable Integer blockedSearchPage,
         @Nullable Instant limitsResetAt,
+        long textsWaiting,
         long version) {
 
     static SourceBody from(SourceOverview overview) {
@@ -72,6 +75,7 @@ record SourceBody(
                 next instanceof NextRun.Blocked blocked ? blocked.inARow() : null,
                 next instanceof NextRun.Blocked blocked ? blocked.searchPage() : null,
                 overview.limitsResetAt(),
+                overview.textsWaiting(),
                 Objects.requireNonNull(config.version(), "stored source config has no version"));
     }
 

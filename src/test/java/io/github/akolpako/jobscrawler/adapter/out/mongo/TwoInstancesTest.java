@@ -523,7 +523,8 @@ class TwoInstancesTest {
             return new CollectService(collectLock, journal, preparation, executor, Clock.systemUTC());
         }
 
-        final SourceUsage usage = new SourceUsage(runs, new MongoRequestBudget(mongo), resets, pipelineClock);
+        final SourceUsage usage = new SourceUsage(
+                runs, new MongoRequestBudget(mongo), resets, pipelineClock, new MongoVacancyRepository(mongo));
         final SourceAdapters jobschOnly = new SourceAdapters(List.of(new FakeVacancySource("jobsch")));
 
         SourceLimitsReset limitsReset() {

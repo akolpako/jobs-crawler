@@ -77,6 +77,7 @@ export function source(id: string, overrides: Partial<SourceConfig> = {}): Sourc
     nextRunReason: null,
     blockedInARow: null,
     blockedSearchPage: null,
+    textsWaiting: 0,
     limitsResetAt: null,
     version: 0,
     ...overrides,

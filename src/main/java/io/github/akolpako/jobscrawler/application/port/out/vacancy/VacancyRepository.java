@@ -61,6 +61,12 @@ public interface VacancyRepository {
 
     long countByStatus(VacancyStatus status);
 
+    /**
+     * How many vacancies in {@code status} each source knows, by source id; sources without any are left out. A vacancy
+     * with several postings of one source counts once.
+     */
+    Map<String, Long> countBySource(VacancyStatus status);
+
     /** The {@link VacancyStatus#TITLE_REJECTED} vacancies, without their texts and history. */
     List<TitleRejection> findTitleRejections();
 

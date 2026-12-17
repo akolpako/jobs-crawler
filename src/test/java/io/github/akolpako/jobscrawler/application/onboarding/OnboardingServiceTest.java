@@ -113,7 +113,12 @@ class OnboardingServiceTest {
                 sources,
                 new SourceAdapters(List.of(
                         new FakeVacancySource("jobsch").withCountries("CH"), new FakeVacancySource("linkedin"))),
-                new SourceUsage(new FakeRunRepository(), new FakeRequestBudget(), new FakeLimitResets(), pipelineClock),
+                new SourceUsage(
+                        new FakeRunRepository(),
+                        new FakeRequestBudget(),
+                        new FakeLimitResets(),
+                        pipelineClock,
+                        vacancies),
                 places);
         PlaceService placeService = new PlaceService(
                 new PlaceStores(places, vacancies, sources),

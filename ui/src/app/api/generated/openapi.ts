@@ -2701,6 +2701,8 @@ export interface components {
             /** Format: uri */
             readonly termsUrl: string | null;
             /** Format: int64 */
+            readonly textsWaiting: number;
+            /** Format: int64 */
             readonly version: number;
         };
         readonly SourceLimitsBody: {

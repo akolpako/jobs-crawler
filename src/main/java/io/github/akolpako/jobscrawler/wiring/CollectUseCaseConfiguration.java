@@ -118,7 +118,12 @@ class CollectUseCaseConfiguration {
     }
 
     @Bean
-    SourceUsage sourceUsage(RunRepository runs, RequestBudget budget, LimitResets resets, PipelineClock clock) {
-        return new SourceUsage(runs, budget, resets, clock);
+    SourceUsage sourceUsage(
+            RunRepository runs,
+            RequestBudget budget,
+            LimitResets resets,
+            PipelineClock clock,
+            VacancyRepository vacancies) {
+        return new SourceUsage(runs, budget, resets, clock, vacancies);
     }
 }

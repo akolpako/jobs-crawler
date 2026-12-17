@@ -57,7 +57,8 @@ class SourceControllerTest {
             URI.create("https://www.example.com/terms"),
             40,
             new NextRun.Interval(Instant.parse("2026-11-15T10:30:00Z")),
-            null);
+            null,
+            17);
     private static final Instant RESET_AT = Instant.parse("2026-12-02T14:05:00Z");
     private static final String JOBSCH_AS_UI_SENDS_IT = """
             {"id": "jobsch", "enabled": true,
@@ -70,7 +71,7 @@ class SourceControllerTest {
             "termsUrl": "https://www.example.com/terms",
             "requestsToday": 40,
             "nextRunAt": "2026-11-15T10:30:00Z", "nextRunReason": "interval", "blockedInARow": null, "blockedSearchPage": null,
-            "limitsResetAt": null, "version": 3""");
+            "limitsResetAt": null, "textsWaiting": 17, "version": 3""");
 
     @Autowired
     private MockMvcTester mvc;
@@ -101,7 +102,7 @@ class SourceControllerTest {
     @Test
     void resetLimits_known_returnsSourceWithResetTime() {
         given(limits.resetLimits("jobsch"))
-                .willReturn(new SourceOverview(JOBSCH, null, Set.of(), null, 0, null, RESET_AT));
+                .willReturn(new SourceOverview(JOBSCH, null, Set.of(), null, 0, null, RESET_AT, 0));
 
         assertThat(mvc.post().uri("/api/sources/jobsch/reset-limits"))
                 .hasStatusOk()
@@ -191,10 +192,12 @@ class SourceControllerTest {
 
     @Test
     void list_sourceWithoutAdapter_saysSoWithoutBadge() {
-        given(configure.sources()).willReturn(List.of(new SourceOverview(JOBSCH, null, Set.of(), null, 0, null, null)));
+        given(configure.sources())
+                .willReturn(List.of(new SourceOverview(JOBSCH, null, Set.of(), null, 0, null, null, 153)));
 
         assertThat(mvc.get().uri("/api/sources")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
-                [{"id": "jobsch", "adapter": false, "badge": null, "termsUrl": null, "requestsToday": 0, "nextRunAt": null}]""");
+                [{"id": "jobsch", "adapter": false, "badge": null, "termsUrl": null, "requestsToday": 0, "nextRunAt": null,
+                  "textsWaiting": 153}]""");
     }
 
     @Test
@@ -207,7 +210,8 @@ class SourceControllerTest {
                         null,
                         3,
                         new NextRun.Blocked(Instant.parse("2026-11-16T03:10:00Z"), 2, 3),
-                        null)));
+                        null,
+                        0)));
 
         assertThat(mvc.get().uri("/api/sources")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 [{"id": "jobsch", "nextRunAt": "2026-11-16T03:10:00Z", "nextRunReason": "blocked",
@@ -305,7 +309,14 @@ class SourceControllerTest {
     void put_linkedLocation_returnsItWithItsPlace() {
         given(configure.sources())
                 .willReturn(List.of(new SourceOverview(
-                        jobschIn(new SourceLocation("Zurich", "place-zurich")), null, Set.of(), null, 0, null, null)));
+                        jobschIn(new SourceLocation("Zurich", "place-zurich")),
+                        null,
+                        Set.of(),
+                        null,
+                        0,
+                        null,
+                        null,
+                        0)));
 
         assertThat(mvc.put()
                         .uri("/api/sources/jobsch")

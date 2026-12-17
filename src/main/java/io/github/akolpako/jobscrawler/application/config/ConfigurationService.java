@@ -67,9 +67,7 @@ public class ConfigurationService implements ConfigureUseCase, MainLanguageQuery
 
     @Override
     public List<SourceOverview> sources() {
-        return sources.findAll().stream()
-                .map(config -> usage.overview(config, adapters))
-                .toList();
+        return usage.overviews(sources.findAll(), adapters);
     }
 
     @Override

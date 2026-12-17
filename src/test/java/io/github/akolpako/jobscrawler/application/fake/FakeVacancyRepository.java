@@ -463,6 +463,15 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
     }
 
     @Override
+    public synchronized Map<String, Long> countBySource(VacancyStatus status) {
+        return vacancies.values().stream()
+                .filter(vacancy -> vacancy.status() == status)
+                .flatMap(vacancy ->
+                        vacancy.sources().stream().map(SourceRef::source).distinct())
+                .collect(Collectors.groupingBy(source -> source, Collectors.counting()));
+    }
+
+    @Override
     public synchronized Map<String, Long> countByPlace() {
         return vacancies.values().stream()
                 .flatMap(vacancy -> vacancy.placeIds().stream())

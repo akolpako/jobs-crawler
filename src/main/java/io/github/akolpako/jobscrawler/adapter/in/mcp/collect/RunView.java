@@ -16,6 +16,8 @@ import org.jspecify.annotations.Nullable;
  * @param model    the model the evaluating agent named; {@code null} for a collect run and when it named none
  * @param builtInRunId the run of the built-in evaluation whose batch opened this filter or rating record; {@code
  *     null} when the agent's batch did, and for every other stage
+ * @param cardCheck what the card check of a collect run did; {@code null} for every other run and a collect run that
+ *     checked no cards
  */
 public record RunView(
         String id,
@@ -32,7 +34,8 @@ public record RunView(
         @Nullable Instant finishedAt,
         @Nullable RefusalView refusal,
         @Nullable String model,
-        @Nullable String builtInRunId) {
+        @Nullable String builtInRunId,
+        @Nullable CardCheckView cardCheck) {
 
     public static RunView from(Run run) {
         return new RunView(
@@ -50,6 +53,7 @@ public record RunView(
                 run.finishedAt().orElse(null),
                 RefusalView.from(run),
                 run.model(),
-                run.builtInRunId());
+                run.builtInRunId(),
+                run.cardCheck().map(CardCheckView::from).orElse(null));
     }
 }

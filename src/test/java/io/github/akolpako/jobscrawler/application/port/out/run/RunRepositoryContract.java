@@ -14,6 +14,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.NextAttempt;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
@@ -223,6 +224,21 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
+    void insert_collectRunWithCardCheck_isReadBackWhole() {
+        Run stored = repository()
+                .insert(RunFixture.collect()
+                        .withCardModel("claude-haiku-5-5")
+                        .withUsage("claude-haiku-5-5", "0.04")
+                        .withUsage("claude-x", null)
+                        .withCardCounters(40, 25, 5, 2)
+                        .withCardOutcome(CardCheckOutcome.LIMIT_COST)
+                        .succeededAt(FINISHED_AT)
+                        .build());
+
+        RunAssert.assertThat(repository().findById(stored.id()).orElseThrow()).hasSameStateAs(stored);
+    }
+
+    @Test
     void insert_secondCallOfTheSameTarget_throwsDuplicate() {
         repository().insert(RunFixture.cvReview().startedAt(STARTED_AT).build());
 
@@ -269,6 +285,7 @@ public abstract class RunRepositoryContract {
                 Set.of(),
                 List.of(),
                 STARTED_AT,
+                null,
                 null,
                 null,
                 null,

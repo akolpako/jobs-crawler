@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
@@ -86,6 +87,36 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
                                 .append("requests", 25)
                                 .append("closed", 2)
                                 .append("merged", 4));
+    }
+
+    @Test
+    void insert_collectRunWithCardCheck_storesItsKeys() {
+        Run stored = repository.insert(RunFixture.collect()
+                .withCardCounters(40, 25, 5, 2)
+                .withCardOutcome(CardCheckOutcome.NO_KEY)
+                .build());
+
+        documents
+                .assertThat(RunDocument.COLLECTION, stored.id())
+                .hasField(
+                        "cardCheck",
+                        new Document("usage", List.of())
+                                .append("judged", 40)
+                                .append("rejected", 25)
+                                .append("deferred", 5)
+                                .append("unanswered", 2)
+                                .append("outcome", "no_key"));
+    }
+
+    @Test
+    void findById_collectRunStoredWithoutCardCheck_readsNone() {
+        Run stored = repository.insert(RunFixture.collect().withCardCheck().build());
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(stored.id()))),
+                new Update().unset("cardCheck"),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(stored.id())).get(RunAssert.RUN).hasNoCardCheck();
     }
 
     @Test

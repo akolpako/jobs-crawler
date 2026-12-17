@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,6 +44,16 @@ class RunTest {
 
     private static RunSnapshot snapshot(
             Run run, RunStage stage, RunState state, String builtInRunId, BuiltInEvaluation builtIn) {
+        return snapshot(run, stage, state, builtInRunId, builtIn, null);
+    }
+
+    private static RunSnapshot snapshot(
+            Run run,
+            RunStage stage,
+            RunState state,
+            String builtInRunId,
+            BuiltInEvaluation builtIn,
+            CardCheckRun cardCheck) {
         return new RunSnapshot(
                 "r1",
                 stage,
@@ -62,6 +73,7 @@ class RunTest {
                 builtInRunId,
                 builtIn,
                 null,
+                cardCheck,
                 1L,
                 List.of());
     }
@@ -94,6 +106,131 @@ class RunTest {
         Run run = Run.start(RunStage.COLLECT, "jobsch", false, STARTED_AT);
 
         assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.COLLECT, RunState.RUNNING, "evaluate-1", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void restore_filterWithCardCheck_throws() {
+        Run run = RunFixture.collect().withCardCheck().build();
+        CardCheckRun cardCheck = run.cardCheck().orElseThrow();
+
+        assertThatThrownBy(() -> Run.restore(snapshot(run, RunStage.FILTER, RunState.RUNNING, null, null, cardCheck)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void startCardCheck_collectRun_hasNoModelNoCardsAndNoOutcome() {
+        Run run = RunFixture.collect().build();
+
+        run.startCardCheck();
+
+        RunAssert.assertThat(run)
+                .hasCardCheck(new CardCheckRun(null, List.of(), CardCheckCounters.ZERO, null))
+                .hasModelCost("0.00");
+    }
+
+    @ParameterizedTest
+    @MethodSource("runsOfOtherStages")
+    void startCardCheck_runOfAnotherStage_throws(Run run) {
+        assertThatThrownBy(run::startCardCheck).isInstanceOf(IllegalStateException.class);
+    }
+
+    private static Stream<Run> runsOfOtherStages() {
+        return Stream.of(
+                RunFixture.evaluation(RunStage.FILTER).build(),
+                RunFixture.evaluation(RunStage.RATING).build(),
+                RunFixture.builtIn().build(),
+                RunFixture.cvReview().build());
+    }
+
+    @Test
+    void startCardCheck_secondOne_throws() {
+        Run run = RunFixture.collect().withCardCheck().build();
+
+        assertThatThrownBy(run::startCardCheck).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void used_collectRunWithoutCardCheck_throws() {
+        Run run = RunFixture.collect().build();
+
+        assertThatThrownBy(() -> run.used(HAIKU, TokenUsage.NONE, BigDecimal.ONE))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void used_twoCallsOfOneModel_sumsThem() {
+        Run run = RunFixture.collect().withCardModel(HAIKU).build();
+
+        run.used(HAIKU, new TokenUsage(1000, 100, 20, 30, 1), new BigDecimal("0.01"));
+        run.used(HAIKU, new TokenUsage(500, 50, 5, 5, 0), new BigDecimal("0.02"));
+
+        RunAssert.assertThat(run)
+                .hasCardCheck(new CardCheckRun(
+                        HAIKU,
+                        List.of(new ModelUsage(HAIKU, new TokenUsage(1500, 150, 25, 35, 1), new BigDecimal("0.03"))),
+                        CardCheckCounters.ZERO,
+                        null))
+                .hasModelCost("0.03");
+    }
+
+    @Test
+    void used_modelOfUnknownPrice_leavesTheCostUnknown() {
+        Run run = RunFixture.collect().withCardCheck().withUsage(HAIKU, "0.01").build();
+
+        run.used("claude-x", TokenUsage.NONE, null);
+
+        RunAssert.assertThat(run).hasModelCost(null);
+    }
+
+    @Test
+    void cardChecked_twice_sumsTheCounters() {
+        Run run = RunFixture.collect().withCardCounters(10, 4, 2, 1).build();
+
+        run.cardChecked(new CardCheckCounters(5, 1, 1, 2));
+
+        RunAssert.assertThat(run)
+                .hasCardCheck(new CardCheckRun(null, List.of(), new CardCheckCounters(15, 5, 3, 3), null));
+    }
+
+    @Test
+    void chooseCardModel_secondOne_throws() {
+        Run run = RunFixture.collect().withCardModel(HAIKU).build();
+
+        assertThatThrownBy(() -> run.chooseCardModel(HAIKU)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void endCardCheck_goingCheck_recordsTheOutcomeAndTheRunGoesOn() {
+        Run run = RunFixture.collect().withCardCheck().build();
+
+        run.endCardCheck(CardCheckOutcome.NO_KEY);
+
+        RunAssert.assertThat(run)
+                .hasStatus(RunStatus.RUNNING)
+                .hasCardCheck(new CardCheckRun(null, List.of(), CardCheckCounters.ZERO, CardCheckOutcome.NO_KEY));
+    }
+
+    @ParameterizedTest
+    @MethodSource("changesOfACardCheck")
+    void cardCheck_changedAfterItsEnd_throws(Consumer<Run> change) {
+        Run run = RunFixture.collect().withCardOutcome(CardCheckOutcome.DONE).build();
+
+        assertThatThrownBy(() -> change.accept(run)).isInstanceOf(IllegalStateException.class);
+    }
+
+    private static Stream<Consumer<Run>> changesOfACardCheck() {
+        return Stream.of(
+                run -> run.chooseCardModel(HAIKU),
+                run -> run.used(HAIKU, TokenUsage.NONE, BigDecimal.ONE),
+                run -> run.cardChecked(CardCheckCounters.ZERO),
+                run -> run.endCardCheck(CardCheckOutcome.DONE));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1,0,0,0", "0,-1,0,0", "0,0,-1,0", "0,0,0,-1", "3,2,2,0"})
+    void cardCheckCounters_notAddingUp_throws(int judged, int rejected, int deferred, int unanswered) {
+        assertThatThrownBy(() -> new CardCheckCounters(judged, rejected, deferred, unanswered))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

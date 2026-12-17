@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
  *                        when the agent opened it, and for every other stage
  * @param builtIn         exactly for a run of the stage {@link RunStage#EVALUATE}
  * @param cvAdvice        exactly for a run of the stage {@link RunStage#CV}
+ * @param cardCheck       only for a collect run whose cards a model judged
  * @param version         the stored version; {@code null} for a document stored before versions existed and for a run
  *                        of a list, which is not written back
  * @param requests        the attempts the run sent to a site that keeps a journal of them; empty for every other
@@ -43,5 +44,6 @@ public record RunSnapshot(
         @Nullable String builtInRunId,
         @Nullable BuiltInEvaluation builtIn,
         @Nullable CvAdviceRun cvAdvice,
+        @Nullable CardCheckRun cardCheck,
         @Nullable Long version,
         List<SourceRequest> requests) {}

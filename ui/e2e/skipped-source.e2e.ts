@@ -75,6 +75,7 @@ function runOf(source: string, pause: Pause | null) {
     builtInRunId: null,
     builtIn: null,
     cvAdvice: null,
+    cardCheck: null,
     pause,
     refusal: null,
     startedAt: FRIDAY_13_NOV_ZURICH.toISOString(),

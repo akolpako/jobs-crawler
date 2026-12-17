@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.model.ModelSpending;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -54,6 +55,35 @@ class ModelUsageServiceTest {
         ModelSpending spending = service.usage(30);
 
         assertThat(spending).isEqualTo(new ModelSpending(30, 3, new BigDecimal("0.92"), 1));
+    }
+
+    @Test
+    void usage_collectRunsOfPeriod_countsThoseWhoseCardCheckCalledAModel() {
+        runs.insert(RunFixture.collect()
+                .startedAt(TEN_DAYS_AGO)
+                .withCardCheck()
+                .withUsage("claude-haiku-5-5", "0.07")
+                .succeededAt(TEN_DAYS_AGO.plusSeconds(60))
+                .build());
+        runs.insert(RunFixture.collect()
+                .startedAt(NOW.minus(Duration.ofDays(2)))
+                .withCardCheck()
+                .withUsage("claude-x", null)
+                .succeededAt(NOW.minus(Duration.ofDays(2)).plusSeconds(60))
+                .build());
+        runs.insert(RunFixture.collect()
+                .startedAt(NOW.minus(Duration.ofDays(1)))
+                .withCardOutcome(CardCheckOutcome.NO_KEY)
+                .succeededAt(NOW.minus(Duration.ofDays(1)).plusSeconds(60))
+                .build());
+        runs.insert(RunFixture.collect()
+                .startedAt(NOW.minus(Duration.ofHours(1)))
+                .succeededAt(NOW)
+                .build());
+
+        ModelSpending spending = service.usage(30);
+
+        assertThat(spending).isEqualTo(new ModelSpending(30, 2, new BigDecimal("0.07"), 1));
     }
 
     @Test

@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ResultPage;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
@@ -125,6 +126,21 @@ class CollectToolsTest {
                 [{"id": "r1", "marks": ["blocked"],
                   "refusal": {"request": 2, "secondsFromStart": 14, "headers": ["Retry-After", "X-Li-Uuid"],
                               "searchPage": 2, "status": 429}}]""").hasNothingAt("/0/requests");
+    }
+
+    @Test
+    void runsLast_collectRunWithCardCheck_showsItsCountsAndOutcome() {
+        Run checked = stored(RunFixture.collect()
+                .startedAt(STARTED_AT)
+                .withCardCounters(40, 25, 5, 2)
+                .withCardOutcome(CardCheckOutcome.LIMIT_TIME)
+                .succeededAt(STARTED_AT.plusSeconds(30)));
+        Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
+        given(runs.list(paging)).willReturn(new ResultPage<>(List.of(checked), paging, 1));
+
+        ToolCallAssert.assertThat(mcp.call("runs_last")).containsJson("""
+                [{"id": "r1", "cardCheck": {"judged": 40, "rejected": 25, "deferred": 5, "unanswered": 2,
+                                            "outcome": "limit_time"}}]""");
     }
 
     @Test

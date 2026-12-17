@@ -30,6 +30,8 @@ import org.jspecify.annotations.Nullable;
  *                   {@code null} for every other stage
  * @param cvAdvice   the target, model, usage and end of a call for CV advice ({@code cv}); {@code null} for every
  *                   other stage
+ * @param cardCheck  the model, usage, counts and end of the card check of a collect run; {@code null} for every
+ *                   other run and a collect run that checked no cards
  * @param pause      why a collect run was skipped without a request; {@code null} for every other run, a run skipped
  *                   because the collection did not start and a run stored before this was recorded
  */
@@ -51,6 +53,7 @@ public record RunResponse(
         @Nullable String builtInRunId,
         @Nullable BuiltInRunBody builtIn,
         @Nullable CvAdviceRunBody cvAdvice,
+        @Nullable CardCheckRunBody cardCheck,
         @Nullable RunPauseBody pause) {
 
     public static RunResponse from(Run run) {
@@ -72,6 +75,7 @@ public record RunResponse(
                 run.builtInRunId(),
                 run.builtIn().map(BuiltInRunBody::from).orElse(null),
                 run.cvAdvice().map(CvAdviceRunBody::from).orElse(null),
+                run.cardCheck().map(CardCheckRunBody::from).orElse(null),
                 RunPauseBody.from(run));
     }
 }

@@ -21,6 +21,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
@@ -75,6 +76,7 @@ class RunControllerTest {
             null,
             null,
             null,
+            null,
             3L,
             List.of()));
     private static final String FINISHED_JSON = """
@@ -85,7 +87,7 @@ class RunControllerTest {
              "marks": ["limit"], "errors": ["Text of a2: jobs.ch answered 503"],
              "startedAt": "2026-11-14T08:00:00Z", "finishedAt": "2026-11-14T08:10:00Z",
              "refusal": null, "model": null, "builtInRunId": null, "builtIn": null, "cvAdvice": null,
-             "pause": null}""";
+             "cardCheck": null, "pause": null}""";
 
     @Autowired
     private MockMvcTester mvc;
@@ -109,6 +111,7 @@ class RunControllerTest {
                 Set.of(RunMark.SKIPPED),
                 List.of("The source is skipped"),
                 STARTED_AT,
+                null,
                 null,
                 null,
                 null,
@@ -188,6 +191,7 @@ class RunControllerTest {
                 null,
                 null,
                 null,
+                null,
                 2L,
                 List.of(SourceRequestFixture.create()
                         .withN(2)
@@ -231,6 +235,7 @@ class RunControllerTest {
                 null,
                 null,
                 null,
+                null,
                 0L,
                 List.of()));
         given(runs.launches(paging)).willReturn(new ResultPage<>(List.of(List.of(old)), paging, 1));
@@ -261,6 +266,7 @@ class RunControllerTest {
                 null,
                 null,
                 "claude-haiku-5-5",
+                null,
                 null,
                 null,
                 null,
@@ -296,6 +302,7 @@ class RunControllerTest {
                 null,
                 "claude-sonnet-5-5",
                 "r7",
+                null,
                 null,
                 null,
                 1L,
@@ -342,12 +349,31 @@ class RunControllerTest {
                 null,
                 null,
                 null,
+                null,
                 0L,
                 List.of()));
         given(runs.find("r2")).willReturn(Optional.of(running));
 
         assertThat(mvc.get().uri("/api/runs/r2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"id": "r2", "dryRun": true, "status": "running", "finishedAt": null}""");
+    }
+
+    @Test
+    void get_collectRunWithCardCheck_givesItsModelUsageCountsAndOutcome() {
+        Run run = RunFixture.collect()
+                .withCardModel("claude-haiku-5-5")
+                .withUsage("claude-haiku-5-5", "0.04")
+                .withCardCounters(40, 25, 5, 2)
+                .withCardOutcome(CardCheckOutcome.LIMIT_CARDS)
+                .build();
+        given(runs.find("r1")).willReturn(Optional.of(new FakeRunRepository().insert(run)));
+
+        assertThat(mvc.get().uri("/api/runs/r1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"cardCheck": {"model": "claude-haiku-5-5",
+                  "usage": [{"model": "claude-haiku-5-5", "inputTokens": 1000, "outputTokens": 100, "cacheWriteTokens": 0,
+                             "cacheReadTokens": 0, "webSearches": 0, "costUsd": 0.04}],
+                  "costUsd": 0.04, "judged": 40, "rejected": 25, "deferred": 5, "unanswered": 2,
+                  "outcome": "limit_cards"}}""");
     }
 
     @Test

@@ -1,0 +1,66 @@
+package io.github.akolpako.jobscrawler.domain.run;
+
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * What only a collect run whose cards a model judged has: the model, what it used, what became of the cards and how
+ * the check ended.
+ *
+ * @param model    {@code null} until the check chose it, and when it ended without one
+ * @param usage    by model, in the order of first use
+ * @param outcome  {@code null} while the check goes, and when the run ended during it
+ */
+public record CardCheckRun(
+        @Nullable String model,
+        List<ModelUsage> usage,
+        CardCheckCounters counters,
+        @Nullable CardCheckOutcome outcome) {
+
+    public CardCheckRun {
+        usage = List.copyOf(usage);
+        Objects.requireNonNull(counters, "counters");
+    }
+
+    static CardCheckRun started() {
+        return new CardCheckRun(null, List.of(), CardCheckCounters.ZERO, null);
+    }
+
+    /** The cost of every call together; {@code null} when the price of a model used is unknown. */
+    public @Nullable BigDecimal costUsd() {
+        return ModelUsage.totalCostUsd(usage);
+    }
+
+    /** @throws IllegalStateException when the check is over, or its model is chosen already */
+    CardCheckRun withModel(String chosen) {
+        requireGoing();
+        if (model != null) {
+            throw new IllegalStateException("The model of a card check is chosen once");
+        }
+        return new CardCheckRun(Objects.requireNonNull(chosen, "model"), usage, counters, null);
+    }
+
+    CardCheckRun used(String used, TokenUsage tokens, @Nullable BigDecimal cost) {
+        requireGoing();
+        return new CardCheckRun(model, ModelUsage.add(usage, used, tokens, cost), counters, null);
+    }
+
+    CardCheckRun counted(CardCheckCounters more) {
+        requireGoing();
+        return new CardCheckRun(model, usage, counters.plus(more), null);
+    }
+
+    CardCheckRun ended(CardCheckOutcome how) {
+        requireGoing();
+        return new CardCheckRun(model, usage, counters, Objects.requireNonNull(how, "outcome"));
+    }
+
+    private void requireGoing() {
+        if (outcome != null) {
+            throw new IllegalStateException("The card check is over: " + outcome);
+        }
+    }
+}

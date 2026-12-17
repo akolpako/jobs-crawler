@@ -276,6 +276,7 @@ public final class FakeRunRepository implements RunRepository {
                 run.builtInRunId(),
                 run.builtIn().orElse(null),
                 run.cvAdvice().orElse(null),
+                run.cardCheck().orElse(null),
                 version,
                 requests));
     }

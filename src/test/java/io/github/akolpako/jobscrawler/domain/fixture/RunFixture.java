@@ -6,6 +6,8 @@ import io.github.akolpako.jobscrawler.domain.model.ModelTier;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -59,6 +61,10 @@ public final class RunFixture {
     private List<SourceRequest> requests = List.of();
     private @Nullable NextAttempt nextAttempt;
     private List<String> survivedErrors = List.of();
+    private boolean cardsChecked;
+    private @Nullable String cardModel;
+    private CardCheckCounters cardCounters = CardCheckCounters.ZERO;
+    private @Nullable CardCheckOutcome cardOutcome;
     private @Nullable NextRun pausedBy;
     private int pausedInterval;
 
@@ -138,6 +144,31 @@ public final class RunFixture {
         this.usage.add(new ModelUsage(
                 model, new TokenUsage(1000, 100, 0, 0, 0), costUsd == null ? null : new BigDecimal(costUsd)));
         return this;
+    }
+
+    /**
+     * A collect run whose cards a model judged: the check goes, with no model and no cards yet. What it used is given
+     * by {@link #withUsage}.
+     */
+    public RunFixture withCardCheck() {
+        this.cardsChecked = true;
+        return this;
+    }
+
+    /** The model of the {@link #withCardCheck card check}. */
+    public RunFixture withCardModel(String model) {
+        this.cardModel = model;
+        return withCardCheck();
+    }
+
+    public RunFixture withCardCounters(int judged, int rejected, int deferred, int unanswered) {
+        this.cardCounters = new CardCheckCounters(judged, rejected, deferred, unanswered);
+        return withCardCheck();
+    }
+
+    public RunFixture withCardOutcome(CardCheckOutcome outcome) {
+        this.cardOutcome = outcome;
+        return withCardCheck();
     }
 
     public RunFixture stopRequested() {
@@ -322,6 +353,9 @@ public final class RunFixture {
         } else if (asked != null) {
             run.blocked(asked);
         }
+        if (cardsChecked) {
+            checkCards(run);
+        }
         Instant finished = finishedAMinuteLater ? startedAt.plus(Duration.ofMinutes(1)) : finishedAt;
         String failure = error;
         NextRun held = pausedBy;
@@ -333,6 +367,20 @@ public final class RunFixture {
             run.succeed(finished);
         }
         return run;
+    }
+
+    private void checkCards(Run run) {
+        run.startCardCheck();
+        String chosenModel = cardModel;
+        if (chosenModel != null) {
+            run.chooseCardModel(chosenModel);
+        }
+        usage.forEach(used -> run.used(used.model(), used.tokens(), used.costUsd()));
+        run.cardChecked(cardCounters);
+        CardCheckOutcome ended = cardOutcome;
+        if (ended != null) {
+            run.endCardCheck(ended);
+        }
     }
 
     private Run started() {

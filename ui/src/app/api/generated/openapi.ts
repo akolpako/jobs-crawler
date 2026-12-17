@@ -1387,6 +1387,22 @@ export interface components {
         };
         /** @enum {string} */
         readonly CandidateStandingStatus: "open" | "closed" | "rejected";
+        /** @enum {string} */
+        readonly CardCheckOutcome: "done" | "limit_cards" | "limit_cost" | "limit_time" | "no_key" | "model_unavailable" | "price_unknown" | "provider_error" | "malformed_reply";
+        readonly CardCheckRunBody: {
+            readonly costUsd: number | null;
+            /** Format: int32 */
+            readonly deferred: number;
+            /** Format: int32 */
+            readonly judged: number;
+            readonly model: string | null;
+            readonly outcome: components["schemas"]["CardCheckOutcome"] | null;
+            /** Format: int32 */
+            readonly rejected: number;
+            /** Format: int32 */
+            readonly unanswered: number;
+            readonly usage: readonly components["schemas"]["RunUsageBody"][];
+        };
         readonly ChangeBody: {
             /** Format: date-time */
             readonly at: string;
@@ -2676,6 +2692,7 @@ export interface components {
         readonly RunResponse: {
             readonly builtIn: components["schemas"]["BuiltInRunBody"] | null;
             readonly builtInRunId: string | null;
+            readonly cardCheck: components["schemas"]["CardCheckRunBody"] | null;
             readonly counters: components["schemas"]["RunCountersBody"];
             readonly cvAdvice: components["schemas"]["CvAdviceRunBody"] | null;
             readonly dryRun: boolean;

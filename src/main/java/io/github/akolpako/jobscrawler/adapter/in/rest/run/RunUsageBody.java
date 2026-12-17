@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import org.jspecify.annotations.Nullable;
 
 /**
- * What a run of the built-in evaluation used of one model.
+ * What a run used of one model.
  *
  * @param costUsd in dollars, by the prices the server knows; {@code null} when it knows none of the model
  */

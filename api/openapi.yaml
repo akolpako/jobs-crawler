@@ -3422,6 +3422,10 @@ components:
           format: date-time
         by:
           $ref: "#/components/schemas/Actor"
+        closedReason:
+          oneOf:
+          - $ref: "#/components/schemas/ClosedReason"
+          - type: "null"
         from:
           oneOf:
           - $ref: "#/components/schemas/VacancyStatus"
@@ -3435,6 +3439,7 @@ components:
       required:
       - at
       - by
+      - closedReason
       - from
       - rules
       - to
@@ -5127,6 +5132,7 @@ components:
       - to_apply
       - rejected
       - closed
+      - unseen
     FunnelStepBody:
       type: object
       properties:

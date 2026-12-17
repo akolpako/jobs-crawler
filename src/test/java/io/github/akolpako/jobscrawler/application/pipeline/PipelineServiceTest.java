@@ -887,6 +887,18 @@ class PipelineServiceTest {
         }
 
         @Test
+        void pipeline_closedUnseen_countsApartFromThoseTheEmployerClosed() {
+            store(vacancies, journeys.discovered(WEEK_AGO).closedUnseen());
+            store(vacancies, journeys.discovered(WEEK_AGO).closed());
+
+            assertThat(service.pipeline().funnel().steps())
+                    .filteredOn(step -> step.key() == StepKey.FOUND)
+                    .singleElement()
+                    .extracting(step -> nonZero(step.branches()))
+                    .isEqualTo(Map.of(BranchKey.UNSEEN, 1, BranchKey.CLOSED, 1));
+        }
+
+        @Test
         void pipeline_noVacancy_givesEveryStepAndBranchWithZero() {
             assertThat(service.pipeline().funnel().steps())
                     .allSatisfy(step -> assertThat(step.count()).isZero())

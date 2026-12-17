@@ -5,6 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel.Branch
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel.BranchKey;
 import io.github.akolpako.jobscrawler.application.port.in.pipeline.Funnel.StepKey;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyTrace;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -16,6 +17,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * The funnel of all time from the vacancies in their current status. A vacancy the employer closed or the user
  * rejected stops at the step of the status it left; a closed one whose history does not say stops at the first step.
+ * One closed because no search showed it has its own branch there, apart from those the employer closed.
  */
 final class FunnelSummary {
 
@@ -36,6 +38,7 @@ final class FunnelSummary {
         put(branches, StepKey.FOUND, BranchKey.COMPANY_BLOCKED, companyBlocked);
         put(branches, StepKey.FOUND, BranchKey.MERGED, count(byStatus, VacancyStatus.MERGED));
         put(branches, StepKey.FOUND, BranchKey.CLOSED, 0);
+        put(branches, StepKey.FOUND, BranchKey.UNSEEN, 0);
         put(branches, StepKey.LOADED, BranchKey.FILTERED, count(byStatus, VacancyStatus.FILTERED) - companyBlocked);
         put(
                 branches,
@@ -67,10 +70,18 @@ final class FunnelSummary {
         switch (trace.status()) {
             case NEW -> add(branches, StepKey.RATED, trace.watched() ? BranchKey.WATCHED : BranchKey.NEW);
             case REJECTED -> add(branches, rejectedAt(trace), BranchKey.REJECTED);
-            case CLOSED -> add(branches, closedAt(PipelineService.closedFrom(trace)), BranchKey.CLOSED);
+            case CLOSED -> placeClosed(branches, trace);
             default -> {
                 // Counted by status above, or in the last step.
             }
+        }
+    }
+
+    private static void placeClosed(Map<StepKey, Map<BranchKey, Integer>> branches, VacancyTrace trace) {
+        if (trace.history().getLast().closedReason() == ClosedReason.UNSEEN) {
+            add(branches, StepKey.FOUND, BranchKey.UNSEEN);
+        } else {
+            add(branches, closedAt(PipelineService.closedFrom(trace)), BranchKey.CLOSED);
         }
     }
 

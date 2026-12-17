@@ -179,7 +179,7 @@ public final class Vacancy {
                 card.attrs(),
                 state,
                 Evaluation.NONE,
-                List.of(new StatusChange(now, null, state.status(), Actor.SYSTEM, List.of())),
+                List.of(new StatusChange(now, null, state.status(), Actor.SYSTEM, List.of(), null)),
                 List.of(),
                 null,
                 null,
@@ -754,7 +754,8 @@ public final class Vacancy {
         List<String> rules = to.status() == VacancyStatus.FILTERED
                 ? evaluation.findFilter().map(FilterResult::ruleKeys).orElse(List.of())
                 : List.of();
-        history.add(new StatusChange(now, status(), to.status(), by, rules));
+        ClosedReason reason = to instanceof VacancyState.Closed closed ? closed.reason() : null;
+        history.add(new StatusChange(now, status(), to.status(), by, rules, reason));
         state = to;
     }
 

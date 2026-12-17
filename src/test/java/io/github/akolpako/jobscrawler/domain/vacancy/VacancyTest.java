@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.domain.vacancy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
@@ -137,8 +138,8 @@ class VacancyTest {
             Vacancy vacancy = Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, DISCOVERED_AT);
 
             assertThat(vacancy.history())
-                    .containsExactly(
-                            new StatusChange(DISCOVERED_AT, null, VacancyStatus.DISCOVERED, Actor.SYSTEM, List.of()));
+                    .containsExactly(new StatusChange(
+                            DISCOVERED_AT, null, VacancyStatus.DISCOVERED, Actor.SYSTEM, List.of(), null));
         }
 
         @Test
@@ -1281,7 +1282,8 @@ class VacancyTest {
 
             vacancy.close(LATER);
 
-            VacancyAssert.assertThat(vacancy).hasLastChange(LATER, status, VacancyStatus.CLOSED, Actor.SYSTEM);
+            VacancyAssert.assertThat(vacancy)
+                    .hasLastChangeClosing(LATER, status, ClosedReason.TAKEN_DOWN, Actor.SYSTEM);
         }
 
         @Test
@@ -1313,7 +1315,7 @@ class VacancyTest {
 
             VacancyAssert.assertThat(vacancy)
                     .isClosedFor(ClosedReason.UNSEEN)
-                    .hasLastChange(LATER, VacancyStatus.DISCOVERED, VacancyStatus.CLOSED, Actor.SYSTEM);
+                    .hasLastChangeClosing(LATER, VacancyStatus.DISCOVERED, ClosedReason.UNSEEN, Actor.SYSTEM);
         }
 
         @Test
@@ -1339,6 +1341,19 @@ class VacancyTest {
             VacancyAssert.assertThat(vacancy)
                     .hasLastChange(LATER, VacancyStatus.CLOSED, VacancyStatus.DISCOVERED, Actor.SYSTEM);
             assertThat(vacancy.closedReason()).isEmpty();
+        }
+
+        @Test
+        void reopenSeen_closedUnseen_leavesBothMovesInTheHistory() {
+            Vacancy vacancy = VacancyFixture.create().closedUnseen().build();
+
+            vacancy.reopenSeen(LATER);
+
+            assertThat(vacancy.history())
+                    .extracting(StatusChange::from, StatusChange::to, StatusChange::closedReason)
+                    .endsWith(
+                            tuple(VacancyStatus.DISCOVERED, VacancyStatus.CLOSED, ClosedReason.UNSEEN),
+                            tuple(VacancyStatus.CLOSED, VacancyStatus.DISCOVERED, null));
         }
 
         @Test

@@ -157,7 +157,17 @@ public final class VacancyAssert extends AbstractObjectAssert<VacancyAssert, Vac
         Assertions.assertThat(actual.history())
                 .as("history of %s", subject())
                 .last()
-                .isEqualTo(new StatusChange(at, from, to, by, rules));
+                .isEqualTo(new StatusChange(at, from, to, by, rules, null));
+        return this;
+    }
+
+    /** The last entry of its history, a move to {@code closed} for {@code reason}. */
+    public VacancyAssert hasLastChangeClosing(Instant at, VacancyStatus from, ClosedReason reason, Actor by) {
+        isNotNull();
+        Assertions.assertThat(actual.history())
+                .as("history of %s", subject())
+                .last()
+                .isEqualTo(new StatusChange(at, from, VacancyStatus.CLOSED, by, List.of(), reason));
         return this;
     }
 

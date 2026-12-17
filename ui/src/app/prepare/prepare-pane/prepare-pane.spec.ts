@@ -21,10 +21,38 @@ const VERSION: CriteriaVersion = {
 };
 
 const HISTORY: StatusChange[] = [
-  { at: '2026-11-16T06:00:00Z', from: null, to: 'discovered', by: 'system', rules: [] },
-  { at: '2026-11-18T09:00:00Z', from: 'new', to: 'shortlisted', by: 'user', rules: [] },
-  { at: '2026-11-19T09:00:00Z', from: 'shortlisted', to: 'preparing', by: 'agent', rules: [] },
-  { at: '2026-11-21T09:00:00Z', from: 'preparing', to: 'prepared', by: 'agent', rules: [] },
+  {
+    at: '2026-11-16T06:00:00Z',
+    from: null,
+    to: 'discovered',
+    by: 'system',
+    rules: [],
+    closedReason: null,
+  },
+  {
+    at: '2026-11-18T09:00:00Z',
+    from: 'new',
+    to: 'shortlisted',
+    by: 'user',
+    rules: [],
+    closedReason: null,
+  },
+  {
+    at: '2026-11-19T09:00:00Z',
+    from: 'shortlisted',
+    to: 'preparing',
+    by: 'agent',
+    rules: [],
+    closedReason: null,
+  },
+  {
+    at: '2026-11-21T09:00:00Z',
+    from: 'preparing',
+    to: 'prepared',
+    by: 'agent',
+    rules: [],
+    closedReason: null,
+  },
 ];
 const DIR = '/Users/me/Documents/applications/Halden Pay';
 const PREPARATION: VacancyDetail['preparation'] = {
@@ -236,7 +264,14 @@ describe('PreparePane', () => {
         status: 'closed',
         history: [
           ...HISTORY.slice(0, 3),
-          { at: '2026-11-22T09:00:00Z', from: 'preparing', to: 'closed', by: 'system', rules: [] },
+          {
+            at: '2026-11-22T09:00:00Z',
+            from: 'preparing',
+            to: 'closed',
+            by: 'system',
+            rules: [],
+            closedReason: null,
+          },
         ],
         preparation: PREPARATION,
       },
@@ -256,7 +291,14 @@ describe('PreparePane', () => {
         status: 'closed',
         history: [
           ...HISTORY.slice(0, 3),
-          { at: '2026-11-22T09:00:00Z', from: 'preparing', to: 'closed', by: 'system', rules: [] },
+          {
+            at: '2026-11-22T09:00:00Z',
+            from: 'preparing',
+            to: 'closed',
+            by: 'system',
+            rules: [],
+            closedReason: null,
+          },
         ],
         preparation: PREPARATION,
       },

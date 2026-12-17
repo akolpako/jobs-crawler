@@ -562,6 +562,7 @@ describe('VacancyPage', () => {
             to: 'discovered',
             by: 'system',
             rules: [],
+            closedReason: null,
           },
           {
             at: new Date(2026, 10, 20, 13, 24).toISOString(),
@@ -569,6 +570,7 @@ describe('VacancyPage', () => {
             to: 'passed',
             by: 'agent',
             rules: [],
+            closedReason: null,
           },
         ],
       }),
@@ -611,6 +613,7 @@ describe('VacancyPage', () => {
             to: 'filtered',
             by: 'agent',
             rules: ['level', 'language'],
+            closedReason: null,
           },
         ],
       }),

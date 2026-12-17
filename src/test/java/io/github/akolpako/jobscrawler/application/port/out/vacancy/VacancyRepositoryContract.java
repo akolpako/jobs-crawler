@@ -1072,6 +1072,16 @@ public abstract class VacancyRepositoryContract {
     }
 
     @Test
+    void findAllTraces_closedUnseen_carriesTheReasonInItsHistory() {
+        stored(VacancyFixture.create().closedUnseen());
+
+        assertThat(traces().findAllTraces())
+                .singleElement()
+                .extracting(trace -> trace.history().getLast().closedReason())
+                .isEqualTo(ClosedReason.UNSEEN);
+    }
+
+    @Test
     void findClosedUnseen_closedForEachReason_returnsUnseenOnly() {
         String unseen = stored(VacancyFixture.create().closedUnseen());
         String takenDown = stored(VacancyFixture.create().closedBeforeText());

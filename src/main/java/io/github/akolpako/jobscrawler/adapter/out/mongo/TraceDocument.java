@@ -108,7 +108,8 @@ public record TraceDocument(
                 change.getString("from"),
                 required(change, "to"),
                 required(change, "by"),
-                change.getList("rules", String.class));
+                change.getList("rules", String.class),
+                change.getString("closedReason"));
     }
 
     private static VacancyDocument.MarkDocument mark(Document mark) {

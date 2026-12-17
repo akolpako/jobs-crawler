@@ -188,6 +188,7 @@ describe('historyEvents', () => {
     to,
     by,
     rules,
+    closedReason: null,
   });
 
   it('names the rules of a move to filtered', () => {
@@ -279,7 +280,14 @@ describe('in Russian', () => {
   it('tells the history and names a flag of the server by the catalog', () => {
     expect([
       historyEvents(ru.vacancy, [
-        { at: '2026-11-16T06:00:00Z', from: 'new', to: 'shortlisted', by: 'user', rules: [] },
+        {
+          at: '2026-11-16T06:00:00Z',
+          from: 'new',
+          to: 'shortlisted',
+          by: 'user',
+          rules: [],
+          closedReason: null,
+        },
       ]),
       systemChip(ru.shared, 'quote_not_found').text,
     ]).toEqual([

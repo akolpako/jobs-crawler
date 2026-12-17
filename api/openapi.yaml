@@ -7585,6 +7585,8 @@ components:
           - integer
           - "null"
           format: int32
+        cardCheck:
+          type: boolean
         countries:
           type: array
           items:
@@ -7639,6 +7641,7 @@ components:
       - badge
       - blockedInARow
       - blockedSearchPage
+      - cardCheck
       - countries
       - enabled
       - id
@@ -7730,6 +7733,10 @@ components:
     SourceUpdate:
       type: object
       properties:
+        cardCheck:
+          type:
+          - boolean
+          - "null"
         enabled:
           type:
           - boolean

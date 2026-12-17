@@ -43,6 +43,16 @@ public abstract class SourceConfigRepositoryContract {
     }
 
     @Test
+    void save_cardCheckOn_isFoundOn() {
+        repository().save(SourceConfigFixture.create().withCardCheck().build());
+
+        assertThat(repository().findById("jobsch"))
+                .get()
+                .extracting(SourceConfig::cardCheck)
+                .isEqualTo(true);
+    }
+
+    @Test
     void save_newConfigAlreadyStored_throwsConcurrentUpdate() {
         repository().save(JOBSCH);
 

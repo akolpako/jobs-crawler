@@ -7,7 +7,7 @@ It is a tool for tests, the test stand and a demo copy brought up without the on
 | File | Contents |
 |---|---|
 | `manifest.json` | `schemaVersion`, `scope` (always `config`), `exportedAt`, `counts` per collection |
-| `sources.jsonl` | one document per source: `_id` (`jobsch`, `linkedin`, `swissdevjobs`, `tecnoempleo`), `enabled`, `keywords[]`, `locations[]` (each a string, or `{query, placeId}` for a location linked to a place), `limits{pagesPerQuery, textsPerRun, pauseMs, minIntervalMinutes, requestsPerDay}` |
+| `sources.jsonl` | one document per source: `_id` (`jobsch`, `linkedin`, `swissdevjobs`, `tecnoempleo`), `enabled`, `keywords[]`, `locations[]` (each a string, or `{query, placeId}` for a location linked to a place), `limits{pagesPerQuery, textsPerRun, pauseMs, minIntervalMinutes, requestsPerDay}`, `cardCheck` (whether a model may judge cards before their texts are downloaded; absent is off) |
 | `settings.jsonl` | the one settings document: `titleRules{pass[], fail[], overrides[]}`, `companySuffixes[]`, `reevaluateDays`, `schedule{enabled, cron, zone}`, `language` |
 | `criteria.jsonl` | optional, at most one document: the criteria the agent evaluates vacancies by (below) |
 | `companies.jsonl` | optional, one document per company the server should know from the start (below); this example has none |

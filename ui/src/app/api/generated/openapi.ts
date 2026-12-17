@@ -2797,6 +2797,7 @@ export interface components {
             readonly blockedInARow: number | null;
             /** Format: int32 */
             readonly blockedSearchPage: number | null;
+            readonly cardCheck: boolean;
             readonly countries: readonly string[];
             readonly enabled: boolean;
             readonly id: string;
@@ -2851,6 +2852,7 @@ export interface components {
             readonly query?: string | null;
         };
         readonly SourceUpdate: {
+            readonly cardCheck?: boolean | null;
             readonly enabled?: boolean | null;
             readonly keywords?: readonly string[] | null;
             readonly limits?: components["schemas"]["SourceLimitsUpdate"] | null;

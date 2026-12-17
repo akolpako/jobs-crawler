@@ -18,6 +18,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param locations empty or absent to search each keyword without a location. A location not linked to a place is
  *                  its query as a string, as every location was before places, so an export of a preset is the preset
  *                  again; a linked one is {@code {query, placeId}}
+ * @param cardCheck {@code null} in older documents and presets, read as off
  * @param version the optimistic lock version; {@code null} before versioning until the startup sets it, and in a
  *                {@code config} archive
  */
@@ -28,6 +29,7 @@ public record SourceConfigDocument(
         @Nullable List<String> keywords,
         @Nullable List<Object> locations,
         LimitsDocument limits,
+        @Nullable Boolean cardCheck,
         @Version @Nullable Long version) {
 
     public static final String COLLECTION = "sources";
@@ -41,6 +43,7 @@ public record SourceConfigDocument(
                 config.keywords(),
                 config.locations().stream().map(SourceConfigDocument::location).toList(),
                 LimitsDocument.from(config.limits()),
+                config.cardCheck(),
                 config.version());
     }
 
@@ -54,7 +57,7 @@ public record SourceConfigDocument(
         List<SourceLocation> where = places == null
                 ? List.of()
                 : places.stream().map(place -> location(id, place)).toList();
-        return new SourceConfig(id, enabled, words, where, limits.toDomain(), version);
+        return new SourceConfig(id, enabled, words, where, limits.toDomain(), Boolean.TRUE.equals(cardCheck), version);
     }
 
     private static Object location(SourceLocation location) {

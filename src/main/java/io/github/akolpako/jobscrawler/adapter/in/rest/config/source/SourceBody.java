@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
  * The config of one source with what the UI shows next to it. The collector searches each keyword in each location;
  * without locations, each keyword without one.
  *
+ * @param cardCheck     whether a model may judge the cards of this source before their texts are downloaded
  * @param adapter       whether this server has an adapter for the source; one without is never collected and
  *                      cannot be changed
  * @param badge         {@code null} when the source has no adapter
@@ -42,6 +43,7 @@ record SourceBody(
         List<String> keywords,
         List<SourceLocationBody> locations,
         SourceLimitsBody limits,
+        boolean cardCheck,
         boolean adapter,
         @Nullable SourceBadgeBody badge,
         List<String> countries,
@@ -65,6 +67,7 @@ record SourceBody(
                 config.keywords(),
                 config.locations().stream().map(SourceLocationBody::from).toList(),
                 SourceLimitsBody.from(config.limits()),
+                config.cardCheck(),
                 badge != null,
                 badge == null ? null : new SourceBadgeBody(badge.name(), badge.letter(), badge.color()),
                 overview.countries().stream().sorted().toList(),

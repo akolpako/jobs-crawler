@@ -209,6 +209,15 @@ class OnboardingServiceTest {
         }
 
         @Test
+        void onboard_keepsTheCardCheckOfASource() {
+            sources.save(sources.findById("linkedin").orElseThrow().withCardCheck(true));
+
+            service().onboard(ONBOARDING);
+
+            assertThat(sources.findById("linkedin").orElseThrow().cardCheck()).isTrue();
+        }
+
+        @Test
         void onboard_siteOfItsCountryNeedsNoLocationAndKeepsLimits() {
             service().onboard(ONBOARDING);
 

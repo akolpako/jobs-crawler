@@ -873,6 +873,18 @@ class PipelineServiceTest {
         }
 
         @Test
+        void pipeline_filteredByCard_stopsAtFound() {
+            store(vacancies, VacancyFixture.create().filteredByCard("role", "Software Engineer", 1));
+            store(vacancies, journeys.discovered(WEEK_AGO).filtered("language"));
+
+            assertThat(service.pipeline().funnel().steps())
+                    .extracting(Funnel.Step::key, Funnel.Step::count, step -> nonZero(step.branches()))
+                    .startsWith(
+                            tuple(StepKey.FOUND, 2, Map.of(BranchKey.CARD_FILTERED, 1)),
+                            tuple(StepKey.LOADED, 1, Map.of(BranchKey.FILTERED, 1)));
+        }
+
+        @Test
         void pipeline_closedBeforeItsTextCame_stopsAtFound() {
             store(vacancies, journeys.discovered(WEEK_AGO).closed());
 

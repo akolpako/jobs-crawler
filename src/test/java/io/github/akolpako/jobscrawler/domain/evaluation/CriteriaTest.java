@@ -135,6 +135,31 @@ class CriteriaTest {
         }
 
         @Test
+        void sameFilterAs_onlyPointRulesDiffer_isTrue() {
+            Criteria other = CriteriaFixture.create()
+                    .withPlus(new Rule(1, "Staff scope", 2))
+                    .build();
+
+            assertThat(CRITERIA.sameFilterAs(other)).isTrue();
+        }
+
+        @Test
+        void sameFilterAs_notesDiffer_isFalse() {
+            Criteria other = CriteriaFixture.create().withNotes("No agencies").build();
+
+            assertThat(CRITERIA.sameFilterAs(other)).isFalse();
+        }
+
+        @Test
+        void sameFilterAs_hardRuleDiffers_isFalse() {
+            Criteria other = CriteriaFixture.create()
+                    .withHardRules(new HardRule("office", "Office", null, "Office mode not stated", null))
+                    .build();
+
+            assertThat(CRITERIA.sameFilterAs(other)).isFalse();
+        }
+
+        @Test
         void name_textWithColon_isTheTextBeforeIt() {
             assertThat(new Rule(3, "Commute: 3 office days", -1).name()).isEqualTo("Commute");
         }

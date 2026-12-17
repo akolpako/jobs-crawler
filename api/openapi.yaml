@@ -4992,6 +4992,7 @@ components:
     FilterResultStep:
       type: string
       enum:
+      - card
       - filter
       - rating
     FilterResultVerdict:
@@ -5124,6 +5125,7 @@ components:
       - pending
       - title_rejected
       - company_blocked
+      - card_filtered
       - merged
       - filtered
       - to_evaluate
@@ -7847,6 +7849,9 @@ components:
         appliedTotal:
           type: integer
           format: int32
+        cardFiltered:
+          type: integer
+          format: int32
         fetched:
           type: integer
           format: int32
@@ -7883,6 +7888,7 @@ components:
       required:
       - applied
       - appliedTotal
+      - cardFiltered
       - fetched
       - filteredOut
       - found

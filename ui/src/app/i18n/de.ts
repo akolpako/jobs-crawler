@@ -2240,6 +2240,7 @@ export const de: Catalog = {
         pending: 'offen',
         title_rejected: 'aussortiert',
         company_blocked: 'gesperrt',
+        card_filtered: 'card',
         merged: 'zusammengeführt',
         filtered: 'aussortiert',
         to_evaluate: 'zu bewerten',
@@ -2254,6 +2255,7 @@ export const de: Catalog = {
         pending: (n) => `${num(n)} noch nicht geladen`,
         title_rejected: (n) => `${num(n)} nach Titel aussortiert`,
         company_blocked: (n) => `${num(n)} wegen einer gesperrten Firma aussortiert`,
+        card_filtered: (n) => `${num(n)} filtered by the card`,
         merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
         filtered: (n) => `${num(n)} nach harten Regeln aussortiert`,
         to_evaluate: (n) =>

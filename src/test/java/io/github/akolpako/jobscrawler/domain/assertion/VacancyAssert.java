@@ -1,6 +1,9 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardMark;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -100,6 +103,27 @@ public final class VacancyAssert extends AbstractObjectAssert<VacancyAssert, Vac
     public VacancyAssert hasText(@Nullable String expected) {
         isNotNull();
         Assertions.assertThat(actual.text()).as("text of %s", subject()).isEqualTo(expected);
+        return this;
+    }
+
+    /** What the check of the card left; {@code null} while its card is not judged. */
+    public VacancyAssert hasCardMark(@Nullable CardMark expected) {
+        isNotNull();
+        Assertions.assertThat(actual.cardMark().orElse(null))
+                .as("card mark of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
+    /** Filtered out by the check of its card for exactly these rules, in this order, with no text. */
+    public VacancyAssert isFilteredByCard(RuleBreach... rules) {
+        hasStatus(VacancyStatus.FILTERED);
+        hasText(null);
+        Assertions.assertThat(actual.evaluation().findFilter())
+                .as("filter of %s", subject())
+                .get()
+                .extracting(FilterResult::step, FilterResult::rules)
+                .containsExactly(FilterResult.Step.CARD, List.of(rules));
         return this;
     }
 

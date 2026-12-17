@@ -30,16 +30,23 @@ final class FunnelSummary {
     /**
      * @param traced         the vacancies the pipeline looks at one by one; the rejected, closed and new ones among them
      * @param companyBlocked vacancies {@code filtered} because the company is blocked
+     * @param cardFiltered   vacancies {@code filtered} by their card, which never had a text
      */
-    static Funnel of(List<VacancyTrace> traced, Map<VacancyStatus, Integer> byStatus, int companyBlocked) {
+    static Funnel of(
+            List<VacancyTrace> traced, Map<VacancyStatus, Integer> byStatus, int companyBlocked, int cardFiltered) {
         Map<StepKey, Map<BranchKey, Integer>> branches = new EnumMap<>(StepKey.class);
         put(branches, StepKey.FOUND, BranchKey.PENDING, count(byStatus, VacancyStatus.DISCOVERED));
         put(branches, StepKey.FOUND, BranchKey.TITLE_REJECTED, count(byStatus, VacancyStatus.TITLE_REJECTED));
         put(branches, StepKey.FOUND, BranchKey.COMPANY_BLOCKED, companyBlocked);
+        put(branches, StepKey.FOUND, BranchKey.CARD_FILTERED, cardFiltered);
         put(branches, StepKey.FOUND, BranchKey.MERGED, count(byStatus, VacancyStatus.MERGED));
         put(branches, StepKey.FOUND, BranchKey.CLOSED, 0);
         put(branches, StepKey.FOUND, BranchKey.UNSEEN, 0);
-        put(branches, StepKey.LOADED, BranchKey.FILTERED, count(byStatus, VacancyStatus.FILTERED) - companyBlocked);
+        put(
+                branches,
+                StepKey.LOADED,
+                BranchKey.FILTERED,
+                count(byStatus, VacancyStatus.FILTERED) - companyBlocked - cardFiltered);
         put(
                 branches,
                 StepKey.LOADED,

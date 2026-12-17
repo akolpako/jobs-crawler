@@ -277,6 +277,54 @@ public final class Vacancy {
         return rules.outdated(role, titleMatch().orElse(null));
     }
 
+    /** What is known about the card of a {@link VacancyStatus#DISCOVERED} vacancy; empty while it is not judged. */
+    public Optional<CardMark> cardMark() {
+        return state instanceof VacancyState.Discovered(CardMark card) ? Optional.ofNullable(card) : Optional.empty();
+    }
+
+    /**
+     * Records the advice of the card check on a {@link VacancyStatus#DISCOVERED} vacancy. Neither the status nor the
+     * history changes.
+     *
+     * @throws IllegalStateException when the user returned the vacancy: its card is not judged
+     */
+    public void judgeCard(CardAdvice advice, int criteriaVersion, Instant now) {
+        requireJudgeableCard();
+        state = new VacancyState.Discovered(new CardMark.Judged(advice, criteriaVersion, now));
+    }
+
+    /**
+     * Records that the card of a {@link VacancyStatus#DISCOVERED} vacancy fails hard rules. A rule counts only when
+     * its quote is in what the card shows ({@link CardCheck}); the other rules are kept as unconfirmed. With at least
+     * one rule that counts the vacancy is {@link VacancyStatus#FILTERED} without a text; otherwise it waits for its
+     * text behind the others ({@link CardAdvice#LATER}).
+     *
+     * @return whether the vacancy was rejected
+     * @throws InvalidValueException when a rule is not a hard rule that rejects
+     * @throws IllegalStateException when the user returned the vacancy: its card is not judged
+     */
+    public boolean rejectByCard(List<RuleBreach> rules, CriteriaVersion criteria, Instant now) {
+        requireJudgeableCard();
+        List<RuleBreach> confirmed = new ArrayList<>();
+        List<RuleBreach> unconfirmed = new ArrayList<>();
+        for (RuleBreach rule : rules) {
+            criteria.criteria().requireRejecting(rule.criterion());
+            if (!CardCheck.shows(this, rule.quote())) {
+                unconfirmed.add(rule);
+            } else if (confirmed.stream().noneMatch(named -> named.criterion().equals(rule.criterion()))) {
+                confirmed.add(rule);
+            }
+        }
+        if (confirmed.isEmpty()) {
+            judgeCard(CardAdvice.LATER, criteria.version(), now);
+            return false;
+        }
+        FilterResult filter = FilterResult.rejectedByCard(confirmed, unconfirmed);
+        evaluation = new Evaluation.Screened(filter, List.of(), List.of(), criteria.version(), now);
+        moveTo(VacancyStatus.FILTERED, Actor.BUILT_IN, now);
+        return true;
+    }
+
     /**
      * Stores the downloaded plain text and moves a {@link VacancyStatus#DISCOVERED} vacancy to
      * {@link VacancyStatus#FETCHED}. The text is stored once and never replaced. Facts that came with the text fill
@@ -431,8 +479,10 @@ public final class Vacancy {
     /**
      * Sends an evaluated vacancy back to the hard filters: after the criteria changed, or when the user returns a
      * filtered one. A {@link VacancyStatus#PASSED}, {@link VacancyStatus#NEW} or {@link VacancyStatus#FILTERED}
-     * vacancy becomes {@link VacancyStatus#FETCHED} and loses its evaluation; one filtered out by a blocked company
-     * waits for the block to be lifted instead.
+     * vacancy loses its evaluation and becomes {@link VacancyStatus#FETCHED}; one filtered out by a blocked company
+     * waits for the block to be lifted instead. A vacancy filtered out by its card has no text yet and becomes
+     * {@link VacancyStatus#DISCOVERED}: returned by the server, its card is judged again, returned on the user's
+     * behalf, never ({@link CardMark.UserReturned}).
      */
     public void returnToEvaluation(Actor by, Instant now) {
         requireStatus(VacancyStatus.PASSED, VacancyStatus.NEW, VacancyStatus.FILTERED);
@@ -440,7 +490,12 @@ public final class Vacancy {
             throw new IllegalTransitionException(VacancyRefusal.WAITS_FOR_COMPANY.with(String.valueOf(id)));
         }
         evaluation = Evaluation.NONE;
-        moveTo(VacancyStatus.FETCHED, by, now);
+        if (text != null) {
+            moveTo(VacancyStatus.FETCHED, by, now);
+            return;
+        }
+        CardMark mark = by == Actor.SYSTEM ? null : new CardMark.UserReturned(now);
+        moveTo(new VacancyState.Discovered(mark), by, now);
     }
 
     /** The user wants to apply to a {@link VacancyStatus#NEW} vacancy. */
@@ -722,6 +777,13 @@ public final class Vacancy {
         return flags.stream().sorted().map(SystemFlag::key).toList();
     }
 
+    private void requireJudgeableCard() {
+        requireStatus(VacancyStatus.DISCOVERED);
+        if (cardMark().filter(CardMark.UserReturned.class::isInstance).isPresent()) {
+            throw new IllegalStateException("The user returned vacancy " + id + ": its card is not judged");
+        }
+    }
+
     private Evaluation.Judged requireFilteredWith(CriteriaVersion criteria) {
         if (!(evaluation instanceof Evaluation.Judged judged) || judged.criteriaVersion() != criteria.version()) {
             throw new IllegalTransitionException(VacancyRefusal.FILTERED_WITH_OTHER_CRITERIA.with(
@@ -855,7 +917,8 @@ public final class Vacancy {
             case VacancyState.Applied applied -> Optional.ofNullable(applied.preparation());
             case VacancyState.Rejected rejected -> Optional.ofNullable(rejected.preparation());
             case VacancyState.Closed closed -> Optional.ofNullable(closed.preparation());
-            case VacancyState.Plain _, VacancyState.TitleRejected _, VacancyState.Merged _ -> Optional.empty();
+            case VacancyState.Plain _, VacancyState.Discovered _, VacancyState.TitleRejected _, VacancyState.Merged _ ->
+                Optional.empty();
         };
     }
 

@@ -55,9 +55,9 @@ export function decidedBy(
 export function quoteCite(
   words: SharedWords,
   criterion: string,
-  step: 'filter' | 'rating' | undefined | null,
+  step: 'card' | 'filter' | 'rating' | undefined | null,
 ): string {
-  if (step === null) return keyLabel(criterion);
+  if (step === null || step === 'card') return keyLabel(criterion);
   return `${keyLabel(criterion)} · ${step === 'rating' ? words.filter.ratingStep : words.filter.filterStep}`;
 }
 

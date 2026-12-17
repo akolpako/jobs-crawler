@@ -25,6 +25,9 @@ public interface VacancyTraces {
      */
     Map<List<String>, Integer> countFilteredByRules();
 
+    /** How many {@code filtered} vacancies were rejected by their card, before their text was downloaded. */
+    int countFilteredByCard();
+
     /** Those of {@code ids} that a stored vacancy has. */
     Set<String> findStoredIds(Collection<String> ids);
 

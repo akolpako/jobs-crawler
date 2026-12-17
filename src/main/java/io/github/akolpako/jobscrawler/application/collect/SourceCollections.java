@@ -20,16 +20,13 @@ import java.util.Set;
  */
 public final class SourceCollections {
 
-    private final VacancyRepository vacancies;
-    private final RunRepository runs;
+    private final CollectStores stores;
     private final Registries registries;
     private final SourcePacing pacing;
     private final Clock clock;
 
-    public SourceCollections(
-            VacancyRepository vacancies, RunRepository runs, Registries registries, SourcePacing pacing, Clock clock) {
-        this.vacancies = vacancies;
-        this.runs = runs;
+    public SourceCollections(CollectStores stores, Registries registries, SourcePacing pacing, Clock clock) {
+        this.stores = stores;
         this.registries = registries;
         this.pacing = pacing;
         this.clock = clock;
@@ -39,6 +36,8 @@ public final class SourceCollections {
             VacancySource source, SourceConfig config, Settings settings, Set<String> appliedLinks, Run run) {
         RequestLog requests = new RequestLog(clock);
         VacancySource session = source.session(requests);
+        VacancyRepository vacancies = stores.vacancies();
+        RunRepository runs = stores.runs();
         CollectProgress progress = new CollectProgress(run, runs, requests, clock);
         PoliteCaller caller = pacing.caller(config, progress);
         List<Run> searched = runs.findRecentSearched(source.id(), CardsExpected.SEARCHES_COMPARED);
@@ -52,7 +51,11 @@ public final class SourceCollections {
                 new CardIntake(sourceRun, settings, appliedLinks, vacancies, registries),
                 new UnseenExpiry(sourceRun, vacancies, runs),
                 new TextFetch(
-                        sourceRun, pages, vacancies, registries.duplicates().check(settings)),
+                        sourceRun,
+                        pages,
+                        vacancies,
+                        registries.duplicates().check(settings),
+                        new TextOrder(stores.criteria())),
                 new OpenCheck(sourceRun, pages, vacancies));
     }
 }

@@ -31,24 +31,21 @@ public final class CardCheck {
         if (verdict.answer() != CardVerdict.Answer.REJECT) {
             return verdict;
         }
-        List<String> fields = fields(card);
         List<RuleBreach> shown = verdict.rules().stream()
                 .filter(rule -> criteria.hardRule(rule.criterion())
                         .filter(Criteria.HardRule::rejects)
                         .isPresent())
-                .filter(rule -> quoted(rule.quote(), fields))
+                .filter(rule -> shows(card, rule.quote()))
                 .toList();
         return shown.isEmpty() ? CardVerdict.LATER : new CardVerdict(CardVerdict.Answer.REJECT, shown);
     }
 
-    private static boolean quoted(@Nullable String quote, List<String> fields) {
-        return quote != null && fields.stream().anyMatch(field -> Quotes.foundIn(quote, field));
-    }
-
-    private static List<String> fields(Vacancy card) {
+    /** Whether {@code quote} is in what the card shows, see the class. */
+    static boolean shows(Vacancy card, @Nullable String quote) {
         Attrs attrs = card.attrs();
-        return Stream.of(card.role(), card.company(), card.city(), attrs.workplace(), attrs.employmentType())
-                .filter(Objects::nonNull)
-                .toList();
+        return quote != null
+                && Stream.of(card.role(), card.company(), card.city(), attrs.workplace(), attrs.employmentType())
+                        .filter(Objects::nonNull)
+                        .anyMatch(field -> Quotes.foundIn(quote, field));
     }
 }

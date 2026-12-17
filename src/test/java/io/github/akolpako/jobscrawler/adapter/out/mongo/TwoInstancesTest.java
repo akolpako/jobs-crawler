@@ -28,6 +28,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.CollectPreparation;
 import io.github.akolpako.jobscrawler.application.collect.CollectService;
+import io.github.akolpako.jobscrawler.application.collect.CollectStores;
 import io.github.akolpako.jobscrawler.application.collect.LaunchRuns;
 import io.github.akolpako.jobscrawler.application.collect.Registries;
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
@@ -494,8 +495,7 @@ class TwoInstancesTest {
         CollectService collect(java.util.concurrent.Executor executor) {
             CollectJournal journal = new CollectJournal(runs, resets, Clock.systemUTC());
             SourceCollections collections = new SourceCollections(
-                    vacancies,
-                    runs,
+                    new CollectStores(vacancies, runs, criteria),
                     new Registries(
                             new CompanyRegistry(companies),
                             new PlaceLocator(places, vacancies, Clock.systemUTC()),

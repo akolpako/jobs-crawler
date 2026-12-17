@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyTraces
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.Waiting;
 import io.github.akolpako.jobscrawler.domain.config.StoredTitle;
 import io.github.akolpako.jobscrawler.domain.config.TitleOutcome;
+import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
@@ -305,6 +306,18 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
         Map<List<String>, Integer> counts = new HashMap<>();
         findTraces(Set.of(VacancyStatus.FILTERED)).forEach(trace -> counts.merge(trace.rules(), 1, Integer::sum));
         return counts;
+    }
+
+    @Override
+    public synchronized int countFilteredByCard() {
+        return (int) vacancies.values().stream()
+                .filter(FakeVacancyRepository::filteredByCard)
+                .count();
+    }
+
+    private static boolean filteredByCard(Vacancy vacancy) {
+        return vacancy.status() == VacancyStatus.FILTERED
+                && vacancy.evaluation().findFilter().orElseThrow().step() == FilterResult.Step.CARD;
     }
 
     @Override

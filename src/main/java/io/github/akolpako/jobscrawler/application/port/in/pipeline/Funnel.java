@@ -53,6 +53,8 @@ public record Funnel(List<Step> steps) {
         TITLE_REJECTED(false),
         /** Filtered out because the user blocked the company. */
         COMPANY_BLOCKED(false),
+        /** Rejected by a hard rule on the card, before the text was downloaded. */
+        CARD_FILTERED(false),
         /** Merged into an earlier vacancy. */
         MERGED(false),
         /** Filtered out by a hard rule. */

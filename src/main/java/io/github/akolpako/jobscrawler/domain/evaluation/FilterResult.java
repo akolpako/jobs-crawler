@@ -42,6 +42,11 @@ public record FilterResult(Verdict verdict, List<RuleBreach> rules, List<RuleBre
         return new FilterResult(rules.isEmpty() ? Verdict.PASS : Verdict.REJECT, rules, unconfirmed, Step.FILTER);
     }
 
+    /** A rejection by what the card of a vacancy shows, before its text is downloaded. */
+    public static FilterResult rejectedByCard(List<RuleBreach> rules, List<RuleBreach> unconfirmed) {
+        return new FilterResult(Verdict.REJECT, rules, unconfirmed, Step.CARD);
+    }
+
     /** Whether the vacancy was filtered out because its company is blocked. */
     public boolean companyBlocked() {
         return rules.size() == 1
@@ -59,10 +64,11 @@ public record FilterResult(Verdict verdict, List<RuleBreach> rules, List<RuleBre
     }
 
     /**
-     * Which evaluation step judged the hard filters: the filter step (2a), or the rating (2b), which reads the whole
-     * text and may still find a hard filter failing.
+     * Which evaluation step judged the hard filters: the check of the card before the text is downloaded, the filter
+     * step (2a), or the rating (2b), which reads the whole text and may still find a hard filter failing.
      */
     public enum Step {
+        CARD,
         FILTER,
         RATING
     }

@@ -9,7 +9,7 @@ import {
   SourceRow,
 } from './launches';
 import { en } from '../i18n/en';
-import { at, launch, pausedRun, refusal, run } from './test-data';
+import { at, launch, pausedRun, refusal, run, source } from './test-data';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
 
@@ -339,7 +339,7 @@ describe('launchProblems', () => {
       refusal: refusal(999),
     });
 
-    expect(launchProblems(WORDS, launch({ runs: [run(), blocked] }), names, NOON)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [run(), blocked] }), names, NOON, [])).toEqual([
       {
         status: 'warn',
         label: 'Blocked',
@@ -353,7 +353,7 @@ describe('launchProblems', () => {
   it('offers to collect again after a failed run', () => {
     const failed = run({ status: 'failed', errors: ['search timed out three times'] });
 
-    expect(launchProblems(WORDS, launch({ runs: [failed] }), names, NOON)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [failed] }), names, NOON, [])).toEqual([
       {
         status: 'fail',
         text: 'jobs.ch failed (search timed out three times).',
@@ -366,13 +366,13 @@ describe('launchProblems', () => {
   it('tells why a source did not run, without a button', () => {
     const skipped = run({ status: 'failed', marks: ['skipped'], errors: ['ran 12 minutes ago'] });
 
-    expect(launchProblems(WORDS, launch({ runs: [skipped] }), names, NOON)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [skipped] }), names, NOON, [])).toEqual([
       { status: 'idle', label: 'Did not run', text: 'jobs.ch did not run (ran 12 minutes ago).' },
     ]);
   });
 
   it('tells the pause of a source in words, not the error of the server', () => {
-    expect(launchProblems(WORDS, launch({ runs: [pausedRun()] }), names, NOON)).toEqual([
+    expect(launchProblems(WORDS, launch({ runs: [pausedRun()] }), names, NOON, [])).toEqual([
       {
         status: 'idle',
         label: 'Did not run',
@@ -381,27 +381,32 @@ describe('launchProblems', () => {
     ]);
   });
 
-  it('notes the text limit and the page limit as worth knowing', () => {
-    const limited = run({ marks: ['limit', 'page_cap'] });
+  const waiting = (textsWaiting: number) => [
+    source('linkedin', { textsWaiting, limits: { ...source('linkedin').limits, textsPerRun: 15 } }),
+  ];
+  const limited = run({ source: 'linkedin', marks: ['limit', 'page_cap'] });
 
-    expect(
-      launchProblems(WORDS, launch({ runs: [limited] }), names, NOON).map((item) => [
-        item.status,
-        item.text,
-        item.fix,
-      ]),
-    ).toEqual([
-      [
-        'info',
-        'jobs.ch reached its limit of texts a run; the rest load with the next run.',
-        'Change limit',
-      ],
-      ['info', 'A jobs.ch search returned more pages than its limit.', 'Narrow search'],
+  it('tells how many texts wait when one run cannot load them, with the settings of the source', () => {
+    expect(launchProblems(WORDS, launch({ runs: [limited] }), names, NOON, waiting(153))).toEqual([
+      {
+        status: 'info',
+        label: 'Worth knowing',
+        text: '153 LinkedIn vacancies wait for their text, 15 load per run. Raise the limit or narrow the search.',
+        fix: 'Source settings',
+        link: '/settings/sources',
+        queryParams: { card: 'linkedin' },
+      },
     ]);
   });
 
+  it('notes no limit a run reached when the next run loads all that waits', () => {
+    expect(launchProblems(WORDS, launch({ runs: [limited] }), names, NOON, waiting(15))).toEqual(
+      [],
+    );
+  });
+
   it('says nothing about a run that went as it should', () => {
-    expect(launchProblems(WORDS, launch(), names, NOON)).toEqual([]);
+    expect(launchProblems(WORDS, launch(), names, NOON, [])).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { isSkipped, Launch, Run, runMarkHint, runMarkWord } from '../api/run';
+import { SourceConfig } from '../api/source';
 import type { Catalog } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import type { AttentionItem } from '../digest/attention/attention';
@@ -222,10 +223,13 @@ export function launchProblems(
   launch: Launch,
   names: SourceNames,
   now: Date,
+  sources: readonly SourceConfig[],
 ): AttentionItem[] {
   return launch.runs.flatMap((run) => {
     const name = names(run.source);
-    return isSkipped(run) ? skipProblem(words, run, name, now) : runProblems(words.w, run, name);
+    if (isSkipped(run)) return skipProblem(words, run, name, now);
+    const source = sources.find((each) => each.id === run.source);
+    return runProblems(words.w, run, name, source);
   });
 }
 
@@ -241,7 +245,12 @@ function skipProblem(words: LaunchWords, run: Run, name: string, now: Date): Att
     : [];
 }
 
-function runProblems(w: Words, run: Run, name: string): AttentionItem[] {
+function runProblems(
+  w: Words,
+  run: Run,
+  name: string,
+  source: SourceConfig | undefined,
+): AttentionItem[] {
   const p = w.runs.problems;
   const fix = w.runs.fixes;
   const settings = { fix: fix.sourceSettings, link: '/settings/sources' };
@@ -268,19 +277,27 @@ function runProblems(w: Words, run: Run, name: string): AttentionItem[] {
   if (run.marks.includes('budget'))
     items.push({ status: 'warn', text: p.budget(name), ...settings });
   if (run.marks.includes('empty')) items.push({ status: 'warn', text: p.empty(name), ...settings });
-  const info = { status: 'info' as const, label: w.runs.labels.info };
-  if (run.marks.includes('limit')) {
-    items.push({ ...info, text: p.limit(name), fix: fix.changeLimit, link: '/settings/sources' });
-  }
-  if (run.marks.includes('page_cap')) {
-    items.push({
-      ...info,
-      text: p.pageCap(name),
-      fix: fix.narrowSearch,
-      link: '/settings/sources',
-    });
-  }
+  if (source && run.status !== 'running') items.push(...waitingProblem(w, source, name));
   return items;
+}
+
+/**
+ * The texts that wait at the source now, only when they are more than one run loads: the user can then raise the limit
+ * or narrow the search. A limit a run reached without that asks nothing of the user.
+ */
+function waitingProblem(w: Words, source: SourceConfig, name: string): AttentionItem[] {
+  const { textsWaiting, limits } = source;
+  if (textsWaiting <= limits.textsPerRun) return [];
+  return [
+    {
+      status: 'info',
+      label: w.runs.labels.info,
+      text: w.runs.problems.textsWaiting(name, textsWaiting, limits.textsPerRun),
+      fix: w.runs.fixes.sourceSettings,
+      link: '/settings/sources',
+      queryParams: { card: source.id },
+    },
+  ];
 }
 
 /** The HTTP status of the answer that refused the run, such as `999`; `null` when it is not known. */

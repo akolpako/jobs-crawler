@@ -218,6 +218,16 @@ describe('SourcesPage', () => {
     http.verify();
   });
 
+  it('opens the limits of the source a link points at, with the focus on its name', async () => {
+    await open();
+    fixture.componentRef.setInput('card', 'linkedin');
+    await settle();
+
+    expect(limits('LinkedIn').open).toBe(true);
+    expect(limits('jobs.ch').open).toBe(false);
+    expect(document.activeElement?.getAttribute('data-title')).toBe('linkedin');
+  });
+
   it('reads each source as a card with its lists, limits and what a run takes', async () => {
     await open();
 

@@ -1889,15 +1889,12 @@ export const de: Catalog = {
         empty: (name) => `${name} hat nichts gefunden: Die Seite hat sich vielleicht geändert.`,
         failed: (name, error) => `${name} fehlgeschlagen${error ? ` (${error})` : ''}.`,
         skipped: (name, reason) => `${name} ist nicht gelaufen (${reason}).`,
-        limit: (name) =>
-          `${name} hat sein Textlimit pro Lauf erreicht; den Rest lädt der nächste Lauf.`,
-        pageCap: (name) => `Eine Suche von ${name} lieferte mehr Seiten als ihr Limit.`,
+        textsWaiting: (name, waiting, limit) =>
+          `${num(waiting)} Stellen von ${name} warten auf ihren Text, pro Lauf ${limit === 1 ? 'wird' : 'werden'} ${num(limit)} geladen. Erhöhen Sie das Limit oder grenzen Sie die Suche ein.`,
       },
       fixes: {
         sourceSettings: 'Quelleneinstellungen',
         collectAgain: 'Erneut sammeln',
-        changeLimit: 'Limit ändern',
-        narrowSearch: 'Suche eingrenzen',
       },
       labels: { blocked: 'Blockiert', idle: 'Nicht gelaufen', info: 'Gut zu wissen' },
       newVacancies: 'Neue Stellen',

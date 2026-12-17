@@ -3,11 +3,14 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
+  input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { JobsApi } from '../api/jobs-api';
 import { focusWhenRendered } from '../shared/focus';
@@ -109,6 +112,9 @@ export class SourcesPage implements HasUnsavedChanges {
   private readonly confirmation = inject(Confirmation);
   protected readonly writes = inject(Writes);
 
+  /** The source a link points at: its limits open and its name takes the focus. */
+  readonly card = input<string>();
+
   protected readonly sources = this.api.sources();
   protected readonly limits = LIMITS;
   protected readonly t = this.i18n.t;
@@ -175,6 +181,25 @@ export class SourcesPage implements HasUnsavedChanges {
   protected readonly conflicts = signal<Readonly<Record<string, string>>>({});
   /** The name of the source removed last, said under the list; `null` when none was. */
   protected readonly removed = signal<string | null>(null);
+
+  constructor() {
+    // Once per link: a later read or save of the sources leaves the focus where the user put it.
+    let shown: string | undefined;
+    effect(() => {
+      const id = this.card();
+      if (!id || id === shown || !this.places.hasValue()) return;
+      if (!this.cards().some((draft) => draft.id === id)) return;
+      shown = id;
+      untracked(() => this.showCard(id));
+    });
+  }
+
+  private showCard(id: string): void {
+    this.openLimits.update((open) => new Set([...open, id]));
+    focusWhenRendered(this.injector, () =>
+      this.host.nativeElement.querySelector<HTMLElement>(`[data-title="${CSS.escape(id)}"]`),
+    );
+  }
 
   /**
    * The source as last read. A draft the user typed in may still hold an older one in `saved`: that is what its words

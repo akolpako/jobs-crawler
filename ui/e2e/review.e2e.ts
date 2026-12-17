@@ -679,7 +679,8 @@ test.describe('Review, a double tap on a phone', () => {
 
     await test.step('Watch', async () => {
       await review.row('Lead Java Engineer').locator('.head').tap();
-      await doubleTap(page, review.current.getByRole('button', { name: /Watch/ }));
+      await expect(review.row('Lead Java Engineer')).toHaveAttribute('aria-current', 'true');
+      await doubleTap(page, review.row('Lead Java Engineer').getByRole('button', { name: /Watch/ }));
 
       await expect(review.row('Lead Java Engineer')).toHaveClass(/is-decided/);
       await expect.poll(async () => (await stored(request, second)).watched).toBe(true);

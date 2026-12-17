@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallRecorder;
 import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
@@ -111,13 +112,19 @@ final class BuiltInRun implements Runnable {
         journal.change(runId, found -> found.chooseModels(chosen));
         ModelTable table = models.tables().table(provider).orElse(null);
         RunMeter meter = new RunMeter(runId, journal, limits, table);
+        ModelCallRecorder calls = journal.recorder(runId);
         CallCancel stop = meter::stopRequested;
         PassedInRun passed = new PassedInRun();
         StopReason filtered = new BuiltInFilter(
-                        meter, steps, target(table, chosen.small(), stop), scope(RunStage.FILTER, passed))
+                        meter, steps, target(table, chosen.small(), stop), scope(RunStage.FILTER, passed, calls))
                 .run()
                 .orElse(null);
-        journal.end(runId, afterFilter(filtered, () -> rate(meter, table, chosen, offeredModels, passed)), null);
+        journal.end(
+                runId,
+                afterFilter(
+                        filtered,
+                        () -> rate(meter, table, chosen, offeredModels, scope(RunStage.RATING, passed, calls))),
+                null);
     }
 
     /**
@@ -136,7 +143,7 @@ final class BuiltInRun implements Runnable {
             @Nullable ModelTable table,
             ChosenModels chosen,
             List<OfferedModel> offered,
-            PassedInRun passed) {
+            StepScope scope) {
         CallCancel stop = meter::stopRequested;
         String model = chosen.large();
         ModelTarget large = target(table, model, stop);
@@ -148,17 +155,17 @@ final class BuiltInRun implements Runnable {
         RatingFollowUps followUps = new RatingFollowUps(
                 new BuiltInBriefs(meter, steps, searches ? large : null, wanted.briefs()),
                 new BuiltInTranslations(meter, steps, target(table, chosen.small(), stop), wanted.translate()));
-        return new BuiltInRating(meter, steps, large, scope(RunStage.RATING, passed), followUps).run();
+        return new BuiltInRating(meter, steps, large, scope, followUps).run();
     }
 
     /** Leaves out the vacancies runs of the stage gave up on lately with the active criteria, since the last reset. */
-    private StepScope scope(RunStage stage, PassedInRun passed) {
+    private StepScope scope(RunStage stage, PassedInRun passed, ModelCallRecorder calls) {
         Set<String> excluded = steps.criteria()
                 .findActive()
                 .map(active -> new HashSet<>(
                         journal.refusedLately(stage, active.version()).keySet()))
                 .orElseGet(HashSet::new);
-        return new StepScope(excluded, passed);
+        return new StepScope(excluded, passed, calls);
     }
 
     /**

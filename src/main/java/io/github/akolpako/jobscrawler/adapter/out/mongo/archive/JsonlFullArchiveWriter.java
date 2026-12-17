@@ -8,6 +8,8 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.CriteriaDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CvDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CvFitDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.DuplicateDecisionDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelAnswerDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelCallDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelKeyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelSettingsDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
@@ -81,7 +83,9 @@ public class JsonlFullArchiveWriter implements DatabaseArchiveWriter {
             ModelKeyDocument.COLLECTION,
             CvDocument.COLLECTION,
             MongoCvFileStore.COLLECTION,
-            CvFitDocument.COLLECTION);
+            CvFitDocument.COLLECTION,
+            ModelCallDocument.COLLECTION,
+            ModelAnswerDocument.COLLECTION);
 
     private static final JsonWriterSettings LINE =
             JsonWriterSettings.builder().outputMode(JsonMode.EXTENDED).build();

@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmi
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.util.List;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /** What the model answered on a rating batch: a rating or rejection per vacancy, or an answer not in their shape. */
 public sealed interface RatingReply {
@@ -14,8 +15,21 @@ public sealed interface RatingReply {
     /** The answer as the model gave it, to hand back in a {@link ModelCorrection}. */
     String answer();
 
-    /** @param invalid the ratings not in the shape asked for; the others stand */
-    record Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer, List<InvalidPart> invalid)
+    /** Why the model ended its turn, as the provider gave it; {@code null} when it gave none. */
+    @Nullable
+    String stopReason();
+
+    /**
+     * @param invalid the ratings not in the shape asked for; the others stand
+     * @param unnamed how many parts of the answer named nothing they are about; they are dropped
+     */
+    record Answered(
+            List<RatingSubmission> ratings,
+            TokenUsage usage,
+            String answer,
+            List<InvalidPart> invalid,
+            @Nullable String stopReason,
+            int unnamed)
             implements RatingReply {
 
         public Answered {
@@ -23,6 +37,13 @@ public sealed interface RatingReply {
             Objects.requireNonNull(usage, "usage");
             Objects.requireNonNull(answer, "answer");
             invalid = List.copyOf(invalid);
+            if (unnamed < 0) {
+                throw new IllegalArgumentException("negative count of unnamed parts");
+            }
+        }
+
+        public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer, List<InvalidPart> invalid) {
+            this(ratings, usage, answer, invalid, null, 0);
         }
 
         public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer) {
@@ -31,12 +52,20 @@ public sealed interface RatingReply {
     }
 
     /** @param problem English, what is wrong with the shape of the answer */
-    record Malformed(String problem, TokenUsage usage, String answer) implements RatingReply {
+    record Malformed(
+            String problem,
+            TokenUsage usage,
+            String answer,
+            @Nullable String stopReason) implements RatingReply {
 
         public Malformed {
             Objects.requireNonNull(problem, "problem");
             Objects.requireNonNull(usage, "usage");
             Objects.requireNonNull(answer, "answer");
+        }
+
+        public Malformed(String problem, TokenUsage usage, String answer) {
+            this(problem, usage, answer, null);
         }
     }
 }

@@ -47,8 +47,12 @@ public record RunMeter(
         return runs.read(runId).stopRequested();
     }
 
-    /** Adds what a call used to the usage of its model, with its cost when the model has a price. */
-    public void used(ModelTarget target, TokenUsage usage) {
+    /**
+     * Adds what a call used to the usage of its model, with its cost when the model has a price.
+     *
+     * @return the cost of the call; {@code null} when the model has no price
+     */
+    public @Nullable BigDecimal used(ModelTarget target, TokenUsage usage) {
         ModelTable known = table;
         BigDecimal cost = known == null
                 ? null
@@ -56,6 +60,7 @@ public record RunMeter(
                         .map(model -> known.costOf(model, usage))
                         .orElse(null);
         runs.change(runId, run -> run.used(target.model(), usage, cost));
+        return cost;
     }
 
     /** Changes the record of the run, read again. */

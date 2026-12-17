@@ -164,6 +164,16 @@ class JsonlFullArchiveWriterTest {
         assertThat(files.names()).containsExactly(MANIFEST);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"model_calls", "model_answers"})
+    void write_documentOfModelCallJournal_leavesItOut(String collection) {
+        mongo.getCollection(collection).insertOne(new Document("_id", "call-1").append("runId", "run-1"));
+
+        writer.write(DATABASE_SCHEMA, EXPORTED_AT, files);
+
+        assertThat(files.names()).containsExactly(MANIFEST);
+    }
+
     @Test
     void collections_everyCollectionOfStore_isWrittenOrLeftOut() {
         Set<String> declared = declaredCollections();

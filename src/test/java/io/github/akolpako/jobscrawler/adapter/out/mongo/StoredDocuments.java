@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo;
 
+import java.util.List;
 import org.assertj.core.api.Assertions;
 import org.bson.Document;
 import org.bson.types.ObjectId;
@@ -24,5 +25,12 @@ public final class StoredDocuments {
 
     public StoredDocumentAssert assertThat(String collection, Object id) {
         return StoredDocumentAssert.assertThat(of(collection, id)).as(collection);
+    }
+
+    /** The one document of a collection whose ids the adapter makes up. */
+    public StoredDocumentAssert assertThatOnly(String collection) {
+        List<Document> stored = mongo.findAll(Document.class, collection);
+        Assertions.assertThat(stored).as("documents in %s", collection).hasSize(1);
+        return StoredDocumentAssert.assertThat(stored.getFirst()).as(collection);
     }
 }

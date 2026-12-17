@@ -247,7 +247,8 @@ class ModelEvaluationTest {
                     .isEqualTo(new FilterReply.Malformed(
                             "You ended your turn (end_turn) without calling the tool submit_filter",
                             USAGE,
-                            "I think they all pass."));
+                            "I think they all pass.",
+                            "end_turn"));
         }
 
         @ParameterizedTest
@@ -511,7 +512,10 @@ class ModelEvaluationTest {
                                       {"vacancyId": "v1", "plus": [1, 2], "minus": [3], "marks": ["office"],
                                        "other": "Agency post", "summary": "Payments in Java",
                                        "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
-                                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}"""))));
+                                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""")),
+                            List.of(),
+                            "tool_use",
+                            0));
         }
 
         @ParameterizedTest
@@ -643,7 +647,8 @@ class ModelEvaluationTest {
                     .isEqualTo(new RatingReply.Malformed(
                             "You ended your turn (end_turn) without calling the tool submit_rating",
                             USAGE,
-                            "I think they all pass."));
+                            "I think they all pass.",
+                            "end_turn"));
         }
     }
 

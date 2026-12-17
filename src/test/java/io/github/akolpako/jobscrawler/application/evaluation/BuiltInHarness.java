@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCallJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
@@ -31,6 +32,7 @@ import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
 import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
 import io.github.akolpako.jobscrawler.application.place.SpellingQueue;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCallJournal;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.application.vacancy.TranslationService;
 import io.github.akolpako.jobscrawler.domain.fixture.Journey;
@@ -82,7 +84,8 @@ abstract class BuiltInHarness {
     final FakeCompanyRepository companies = new FakeCompanyRepository();
     final PipelineClock calendar = new PipelineClock(mainSettings, clock);
     final FakeRefusalResets resets = new FakeRefusalResets();
-    final BuiltInJournal journal = new BuiltInJournal(runs, resets, clock);
+    final FakeModelCallJournal modelCalls = new FakeModelCallJournal();
+    final BuiltInJournal journal = new BuiltInJournal(runs, resets, clock, modelCalls);
     Vacancy first;
     final BuiltInEvaluationService service = service(executor, vacancies);
 
@@ -107,6 +110,16 @@ abstract class BuiltInHarness {
     }
 
     BuiltInEvaluationService service(Executor runsOn, FakeVacancyRepository vacanciesOf) {
+        return service(runsOn, vacanciesOf, journal);
+    }
+
+    /** The service of the harness writing the calls to a model to another journal. */
+    BuiltInEvaluationService serviceWith(ModelCallJournal calls) {
+        return service(executor, vacancies, new BuiltInJournal(runs, resets, clock, calls));
+    }
+
+    private BuiltInEvaluationService service(
+            Executor runsOn, FakeVacancyRepository vacanciesOf, BuiltInJournal journalOf) {
         ModelKeyService keyModels = new ModelKeyService(
                 keys,
                 new ModelSettingsService(settings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
@@ -131,7 +144,7 @@ abstract class BuiltInHarness {
                                 new TranslationService(vacanciesOf, clock)),
                         new StepStores(criteria, mainSettings, vacanciesOf, calendar)),
                 lock,
-                journal,
+                journalOf,
                 runsOn);
     }
 

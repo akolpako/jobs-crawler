@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyR
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCriteriaRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoDuplicateDecisionRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoLimitResets;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelCallJournal;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelKeyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoModelSettingsRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoPlaceRepository;
@@ -485,7 +486,8 @@ class TwoInstancesTest {
                             new StepSaving(companyService, new TranslationService(vacancies, Clock.systemUTC())),
                             new StepStores(criteria, settings, vacancies, pipelineClock)),
                     new MongoEvaluateLock(locks),
-                    new BuiltInJournal(runs, new MongoRefusalResets(mongo), Clock.systemUTC()),
+                    new BuiltInJournal(
+                            runs, new MongoRefusalResets(mongo), Clock.systemUTC(), new MongoModelCallJournal(mongo)),
                     executor);
         }
 

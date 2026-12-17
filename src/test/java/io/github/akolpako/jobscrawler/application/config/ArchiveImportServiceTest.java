@@ -17,6 +17,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCallJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeRefusalResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
@@ -84,7 +85,10 @@ class ArchiveImportServiceTest {
                                     new FakeRunRepository(), new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
                             new FakeEvaluateLock(),
                             new BuiltInJournal(
-                                    new FakeRunRepository(), new FakeRefusalResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
+                                    new FakeRunRepository(),
+                                    new FakeRefusalResets(),
+                                    Clock.fixed(NOW, ZoneOffset.UTC),
+                                    new FakeModelCallJournal()),
                             new CvAdviceJournal(new FakeRunRepository(), Clock.fixed(NOW, ZoneOffset.UTC)))),
             criteria);
 

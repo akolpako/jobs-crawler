@@ -109,7 +109,13 @@ class ModelEvaluation implements EvaluationModel {
         try {
             AnswerParts<RatingSubmission> parts = json.treeToValue(input, RatingAnswer.class)
                     .submissions(json, call.batch().criteria().criteria());
-            return new RatingReply.Answered(parts.valid(), reply.usage(), answer, invalid(SUBMIT_RATING, parts));
+            return new RatingReply.Answered(
+                    parts.valid(),
+                    reply.usage(),
+                    answer,
+                    invalid(SUBMIT_RATING, parts),
+                    reply.stopReason(),
+                    parts.unnamed().size());
         } catch (JacksonException e) {
             return malformedRating(notInSchema(SUBMIT_RATING, e), reply, answer);
         }
@@ -181,12 +187,12 @@ class ModelEvaluation implements EvaluationModel {
 
     private static RatingReply malformedRating(String problem, ProviderReply reply, String answer) {
         warnMalformed(SUBMIT_RATING, problem, answer);
-        return new RatingReply.Malformed(problem, reply.usage(), answer);
+        return new RatingReply.Malformed(problem, reply.usage(), answer, reply.stopReason());
     }
 
     private static FilterReply malformedFilter(String problem, ProviderReply reply, String answer) {
         warnMalformed(SUBMIT_FILTER, problem, answer);
-        return new FilterReply.Malformed(problem, reply.usage(), answer);
+        return new FilterReply.Malformed(problem, reply.usage(), answer, reply.stopReason());
     }
 
     private static void warnMalformed(String tool, String problem, String answer) {
@@ -259,7 +265,9 @@ class ModelEvaluation implements EvaluationModel {
                     reply.usage(),
                     answer,
                     invalid(SUBMIT_FILTER, verdicts),
-                    invalid(SUBMIT_FILTER, places));
+                    invalid(SUBMIT_FILTER, places),
+                    reply.stopReason(),
+                    verdicts.unnamed().size());
         } catch (JacksonException e) {
             return malformedFilter(notInSchema(SUBMIT_FILTER, e), reply, answer);
         }

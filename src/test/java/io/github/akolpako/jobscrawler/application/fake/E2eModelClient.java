@@ -12,6 +12,9 @@ import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewCall;
 import io.github.akolpako.jobscrawler.application.port.out.cv.CvReviewReply;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
@@ -31,6 +34,7 @@ import io.github.akolpako.jobscrawler.domain.cv.advice.FitKeyword;
 import io.github.akolpako.jobscrawler.domain.cv.advice.FitKind;
 import io.github.akolpako.jobscrawler.domain.cv.advice.FitRecommendation;
 import io.github.akolpako.jobscrawler.domain.cv.advice.KeywordImportance;
+import io.github.akolpako.jobscrawler.domain.evaluation.CardVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterResult.Verdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.FilterVerdict;
@@ -61,7 +65,8 @@ import java.util.Objects;
  *
  * <p>As the model of the built-in evaluation it judges a filter batch by fixed sentences: a line of the text naming
  * fluent German, a fixed term, a junior position or an office in Germany fails the hard rule of the example preset it
- * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. It rates every
+ * belongs to, quoted as the line; every other vacancy passes, and every place of the batch is unsure. It lets the text
+ * of every card be downloaded. It rates every
  * vacancy with the first plus of the criteria, writes a brief without findings and finds every text in the main
  * language already, so the pages show the texts as they are.
  *
@@ -115,6 +120,18 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
                 .map(task -> new SpellingAnswer(task.spelling().key(), new PlaceAnswer.Unsure()))
                 .toList();
         return new FilterReply.Answered(verdicts, places, USAGE, "e2e answer of " + verdicts.size() + " verdicts");
+    }
+
+    @Override
+    public CardReply screenCards(CardCall call) {
+        List<CardSubmission> verdicts = call.cards().stream()
+                .map(card -> new CardSubmission(
+                        Objects.requireNonNull(card.id(), "stored vacancy has no id"),
+                        card.role(),
+                        CardVerdict.DOWNLOAD))
+                .toList();
+        return new CardReply.Answered(
+                verdicts, USAGE, "e2e answer of " + verdicts.size() + " cards", List.of(), null, 0);
     }
 
     @Override

@@ -14,6 +14,14 @@ public interface EvaluationModel {
     FilterReply filter(FilterCall call);
 
     /**
+     * Asks for the verdicts on cards of vacancies whose text is not downloaded: whether the card itself shows a hard
+     * rule failing, hints at one, or neither.
+     *
+     * @throws ProviderException when the provider gave no answer
+     */
+    CardReply screenCards(CardCall call);
+
+    /**
      * Asks for the ratings of the vacancies of a rating batch, without a web search.
      *
      * @throws ProviderException when the provider gave no answer

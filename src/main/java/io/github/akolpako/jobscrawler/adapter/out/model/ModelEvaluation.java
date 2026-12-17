@@ -5,6 +5,9 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmi
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
@@ -41,12 +44,16 @@ class ModelEvaluation implements EvaluationModel {
     private static final Logger log = LoggerFactory.getLogger(ModelEvaluation.class);
 
     static final String SUBMIT_FILTER = "submit_filter";
+    static final String SUBMIT_CARD_CHECK = "submit_card_check";
     static final String SUBMIT_RATING = "submit_rating";
     static final String SAVE_BRIEF = "save_brief";
     static final String SAVE_TRANSLATION = "save_translation";
 
     /** The most tokens of a filter answer; ten verdicts with quotes and ten places come to about a thousand. */
     static final int FILTER_MAX_TOKENS = 4_000;
+
+    /** The most tokens of a card answer; forty verdicts, a few of them with quotes, come to about three thousand. */
+    static final int CARD_MAX_TOKENS = 8_000;
 
     /** The most tokens of a rating answer; a batch keeps a company together, so it may hold more than ten. */
     static final int RATING_MAX_TOKENS = 8_000;
@@ -63,6 +70,7 @@ class ModelEvaluation implements EvaluationModel {
     private final ProviderClients clients;
     private final JsonMapper json;
     private final JsonNode filterSchema;
+    private final JsonNode cardSchema;
     private final JsonNode ratingSchema;
     private final JsonNode briefSchema;
     private final JsonNode translationSchema;
@@ -71,6 +79,7 @@ class ModelEvaluation implements EvaluationModel {
         this.clients = clients;
         this.json = json;
         this.filterSchema = schema(json, SUBMIT_FILTER);
+        this.cardSchema = schema(json, SUBMIT_CARD_CHECK);
         this.ratingSchema = schema(json, SUBMIT_RATING);
         this.briefSchema = schema(json, SAVE_BRIEF);
         this.translationSchema = schema(json, SAVE_TRANSLATION);
@@ -247,6 +256,51 @@ class ModelEvaluation implements EvaluationModel {
                                 FILTER_MAX_TOKENS,
                                 target.cancel()));
         return read(reply, call.batch().criteria().criteria());
+    }
+
+    @Override
+    public CardReply screenCards(CardCall call) {
+        ModelTarget target = call.target();
+        ProviderReply reply = clients.client(target.provider())
+                .send(
+                        target.key(),
+                        new ProviderRequest(
+                                target.model(),
+                                List.of(
+                                        new SystemBlock(call.guide(), false),
+                                        new SystemBlock(CardPrompt.criteria(call, json), true)),
+                                turns(CardPrompt.cards(call, json), call.corrections()),
+                                new ReplyTool(
+                                        SUBMIT_CARD_CHECK,
+                                        "Submit the verdict on every card of the list",
+                                        cardSchema,
+                                        target.forcedToolChoice()),
+                                null,
+                                CARD_MAX_TOKENS,
+                                target.cancel()));
+        JsonNode input = reply.toolInput();
+        if (input == null) {
+            return malformedCards(notCalled(reply, SUBMIT_CARD_CHECK), reply, reply.text());
+        }
+        String answer = json.writeValueAsString(input);
+        try {
+            AnswerParts<CardSubmission> parts =
+                    json.treeToValue(input, CardAnswer.class).submissions(json);
+            return new CardReply.Answered(
+                    parts.valid(),
+                    reply.usage(),
+                    answer,
+                    invalid(SUBMIT_CARD_CHECK, parts),
+                    reply.stopReason(),
+                    parts.unnamed().size());
+        } catch (JacksonException e) {
+            return malformedCards(notInSchema(SUBMIT_CARD_CHECK, e), reply, answer);
+        }
+    }
+
+    private static CardReply malformedCards(String problem, ProviderReply reply, String answer) {
+        warnMalformed(SUBMIT_CARD_CHECK, problem, answer);
+        return new CardReply.Malformed(problem, reply.usage(), answer, reply.stopReason());
     }
 
     private FilterReply read(ProviderReply reply, Criteria criteria) {

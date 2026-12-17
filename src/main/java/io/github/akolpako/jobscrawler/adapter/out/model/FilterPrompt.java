@@ -4,7 +4,9 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingTask;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
 import io.github.akolpako.jobscrawler.domain.place.Place;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.LocalDate;
@@ -23,11 +25,16 @@ final class FilterPrompt {
     private FilterPrompt() {}
 
     static String criteria(FilterCall call, JsonMapper json) {
-        Criteria criteria = call.batch().criteria().criteria();
-        return "The criteria of the user, version " + call.batch().criteria().version() + ":\n"
+        return criteria(call.batch().criteria(), call.language(), json);
+    }
+
+    /** The hard rules and notes of {@code version}, without the rules of the rating. */
+    static String criteria(CriteriaVersion version, MainLanguage language, JsonMapper json) {
+        Criteria criteria = version.criteria();
+        return "The criteria of the user, version " + version.version() + ":\n"
                 + json.writeValueAsString(new CriteriaJson(
                         criteria.hardRules().stream().map(HardRuleJson::from).toList(), criteria.notes()))
-                + "\n\nThe user's main language: " + call.language().key()
+                + "\n\nThe user's main language: " + language.key()
                 + ". Write your own texts in it; quotes stay in the language of the text.";
     }
 
@@ -79,7 +86,7 @@ final class FilterPrompt {
         }
     }
 
-    private record AttrsJson(
+    record AttrsJson(
             @Nullable Integer salaryFrom,
             @Nullable Integer salaryTo,
             @Nullable String currency,

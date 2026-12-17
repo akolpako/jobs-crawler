@@ -3,6 +3,8 @@ package io.github.akolpako.jobscrawler.adapter.out.mongo.schema;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ApplicationDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.DuplicateDecisionDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelAnswerDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelCallDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceAliasDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.PlaceDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RuleProposalDocument;
@@ -48,6 +50,10 @@ public class MongoIndexes implements SmartInitializingSingleton {
     static final String APPLICATION_REGISTRATION_INDEX = ApplicationDocument.REGISTRATION_KEYS;
 
     public static final String BUDGET_EXPIRY_INDEX = "expireAt";
+    /** Documents a TTL index removes at their {@code expireAt}: model calls and their answers. */
+    public static final String EXPIRY_INDEX = "expireAt";
+    /** The calls of a run to a model, in time. */
+    public static final String MODEL_CALL_RUN_INDEX = "runId_at";
     /** The entries of the journal of duplicates on one pair, in time. */
     public static final String DECISION_PAIR_INDEX = "pairKey_at";
     /** One waiting proposal per change. */
@@ -62,6 +68,7 @@ public class MongoIndexes implements SmartInitializingSingleton {
     @Override
     public void afterSingletonsInstantiated() {
         create(UnaryOperator.identity());
+        createModelCallIndexes();
     }
 
     /** Creates the indexes on the collections {@code collection} names instead, such as those an import stages. */
@@ -151,5 +158,22 @@ public class MongoIndexes implements SmartInitializingSingleton {
                 .createIndex(new Index("expireAt", Direction.ASC)
                         .expire(Duration.ZERO)
                         .named(BUDGET_EXPIRY_INDEX));
+    }
+
+    /** The journal of model calls is left out of an archive, so an import never stages it. */
+    private void createModelCallIndexes() {
+        mongo.indexOps(ModelCallDocument.COLLECTION)
+                .createIndex(new Index()
+                        .on("runId", Direction.ASC)
+                        .on("at", Direction.ASC)
+                        .named(MODEL_CALL_RUN_INDEX));
+        mongo.indexOps(ModelCallDocument.COLLECTION)
+                .createIndex(new Index("expireAt", Direction.ASC)
+                        .expire(Duration.ZERO)
+                        .named(EXPIRY_INDEX));
+        mongo.indexOps(ModelAnswerDocument.COLLECTION)
+                .createIndex(new Index("expireAt", Direction.ASC)
+                        .expire(Duration.ZERO)
+                        .named(EXPIRY_INDEX));
     }
 }

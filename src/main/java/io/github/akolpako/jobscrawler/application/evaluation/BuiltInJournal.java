@@ -1,6 +1,8 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallRecorder;
 import io.github.akolpako.jobscrawler.application.model.MeteredRuns;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCallJournal;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RefusalResets;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
@@ -34,11 +36,18 @@ public final class BuiltInJournal implements MeteredRuns {
     private final RunRepository runs;
     private final RefusalResets resets;
     private final Clock clock;
+    private final ModelCallJournal calls;
 
-    public BuiltInJournal(RunRepository runs, RefusalResets resets, Clock clock) {
+    public BuiltInJournal(RunRepository runs, RefusalResets resets, Clock clock, ModelCallJournal calls) {
         this.runs = runs;
         this.resets = resets;
         this.clock = clock;
+        this.calls = calls;
+    }
+
+    /** Writes the calls of one run to a model. */
+    ModelCallRecorder recorder(String runId) {
+        return new ModelCallRecorder(runId, calls, clock);
     }
 
     /** Ids of the runs of the built-in evaluation going, on any instance. */

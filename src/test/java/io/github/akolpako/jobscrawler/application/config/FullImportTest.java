@@ -15,6 +15,7 @@ import io.github.akolpako.jobscrawler.application.evaluation.BuiltInJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeEvaluateLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCallJournal;
 import io.github.akolpako.jobscrawler.application.fake.FakeRefusalResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
@@ -60,7 +61,11 @@ class FullImportTest {
                     collectLock,
                     new CollectJournal(runs, new FakeLimitResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
                     evaluateLock,
-                    new BuiltInJournal(runs, new FakeRefusalResets(), Clock.fixed(NOW, ZoneOffset.UTC)),
+                    new BuiltInJournal(
+                            runs,
+                            new FakeRefusalResets(),
+                            Clock.fixed(NOW, ZoneOffset.UTC),
+                            new FakeModelCallJournal()),
                     new CvAdviceJournal(runs, Clock.fixed(NOW, ZoneOffset.UTC))));
 
     @Test

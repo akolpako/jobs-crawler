@@ -1,5 +1,7 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.evaluation.calls.BatchCalls;
+import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallRecorder;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluateUseCase;
@@ -9,10 +11,13 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.FilterReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
@@ -58,12 +63,14 @@ final class BuiltInFilter {
     private final ModelTarget target;
     private final StageBatches batches;
     private final PassedInRun passedInRun;
+    private final ModelCallRecorder calls;
 
     BuiltInFilter(RunMeter meter, BuiltInSteps steps, ModelTarget target, StepScope scope) {
         this.meter = meter;
         this.steps = steps;
         this.target = target;
         this.passedInRun = scope.passed();
+        this.calls = scope.calls();
         this.batches = new StageBatches(
                 EvaluationStage.FILTER, meter, steps.waiting().evaluation(), target.model(), scope.excluded());
     }
@@ -103,17 +110,20 @@ final class BuiltInFilter {
                         evaluate().submitFilter(batch.id(), verdicts, List.of(), places.given(), Actor.BUILT_IN)));
         Instant deadline = batches.deadline();
         ModelTarget asked = target.withCancel(batches.cancel(deadline));
+        BatchCalls journal = calls.batch(EvaluationStage.FILTER, batch.id(), target);
         while (true) {
             Optional<StopReason> stop = meter.beforeCall();
             if (stop.isPresent() || batches.overdue(deadline)) {
                 batches.release(batch);
                 return stop;
             }
-            FilterReply reply = ask(asked, batch, corrections);
+            journal.asking(corrections, open.ids());
+            FilterReply reply = ask(asked, batch, corrections, journal);
             if (reply == null) {
                 return Optional.empty();
             }
             take(batch, reply, open, places);
+            journal.taken(openIds -> outcome(reply, openIds, open, places));
             if (open.gone() || open.none() && places.wrong().isEmpty()) {
                 return Optional.empty();
             }
@@ -131,14 +141,16 @@ final class BuiltInFilter {
      * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
      *     when the call was given up while waiting to retry: the batch is put back
      */
-    private @Nullable FilterReply ask(ModelTarget asked, Batch batch, List<ModelCorrection> corrections) {
+    private @Nullable FilterReply ask(
+            ModelTarget asked, Batch batch, List<ModelCorrection> corrections, BatchCalls journal) {
         try {
             FilterReply reply = steps.model()
                     .filter(new FilterCall(
                             asked, steps.guides().guide(EvaluationStage.FILTER), steps.language(), batch, corrections));
-            meter.used(target, reply.usage());
+            journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
             return reply;
         } catch (ProviderException e) {
+            journal.failed(e.failure());
             if (e.failure() == ProviderFailure.TOO_LARGE && batch.vacancies().size() == 1) {
                 batches.refuse(
                         batch,
@@ -167,6 +179,16 @@ final class BuiltInFilter {
                 open.take(answered.verdicts(), answered.invalid());
             }
         }
+    }
+
+    private static CallOutcome outcome(
+            FilterReply reply, List<String> asked, OpenVacancies<FilterSubmission> open, OpenPlaces places) {
+        int returned = switch (reply) {
+            case FilterReply.Malformed malformed -> 0;
+            case FilterReply.Answered answered ->
+                answered.verdicts().size() + answered.invalid().size() + answered.unnamed();
+        };
+        return open.outcome(asked, returned).withPlaces(places.outcome(reply));
     }
 
     private void submitPlaces(Batch batch, List<SpellingAnswer> answers, Set<String> given) {
@@ -269,6 +291,16 @@ final class BuiltInFilter {
         /** Keys of the spellings answered, rightly or not: the batch holds on to them when its last vacancy is done. */
         Set<String> given() {
             return Set.copyOf(given);
+        }
+
+        /** What the answers so far made of the places, read right after the last one was taken. */
+        PlacesOutcome outcome(FilterReply reply) {
+            int answered =
+                    reply instanceof FilterReply.Answered given ? given.places().size() : 0;
+            List<InvalidPart> left = wrong.entrySet().stream()
+                    .map(entry -> new InvalidPart(entry.getKey(), entry.getValue()))
+                    .toList();
+            return new PlacesOutcome(keys.size(), answered, left);
         }
 
         /** What is wrong with the last answer on a spelling, by its key. */

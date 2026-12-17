@@ -3,7 +3,11 @@ package io.github.akolpako.jobscrawler.application.evaluation;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.CriteriaChangedException;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.UnknownBatchException;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.InvalidPart;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,7 +34,8 @@ final class OpenVacancies<S> {
     private final Consumer<List<S>> submit;
     private final Set<String> batchIds;
     private final Set<String> open;
-    private final Map<String, String> reasons = new LinkedHashMap<>();
+    private final Map<String, CallError> reasons = new LinkedHashMap<>();
+    private final List<String> accepted = new ArrayList<>();
     private final List<String> foreign = new ArrayList<>();
     private @Nullable String wholeProblem;
     private boolean gone;
@@ -78,7 +83,8 @@ final class OpenVacancies<S> {
         store(parts);
         invalid.stream()
                 .filter(part -> open.contains(part.id()))
-                .forEach(part -> reasons.putIfAbsent(part.id(), part.problem()));
+                .forEach(part -> reasons.putIfAbsent(
+                        part.id(), new CallError(part.id(), CallErrorKind.PART_SHAPE, part.problem())));
     }
 
     /**
@@ -104,14 +110,18 @@ final class OpenVacancies<S> {
         try {
             submitted(List.of(part));
         } catch (InvalidValueException e) {
-            reasons.putIfAbsent(vacancyId.apply(part), String.valueOf(e.getMessage()));
+            String id = vacancyId.apply(part);
+            reasons.putIfAbsent(id, new CallError(id, CallErrorKind.SERVER_REFUSED, String.valueOf(e.getMessage())));
         }
     }
 
     private void submitted(List<S> parts) {
         try {
             submit.accept(parts);
-            parts.stream().map(vacancyId).forEach(open::remove);
+            parts.stream().map(vacancyId).forEach(id -> {
+                open.remove(id);
+                accepted.add(id);
+            });
         } catch (CriteriaChangedException | UnknownBatchException e) {
             gone = true;
         }
@@ -119,6 +129,7 @@ final class OpenVacancies<S> {
 
     private void forget() {
         reasons.clear();
+        accepted.clear();
         foreign.clear();
         wholeProblem = null;
     }
@@ -151,7 +162,8 @@ final class OpenVacancies<S> {
         if (whole != null) {
             return List.of(whole);
         }
-        List<String> lines = new ArrayList<>(reasons.values());
+        List<String> lines = new ArrayList<>(
+                reasons.values().stream().map(CallError::problem).toList());
         List<String> missing =
                 open.stream().filter(id -> !reasons.containsKey(id)).toList();
         if (!missing.isEmpty()) {
@@ -173,6 +185,29 @@ final class OpenVacancies<S> {
 
     private String reasonFor(String id) {
         String whole = wholeProblem;
-        return whole != null ? whole : reasons.getOrDefault(id, "Vacancy " + id + ": the answer gave nothing for it");
+        if (whole != null) {
+            return whole;
+        }
+        CallError reason = reasons.get(id);
+        return reason != null ? reason.problem() : "Vacancy " + id + ": the answer gave nothing for it";
+    }
+
+    /**
+     * What the server made of the last answer, read before anything else is stored.
+     *
+     * @param asked    the vacancies open when the call was made
+     * @param returned how many parts on vacancies the answer held
+     */
+    CallOutcome outcome(List<String> asked, int returned) {
+        String whole = wholeProblem;
+        List<CallError> errors = whole != null
+                ? open.stream()
+                        .map(id -> new CallError(id, CallErrorKind.WHOLE_ANSWER, whole))
+                        .toList()
+                : List.copyOf(reasons.values());
+        List<String> missing = whole != null
+                ? List.of()
+                : open.stream().filter(id -> !reasons.containsKey(id)).toList();
+        return new CallOutcome(asked, returned, accepted, errors, missing, foreign, PlacesOutcome.NONE);
     }
 }

@@ -1,12 +1,18 @@
 package io.github.akolpako.jobscrawler.application.evaluation;
 
+import io.github.akolpako.jobscrawler.application.evaluation.calls.BatchCalls;
+import io.github.akolpako.jobscrawler.application.evaluation.calls.ModelCallRecorder;
 import io.github.akolpako.jobscrawler.application.model.RunMeter;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Batch;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.Submitted;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
@@ -47,6 +53,7 @@ final class BuiltInRating {
     private final StageBatches batches;
     private final RatingFollowUps followUps;
     private final PassedInRun passedInRun;
+    private final ModelCallRecorder calls;
     private final List<Vacancy> accepted = new ArrayList<>();
 
     BuiltInRating(RunMeter meter, BuiltInSteps steps, ModelTarget target, StepScope scope, RatingFollowUps followUps) {
@@ -55,6 +62,7 @@ final class BuiltInRating {
         this.target = target;
         this.followUps = followUps;
         this.passedInRun = scope.passed();
+        this.calls = scope.calls();
         this.batches = new StageBatches(
                 EvaluationStage.RATING, meter, steps.waiting().evaluation(), target.model(), scope.excluded());
     }
@@ -127,43 +135,74 @@ final class BuiltInRating {
         Batch asked = batch;
         Instant deadline = batches.deadline();
         ModelTarget model = target.withCancel(batches.cancel(deadline));
+        BatchCalls journal = calls.batch(EvaluationStage.RATING, batch.id(), target);
         while (true) {
             Optional<StopReason> stop = meter.beforeCall();
             if (stop.isPresent() || batches.overdue(deadline)) {
                 batches.release(batch);
                 return stop;
             }
-            RatingReply reply = ask(model, asked, corrections);
+            RatingReply reply = ask(model, asked, corrections, open.ids(), journal);
             if (reply == null) {
                 return Optional.empty();
             }
             List<RatingSubmission> given = ratingsOf(reply, open);
             Batch flagged = flaggedByBriefs(asked, given, briefed);
             if (flagged != null) {
+                journal.setAside(openIds -> ratedAgain(reply, openIds));
                 beforeRedFlag.addAll(0, given);
                 corrections.clear();
                 asked = onlyOpen(flagged, open);
                 continue;
             }
-            take(reply, open);
-            if (open.gone() || open.none() || corrections.size() == BuiltInFilter.CORRECTIONS) {
-                open.store(beforeRedFlag);
-                open.giveUp();
+            take(reply, open, journal);
+            if (finished(open, corrections, beforeRedFlag)) {
                 return Optional.empty();
             }
             corrections.add(correction(asked, reply, open));
         }
     }
 
+    /** Stores what is left and gives up on the rest once nothing more is to be asked for this batch. */
+    private static boolean finished(
+            OpenVacancies<RatingSubmission> open,
+            List<ModelCorrection> corrections,
+            List<RatingSubmission> beforeRedFlag) {
+        if (!open.gone() && !open.none() && corrections.size() < BuiltInFilter.CORRECTIONS) {
+            return false;
+        }
+        open.store(beforeRedFlag);
+        open.giveUp();
+        return true;
+    }
+
     private static List<RatingSubmission> ratingsOf(RatingReply reply, OpenVacancies<RatingSubmission> open) {
         return reply instanceof RatingReply.Answered answered ? open.onOpen(answered.ratings()) : List.of();
     }
 
-    private static void take(RatingReply reply, OpenVacancies<RatingSubmission> open) {
+    private static int returned(RatingReply reply) {
+        return switch (reply) {
+            case RatingReply.Malformed malformed -> 0;
+            case RatingReply.Answered answered ->
+                answered.ratings().size() + answered.invalid().size() + answered.unnamed();
+        };
+    }
+
+    /** An answer set aside because a brief found a recent red flag: every vacancy still open is rated again. */
+    private static CallOutcome ratedAgain(RatingReply reply, List<String> asked) {
+        List<CallError> again = asked.stream()
+                .map(id -> new CallError(
+                        id, CallErrorKind.RED_FLAG, "A brief found a recent red flag of the company: rated again"))
+                .toList();
+        return new CallOutcome(asked, returned(reply), List.of(), again, List.of(), List.of(), PlacesOutcome.NONE);
+    }
+
+    private static void take(RatingReply reply, OpenVacancies<RatingSubmission> open, BatchCalls journal) {
         switch (reply) {
             case RatingReply.Malformed malformed -> open.malformed(malformed.problem());
             case RatingReply.Answered answered -> open.take(answered.ratings(), answered.invalid());
         }
+        journal.taken(openIds -> open.outcome(openIds, returned(reply)));
     }
 
     private static ModelCorrection correction(Batch asked, RatingReply reply, OpenVacancies<RatingSubmission> open) {
@@ -206,7 +245,9 @@ final class BuiltInRating {
      * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
      *     when the call was given up while waiting to retry: the batch is put back
      */
-    private @Nullable RatingReply ask(ModelTarget model, Batch batch, List<ModelCorrection> corrections) {
+    private @Nullable RatingReply ask(
+            ModelTarget model, Batch batch, List<ModelCorrection> corrections, List<String> open, BatchCalls journal) {
+        journal.asking(corrections, open);
         try {
             RatingReply reply = steps.model()
                     .rate(new RatingCall(
@@ -217,9 +258,10 @@ final class BuiltInRating {
                             steps.stores().calendar().today(),
                             duplicatesOf(batch),
                             corrections));
-            meter.used(target, reply.usage());
+            journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
             return reply;
         } catch (ProviderException e) {
+            journal.failed(e.failure());
             if (e.failure() == ProviderFailure.CANCELLED) {
                 batches.release(batch);
                 return null;

@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoSourceCo
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoVacancyRepository;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoSchemaStore;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.secret.SecretCipher;
+import io.github.akolpako.jobscrawler.application.collect.CardScreeningParts;
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.CollectPreparation;
 import io.github.akolpako.jobscrawler.application.collect.CollectService;
@@ -459,27 +460,31 @@ class TwoInstancesTest {
             }
         }
 
-        BuiltInEvaluationService builtIn(java.util.concurrent.Executor executor) {
+        ModelAccess modelAccess() {
             MongoModelKeyRepository keys = new MongoModelKeyRepository(mongo, cipher);
             MongoModelSettingsRepository modelSettings = new MongoModelSettingsRepository(mongo);
             FakeModelTables tables =
                     new FakeModelTables(ModelTableFixture.create().build());
+            return new ModelAccess(
+                    modelSettings,
+                    keys,
+                    tables,
+                    new ModelKeyService(
+                            keys,
+                            new ModelSettingsService(
+                                    modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                            new FakeModelCatalog(),
+                            new UnknownModelsLine(tables),
+                            Clock.systemUTC()));
+        }
+
+        BuiltInEvaluationService builtIn(java.util.concurrent.Executor executor) {
             SpellingQueue spellings = new SpellingQueue(
                     new PlaceStores(places, vacancies, sources),
                     new FakeTownRepository().downloads(places, Clock.systemUTC()),
                     Clock.systemUTC());
             return new BuiltInEvaluationService(
-                    new ModelAccess(
-                            modelSettings,
-                            keys,
-                            tables,
-                            new ModelKeyService(
-                                    keys,
-                                    new ModelSettingsService(
-                                            modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                                    new FakeModelCatalog(),
-                                    new UnknownModelsLine(tables),
-                                    Clock.systemUTC())),
+                    modelAccess(),
                     new BuiltInSteps(
                             new WaitingWork(evaluation, spellings),
                             new FakeEvaluationModel(),
@@ -505,6 +510,7 @@ class TwoInstancesTest {
                             duration -> {},
                             () -> 0L,
                             new PipelineClock(settings, Clock.systemUTC())),
+                    new CardScreeningParts(modelAccess(), new FakeEvaluationModel(), new EvaluationGuides()),
                     Clock.systemUTC());
             SourceAdapters adapters =
                     new SourceAdapters(List.of(new FakeVacancySource("jobsch"), new FakeVacancySource("swissdevjobs")));

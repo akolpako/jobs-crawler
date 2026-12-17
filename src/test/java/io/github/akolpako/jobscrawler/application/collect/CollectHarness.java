@@ -4,15 +4,21 @@ import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.company.CompanyRegistry;
 import io.github.akolpako.jobscrawler.application.company.LogoStores;
 import io.github.akolpako.jobscrawler.application.duplicate.DuplicateChecks;
+import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
 import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeDuplicateDecisionRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel;
 import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
 import io.github.akolpako.jobscrawler.application.fake.FakeLogoDownloader;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
 import io.github.akolpako.jobscrawler.application.fake.FakePlaceRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeRequestBudget;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
@@ -21,6 +27,10 @@ import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepositor
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.model.ModelAccess;
+import io.github.akolpako.jobscrawler.application.model.ModelKeyService;
+import io.github.akolpako.jobscrawler.application.model.ModelSettingsService;
+import io.github.akolpako.jobscrawler.application.model.UnknownModelsLine;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectCommand;
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceUnavailableException;
@@ -31,15 +41,19 @@ import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
 import io.github.akolpako.jobscrawler.application.shared.Sleeper;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
+import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
+import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyCard;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.random.RandomGenerator;
 import java.util.stream.IntStream;
@@ -73,6 +87,12 @@ abstract class CollectHarness {
     final FakeVacancySource jobsch = new FakeVacancySource("jobsch");
     final FakeVacancySource swissdevjobs = new FakeVacancySource("swissdevjobs");
     final MutableClock clock = new MutableClock(NOW);
+    final FakeModelKeyRepository keys = new FakeModelKeyRepository();
+    final FakeModelSettingsRepository modelSettings = new FakeModelSettingsRepository();
+    final FakeModelTables tables =
+            new FakeModelTables(ModelTableFixture.create().build());
+    final FakeModelCatalog catalog = new FakeModelCatalog();
+    final FakeEvaluationModel model = new FakeEvaluationModel();
     SettingsRepository settingsInUse = settings;
     PlaceRepository placesInUse = places;
     DuplicateDecisionRepository decisionsInUse = decisions;
@@ -96,6 +116,7 @@ abstract class CollectHarness {
                         new PlaceLocator(placesInUse, vacancies, clock),
                         new DuplicateChecks(vacancies, placesInUse, decisionsInUse)),
                 new SourcePacing(budget, sleeper, random, new PipelineClock(settingsInUse, clock)),
+                cardParts(),
                 clock);
         CollectPreparation preparation = new CollectPreparation(
                 settingsInUse,
@@ -112,6 +133,17 @@ abstract class CollectHarness {
                                 new PipelineClock(settingsInUse, clock),
                                 sleeper)));
         return new CollectService(collectLock, collectJournal, preparation, executor, clock);
+    }
+
+    private CardScreeningParts cardParts() {
+        ModelKeyService keyModels = new ModelKeyService(
+                keys,
+                new ModelSettingsService(modelSettings, new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                catalog,
+                new UnknownModelsLine(tables),
+                clock);
+        return new CardScreeningParts(
+                new ModelAccess(modelSettings, keys, tables, keyModels), model, new EvaluationGuides());
     }
 
     CollectService serviceAt(Instant now) {

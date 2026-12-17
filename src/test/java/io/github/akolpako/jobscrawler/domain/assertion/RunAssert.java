@@ -1,8 +1,11 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
@@ -188,6 +191,53 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
                 .as("card check of %s", subject())
                 .isEmpty();
         return this;
+    }
+
+    /** A collect run whose card check ended for {@code expected}. */
+    public RunAssert hasCardCheckEnded(CardCheckOutcome expected) {
+        Assertions.assertThat(cardCheck().outcome())
+                .as("outcome of the card check of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
+    public RunAssert hasCardCounters(CardCheckCounters expected) {
+        Assertions.assertThat(cardCheck().counters())
+                .as("card counters of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
+    /** @param expected {@code null} when the card check chose no model */
+    public RunAssert hasCardModel(@Nullable String expected) {
+        Assertions.assertThat(cardCheck().model())
+                .as("card model of %s", subject())
+                .isEqualTo(expected);
+        return this;
+    }
+
+    /** The card check used only {@code model}, with these tokens in all and costing {@code costUsd}. */
+    public RunAssert hasCardUsage(String model, TokenUsage tokens, String costUsd) {
+        Assertions.assertThat(cardCheck().usage())
+                .as("card usage of %s", subject())
+                .singleElement()
+                .satisfies(
+                        usage -> Assertions.assertThat(usage.model()).isEqualTo(model),
+                        usage -> Assertions.assertThat(usage.tokens()).isEqualTo(tokens),
+                        usage -> Assertions.assertThat(usage.costUsd()).isEqualByComparingTo(costUsd));
+        return this;
+    }
+
+    public RunAssert hasNoCardUsage() {
+        Assertions.assertThat(cardCheck().usage())
+                .as("card usage of %s", subject())
+                .isEmpty();
+        return this;
+    }
+
+    private CardCheckRun cardCheck() {
+        isNotNull();
+        return actual.cardCheck().orElseThrow(() -> new AssertionError("expected a card check in " + subject()));
     }
 
     /** @param expected {@code null} when a price is unknown or the run called no model */

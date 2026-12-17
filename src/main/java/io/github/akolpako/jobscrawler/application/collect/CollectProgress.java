@@ -5,12 +5,16 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SourceExcepti
 import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottledException;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RequestSearch;
 import io.github.akolpako.jobscrawler.domain.run.Run;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
 import io.github.akolpako.jobscrawler.domain.run.WaitReason;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -144,6 +148,27 @@ final class CollectProgress {
 
     void merged() {
         merged++;
+    }
+
+    /** Starts the card check of the run; the calls below record it, and the next write stores it. */
+    void startCardCheck() {
+        run.startCardCheck();
+    }
+
+    void cardModel(String model) {
+        run.chooseCardModel(model);
+    }
+
+    void cardUsed(String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
+        run.used(model, tokens, costUsd);
+    }
+
+    void cardCounts(CardCheckCounters more) {
+        run.cardChecked(more);
+    }
+
+    void cardEnded(CardCheckOutcome outcome) {
+        run.endCardCheck(outcome);
     }
 
     /** Writes the counters and the requests so far. */

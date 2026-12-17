@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.wiring;
 
+import io.github.akolpako.jobscrawler.application.collect.CardScreeningParts;
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.CollectPreparation;
 import io.github.akolpako.jobscrawler.application.collect.CollectService;
@@ -16,7 +17,9 @@ import io.github.akolpako.jobscrawler.application.collect.VacancyRecheck;
 import io.github.akolpako.jobscrawler.application.company.CompanyLogoService;
 import io.github.akolpako.jobscrawler.application.company.CompanyRegistry;
 import io.github.akolpako.jobscrawler.application.duplicate.DuplicateChecks;
+import io.github.akolpako.jobscrawler.application.model.ModelAccess;
 import io.github.akolpako.jobscrawler.application.place.PlaceLocator;
+import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationGuideQuery;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
 import io.github.akolpako.jobscrawler.application.port.out.collect.LimitResets;
 import io.github.akolpako.jobscrawler.application.port.out.collect.RequestBudget;
@@ -25,6 +28,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluationModel;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
@@ -68,8 +72,18 @@ class CollectUseCaseConfiguration {
     }
 
     @Bean
-    SourceCollections sourceCollections(CollectStores stores, Registries registries, SourcePacing pacing, Clock clock) {
-        return new SourceCollections(stores, registries, pacing, clock);
+    CardScreeningParts cardScreeningParts(ModelAccess models, EvaluationModel model, EvaluationGuideQuery guides) {
+        return new CardScreeningParts(models, model, guides);
+    }
+
+    @Bean
+    SourceCollections sourceCollections(
+            CollectStores stores,
+            Registries registries,
+            SourcePacing pacing,
+            CardScreeningParts cardParts,
+            Clock clock) {
+        return new SourceCollections(stores, registries, pacing, cardParts, clock);
     }
 
     @Bean

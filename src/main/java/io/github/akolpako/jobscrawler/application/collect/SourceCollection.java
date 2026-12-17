@@ -5,7 +5,8 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottl
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 
 /**
- * One collection run of one source: the cards, then the closing of vacancies no search shows any more, then the texts, then the check for vacancies taken down. A block
+ * One collection run of one source: the cards, then the closing of vacancies no search shows any more, then the check
+ * of the cards by a model, then the texts, then the check for vacancies taken down. A block
  * stops the source until the cooldown after it ends; the run ends {@code ok} with the mark {@code blocked}. The site's
  * check on every attempt of one request stops the run without a cooldown, with the mark {@code throttled}. When the daily request
  * budget runs out, the run ends {@code ok} with the mark {@code budget}; what it stored stays. A search that fails
@@ -16,16 +17,17 @@ final class SourceCollection {
     private final CollectProgress progress;
     private final CardIntake cards;
     private final UnseenExpiry expiry;
+    private final CardScreening cardCheck;
     private final TextFetch texts;
     private final OpenCheck openCheck;
 
-    SourceCollection(
-            CollectProgress progress, CardIntake cards, UnseenExpiry expiry, TextFetch texts, OpenCheck openCheck) {
+    SourceCollection(CollectProgress progress, CardIntake cards, Steps steps) {
         this.progress = progress;
         this.cards = cards;
-        this.expiry = expiry;
-        this.texts = texts;
-        this.openCheck = openCheck;
+        this.expiry = steps.expiry();
+        this.cardCheck = steps.cardCheck();
+        this.texts = steps.texts();
+        this.openCheck = steps.openCheck();
     }
 
     String runId() {
@@ -54,6 +56,7 @@ final class SourceCollection {
             cards.run();
             if (!progress.dryRun()) {
                 expiry.run();
+                cardCheck.run();
                 texts.run();
                 openCheck.run();
             }
@@ -73,4 +76,7 @@ final class SourceCollection {
             progress.fail(e);
         }
     }
+
+    /** The steps that follow the cards; a dry run takes none of them. */
+    record Steps(UnseenExpiry expiry, CardScreening cardCheck, TextFetch texts, OpenCheck openCheck) {}
 }

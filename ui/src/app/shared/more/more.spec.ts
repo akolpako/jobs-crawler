@@ -23,3 +23,27 @@ describe('More', () => {
     expect(details.querySelector('.rest p')?.textContent).toBe('A second office opened.');
   });
 });
+
+@Component({
+  imports: [More],
+  template: `<app-more label="Answer" (toggled)="seen.push($event)"><p>Text</p></app-more>`,
+})
+class Watcher {
+  readonly seen: boolean[] = [];
+}
+
+describe('More toggled', () => {
+  it('tells when the user opens and closes it', async () => {
+    const fixture = TestBed.createComponent(Watcher);
+    fixture.detectChanges();
+    const summary: HTMLElement = fixture.nativeElement.querySelector('summary');
+
+    const seen = fixture.componentInstance.seen;
+
+    summary.click();
+    await vi.waitFor(() => expect(seen).toEqual([true]));
+    summary.click();
+
+    await vi.waitFor(() => expect(seen).toEqual([true, false]));
+  });
+});

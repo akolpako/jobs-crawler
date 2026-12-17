@@ -2178,6 +2178,42 @@ export const de: Catalog = {
       stop: 'Anhalten',
       stopNote: 'Der laufende Aufruf wird beendet und behalten.',
       stopFailed: 'Der Lauf konnte nicht angehalten werden:',
+      history: {
+        attempt: (n: number) => `Versuch ${num(n)}`,
+        causes: { correction: 'Korrektur', red_flag: 'Prüfung des Warnsignals' },
+        returned: (returned: number, asked: number, errors: number) =>
+          `${num(returned)} von ${num(asked)} zurückgegeben${errors > 0 ? `, ${num(errors)} mit Fehlern` : ''}`,
+        noAnswer: (why: string) => `keine Antwort: ${why}`,
+        failures: {
+          key_rejected: 'der Schlüssel wurde nicht angenommen',
+          billing: 'Abrechnung',
+          model_unavailable: 'das Modell war nicht verfügbar',
+          rejected_request: 'die Anfrage wurde abgelehnt',
+          too_large: 'die Anfrage war zu groß',
+          rate_limited: 'die Anfragen wurden begrenzt',
+          unavailable: 'Anthropic war nicht erreichbar',
+          cancelled: 'der Lauf wurde angehalten',
+        },
+        kinds: {
+          whole_answer: 'Antwort nicht lesbar',
+          part_shape: 'falsche Form',
+          server_refused: 'Prüfungen nicht bestanden',
+          missing: 'nicht in der Antwort',
+          foreign: 'nicht angefragt',
+          places: 'Orte',
+          red_flag: 'Warnsignal',
+        },
+        failed: (what: string) => `diese Stelle: ${what}`,
+        missing: 'diese Stelle: nicht in der Antwort',
+        taken: 'diese Stelle: übernommen',
+        answer: 'Antwort des Modells',
+        answerGone: 'Diese Antwort wird nicht mehr aufbewahrt: Antworten bleiben 30 Tage.',
+        retries: 'Wiederholungen',
+        retriesNote:
+          'Ein Aufruf, der aus mehreren Gründen wiederholt wurde, zählt unter jedem davon; die Zeilen ergeben daher nicht die Zahl der Aufrufe.',
+        retryLine: (calls: number, input: string, output: string, cost: string | null) =>
+          `Aufrufe: ${num(calls)} · ${input} Eingabe, ${output} Ausgabe${cost ? ` · ${cost}` : ''}`,
+      },
     },
   },
   digest: {

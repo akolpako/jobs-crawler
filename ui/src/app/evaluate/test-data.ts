@@ -1,3 +1,4 @@
+import { ModelCall, ModelCalls } from '../api/model-calls';
 import { Run } from '../api/run';
 import { run } from '../collect/test-data';
 import { BuiltInRun } from './built-in-run';
@@ -71,4 +72,36 @@ export function builtInRunOf(
     builtIn: builtIn(builtInOverrides),
     ...overrides,
   });
+}
+
+/** The journal of a run recorded before the server kept one. */
+export const NO_JOURNAL: ModelCalls = { calls: [], retries: [] };
+
+/** A first call of the filter about two vacancies that took both, its answer kept. */
+export function modelCallOf(overrides: Partial<ModelCall> = {}): ModelCall {
+  return {
+    id: 'call-1',
+    stage: 'filter',
+    batchId: 'batch-1',
+    attempt: 1,
+    cause: 'first',
+    at: '2026-11-16T08:13:00Z',
+    durationMs: 4200,
+    provider: 'anthropic',
+    model: HAIKU,
+    tokens: { input: 5200, output: 640, cacheWrite: 0, cacheRead: 0 },
+    costUsd: 0.0084,
+    stopReason: 'end_turn',
+    failure: null,
+    asked: ['vacancy-1', 'vacancy-2'],
+    returned: 2,
+    accepted: ['vacancy-1', 'vacancy-2'],
+    errors: [],
+    missing: [],
+    foreign: [],
+    places: { asked: 0, answered: 0, wrong: [] },
+    correction: null,
+    answerUntil: '2026-12-16T08:13:00Z',
+    ...overrides,
+  };
 }

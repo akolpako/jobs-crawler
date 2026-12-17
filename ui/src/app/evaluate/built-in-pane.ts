@@ -1,6 +1,9 @@
-import { Component, computed, inject, input, output } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { JobsApi } from '../api/jobs-api';
+import { ModelCalls } from '../api/model-calls';
 import { usd } from '../api/money';
+import { problemMessage } from '../api/problem';
 import { Run } from '../api/run';
 import { I18n } from '../i18n/i18n';
 import { Kv } from '../shared/kv/kv';
@@ -9,10 +12,13 @@ import { Tip } from '../shared/tip/tip';
 import { WriteControl } from '../shared/writes';
 import { More } from '../shared/more/more';
 import { StatusIcon } from '../shared/status-icon/status-icon';
+import { LoadProblem } from '../shared/load-problem/load-problem';
 import { AttentionList } from '../digest/attention/attention';
 import { builtInFailed } from '../digest/attention-view';
 import { StageAct } from '../shell/stage/stage-view';
 import { BuiltInRun, builtInFacts, builtInSteps, tokens } from './built-in-run';
+import { retryPairs, vacancyAttempts } from './call-history';
+import { ModelAnswer } from './model-answer';
 
 type Usage = BuiltInRun['usage'][number];
 
@@ -28,11 +34,24 @@ interface UsageColumn {
 /**
  * The pane of a built-in run: Stop while it goes, a failure as one sentence with the button of the fix, who ran it
  * with which models and why it ended when that is not the plain end, the steps that took something, the total cost
- * with the tokens by model under More, and the vacancies it skipped (links).
+ * with the tokens by model under More, the calls the run asked again by reason, and the vacancies it skipped (links)
+ * with what each call to the model said about them. The part from the retries on waits for the journal of calls,
+ * so nothing moves once it is drawn.
  */
 @Component({
   selector: 'app-built-in-pane',
-  imports: [Kv, Pill, RouterLink, Tip, More, AttentionList, StatusIcon, WriteControl],
+  imports: [
+    Kv,
+    Pill,
+    RouterLink,
+    Tip,
+    More,
+    AttentionList,
+    StatusIcon,
+    WriteControl,
+    LoadProblem,
+    ModelAnswer,
+  ],
   template: `
     <div class="screen-head">
       <div>
@@ -106,31 +125,62 @@ interface UsageColumn {
         </app-more>
       </section>
     }
-    @if (builtIn().refused.length > 0) {
+    @if (journal.error(); as error) {
       <section>
-        <h4>
-          {{ w().refused }}<small>{{ builtIn().refused.length }}</small>
-          <app-status-icon kind="info" [label]="w().refusedNote" reach />
-        </h4>
-        <ul class="refused">
-          @for (item of builtIn().refused; track item.vacancyId + item.stage) {
-            <li>
-              <a class="link" [routerLink]="['/vacancy', item.vacancyId]">{{
-                item.role ?? item.vacancyId
-              }}</a>{{ item.company ? ', ' + item.company : '' }} · {{ stepName(item.stage) }}
-              <span>{{ item.reason }}</span>
-            </li>
-          }
-        </ul>
+        <app-load-problem [text]="journalProblem(error)" (retried)="journal.reload()" />
       </section>
     }
-    @if (run().status !== 'failed' && run().errors.length > 0) {
-      <section>
-        <h4>{{ w().notes }}</h4>
-        @for (error of run().errors; track $index) {
-          <p class="notice-error message">{{ error }}</p>
-        }
-      </section>
+    @if (journalRead()) {
+      @if (retries().length > 0) {
+        <section>
+          <h4>
+            {{ h().retries }}
+            <app-status-icon kind="info" [label]="h().retriesNote" reach />
+          </h4>
+          <app-kv [pairs]="retries()" />
+        </section>
+      }
+      @if (refused().length > 0) {
+        <section>
+          <h4>
+            {{ w().refused }}<small>{{ refused().length }}</small>
+            <app-status-icon kind="info" [label]="w().refusedNote" reach />
+          </h4>
+          <ul class="refused">
+            @for (item of refused(); track item.vacancyId + item.stage) {
+              <li>
+                <a class="link" [routerLink]="['/vacancy', item.vacancyId]">{{
+                  item.role ?? item.vacancyId
+                }}</a>{{ item.company ? ', ' + item.company : '' }} · {{ stepName(item.stage) }}
+                <span class="reason">{{ item.reason }}</span>
+                @if (item.attempts.length > 0) {
+                  <ol class="attempts">
+                    @for (attempt of item.attempts; track attempt.callId) {
+                      <li>
+                        <span class="head">{{ attempt.head }}</span>: {{ attempt.answer }}
+                        @if (attempt.fate) {
+                          <span class="fate">{{ attempt.fate }}</span>
+                        }
+                        @if (attempt.kept) {
+                          <app-model-answer [runId]="run().id" [callId]="attempt.callId" />
+                        }
+                      </li>
+                    }
+                  </ol>
+                }
+              </li>
+            }
+          </ul>
+        </section>
+      }
+      @if (run().status !== 'failed' && run().errors.length > 0) {
+        <section>
+          <h4>{{ w().notes }}</h4>
+          @for (error of run().errors; track $index) {
+            <p class="notice-error message">{{ error }}</p>
+          }
+        </section>
+      }
     }
   `,
   styleUrl: './evaluate.css',
@@ -155,10 +205,28 @@ interface UsageColumn {
     .refused li:first-child {
       border-top: 0;
     }
-    .refused span {
+    .refused .reason {
       display: block;
       color: var(--muted);
       font-size: var(--t-meta);
+    }
+    .attempts {
+      margin: 6px 0 0;
+      padding: 0 0 0 12px;
+      border-left: 2px solid var(--line);
+      list-style: none;
+      font-size: var(--t-meta);
+    }
+    .attempts li + li {
+      margin-top: 6px;
+    }
+    .attempts .head {
+      font-weight: 500;
+    }
+    .attempts .fate {
+      display: block;
+      color: var(--muted);
+      overflow-wrap: anywhere;
     }
     /* Every column is seen without scrolling: a narrow pane, as on a phone, gives each model a block of its own. */
     .usage-wrap {
@@ -244,6 +312,8 @@ export class BuiltInPane {
   private readonly i18n = inject(I18n);
   protected readonly t = this.i18n.t;
   protected readonly w = computed(() => this.t().evaluate.runs);
+  protected readonly h = computed(() => this.w().history);
+  private readonly api = inject(JobsApi);
 
   readonly run = input.required<Run>();
   readonly builtIn = input.required<BuiltInRun>();
@@ -263,6 +333,38 @@ export class BuiltInPane {
     builtInSteps(this.t(), this.i18n.formats(), this.builtIn()),
   );
   protected readonly cost = computed(() => usd(this.builtIn().costUsd));
+
+  /** Read again when the run changes what it holds: it ends, or skips one more vacancy. */
+  private readonly journalKey = computed(
+    () => `${this.run().status}-${this.builtIn().refused.length}`,
+  );
+  protected readonly journal = this.api.modelCalls(() => ({
+    id: this.run().id,
+    key: this.journalKey(),
+  }));
+  /** What the journal last answered for this run: a read again keeps it drawn until the new answer comes. */
+  private readonly held = linkedSignal<
+    { readonly id: string; readonly value: ModelCalls | undefined },
+    ModelCalls | undefined
+  >({
+    source: () => ({
+      id: this.run().id,
+      value: this.journal.hasValue() ? this.journal.value() : undefined,
+    }),
+    computation: (source, previous) =>
+      source.value ?? (previous?.source.id === source.id ? previous.value : undefined),
+  });
+  protected readonly journalRead = computed(() => !!this.held() || !!this.journal.error());
+  private readonly calls = computed(() => this.held()?.calls ?? []);
+  protected readonly retries = computed(() =>
+    retryPairs(this.h(), this.i18n.formats(), this.t().evaluate.steps, this.held()?.retries ?? []),
+  );
+  protected readonly refused = computed(() =>
+    this.builtIn().refused.map((item) => ({
+      ...item,
+      attempts: vacancyAttempts(this.h(), this.calls(), item.vacancyId, item.stage),
+    })),
+  );
 
   protected readonly statusText = computed(() =>
     this.builtIn().stopRequested ? this.w().statusStopping : this.w().status.run,
@@ -338,6 +440,10 @@ export class BuiltInPane {
   private anyCounted(column: UsageColumn): boolean {
     const count = column.count;
     return !count || this.builtIn().usage.some((usage) => count(usage) > 0);
+  }
+
+  protected journalProblem(error: unknown): string {
+    return problemMessage(error, this.t().problem);
   }
 
   protected stepName(stage: string): string {

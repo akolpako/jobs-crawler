@@ -1,10 +1,10 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 
 /** The rest of a long text behind one quiet disclosure line, closed until the user opens it. */
 @Component({
   selector: 'app-more',
   template: `
-    <details>
+    <details #details (toggle)="toggled.emit(details.open)">
       <summary>
         {{ label() }}
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
@@ -65,4 +65,6 @@ import { Component, input } from '@angular/core';
 export class More {
   /** The words of the disclosure line, such as `More on the company`. */
   readonly label = input.required<string>();
+  /** The user opened (`true`) or closed the rest: what is read only on demand loads here. */
+  readonly toggled = output<boolean>();
 }

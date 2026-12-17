@@ -2160,6 +2160,42 @@ export const ru: Catalog = {
       stop: 'Остановить',
       stopNote: 'Идущий вызов доходит до конца, его результат сохраняется.',
       stopFailed: 'Запуск не удалось остановить:',
+      history: {
+        attempt: (n: number) => `Попытка ${num(n)}`,
+        causes: { correction: 'исправление', red_flag: 'проверка красного флага' },
+        returned: (returned: number, asked: number, errors: number) =>
+          `вернула: ${num(returned)} из ${num(asked)}${errors > 0 ? `, с ошибками: ${num(errors)}` : ''}`,
+        noAnswer: (why: string) => `нет ответа: ${why}`,
+        failures: {
+          key_rejected: 'ключ не принят',
+          billing: 'оплата',
+          model_unavailable: 'модель недоступна',
+          rejected_request: 'запрос отклонён',
+          too_large: 'запрос слишком велик',
+          rate_limited: 'частота запросов ограничена',
+          unavailable: 'Anthropic недоступен',
+          cancelled: 'запуск остановлен',
+        },
+        kinds: {
+          whole_answer: 'ответ не прочитан',
+          part_shape: 'неверная форма',
+          server_refused: 'не прошла проверки',
+          missing: 'нет в ответе',
+          foreign: 'не запрошена',
+          places: 'места',
+          red_flag: 'красный флаг',
+        },
+        failed: (what: string) => `эта вакансия: ${what}`,
+        missing: 'эта вакансия: нет в ответе',
+        taken: 'эта вакансия: принята',
+        answer: 'Ответ модели',
+        answerGone: 'Этот ответ больше не хранится: ответы хранятся 30 дней.',
+        retries: 'Повторы',
+        retriesNote:
+          'Вызов, повторённый по нескольким причинам, считается под каждой из них, поэтому строки не складываются в число вызовов.',
+        retryLine: (calls: number, input: string, output: string, cost: string | null) =>
+          `вызовов: ${num(calls)} · вход ${input}, выход ${output}${cost ? ` · ${cost}` : ''}`,
+      },
     },
   },
   digest: {

@@ -380,6 +380,37 @@ class JsonlConfigArchiveReaderTest {
     }
 
     @Test
+    void read_sourceWithoutCardCheck_readsItOff() throws IOException {
+        writeArchive(MANIFEST, SOURCE, SETTINGS);
+
+        ConfigArchive archive = reader.read(directory);
+
+        assertThat(archive.sources())
+                .singleElement()
+                .extracting(SourceConfig::cardCheck)
+                .isEqualTo(false);
+    }
+
+    @Test
+    void read_cardCheckGiven_mapsIt() throws IOException {
+        writeArchive(MANIFEST, SOURCE.replace("\"enabled\": true", "\"enabled\": true, \"cardCheck\": true"), SETTINGS);
+
+        ConfigArchive archive = reader.read(directory);
+
+        assertThat(archive.sources())
+                .singleElement()
+                .extracting(SourceConfig::cardCheck)
+                .isEqualTo(true);
+    }
+
+    @Test
+    void read_examplePreset_checksNoCards() {
+        ConfigArchive archive = reader.read(EXAMPLE_PRESET);
+
+        assertThat(archive.sources()).extracting(SourceConfig::cardCheck).containsOnly(false);
+    }
+
+    @Test
     void read_examplePreset_givesEverySourceItsDailyBudget() {
         ConfigArchive archive = reader.read(EXAMPLE_PRESET);
 

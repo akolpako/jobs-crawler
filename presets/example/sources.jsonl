@@ -1,3 +1,3 @@
-{"_id": "jobsch", "enabled": false, "keywords": ["java", "spring boot"], "locations": [], "limits": {"pagesPerQuery": 30, "textsPerRun": 100, "pauseMs": 1000, "minIntervalMinutes": 60, "requestsPerDay": 400}}
-{"_id": "linkedin", "enabled": false, "keywords": ["Java", "Spring Boot"], "locations": ["Switzerland"], "limits": {"pagesPerQuery": 3, "textsPerRun": 10, "pauseMs": 8000, "minIntervalMinutes": 360, "requestsPerDay": 80}}
-{"_id": "swissdevjobs", "enabled": false, "keywords": ["java", "spring"], "locations": [], "limits": {"pagesPerQuery": 30, "textsPerRun": 100, "pauseMs": 1000, "minIntervalMinutes": 60, "requestsPerDay": 200}}
+{"_id": "jobsch", "enabled": false, "keywords": ["java", "spring boot"], "locations": [], "limits": {"pagesPerQuery": 30, "textsPerRun": 100, "pauseMs": 1000, "minIntervalMinutes": 60, "requestsPerDay": 400}, "cardCheck": false}
+{"_id": "linkedin", "enabled": false, "keywords": ["Java", "Spring Boot"], "locations": ["Switzerland"], "limits": {"pagesPerQuery": 3, "textsPerRun": 10, "pauseMs": 8000, "minIntervalMinutes": 360, "requestsPerDay": 80}, "cardCheck": false}
+{"_id": "swissdevjobs", "enabled": false, "keywords": ["java", "spring"], "locations": [], "limits": {"pagesPerQuery": 30, "textsPerRun": 100, "pauseMs": 1000, "minIntervalMinutes": 60, "requestsPerDay": 200}, "cardCheck": false}

@@ -67,7 +67,7 @@ class SourceControllerTest {
                         "pauseMs": 1000},
              "version": 3}""";
     private static final String OVERVIEW_JSON = JOBSCH_AS_UI_SENDS_IT.replace("\"version\": 3", """
-            "adapter": true, "badge": {"name": "jobs.ch", "letter": "J", "color": "#e30613"}, "countries": ["CH"],
+            "cardCheck": false, "adapter": true, "badge": {"name": "jobs.ch", "letter": "J", "color": "#e30613"}, "countries": ["CH"],
             "termsUrl": "https://www.example.com/terms",
             "requestsToday": 40,
             "nextRunAt": "2026-11-15T10:30:00Z", "nextRunReason": "interval", "blockedInARow": null, "blockedSearchPage": null,
@@ -78,6 +78,14 @@ class SourceControllerTest {
 
     private static String withLocations(String locations) {
         return JOBSCH_AS_UI_SENDS_IT.replace("[{\"query\": \"Bern\", \"placeId\": null}]", locations);
+    }
+
+    private static String withCardCheck(boolean on) {
+        return JOBSCH_AS_UI_SENDS_IT.replace("\"version\": 3", "\"cardCheck\": " + on + ", \"version\": 3");
+    }
+
+    private static SourceOverview checkingCards() {
+        return new SourceOverview(JOBSCH.withCardCheck(true), null, Set.of(), null, 0, null, null, 0);
     }
 
     private static SourceConfig jobschIn(SourceLocation location) {
@@ -240,6 +248,51 @@ class SourceControllerTest {
                 .hasStatusOk()
                 .bodyJson()
                 .isStrictlyEqualTo(OVERVIEW_JSON);
+    }
+
+    @Test
+    void put_cardCheckOn_savesItOn() {
+        mvc.put()
+                .uri("/api/sources/jobsch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(withCardCheck(true))
+                .exchange();
+
+        verify(configure).saveSource(JOBSCH.withCardCheck(true));
+    }
+
+    @Test
+    void put_cardCheckOff_switchesItOff() {
+        given(configure.sources()).willReturn(List.of(checkingCards()));
+
+        mvc.put()
+                .uri("/api/sources/jobsch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(withCardCheck(false))
+                .exchange();
+
+        verify(configure).saveSource(JOBSCH);
+    }
+
+    @Test
+    void put_noCardCheck_keepsTheStoredOne() {
+        given(configure.sources()).willReturn(List.of(checkingCards()));
+
+        mvc.put()
+                .uri("/api/sources/jobsch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JOBSCH_AS_UI_SENDS_IT)
+                .exchange();
+
+        verify(configure).saveSource(JOBSCH.withCardCheck(true));
+    }
+
+    @Test
+    void list_sourceCheckingCards_saysSo() {
+        given(configure.sources()).willReturn(List.of(checkingCards()));
+
+        assertThat(mvc.get().uri("/api/sources")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                [{"id": "jobsch", "cardCheck": true}]""");
     }
 
     @Test

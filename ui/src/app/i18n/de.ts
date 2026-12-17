@@ -1352,6 +1352,8 @@ export const de: Catalog = {
       backInQueue: 'Wieder in der Warteschlange der Filter',
       filteredAtRating: 'Im Bewertungsschritt aussortiert',
       returned: 'Zurück zu Sichten',
+      closedUnseen: 'Geschlossen: 30 Tage lang in keiner Suche erschienen',
+      seenAgain: 'Wieder in einer Suche erschienen',
     },
     duplicateNote: {
       doubtful: (alike) =>
@@ -2246,6 +2248,7 @@ export const de: Catalog = {
         to_apply: 'zu bewerben',
         rejected: 'abgelehnt',
         closed: 'geschlossen',
+        unseen: 'nicht gesehen',
       },
       phrases: {
         pending: (n) => `${num(n)} noch nicht geladen`,
@@ -2260,6 +2263,7 @@ export const de: Catalog = {
         to_apply: (n) => `${num(n)} zu bewerben`,
         rejected: (n) => `${num(n)} von Ihnen abgelehnt`,
         closed: (n) => `${num(n)} vom Arbeitgeber geschlossen`,
+        unseen: (n) => `${num(n)} seit 30 Tagen in keiner Suche gesehen`,
       },
       exact: (step, n) => `${step}: ${num(n)}`,
       label: (steps) => `Trichter seit Beginn: ${steps}`,

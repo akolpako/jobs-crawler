@@ -1,3 +1,4 @@
+import { de } from '../i18n/de';
 import { ru } from '../i18n/ru';
 import { CriteriaVersion } from '../api/criteria';
 import { StatusChange, VacancyDetail, VacancyStatus } from '../api/vacancy';
@@ -182,13 +183,14 @@ describe('historyEvents', () => {
     to: VacancyStatus,
     by: StatusChange['by'] = 'system',
     rules: string[] = [],
+    closedReason: StatusChange['closedReason'] = null,
   ): StatusChange => ({
     at: '2026-11-16T06:00:00Z',
     from,
     to,
     by,
     rules,
-    closedReason: null,
+    closedReason,
   });
 
   it('names the rules of a move to filtered', () => {
@@ -222,12 +224,40 @@ describe('historyEvents', () => {
     ['new', 'closed', 'Taken down by the employer'],
     ['fetched', 'merged', 'Merged into an earlier posting'],
     ['merged', 'fetched', 'Split from the posting it was merged into'],
+    ['closed', 'discovered', 'Shown in a search again'],
   ])('reads a move from %s to %s as %j', (from, to, words) => {
     expect(historyEvents(en.vacancy, [change(from, to, 'agent')])[0]).toEqual({
       date: '2026-11-16T06:00:00Z',
       status: words,
       text: 'agent',
     });
+  });
+
+  it.each<[StatusChange['closedReason'], string]>([
+    ['unseen', 'Closed: no search showed it for 30 days'],
+    ['taken_down', 'Taken down by the employer'],
+    [null, 'Taken down by the employer'],
+  ])('reads a close with the reason %j as %j', (reason, words) => {
+    const close = change('discovered', 'closed', 'system', [], reason);
+
+    expect(historyEvents(en.vacancy, [close])[0].status).toBe(words);
+  });
+
+  it.each([
+    [
+      de,
+      'Geschlossen: 30 Tage lang in keiner Suche erschienen',
+      'Wieder in einer Suche erschienen',
+    ],
+    [en, 'Closed: no search showed it for 30 days', 'Shown in a search again'],
+    [ru, 'Закрыта: 30 дней не появлялась в поиске', 'Снова появилась в поиске'],
+  ])('tells an unseen close and the return by the catalog', (catalog, closed, again) => {
+    const events = historyEvents(catalog.vacancy, [
+      change('discovered', 'closed', 'system', [], 'unseen'),
+      change('closed', 'discovered'),
+    ]);
+
+    expect(events.map((event) => event.status)).toEqual([closed, again]);
   });
 });
 

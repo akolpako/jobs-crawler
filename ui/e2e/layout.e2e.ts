@@ -133,6 +133,8 @@ async function digestAt(page: Page, width: number): Promise<number> {
     .locator('.box')
     .filter({ has: page.getByRole('heading', { name: /Why you reject/ }) });
   const label = reasons.locator('.lab', { hasText: LONG_REASON });
+  // A scroll closes a bubble, and the event of the scroll a hover makes would arrive after the bubble opened.
+  await label.scrollIntoViewIfNeeded();
   await test.step(`Digest at ${width}px: bubble`, () => expectBubble(label, LONG_REASON));
   await test.step(`Digest at ${width}px: reason inside its block`, () =>
     expectWithin(reasons, '.lab, .track, .val'));

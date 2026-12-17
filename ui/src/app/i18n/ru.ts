@@ -1342,6 +1342,8 @@ export const ru: Catalog = {
       backInQueue: 'Снова в очереди фильтров',
       filteredAtRating: 'Отсеяна на шаге оценки',
       returned: 'Возвращена в Просмотр',
+      closedUnseen: 'Закрыта: 30 дней не появлялась в поиске',
+      seenAgain: 'Снова появилась в поиске',
     },
     duplicateNote: {
       doubtful: (alike) =>
@@ -2228,6 +2230,7 @@ export const ru: Catalog = {
         to_apply: 'к отклику',
         rejected: 'отклонено',
         closed: 'закрыто',
+        unseen: 'не видно',
       },
       phrases: {
         pending: (count) => `${num(count)} ещё не загружено`,
@@ -2241,6 +2244,8 @@ export const ru: Catalog = {
         to_apply: (count) => `${num(count)} к отклику`,
         rejected: (count) => `${num(count)} отклонено вами`,
         closed: (count) => `${num(count)} закрыто работодателем`,
+        unseen: (count) =>
+          `${num(count)} не ${word(count, 'появлялась', 'появлялись', 'появлялись')} в поиске 30 дней`,
       },
       exact: (step, count) => `${step}: ${num(count)}`,
       label: (steps) => `Воронка за всё время: ${steps}`,

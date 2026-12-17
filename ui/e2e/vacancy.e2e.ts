@@ -154,3 +154,17 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test.describe('Vacancy, closed as unseen and shown again', () => {
+  test('tells both in its history', async ({ page, request }) => {
+    const response = await request.get(`${SERVER}/api/vacancies?q=Cloud+Engineer`);
+    expect(response.ok()).toBe(true);
+    const [found] = (await response.json()).items;
+
+    await page.goto(`/vacancy/${found.id}`);
+
+    const history = page.locator('app-vacancy-page app-timeline');
+    await expect(history).toContainText('Closed: no search showed it for 30 days');
+    await expect(history).toContainText('Shown in a search again');
+  });
+});

@@ -99,6 +99,7 @@ final class E2eData {
     private static final Instant TOWNS_AT = Instant.parse("2026-11-19T08:00:00Z");
     private static final int TOWNS_WAIT_SECONDS = 30;
     private static final Instant DISCOVERED_AT = Instant.parse("2026-11-12T07:00:00Z");
+    private static final Instant UNSEEN_AT = DISCOVERED_AT.plus(Duration.ofDays(30));
     /** Older than three months on any day the tests run, so Companies always calls the brief old. */
     private static final LocalDate CHECKED_AT = LocalDate.of(2026, 7, 10);
 
@@ -536,7 +537,13 @@ final class E2eData {
         discover("p6", "Software Engineer", tannwald, "Greater Zurich Area");
         discover("p7", "DevOps Engineer", tannwald, "Zürich-Oerlikon");
         discover("p8", "Java Engineer", rheintal, "Remote");
-        discover("p9", "Cloud Engineer", rheintal, "Wabern bei Bern");
+        Vacancy shownAgain = discover("p9", "Cloud Engineer", rheintal, "Wabern bei Bern");
+        shownAgain.closeUnseen(UNSEEN_AT);
+        shownAgain.reopenSeen(UNSEEN_AT.plus(Duration.ofDays(1)));
+        vacancies.update(shownAgain);
+        Vacancy unseen = discover("u1", "Embedded Developer", rheintal, null);
+        unseen.closeUnseen(UNSEEN_AT);
+        vacancies.update(unseen);
 
         PlaceStep ch = PlaceStep.country("CH");
         PlaceStep zurichRegion = PlaceStep.region("CH-ZH", "Zürich");
@@ -576,7 +583,7 @@ final class E2eData {
         met("Wabern bei Bern");
     }
 
-    private void discover(String externalId, String role, Company company, String city) {
+    private Vacancy discover(String externalId, String role, Company company, String city) {
         LocalDate postedAt = LocalDate.of(2026, 11, 17);
         Vacancy card = vacancies.insert(Vacancy.discover(
                 VacancyCardFixture.create()
@@ -589,7 +596,7 @@ final class E2eData {
                 TitleRules.empty(),
                 company.id(),
                 DISCOVERED_AT));
-        vacancies.update(VacancyFixture.create()
+        return vacancies.update(VacancyFixture.create()
                 .withId(card.id())
                 .withExternalId(externalId)
                 .withVersion(card.version())

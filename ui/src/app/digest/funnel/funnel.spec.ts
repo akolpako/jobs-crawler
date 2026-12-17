@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { de } from '../../i18n/de';
+import { en } from '../../i18n/en';
+import { ru } from '../../i18n/ru';
 import { PIPELINE } from '../../pipeline/test-data';
 import { tipOf } from '../../shared/tip/tip-testing';
 import { Funnel } from './funnel';
@@ -35,6 +38,28 @@ describe('Funnel', () => {
     ]);
     expect(tipOf(branches[0])).toBe('128 not loaded yet');
     expect(branches[0].getAttribute('tabindex')).toBe('0');
+  });
+
+  it.each([
+    [de, '21 seit 30 Tagen in keiner Suche gesehen'],
+    [en, '21 not seen in searches for 30 days'],
+    [ru, '21 не появлялась в поиске 30 дней'],
+  ])("words the unseen closes apart from the employer's", (catalog, phrase) => {
+    expect(catalog.digest.chart.phrases['unseen'](21)).toBe(phrase);
+    expect(catalog.digest.chart.words['unseen']).toBeTruthy();
+  });
+
+  it('draws the unseen branch with its word and phrase', () => {
+    const [found, ...rest] = PIPELINE.funnel;
+    const steps = [
+      { ...found, branches: [{ key: 'unseen' as const, count: 3, waiting: false }] },
+      ...rest,
+    ];
+    const branch = [...render(steps).querySelectorAll('g[role=img][aria-label]')].find(
+      (g) => g.querySelector('.word')?.textContent?.trim() === 'not seen',
+    );
+
+    expect(tipOf(branch!)).toBe('3 not seen in searches for 30 days');
   });
 
   it('marks the branches that still wait', () => {

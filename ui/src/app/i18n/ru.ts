@@ -1874,15 +1874,12 @@ export const ru: Catalog = {
         empty: (name) => `${name} ничего не нашёл: возможно, сайт изменился.`,
         failed: (name, error) => `${name}: сбой${error ? ` (${error})` : ''}.`,
         skipped: (name, reason) => `${name} не запускался (${reason}).`,
-        limit: (name) =>
-          `${name} достиг лимита текстов за запуск; остальные загрузит следующий запуск.`,
-        pageCap: (name) => `Поиск ${name} вернул больше страниц, чем позволяет лимит.`,
+        textsWaiting: (name, waiting, limit) =>
+          `${num(waiting)} ${word(waiting, `вакансия ${name} ждёт`, `вакансии ${name} ждут`, `вакансий ${name} ждут`)} текста, за запуск ${word(limit, 'загружается', 'загружаются', 'загружается')} ${num(limit)}. Поднимите лимит или сузьте поиск.`,
       },
       fixes: {
         sourceSettings: 'Настройки источника',
         collectAgain: 'Собрать снова',
-        changeLimit: 'Изменить лимит',
-        narrowSearch: 'Сузить поиск',
       },
       labels: { blocked: 'Заблокирован', idle: 'Не запускался', info: 'К сведению' },
       newVacancies: 'Новые вакансии',

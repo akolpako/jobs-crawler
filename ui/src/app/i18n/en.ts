@@ -1931,15 +1931,12 @@ export const en = {
         failed: (name: string, error: string | null) =>
           `${name} failed${error ? ` (${error})` : ''}.`,
         skipped: (name: string, reason: string) => `${name} did not run (${reason}).`,
-        limit: (name: string) =>
-          `${name} reached its limit of texts a run; the rest load with the next run.`,
-        pageCap: (name: string) => `A ${name} search returned more pages than its limit.`,
+        textsWaiting: (name: string, waiting: number, limit: number) =>
+          `${num(waiting)} ${name} vacancies wait for their text, ${num(limit)} ${limit === 1 ? 'loads' : 'load'} per run. Raise the limit or narrow the search.`,
       },
       fixes: {
         sourceSettings: 'Source settings',
         collectAgain: 'Collect again',
-        changeLimit: 'Change limit',
-        narrowSearch: 'Narrow search',
       },
       labels: { blocked: 'Blocked', idle: 'Did not run', info: 'Worth knowing' },
       newVacancies: 'New vacancies',

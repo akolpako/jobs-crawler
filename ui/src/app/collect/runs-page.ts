@@ -17,6 +17,7 @@ import { Router, RouterLink } from '@angular/router';
 import { pageOf, pageWithin } from './raw-page';
 import { JobsApi } from '../api/jobs-api';
 import { SourceConfig } from '../api/source';
+import { Launch } from '../api/run';
 import { VacancyPage } from '../api/vacancy';
 import { failedReads, Read, readList } from '../api/failed-reads';
 import { I18n } from '../i18n/i18n';
@@ -191,7 +192,7 @@ export class RunsPage {
     return {
       launch,
       title: `${dayLabel(words, new Date(launch.startedAt), now)} ${row.title.split(',')[0]}`,
-      problems: launchProblems(words, launch, names, now),
+      problems: launchProblems(words, launch, names, now, this.sourceList()),
       sources,
       table: sources.map((data): TableRow<SourceRow> => ({ key: data.id, data })),
       fresh: launch.dryRun ? 0 : fresh,
@@ -332,6 +333,16 @@ export class RunsPage {
       const timer = setTimeout(() => this.launches.reload(), RUNNING_POLL_MS);
       onCleanup(() => clearTimeout(timer));
     });
+    // A run changes how many texts wait at its source, so the sources are read again once a newer one has ended.
+    let lastEnd: number | undefined;
+    effect(() => {
+      if (!this.launches.hasValue()) return;
+      const end = latestEnd(this.launches.value().items);
+      untracked(() => {
+        if (lastEnd !== undefined && end > lastEnd) this.sources.reload();
+        lastEnd = Math.max(end, lastEnd ?? 0);
+      });
+    });
     // A collection started from the strip shows up here at once.
     const seen = untracked(this.pipeline.started);
     effect(() => {
@@ -448,6 +459,12 @@ export class RunsPage {
     this.launches.reload();
     return shown;
   };
+}
+
+/** When the newest ended run of the starts ended; 0 when none has. */
+function latestEnd(launches: readonly Launch[]): number {
+  const ends = launches.flatMap((launch) => launch.runs).map((run) => run.finishedAt);
+  return Math.max(0, ...ends.filter((end) => end !== null).map((end) => Date.parse(end)));
 }
 
 /** What the start form holds; an empty source is every enabled one. */

@@ -115,9 +115,34 @@ describe('RunsPage', () => {
       http.expectOne(LAUNCHES_URL).flush(page(launches));
     });
     answerPipeline();
+    TestBed.tick();
+    http.match('/api/sources').forEach((request) => request.flush(SOURCES));
     await answerFresh();
     await fixture.whenStable();
   }
+
+  it('reads the sources again once a run ends, and links the texts that wait to their source', async () => {
+    const going = run({ status: 'running', finishedAt: null });
+    await answerLaunches([launch({ status: 'running', finishedAt: null, runs: [going] })]);
+    TestBed.inject(PipelineStore).collected();
+
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne(LAUNCHES_URL).flush(page([launch()]));
+    });
+    answerPipeline();
+    await vi.waitFor(() => {
+      TestBed.tick();
+      http.expectOne('/api/sources').flush(SOURCES.map((each) => ({ ...each, textsWaiting: 153 })));
+    });
+    await answerFresh();
+    await fixture.whenStable();
+
+    expect(pane().textContent).toContain('153 jobs.ch vacancies wait for their text');
+    expect(pane().querySelector('a.btn')?.getAttribute('href')).toBe(
+      '/settings/sources?card=jobsch',
+    );
+  });
 
   it('lists the starts by day with what came of them', async () => {
     await answerLaunches([

@@ -51,7 +51,13 @@ import { ReasonPicker } from '../shared/reason-picker/reason-picker';
 import { RedFlag } from '../shared/red-flag/red-flag';
 import { RatingWhy } from '../shared/rating-why/rating-why';
 import { Sheet } from '../shared/sheet/sheet';
-import { filterQuotes, quoteCite, rulesBadge, statusPill } from '../shared/status-words';
+import {
+  filteredByCard,
+  filterQuotes,
+  quoteCite,
+  rulesBadge,
+  statusPill,
+} from '../shared/status-words';
 import { Timeline } from '../shared/timeline/timeline';
 import { MinusMark, minusMarks, VacancyText } from '../shared/vacancy-text/vacancy-text';
 import {
@@ -75,6 +81,9 @@ interface Message {
 function target(id: string): string {
   return `vacancy:${id}`;
 }
+
+/** What a decision says after it: fixed, or by the vacancy the server answers with. */
+type DoneText = string | ((after: VacancyDetail) => string);
 
 /**
  * One vacancy with everything stored about it: text, its score and why, the filter quote, the company's red
@@ -332,6 +341,7 @@ export class VacancyPage {
   protected rulesBadge(rules: readonly string[]): string {
     return rulesBadge(this.i18n.t().shared, rules);
   }
+  protected readonly byCard = computed(() => filteredByCard(this.loaded()?.filter ?? null));
   /** The quotes of the rules it was filtered out by, one per rule. */
   protected readonly filterQuotes = computed(() => filterQuotes(this.loaded()?.filter ?? null));
   protected readonly filterQuoteTexts = computed(() =>
@@ -387,7 +397,11 @@ export class VacancyPage {
   }
 
   protected returnToQueue(): void {
-    this.change({ status: 'fetched' }, this.t().vacancy.done.returnToQueue);
+    this.change({ status: 'fetched' }, (vacancy) => {
+      const w = this.t().vacancy.done;
+      // With no text it goes back to the collection, not to the filters.
+      return vacancy.status === 'discovered' ? w.returnToCollect : w.returnToQueue;
+    });
   }
 
   protected setWatched(watched: boolean): void {
@@ -503,7 +517,7 @@ export class VacancyPage {
     });
   }
 
-  private change(decision: StatusDecision, done: string): void {
+  private change(decision: StatusDecision, done: DoneText): void {
     this.write((vacancy) =>
       this.send(vacancy, () => this.api.setStatus(vacancy.id, decision), done),
     );
@@ -523,13 +537,14 @@ export class VacancyPage {
   private async send(
     vacancy: VacancyDetail,
     request: () => Promise<VacancyDetail>,
-    done: string,
+    done: DoneText,
     movesPipeline = true,
   ): Promise<void> {
     this.message.set(null);
     try {
-      this.show(await request());
-      this.succeeded(vacancy, done);
+      const after = await request();
+      this.show(after);
+      this.succeeded(vacancy, typeof done === 'function' ? done(after) : done);
       if (movesPipeline) this.pipeline.reload();
     } catch (error) {
       this.refused(vacancy, error);

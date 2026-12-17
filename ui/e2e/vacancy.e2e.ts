@@ -168,3 +168,34 @@ test.describe('Vacancy, closed as unseen and shown again', () => {
     await expect(history).toContainText('Shown in a search again');
   });
 });
+
+test.describe('Vacancy filtered by the card', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('shows the rule, its quote and no text, and returns for the text', async ({
+    page,
+    request,
+  }) => {
+    const role = 'Backend Engineer (German C1)';
+    const response = await request.get(`${SERVER}/api/vacancies?q=German+C1`);
+    const found = (await response.json()).items.find(
+      (item: { role: string }) => item.role === role,
+    );
+    await page.goto(`/vacancy/${found.id}`);
+    const vacancy = page.locator('app-vacancy-page');
+
+    await expect(vacancy.locator('h1')).toHaveText(role);
+    await expect(vacancy).toContainText('Filtered by the card.');
+    await expect(vacancy.locator('app-quote')).toContainText('German C1');
+    await expect(vacancy.locator('app-vacancy-text')).toHaveText('The text was not loaded.');
+    await expect(vacancy).toContainText('Filtered out by the card: Language');
+    await expectAccessible(page, 'app-vacancy-page');
+    await expect(page).toHaveScreenshot('vacancy-filtered-by-card-phone.png', { fullPage: true });
+
+    await actions(page).getByRole('button', { name: 'Return to the queue' }).click();
+
+    await expect(vacancy).toContainText('Back in the queue: the next collection loads the text.');
+    await expect(vacancy).toContainText('Back in the queue for its text');
+    await expect(vacancy.locator('app-vacancy-text')).toContainText('Not loaded yet.');
+  });
+});

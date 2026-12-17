@@ -363,6 +363,45 @@ describe('EvaluatePage', () => {
     expect(document.activeElement).toBe(element.querySelector('[list] [aria-live] .message'));
   });
 
+  it('says that the card filtered the vacancy out and returns it for its text', async () => {
+    await open('/evaluate?view=filtered&key=level');
+    await answer('/api/vacancies?page=0&status=filtered&criterion=level', page([summary()]));
+    await answer('/api/sources', []);
+    await answer('/api/criteria/versions', []);
+    await answer(
+      '/api/vacancies/v1',
+      detail({
+        status: 'filtered',
+        text: null,
+        filter: {
+          verdict: 'reject',
+          rules: [{ criterion: 'level', quote: 'Junior', found: null }],
+          unconfirmed: [],
+          step: 'card',
+        },
+      }),
+    );
+    await render();
+
+    expect(element.querySelector('[pane]')?.textContent).toContain('Filtered by the card.');
+    expect(element.querySelector('app-quote')?.textContent).toContain('Junior');
+    expect(element.querySelector('app-vacancy-text')?.textContent?.trim()).toBe(
+      'The text was not loaded.',
+    );
+    expect(filteredTip()).toContain('card check');
+
+    (element.querySelector('.actions button') as HTMLButtonElement).click();
+    (
+      await vi.waitFor(() => http.expectOne({ method: 'PATCH', url: '/api/vacancies/v1/status' }))
+    ).flush(detail({ status: 'discovered' }));
+    await answer('/api/vacancies?page=0&status=filtered&criterion=level', page([]));
+    await render();
+
+    expect(element.querySelector('[aria-live]')?.textContent).toContain(
+      'Tech Lead Payments is back in the queue: the next collection loads its text.',
+    );
+  });
+
   it('sends one return to the queue for two presses, busy and focused while it runs, and again after a 500', async () => {
     await open('/evaluate?view=filtered&key=language');
     await answer('/api/vacancies?page=0&status=filtered&criterion=language', page([summary()]));

@@ -402,6 +402,12 @@ final class E2eData {
                 JUNIOR_GERMAN_TEXT,
                 FilterResultFixture.rule("level", "Junior Java Developer"),
                 FilterResultFixture.rule("language", "Fliessend Deutsch (C1) ist Pflicht", "German C1"));
+        storeCollectedThenFilteredByCard(
+                "f2",
+                "Backend Engineer (German C1)",
+                rail,
+                LocalDate.of(2026, 11, 9),
+                FilterResultFixture.rule("language", "German C1"));
         seedPrepare(data, mobility);
         seedDuplicates(settlement, payments, leadJava, javaEngineer);
     }
@@ -676,6 +682,23 @@ final class E2eData {
                 .withText(text)
                 .filteredBy(List.of(rules), 1)
                 .build());
+    }
+
+    private void storeCollectedThenFilteredByCard(
+            String externalId, String role, Company company, LocalDate postedAt, RuleBreach rule) {
+        Vacancy discovered = vacancies.insert(Vacancy.discover(
+                VacancyCardFixture.create()
+                        .withExternalId(externalId)
+                        .withRole(role)
+                        .withCompany(company.name())
+                        .withPostedAt(postedAt)
+                        .build(),
+                new TitleRules(List.of("engineer"), List.of(), List.of()),
+                company.id(),
+                DISCOVERED_AT));
+        discovered.rejectByCard(
+                List.of(rule), CriteriaFixture.create().firstVersion(DISCOVERED_AT), DISCOVERED_AT.plusSeconds(60));
+        vacancies.update(discovered);
     }
 
     private Vacancy storeCollectedThenRated(

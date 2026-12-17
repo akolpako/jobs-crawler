@@ -1,5 +1,12 @@
 import { en } from '../i18n/en';
-import { byBuiltIn, decidedBy, quoteCite, rulesBadge, statusPill } from './status-words';
+import {
+  byBuiltIn,
+  decidedBy,
+  filteredByCard,
+  quoteCite,
+  rulesBadge,
+  statusPill,
+} from './status-words';
 
 const WORDS = en.shared;
 
@@ -25,6 +32,16 @@ describe('the words of a filtered vacancy', () => {
       quoteCite(WORDS, 'language', 'filter'),
       rulesBadge(WORDS, []),
     ]).toEqual(['agent, rating step', 'Language · filter step', 'Unknown']);
+  });
+
+  it('name the check of the card, and caption its quote with the rule alone', () => {
+    const filter = { verdict: 'reject', step: 'card', rules: [], unconfirmed: [] } as const;
+
+    expect([
+      filteredByCard({ ...filter, rules: [], unconfirmed: [] }),
+      decidedBy(WORDS, { ...filter, rules: [], unconfirmed: [] }, true),
+      quoteCite(WORDS, 'level', 'card'),
+    ]).toEqual([true, 'card check', 'Level']);
   });
 
   it('leave the step out of a quote caption when told to', () => {

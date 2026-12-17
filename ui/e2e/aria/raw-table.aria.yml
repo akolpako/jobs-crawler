@@ -207,3 +207,12 @@
         - cell "jobs.ch"
         - cell /\d+ Nov/
         - cell "Closed"
+      - row "Backend Engineer (German C1) Alpine Rail Systems AG Bern jobs.ch 9 Nov Filtered":
+        - cell "Backend Engineer (German C1) Alpine Rail Systems AG":
+          - link "Backend Engineer (German C1)":
+            - /url: https://www.jobs.ch/en/vacancies/detail/0b3c8f4e-1d2a-4c5b-9e6f-7a8b9c0d1e2f/
+          - text: ""
+        - cell "Bern"
+        - cell "jobs.ch"
+        - cell "9 Nov"
+        - cell "Filtered"

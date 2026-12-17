@@ -39,7 +39,7 @@ import java.util.function.Function;
 
 /**
  * A model that answers each call by the next step of its script, and once the script is used up by
- * {@link #passingAll}; it records every call it got. Every answer uses {@link #USAGE}.
+ * {@link #passingAll}; it records every call it got. Every answer uses {@link #USAGE} unless {@link #cardsAnswered(List, TokenUsage)} is given another.
  */
 public final class FakeEvaluationModel implements EvaluationModel {
 
@@ -56,6 +56,7 @@ public final class FakeEvaluationModel implements EvaluationModel {
     private Function<BriefCall, BriefReply> otherBriefs = FakeEvaluationModel::plainBrief;
     private final Deque<Function<TranslationCall, TranslationReply>> translationScript = new ArrayDeque<>();
     private final List<TranslationCall> translationCalls = new ArrayList<>();
+    private final Deque<Function<CardCall, CardReply>> cardScript = new ArrayDeque<>();
     private final List<CardCall> cardCalls = new ArrayList<>();
     private boolean searchesWeb = true;
 
@@ -63,22 +64,66 @@ public final class FakeEvaluationModel implements EvaluationModel {
         return List.copyOf(cardCalls);
     }
 
-    /** Lets the text of every card be downloaded. */
+    /** The ids of the cards of each card call, in the order of the calls. */
+    public List<List<String>> screenedCards() {
+        return cardCalls.stream()
+                .map(call ->
+                        call.cards().stream().map(FakeEvaluationModel::idOf).toList())
+                .toList();
+    }
+
+    /** Answers the next card call so; once the script is used up by {@link #downloadingAll}. */
+    public FakeEvaluationModel thenScreens(Function<CardCall, CardReply> reply) {
+        cardScript.add(reply);
+        return this;
+    }
+
+    /** Fails the next card call as the provider would. */
+    public FakeEvaluationModel thenScreeningFails(ProviderFailure failure) {
+        return thenScreens(call -> {
+            throw new ProviderException(failure, "Anthropic answered with " + failure);
+        });
+    }
+
     @Override
     public CardReply screenCards(CardCall call) {
         cardCalls.add(call);
-        return new CardReply.Answered(
-                call.cards().stream()
-                        .map(card -> new CardSubmission(
-                                Objects.requireNonNull(card.id(), "a stored card has an id"),
-                                card.role(),
-                                CardVerdict.DOWNLOAD))
-                        .toList(),
-                USAGE,
-                "{}",
-                List.of(),
-                null,
-                0);
+        Function<CardCall, CardReply> next = cardScript.poll();
+        return next == null ? downloadingAll(call) : next.apply(call);
+    }
+
+    /** Lets the text of every card be downloaded. */
+    public static CardReply downloadingAll(CardCall call) {
+        return cardsAnswered(
+                call.cards().stream().map(FakeEvaluationModel::cardDownload).toList());
+    }
+
+    public static CardReply cardsAnswered(List<CardSubmission> verdicts) {
+        return cardsAnswered(verdicts, USAGE);
+    }
+
+    public static CardReply cardsAnswered(List<CardSubmission> verdicts, TokenUsage usage) {
+        return new CardReply.Answered(verdicts, usage, "cards " + verdicts.size(), List.of(), null, 0);
+    }
+
+    public static CardReply malformedCards(String problem) {
+        return new CardReply.Malformed(problem, USAGE, "a text without the tool call", null);
+    }
+
+    public static CardSubmission cardDownload(Vacancy card) {
+        return new CardSubmission(idOf(card), card.role(), CardVerdict.DOWNLOAD);
+    }
+
+    public static CardSubmission cardLater(Vacancy card) {
+        return new CardSubmission(idOf(card), card.role(), CardVerdict.LATER);
+    }
+
+    /** A rejection of the card on the hard rule {@code rule} with {@code quote}. */
+    public static CardSubmission cardReject(Vacancy card, String rule, String quote) {
+        return new CardSubmission(
+                idOf(card),
+                card.role(),
+                new CardVerdict(CardVerdict.Answer.REJECT, List.of(new RuleBreach(rule, quote))));
     }
 
     /** Answers the next translation call so; once the script is used up by {@link #fromGerman}. */

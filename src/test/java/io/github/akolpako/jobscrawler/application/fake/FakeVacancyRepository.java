@@ -304,7 +304,13 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
     @Override
     public synchronized Map<List<String>, Integer> countFilteredByRules() {
         Map<List<String>, Integer> counts = new HashMap<>();
-        findTraces(Set.of(VacancyStatus.FILTERED)).forEach(trace -> counts.merge(trace.rules(), 1, Integer::sum));
+        Set<String> byCard = vacancies.values().stream()
+                .filter(FakeVacancyRepository::filteredByCard)
+                .map(Vacancy::id)
+                .collect(Collectors.toUnmodifiableSet());
+        findTraces(Set.of(VacancyStatus.FILTERED)).stream()
+                .filter(trace -> !byCard.contains(trace.id()))
+                .forEach(trace -> counts.merge(trace.rules(), 1, Integer::sum));
         return counts;
     }
 

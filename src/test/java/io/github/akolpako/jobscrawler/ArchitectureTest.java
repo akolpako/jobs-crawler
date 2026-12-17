@@ -52,7 +52,7 @@ class ArchitectureTest {
             javaClass -> javaClass
                             .getName()
                             .matches(
-                                    ".*\\.application\\.collect\\.(CollectProgress|CardIntake|SourceThrottle|PoliteCaller|RequestLog|TextFetch)(\\$.*)?")
+                                    ".*\\.application\\.collect\\.(CollectProgress|CardIntake|CardBudget|ActiveFilter|SourceThrottle|PoliteCaller|RequestLog|TextFetch)(\\$.*)?")
                     || javaClass.getName().endsWith(".adapter.out.source.HtmlText$Writer")
                     || javaClass.getName().endsWith(".adapter.out.cv.DocxPart")
                     || javaClass.getName().endsWith(".adapter.in.rest.cv.CvFindingBody$Values")

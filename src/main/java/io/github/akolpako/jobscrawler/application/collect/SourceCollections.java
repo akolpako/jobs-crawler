@@ -23,12 +23,19 @@ public final class SourceCollections {
     private final CollectStores stores;
     private final Registries registries;
     private final SourcePacing pacing;
+    private final CardScreeningParts cardParts;
     private final Clock clock;
 
-    public SourceCollections(CollectStores stores, Registries registries, SourcePacing pacing, Clock clock) {
+    public SourceCollections(
+            CollectStores stores,
+            Registries registries,
+            SourcePacing pacing,
+            CardScreeningParts cardParts,
+            Clock clock) {
         this.stores = stores;
         this.registries = registries;
         this.pacing = pacing;
+        this.cardParts = cardParts;
         this.clock = clock;
     }
 
@@ -49,13 +56,15 @@ public final class SourceCollections {
         return new SourceCollection(
                 progress,
                 new CardIntake(sourceRun, settings, appliedLinks, vacancies, registries),
-                new UnseenExpiry(sourceRun, vacancies, runs),
-                new TextFetch(
-                        sourceRun,
-                        pages,
-                        vacancies,
-                        registries.duplicates().check(settings),
-                        new TextOrder(stores.criteria())),
-                new OpenCheck(sourceRun, pages, vacancies));
+                new SourceCollection.Steps(
+                        new UnseenExpiry(sourceRun, vacancies, runs),
+                        new CardScreening(sourceRun, pages, stores, cardParts, settings.language()),
+                        new TextFetch(
+                                sourceRun,
+                                pages,
+                                vacancies,
+                                registries.duplicates().check(settings),
+                                new TextOrder(stores.criteria())),
+                        new OpenCheck(sourceRun, pages, vacancies)));
     }
 }

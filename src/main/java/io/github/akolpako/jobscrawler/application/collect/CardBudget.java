@@ -1,0 +1,54 @@
+package io.github.akolpako.jobscrawler.application.collect;
+
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CardCall;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
+/**
+ * What the card check of one collect run may spend. The limits are checked before each call: a call already sent
+ * finishes, so the step may end a little past the limit of cost or time.
+ */
+final class CardBudget {
+
+    static final int MAX_CARDS = 200;
+    static final BigDecimal MAX_COST_USD = new BigDecimal("0.05");
+    static final Duration MAX_TIME = Duration.ofSeconds(60);
+
+    private final Instant deadline;
+    private int cards;
+    private BigDecimal costUsd = BigDecimal.ZERO;
+
+    CardBudget(Instant start) {
+        this.deadline = start.plus(MAX_TIME);
+    }
+
+    /** The limit that holds off the next call, empty when the budget allows one. */
+    Optional<CardCheckOutcome> reached(Instant now) {
+        if (cards >= MAX_CARDS) {
+            return Optional.of(CardCheckOutcome.LIMIT_CARDS);
+        }
+        if (costUsd.compareTo(MAX_COST_USD) >= 0) {
+            return Optional.of(CardCheckOutcome.LIMIT_COST);
+        }
+        if (!now.isBefore(deadline)) {
+            return Optional.of(CardCheckOutcome.LIMIT_TIME);
+        }
+        return Optional.empty();
+    }
+
+    /** How many of {@code waiting} cards the next call takes. */
+    int nextBatch(int waiting) {
+        return Math.min(Math.min(CardCall.MAX_CARDS, MAX_CARDS - cards), waiting);
+    }
+
+    void sent(int batch) {
+        cards += batch;
+    }
+
+    void spent(BigDecimal callCostUsd) {
+        costUsd = costUsd.add(callCostUsd);
+    }
+}

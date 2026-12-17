@@ -46,6 +46,7 @@ public final class Run {
     private final @Nullable String builtInRunId;
     private @Nullable BuiltInEvaluation builtIn;
     private @Nullable CvAdviceRun cvAdvice;
+    private @Nullable CardCheckRun cardCheck;
     private final @Nullable Long version;
     private List<SourceRequest> requests = List.of();
 
@@ -68,6 +69,7 @@ public final class Run {
             @Nullable String builtInRunId,
             @Nullable BuiltInEvaluation builtIn,
             @Nullable CvAdviceRun cvAdvice,
+            @Nullable CardCheckRun cardCheck,
             @Nullable Long version) {
         this.id = id;
         this.stage = Objects.requireNonNull(stage, "stage");
@@ -87,9 +89,13 @@ public final class Run {
         this.builtInRunId = builtInRunId;
         this.builtIn = builtIn;
         this.cvAdvice = cvAdvice;
+        this.cardCheck = cardCheck;
         this.version = version;
         requireBuiltInOfItsStage();
         requireCvAdviceOfItsStage();
+        if (cardCheck != null && stage != RunStage.COLLECT) {
+            throw new IllegalArgumentException("Run " + id + " of stage " + stage + " has a card check");
+        }
         if (builtInRunId != null && stage != RunStage.FILTER && stage != RunStage.RATING) {
             throw new IllegalArgumentException("Run " + id + " of stage " + stage + " has a built-in run");
         }
@@ -167,6 +173,7 @@ public final class Run {
                 null,
                 null,
                 null,
+                null,
                 null);
     }
 
@@ -196,6 +203,7 @@ public final class Run {
                 builtInRunId,
                 null,
                 null,
+                null,
                 null);
     }
 
@@ -217,6 +225,7 @@ public final class Run {
                 Set.of(),
                 List.of(),
                 now,
+                null,
                 null,
                 null,
                 null,
@@ -251,6 +260,7 @@ public final class Run {
                 null,
                 BuiltInEvaluation.started(provider, choice, limits),
                 null,
+                null,
                 null);
     }
 
@@ -278,6 +288,7 @@ public final class Run {
                 null,
                 null,
                 advice,
+                null,
                 null);
     }
 
@@ -302,6 +313,7 @@ public final class Run {
                 stored.builtInRunId(),
                 stored.builtIn(),
                 stored.cvAdvice(),
+                stored.cardCheck(),
                 stored.version());
         run.requests = List.copyOf(Objects.requireNonNull(stored.requests(), "requests"));
         return run;
@@ -443,9 +455,44 @@ public final class Run {
         builtIn = requireBuiltIn().withModels(models);
     }
 
+    /**
+     * Starts the check of the cards of a collect run by a model; it is over once it {@link #endCardCheck ends}.
+     *
+     * @throws IllegalStateException for a run of another stage, and for a second check
+     */
+    public void startCardCheck() {
+        requireRunning();
+        if (stage != RunStage.COLLECT || cardCheck != null) {
+            throw new IllegalStateException("Run " + id + " of stage " + stage + " cannot start a card check");
+        }
+        cardCheck = CardCheckRun.started();
+    }
+
+    /** Records the model the card check chose; it stays until its end. */
+    public void chooseCardModel(String model) {
+        requireRunning();
+        cardCheck = requireCardCheck().withModel(model);
+    }
+
+    /** Adds what became of more cards of the check. */
+    public void cardChecked(CardCheckCounters more) {
+        requireRunning();
+        cardCheck = requireCardCheck().counted(more);
+    }
+
+    /** Ends the card check; the run goes on. */
+    public void endCardCheck(CardCheckOutcome outcome) {
+        requireRunning();
+        cardCheck = requireCardCheck().ended(outcome);
+    }
+
     /** Adds what one call to the provider used to the usage of its model. */
     public void used(String model, TokenUsage tokens, @Nullable BigDecimal costUsd) {
         requireRunning();
+        if (stage == RunStage.COLLECT) {
+            cardCheck = requireCardCheck().used(model, tokens, costUsd);
+            return;
+        }
         CvAdviceRun advice = cvAdvice;
         if (advice != null) {
             cvAdvice = advice.used(model, tokens, costUsd);
@@ -473,7 +520,11 @@ public final class Run {
             return evaluation.costUsd();
         }
         CvAdviceRun advice = cvAdvice;
-        return advice == null ? null : advice.costUsd();
+        if (advice != null) {
+            return advice.costUsd();
+        }
+        CardCheckRun cards = cardCheck;
+        return cards == null ? null : cards.costUsd();
     }
 
     /** Adds what a step of the built-in evaluation stored. */
@@ -522,6 +573,14 @@ public final class Run {
         if (evaluation != null) {
             builtIn = evaluation.ended(reason);
         }
+    }
+
+    private CardCheckRun requireCardCheck() {
+        CardCheckRun cards = cardCheck;
+        if (cards == null) {
+            throw new IllegalStateException("Run " + id + " of stage " + stage + " has no card check");
+        }
+        return cards;
     }
 
     private CvAdviceRun requireCvAdvice() {
@@ -676,6 +735,14 @@ public final class Run {
     /** What only a call for CV advice has; empty for every other stage. */
     public Optional<CvAdviceRun> cvAdvice() {
         return Optional.ofNullable(cvAdvice);
+    }
+
+    /**
+     * What only a collect run with a card check has; empty for every other run, a dry run and a collect run whose
+     * source has the check off included.
+     */
+    public Optional<CardCheckRun> cardCheck() {
+        return Optional.ofNullable(cardCheck);
     }
 
     /**

@@ -14,7 +14,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Sums the cost of the runs of the built-in evaluation and of the calls for CV advice from their records. */
+/**
+ * Sums the cost of the runs of the built-in evaluation, of the calls for CV advice and of the card checks of collect
+ * runs from their records.
+ */
 public class ModelUsageService implements ModelUsageQuery {
 
     private final RunRepository runs;
@@ -31,8 +34,9 @@ public class ModelUsageService implements ModelUsageQuery {
             throw new InvalidValueException(ModelRefusal.USAGE_DAYS.with(1, MAX_DAYS));
         }
         Instant since = clock.instant().minus(Duration.ofDays(days));
-        List<Run> metered = Stream.of(RunStage.EVALUATE, RunStage.CV)
+        List<Run> metered = Stream.of(RunStage.EVALUATE, RunStage.CV, RunStage.COLLECT)
                 .flatMap(stage -> runs.findStartedSince(stage, since).stream())
+                .filter(ModelUsageService::calledModel)
                 .toList();
         BigDecimal cost = BigDecimal.ZERO.setScale(2);
         int unpriced = 0;
@@ -45,5 +49,11 @@ public class ModelUsageService implements ModelUsageQuery {
             }
         }
         return new ModelSpending(days, metered.size(), cost, unpriced);
+    }
+
+    // Most collect runs call no model: they are not runs of the spending.
+    private static boolean calledModel(Run run) {
+        return run.stage() != RunStage.COLLECT
+                || run.cardCheck().filter(check -> !check.usage().isEmpty()).isPresent();
     }
 }

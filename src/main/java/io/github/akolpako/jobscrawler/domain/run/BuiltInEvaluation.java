@@ -60,15 +60,7 @@ public record BuiltInEvaluation(
 
     /** The cost of every call together; {@code null} when the price of a model used is unknown. */
     public @Nullable BigDecimal costUsd() {
-        BigDecimal total = BigDecimal.ZERO.setScale(2);
-        for (ModelUsage used : usage) {
-            BigDecimal cost = used.costUsd();
-            if (cost == null) {
-                return null;
-            }
-            total = total.add(cost);
-        }
-        return total;
+        return ModelUsage.totalCostUsd(usage);
     }
 
     /** Why the run ended; empty while it goes. */
@@ -90,13 +82,7 @@ public record BuiltInEvaluation(
     }
 
     BuiltInEvaluation used(String model, TokenUsage tokens, @Nullable BigDecimal cost) {
-        List<ModelUsage> changed = new ArrayList<>(usage);
-        int index = indexOf(model);
-        if (index < 0) {
-            changed.add(new ModelUsage(model, tokens, cost));
-        } else {
-            changed.set(index, changed.get(index).plus(tokens, cost));
-        }
+        List<ModelUsage> changed = ModelUsage.add(usage, model, tokens, cost);
         return new BuiltInEvaluation(provider, choice, limits, chosen, changed, counters, refused, progress);
     }
 
@@ -118,15 +104,6 @@ public record BuiltInEvaluation(
     BuiltInEvaluation ended(StopReason reason) {
         return new BuiltInEvaluation(
                 provider, choice, limits, chosen, usage, counters, refused, new Progress.Ended(reason));
-    }
-
-    private int indexOf(String model) {
-        for (int i = 0; i < usage.size(); i++) {
-            if (usage.get(i).model().equals(model)) {
-                return i;
-            }
-        }
-        return -1;
     }
 
     /** Whether the run still goes, and whether the user asked it to stop, or why it ended. */

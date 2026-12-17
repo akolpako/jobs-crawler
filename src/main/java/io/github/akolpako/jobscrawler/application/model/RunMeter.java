@@ -54,11 +54,8 @@ public record RunMeter(
      */
     public @Nullable BigDecimal used(ModelTarget target, TokenUsage usage) {
         ModelTable known = table;
-        BigDecimal cost = known == null
-                ? null
-                : known.find(target.model())
-                        .map(model -> known.costOf(model, usage))
-                        .orElse(null);
+        BigDecimal cost =
+                known == null ? null : known.costOfCall(target.model(), usage).orElse(null);
         runs.change(runId, run -> run.used(target.model(), usage, cost));
         return cost;
     }

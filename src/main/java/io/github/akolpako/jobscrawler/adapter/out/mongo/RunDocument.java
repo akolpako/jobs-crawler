@@ -9,6 +9,9 @@ import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation.Progress;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckCounters;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -58,6 +61,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
  *                        existed
  * @param builtIn         exactly in a run of the stage {@code evaluate}
  * @param cvAdvice        exactly in a run of the stage {@code cv}
+ * @param cardCheck       only in a collect run whose cards a model judged; absent in runs stored before it existed
  * @param requests        the attempts a LinkedIn run sent; absent in every other run and in runs stored before it
  *                        existed
  * @param nextAttempt     the attempt a running collect run waits for; absent in every other run, between two attempts
@@ -88,6 +92,7 @@ public record RunDocument(
         @Nullable String builtInRunId,
         @Nullable BuiltInDocument builtIn,
         @Nullable CvAdviceDocument cvAdvice,
+        @Nullable CardCheckDocument cardCheck,
         @Nullable List<RequestDocument> requests,
         @Nullable NextAttemptDocument nextAttempt,
         @Nullable PauseDocument pause,
@@ -116,6 +121,7 @@ public record RunDocument(
                 run.builtInRunId(),
                 run.builtIn().map(BuiltInDocument::from).orElse(null),
                 run.cvAdvice().map(CvAdviceDocument::from).orElse(null),
+                run.cardCheck().map(CardCheckDocument::from).orElse(null),
                 run.requests().isEmpty()
                         ? null
                         : run.requests().stream().map(RequestDocument::from).toList(),
@@ -182,6 +188,7 @@ public record RunDocument(
                 builtInRunId,
                 builtIn == null ? null : builtIn.toDomain(id),
                 cvAdvice == null ? null : cvAdvice.toDomain(id),
+                cardCheck == null ? null : cardCheck.toDomain(),
                 readVersion,
                 storedRequests()));
     }
@@ -231,6 +238,42 @@ public record RunDocument(
                 default -> throw new IllegalArgumentException("Unknown reason of a pause: " + reason);
             };
             return new RunState.Paused(end, next, minIntervalMinutes);
+        }
+    }
+
+    /**
+     * The part of a collect run whose cards a model judged.
+     *
+     * @param model   absent until the check chose it, and when it ended without one
+     * @param outcome absent while the check goes, and when the run ended during it
+     */
+    record CardCheckDocument(
+            @Nullable String model,
+            List<UsageDocument> usage,
+            int judged,
+            int rejected,
+            int deferred,
+            int unanswered,
+            @Nullable String outcome) {
+
+        static CardCheckDocument from(CardCheckRun check) {
+            CardCheckCounters counters = check.counters();
+            return new CardCheckDocument(
+                    check.model(),
+                    check.usage().stream().map(UsageDocument::from).toList(),
+                    counters.judged(),
+                    counters.rejected(),
+                    counters.deferred(),
+                    counters.unanswered(),
+                    Keys.ofNullable(check.outcome()));
+        }
+
+        CardCheckRun toDomain() {
+            return new CardCheckRun(
+                    model,
+                    usage.stream().map(UsageDocument::toDomain).toList(),
+                    new CardCheckCounters(judged, rejected, deferred, unanswered),
+                    Keys.parseNullable(CardCheckOutcome.class, outcome));
         }
     }
 

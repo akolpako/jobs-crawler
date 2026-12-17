@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.domain.assertion;
 import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInEvaluation;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckRun;
 import io.github.akolpako.jobscrawler.domain.run.ChosenModels;
 import io.github.akolpako.jobscrawler.domain.run.CvAdviceRun;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
@@ -18,6 +19,7 @@ import io.github.akolpako.jobscrawler.domain.run.RunState;
 import io.github.akolpako.jobscrawler.domain.run.RunStatus;
 import io.github.akolpako.jobscrawler.domain.run.SourceRequest;
 import io.github.akolpako.jobscrawler.domain.run.StopReason;
+import java.math.BigDecimal;
 import java.time.Instant;
 import org.assertj.core.api.AbstractObjectAssert;
 import org.assertj.core.api.Assertions;
@@ -168,6 +170,32 @@ public final class RunAssert extends AbstractObjectAssert<RunAssert, Run> {
         Assertions.assertThat(actual.builtInRunId())
                 .as("built-in run of %s", subject())
                 .isEqualTo(expected);
+        return this;
+    }
+
+    /** A collect run whose card check reads exactly {@code expected}. */
+    public RunAssert hasCardCheck(CardCheckRun expected) {
+        isNotNull();
+        Assertions.assertThat(actual.cardCheck())
+                .as("card check of %s", subject())
+                .contains(expected);
+        return this;
+    }
+
+    public RunAssert hasNoCardCheck() {
+        isNotNull();
+        Assertions.assertThat(actual.cardCheck())
+                .as("card check of %s", subject())
+                .isEmpty();
+        return this;
+    }
+
+    /** @param expected {@code null} when a price is unknown or the run called no model */
+    public RunAssert hasModelCost(@Nullable String expected) {
+        isNotNull();
+        Assertions.assertThat(actual.modelCostUsd())
+                .as("cost of the calls of %s", subject())
+                .isEqualTo(expected == null ? null : new BigDecimal(expected));
         return this;
     }
 

@@ -4,7 +4,6 @@ import io.github.akolpako.jobscrawler.domain.model.ModelChoice;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.math.BigDecimal;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -74,15 +73,7 @@ public record CvAdviceRun(
 
     /** The cost of every call together; {@code null} when the price of a model used is unknown. */
     public @Nullable BigDecimal costUsd() {
-        BigDecimal total = BigDecimal.ZERO.setScale(2);
-        for (ModelUsage used : usage) {
-            BigDecimal cost = used.costUsd();
-            if (cost == null) {
-                return null;
-            }
-            total = total.add(cost);
-        }
-        return total;
+        return ModelUsage.totalCostUsd(usage);
     }
 
     public Optional<StopReason> findStopReason() {
@@ -99,18 +90,7 @@ public record CvAdviceRun(
     }
 
     CvAdviceRun used(String used, TokenUsage tokens, @Nullable BigDecimal cost) {
-        List<ModelUsage> changed = new ArrayList<>(usage);
-        int index = -1;
-        for (int i = 0; i < changed.size(); i++) {
-            if (changed.get(i).model().equals(used)) {
-                index = i;
-            }
-        }
-        if (index < 0) {
-            changed.add(new ModelUsage(used, tokens, cost));
-        } else {
-            changed.set(index, changed.get(index).plus(tokens, cost));
-        }
+        List<ModelUsage> changed = ModelUsage.add(usage, used, tokens, cost);
         return new CvAdviceRun(kind, vacancyId, cvId, provider, choice, model, modelFallback, changed, stopReason);
     }
 

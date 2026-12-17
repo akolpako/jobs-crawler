@@ -48,6 +48,11 @@ public record ModelTable(
         return models.stream().filter(model -> model.id().equals(id)).findFirst();
     }
 
+    /** {@link #costOf} of a call of the model with this id; empty when the table has no price of it. */
+    public Optional<BigDecimal> costOfCall(String model, TokenUsage used) {
+        return find(model).map(known -> costOf(known, used));
+    }
+
     /** The ids of one tier; empty lists for a tier the table does not fill. */
     public TierModels tier(ModelTier tier) {
         return tiers.getOrDefault(tier, new TierModels(List.of(), List.of()));

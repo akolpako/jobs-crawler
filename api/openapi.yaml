@@ -3414,6 +3414,58 @@ components:
       - open
       - closed
       - rejected
+    CardCheckOutcome:
+      type: string
+      enum:
+      - done
+      - limit_cards
+      - limit_cost
+      - limit_time
+      - no_key
+      - model_unavailable
+      - price_unknown
+      - provider_error
+      - malformed_reply
+    CardCheckRunBody:
+      type: object
+      properties:
+        costUsd:
+          type:
+          - number
+          - "null"
+        deferred:
+          type: integer
+          format: int32
+        judged:
+          type: integer
+          format: int32
+        model:
+          type:
+          - string
+          - "null"
+        outcome:
+          oneOf:
+          - $ref: "#/components/schemas/CardCheckOutcome"
+          - type: "null"
+        rejected:
+          type: integer
+          format: int32
+        unanswered:
+          type: integer
+          format: int32
+        usage:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunUsageBody"
+      required:
+      - costUsd
+      - deferred
+      - judged
+      - model
+      - outcome
+      - rejected
+      - unanswered
+      - usage
     ChangeBody:
       type: object
       properties:
@@ -7225,6 +7277,10 @@ components:
           type:
           - string
           - "null"
+        cardCheck:
+          oneOf:
+          - $ref: "#/components/schemas/CardCheckRunBody"
+          - type: "null"
         counters:
           $ref: "#/components/schemas/RunCountersBody"
         cvAdvice:
@@ -7282,6 +7338,7 @@ components:
       required:
       - builtIn
       - builtInRunId
+      - cardCheck
       - counters
       - cvAdvice
       - dryRun

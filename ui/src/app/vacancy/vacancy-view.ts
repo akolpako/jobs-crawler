@@ -135,6 +135,8 @@ function moveWords(w: VacancyWords, change: StatusChange): string {
   if (to === 'fetched' && from !== null && from !== 'discovered') return w.moves.backInQueue;
   if (to === 'filtered' && from === 'passed') return w.moves.filteredAtRating;
   if (to === 'new' && from !== 'passed') return w.moves.returned;
+  if (to === 'closed' && change.closedReason === 'unseen') return w.moves.closedUnseen;
+  if (to === 'discovered' && from === 'closed') return w.moves.seenAgain;
   return (w.to as Readonly<Record<string, string>>)[to] ?? keyLabel(to);
 }
 

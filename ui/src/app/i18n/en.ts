@@ -1375,6 +1375,8 @@ export const en = {
       backInQueue: 'Back in the queue of the filters',
       filteredAtRating: 'Filtered out at the rating step',
       returned: 'Returned to Review',
+      closedUnseen: 'Closed: no search showed it for 30 days',
+      seenAgain: 'Shown in a search again',
     },
     duplicateNote: {
       doubtful: (alike: string) =>
@@ -2295,6 +2297,7 @@ export const en = {
         to_apply: 'to apply',
         rejected: 'rejected',
         closed: 'closed',
+        unseen: 'not seen',
       } as Readonly<Record<string, string>>,
       phrases: {
         pending: (n: number) => `${num(n)} not loaded yet`,
@@ -2309,6 +2312,7 @@ export const en = {
         to_apply: (n: number) => `${num(n)} to apply`,
         rejected: (n: number) => `${num(n)} rejected by you`,
         closed: (n: number) => `${num(n)} closed by the employer`,
+        unseen: (n: number) => `${num(n)} not seen in searches for 30 days`,
       } as Readonly<Record<string, (n: number) => string>>,
       exact: (step: string, n: number) => `${step}: ${num(n)}`,
       label: (steps: string) => `Funnel, all time: ${steps}`,

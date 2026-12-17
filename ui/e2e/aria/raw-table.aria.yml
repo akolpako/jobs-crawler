@@ -9,6 +9,15 @@
         - columnheader "Posted"
         - columnheader "Status"
     - rowgroup:
+      - row /Embedded Developer Rheintal Mechatronik AG jobs\.ch \d+ Nov Closed/:
+        - cell "Embedded Developer Rheintal Mechatronik AG":
+          - link "Embedded Developer":
+            - /url: https://www.jobs.ch/en/vacancies/detail/u1/
+          - text: ""
+        - cell
+        - cell "jobs.ch"
+        - cell /\d+ Nov/
+        - cell "Closed"
       - row /Cloud Engineer Rheintal Mechatronik AG Wabern bei Bern jobs\.ch \d+ Nov Not loaded yet/:
         - cell "Cloud Engineer Rheintal Mechatronik AG":
           - link "Cloud Engineer":

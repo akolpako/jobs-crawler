@@ -31,6 +31,7 @@ const LINKEDIN_PAUSED = source('linkedin', {
   blockedInARow: 2,
   blockedSearchPage: null,
   textsWaiting: 0,
+  cardCheck: false,
 });
 
 function sourceWith(overrides: Partial<SourceConfig>): SourceConfig {

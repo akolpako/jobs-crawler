@@ -81,6 +81,25 @@ class MongoSourceConfigRepositoryTest extends SourceConfigRepositoryContract {
     }
 
     @Test
+    void findById_storedBeforeCardCheck_readsItOff() {
+        mongo.insert(
+                new Document("_id", "jobsch")
+                        .append("enabled", true)
+                        .append("keywords", List.of("java"))
+                        .append(
+                                "limits",
+                                new Document("pagesPerQuery", 30)
+                                        .append("textsPerRun", 100)
+                                        .append("pauseMs", 1000L)),
+                SourceConfigDocument.COLLECTION);
+
+        assertThat(repository.findById("jobsch"))
+                .get()
+                .extracting(config -> config.cardCheck())
+                .isEqualTo(false);
+    }
+
+    @Test
     void findById_locationsAsStrings_readsThemNotLinked() {
         mongo.insert(
                 new Document("_id", "linkedin")

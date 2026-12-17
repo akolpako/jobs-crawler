@@ -30,6 +30,7 @@ function source(id: string, name: string, countries: readonly string[]): SourceC
     blockedInARow: null,
     blockedSearchPage: null,
     textsWaiting: 0,
+    cardCheck: false,
     countries,
     enabled: false,
     keywords: [],

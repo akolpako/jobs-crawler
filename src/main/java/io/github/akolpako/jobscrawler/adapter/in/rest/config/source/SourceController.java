@@ -5,8 +5,10 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.RestRefusal;
 import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.RemoveSourceUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.ResetSourceLimitsUseCase;
+import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,13 +51,11 @@ public class SourceController {
     @PutMapping("/{id}")
     SourceBody put(@PathVariable String id, @RequestBody SourceUpdate body) {
         try {
-            configure.saveSource(body.toDomain(id, configure::locationAt));
+            configure.saveSource(body.toDomain(id, configure::locationAt, () -> checksCards(id)));
         } catch (UnknownSourceException e) {
             throw new NotFoundException(RestRefusal.NO_SOURCE.with(id));
         }
-        return configure.sources().stream()
-                .filter(overview -> overview.config().id().equals(id))
-                .findFirst()
+        return stored(id)
                 .map(SourceBody::from)
                 .orElseThrow(() -> new NotFoundException(RestRefusal.NO_SOURCE.with(id)));
     }
@@ -82,5 +82,15 @@ public class SourceController {
     @PostMapping("/{id}/reset-limits")
     SourceBody resetLimits(@PathVariable String id) {
         return SourceBody.from(limits.resetLimits(id));
+    }
+
+    private boolean checksCards(String id) {
+        return stored(id).map(overview -> overview.config().cardCheck()).orElse(false);
+    }
+
+    private Optional<SourceOverview> stored(String id) {
+        return configure.sources().stream()
+                .filter(overview -> overview.config().id().equals(id))
+                .findFirst();
     }
 }

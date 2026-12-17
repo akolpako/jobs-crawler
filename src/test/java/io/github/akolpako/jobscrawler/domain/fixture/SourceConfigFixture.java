@@ -21,6 +21,8 @@ public final class SourceConfigFixture {
     /** Large, so that only the budget tests run out of it. */
     private int requestsPerDay = 1000;
 
+    private boolean cardCheck;
+
     private @Nullable Long version;
 
     private SourceConfigFixture() {}
@@ -80,6 +82,11 @@ public final class SourceConfigFixture {
         return this;
     }
 
+    public SourceConfigFixture withCardCheck() {
+        this.cardCheck = true;
+        return this;
+    }
+
     /** As a repository returns it; {@code null}, as before the first save, unless set. */
     public SourceConfigFixture withVersion(long version) {
         this.version = version;
@@ -93,6 +100,7 @@ public final class SourceConfigFixture {
                 keywords,
                 locations,
                 new SourceLimits(pagesPerQuery, textsPerRun, pauseMs, minIntervalMinutes, requestsPerDay),
+                cardCheck,
                 version);
     }
 }

@@ -41,6 +41,7 @@ const LINKEDIN = source('linkedin', {
   blockedInARow: 2,
   blockedSearchPage: null,
   textsWaiting: 0,
+  cardCheck: false,
   version: 1,
 });
 const SWISSDEVJOBS = source('swissdevjobs', {

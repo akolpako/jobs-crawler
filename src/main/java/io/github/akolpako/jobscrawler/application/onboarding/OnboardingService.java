@@ -238,7 +238,8 @@ public class OnboardingService implements OnboardUseCase {
     private static Void checkKeywords(List<SourceOverview> chosen, List<String> keywords) {
         chosen.forEach(overview -> {
             SourceConfig config = overview.config();
-            new SourceConfig(config.id(), true, keywords, List.of(), config.limits(), config.version());
+            new SourceConfig(
+                    config.id(), true, keywords, List.of(), config.limits(), config.cardCheck(), config.version());
         });
         return null;
     }
@@ -263,7 +264,13 @@ public class OnboardingService implements OnboardUseCase {
                 stores.sources().findById(choice.id()).orElseThrow(() -> new UnknownSourceException(choice.id()));
         stores.sources()
                 .save(new SourceConfig(
-                        stored.id(), choice.enabled(), keywords, locations, stored.limits(), stored.version()));
+                        stored.id(),
+                        choice.enabled(),
+                        keywords,
+                        locations,
+                        stored.limits(),
+                        stored.cardCheck(),
+                        stored.version()));
     }
 
     /** Criteria equal to the active ones were written by a call broken off later. */

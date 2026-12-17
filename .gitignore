@@ -26,3 +26,8 @@ local/
 
 # Local instructions for the agent, with the rules of live checks; never committed.
 CLAUDE.local.md
+
+# Eclipse/JDT language server
+.project
+.classpath
+.settings/

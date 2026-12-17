@@ -1781,6 +1781,71 @@ paths:
           description: A fault of the server
       tags:
       - run-controller
+  /api/runs/{id}/model-calls:
+    get:
+      operationId: modelCallList
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelCallsResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-call-controller
+  /api/runs/{id}/model-calls/{callId}/answer:
+    get:
+      operationId: modelCallAnswer
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: callId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelAnswerResponse"
+          description: OK
+        "4XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Refused by the server
+        "5XX":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: A fault of the server
+      tags:
+      - model-call-controller
   /api/runs/{id}/requests:
     get:
       operationId: runRequests
@@ -3265,6 +3330,84 @@ components:
       - idle
       - running
       - stopping
+    CallCause:
+      type: string
+      enum:
+      - first
+      - correction
+      - red_flag
+    CallCorrectionBody:
+      type: object
+      properties:
+        only:
+          type:
+          - string
+          - "null"
+        problem:
+          type: string
+      required:
+      - only
+      - problem
+    CallErrorBody:
+      type: object
+      properties:
+        kind:
+          $ref: "#/components/schemas/CallErrorKind"
+        problem:
+          type: string
+        vacancyId:
+          type: string
+      required:
+      - kind
+      - problem
+      - vacancyId
+    CallErrorKind:
+      type: string
+      enum:
+      - whole_answer
+      - part_shape
+      - server_refused
+      - missing
+      - foreign
+      - places
+      - red_flag
+    CallPlacesBody:
+      type: object
+      properties:
+        answered:
+          type: integer
+          format: int32
+        asked:
+          type: integer
+          format: int32
+        wrong:
+          type: array
+          items:
+            $ref: "#/components/schemas/WrongPlaceBody"
+      required:
+      - answered
+      - asked
+      - wrong
+    CallTokensBody:
+      type: object
+      properties:
+        cacheRead:
+          type: integer
+          format: int64
+        cacheWrite:
+          type: integer
+          format: int64
+        input:
+          type: integer
+          format: int64
+        output:
+          type: integer
+          format: int64
+      required:
+      - cacheRead
+      - cacheWrite
+      - input
+      - output
     CandidateStandingStatus:
       type: string
       enum:
@@ -4708,6 +4851,11 @@ components:
       - waitingForFilter
       - waitingForRating
       - waitingForUser
+    EvaluationStage:
+      type: string
+      enum:
+      - filter
+      - rating
     EventBody:
       type: object
       properties:
@@ -5257,6 +5405,122 @@ components:
       required:
       - "n"
       - quote
+    ModelAnswerResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+      required:
+      - answer
+    ModelCallBody:
+      type: object
+      properties:
+        accepted:
+          type: array
+          items:
+            type: string
+        answerUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
+        asked:
+          type: array
+          items:
+            type: string
+        at:
+          type: string
+          format: date-time
+        attempt:
+          type: integer
+          format: int32
+        batchId:
+          type: string
+        cause:
+          $ref: "#/components/schemas/CallCause"
+        correction:
+          oneOf:
+          - $ref: "#/components/schemas/CallCorrectionBody"
+          - type: "null"
+        costUsd:
+          type:
+          - number
+          - "null"
+        durationMs:
+          type: integer
+          format: int64
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallErrorBody"
+        failure:
+          oneOf:
+          - $ref: "#/components/schemas/ProviderFailure"
+          - type: "null"
+        foreign:
+          type: array
+          items:
+            type: string
+        id:
+          type: string
+        missing:
+          type: array
+          items:
+            type: string
+        model:
+          type: string
+        places:
+          $ref: "#/components/schemas/CallPlacesBody"
+        provider:
+          $ref: "#/components/schemas/ProviderKind"
+        returned:
+          type: integer
+          format: int32
+        stage:
+          $ref: "#/components/schemas/EvaluationStage"
+        stopReason:
+          type:
+          - string
+          - "null"
+        tokens:
+          $ref: "#/components/schemas/CallTokensBody"
+      required:
+      - accepted
+      - answerUntil
+      - asked
+      - at
+      - attempt
+      - batchId
+      - cause
+      - correction
+      - costUsd
+      - durationMs
+      - errors
+      - failure
+      - foreign
+      - id
+      - missing
+      - model
+      - places
+      - provider
+      - returned
+      - stage
+      - stopReason
+      - tokens
+    ModelCallsResponse:
+      type: object
+      properties:
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/ModelCallBody"
+        retries:
+          type: array
+          items:
+            $ref: "#/components/schemas/RetryBody"
+      required:
+      - calls
+      - retries
     ModelChoicesBody:
       type: object
       properties:
@@ -6081,6 +6345,17 @@ components:
       - accepted
       - rejected
       - outdated
+    ProviderFailure:
+      type: string
+      enum:
+      - key_rejected
+      - billing
+      - model_unavailable
+      - rejected_request
+      - too_large
+      - rate_limited
+      - unavailable
+      - cancelled
     ProviderKind:
       type: string
       enum:
@@ -6316,6 +6591,28 @@ components:
           type:
           - boolean
           - "null"
+    RetryBody:
+      type: object
+      properties:
+        calls:
+          type: integer
+          format: int32
+        costUsd:
+          type:
+          - number
+          - "null"
+        reason:
+          $ref: "#/components/schemas/CallErrorKind"
+        stage:
+          $ref: "#/components/schemas/EvaluationStage"
+        tokens:
+          $ref: "#/components/schemas/CallTokensBody"
+      required:
+      - calls
+      - costUsd
+      - reason
+      - stage
+      - tokens
     ReviewApplicationsBody:
       type: object
       properties:
@@ -8210,3 +8507,13 @@ components:
       - pause
       - unavailable
       - throttled
+    WrongPlaceBody:
+      type: object
+      properties:
+        key:
+          type: string
+        problem:
+          type: string
+      required:
+      - key
+      - problem

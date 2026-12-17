@@ -1,24 +1,24 @@
 package io.github.akolpako.jobscrawler.adapter.out.mongo.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelAnswerDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.ModelCallDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.MongoIndexes;
-import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationStage;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallCause;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallError;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallErrorKind;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CallOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCall;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.PlacesOutcome;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RecordedCall;
+import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
+import io.github.akolpako.jobscrawler.domain.fixture.ModelCallFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
-import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
-import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
-import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
@@ -54,23 +54,12 @@ class MongoModelCallJournalTest {
     private StoredDocuments documents;
 
     private static ModelCall call(CallOutcome outcome, @Nullable String answer) {
-        return new ModelCall(
-                "run-1",
-                EvaluationStage.FILTER,
-                "batch-1",
-                1,
-                CallCause.FIRST,
-                CALLED_AT,
-                Duration.ofSeconds(3),
-                ProviderKind.ANTHROPIC,
-                ModelTableFixture.HAIKU,
-                new TokenUsage(1_000, 200, 0, 0, 0),
-                new BigDecimal("0.0002"),
-                "end_turn",
-                null,
-                outcome,
-                null,
-                answer);
+        ModelCallFixture call = ModelCallFixture.create().withOutcome(outcome);
+        return answer == null ? call.build() : call.withAnswer(answer).build();
+    }
+
+    private String idOfTheOnlyCall() {
+        return journal.findByRun("run-1").getFirst().id();
     }
 
     @Test
@@ -102,6 +91,77 @@ class MongoModelCallJournalTest {
         documents.assertThatOnly(ModelCallDocument.COLLECTION).hasField("answerKept", false);
         assertThat(mongo.getCollection(ModelAnswerDocument.COLLECTION).countDocuments())
                 .isZero();
+    }
+
+    @Test
+    void findByRun_twoCalls_givesThemEarliestFirstWithoutTheirAnswers() {
+        ModelCall correction = ModelCallFixture.create()
+                .withAttempt(2, CallCause.CORRECTION)
+                .at(CALLED_AT.plusSeconds(5))
+                .withCorrection(new ModelCorrection(ANSWER, "Vacancy vacancy-1: no verdict", "Only vacancy-1"))
+                .build();
+        journal.record(correction);
+        journal.record(call(ONE_PART_NOT_IN_SHAPE, ANSWER));
+        journal.record(ModelCallFixture.create().withRunId("run-2").build());
+
+        assertThat(journal.findByRun("run-1"))
+                .extracting(RecordedCall::call, RecordedCall::answerUntil)
+                .containsExactly(
+                        tuple(call(ONE_PART_NOT_IN_SHAPE, null), Instant.parse("2026-12-14T08:00:00Z")),
+                        tuple(
+                                ModelCallFixture.create()
+                                        .withAttempt(2, CallCause.CORRECTION)
+                                        .at(CALLED_AT.plusSeconds(5))
+                                        .withCorrection(new ModelCorrection(
+                                                "", "Vacancy vacancy-1: no verdict", "Only vacancy-1"))
+                                        .build(),
+                                null));
+    }
+
+    @Test
+    void findByRun_failedCall_readsFailureAndNoPrice() {
+        ModelCall failed =
+                ModelCallFixture.create().failed(ProviderFailure.KEY_REJECTED).build();
+        journal.record(failed);
+
+        assertThat(journal.findByRun("run-1"))
+                .singleElement()
+                .extracting(RecordedCall::call)
+                .isEqualTo(failed);
+    }
+
+    @Test
+    void findByRun_runWithoutCalls_givesNone() {
+        assertThat(journal.findByRun("run-1")).isEmpty();
+    }
+
+    @Test
+    void findAnswer_kept_givesIt() {
+        journal.record(call(ONE_PART_NOT_IN_SHAPE, ANSWER));
+
+        assertThat(journal.findAnswer("run-1", idOfTheOnlyCall(), CALLED_AT)).contains(ANSWER);
+    }
+
+    @Test
+    void findAnswer_timeRanOut_givesNone() {
+        journal.record(call(ONE_PART_NOT_IN_SHAPE, ANSWER));
+
+        assertThat(journal.findAnswer("run-1", idOfTheOnlyCall(), Instant.parse("2026-12-14T08:00:00Z")))
+                .isEmpty();
+    }
+
+    @Test
+    void findAnswer_callOfAnotherRun_givesNone() {
+        journal.record(call(ONE_PART_NOT_IN_SHAPE, ANSWER));
+
+        assertThat(journal.findAnswer("run-2", idOfTheOnlyCall(), CALLED_AT)).isEmpty();
+    }
+
+    @Test
+    void findAnswer_noneKept_givesNone() {
+        journal.record(call(CallOutcome.unanswered(List.of("vacancy-1")), null));
+
+        assertThat(journal.findAnswer("run-1", idOfTheOnlyCall(), CALLED_AT)).isEmpty();
     }
 
     @ParameterizedTest

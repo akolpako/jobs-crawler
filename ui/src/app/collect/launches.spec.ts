@@ -6,6 +6,7 @@ import {
   markPairs,
   launchRow,
   sourceRows,
+  SourceRow,
 } from './launches';
 import { en } from '../i18n/en';
 import { at, launch, pausedRun, refusal, run } from './test-data';
@@ -234,33 +235,83 @@ describe('sourceRows', () => {
       found: 1004,
       fresh: 36,
       titleRejected: 24,
-      merged: '',
+      merged: 0,
       fetched: 12,
       requests: 68,
     });
   });
 
-  it('leaves a zero empty and has no total for one source', () => {
+  const NOTHING_NEW = { ...run().counters, new: 0, titleRejected: 0, merged: 0, fetched: 0 };
+  const NOTHING_AT_ALL = { ...NOTHING_NEW, found: 0, requests: 0 };
+  const numbers = (row: SourceRow) => [
+    row.found,
+    row.fresh,
+    row.titleRejected,
+    row.merged,
+    row.fetched,
+    row.requests,
+  ];
+
+  it('shows the zeros of a finished run and has no total for one source', () => {
+    const rows = sourceRows(en.collect, launch({ runs: [run({ counters: NOTHING_NEW })] }), names);
+
+    expect(rows.map(numbers)).toEqual([[251, 0, 0, 0, 0, 17]]);
+  });
+
+  it('shows the zeros of finished and failed runs and of their total', () => {
     const rows = sourceRows(
       en.collect,
-      launch({ runs: [run({ counters: { ...run().counters, titleRejected: 0, fetched: 0 } })] }),
+      launch({
+        runs: [
+          run({ counters: NOTHING_NEW }),
+          run({ id: 'r2', source: 'linkedin', status: 'failed', counters: NOTHING_AT_ALL }),
+        ],
+      }),
       names,
     );
 
-    expect(rows).toEqual([
-      {
-        id: 'r1',
-        source: 'jobs.ch',
-        status: 'ok',
-        result: 'ok',
-        found: 251,
-        fresh: 9,
-        titleRejected: '',
-        merged: '',
-        fetched: '',
-        requests: 17,
-        opens: true,
-      },
+    expect(rows.map(numbers)).toEqual([
+      [251, 0, 0, 0, 0, 17],
+      [0, 0, 0, 0, 0, 0],
+      [251, 0, 0, 0, 0, 17],
+    ]);
+  });
+
+  it('leaves the zeros of a run that goes and of the total empty meanwhile', () => {
+    const rows = sourceRows(
+      en.collect,
+      launch({
+        runs: [
+          run({ counters: NOTHING_NEW }),
+          run({ id: 'r2', source: 'linkedin', status: 'running', counters: NOTHING_AT_ALL }),
+        ],
+      }),
+      names,
+    );
+
+    expect(rows.map(numbers)).toEqual([
+      [251, 0, 0, 0, 0, 17],
+      ['', '', '', '', '', ''],
+      [251, '', '', '', '', 17],
+    ]);
+  });
+
+  it('leaves the row of a skipped source empty and counts zeros in the total', () => {
+    const rows = sourceRows(
+      en.collect,
+      launch({
+        runs: [
+          run({ counters: NOTHING_NEW }),
+          run({ id: 'r2', status: 'failed', marks: ['skipped'], counters: NOTHING_AT_ALL }),
+        ],
+      }),
+      names,
+    );
+
+    expect(rows.map(numbers)).toEqual([
+      [251, 0, 0, 0, 0, 17],
+      ['', '', '', '', '', ''],
+      [251, 0, 0, 0, 0, 17],
     ]);
   });
 
@@ -276,7 +327,7 @@ describe('sourceRows', () => {
       names,
     );
 
-    expect(rows.map((row) => row.merged)).toEqual([2, '', 2]);
+    expect(rows.map((row) => row.merged)).toEqual([2, 0, 2]);
   });
 });
 

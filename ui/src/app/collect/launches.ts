@@ -129,23 +129,16 @@ export function dayLabel({ w, f }: LaunchWords, date: Date, now: Date): string {
   return f.longDay(date);
 }
 
-/** The runs of a start by source, and their total when there are more than one; a zero is an empty cell. */
+/**
+ * The runs of a start by source, and their total when there are more than one. The zero of a finished run is shown.
+ * A run that goes or was skipped has nothing to count yet or at all: its zeros are empty cells, as are those of the
+ * total while a run goes.
+ */
 export function sourceRows(w: Words, launch: Launch, names: SourceNames): SourceRow[] {
-  const rows: SourceRow[] = launch.runs.map((run) => ({
-    id: run.id,
-    source: names(run.source),
-    status: runStatus(run),
-    result: runResult(w, run),
-    found: blank(run.counters.found),
-    fresh: blank(run.counters.new),
-    titleRejected: blank(run.counters.titleRejected),
-    merged: blank(run.counters.merged),
-    fetched: blank(run.counters.fetched),
-    requests: blank(run.counters.requests),
-    opens: run.status === 'running' || run.counters.requests > 0,
-  }));
+  const rows = launch.runs.map((run) => sourceRow(w, run, names));
   if (launch.runs.length < 2) return rows;
-  const total = (count: (run: Run) => number) => blank(sum(launch.runs, count));
+  const counted = launch.runs.every((run) => run.status !== 'running');
+  const total = (count: (run: Run) => number) => cell(sum(launch.runs, count), counted);
   return [
     ...rows,
     {
@@ -164,8 +157,26 @@ export function sourceRows(w: Words, launch: Launch, names: SourceNames): Source
   ];
 }
 
-function blank(n: number): number | '' {
-  return n || '';
+function sourceRow(w: Words, run: Run, names: SourceNames): SourceRow {
+  const counted = run.status !== 'running' && !isSkipped(run);
+  return {
+    id: run.id,
+    source: names(run.source),
+    status: runStatus(run),
+    result: runResult(w, run),
+    found: cell(run.counters.found, counted),
+    fresh: cell(run.counters.new, counted),
+    titleRejected: cell(run.counters.titleRejected, counted),
+    merged: cell(run.counters.merged, counted),
+    fetched: cell(run.counters.fetched, counted),
+    requests: cell(run.counters.requests, counted),
+    opens: run.status === 'running' || run.counters.requests > 0,
+  };
+}
+
+/** `counted`: a zero is a count, not the lack of one. */
+function cell(n: number, counted: boolean): number | '' {
+  return counted || n ? n : '';
 }
 
 export function runStatus(run: Run): StatusKind {

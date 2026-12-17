@@ -6,7 +6,8 @@ import java.util.List;
 
 /**
  * How long a source has not shown a posting, counted in its searching time only: a source that is not run, or whose
- * searches do not read their results to the end, does not close the vacancies waiting for their text at once.
+ * searches the site stops, does not close the vacancies waiting for their text at once. A search stopped at its page
+ * cap counts, so a posting past the cap may become unseen.
  *
  * <p>Each complete search after the posting was last seen counts the time since the search before it, or since the
  * posting was last seen, but at most {@link #MOST_PER_SEARCH}. A posting is unseen when the counted time reaches

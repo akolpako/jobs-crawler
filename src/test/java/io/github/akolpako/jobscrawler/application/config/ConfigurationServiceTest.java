@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.tuple;
 
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.collect.SourceUsage;
@@ -12,8 +13,10 @@ import io.github.akolpako.jobscrawler.application.fake.FakeRequestBudget;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
+import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceOverview;
 import io.github.akolpako.jobscrawler.application.port.in.config.SourceWithoutAdapterException;
 import io.github.akolpako.jobscrawler.application.port.in.config.UnknownSourceException;
@@ -28,6 +31,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.Place;
 import io.github.akolpako.jobscrawler.domain.run.NextRun;
 import io.github.akolpako.jobscrawler.domain.run.RunRefusal;
@@ -51,6 +55,7 @@ class ConfigurationServiceTest {
     private final FakeRunRepository runs = new FakeRunRepository();
     private final FakeRequestBudget budget = new FakeRequestBudget();
     private final FakePlaceRepository places = new FakePlaceRepository();
+    private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
     private final ConfigurationService service = configurationService();
 
     private ConfigurationService configurationService() {
@@ -63,7 +68,7 @@ class ConfigurationServiceTest {
                 settings,
                 sources,
                 new SourceAdapters(List.of(adapter)),
-                new SourceUsage(runs, budget, new FakeLimitResets(), new PipelineClock(settings, clock)),
+                new SourceUsage(runs, budget, new FakeLimitResets(), new PipelineClock(settings, clock), vacancies),
                 places);
     }
 
@@ -82,6 +87,18 @@ class ConfigurationServiceTest {
                         .withVersion(stored.version()));
 
         assertThat(service.mainLanguage()).isEqualTo(MainLanguage.RU);
+    }
+
+    @Test
+    void sources_vacanciesWaitForText_countsThoseOfEachSource() {
+        sources.save(SourceConfigFixture.create().withId("jobsch").build());
+        sources.save(SourceConfigFixture.create().withId("linkedin").build());
+        StoredVacancies.store(vacancies, VacancyFixture.create());
+        StoredVacancies.store(vacancies, VacancyFixture.create().fetched());
+
+        assertThat(service.sources())
+                .extracting(overview -> overview.config().id(), SourceOverview::textsWaiting)
+                .containsExactly(tuple("jobsch", 1L), tuple("linkedin", 0L));
     }
 
     @Test

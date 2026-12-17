@@ -28,7 +28,7 @@ class CollectServiceLimitsResetTest extends CollectHarness {
 
     private void resetLimitsAt(Instant at) {
         clock.set(at);
-        new SourceUsage(runs, budget, resets, new PipelineClock(settings, clock)).reset("jobsch");
+        new SourceUsage(runs, budget, resets, new PipelineClock(settings, clock), vacancies).reset("jobsch");
     }
 
     @Nested

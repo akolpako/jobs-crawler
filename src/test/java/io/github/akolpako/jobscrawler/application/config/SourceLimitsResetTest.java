@@ -12,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeRequestBudget;
 import io.github.akolpako.jobscrawler.application.fake.FakeRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancySource;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
@@ -49,7 +50,12 @@ class SourceLimitsResetTest {
             new SourceAdapters(List.of(new FakeVacancySource("jobsch"))),
             collectLock,
             new CollectJournal(runs, resets, clock),
-            new SourceUsage(runs, budget, resets, new PipelineClock(new FakeSettingsRepository(), clock)));
+            new SourceUsage(
+                    runs,
+                    budget,
+                    resets,
+                    new PipelineClock(new FakeSettingsRepository(), clock),
+                    new FakeVacancyRepository()));
 
     @BeforeEach
     void hourIntervalAndRequestsSpentToday() {

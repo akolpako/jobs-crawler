@@ -7320,6 +7320,9 @@ components:
           - string
           - "null"
           format: uri
+        textsWaiting:
+          type: integer
+          format: int64
         version:
           type: integer
           format: int64
@@ -7339,6 +7342,7 @@ components:
       - nextRunReason
       - requestsToday
       - termsUrl
+      - textsWaiting
       - version
     SourceLimitsBody:
       type: object

@@ -30,6 +30,7 @@ const LINKEDIN_PAUSED = source('linkedin', {
   nextRunReason: 'blocked',
   blockedInARow: 2,
   blockedSearchPage: null,
+  textsWaiting: 0,
 });
 
 function sourceWith(overrides: Partial<SourceConfig>): SourceConfig {

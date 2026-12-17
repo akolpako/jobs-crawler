@@ -86,7 +86,8 @@ class RuleProposalServiceTest {
                         new FakeRunRepository(),
                         new FakeRequestBudget(),
                         new FakeLimitResets(),
-                        new PipelineClock(settings, clock)),
+                        new PipelineClock(settings, clock),
+                        vacancies),
                 new FakePlaceRepository());
     }
 

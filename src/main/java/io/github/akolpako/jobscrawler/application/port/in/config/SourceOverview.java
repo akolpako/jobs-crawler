@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
  * @param nextRun       when the next run may send requests and what holds it until then; {@code null} when it may
  *                      run now
  * @param limitsResetAt when the source's limits were last reset by hand; {@code null} when they never were
+ * @param textsWaiting  vacancies of the source in {@code discovered}: those whose text a collection has yet to load
  */
 public record SourceOverview(
         SourceConfig config,
@@ -30,7 +31,8 @@ public record SourceOverview(
         @Nullable URI termsUrl,
         int requestsToday,
         @Nullable NextRun nextRun,
-        @Nullable Instant limitsResetAt) {
+        @Nullable Instant limitsResetAt,
+        long textsWaiting) {
 
     public SourceOverview {
         Objects.requireNonNull(config, "config");

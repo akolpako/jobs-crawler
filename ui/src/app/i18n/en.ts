@@ -2225,6 +2225,42 @@ export const en = {
       stop: 'Stop',
       stopNote: 'The call under way is finished and kept.',
       stopFailed: 'The run could not be stopped:',
+      history: {
+        attempt: (n: number) => `Attempt ${num(n)}`,
+        causes: { correction: 'correction', red_flag: 'red flag check' },
+        returned: (returned: number, asked: number, errors: number) =>
+          `returned ${num(returned)} of ${num(asked)}${errors > 0 ? `, ${num(errors)} with errors` : ''}`,
+        noAnswer: (why: string) => `no answer: ${why}`,
+        failures: {
+          key_rejected: 'the key was not accepted',
+          billing: 'billing',
+          model_unavailable: 'the model was not available',
+          rejected_request: 'the request was rejected',
+          too_large: 'the request was too large',
+          rate_limited: 'the rate of requests was limited',
+          unavailable: 'Anthropic was not available',
+          cancelled: 'the run was stopped',
+        },
+        kinds: {
+          whole_answer: 'unreadable answer',
+          part_shape: 'wrong shape',
+          server_refused: 'did not pass the checks',
+          missing: 'not in the answer',
+          foreign: 'not asked',
+          places: 'places',
+          red_flag: 'red flag',
+        },
+        failed: (what: string) => `this one: ${what}`,
+        missing: 'this one: not in the answer',
+        taken: 'this one: taken',
+        answer: 'Answer of the model',
+        answerGone: 'This answer is no longer kept: answers are kept for 30 days.',
+        retries: 'Retries',
+        retriesNote:
+          'A call that asked again for several reasons counts under each of them, so the rows do not add up to the number of calls.',
+        retryLine: (calls: number, input: string, output: string, cost: string | null) =>
+          `${num(calls)} ${calls === 1 ? 'call' : 'calls'} · ${input} in, ${output} out${cost ? ` · ${cost}` : ''}`,
+      },
     },
   },
   digest: {

@@ -1,4 +1,8 @@
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -12,13 +16,17 @@ import { SkippedVacancy } from '../api/run';
 import { company, detail, summary } from '../review/test-data';
 import { EvaluatePage } from './evaluate-page';
 import { evaluationDays } from './runs-view';
-import { builtInRunOf, HAIKU } from './test-data';
+import { builtInRunOf, HAIKU, modelCallOf, NO_JOURNAL } from './test-data';
+import { ModelCalls } from '../api/model-calls';
 import { EXPECTED } from '../settings/ai/ai-testing';
 import { en } from '../i18n/en';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
 
 const F = new Formats('en-GB');
+
+type JournalAnswer = (request: TestRequest) => void;
+const isJournal = (request: { readonly url: string }) => request.url.endsWith('/model-calls');
 
 function page<T>(items: T[]) {
   return { items, page: 0, size: 50, total: items.length };
@@ -125,6 +133,7 @@ describe('EvaluatePage', () => {
   async function render(): Promise<void> {
     TestBed.tick();
     http.match('/api/pipeline').forEach((request) => request.flush(PIPELINE));
+    http.match(isJournal).forEach((request) => request.flush(NO_JOURNAL));
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
@@ -1011,6 +1020,7 @@ describe('EvaluatePage', () => {
     agent: object[],
     builtIns: object[],
     pipeline: Pipeline = PIPELINE,
+    journal: ModelCalls | JournalAnswer | null = null,
   ): Promise<void> {
     await open('/evaluate?view=runs', false);
     await answer('/api/pipeline', pipeline);
@@ -1018,7 +1028,17 @@ describe('EvaluatePage', () => {
     await answer('/api/runs?stage=rating&page=0', page([]));
     await answer('/api/runs?stage=evaluate&page=0', page(builtIns));
     await answer('/api/model/choices', EXPECTED);
+    if (journal) await answerJournal(journal);
     await render();
+  }
+
+  async function answerJournal(journal: ModelCalls | JournalAnswer): Promise<void> {
+    const reply: JournalAnswer =
+      typeof journal === 'function' ? journal : (request) => request.flush(journal);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(http.match(isJournal).map(reply)).toHaveLength(1);
+    });
   }
 
   function rows(): string[] {
@@ -1270,6 +1290,139 @@ describe('EvaluatePage', () => {
       await openAfterLaterRun(builtIn);
 
       expect(skippedRow()).toBeNull();
+    });
+  });
+
+  describe('the model calls of a built-in run', () => {
+    const SHAPE = 'quote is longer than 300 characters';
+    const NOT_IN_TEXT = 'the quote is not in the text';
+    const REFUSED_RUN = builtInRunOf(
+      {},
+      {
+        refused: [
+          {
+            vacancyId: 'vacancy-1',
+            stage: 'filter',
+            criteriaVersion: 3,
+            reason: 'The model gave no verdict after two corrections',
+            role: 'Senior Java Engineer',
+            company: 'Example Systems AG',
+          },
+        ],
+      },
+    );
+    const FIRST = modelCallOf({
+      asked: ['vacancy-1', 'vacancy-2', 'vacancy-3', 'vacancy-4'],
+      returned: 4,
+      accepted: ['vacancy-3', 'vacancy-4'],
+      errors: [
+        { vacancyId: 'vacancy-1', kind: 'part_shape', problem: SHAPE },
+        { vacancyId: 'vacancy-2', kind: 'server_refused', problem: NOT_IN_TEXT },
+      ],
+    });
+    const CORRECTION = modelCallOf({
+      id: 'call-2',
+      attempt: 2,
+      cause: 'correction',
+      asked: ['vacancy-1', 'vacancy-2'],
+      returned: 1,
+      accepted: [],
+      errors: [{ vacancyId: 'vacancy-2', kind: 'server_refused', problem: NOT_IN_TEXT }],
+      missing: ['vacancy-1'],
+      answerUntil: null,
+    });
+    const TOKENS = { input: 5200, output: 640, cacheWrite: 0, cacheRead: 0 };
+    const JOURNAL: ModelCalls = {
+      calls: [FIRST, modelCallOf({ id: 'call-3', asked: ['vacancy-9'] }), CORRECTION],
+      retries: [
+        { stage: 'filter', reason: 'part_shape', calls: 1, tokens: TOKENS, costUsd: 0.12 },
+        { stage: 'filter', reason: 'server_refused', calls: 1, tokens: TOKENS, costUsd: 0.12 },
+      ],
+    };
+    const ANSWER_URL = '/api/runs/e1/model-calls/call-1/answer';
+
+    function retriesSection(): HTMLElement | undefined {
+      return [...element.querySelectorAll<HTMLElement>('[pane] section')].find((section) =>
+        section.querySelector('h4')?.textContent?.trim().startsWith('Retries'),
+      );
+    }
+
+    function flatTexts(selector: string): string[] {
+      return [...element.querySelectorAll(selector)].map(
+        (node) => node.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+    }
+
+    async function answerWith(flush: (request: TestRequest) => void): Promise<void> {
+      element.querySelector<HTMLElement>('[pane] app-model-answer summary')?.click();
+      await vi.waitFor(() => flush(http.expectOne(ANSWER_URL)));
+      await render();
+    }
+
+    it('says under a skipped vacancy at which attempt and why it was lost', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, JOURNAL);
+
+      expect(flatTexts('[pane] .attempts > li')).toEqual([
+        `Attempt 1: returned 4 of 4, 2 with errors this one: wrong shape: ${SHAPE} Answer of the model`,
+        'Attempt 2, correction: returned 1 of 2, 1 with errors this one: not in the answer',
+      ]);
+    });
+
+    it('lists the retries by reason with their calls, tokens and cost', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, JOURNAL);
+
+      expect(texts('[pane] dt').slice(-2)).toEqual([
+        'Filter · wrong shape',
+        'Filter · did not pass the checks',
+      ]);
+      expect(retriesSection()?.querySelectorAll('dd')[0]?.textContent?.trim()).toBe(
+        '1 call · 5.2k in, 640 out · $0.12',
+      );
+      expect(retriesSection()?.querySelector('app-status-icon')).not.toBeNull();
+    });
+
+    it('shows the kept answer of a call, indented, once the user opens it', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, JOURNAL);
+
+      await answerWith((request) => request.flush({ answer: '{"verdicts":[]}' }));
+
+      expect(element.querySelector('[pane] app-model-answer pre')?.textContent).toBe(
+        '{\n  "verdicts": []\n}',
+      );
+    });
+
+    it('says an answer that is no longer kept is gone, not that the read failed', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, JOURNAL);
+
+      await answerWith((request) =>
+        flushProblem(request, 404, 'The answer of this model call is not kept (any more)'),
+      );
+
+      expect(element.querySelector('[pane] app-model-answer .note')?.textContent).toBe(
+        en.evaluate.runs.history.answerGone,
+      );
+      expect(element.querySelector('[pane] app-model-answer app-load-problem')).toBeNull();
+    });
+
+    it('opens a run without a journal as before: no attempts and no retries', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, NO_JOURNAL);
+
+      expect(texts('[pane] .refused > li')).toHaveLength(1);
+      expect(element.querySelector('[pane] .attempts')).toBeNull();
+      expect(retriesSection()).toBeUndefined();
+    });
+
+    it('says when the journal could not be read, and Retry reads it', async () => {
+      await openRuns([], [REFUSED_RUN], PIPELINE, (request) =>
+        request.flush(null, { status: 503, statusText: 'Down' }),
+      );
+
+      element.querySelector<HTMLButtonElement>('[pane] app-load-problem button')?.click();
+      await answerJournal(JOURNAL);
+      await render();
+
+      expect(element.querySelector('[pane] app-load-problem')).toBeNull();
+      expect(texts('[pane] .attempts > li')).toHaveLength(2);
     });
   });
 

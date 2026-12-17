@@ -15,6 +15,7 @@ import { CvFit, CvResponse, CvText } from './cv';
 import { CriteriaSave, CriteriaSaved, CriteriaVersion } from './criteria';
 import { Comparison, DuplicateDecision, DuplicatePage, JournalVerdict, Related } from './duplicate';
 import { ModelChoices, ModelKey, ModelSettings, ModelUsage } from './model';
+import { ModelAnswer, ModelCalls } from './model-calls';
 import {
   OnboardedResponse,
   OnboardingCountry,
@@ -149,6 +150,30 @@ export class JobsApi {
       const { id, page } = query();
       return { url: `/api/runs/${encodeURIComponent(id)}/requests`, params: { page } };
     });
+  }
+
+  /**
+   * The model calls of a built-in run; read again when `key` changes, such as when the run ends. An old run without
+   * a journal answers empty lists.
+   */
+  modelCalls(query: () => { readonly id: string; readonly key: string } | null) {
+    return httpResource<ModelCalls>(() => {
+      const read = query();
+      if (!read) return undefined;
+      return {
+        url: `/api/runs/${encodeURIComponent(read.id)}/model-calls`,
+        params: { read: read.key },
+      };
+    });
+  }
+
+  /** The answer of one model call; rejects with a 404 once the answer is no longer kept. */
+  modelAnswer(runId: string, callId: string): Promise<ModelAnswer> {
+    return firstValueFrom(
+      this.http.get<ModelAnswer>(
+        `/api/runs/${encodeURIComponent(runId)}/model-calls/${encodeURIComponent(callId)}/answer`,
+      ),
+    );
   }
 
   pipeline() {

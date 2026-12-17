@@ -1,4 +1,4 @@
-import { type APIRequestContext, type Page } from '@playwright/test';
+import { type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { expect, expectAccessible, SERVER, test } from './fixtures';
 
 /**
@@ -7,6 +7,23 @@ import { expect, expectAccessible, SERVER, test } from './fixtures';
  */
 async function skipTwo(request: APIRequestContext): Promise<void> {
   expect((await request.post(`${SERVER}/e2e/skipped`)).ok()).toBe(true);
+}
+
+/** The same run with the journal of its calls: three attempts of one batch lost both vacancies. */
+async function skipTwoWithJournal(request: APIRequestContext): Promise<void> {
+  expect((await request.post(`${SERVER}/e2e/skipped-journal`)).ok()).toBe(true);
+}
+
+async function openSkippingRun(page: Page) {
+  await page.goto('/evaluate?view=runs');
+  await page.getByRole('button', { name: /^Built-in/ }).click();
+  const pane = page.locator('app-sheet [pane]');
+  await expect(pane).toContainText('Junior Java Developer');
+  return pane;
+}
+
+function attempts(pane: Locator, role: string) {
+  return pane.locator('.refused > li', { hasText: role }).locator('.attempts > li');
 }
 
 function attentionRow(page: Page) {
@@ -136,6 +153,66 @@ test.describe('Skipped by the built-in evaluation', () => {
   });
 });
 
+test.describe('Calls that lost the skipped vacancies', () => {
+  test('the run says under each vacancy at which attempt and why it was lost', async ({
+    page,
+    request,
+  }) => {
+    await skipTwoWithJournal(request);
+    const pane = await openSkippingRun(page);
+
+    await expect(attempts(pane, 'Junior Java Developer')).toHaveText([
+      /^Attempt 1: returned 2 of 2, 2 with errors\s*this one: wrong shape: the quote is longer than 300 characters/,
+      /^Attempt 2, correction: returned 1 of 2, 1 with errors\s*this one: not in the answer/,
+      /^Attempt 3, correction: returned 0 of 2\s*this one: not in the answer$/,
+    ]);
+    await expect(attempts(pane, 'Senior Backend Engineer')).toHaveCount(3);
+    await expect(pane.getByRole('heading', { name: 'Retries' })).toBeVisible();
+    await expectAccessible(page, 'app-evaluate-page');
+
+    await attempts(pane, 'Junior Java Developer').first().getByText('Answer of the model').click();
+    await expect(attempts(pane, 'Junior Java Developer').first().locator('pre')).toContainText(
+      '"verdicts": [',
+    );
+  });
+
+  test('says an answer that is no longer kept is gone', async ({ page, request }) => {
+    await skipTwoWithJournal(request);
+    await page.route('**/api/runs/*/model-calls/*/answer', (route) =>
+      route.fulfill({
+        status: 404,
+        contentType: 'application/problem+json',
+        json: {
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          detail: 'The answer of this model call is no longer kept.',
+          instance: '/api/runs/run/model-calls/call/answer',
+        },
+      }),
+    );
+    const pane = await openSkippingRun(page);
+
+    await attempts(pane, 'Junior Java Developer').first().getByText('Answer of the model').click();
+
+    await expect(attempts(pane, 'Junior Java Developer').first()).toContainText(
+      'This answer is no longer kept: answers are kept for 30 days.',
+    );
+    await expect(pane.getByRole('alert')).toHaveCount(0);
+  });
+
+  test('a run without a journal opens as before', async ({ page, request }) => {
+    await skipTwo(request);
+    const pane = await openSkippingRun(page);
+
+    await expect(pane).toContainText(
+      'The model gave no verdict for the hard rule level after two corrections',
+    );
+    await expect(pane.locator('.attempts')).toHaveCount(0);
+    await expect(pane.getByRole('heading', { name: 'Retries' })).toHaveCount(0);
+  });
+});
+
 const LOOKS = {
   dark: { colorScheme: 'dark', viewport: { width: 1440, height: 900 } },
   phone: { colorScheme: 'light', viewport: { width: 390, height: 844 } },
@@ -171,6 +248,16 @@ for (const [look, use] of Object.entries(LOOKS)) {
 
       await expect(page).toHaveURL(/\/evaluate\?view=waiting$/);
       await expect(skippedRows(page)).toHaveCount(2);
+    });
+
+    test('the attempts under the skipped vacancies look as agreed', async ({ page, request }) => {
+      await skipTwoWithJournal(request);
+      const pane = await openSkippingRun(page);
+      const refused = pane.locator('section', { has: page.locator('.refused') });
+      await expect(attempts(pane, 'Senior Backend Engineer')).toHaveCount(3);
+
+      await expect(refused).toHaveScreenshot(`skipped-attempts-${look}.png`);
+      await expectAccessible(page, 'app-evaluate-page');
     });
 
     test('the pane of a skipped vacancy offers to evaluate that one again', async ({

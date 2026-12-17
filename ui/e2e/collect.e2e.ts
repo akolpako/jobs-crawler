@@ -115,7 +115,7 @@ test.describe('Collect, runs', () => {
     await expectAccessible(page, 'app-runs-page');
   });
 
-  test('a start of two sources has their total and leaves zeros empty', async ({ page }) => {
+  test('a start of two sources has their total and shows its zeros', async ({ page }) => {
     await page.goto('/collect/runs');
 
     const pane = page.locator('app-runs-page [pane]');
@@ -133,7 +133,7 @@ test.describe('Collect, runs', () => {
       '141',
       '35',
       '10',
-      '',
+      '0',
       '33',
       '48',
     ]);

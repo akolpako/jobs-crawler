@@ -22,31 +22,31 @@
           - columnheader "Fully loaded"
           - columnheader "Requests"
       - rowgroup:
-        - row /ok jobs\.ch, show its requests \d+ \d+ 9 \d+ \d+/:
+        - row /ok jobs\.ch, show its requests \d+ \d+ 9 0 \d+ \d+/:
           - cell "ok jobs.ch, show its requests":
             - text: ok
             - button "jobs.ch, show its requests": jobs.ch
           - cell /\d+/
           - cell /\d+/
           - cell "9"
-          - cell
+          - cell "0"
           - cell /\d+/
           - cell /\d+/
-        - row /ok swissdevjobs, show its requests \d+ 4 1 3 7/:
+        - row /ok swissdevjobs, show its requests \d+ 4 1 0 3 7/:
           - cell "ok swissdevjobs, show its requests":
             - text: ok
             - button "swissdevjobs, show its requests": swissdevjobs
           - cell /\d+/
           - cell "4"
           - cell "1"
-          - cell
+          - cell "0"
           - cell "3"
           - cell "7"
-        - row /Total \d+ \d+ \d+ \d+ \d+/:
+        - row /Total \d+ \d+ \d+ 0 \d+ \d+/:
           - cell "Total"
           - cell /\d+/
           - cell /\d+/
           - cell /\d+/
-          - cell
+          - cell "0"
           - cell /\d+/
           - cell /\d+/

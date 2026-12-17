@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.adapter.in.rest.shared.ApiKeys;
 import io.github.akolpako.jobscrawler.adapter.in.rest.shared.KeysOf;
 import io.github.akolpako.jobscrawler.domain.evaluation.Evaluation;
 import io.github.akolpako.jobscrawler.domain.place.CityPlaces;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyState;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -35,6 +36,9 @@ import org.jspecify.annotations.Nullable;
  * @param duplicateOf     the vacancy it may repeat; {@code null} when none was found or the user said it is none
  * @param watched         the vacancy is on the watch list
  * @param mergedInto      the vacancy it is merged into; {@code null} unless {@code merged}
+ * @param closedReason    why it is closed: {@code taken_down} when the site no longer shows it, {@code unseen} when no
+ *                        search showed it for {@value io.github.akolpako.jobscrawler.domain.vacancy.UnseenPeriod#DAYS}
+ *                        days of searches; {@code null} unless {@code closed}
  * @param lease           the last evaluation batch that took it; {@code null} when none did or the batch was
  *                        submitted. It may have run out: compare {@code expiresAt} with the clock
  */
@@ -67,6 +71,7 @@ record VacancyDetailResponse(
         @Nullable DuplicateLinkBody duplicateOf,
         boolean watched,
         @Nullable String mergedInto,
+        @KeysOf(ClosedReason.class) @Nullable String closedReason,
         List<NoteBody> decisions,
         List<ChangeBody> history) {
 
@@ -103,6 +108,7 @@ record VacancyDetailResponse(
                 DuplicateLinkBody.from(vacancy.duplicateOf()),
                 vacancy.watched(),
                 vacancy.mergedInto().orElse(null),
+                vacancy.closedReason().map(ApiKeys::of).orElse(null),
                 vacancy.decisions().stream().map(NoteBody::from).toList(),
                 vacancy.history().stream().map(ChangeBody::from).toList());
     }

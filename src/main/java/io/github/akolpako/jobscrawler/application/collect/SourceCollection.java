@@ -5,7 +5,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SourceThrottl
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 
 /**
- * One collection run of one source: the cards, then the texts, then the check for vacancies taken down. A block
+ * One collection run of one source: the cards, then the closing of vacancies no search shows any more, then the texts, then the check for vacancies taken down. A block
  * stops the source until the cooldown after it ends; the run ends {@code ok} with the mark {@code blocked}. The site's
  * check on every attempt of one request stops the run without a cooldown, with the mark {@code throttled}. When the daily request
  * budget runs out, the run ends {@code ok} with the mark {@code budget}; what it stored stays. A search that fails
@@ -15,12 +15,15 @@ final class SourceCollection {
 
     private final CollectProgress progress;
     private final CardIntake cards;
+    private final UnseenExpiry expiry;
     private final TextFetch texts;
     private final OpenCheck openCheck;
 
-    SourceCollection(CollectProgress progress, CardIntake cards, TextFetch texts, OpenCheck openCheck) {
+    SourceCollection(
+            CollectProgress progress, CardIntake cards, UnseenExpiry expiry, TextFetch texts, OpenCheck openCheck) {
         this.progress = progress;
         this.cards = cards;
+        this.expiry = expiry;
         this.texts = texts;
         this.openCheck = openCheck;
     }
@@ -50,6 +53,7 @@ final class SourceCollection {
         try {
             cards.run();
             if (!progress.dryRun()) {
+                expiry.run();
                 texts.run();
                 openCheck.run();
             }

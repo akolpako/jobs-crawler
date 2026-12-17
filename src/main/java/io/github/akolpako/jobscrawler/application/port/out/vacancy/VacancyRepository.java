@@ -117,6 +117,12 @@ public interface VacancyRepository {
     Set<String> findKnownExternalIds(String source, Collection<String> externalIds);
 
     /**
+     * The vacancies closed as {@link io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason#UNSEEN} that have a
+     * posting of {@code source} with one of {@code externalIds}.
+     */
+    List<Vacancy> findClosedUnseen(String source, Collection<String> externalIds);
+
+    /**
      * Sets {@link io.github.akolpako.jobscrawler.domain.vacancy.SourceRef#lastSeenAt()} of the stored source references
      * of {@code source} with one of {@code externalIds}; a reference taken down is not any more. Unknown ids are
      * ignored. Raises the version of every

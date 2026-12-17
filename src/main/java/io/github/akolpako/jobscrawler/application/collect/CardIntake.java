@@ -41,6 +41,7 @@ final class CardIntake {
     private final VacancyRepository vacancies;
     private final CompanyRegistry companies;
     private final PlaceLocator places;
+    private final SeenAgain seenAgain;
     private final Set<String> handledIds = new HashSet<>();
     private final Set<String> refusedLocations = new HashSet<>();
     private int found;
@@ -57,6 +58,7 @@ final class CardIntake {
         this.vacancies = vacancies;
         this.companies = registries.companies();
         this.places = registries.places();
+        this.seenAgain = new SeenAgain(run, vacancies);
     }
 
     void run() {
@@ -118,6 +120,7 @@ final class CardIntake {
         Instant now = run.clock().instant();
         if (!progress.dryRun()) {
             vacancies.markSeen(run.sourceId(), known, now);
+            seenAgain.reopen(known, now);
             vacancies.addLogoLinks(run.sourceId(), logos(fresh, known));
             vacancies.shortenRoles(run.sourceId(), roles(fresh, known));
         }

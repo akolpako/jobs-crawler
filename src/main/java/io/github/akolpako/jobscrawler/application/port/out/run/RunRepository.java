@@ -78,6 +78,12 @@ public interface RunRepository {
     List<Run> findRecentSearched(String source, int limit);
 
     /**
+     * When the collect runs of the source that read their search results to the end, as in
+     * {@link #findRecentSearched}, started after {@code after}, earliest first. A list.
+     */
+    List<Instant> findSearchedSince(String source, Instant after);
+
+    /**
      * The latest collect run of any source that collected: not a dry run, ended {@code ok} and sent requests (not
      * marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED}).
      */

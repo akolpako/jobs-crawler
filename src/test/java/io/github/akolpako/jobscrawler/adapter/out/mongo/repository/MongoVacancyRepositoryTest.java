@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.VacancyDocument;
+import io.github.akolpako.jobscrawler.application.fake.StoredVacancies;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepositoryContract;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyTraces;
@@ -28,6 +29,7 @@ import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
@@ -299,6 +301,18 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
                 .get(VacancyAssert.VACANCY)
                 .evaluation()
                 .hasRating(Rating.scored(List.of(1), List.of(), "Lead scope.", new Score(2, 85)));
+    }
+
+    @Test
+    void findById_closedBeforeReasonsWereStored_readsItAsTakenDown() {
+        String id = StoredVacancies.store(repository, VacancyFixture.create().closedUnseen())
+                .id();
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(id))),
+                new Update().unset(VacancyDocument.CLOSED_REASON),
+                VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(id)).get(VacancyAssert.VACANCY).isClosedFor(ClosedReason.TAKEN_DOWN);
     }
 
     @Test

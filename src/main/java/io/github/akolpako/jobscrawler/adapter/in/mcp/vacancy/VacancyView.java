@@ -17,6 +17,10 @@ import org.jspecify.annotations.Nullable;
  * @param duplicateOf the earlier vacancy it may repeat; {@code null} when there is none
  * @param watched     the vacancy is on the watch list
  * @param mergedInto  the vacancy it is merged into; {@code null} unless {@code merged}
+ * @param closedReason why it is closed: {@code taken_down} when the site no longer shows it, {@code unseen} when no
+ *                    search showed it for {@value io.github.akolpako.jobscrawler.domain.vacancy.UnseenPeriod#DAYS}
+ *                    days of searches; a search that shows it again sends it back to {@code discovered}.
+ *                    {@code null} unless {@code closed}
  * @param group       the other vacancies of its group of similar ones, earliest found first: merged with it or
  *                    linked to it, directly or through another one of them; empty when it stands alone
  * @param language    the user's main language the agent writes its own texts in
@@ -47,6 +51,7 @@ record VacancyView(
         @Nullable DuplicateLinkView duplicateOf,
         boolean watched,
         @Nullable String mergedInto,
+        @Nullable String closedReason,
         List<GroupMemberView> group,
         String language) {
 
@@ -78,6 +83,7 @@ record VacancyView(
                 DuplicateLinkView.from(vacancy.duplicateOf()),
                 vacancy.watched(),
                 vacancy.mergedInto().orElse(null),
+                vacancy.closedReason().map(McpKeys::of).orElse(null),
                 group.stream()
                         .filter(member -> !McpViews.idOf(member.vacancy()).equals(McpViews.idOf(vacancy)))
                         .map(GroupMemberView::from)

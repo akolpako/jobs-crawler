@@ -567,7 +567,33 @@ public final class Vacancy {
      */
     public void close(Instant now) {
         requireStatus(CLOSABLE.toArray(VacancyStatus[]::new));
-        moveTo(new VacancyState.Closed(preparation().orElse(null)), Actor.SYSTEM, now);
+        moveTo(new VacancyState.Closed(preparation().orElse(null), ClosedReason.TAKEN_DOWN), Actor.SYSTEM, now);
+    }
+
+    /**
+     * No site showed the vacancy waiting for its text for long enough: it closes without a request to a site, as
+     * {@link ClosedReason#UNSEEN}.
+     */
+    public void closeUnseen(Instant now) {
+        requireStatus(VacancyStatus.DISCOVERED);
+        moveTo(new VacancyState.Closed(null, ClosedReason.UNSEEN), Actor.SYSTEM, now);
+    }
+
+    /**
+     * A search shows a vacancy closed as {@link ClosedReason#UNSEEN} again: it waits for its text again.
+     *
+     * @throws IllegalStateException when the vacancy is not closed as unseen
+     */
+    public void reopenSeen(Instant now) {
+        if (closedReason().filter(ClosedReason.UNSEEN::equals).isEmpty()) {
+            throw new IllegalStateException("Vacancy " + id + " is not closed as unseen");
+        }
+        moveTo(VacancyStatus.DISCOVERED, Actor.SYSTEM, now);
+    }
+
+    /** Why the vacancy closed; empty unless it is {@link VacancyStatus#CLOSED}. */
+    public Optional<ClosedReason> closedReason() {
+        return state instanceof VacancyState.Closed closed ? Optional.of(closed.reason()) : Optional.empty();
     }
 
     /**

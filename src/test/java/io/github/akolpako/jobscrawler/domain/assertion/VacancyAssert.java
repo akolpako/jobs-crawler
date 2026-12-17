@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.domain.assertion;
 
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
+import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Preparation;
@@ -57,6 +58,14 @@ public final class VacancyAssert extends AbstractObjectAssert<VacancyAssert, Vac
                 .get()
                 .extracting(VacancyState.Rejected::reason, VacancyState.Rejected::label)
                 .containsExactly(reason, label);
+        return this;
+    }
+
+    public VacancyAssert isClosedFor(ClosedReason reason) {
+        hasStatus(VacancyStatus.CLOSED);
+        Assertions.assertThat(actual.closedReason())
+                .as("closedReason of %s", subject())
+                .contains(reason);
         return this;
     }
 

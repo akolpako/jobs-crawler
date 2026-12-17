@@ -50,6 +50,7 @@ public final class SourceCollections {
         return new SourceCollection(
                 progress,
                 new CardIntake(sourceRun, settings, appliedLinks, vacancies, registries),
+                new UnseenExpiry(sourceRun, vacancies, runs),
                 new TextFetch(
                         sourceRun, pages, vacancies, registries.duplicates().check(settings)),
                 new OpenCheck(sourceRun, pages, vacancies));

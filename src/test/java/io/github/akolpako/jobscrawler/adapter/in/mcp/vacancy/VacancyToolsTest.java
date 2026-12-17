@@ -378,6 +378,15 @@ class VacancyToolsTest {
     }
 
     @Test
+    void get_closedUnseen_answersItsReason() {
+        given(query.find("v1"))
+                .willReturn(Optional.of(VacancyFixture.create().closedUnseen().build()));
+
+        ToolCallAssert.assertThat(mcp.call("vacancy_get", Map.of("id", "v1"))).containsJson("""
+                {"status": "closed", "closedReason": "unseen"}""");
+    }
+
+    @Test
     void get_unknownVacancy_answersError() {
         given(query.find("nope")).willReturn(Optional.empty());
 

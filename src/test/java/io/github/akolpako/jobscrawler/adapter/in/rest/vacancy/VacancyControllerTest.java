@@ -278,7 +278,7 @@ class VacancyControllerTest {
                  "criteriaVersion": null, "evaluatedAt": null, "rejectReason": null, "rejectLabel": null,
                  "titleMatch": null,
                  "preparation": null, "launchId": null, "lease": null, "duplicateOf": null, "watched": false,
-                 "mergedInto": null,
+                 "mergedInto": null, "closedReason": null,
                  "decisions": [],
                  "history": [
                    {"at": "2026-11-14T08:00:00Z", "from": null, "to": "discovered", "by": "system", "rules": []},
@@ -789,6 +789,16 @@ class VacancyControllerTest {
 
         assertThat(mvc.get().uri("/api/vacancies/v2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"id": "v2", "status": "merged", "mergedInto": "v1"}""");
+    }
+
+    @Test
+    void get_closedUnseen_returnsItsReason() {
+        given(vacancies.find("v2"))
+                .willReturn(Optional.of(
+                        VacancyFixture.create().withId("v2").closedUnseen().build()));
+
+        assertThat(mvc.get().uri("/api/vacancies/v2")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"id": "v2", "status": "closed", "closedReason": "unseen"}""");
     }
 
     @Test

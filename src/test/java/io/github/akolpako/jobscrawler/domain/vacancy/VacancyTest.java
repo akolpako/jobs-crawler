@@ -1291,6 +1291,67 @@ class VacancyTest {
 
             assertThatThrownBy(() -> vacancy.close(LATER)).isInstanceOf(IllegalTransitionException.class);
         }
+
+        @Test
+        void close_new_isClosedAsTakenDown() {
+            Vacancy vacancy = VacancyFixture.create().rated(Band.GREEN, 1).build();
+
+            vacancy.close(LATER);
+
+            VacancyAssert.assertThat(vacancy).isClosedFor(ClosedReason.TAKEN_DOWN);
+        }
+    }
+
+    @Nested
+    class Unseen {
+
+        @Test
+        void closeUnseen_discovered_isClosedAsUnseenBySystem() {
+            Vacancy vacancy = discovered();
+
+            vacancy.closeUnseen(LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .isClosedFor(ClosedReason.UNSEEN)
+                    .hasLastChange(LATER, VacancyStatus.DISCOVERED, VacancyStatus.CLOSED, Actor.SYSTEM);
+        }
+
+        @Test
+        void closeUnseen_fetched_throws() {
+            Vacancy vacancy = VacancyFixture.create().fetched().build();
+
+            assertThatThrownBy(() -> vacancy.closeUnseen(LATER)).isInstanceOf(IllegalTransitionException.class);
+        }
+
+        @Test
+        void closeUnseen_titleRejected_throws() {
+            Vacancy vacancy = titleRejected();
+
+            assertThatThrownBy(() -> vacancy.closeUnseen(LATER)).isInstanceOf(IllegalTransitionException.class);
+        }
+
+        @Test
+        void reopenSeen_closedUnseen_waitsForTextAgain() {
+            Vacancy vacancy = VacancyFixture.create().closedUnseen().build();
+
+            vacancy.reopenSeen(LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasLastChange(LATER, VacancyStatus.CLOSED, VacancyStatus.DISCOVERED, Actor.SYSTEM);
+            assertThat(vacancy.closedReason()).isEmpty();
+        }
+
+        @Test
+        void reopenSeen_closedAsTakenDown_throws() {
+            Vacancy vacancy = VacancyFixture.create().closedBeforeText().build();
+
+            assertThatThrownBy(() -> vacancy.reopenSeen(LATER)).isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
+        void closedReason_open_isEmpty() {
+            assertThat(discovered().closedReason()).isEmpty();
+        }
     }
 
     @Nested

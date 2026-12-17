@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** Thread-safe, so tests can run use cases in parallel over it. */
 public final class FakeRunRepository implements RunRepository {
@@ -98,14 +99,27 @@ public final class FakeRunRepository implements RunRepository {
 
     @Override
     public synchronized List<Run> findRecentSearched(String source, int limit) {
-        return runs.values().stream()
-                .filter(run -> run.stage() == RunStage.COLLECT && source.equals(run.source()))
-                .filter(run -> !run.dryRun() && run.status() == RunStatus.OK)
-                .filter(run -> Collections.disjoint(run.marks(), INCOMPLETE_SEARCH))
+        return searched(source)
                 .sorted(Comparator.comparing(Run::startedAt).reversed())
                 .limit(limit)
                 .map(FakeRunRepository::listed)
                 .toList();
+    }
+
+    @Override
+    public synchronized List<Instant> findSearchedSince(String source, Instant after) {
+        return searched(source)
+                .map(Run::startedAt)
+                .filter(startedAt -> startedAt.isAfter(after))
+                .sorted()
+                .toList();
+    }
+
+    private Stream<Run> searched(String source) {
+        return runs.values().stream()
+                .filter(run -> run.stage() == RunStage.COLLECT && source.equals(run.source()))
+                .filter(run -> !run.dryRun() && run.status() == RunStatus.OK)
+                .filter(run -> Collections.disjoint(run.marks(), INCOMPLETE_SEARCH));
     }
 
     @Override

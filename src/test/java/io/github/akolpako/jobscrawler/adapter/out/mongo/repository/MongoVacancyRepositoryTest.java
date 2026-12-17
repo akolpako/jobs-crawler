@@ -316,6 +316,33 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
     }
 
     @Test
+    void findById_closedUnseen_keepsTheReasonInItsHistory() {
+        String id = StoredVacancies.store(repository, VacancyFixture.create().closedUnseen())
+                .id();
+
+        documents.assertThat(VacancyDocument.COLLECTION, id).hasField("history[1].closedReason", "unseen");
+        assertThat(repository.findById(id))
+                .get()
+                .extracting(vacancy -> vacancy.history().getLast().closedReason())
+                .isEqualTo(ClosedReason.UNSEEN);
+    }
+
+    @Test
+    void findById_historyFromBeforeReasonsWereStored_readsNoReason() {
+        String id = StoredVacancies.store(repository, VacancyFixture.create().closedBeforeText())
+                .id();
+        mongo.updateFirst(
+                Query.query(Criteria.where("_id").is(new ObjectId(id))),
+                new Update().unset("history.1.closedReason"),
+                VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(id))
+                .get()
+                .extracting(vacancy -> vacancy.history().getLast().closedReason())
+                .isNull();
+    }
+
+    @Test
     void update_ratedWithQuotes_readsThemBack() {
         Vacancy stored =
                 repository.insert(Vacancy.discover(VacancyCardFixture.create().build(), RULES, null, NOW));

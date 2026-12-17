@@ -118,7 +118,14 @@ export function detail(overrides: Partial<VacancyDetail> = {}): VacancyDetail {
     watched: false,
     decisions: [],
     history: [
-      { at: '2026-11-16T06:00:00Z', from: null, to: 'discovered', by: 'system', rules: [] },
+      {
+        at: '2026-11-16T06:00:00Z',
+        from: null,
+        to: 'discovered',
+        by: 'system',
+        rules: [],
+        closedReason: null,
+      },
     ],
     ...overrides,
   };

@@ -68,7 +68,9 @@ public record Funnel(List<Step> steps) {
         /** Rejected by the user at the step of the branch. */
         REJECTED(false),
         /** Closed by the employer at the step of the branch. */
-        CLOSED(false);
+        CLOSED(false),
+        /** Closed because no search showed it while it waited for its text. */
+        UNSEEN(false);
 
         private final boolean waiting;
 

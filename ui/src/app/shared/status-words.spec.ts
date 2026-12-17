@@ -39,6 +39,7 @@ describe('the words of a vacancy a built-in run decided', () => {
     to,
     by,
     rules: [],
+    closedReason: null,
   });
 
   it('name the built-in run at its step', () => {

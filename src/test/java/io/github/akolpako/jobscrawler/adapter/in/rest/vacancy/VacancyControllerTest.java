@@ -257,9 +257,14 @@ class VacancyControllerTest {
                 VacancyState.of(VacancyStatus.FETCHED),
                 Evaluation.NONE,
                 List.of(
-                        new StatusChange(DISCOVERED_AT, null, VacancyStatus.DISCOVERED, Actor.SYSTEM, List.of()),
+                        new StatusChange(DISCOVERED_AT, null, VacancyStatus.DISCOVERED, Actor.SYSTEM, List.of(), null),
                         new StatusChange(
-                                FETCHED_AT, VacancyStatus.DISCOVERED, VacancyStatus.FETCHED, Actor.SYSTEM, List.of())),
+                                FETCHED_AT,
+                                VacancyStatus.DISCOVERED,
+                                VacancyStatus.FETCHED,
+                                Actor.SYSTEM,
+                                List.of(),
+                                null)),
                 List.of(),
                 null,
                 null,
@@ -281,9 +286,10 @@ class VacancyControllerTest {
                  "mergedInto": null, "closedReason": null,
                  "decisions": [],
                  "history": [
-                   {"at": "2026-11-14T08:00:00Z", "from": null, "to": "discovered", "by": "system", "rules": []},
+                   {"at": "2026-11-14T08:00:00Z", "from": null, "to": "discovered", "by": "system", "rules": [],
+                    "closedReason": null},
                    {"at": "2026-11-14T08:05:00Z", "from": "discovered", "to": "fetched", "by": "system",
-                    "rules": []}]}""".formatted(
+                    "rules": [], "closedReason": null}]}""".formatted(
                         SOURCES_JSON, ATTRS_JSON));
     }
 
@@ -413,6 +419,17 @@ class VacancyControllerTest {
                             "unconfirmed": [], "step": "filter"},
                  "history": [{"to": "discovered", "rules": []},
                              {"from": "discovered", "to": "filtered", "rules": ["employment", "language"]}]}""");
+    }
+
+    @Test
+    void get_closedUnseen_namesTheReasonOnTheMoveThatClosedIt() {
+        given(vacancies.find("v1"))
+                .willReturn(Optional.of(VacancyFixture.create().closedUnseen().build()));
+
+        assertThat(mvc.get().uri("/api/vacancies/v1")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"status": "closed",
+                 "history": [{"to": "discovered", "closedReason": null},
+                             {"from": "discovered", "to": "closed", "closedReason": "unseen"}]}""");
     }
 
     @Test

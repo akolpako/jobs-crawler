@@ -584,7 +584,8 @@ public record VacancyDocument(
             @Nullable String from,
             String to,
             String by,
-            @Nullable List<String> rules) {
+            @Nullable List<String> rules,
+            @Nullable String closedReason) {
 
         static StatusChangeDocument from(StatusChange change) {
             return new StatusChangeDocument(
@@ -592,7 +593,8 @@ public record VacancyDocument(
                     Keys.ofNullable(change.from()),
                     Keys.of(change.to()),
                     Keys.of(change.by()),
-                    change.rules().isEmpty() ? null : change.rules());
+                    change.rules().isEmpty() ? null : change.rules(),
+                    Keys.ofNullable(change.closedReason()));
         }
 
         StatusChange toDomain() {
@@ -602,7 +604,8 @@ public record VacancyDocument(
                     Keys.parseNullable(VacancyStatus.class, from),
                     Keys.parse(VacancyStatus.class, to),
                     Keys.parse(Actor.class, by),
-                    stored == null ? List.of() : stored);
+                    stored == null ? List.of() : stored,
+                    Keys.parseNullable(ClosedReason.class, closedReason));
         }
     }
 

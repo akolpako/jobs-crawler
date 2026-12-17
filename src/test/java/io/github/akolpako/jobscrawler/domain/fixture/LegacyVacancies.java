@@ -26,7 +26,7 @@ public final class LegacyVacancies {
      */
     public static Vacancy movedTo(Vacancy vacancy, VacancyState next, Instant at, String idIfUnsaved) {
         List<StatusChange> history = new ArrayList<>(vacancy.history());
-        history.add(new StatusChange(at, vacancy.status(), next.status(), Actor.AGENT, List.of()));
+        history.add(new StatusChange(at, vacancy.status(), next.status(), Actor.AGENT, List.of(), null));
         String id = vacancy.id();
         return Vacancy.restore(snapshot(vacancy, id == null ? idIfUnsaved : id, next, history, vacancy.version()));
     }

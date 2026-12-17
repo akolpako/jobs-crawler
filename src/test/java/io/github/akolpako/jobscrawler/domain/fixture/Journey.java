@@ -217,6 +217,12 @@ public final class Journey {
         return this;
     }
 
+    /** Closed because no search showed it while it waited for its text. */
+    public Journey closedUnseen() {
+        vacancy.closeUnseen(step());
+        return this;
+    }
+
     public Vacancy vacancy() {
         return vacancy;
     }

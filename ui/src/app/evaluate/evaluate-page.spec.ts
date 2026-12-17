@@ -432,13 +432,21 @@ describe('EvaluatePage', () => {
           step: 'rating',
         },
         history: [
-          { at: '2026-12-05T10:00:00Z', from: 'fetched', to: 'passed', by: 'built_in', rules: [] },
+          {
+            at: '2026-12-05T10:00:00Z',
+            from: 'fetched',
+            to: 'passed',
+            by: 'built_in',
+            rules: [],
+            closedReason: null,
+          },
           {
             at: '2026-12-05T10:01:00Z',
             from: 'passed',
             to: 'filtered',
             by: 'built_in',
             rules: ['country'],
+            closedReason: null,
           },
         ],
       }),
@@ -491,7 +499,14 @@ describe('EvaluatePage', () => {
           minusQuotes: [],
         },
         history: [
-          { at: '2026-12-05T10:00:00Z', from: 'passed', to: 'new', by: 'built_in', rules: [] },
+          {
+            at: '2026-12-05T10:00:00Z',
+            from: 'passed',
+            to: 'new',
+            by: 'built_in',
+            rules: [],
+            closedReason: null,
+          },
         ],
       }),
     );

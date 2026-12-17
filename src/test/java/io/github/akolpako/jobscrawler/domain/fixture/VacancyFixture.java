@@ -436,11 +436,12 @@ public final class VacancyFixture {
         List<SourceRef> refs = new ArrayList<>(List.of(ref));
         refs.addAll(otherSources);
         List<StatusChange> history = new ArrayList<>();
-        history.add(new StatusChange(discoveredAt, null, VacancyStatus.DISCOVERED, Actor.SYSTEM, List.of()));
+        history.add(new StatusChange(discoveredAt, null, VacancyStatus.DISCOVERED, Actor.SYSTEM, List.of(), null));
         if (status != VacancyStatus.DISCOVERED) {
             FilterResult result = filter;
             List<String> rules = status == VacancyStatus.FILTERED && result != null ? result.ruleKeys() : List.of();
-            history.add(new StatusChange(discoveredAt, VacancyStatus.DISCOVERED, status, Actor.SYSTEM, rules));
+            ClosedReason reason = status == VacancyStatus.CLOSED ? closedReason : null;
+            history.add(new StatusChange(discoveredAt, VacancyStatus.DISCOVERED, status, Actor.SYSTEM, rules, reason));
         }
         return Vacancy.restore(new VacancySnapshot(
                 id,

@@ -211,7 +211,14 @@ describe('PreparePage', () => {
       status: vacancy.status,
       preparation: vacancy.status === 'shortlisted' ? null : PREPARATION,
       history: [
-        { at: '2026-11-20T09:00:00Z', from: 'new', to: 'shortlisted', by: 'user', rules: [] },
+        {
+          at: '2026-11-20T09:00:00Z',
+          from: 'new',
+          to: 'shortlisted',
+          by: 'user',
+          rules: [],
+          closedReason: null,
+        },
       ],
     });
   }

@@ -1391,6 +1391,7 @@ export interface components {
             /** Format: date-time */
             readonly at: string;
             readonly by: components["schemas"]["Actor"];
+            readonly closedReason: components["schemas"]["ClosedReason"] | null;
             readonly from: components["schemas"]["VacancyStatus"] | null;
             readonly rules: readonly string[];
             readonly to: components["schemas"]["VacancyStatus"];
@@ -1952,7 +1953,7 @@ export interface components {
             readonly waiting: boolean;
         };
         /** @enum {string} */
-        readonly FunnelBranchKey: "pending" | "title_rejected" | "company_blocked" | "merged" | "filtered" | "to_evaluate" | "new" | "watched" | "to_apply" | "rejected" | "closed";
+        readonly FunnelBranchKey: "pending" | "title_rejected" | "company_blocked" | "merged" | "filtered" | "to_evaluate" | "new" | "watched" | "to_apply" | "rejected" | "closed" | "unseen";
         readonly FunnelStepBody: {
             readonly branches: readonly components["schemas"]["FunnelBranchBody"][];
             /** Format: int32 */

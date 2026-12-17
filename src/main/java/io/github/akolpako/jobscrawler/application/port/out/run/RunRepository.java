@@ -78,8 +78,10 @@ public interface RunRepository {
     List<Run> findRecentSearched(String source, int limit);
 
     /**
-     * When the collect runs of the source that read their search results to the end, as in
-     * {@link #findRecentSearched}, started after {@code after}, earliest first. A list.
+     * When the collect runs of the source that read their search results to the end started after {@code after},
+     * earliest first: those of {@link #findRecentSearched} without a
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#PAGE_CAP}, which stopped before the last result page.
+     * A list.
      */
     List<Instant> findSearchedSince(String source, Instant after);
 

@@ -151,7 +151,10 @@ public class MongoRunRepository implements RunRepository {
 
     @Override
     public List<Instant> findSearchedSince(String source, Instant after) {
-        Query since = query(searched(source).and("startedAt").gt(after))
+        Query since = query(searched(source)
+                        .and("startedAt")
+                        .gt(after)
+                        .andOperator(where("marks").ne(Keys.of(RunMark.PAGE_CAP))))
                 .with(Sort.by(Sort.Order.asc("startedAt"), Sort.Order.asc("_id")));
         since.fields().include("startedAt");
         return mongo.find(since, Document.class, RunDocument.COLLECTION).stream()

@@ -105,6 +105,17 @@ class CollectServiceUnseenTest extends CollectHarness {
     }
 
     @Test
+    void start_searchesStoppedAtPageCap_keepsItInTheQueue() {
+        Vacancy vacancy = waitingForText();
+        jobsch.withText("v1", TEXT);
+        searchedDaily("jobsch", 31, RunMark.PAGE_CAP);
+
+        serviceAt(DAY_32).start(CollectCommand.ALL);
+
+        VacancyAssert.assertThat(vacancies.get(vacancy)).hasStatus(VacancyStatus.FETCHED);
+    }
+
+    @Test
     void start_anotherSourceSawItLately_keepsItInTheQueue() {
         Vacancy vacancy = StoredVacancies.store(
                 vacancies, VacancyFixture.create().discovered().alsoOn("swissdevjobs", "s1"));

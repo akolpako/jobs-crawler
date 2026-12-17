@@ -20,6 +20,7 @@ The first version. What the program does:
 - A vacancy the built-in evaluation got no usable answer for is skipped by new runs for up to 7 days. Every view of Evaluate says above its list how many are skipped; To evaluate says why, shows the reason of each and lets the next run take them again.
 - Web UI on <http://localhost:8731>, in English, Russian or German: Digest, Collect, Evaluate, Review (shortlist, reject, watch list, duplicates), Prepare (your CV: what an applicant tracking system reads, recommendations for it), Applied, Companies with briefs and logos, and Settings (places, schedule, export and import).
 - The stages of the top strip open no bubble. What is wrong behind the `!` of Collect or Evaluate is said above the lists of that screen, with the button of the fix; the tiles of Digest keep their bubbles.
+- Evaluate opens on To evaluate when you have chosen no list; a link to a list opens that list.
 - A job site of a country that is not among your places has no card in Settings → Sources and is not in the source filter of Collect → Raw, unless it is switched on: Tecnoempleo shows once Spain is added in Settings → Places.
 - On Collect → Runs the source list, "Dry run" and "Collect now" stay in one row at every window width: the source list gives way, and in a narrow pane the other two get smaller.
 - The source list of that row offers only the sources that are switched on. A source switched off since the screen was opened gets no request.

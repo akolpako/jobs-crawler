@@ -12,7 +12,6 @@ import io.github.akolpako.jobscrawler.domain.duplicate.DuplicateChoice;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -20,10 +19,10 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Downloads the texts of the source's {@code discovered} vacancies, freshest first. A vacancy the site no longer has
- * is closed. Facts that come with a text fill the vacancy's empty facts in the same write; the employer's logo the
- * text shows goes to its posting right after. A text is stored only
- * while its vacancy is still {@code discovered}: the user may have blocked its company during the download. Before
+ * Downloads the texts of the source's {@code discovered} vacancies in the {@link TextOrder}. A vacancy the site no
+ * longer has is closed. Facts that come with a text fill the vacancy's empty facts in the same write; the employer's
+ * logo the text shows goes to its posting right after. A text is stored only while its vacancy is still
+ * {@code discovered}: the user may have blocked its company during the download. Before
  * the vacancy goes on, the {@link DuplicateCheck} links it to an earlier one or merges it into that one, in the same
  * write as the text. A check that fails leaves the vacancy without a link; a journal entry that fails to be written
  * leaves the decision as it is: the journal explains decisions, it does not make them. Both go to the run's errors.
@@ -42,20 +41,25 @@ final class TextFetch {
     private final VacancyRepository vacancies;
     private final DuplicateCheck duplicates;
     private final DuplicateOutcome outcome;
+    private final TextOrder order;
     private int bareNotFound;
 
-    TextFetch(SourceRun run, VacancyPages pages, VacancyRepository vacancies, DuplicateCheck duplicates) {
+    TextFetch(
+            SourceRun run,
+            VacancyPages pages,
+            VacancyRepository vacancies,
+            DuplicateCheck duplicates,
+            TextOrder order) {
         this.run = run;
         this.pages = pages;
         this.vacancies = vacancies;
         this.duplicates = duplicates;
         this.outcome = new DuplicateOutcome(vacancies);
+        this.order = order;
     }
 
     void run() {
-        List<SourceVacancy> queue = pages.waiting(List.of(VacancyStatus.DISCOVERED)).stream()
-                .sorted(Comparator.comparing(SourceVacancy::postedAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
+        List<SourceVacancy> queue = order.sort(pages.waiting(List.of(VacancyStatus.DISCOVERED)));
         try {
             pages.askEach(
                     queue,

@@ -380,6 +380,7 @@ class PipelineControllerTest {
                         15,
                         8,
                         7,
+                        6,
                         3,
                         2,
                         1,
@@ -389,7 +390,7 @@ class PipelineControllerTest {
 
         assertThat(mvc.get().uri("/api/stats")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {"from": "2026-11-10", "to": "2026-11-16", "found": 20, "merged": 2, "fetched": 15, "passedFilters": 8,
-                 "filteredOut": 7, "shortlisted": 3, "rejected": 2, "applied": 1, "appliedTotal": 4,
+                 "filteredOut": 7, "cardFiltered": 6, "shortlisted": 3, "rejected": 2, "applied": 1, "appliedTotal": 4,
                  "funnel": {"found": 20, "passedTitle": 16, "fetched": 15, "passedFilters": 8, "shortlisted": 3,
                             "applied": 1},
                  "rejectReasons": [{"key": "consulting", "label": "Consulting", "count": 2}]}""");
@@ -400,8 +401,8 @@ class PipelineControllerTest {
         LocalDate from = LocalDate.of(2026, 11, 1);
         LocalDate to = LocalDate.of(2026, 11, 30);
         given(stats.stats(from, to))
-                .willReturn(
-                        new Stats(from, to, 0, 0, 0, 0, 0, 0, 0, 0, 0, new Stats.Funnel(0, 0, 0, 0, 0, 0), List.of()));
+                .willReturn(new Stats(
+                        from, to, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, new Stats.Funnel(0, 0, 0, 0, 0, 0), List.of()));
 
         mvc.get().uri("/api/stats?from=2026-11-01&to=2026-11-30").exchange();
 

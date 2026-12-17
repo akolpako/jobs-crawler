@@ -201,10 +201,14 @@ public record Criteria(List<HardRule> hardRules, List<Rule> plus, List<Rule> min
      * evaluated with one needs only a new score under the other, no new evaluation.
      */
     public boolean sameRulesAs(Criteria other) {
-        return unlabelled(hardRules).equals(unlabelled(other.hardRules))
+        return sameFilterAs(other)
                 && unweighted(plus).equals(unweighted(other.plus))
-                && unweighted(minus).equals(unweighted(other.minus))
-                && notes.equals(other.notes);
+                && unweighted(minus).equals(unweighted(other.minus));
+    }
+
+    /** Whether {@code other} filters vacancies the same way: the same hard rules, but for their labels, and notes. */
+    public boolean sameFilterAs(Criteria other) {
+        return unlabelled(hardRules).equals(unlabelled(other.hardRules)) && notes.equals(other.notes);
     }
 
     /**

@@ -981,7 +981,151 @@ class VacancyTest {
     }
 
     @Nested
+    class JudgeCard {
+
+        @Test
+        void discover_newCard_isNotJudged() {
+            Vacancy vacancy = discovered();
+
+            VacancyAssert.assertThat(vacancy).hasCardMark(null);
+        }
+
+        @Test
+        void judgeCard_discovered_keepsStatusAndHistory() {
+            Vacancy vacancy = discovered();
+
+            vacancy.judgeCard(CardAdvice.DOWNLOAD, 1, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasCardMark(new CardMark.Judged(CardAdvice.DOWNLOAD, 1, LATER))
+                    .hasLastChange(DISCOVERED_AT, null, VacancyStatus.DISCOVERED, Actor.SYSTEM);
+        }
+
+        @Test
+        void judgeCard_fetched_throws() {
+            Vacancy vacancy = VacancyFixture.create().fetched().build();
+
+            assertThatThrownBy(() -> vacancy.judgeCard(CardAdvice.LATER, 1, LATER))
+                    .isInstanceOf(IllegalTransitionException.class);
+        }
+
+        @Test
+        void judgeCard_returnedByUser_throws() {
+            Vacancy vacancy = VacancyFixture.create()
+                    .withCardMark(new CardMark.UserReturned(DISCOVERED_AT))
+                    .build();
+
+            assertThatThrownBy(() -> vacancy.judgeCard(CardAdvice.LATER, 1, LATER))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+
+        @Test
+        void attachText_judged_dropsMark() {
+            Vacancy vacancy = VacancyFixture.create()
+                    .withCardMark(new CardMark.Judged(CardAdvice.LATER, 1, DISCOVERED_AT))
+                    .build();
+
+            vacancy.attachText("Java and Spring.", Attrs.NONE, LATER);
+
+            VacancyAssert.assertThat(vacancy).hasStatus(VacancyStatus.FETCHED).hasCardMark(null);
+        }
+    }
+
+    @Nested
+    class RejectByCard {
+
+        private static final RuleBreach ON_THE_CARD = new RuleBreach("role", "Software Engineer", "Role");
+        private static final RuleBreach OFF_THE_CARD = new RuleBreach("language", "German C1", "Language");
+
+        @Test
+        void rejectByCard_quoteOnCard_isFilteredWithoutText() {
+            Vacancy vacancy = VacancyFixture.create().build();
+
+            boolean rejected = vacancy.rejectByCard(List.of(ON_THE_CARD), CRITERIA, LATER);
+
+            assertThat(rejected).isTrue();
+            VacancyAssert.assertThat(vacancy)
+                    .isFilteredByCard(ON_THE_CARD)
+                    .hasLastChange(
+                            LATER, VacancyStatus.DISCOVERED, VacancyStatus.FILTERED, Actor.BUILT_IN, List.of("role"));
+        }
+
+        @Test
+        void rejectByCard_someQuotesOffCard_keepsThemUnconfirmed() {
+            Vacancy vacancy = VacancyFixture.create().build();
+
+            vacancy.rejectByCard(List.of(OFF_THE_CARD, ON_THE_CARD), CRITERIA, LATER);
+
+            assertThat(vacancy.evaluation().findFilter())
+                    .contains(FilterResult.rejectedByCard(List.of(ON_THE_CARD), List.of(OFF_THE_CARD)));
+        }
+
+        @Test
+        void rejectByCard_noQuoteOnCard_waitsBehindTheOthers() {
+            Vacancy vacancy = VacancyFixture.create().build();
+
+            boolean rejected = vacancy.rejectByCard(List.of(OFF_THE_CARD), CRITERIA, LATER);
+
+            assertThat(rejected).isFalse();
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.DISCOVERED)
+                    .hasCardMark(new CardMark.Judged(CardAdvice.LATER, 1, LATER))
+                    .hasLastChange(DISCOVERED_AT, null, VacancyStatus.DISCOVERED, Actor.SYSTEM);
+        }
+
+        @Test
+        void rejectByCard_unknownRule_throws() {
+            Vacancy vacancy = VacancyFixture.create().build();
+            List<RuleBreach> rules = List.of(new RuleBreach("unknown", "Software Engineer", "Unknown"));
+
+            assertThatThrownBy(() -> vacancy.rejectByCard(rules, CRITERIA, LATER))
+                    .isInstanceOf(InvalidValueException.class);
+        }
+
+        @Test
+        void rejectByCard_returnedByUser_throws() {
+            Vacancy vacancy = VacancyFixture.create()
+                    .withCardMark(new CardMark.UserReturned(DISCOVERED_AT))
+                    .build();
+
+            assertThatThrownBy(() -> vacancy.rejectByCard(List.of(ON_THE_CARD), CRITERIA, LATER))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Nested
     class ReturnToEvaluation {
+
+        @ParameterizedTest
+        @EnumSource(
+                value = Actor.class,
+                names = {"USER", "AGENT"})
+        void returnToEvaluation_filteredByCardOnBehalfOfUser_isNeverJudgedAgain(Actor by) {
+            Vacancy vacancy = VacancyFixture.create()
+                    .filteredByCard("role", "Software Engineer", 1)
+                    .build();
+
+            vacancy.returnToEvaluation(by, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.DISCOVERED)
+                    .hasCardMark(new CardMark.UserReturned(LATER))
+                    .hasLastChange(LATER, VacancyStatus.FILTERED, VacancyStatus.DISCOVERED, by);
+            assertThat(vacancy.evaluation()).isEqualTo(Evaluation.NONE);
+        }
+
+        @Test
+        void returnToEvaluation_filteredByCardByServer_isNotJudged() {
+            Vacancy vacancy = VacancyFixture.create()
+                    .filteredByCard("role", "Software Engineer", 1)
+                    .build();
+
+            vacancy.returnToEvaluation(Actor.SYSTEM, LATER);
+
+            VacancyAssert.assertThat(vacancy)
+                    .hasStatus(VacancyStatus.DISCOVERED)
+                    .hasCardMark(null);
+        }
 
         @Test
         void returnToEvaluation_filtered_isFetchedWithoutEvaluation() {

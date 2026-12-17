@@ -13,6 +13,8 @@ import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardAdvice;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardMark;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DecisionNote;
@@ -58,6 +60,8 @@ import org.springframework.data.mongodb.core.mapping.Document;
  * @param mergedInto  the primary of a {@code merged} vacancy; absent in any other status
  * @param closedReason why a {@code closed} vacancy closed; absent in any other status, and in documents closed before
  *                     reasons, which read as {@code taken_down}
+ * @param card      what is known about the card of a {@code discovered} vacancy; absent in any other status, for a card
+ *                  not judged, and in documents stored before the card check
  * @param version   the optimistic lock version; {@code null} only in a document stored before versioning, until
  *                  the startup sets it to 0
  */
@@ -93,6 +97,7 @@ public record VacancyDocument(
         @Nullable Boolean watched,
         @Nullable String mergedInto,
         @Nullable String closedReason,
+        @Nullable CardDocument card,
         @Version @Nullable Long version) {
 
     public static final String COLLECTION = "vacancies";
@@ -145,6 +150,7 @@ public record VacancyDocument(
                 vacancy.watched() ? Boolean.TRUE : null,
                 vacancy.mergedInto().orElse(null),
                 vacancy.closedReason().map(Keys::of).orElse(null),
+                vacancy.cardMark().map(CardDocument::from).orElse(null),
                 vacancy.version());
     }
 
@@ -235,7 +241,8 @@ public record VacancyDocument(
             case MERGED ->
                 new VacancyState.Merged(
                         Objects.requireNonNull(mergedInto, () -> "Merged vacancy " + id + " has no mergedInto"));
-            case DISCOVERED, FETCHED, PASSED, FILTERED, NEW, SHORTLISTED -> VacancyState.of(parsed);
+            case DISCOVERED -> new VacancyState.Discovered(card == null ? null : card.toDomain());
+            case FETCHED, PASSED, FILTERED, NEW, SHORTLISTED -> VacancyState.of(parsed);
         };
     }
 
@@ -252,6 +259,33 @@ public record VacancyDocument(
 
         public Criteria.Mark toDomain() {
             return new Criteria.Mark(key, text);
+        }
+    }
+
+    /**
+     * @param advice          {@code download}, {@code later}, or {@code user} for a vacancy the user returned
+     * @param criteriaVersion absent for {@code user}
+     */
+    record CardDocument(String advice, @Nullable Integer criteriaVersion, Instant at) {
+
+        private static final String USER = "user";
+
+        static CardDocument from(CardMark mark) {
+            return switch (mark) {
+                case CardMark.Judged judged ->
+                    new CardDocument(Keys.of(judged.advice()), judged.criteriaVersion(), judged.at());
+                case CardMark.UserReturned returned -> new CardDocument(USER, null, returned.at());
+            };
+        }
+
+        CardMark toDomain() {
+            if (USER.equals(advice)) {
+                return new CardMark.UserReturned(at);
+            }
+            return new CardMark.Judged(
+                    Keys.parse(CardAdvice.class, advice),
+                    Objects.requireNonNull(criteriaVersion, "a judged card without criteriaVersion"),
+                    at);
         }
     }
 
@@ -343,7 +377,7 @@ public record VacancyDocument(
     /**
      * {@code verdict} is {@code pass} or {@code reject}.
      *
-     * @param step {@code filter} or {@code rating}; {@code null} in older documents, which only the
+     * @param step {@code card}, {@code filter} or {@code rating}; {@code null} in older documents, which only the
      *             filter step judged
      */
     public record FilterDocument(

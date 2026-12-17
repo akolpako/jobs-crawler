@@ -325,7 +325,7 @@ export class VacancyPage {
       };
     });
   });
-  protected quoteCite(criterion: string, step: 'filter' | 'rating' | undefined): string {
+  protected quoteCite(criterion: string, step: 'card' | 'filter' | 'rating' | undefined): string {
     return quoteCite(this.i18n.t().shared, criterion, step);
   }
 

@@ -8,8 +8,11 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunsAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.config.TitleRules;
+import io.github.akolpako.jobscrawler.domain.evaluation.CriteriaVersion;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
@@ -17,7 +20,9 @@ import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
 import io.github.akolpako.jobscrawler.domain.run.RunStage;
+import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardAdvice;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancySnapshot;
@@ -27,12 +32,86 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class CollectServiceCardsTest extends CollectHarness {
 
     private static final String LOGO = "https://media.jobs.ch/images/logo-1";
+
+    @Nested
+    class CardMarks {
+
+        private static final CriteriaVersion JUDGED_WITH =
+                CriteriaFixture.create().firstVersion(NOW);
+
+        @BeforeEach
+        void saveTheCriteria() {
+            criteria.insert(JUDGED_WITH);
+        }
+
+        private Vacancy waiting(String externalId, int dayOfNovember) {
+            jobsch.withText(externalId, "Java and Spring " + externalId + ".");
+            return vacancies.insert(Vacancy.discover(
+                    VacancyCardFixture.create()
+                            .withExternalId(externalId)
+                            .withPostedAt(LocalDate.of(2026, 11, dayOfNovember))
+                            .build(),
+                    VacancyCardFixture.RULES,
+                    null,
+                    NOW));
+        }
+
+        private void judged(String externalId, int dayOfNovember, CardAdvice advice) {
+            Vacancy vacancy = waiting(externalId, dayOfNovember);
+            vacancy.judgeCard(advice, JUDGED_WITH.version(), NOW);
+            vacancies.update(vacancy);
+        }
+
+        private void returnedByUser(String externalId, int dayOfNovember) {
+            Vacancy vacancy = waiting(externalId, dayOfNovember);
+            vacancy.rejectByCard(List.of(new RuleBreach("role", vacancy.role(), "Role")), JUDGED_WITH, NOW);
+            vacancy.returnToEvaluation(Actor.USER, NOW);
+            vacancies.update(vacancy);
+        }
+
+        @Test
+        void start_putOffByCard_fetchesItAfterTheOthers() {
+            judged("a1", 13, CardAdvice.LATER);
+            waiting("a2", 10);
+            judged("a3", 11, CardAdvice.DOWNLOAD);
+            returnedByUser("a4", 12);
+
+            service().start(CollectCommand.ALL);
+
+            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts("a4", "a3", "a2", "a1");
+        }
+
+        @Test
+        void start_putOffUnderOtherFilterRules_fetchesItInItsPlace() {
+            judged("a1", 13, CardAdvice.LATER);
+            waiting("a2", 10);
+            criteria.insert(JUDGED_WITH.next(
+                    CriteriaFixture.create().withNotes("No agencies").build(), NOW));
+
+            service().start(CollectCommand.ALL);
+
+            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts("a1", "a2");
+        }
+
+        @Test
+        void start_putOffUnderOtherPointRules_staysLast() {
+            judged("a1", 13, CardAdvice.LATER);
+            waiting("a2", 10);
+            criteria.insert(JUDGED_WITH.next(
+                    CriteriaFixture.create().withPlusWeight(1, 3).build(), NOW));
+
+            service().start(CollectCommand.ALL);
+
+            SourceRequestsAssert.assertThat(jobsch).hasFetchedTexts("a2", "a1");
+        }
+    }
 
     @Nested
     class Cards {

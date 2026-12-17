@@ -24,6 +24,7 @@ function stats(overrides: Partial<Stats> = {}): Stats {
     fetched: 31,
     passedFilters: 21,
     filteredOut: 10,
+    cardFiltered: 0,
     shortlisted: 4,
     rejected: 9,
     applied: 1,

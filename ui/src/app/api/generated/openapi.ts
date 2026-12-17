@@ -1910,7 +1910,7 @@ export interface components {
             readonly verdict: components["schemas"]["FilterResultVerdict"];
         };
         /** @enum {string} */
-        readonly FilterResultStep: "filter" | "rating";
+        readonly FilterResultStep: "card" | "filter" | "rating";
         /** @enum {string} */
         readonly FilterResultVerdict: "pass" | "reject";
         readonly FindingBody: {
@@ -1953,7 +1953,7 @@ export interface components {
             readonly waiting: boolean;
         };
         /** @enum {string} */
-        readonly FunnelBranchKey: "pending" | "title_rejected" | "company_blocked" | "merged" | "filtered" | "to_evaluate" | "new" | "watched" | "to_apply" | "rejected" | "closed" | "unseen";
+        readonly FunnelBranchKey: "pending" | "title_rejected" | "company_blocked" | "card_filtered" | "merged" | "filtered" | "to_evaluate" | "new" | "watched" | "to_apply" | "rejected" | "closed" | "unseen";
         readonly FunnelStepBody: {
             readonly branches: readonly components["schemas"]["FunnelBranchBody"][];
             /** Format: int32 */
@@ -2898,6 +2898,8 @@ export interface components {
             readonly applied: number;
             /** Format: int32 */
             readonly appliedTotal: number;
+            /** Format: int32 */
+            readonly cardFiltered: number;
             /** Format: int32 */
             readonly fetched: number;
             /** Format: int32 */

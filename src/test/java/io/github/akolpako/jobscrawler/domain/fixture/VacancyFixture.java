@@ -11,6 +11,7 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
 import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardMark;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -80,6 +81,7 @@ public final class VacancyFixture {
     private List<String> placeIds = List.of();
     private boolean watched;
     private ClosedReason closedReason = ClosedReason.TAKEN_DOWN;
+    private @Nullable CardMark cardMark;
 
     private VacancyFixture() {}
 
@@ -234,6 +236,20 @@ public final class VacancyFixture {
 
     public VacancyFixture discovered() {
         return in(VacancyStatus.DISCOVERED);
+    }
+
+    /** What the check of the card left on a {@code discovered} vacancy; not judged unless set. */
+    public VacancyFixture withCardMark(@Nullable CardMark cardMark) {
+        this.cardMark = cardMark;
+        return this;
+    }
+
+    /** Filtered out by the check of the card for {@code criterion}, with no text. */
+    public VacancyFixture filteredByCard(String criterion, String quote, int criteriaVersion) {
+        in(VacancyStatus.FILTERED);
+        this.filter = FilterResult.rejectedByCard(List.of(new RuleBreach(criterion, quote)), List.of());
+        this.criteriaVersion = criteriaVersion;
+        return this;
     }
 
     /** The employer took it down before its text was downloaded: {@code closed}, never rated. */
@@ -414,7 +430,8 @@ public final class VacancyFixture {
             case APPLIED -> new VacancyState.Applied(preparation);
             case CLOSED -> new VacancyState.Closed(preparation, closedReason);
             case MERGED -> new VacancyState.Merged(Objects.requireNonNull(primaryId, "merged needs a primary"));
-            case DISCOVERED, FETCHED, PASSED, FILTERED, NEW, SHORTLISTED -> VacancyState.of(status);
+            case DISCOVERED -> new VacancyState.Discovered(cardMark);
+            case FETCHED, PASSED, FILTERED, NEW, SHORTLISTED -> VacancyState.of(status);
         };
     }
 

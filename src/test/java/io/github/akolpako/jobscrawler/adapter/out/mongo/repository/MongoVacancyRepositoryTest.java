@@ -29,6 +29,8 @@ import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardAdvice;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardMark;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.FileRef;
@@ -313,6 +315,56 @@ class MongoVacancyRepositoryTest extends VacancyRepositoryContract {
                 VacancyDocument.COLLECTION);
 
         assertThat(repository.findById(id)).get(VacancyAssert.VACANCY).isClosedFor(ClosedReason.TAKEN_DOWN);
+    }
+
+    @Test
+    void update_judgedCard_storesAdviceAndCriteriaVersion() {
+        String id = StoredVacancies.store(
+                        repository, VacancyFixture.create().withCardMark(new CardMark.Judged(CardAdvice.LATER, 3, NOW)))
+                .id();
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, id)
+                .hasField("card.advice", "later")
+                .hasField("card.criteriaVersion", 3)
+                .hasFields("card.at");
+    }
+
+    @Test
+    void update_returnedByUser_storesUserAdviceWithoutCriteriaVersion() {
+        String id = StoredVacancies.store(
+                        repository, VacancyFixture.create().withCardMark(new CardMark.UserReturned(NOW)))
+                .id();
+
+        documents
+                .assertThat(VacancyDocument.COLLECTION, id)
+                .hasField("card.advice", "user")
+                .hasNoFields("card.criteriaVersion");
+    }
+
+    @Test
+    void findById_discoveredWithoutCard_readsItAsNotJudged() {
+        ObjectId id = new ObjectId();
+        Document stored = storedVacancy(id, "discovered");
+        stored.remove("text");
+        mongo.insert(stored, VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(VacancyAssert.VACANCY)
+                .hasCardMark(null);
+    }
+
+    @Test
+    void findById_cardOnOtherStatus_isNotRead() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                storedVacancy(id, "fetched").append("card", new Document("advice", "user").append("at", NOW)),
+                VacancyDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .get(VacancyAssert.VACANCY)
+                .hasStatus(VacancyStatus.FETCHED)
+                .hasCardMark(null);
     }
 
     @Test

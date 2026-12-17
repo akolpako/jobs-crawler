@@ -88,6 +88,24 @@ class StatsServiceTest {
     }
 
     @Test
+    void stats_filteredByCard_countsApartFromThoseFilteredByTheirText() {
+        store(
+                vacancies,
+                VacancyFixture.create().withDiscoveredAt(IN_WEEK).filteredByCard("role", "Software Engineer", 1));
+        store(
+                vacancies,
+                VacancyFixture.create().withDiscoveredAt(BEFORE).filteredByCard("role", "Software Engineer", 1));
+        store(vacancies, journeys.discovered(IN_WEEK).filtered("language"));
+        store(vacancies, journeys.discovered(IN_WEEK).companyBlocked());
+
+        Stats stats = service.stats(MONDAY_9_NOV, SUNDAY_15_NOV);
+
+        assertThat(stats)
+                .extracting(Stats::cardFiltered, Stats::filteredOut, Stats::fetched)
+                .containsExactly(1, 1, 1);
+    }
+
+    @Test
     void stats_mergedFoundBeforePeriod_isNotCounted() {
         store(vacancies, journeys.discovered(BEFORE).merged("vacancy-1"));
 

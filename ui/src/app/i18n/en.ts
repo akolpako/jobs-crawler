@@ -2289,6 +2289,7 @@ export const en = {
         pending: 'pending',
         title_rejected: 'filtered',
         company_blocked: 'blocked',
+        card_filtered: 'card',
         merged: 'merged',
         filtered: 'filtered',
         to_evaluate: 'to evaluate',
@@ -2303,6 +2304,7 @@ export const en = {
         pending: (n: number) => `${num(n)} not loaded yet`,
         title_rejected: (n: number) => `${num(n)} filtered by title`,
         company_blocked: (n: number) => `${num(n)} filtered by a blocked company`,
+        card_filtered: (n: number) => `${num(n)} filtered by the card`,
         merged: (n: number) => `${num(n)} merged with an earlier posting`,
         filtered: (n: number) => `${num(n)} filtered by hard rules`,
         to_evaluate: (n: number) =>

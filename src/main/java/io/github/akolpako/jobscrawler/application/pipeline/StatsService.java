@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRe
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyTrace;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyTraces;
 import io.github.akolpako.jobscrawler.application.shared.PipelineClock;
+import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.RejectReason;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.tracker.Application;
@@ -103,6 +104,7 @@ public class StatsService implements StatsUseCase {
                 count(all, inPeriod, VacancyStatus.DISCOVERED, VacancyStatus.FETCHED),
                 count(all, inPeriod, VacancyStatus.FETCHED, VacancyStatus.PASSED),
                 count(all, inPeriod, VacancyStatus.FETCHED, VacancyStatus.FILTERED),
+                count(all, inPeriod.and(StatsService::byRule), VacancyStatus.DISCOVERED, VacancyStatus.FILTERED),
                 count(all, inPeriod, VacancyStatus.NEW, VacancyStatus.SHORTLISTED),
                 count(all, inPeriod, null, VacancyStatus.REJECTED),
                 applied,
@@ -118,6 +120,14 @@ public class StatsService implements StatsUseCase {
                 .max(Comparator.comparing(trace -> trace.history().getLast().at()))
                 .map(VacancyTrace::rejectLabel)
                 .orElseGet(() -> RejectReason.labelOf(key));
+    }
+
+    /**
+     * Whether a hard rule made the move: a blocked company filters out a vacancy without a text too, and that is no
+     * rejection by the card.
+     */
+    private static boolean byRule(StatusChange change) {
+        return !change.rules().contains(Criteria.HardRule.COMPANY_BLOCKED);
     }
 
     /** Vacancies with a move to {@code to} in the period; from {@code from}, or from anywhere when it is null. */

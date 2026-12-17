@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.wiring;
 import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.CollectPreparation;
 import io.github.akolpako.jobscrawler.application.collect.CollectService;
+import io.github.akolpako.jobscrawler.application.collect.CollectStores;
 import io.github.akolpako.jobscrawler.application.collect.DuplicateRecheckService;
 import io.github.akolpako.jobscrawler.application.collect.LaunchRuns;
 import io.github.akolpako.jobscrawler.application.collect.Registries;
@@ -23,6 +24,7 @@ import io.github.akolpako.jobscrawler.application.port.out.collect.SourceNames;
 import io.github.akolpako.jobscrawler.application.port.out.collect.VacancySource;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.ApplicationRepository;
 import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyRepository;
@@ -61,9 +63,13 @@ class CollectUseCaseConfiguration {
     }
 
     @Bean
-    SourceCollections sourceCollections(
-            VacancyRepository vacancies, RunRepository runs, Registries registries, SourcePacing pacing, Clock clock) {
-        return new SourceCollections(vacancies, runs, registries, pacing, clock);
+    CollectStores collectStores(VacancyRepository vacancies, RunRepository runs, CriteriaRepository criteria) {
+        return new CollectStores(vacancies, runs, criteria);
+    }
+
+    @Bean
+    SourceCollections sourceCollections(CollectStores stores, Registries registries, SourcePacing pacing, Clock clock) {
+        return new SourceCollections(stores, registries, pacing, clock);
     }
 
     @Bean

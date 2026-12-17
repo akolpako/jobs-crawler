@@ -15,12 +15,15 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
+import io.github.akolpako.jobscrawler.domain.evaluation.RuleBreach;
 import io.github.akolpako.jobscrawler.domain.fixture.CvCheckFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyCardFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardAdvice;
+import io.github.akolpako.jobscrawler.domain.vacancy.CardMark;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.CvCheck;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
@@ -40,9 +43,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 public abstract class VacancyRepositoryContract {
 
@@ -1062,6 +1067,43 @@ public abstract class VacancyRepositoryContract {
         List<Vacancy> found = repository().findDuplicates(DuplicateLink.Kind.DOUBTFUL);
 
         assertThat(found).extracting(Vacancy::id).containsExactly(doubtful.id());
+    }
+
+    private static Stream<CardMark> cardMarks() {
+        return Stream.of(
+                new CardMark.Judged(CardAdvice.DOWNLOAD, 2, LATER),
+                new CardMark.Judged(CardAdvice.LATER, 2, LATER),
+                new CardMark.UserReturned(LATER));
+    }
+
+    @ParameterizedTest
+    @MethodSource("cardMarks")
+    void update_judgedCard_isFoundWithItsMark(CardMark mark) {
+        String id = stored(VacancyFixture.create().withCardMark(mark));
+
+        assertThat(repository().findById(id)).get(VacancyAssert.VACANCY).hasCardMark(mark);
+    }
+
+    @Test
+    void update_filteredByCard_isFoundWithoutText() {
+        String id = stored(VacancyFixture.create().filteredByCard("role", "Software Engineer", 1));
+
+        assertThat(repository().findById(id))
+                .get(VacancyAssert.VACANCY)
+                .isFilteredByCard(new RuleBreach("role", "Software Engineer"));
+    }
+
+    @Test
+    void countFilteredByCard_amongOtherFiltered_countsCardRejectsOnly() {
+        stored(VacancyFixture.create().filteredByCard("role", "Software Engineer", 1));
+        stored(VacancyFixture.create().filteredByCard("level", "Senior", 1));
+        stored(VacancyFixture.create().filteredBy("language", "German C1", 1));
+        stored(VacancyFixture.create().companyBlocked());
+        stored(VacancyFixture.create().discovered());
+
+        int counted = traces().countFilteredByCard();
+
+        assertThat(counted).isEqualTo(2);
     }
 
     @Test

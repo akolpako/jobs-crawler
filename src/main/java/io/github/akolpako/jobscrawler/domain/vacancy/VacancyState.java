@@ -8,8 +8,9 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The status of a vacancy with what only that status has: the fail word of a rejected title, the user's reason to
- * turn the vacancy down, the preparation of the application. A status and data it cannot have do not build.
+ * The status of a vacancy with what only that status has: the mark of a card, the fail word of a rejected title, the
+ * user's reason to turn the vacancy down, the preparation of the application. A status and data it cannot have do not
+ * build.
  */
 public sealed interface VacancyState {
 
@@ -23,7 +24,7 @@ public sealed interface VacancyState {
 
     /** The state of {@code status}, which carries nothing of its own. */
     static VacancyState of(VacancyStatus status) {
-        return new Plain(status);
+        return status == VacancyStatus.DISCOVERED ? new Discovered(null) : new Plain(status);
     }
 
     /**
@@ -35,7 +36,6 @@ public sealed interface VacancyState {
 
         /** The statuses that carry nothing of their own. */
         public static final Set<VacancyStatus> STATUSES = EnumSet.of(
-                VacancyStatus.DISCOVERED,
                 VacancyStatus.FETCHED,
                 VacancyStatus.PASSED,
                 VacancyStatus.FILTERED,
@@ -47,6 +47,19 @@ public sealed interface VacancyState {
             if (!STATUSES.contains(status)) {
                 throw new IllegalArgumentException("A vacancy " + status + " carries data of its status");
             }
+        }
+    }
+
+    /**
+     * Waits for its text.
+     *
+     * @param card what is known about its card; {@code null} for a card not judged
+     */
+    record Discovered(@Nullable CardMark card) implements VacancyState {
+
+        @Override
+        public VacancyStatus status() {
+            return VacancyStatus.DISCOVERED;
         }
     }
 

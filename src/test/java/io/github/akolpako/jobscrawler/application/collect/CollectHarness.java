@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeApplicationRepository
 import io.github.akolpako.jobscrawler.application.fake.FakeCollectLock;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyLogoStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeCompanyRepository;
+import io.github.akolpako.jobscrawler.application.fake.FakeCriteriaRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeDuplicateDecisionRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeHomePageReader;
 import io.github.akolpako.jobscrawler.application.fake.FakeLimitResets;
@@ -67,6 +68,7 @@ abstract class CollectHarness {
     final FakeCompanyLogoStore logos = new FakeCompanyLogoStore();
     final FakeLogoDownloader logoDownloader = new FakeLogoDownloader();
     final FakeCollectLock collectLock = new FakeCollectLock();
+    final FakeCriteriaRepository criteria = new FakeCriteriaRepository();
     final List<Duration> sleeps = new ArrayList<>();
     final FakeVacancySource jobsch = new FakeVacancySource("jobsch");
     final FakeVacancySource swissdevjobs = new FakeVacancySource("swissdevjobs");
@@ -88,8 +90,7 @@ abstract class CollectHarness {
     CollectService service() {
         CollectJournal collectJournal = new CollectJournal(journal, resets, clock);
         SourceCollections collections = new SourceCollections(
-                vacancies,
-                journal,
+                new CollectStores(vacancies, journal, criteria),
                 new Registries(
                         registry,
                         new PlaceLocator(placesInUse, vacancies, clock),

@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * @param verdict     {@code pass} or {@code reject}
  * @param rules       the hard rules of a rejection, each with the phrase it rests on; empty for a pass
  * @param unconfirmed the rules the agent named whose quote is not in the vacancy, so they did not count
- * @param step        the evaluation step that judged the hard filters: {@code filter} or {@code rating}
+ * @param step        the evaluation step that judged the hard filters: {@code card}, {@code filter} or {@code rating}
  */
 record FilterBody(
         @KeysOf(FilterResult.Verdict.class) String verdict,

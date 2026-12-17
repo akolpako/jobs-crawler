@@ -333,6 +333,15 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
         return counts;
     }
 
+    @Override
+    public int countFilteredByCard() {
+        Query filtered = query(where("status")
+                .is(Keys.of(VacancyStatus.FILTERED))
+                .and("filter.step")
+                .is(Keys.of(FilterResult.Step.CARD)));
+        return Math.toIntExact(mongo.count(filtered, VacancyDocument.class));
+    }
+
     private static List<String> ruleKeys(@Nullable List<String> stored) {
         return stored == null ? List.of() : List.copyOf(stored);
     }

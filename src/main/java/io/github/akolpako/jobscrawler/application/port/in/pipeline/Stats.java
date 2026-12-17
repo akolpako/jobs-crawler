@@ -16,6 +16,7 @@ import java.util.Objects;
  * @param fetched       vacancies whose text was downloaded in the period
  * @param passedFilters vacancies the hard filters passed in the period
  * @param filteredOut   vacancies the hard filters filtered out in the period
+ * @param cardFiltered  vacancies rejected by their card in the period, before their text was downloaded
  * @param shortlisted   vacancies the user shortlisted in the period
  * @param rejected      vacancies the user rejected in the period
  * @param applied       applications sent in the period, also those outside the pipeline
@@ -32,6 +33,7 @@ public record Stats(
         int fetched,
         int passedFilters,
         int filteredOut,
+        int cardFiltered,
         int shortlisted,
         int rejected,
         int applied,

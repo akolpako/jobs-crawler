@@ -76,7 +76,7 @@ public class PipelineService implements PipelineUseCase {
                 stages.apply().applied(),
                 attention,
                 open,
-                FunnelSummary.of(all, byStatus, collected.companyBlocked()));
+                FunnelSummary.of(all, byStatus, collected.companyBlocked(), traces.countFilteredByCard()));
     }
 
     /** The status a closed vacancy was in before; {@code null} for a history that does not show it. */

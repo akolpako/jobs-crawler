@@ -38,6 +38,8 @@ export function isSkipped(run: Run): boolean {
 export type RunPause = Schemas['RunPauseBody'];
 
 export type RunMark = Schemas['RunMark'];
+export type CardCheck = NonNullable<Run['cardCheck']>;
+export type CardCheckOutcome = NonNullable<CardCheck['outcome']>;
 
 /** The mark of a run in words of the catalog; the key in words for a mark the catalog does not know. */
 export function runMarkWord(words: Catalog['shared']['runMarks'], mark: string): string {

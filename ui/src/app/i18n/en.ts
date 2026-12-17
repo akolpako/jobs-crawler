@@ -1956,6 +1956,36 @@ export const en = {
         collectAgain: 'Collect again',
       },
       labels: { blocked: 'Blocked', idle: 'Did not run', info: 'Worth knowing' },
+      cardCheck: {
+        title: 'Card check',
+        checked: 'Checked',
+        filtered: 'Filtered',
+        deferred: 'Deferred',
+        unanswered: 'Unanswered',
+        model: 'Model',
+        tokens: 'Tokens',
+        tokensLine: (input: string, output: string) => `${input} in, ${output} out`,
+        cost: 'Cost',
+        /** Why the check of a source stopped; `error` is what the server wrote down. */
+        stopped: {
+          limit_cards: (name: string) =>
+            `${name}: the card check reached its limit of cards for one run.`,
+          limit_cost: (name: string) =>
+            `${name}: the card check reached its limit of money for one run.`,
+          limit_time: (name: string) =>
+            `${name}: the card check reached its limit of time for one run.`,
+          no_key: (name: string) => `${name}: the card check did not run without an Anthropic key.`,
+          model_unavailable: (name: string) =>
+            `${name}: the card check did not run, no model of Anthropic is open to this key.`,
+          price_unknown: (name: string) =>
+            `${name}: the card check did not run, the price of the model is not known.`,
+          provider_error: (name: string, error: string | null) =>
+            `${name}: the card check stopped, the request to Anthropic failed${error ? ` (${error})` : ''}.`,
+          malformed_reply: (name: string) =>
+            `${name}: the card check stopped, the answer of the model could not be read.`,
+        },
+        fixes: { addKey: 'Add key', chooseModels: 'Choose models' },
+      },
       newVacancies: 'New vacancies',
       newOf: (shown: number, total: number) => `${num(shown)} of ${num(total)}`,
       allNew: (n: number) => `All ${num(n)}`,

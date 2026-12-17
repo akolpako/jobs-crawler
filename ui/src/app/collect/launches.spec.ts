@@ -9,7 +9,7 @@ import {
   SourceRow,
 } from './launches';
 import { en } from '../i18n/en';
-import { at, launch, pausedRun, refusal, run, source } from './test-data';
+import { at, cardCheck, launch, pausedRun, refusal, run, source } from './test-data';
 import { Formats } from '../i18n/i18n';
 import { ru } from '../i18n/ru';
 
@@ -360,6 +360,34 @@ describe('launchProblems', () => {
         fix: 'Collect again',
         act: 'collect',
       },
+    ]);
+  });
+
+  it('keeps a run whose card check failed successful and says why it stopped', () => {
+    const checked = run({ cardCheck: cardCheck({ outcome: 'malformed_reply' }) });
+    const start = launch({ runs: [checked] });
+
+    expect(launchRow(WORDS, start, names, NOON).status).toBe('ok');
+    expect(launchProblems(WORDS, start, names, NOON, [])).toEqual([
+      {
+        status: 'warn',
+        text: 'jobs.ch: the card check stopped, the answer of the model could not be read.',
+      },
+    ]);
+  });
+
+  it('names what failed a run, not the card check that came before', () => {
+    const failed = run({
+      status: 'failed',
+      errors: ['jobsch card check: Anthropic is not available', 'search timed out three times'],
+      cardCheck: cardCheck({ outcome: 'provider_error' }),
+    });
+
+    const problems = launchProblems(WORDS, launch({ runs: [failed] }), names, NOON, []);
+
+    expect(problems.map((problem) => problem.text)).toEqual([
+      'jobs.ch failed (search timed out three times).',
+      'jobs.ch: the card check stopped, the request to Anthropic failed (Anthropic is not available).',
     ]);
   });
 

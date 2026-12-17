@@ -10,7 +10,17 @@ import { Launch, LaunchPage } from '../api/run';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { RunsPage, RUNNING_POLL_MS } from './runs-page';
-import { at, launch, pausedRun, refusal, request, run, runRequests, source } from './test-data';
+import {
+  at,
+  cardCheck,
+  launch,
+  pausedRun,
+  refusal,
+  request,
+  run,
+  runRequests,
+  source,
+} from './test-data';
 import { summary } from '../review/test-data';
 import { flushProblem } from '../api/problem-testing';
 import { tipOf } from '../shared/tip/tip-testing';
@@ -663,6 +673,22 @@ describe('RunsPage', () => {
     expect(before).not.toContain(null);
     expect(clocks()[0]).toBe(before[0]);
     expect(clocks()[1]).toBe(before[1]);
+  });
+
+  it('shows the card check of the start, and no block for a start without one', async () => {
+    await answerLaunches([
+      launch({ runs: [run({ cardCheck: cardCheck() })] }),
+      launch({ launchId: 'l2' }),
+    ]);
+
+    const block = pane().querySelector('.card-checks');
+
+    expect(block?.querySelector('h3')?.textContent).toBe('Card check');
+    expect(block?.textContent).toContain('claude-haiku-4-5');
+
+    await pickRow(1);
+
+    expect(pane().querySelector('.card-checks')).toBeNull();
   });
 
   describe('the requests of a source', () => {

@@ -1,4 +1,6 @@
 - heading /Today \d+:\d+/ [level=2]
+- list:
+  - listitem: "Worth knowing jobs.ch: the card check reached its limit of time for one run."
 - region "By source":
   - region "By source":
     - table "By source":
@@ -41,3 +43,20 @@
           - cell "0"
           - cell /\d+/
           - cell /\d+/
+- heading "Card check" [level=3]
+- term: Source
+- definition: jobs.ch
+- term: Checked
+- definition: /\d+/
+- term: Filtered
+- definition: "6"
+- term: Deferred
+- definition: "3"
+- term: Unanswered
+- definition: "1"
+- term: Model
+- definition: claude-haiku-4-5
+- term: Tokens
+- definition: /[\d,.]+[bkmBKM]+ in, \d+ out/
+- term: Cost
+- definition: /\$\d+\.\d+/

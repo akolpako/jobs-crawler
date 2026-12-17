@@ -6,6 +6,7 @@ import type { AttentionItem } from '../digest/attention/attention';
 import { KvPair } from '../shared/kv/kv';
 import { RunDay, RunRow } from '../shared/run-list/run-list';
 import { StatusKind } from '../shared/status-icon/status-icon';
+import { cardCheckProblem } from './card-check';
 import { pauseWords } from './cooldown-words';
 
 type Words = Catalog['collect'];
@@ -229,7 +230,7 @@ export function launchProblems(
     const name = names(run.source);
     if (isSkipped(run)) return skipProblem(words, run, name, now);
     const source = sources.find((each) => each.id === run.source);
-    return runProblems(words.w, run, name, source);
+    return [...runProblems(words.w, run, name, source), ...cardCheckProblem(words, run, name)];
   });
 }
 
@@ -264,10 +265,12 @@ function runProblems(
     return [{ status: 'warn', text: p.throttled(name, code), ...settings }];
   }
   if (run.status === 'failed') {
+    // A card check writes its errors before the texts are read: what failed the run stands after them.
+    const cause = run.cardCheck ? run.errors.at(-1) : run.errors[0];
     return [
       {
         status: 'fail',
-        text: p.failed(name, run.errors[0] ?? null),
+        text: p.failed(name, cause ?? null),
         fix: fix.collectAgain,
         act: 'collect',
       },

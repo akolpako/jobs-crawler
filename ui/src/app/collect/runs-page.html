@@ -181,6 +181,14 @@
         </app-data-table>
       </section>
     }
+    @if (run.cardChecks.length > 0) {
+      <section class="card-checks">
+        <h3>{{ t().collect.runs.cardCheck.title }}</h3>
+        @for (check of run.cardChecks; track check.id) {
+          <app-kv [pairs]="check.pairs" />
+        }
+      </section>
+    }
     @if (freshRows().length > 0) {
       <section>
         <h3>

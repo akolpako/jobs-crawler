@@ -24,6 +24,7 @@ import { I18n } from '../i18n/i18n';
 import { problemMessage } from '../api/problem';
 import { PipelineStore } from '../pipeline/pipeline-store';
 import { Confirmation } from '../shared/confirm/confirmation';
+import { cardCheckFacts } from './card-check';
 import { CollectMessage, collectMessage, SkippedStart } from './collect-message';
 import { CollectAsk, collectQuestion, collectRequest } from './collect-question';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
@@ -57,6 +58,7 @@ import { rawStatus } from './raw-page';
 import { RunRequestsDialog } from './run-requests/run-requests-dialog';
 import { SideReads } from './side-reads';
 import { RunList } from '../shared/run-list/run-list';
+import { Kv } from '../shared/kv/kv';
 
 /** How often the runs are read again while one is in progress. */
 export const RUNNING_POLL_MS = 2000;
@@ -89,6 +91,7 @@ const NEW_SHOWN = 3;
     Tip,
     Who,
     RunRequestsDialog,
+    Kv,
   ],
   templateUrl: './runs-page.html',
   styleUrl: './runs-page.css',
@@ -193,6 +196,7 @@ export class RunsPage {
       launch,
       title: `${dayLabel(words, new Date(launch.startedAt), now)} ${row.title.split(',')[0]}`,
       problems: launchProblems(words, launch, names, now, this.sourceList()),
+      cardChecks: cardCheckFacts(words, launch.runs, names),
       sources,
       table: sources.map((data): TableRow<SourceRow> => ({ key: data.id, data })),
       fresh: launch.dryRun ? 0 : fresh,

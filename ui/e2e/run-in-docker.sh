@@ -14,12 +14,36 @@
 # jobs-crawler-e2e=<name of the run>, so leftovers of a killed run are found with
 # `docker ps -a --filter label=jobs-crawler-e2e`.
 # Arguments go to `playwright test`, e.g. `npm run e2e:docker -- review.e2e.ts --update-snapshots=changed`.
+#
+# `ui/e2e/run-in-docker.sh --images` starts nothing: it prints the images a run would use, one per line as
+# `<image> <platform>`, `-` for a platform the run does not set (the machine's own). The warm-up of the CI runners
+# reads it, so the call and the format change only together with it. It needs node, but no node_modules, Docker or
+# network. If the version of Playwright cannot be read from package-lock.json, it prints nothing to stdout, gives
+# the reason on stderr and exits non-zero.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ui="$PWD"
 root="$(dirname "$ui")"
 
-version="$(node -p "require('@playwright/test/package.json').version")"
+# The lock file, not node_modules: --images works before `npm ci`.
+version="$(node -e '
+const version = require("./package-lock.json").packages?.["node_modules/@playwright/test"]?.version;
+if (!version) {
+    console.error("ui/package-lock.json has no version of @playwright/test");
+    process.exit(1);
+}
+process.stdout.write(version);
+')"
+# The tags of docker-compose.yml and of the Dockerfile's runtime stage.
+mongo_image=mongo:8
+server_image=eclipse-temurin:25-jre-alpine
+browser_image="mcr.microsoft.com/playwright:v$version-noble"
+browser_platform=linux/arm64
+if [ "${1:-}" = --images ]; then
+    printf '%s %s\n' "$mongo_image" - "$server_image" - "$browser_image" "$browser_platform"
+    exit 0
+fi
+
 core="$(dirname "$(node -p "require.resolve('playwright-core/package.json')")")"
 export E2E_WORKERS="${E2E_WORKERS:-$([ -n "${CI:-}" ] && echo 2 || echo 4)}"
 workers="$E2E_WORKERS"
@@ -35,10 +59,6 @@ label="jobs-crawler-e2e=$run"
 browser_memory="$((700 * workers + 400))m"
 server_memory=1g
 mongo_memory=512m
-# The tags of docker-compose.yml and of the Dockerfile's runtime stage.
-mongo_image=mongo:8
-server_image=eclipse-temurin:25-jre-alpine
-browser_image="mcr.microsoft.com/playwright:v$version-noble"
 
 cleanup() {
     local status=$?
@@ -82,7 +102,7 @@ docker run -d --rm --name "$run-mongo" --label "$label" --memory "$mongo_memory"
     -p "127.0.0.1:$first_port-$last_port:$first_port-$last_port" -p 127.0.0.1::3000 \
     "$mongo_image" --wiredTigerCacheSizeGB 0.25 >/dev/null
 docker run -d --init --name "$run-browser" --label "$label" --memory "$browser_memory" \
-    --network "container:$run-mongo" --platform linux/arm64 -v "$core:/opt/playwright-core:ro" \
+    --network "container:$run-mongo" --platform "$browser_platform" -v "$core:/opt/playwright-core:ro" \
     --user pwuser --workdir /home/pwuser "$browser_image" \
     node /opt/playwright-core/cli.js run-server --port 3000 --host 0.0.0.0 >/dev/null
 browser_port="$(docker port "$run-mongo" 3000/tcp | head -1)"

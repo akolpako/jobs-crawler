@@ -36,6 +36,7 @@
 - heading "Funnelall time" [level=2]
 - 'group /Funnel, all time: Found \d+, Fully loaded \d+, Rated \d+, Shortlisted 2, Applied 0/':
   - img "9 not loaded yet": 9 pending
+  - img "1 filtered by the card": 1 card
   - img "1 merged with an earlier posting": 1 merged
   - img "1 not seen in searches for 30 days": 1 not seen
   - img "1 filtered by hard rules": 1 filtered

@@ -13,6 +13,8 @@ import {
   test,
 } from './fixtures';
 
+const BY_CARD = 'Backend Engineer (German C1)';
+
 /**
  * Evaluate on the fixed vacancies of `E2eData`: every view is a list and a pane, which a phone opens under the current
  * row.
@@ -31,6 +33,13 @@ async function openTwoRules(page: Page): Promise<void> {
   await page.goto('/evaluate?view=filtered');
   await screen(page).rows.filter({ hasText: 'Junior Java Developer' }).click();
   await expect(screen(page).pane.locator('h3')).toHaveText('Junior Java Developer');
+}
+
+/** Evaluate → Filtered with the vacancy `E2eData` filtered out by its card selected. */
+async function openByCard(page: Page): Promise<void> {
+  await page.goto('/evaluate?view=filtered');
+  await screen(page).rows.filter({ hasText: BY_CARD }).click();
+  await expect(screen(page).pane.locator('h3')).toHaveText(BY_CARD);
 }
 
 test.describe('Evaluate', () => {
@@ -134,6 +143,26 @@ test.describe('Evaluate', () => {
     ]);
     await expectAccessible(page, 'app-evaluate-page');
   });
+
+  test('filtered by the card: the rule, its quote and no text, and back in the queue for the text', async ({
+    page,
+  }) => {
+    await openByCard(page);
+    const { rows, pane } = screen(page);
+
+    await expect(pane).toContainText('Filtered by the card.');
+    await expect(pane.locator('app-chip .chip')).toHaveText(['Minus: Language']);
+    await expect(pane.locator('app-quote')).toHaveText(['German C1']);
+    await expect(pane.locator('app-vacancy-text')).toHaveText('The text was not loaded.');
+    await expectAccessible(page, 'app-evaluate-page');
+
+    await pane.getByRole('button', { name: 'Return to the queue' }).click();
+
+    await expect(page.locator('app-evaluate-page [aria-live]').first()).toContainText(
+      `${BY_CARD} is back in the queue: the next collection loads its text.`,
+    );
+    await expect(rows.filter({ hasText: BY_CARD })).toHaveCount(0);
+  });
 });
 
 test.describe('Evaluate, structure', () => {
@@ -176,6 +205,13 @@ test.describe('Evaluate on a phone', () => {
     await expect(page).toHaveScreenshot('evaluate-filtered-two-rules-phone.png', {
       fullPage: true,
     });
+  });
+
+  test('shows a vacancy filtered by the card without its text', async ({ page }) => {
+    await openByCard(page);
+    await expect(page.locator('app-vacancy-text')).toHaveText('The text was not loaded.');
+    await expectAccessible(page, 'app-evaluate-page');
+    await expect(page).toHaveScreenshot('evaluate-filtered-by-card-phone.png', { fullPage: true });
   });
 
   for (const view of ['filtered', 'rated&key=green', 'waiting', 'runs']) {

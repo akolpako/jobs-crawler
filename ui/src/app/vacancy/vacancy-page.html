@@ -156,6 +156,9 @@
           <h2>
             {{ t().vacancy.whyFiltered }}<small>{{ rulesBadge(filterRules()) }}</small>
           </h2>
+          @if (byCard()) {
+            <p class="note">{{ t().shared.filter.cardNote }}</p>
+          }
           @for (rule of filterQuotes(); track rule.criterion) {
             <app-quote [text]="rule.quote" [cite]="quoteCite(rule.criterion, v.filter?.step)" />
           }
@@ -211,6 +214,7 @@
         <h2>{{ t().review.vacancyText }}</h2>
         <app-vacancy-text
           [text]="v.text"
+          [emptyText]="byCard() ? t().shared.filter.textNotLoaded : null"
           [quotes]="filterQuoteTexts()"
           [minuses]="minuses()"
           [translation]="v.translation"

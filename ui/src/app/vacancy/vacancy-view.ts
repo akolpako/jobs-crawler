@@ -3,7 +3,13 @@ import { keyLabel } from '../shared/key-label';
 import type { Catalog } from '../i18n/en';
 import { markHint, systemFlagLabel } from '../shared/mark-words';
 import { RedFlagFact } from '../api/company';
-import { DuplicateLink, Finding, StatusChange, VacancyDetail } from '../api/vacancy';
+import {
+  COMPANY_BLOCKED,
+  DuplicateLink,
+  Finding,
+  StatusChange,
+  VacancyDetail,
+} from '../api/vacancy';
 import { chipText, JudgedRule, scoreBreakdown } from '../shared/score/score';
 import { RuleChip } from '../shared/rating-why/rating-why';
 import { TimelineEvent } from '../shared/timeline/timeline';
@@ -128,12 +134,23 @@ function changeWords(w: VacancyWords, change: StatusChange): string {
     : words;
 }
 
+/** A move of the screening that the statuses alone do not tell; null for any other. */
+function screeningWords(w: VacancyWords, change: StatusChange): string | null {
+  const { from, to } = change;
+  if (from === 'filtered' && to === 'discovered') return w.moves.backToLoad;
+  if (to !== 'filtered') return null;
+  if (from === 'passed') return w.moves.filteredAtRating;
+  const byCard = from === 'discovered' && !change.rules.includes(COMPANY_BLOCKED);
+  return byCard ? w.moves.filteredByCard : null;
+}
+
 function moveWords(w: VacancyWords, change: StatusChange): string {
   const { from, to } = change;
   if (from === 'merged') return w.moves.split;
   if (from === 'title_rejected') return w.moves.letThrough;
   if (to === 'fetched' && from !== null && from !== 'discovered') return w.moves.backInQueue;
-  if (to === 'filtered' && from === 'passed') return w.moves.filteredAtRating;
+  const screened = screeningWords(w, change);
+  if (screened !== null) return screened;
   if (to === 'new' && from !== 'passed') return w.moves.returned;
   if (to === 'closed' && change.closedReason === 'unseen') return w.moves.closedUnseen;
   if (to === 'discovered' && from === 'closed') return w.moves.seenAgain;

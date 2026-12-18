@@ -37,7 +37,13 @@ import { PlaceName } from '../shared/place/place';
 import { Quote } from '../shared/quote/quote';
 import { Sheet } from '../shared/sheet/sheet';
 import { chipText } from '../shared/score/score';
-import { byBuiltIn, decidedBy, filterQuotes, namesBadge } from '../shared/status-words';
+import {
+  byBuiltIn,
+  decidedBy,
+  filteredByCard,
+  filterQuotes,
+  namesBadge,
+} from '../shared/status-words';
 import { Tip } from '../shared/tip/tip';
 import { VacancyText } from '../shared/vacancy-text/vacancy-text';
 import { markChip } from '../vacancy/vacancy-view';
@@ -166,6 +172,9 @@ import { shownOnce } from '../shared/shown-once';
           </div>
           <section>
             <h4>{{ t().evaluate.filtered.why }}</h4>
+            @if (byCard()) {
+              <p class="note">{{ t().shared.filter.cardNote }}</p>
+            }
             <div class="chips">
               @for (chip of ruleChips(); track $index) {
                 <app-chip kind="minus" [text]="chip.text" [hint]="chip.hint" touch />
@@ -189,6 +198,7 @@ import { shownOnce } from '../shared/shown-once';
             <h4>{{ t().evaluate.vacancyText }}</h4>
             <app-vacancy-text
               [text]="vacancy.text"
+              [emptyText]="byCard() ? t().shared.filter.textNotLoaded : null"
               [quotes]="quoteTexts()"
               [translation]="vacancy.translation"
             />
@@ -334,6 +344,9 @@ export class FilteredView {
     return this.detail.value().marks.map((mark) => markChip(this.t().shared, mark, version));
   });
 
+  protected readonly byCard = computed(
+    () => this.detail.hasValue() && filteredByCard(this.detail.value().filter),
+  );
   /** The quotes of the selected vacancy's rules, one per rule. */
   protected readonly quotes = computed(() =>
     this.detail.hasValue() ? filterQuotes(this.detail.value().filter) : [],
@@ -408,10 +421,10 @@ export class FilteredView {
     this.message.set(null);
     try {
       const vacancy = await this.api.setStatus(id, { status: 'fetched' });
-      this.message.set({
-        kind: 'ok',
-        text: this.t().evaluate.filtered.backInQueue(vacancy.role),
-      });
+      const w = this.t().evaluate.filtered;
+      // With no text it goes back to the collection, not to the filters.
+      const back = vacancy.status === 'discovered' ? w.backToCollect : w.backInQueue;
+      this.message.set({ kind: 'ok', text: back(vacancy.role) });
       this.vacancies.reload();
       this.pipeline.reload();
     } catch (error) {

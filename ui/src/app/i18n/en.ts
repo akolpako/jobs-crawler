@@ -957,6 +957,9 @@ export const en = {
     } satisfies Record<VacancyStatus, string>,
     filter: {
       companyBlocked: 'server, company blocked',
+      byCard: 'card check',
+      cardNote: 'Filtered by the card.',
+      textNotLoaded: 'The text was not loaded.',
       byAgentAtRating: 'agent, rating step',
       byAgentAtFilter: 'agent, filter step',
       byBuiltInAtRating: 'built-in run, rating step',
@@ -1352,6 +1355,7 @@ export const en = {
       applied: 'Marked as applied today. Change the channel and date in Applied.',
       backToReview: 'Back in Review: decide on it there again.',
       returnToQueue: 'Back in the queue of the filters.',
+      returnToCollect: 'Back in the queue: the next collection loads the text.',
       watched: 'Watched: it waits in the Watch list.',
       unwatched: 'Unwatched: back in its band.',
       merged: 'Merged. Split takes it back.',
@@ -1382,6 +1386,8 @@ export const en = {
       split: 'Split from the posting it was merged into',
       letThrough: 'Let through by the title filter',
       backInQueue: 'Back in the queue of the filters',
+      backToLoad: 'Back in the queue for its text',
+      filteredByCard: 'Filtered out by the card',
       filteredAtRating: 'Filtered out at the rating step',
       returned: 'Returned to Review',
       closedUnseen: 'Closed: no search showed it for 30 days',
@@ -2114,6 +2120,8 @@ export const en = {
       ruleTip: (name: string, fail: string) => `${name}. Rejects when: ${fail}`,
       unknownRule: 'Unknown',
       backInQueue: (role: string) => `${role} is back in the queue of the filters.`,
+      backToCollect: (role: string) =>
+        `${role} is back in the queue: the next collection loads its text.`,
     },
     rated: {
       list: 'Rated vacancies',

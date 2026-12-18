@@ -31,9 +31,14 @@ export function byBuiltIn(vacancy: Pick<VacancyDetail, 'history'>, status: Vacan
   return [...vacancy.history].reverse().find((change) => change.to === status)?.by === 'built_in';
 }
 
+/** Whether the check of the card filtered the vacancy out, before its text was downloaded. */
+export function filteredByCard(filter: VacancyDetail['filter']): boolean {
+  return filter?.verdict === 'reject' && filter.step === 'card';
+}
+
 /**
- * Who filtered the vacancy out: the user's block of the company, or the agent or a built-in run at one of the two
- * steps.
+ * Who filtered the vacancy out: the user's block of the company, the check of the card, or the agent or a built-in run
+ * at one of the two steps.
  */
 export function decidedBy(
   words: SharedWords,
@@ -44,6 +49,7 @@ export function decidedBy(
     return words.filter.companyBlocked;
   }
   const w = words.filter;
+  if (filter?.step === 'card') return w.byCard;
   if (builtIn) return filter?.step === 'rating' ? w.byBuiltInAtRating : w.byBuiltInAtFilter;
   return filter?.step === 'rating' ? w.byAgentAtRating : w.byAgentAtFilter;
 }

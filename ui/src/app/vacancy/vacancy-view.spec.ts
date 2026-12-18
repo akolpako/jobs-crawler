@@ -201,6 +201,12 @@ describe('historyEvents', () => {
     ]);
   });
 
+  it('does not put a block of the company down to the card', () => {
+    const blocked = change('discovered', 'filtered', 'system', ['company_blocked']);
+
+    expect(historyEvents(en.vacancy, [blocked])[0].status).toBe('Filtered out: Company blocked');
+  });
+
   it('says what happened and who did it', () => {
     expect(
       historyEvents(en.vacancy, [change(null, 'discovered'), change('new', 'shortlisted', 'user')]),
@@ -216,6 +222,8 @@ describe('historyEvents', () => {
     ['title_rejected', 'discovered', 'Let through by the title filter'],
     ['fetched', 'passed', 'Passed the filter'],
     ['fetched', 'filtered', 'Filtered out'],
+    ['discovered', 'filtered', 'Filtered out by the card'],
+    ['filtered', 'discovered', 'Back in the queue for its text'],
     ['passed', 'filtered', 'Filtered out at the rating step'],
     ['filtered', 'fetched', 'Back in the queue of the filters'],
     ['new', 'fetched', 'Back in the queue of the filters'],

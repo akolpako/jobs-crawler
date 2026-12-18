@@ -938,6 +938,9 @@ export const de: Catalog = {
     },
     filter: {
       companyBlocked: 'Server, Firma gesperrt',
+      byCard: 'Prüfung der Karte',
+      cardNote: 'Anhand der Karte aussortiert.',
+      textNotLoaded: 'Der Text wurde nicht geladen.',
       byAgentAtRating: 'Agent, Bewertungsschritt',
       byAgentAtFilter: 'Agent, Filterschritt',
       byBuiltInAtRating: 'eingebauter Lauf, Bewertungsschritt',
@@ -1328,6 +1331,7 @@ export const de: Catalog = {
       applied: 'Heute als beworben markiert. Kanal und Datum ändern Sie unter Beworben.',
       backToReview: 'Wieder in Sichten: entscheiden Sie dort noch einmal.',
       returnToQueue: 'Wieder in der Warteschlange der Filter.',
+      returnToCollect: 'Wieder in der Warteschlange: Die nächste Sammlung lädt den Text.',
       watched: 'Beobachtet: sie wartet in der Beobachtungsliste.',
       unwatched: 'Nicht mehr beobachtet: wieder in ihrer Gruppe.',
       merged: 'Zusammengeführt. Trennen nimmt es zurück.',
@@ -1355,6 +1359,8 @@ export const de: Catalog = {
       split: 'Von der Ausschreibung getrennt, mit der sie zusammengeführt war',
       letThrough: 'Vom Titelfilter durchgelassen',
       backInQueue: 'Wieder in der Warteschlange der Filter',
+      backToLoad: 'Wieder in der Warteschlange für den Text',
+      filteredByCard: 'Anhand der Karte aussortiert',
       filteredAtRating: 'Im Bewertungsschritt aussortiert',
       returned: 'Zurück zu Sichten',
       closedUnseen: 'Geschlossen: 30 Tage lang in keiner Suche erschienen',
@@ -2062,6 +2068,8 @@ export const de: Catalog = {
       ruleTip: (name: string, fail: string) => `${name}. Lehnt ab, wenn: ${fail}`,
       unknownRule: 'Unbekannt',
       backInQueue: (role) => `${role} ist wieder in der Warteschlange der Filter.`,
+      backToCollect: (role) =>
+        `${role} ist wieder in der Warteschlange: Die nächste Sammlung lädt den Text.`,
     },
     rated: {
       list: 'Bewertete Stellen',
@@ -2245,7 +2253,7 @@ export const de: Catalog = {
         pending: 'offen',
         title_rejected: 'aussortiert',
         company_blocked: 'gesperrt',
-        card_filtered: 'card',
+        card_filtered: 'Karte',
         merged: 'zusammengeführt',
         filtered: 'aussortiert',
         to_evaluate: 'zu bewerten',
@@ -2260,7 +2268,7 @@ export const de: Catalog = {
         pending: (n) => `${num(n)} noch nicht geladen`,
         title_rejected: (n) => `${num(n)} nach Titel aussortiert`,
         company_blocked: (n) => `${num(n)} wegen einer gesperrten Firma aussortiert`,
-        card_filtered: (n) => `${num(n)} filtered by the card`,
+        card_filtered: (n) => `${num(n)} anhand der Karte aussortiert`,
         merged: (n) => `${num(n)} mit einer früheren Anzeige zusammengeführt`,
         filtered: (n) => `${num(n)} nach harten Regeln aussortiert`,
         to_evaluate: (n) =>

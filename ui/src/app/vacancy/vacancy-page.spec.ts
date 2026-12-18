@@ -192,6 +192,43 @@ describe('VacancyPage', () => {
     expect(button('Shortlist')).toBeDefined();
   });
 
+  it('shows a vacancy filtered by the card without its text and returns it for the text', async () => {
+    const byCard = detail({
+      id: 'v2',
+      status: 'filtered',
+      text: null,
+      filter: {
+        verdict: 'reject',
+        rules: [{ criterion: 'level', quote: 'Junior', found: null }],
+        unconfirmed: [],
+        step: 'card',
+      },
+    });
+    fixture.componentRef.setInput('id', 'v2');
+    TestBed.tick();
+    respond('/api/vacancies/v2', byCard);
+    await settle();
+
+    expect(element.textContent).toContain('Filtered by the card.');
+    expect(element.querySelector('app-quote')?.textContent).toContain('Junior');
+    expect(element.querySelector('app-quote')?.textContent).not.toContain('step');
+    expect(element.querySelector('app-vacancy-text')?.textContent?.trim()).toBe(
+      'The text was not loaded.',
+    );
+
+    button('Return to the queue')?.click();
+    const patch = await vi.waitFor(() =>
+      http.expectOne({ method: 'PATCH', url: '/api/vacancies/v2/status' }),
+    );
+    expect(patch.request.body).toEqual({ status: 'fetched' });
+    patch.flush({ ...byCard, status: 'discovered', filter: null });
+    await settle();
+
+    expect(element.querySelector('.notice-ok')?.textContent).toContain(
+      'the next collection loads the text',
+    );
+  });
+
   /** The words of a button without its key. */
   function label(button: HTMLButtonElement): string | undefined {
     return button.childNodes[0]?.textContent?.trim();

@@ -8,7 +8,7 @@ The server can evaluate the vacancies itself with a model of Anthropic, on your 
 
 ## Card check in the collect
 
-With a key stored, a collection can ask the small model about the cards of the new vacancies before it downloads their texts. It is switched on per source (`cardCheck` of the source, `PUT /api/sources/{id}`) and is off by default; without a key, or with it off, the collection runs as before and calls no model. A dry run sends nothing.
+With a key stored, a collection can ask the small model about the cards of the new vacancies before it downloads their texts. It is switched on per source, in Settings → Sources on the card of the source (`cardCheck` of `PUT /api/sources/{id}`), and is off by default; without a key, or with it off, the collection runs as before and calls no model. A dry run sends nothing.
 
 The server sends the cards in batches of 40: for each its role, company, city, date and what the site's card gives of salary, language, workplace and kind of employment, with your active hard rules and notes. No text of a vacancy, no CV and no applications go to `api.anthropic.com`. The model marks a card as one to download, one to download later, or one that breaks a hard rule; a rejection must quote the card word for word, or the card is downloaded later instead. A rejected card is filtered with its rule and quote and its text is never asked of the site; the later ones are downloaded after the others. A card you sent back to the checks is downloaded and never sent. A card is judged once under the same hard rules and notes; a change of either judges it again, a change of pluses and minuses does not.
 

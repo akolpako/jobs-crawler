@@ -1,4 +1,5 @@
 import { type Page } from '@playwright/test';
+import { KEY, saveKey } from './cv-testing';
 import {
   dayMasks,
   expect,
@@ -9,6 +10,8 @@ import {
   test,
   withoutBubble,
 } from './fixtures';
+
+const CARD_CHECK = 'Check cards with the model before downloading';
 
 /** "Limits reset 9 Dec 2026, 00:50" carries the day the test runs: one box for every day and hour. */
 const RESET_AT = { 'section[aria-label="jobs.ch"] .reset-at': 230 };
@@ -159,6 +162,45 @@ test.describe('Settings, sources', () => {
     await expect(jobsch.getByRole('button', { name: 'Reset limits of jobs.ch' })).toBeFocused();
   });
 
+  test('keeps the card check off and disabled without a key, with the way to enter one', async ({
+    page,
+  }) => {
+    const jobsch = card(page, 'jobs.ch');
+    const check = jobsch.getByRole('switch', { name: CARD_CHECK });
+    await expect(check).not.toBeChecked();
+    await expect(check).toBeDisabled();
+    await expect(check).toHaveAccessibleDescription(/go to the model provider.*Needs an API key/);
+    await expect(card(page, 'careers').getByRole('switch', { name: CARD_CHECK })).toHaveCount(0);
+
+    await jobsch.getByRole('link', { name: 'Settings → AI' }).click();
+
+    await expect(page).toHaveURL(/\/settings\/ai$/);
+  });
+
+  test('switches the card check on and off and keeps it over a reload', async ({
+    page,
+    request,
+  }) => {
+    await saveKey(request, KEY);
+    await page.reload();
+    const jobsch = card(page, 'jobs.ch');
+    const check = jobsch.getByRole('switch', { name: CARD_CHECK });
+    await expect(jobsch.getByRole('link', { name: 'Settings → AI' })).toHaveCount(0);
+
+    for (const on of [true, false]) {
+      await check.setChecked(on);
+      await jobsch.getByRole('button', { name: 'Save' }).click();
+      await expect(jobsch.getByText(/^Saved\./)).toBeVisible();
+      await page.reload();
+      await expect(check).toBeChecked({ checked: on });
+      const stored = await (await request.get(`${SERVER}/api/sources`)).json();
+      expect(stored.find((s: { id: string }) => s.id === 'jobsch')).toMatchObject({
+        cardCheck: on,
+      });
+    }
+    await expectAccessible(page, 'app-sources-page');
+  });
+
   test('passes the accessibility checks', async ({ page }) => {
     await expectAccessible(page, 'app-sources-page');
   });
@@ -242,6 +284,43 @@ test.describe('Settings, sources, 390px', () => {
     await expect(jobsch).toHaveScreenshot('sources-reset-phone.png');
   });
 });
+
+const CARD_CHECK_WORDS = {
+  en: CARD_CHECK,
+  ru: 'Проверять карточки моделью до загрузки',
+  de: 'Karten vor dem Laden mit dem Modell prüfen',
+} as const;
+
+for (const language of ['en', 'ru', 'de'] as const) {
+  test.describe(`Settings, sources, card check at 390px, ${language}`, () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test('fits the width, with controls of 40px', async ({ page, request }) => {
+      await speaking(page, language);
+      await page.goto('/settings/sources');
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      const jobsch = card(page, 'jobs.ch');
+      const check = jobsch.getByRole('switch', { name: CARD_CHECK_WORDS[language] });
+      const sideScroll = () =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+
+      await expect(check).toBeDisabled();
+      expect(await lowControls(jobsch)).toEqual([]);
+      expect(await sideScroll()).toBe(0);
+
+      await saveKey(request, KEY);
+      await page.reload();
+      await check.check();
+      expect((await jobsch.locator('.check .switch').boundingBox())!.height).toBeGreaterThanOrEqual(
+        40,
+      );
+      expect(await lowControls(jobsch)).toEqual([]);
+      expect(await sideScroll()).toBe(0);
+    });
+  });
+}
 
 const REMOVAL_WORDS = {
   en: { button: 'Remove source', removed: 'careers is removed from the sources.' },

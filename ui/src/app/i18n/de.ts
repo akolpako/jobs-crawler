@@ -545,6 +545,11 @@ export const de: Catalog = {
         collect: 'Sammeln',
         discard: 'Verwerfen',
         save: 'Speichern',
+        cardCheck: 'Karten vor dem Laden mit dem Modell prüfen',
+        cardCheckSends:
+          'Stelle, Firma, Ort und weitere Angaben jeder neuen Karte gehen an den Modellanbieter, zusammen mit Ihren aktiven harten Regeln und Notizen.',
+        cardCheckNoKey: 'Braucht einen API-Schlüssel:',
+        aiSettings: 'Einstellungen → KI',
       },
     },
     places: {

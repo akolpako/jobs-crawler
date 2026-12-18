@@ -4,12 +4,15 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { Places, PlaceSearch } from '../api/place';
 import { MAGENWIL, place, TREE } from '../api/place-testing';
 import { SourceConfig } from '../api/source';
+import { ModelKey } from '../api/model';
 import { source } from '../collect/test-data';
 import { tipOf } from '../shared/tip/tip-testing';
 import { SourcesPage } from './sources-page';
+import { KEY, NO_KEY } from './ai/ai-testing';
 import { I18n } from '../i18n/i18n';
 import { flushProblem } from '../api/problem-testing';
 import { expectOneRequestPerPress } from '../api/write-testing';
@@ -71,8 +74,11 @@ describe('SourcesPage', () => {
   async function open(
     sources: SourceConfig[] = [JOBSCH, LINKEDIN, SWISSDEVJOBS],
     places: Places = PLACES,
+    key: ModelKey = KEY,
   ): Promise<void> {
-    TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(SourcesPage);
     element = fixture.nativeElement;
@@ -80,6 +86,7 @@ describe('SourcesPage', () => {
     TestBed.tick();
     http.expectOne('/api/sources').flush(sources);
     http.expectOne('/api/places').flush(places);
+    http.expectOne('/api/model/key').flush(key);
     await settle();
   }
 
@@ -323,6 +330,7 @@ describe('SourcesPage', () => {
     TestBed.tick();
     http.expectOne('/api/sources').flush([LINKEDIN]);
     http.expectOne('/api/places').flush(null, { status: 503, statusText: 'Service Unavailable' });
+    http.expectOne('/api/model/key').flush(KEY);
     await settle();
 
     expect(element.querySelector('[role=alert]')).not.toBeNull();
@@ -469,6 +477,59 @@ describe('SourcesPage', () => {
     expect(() => button('Save', card('jobs.ch'))).toThrow();
   });
 
+  describe('card check', () => {
+    const check = (name: string) =>
+      card(name).querySelector<HTMLInputElement>('.check input[role="switch"]')!;
+
+    it('saves the switch of one source and shows it as stored', async () => {
+      await open();
+
+      check('jobs.ch').click();
+      await settle();
+      button('Save', card('jobs.ch')).click();
+      const put = http.expectOne('/api/sources/jobsch');
+      expect(put.request.body.cardCheck).toBe(true);
+      put.flush({ ...JOBSCH, cardCheck: true, version: 5 });
+      await settle();
+
+      expect(check('jobs.ch').checked).toBe(true);
+      expect(card('jobs.ch').querySelector('.foot button.primary')).toBeNull();
+    });
+
+    it('cannot be switched on without a stored key', async () => {
+      await open(undefined, undefined, NO_KEY);
+
+      expect(check('jobs.ch').disabled).toBe(true);
+      expect(card('jobs.ch').querySelector('.check a')?.getAttribute('href')).toBe('/settings/ai');
+    });
+
+    it('is left out when the key does not load, and comes with a retry', async () => {
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), provideHttpClientTesting()],
+      });
+      http = TestBed.inject(HttpTestingController);
+      fixture = TestBed.createComponent(SourcesPage);
+      element = fixture.nativeElement;
+      document.body.appendChild(element);
+      TestBed.tick();
+      http.expectOne('/api/sources').flush([JOBSCH]);
+      http.expectOne('/api/places').flush(PLACES);
+      flushProblem(http.expectOne('/api/model/key'), 404, 'Mongo is down');
+      await settle();
+
+      expect(element.querySelector('app-load-problem')?.textContent).toContain('Mongo is down');
+      expect(card('jobs.ch').querySelector('.check')).toBeNull();
+
+      button('Retry').click();
+      TestBed.tick();
+      http.expectOne('/api/model/key').flush(KEY);
+      await settle();
+
+      expect(element.querySelector('app-load-problem')).toBeNull();
+      expect(check('jobs.ch').disabled).toBe(false);
+    });
+  });
+
   it('saves the switch and the lists of one source with its version and says so', async () => {
     await open();
     await click(card('LinkedIn').querySelector<HTMLInputElement>('input[role="switch"]')!);
@@ -479,6 +540,7 @@ describe('SourcesPage', () => {
     expect(put.request.method).toBe('PUT');
     expect(put.request.body).toEqual({
       enabled: true,
+      cardCheck: false,
       keywords: ['Java'],
       locations: [
         { query: 'Switzerland', placeId: 'ch' },
@@ -1261,6 +1323,7 @@ describe('SourcesPage', () => {
       expect(cards()).toEqual([]);
 
       http.expectOne('/api/places').flush(PLACES);
+      http.expectOne('/api/model/key').flush(KEY);
       await settle();
 
       expect(cards()).toEqual(['jobs.ch']);

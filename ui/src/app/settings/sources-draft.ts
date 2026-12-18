@@ -37,6 +37,8 @@ export type LimitKey = keyof SourceLimits;
 export interface SourceDraft {
   readonly id: string;
   readonly enabled: boolean;
+  /** Whether the model checks the cards of this source before their texts are downloaded. */
+  readonly cardCheck: boolean;
   readonly keywords: readonly WordItem[];
   readonly locations: readonly LocationItem[];
   readonly limits: SourceLimits;
@@ -99,6 +101,7 @@ export function toDraft(source: SourceConfig): SourceDraft {
   return {
     id: source.id,
     enabled: source.enabled,
+    cardCheck: source.cardCheck,
     keywords: words(source.keywords),
     locations: places(source.locations),
     limits: { ...source.limits },
@@ -122,7 +125,7 @@ export function limitChanged(draft: SourceDraft, key: LimitKey): boolean {
   return draft.limits[key] !== draft.saved.limits[key];
 }
 
-/** What a save would change: the switch and each limit count as changed items, words as their state says. */
+/** What a save would change: each switch and each limit count as changed items, words as their state says. */
 export function changesOf(draft: SourceDraft): Changes {
   const states = [...draft.keywords.map(wordState), ...draft.locations.map(locationState)];
   const limits = LIMITS.filter((limit) => limitChanged(draft, limit.key)).length;
@@ -130,7 +133,8 @@ export function changesOf(draft: SourceDraft): Changes {
     changed:
       states.filter((state) => state === 'changed').length +
       limits +
-      (draft.enabled !== draft.saved.enabled ? 1 : 0),
+      (draft.enabled !== draft.saved.enabled ? 1 : 0) +
+      (draft.cardCheck !== draft.saved.cardCheck ? 1 : 0),
     added: states.filter((state) => state === 'new').length,
     removed: states.filter((state) => state === 'removed').length,
   };
@@ -154,6 +158,7 @@ export function rebaseSource(draft: SourceDraft, now: SourceConfig): SourceDraft
   return {
     ...stored,
     enabled: mineOr(was.enabled, draft.enabled, stored.enabled),
+    cardCheck: mineOr(was.cardCheck, draft.cardCheck, stored.cardCheck),
     keywords: rebaseKeywords(draft.keywords, stored.keywords),
     locations: rebaseLocations(draft.locations, stored.locations),
     limits,
@@ -239,6 +244,7 @@ export function reachWords(w: SourceWords, reach: ReturnType<typeof reachOf>): s
 export function toEdit(draft: SourceDraft): SourceEdit {
   return {
     enabled: draft.enabled,
+    cardCheck: draft.cardCheck,
     keywords: liveWords(draft.keywords),
     locations: liveLocations(draft.locations),
     limits: { ...draft.limits },

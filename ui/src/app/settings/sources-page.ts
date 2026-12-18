@@ -121,6 +121,15 @@ export class SourcesPage implements HasUnsavedChanges {
   protected readonly w = computed(() => this.t().settings.sources);
   protected readonly formats = this.i18n.formats;
   protected readonly places = this.api.places();
+  /** The provider key, without which the card check cannot be switched on. */
+  protected readonly key = this.api.modelKey();
+  protected readonly keyStored = computed(() =>
+    this.key.hasValue() ? this.key.value().set : null,
+  );
+  protected readonly keyError = computed(() => {
+    const error = this.key.error();
+    return error ? problemMessage(error, this.t().problem) : null;
+  });
   private readonly entries = computed(() =>
     this.places.hasValue() ? this.places.value().places : [],
   );
@@ -537,6 +546,10 @@ export class SourcesPage implements HasUnsavedChanges {
 
   protected toggle(source: string, enabled: boolean): void {
     this.change(source, (draft) => ({ ...draft, enabled }));
+  }
+
+  protected toggleCardCheck(source: string, cardCheck: boolean): void {
+    this.change(source, (draft) => ({ ...draft, cardCheck }));
   }
 
   /** Back to the saved source; after a refused save that is read again. */

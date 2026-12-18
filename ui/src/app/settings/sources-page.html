@@ -7,13 +7,17 @@
     </div>
     <app-load-problem [text]="error" (retried)="reload()" />
   </div>
-} @else if (sources.hasValue() && places.hasValue()) {
+} @else if (sources.hasValue() && places.hasValue() && key.status() !== 'loading') {
   <div class="page">
     <div class="screen-head">
       <div>
         <h2>{{ w().title }}</h2>
       </div>
     </div>
+
+    @if (keyError(); as error) {
+      <app-load-problem [text]="error" (retried)="key.reload()" />
+    }
 
     <div class="srcs">
       @for (draft of cards(); track draft.id) {
@@ -25,12 +29,15 @@
           [badge]="source.badge"
           [adapter]="adapter"
           [enabled]="draft.enabled"
+          [cardCheck]="draft.cardCheck"
+          [keyStored]="keyStored()"
           [dirty]="dirty(draft)"
           [busy]="writes.has(target(draft.id))"
           [message]="messages()[draft.id] ?? null"
           [conflict]="conflicts()[draft.id] ?? null"
           (reloaded)="reloadKeeping(draft.id)"
           (toggled)="toggle(draft.id, $event)"
+          (cardCheckToggled)="toggleCardCheck(draft.id, $event)"
           (save)="save(draft.id)"
           (discard)="discard(draft.id)"
         >

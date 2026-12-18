@@ -92,7 +92,15 @@ A failure goes back to the agent; if its next try still fails, the turn ends and
 
 ## curl-impersonate
 
-LinkedIn requests go through [curl-impersonate](https://github.com/lexiforest/curl-impersonate) (MIT), which gives them the TLS and HTTP/2 fingerprint of Chrome: one process per request, with the `chrome152_macos` profile and the headers of a Chrome fetch (`jobs.linkedin.curl.path`, `target`, `ca-bundle`). The other sources use the JDK client. Without the binary the server still starts, and LinkedIn fails with the path in the run's errors.
+LinkedIn requests go through [curl-impersonate](https://github.com/lexiforest/curl-impersonate) (MIT), which gives them the TLS and HTTP/2 fingerprint of Chrome: one process per request, with the `chrome152_macos` profile (`jobs.linkedin.curl.path`, `target`, `ca-bundle`). The other sources use the JDK client. Without the binary the server still starts, and LinkedIn fails with the path in the run's errors.
+
+The profile gives TLS and the HTTP/2 settings only. The headers are the server's own (`ChromeHeaders`): those of a fetch by a script of the page in Chrome 159, in its order.
+
+- `--http-header-order` names the order: without it the profile orders the headers its own way, even with its own headers off.
+- Every cookie is a `cookie` field of its own, one `-H` each, in the order the site set them; `priority` is the last field. `--split-cookies` is not used: it splits only what `-b` gives.
+- `--http2-stream-weight` gives the stream the weight of a fetch; the profile has that of a page.
+
+`LinkedInSourceHttp2WireTest` compares all this with what the real binary sends to a local HTTP/2 server. The browser version is in `BrowserUserAgent`, shared with the requests for employers' pages and logos (`BrowserHeaders`): raise it together with `sec-ch-ua`.
 
 The `Dockerfile` downloads the static Linux build and checks its SHA-256. The tests take the same version through `CurlImpersonateBinary` (macOS arm64, Linux x86_64 or aarch64; any other machine fails them) into `~/.cache/jobs-crawler/curl-impersonate/<version>/`.
 

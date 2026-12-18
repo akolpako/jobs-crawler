@@ -10,21 +10,30 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpHeaders;
 
 /**
  * The arguments of one curl-impersonate process. Arguments go as an array without a shell; a header that could
  * break out of its argument is refused before anything starts. {@code Content-Length} is left out: a buffering
  * interceptor of Spring sets it to 0 on a GET, and a browser does not send it.
+ *
+ * <p>The profile orders the headers its own way even with its headers off, whatever the order of the {@code -H}
+ * arguments, so the order of the request is named in {@code --http-header-order}. A header with several values goes
+ * as one {@code -H} per value, which curl sends as separate fields; {@code --split-cookies} of the build splits only
+ * cookies given with {@code -b}, so it is not used.
  */
 final class CurlCommand {
+
+    /** The weight Chrome gives the stream of a fetch; the profile has that of a page. */
+    private static final String FETCH_WEIGHT = "220";
 
     private CurlCommand() {}
 
     /**
      * @throws IllegalArgumentException on a header value with CR or LF, or blank, which curl reads as removing the
      *     header; on a name starting with {@code @} or {@code -}, which curl would read as a file or an option, or
-     *     holding {@code :} or {@code ;}
+     *     holding {@code :}, {@code ;} or {@code ,}
      */
     static List<String> of(CurlImpersonateProperties curl, Timeouts timeouts, Request request) {
         request.headers().forEach(CurlCommand::checkHeader);
@@ -42,6 +51,8 @@ final class CurlCommand {
         if (caBundle != null) {
             args.addAll(List.of("--cacert", caBundle));
         }
+        args.addAll(List.of("--http2-stream-weight", FETCH_WEIGHT));
+        args.addAll(List.of("--http-header-order", order(request.headers())));
         args.addAll(List.of("-D", request.headerDump().toString()));
         request.headers().forEach((name, values) -> {
             if (!HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name)) {
@@ -52,12 +63,20 @@ final class CurlCommand {
         return args;
     }
 
+    private static String order(HttpHeaders headers) {
+        return headers.headerNames().stream()
+                .filter(name -> !HttpHeaders.CONTENT_LENGTH.equalsIgnoreCase(name))
+                .map(name -> name.toLowerCase(Locale.ROOT))
+                .collect(Collectors.joining(","));
+    }
+
     private static void checkHeader(String name, List<String> values) {
         if (name.isBlank()
                 || name.startsWith("@")
                 || name.startsWith("-")
                 || name.indexOf(':') >= 0
                 || name.indexOf(';') >= 0
+                || name.indexOf(',') >= 0
                 || hasLineBreak(name)) {
             throw new IllegalArgumentException("Header name not allowed: " + name);
         }

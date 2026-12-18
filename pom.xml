@@ -130,6 +130,12 @@
             <version>${flapdoodle.version}</version>
             <scope>test</scope>
         </dependency>
+        <!-- Decodes the HTTP/2 header fields curl-impersonate sends in Http2LoopbackServer; Apache-2.0. -->
+        <dependency>
+            <groupId>org.apache.httpcomponents.core5</groupId>
+            <artifactId>httpcore5-h2</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- Writes api/openapi.yaml from OpenApiDocumentTest; test scope only, so it never reaches the jar. -->
         <dependency>
             <groupId>org.springdoc</groupId>

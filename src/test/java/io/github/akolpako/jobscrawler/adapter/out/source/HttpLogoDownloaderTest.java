@@ -27,6 +27,7 @@ class HttpLogoDownloaderTest {
 
     private static final String LOGO_URL = "https://static.swissdevjobs.ch/logo-images/alpwerk-logo.jpg";
     private static final MediaType JPEG = MediaType.IMAGE_JPEG;
+    private static final byte[] JPEG_XL = {(byte) 0xFF, 0x0A, 0x7F, 0x00};
 
     private final RestClient.Builder builder = RestClient.builder();
     private final MockRestServiceServer server =
@@ -48,9 +49,10 @@ class HttpLogoDownloaderTest {
                 .andExpect(header(
                         HttpHeaders.USER_AGENT,
                         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                                + "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"))
-                .andExpect(
-                        header(HttpHeaders.ACCEPT, "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"))
+                                + "(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"))
+                .andExpect(header(
+                        HttpHeaders.ACCEPT,
+                        "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"))
                 .andExpect(header(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9,de;q=0.8"))
                 .andExpect(header("sec-ch-ua-platform", "\"macOS\""))
                 .andExpect(header("sec-ch-ua-mobile", "?0"))
@@ -87,6 +89,17 @@ class HttpLogoDownloaderTest {
         LogoPng logo = downloader.download(LOGO_URL);
 
         assertThat(logo.bytes()).isNotEmpty();
+    }
+
+    @Test
+    void download_jpegXl_isRefusedForGood() {
+        server.expect(requestTo(LOGO_URL)).andRespond(withSuccess(JPEG_XL, MediaType.parseMediaType("image/jxl")));
+
+        assertThatThrownBy(() -> downloader.download(LOGO_URL))
+                .isInstanceOfSatisfying(
+                        LogoRefusedException.class,
+                        e -> assertThat(e.temporary()).isFalse())
+                .hasMessageContaining("the file is a JPEG XL, which is not taken");
     }
 
     @Test

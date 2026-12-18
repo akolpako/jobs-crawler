@@ -230,8 +230,7 @@ final class LinkedInSession implements VacancySource {
     }
 
     private void browserHeaders(HttpHeaders headers, String referer) {
-        ChromeHeaders.of(referer, cookies.header().orElse(null))
-                .forEach(header -> headers.set(header.getKey(), header.getValue()));
+        ChromeHeaders.of(referer, cookies.pairs()).forEach(headers::put);
     }
 
     /**

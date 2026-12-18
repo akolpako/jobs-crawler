@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * The cookies the site set for the guest during one collection run, sent back with the run's next requests as a
@@ -20,14 +19,14 @@ final class GuestCookies {
 
     private final Map<String, String> values = new LinkedHashMap<>();
 
-    /** The {@code Cookie} header for the next request; empty before the site has set one. */
-    Optional<String> header() {
-        if (values.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(values.entrySet().stream()
+    /**
+     * The {@code name=value} pairs for the next request, in the order the site set them: each goes in a {@code cookie}
+     * field of its own, as Chrome sends them over HTTP/2. Empty before the site has set one.
+     */
+    List<String> pairs() {
+        return values.entrySet().stream()
                 .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
-                .collect(Collectors.joining("; ")));
+                .toList();
     }
 
     /** Takes the {@code Set-Cookie} headers of an answer received at {@code now}; one without a name is skipped. */

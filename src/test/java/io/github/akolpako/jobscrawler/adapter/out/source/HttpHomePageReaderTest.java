@@ -26,7 +26,7 @@ class HttpHomePageReaderTest {
     private static final String WEBSITE = "https://example.com";
 
     private static final String CHROME_158 = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-            + "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+            + "(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
     private static final String COOKIE_CHECK = "https://www.example.com/cookie-check-d973?l=%2F&v=1&h=2";
 
     private final RestClient.Builder builder = RestClient.builder();
@@ -50,11 +50,11 @@ class HttpHomePageReaderTest {
                 .andExpect(header(HttpHeaders.USER_AGENT, CHROME_158))
                 .andExpect(header(
                         HttpHeaders.ACCEPT,
-                        "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,"
+                        "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,"
                                 + "*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"))
                 .andExpect(header(HttpHeaders.ACCEPT_LANGUAGE, "en-US,en;q=0.9,de;q=0.8"))
                 .andExpect(header(
-                        "sec-ch-ua", "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\""))
+                        "sec-ch-ua", "\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\""))
                 .andExpect(header("sec-ch-ua-mobile", "?0"))
                 .andExpect(header("sec-ch-ua-platform", "\"macOS\""))
                 .andExpect(header("Upgrade-Insecure-Requests", "1"))

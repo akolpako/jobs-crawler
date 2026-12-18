@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Locale;
 import javax.imageio.ImageIO;
@@ -31,12 +32,18 @@ final class LogoImages {
     private static final long MAX_PIXELS = 25_000_000L;
 
     private static final int SNIFFED = 512;
+    /** The two ways a JPEG XL file starts: a bare codestream, and the box of a container. */
+    private static final byte[] JPEG_XL_CODESTREAM = {(byte) 0xFF, 0x0A};
+
+    private static final byte[] JPEG_XL_CONTAINER = {
+        0x00, 0x00, 0x00, 0x0C, 'J', 'X', 'L', ' ', 0x0D, 0x0A, (byte) 0x87, 0x0A
+    };
     private static final String BOM = "\uFEFF";
 
     private LogoImages() {}
 
     /**
-     * @throws LogoRefusedException when the bytes are too many, an SVG, no image at all or a picture too small
+     * @throws LogoRefusedException when the bytes are too many, an SVG, a JPEG XL, no image at all or a picture too small
      */
     static LogoPng toPng(byte[] bytes) {
         if (bytes.length > MAX_BYTES) {
@@ -45,6 +52,10 @@ final class LogoImages {
         if (isSvg(bytes)) {
             throw new LogoRefusedException(
                     "the file is an SVG, which is not taken: give a PNG, JPEG, GIF, WebP or ICO");
+        }
+        if (isJpegXl(bytes)) {
+            throw new LogoRefusedException(
+                    "the file is a JPEG XL, which is not taken: give a PNG, JPEG, GIF, WebP or ICO");
         }
         BufferedImage picture = largestPicture(bytes);
         int width = picture.getWidth();
@@ -69,6 +80,15 @@ final class LogoImages {
         }
         boolean markup = head.startsWith("<?xml") || head.startsWith("<!doctype svg");
         return head.startsWith("<svg") || (markup && head.contains("<svg"));
+    }
+
+    private static boolean isJpegXl(byte[] bytes) {
+        return startsWith(bytes, JPEG_XL_CODESTREAM) || startsWith(bytes, JPEG_XL_CONTAINER);
+    }
+
+    private static boolean startsWith(byte[] bytes, byte[] signature) {
+        return bytes.length >= signature.length
+                && Arrays.equals(bytes, 0, signature.length, signature, 0, signature.length);
     }
 
     private static BufferedImage largestPicture(byte[] bytes) {

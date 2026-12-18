@@ -59,7 +59,7 @@ class LinkedInSourceTest extends VacancySourceContract {
     private static final Duration DAY = Duration.ofDays(1);
     private static final SearchQuery JAVA_IN_SWITZERLAND = new SearchQuery("java", "Switzerland");
     private static final String SEARCH_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-            + "?keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&start=0";
+            + "?keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&sortBy=DD&start=0";
     private static final String SECOND_PAGE_URL = SEARCH_URL.replace("start=0", "start=10");
     private static final String POSTING_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/";
     private static final String OPEN_ID = "4000000101";
@@ -125,7 +125,7 @@ class LinkedInSourceTest extends VacancySourceContract {
     @Override
     protected URI givenSearchOfJavaInTownOfTheSite() {
         String address = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-                + "?keywords=java&location=Z%C3%BCrich&f_TPR=r86400&f_JT=F&start=0";
+                + "?keywords=java&location=Z%C3%BCrich&f_TPR=r86400&f_JT=F&sortBy=DD&start=0";
         server.expect(requestTo(address)).andRespond(page("search-page.html"));
         return URI.create(address);
     }
@@ -205,9 +205,9 @@ class LinkedInSourceTest extends VacancySourceContract {
         @CsvSource(
                 nullValues = "null",
                 value = {
-                    "java, Switzerland, P1D, 0, keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&start=0",
-                    "tech lead, Zurich, PT36H, 2, keywords=tech%20lead&location=Zurich&f_TPR=r129600&f_JT=F&start=20",
-                    "c++, null, P7D, 1, keywords=c%2B%2B&f_TPR=r604800&f_JT=F&start=10"
+                    "java, Switzerland, P1D, 0, keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&sortBy=DD&start=0",
+                    "tech lead, Zurich, PT36H, 2, keywords=tech%20lead&location=Zurich&f_TPR=r129600&f_JT=F&sortBy=DD&start=20",
+                    "c++, null, P7D, 1, keywords=c%2B%2B&f_TPR=r604800&f_JT=F&sortBy=DD&start=10"
                 })
         void search_query_asksFullTimePostingsOfThePeriodTenAPage(
                 String keywords, String location, Duration period, int page, String parameters) {

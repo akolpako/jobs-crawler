@@ -22,9 +22,9 @@ import org.springframework.web.client.RestClient;
 
 /**
  * LinkedIn through its guest pages, without an account: the search fragment of ten cards a page and the fragment of
- * one posting. Search is limited to full-time postings published within the period. A posting counts as taken down
- * only on the banner of its top card without an apply button; whatever else the fragment shows is unknown, and the
- * vacancy stays as it is.
+ * one posting. Search is limited to full-time postings published within the period and asks for the newest first. A
+ * posting counts as taken down only on the banner of its top card without an apply button; whatever else the fragment
+ * shows is unknown, and the vacancy stays as it is.
  */
 @Component
 @EnableConfigurationProperties(CurlImpersonateProperties.class)

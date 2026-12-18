@@ -104,10 +104,11 @@ The profile gives TLS and the HTTP/2 settings only. The headers are the server's
 
 The `Dockerfile` downloads the static Linux build and checks its SHA-256. The tests take the same version through `CurlImpersonateBinary` (macOS arm64, Linux x86_64 or aarch64; any other machine fails them) into `~/.cache/jobs-crawler/curl-impersonate/<version>/`.
 
-**Raising the version** is by hand, for a new Chrome profile or a security fix of curl or BoringSSL; Dependabot does not see it. The release publishes no checksums: take them with `shasum -a 256` over the downloaded archives.
+**Raising the version** is by hand, for a new Chrome profile or a security fix of curl or BoringSSL; Dependabot does not see it. The release has no checksum file: take the sums with `shasum -a 256` over the downloaded archives and compare them with the digest GitHub shows for each asset.
 
 1. In the `Dockerfile`: `CURL_IMPERSONATE_VERSION` and both `CURL_IMPERSONATE_SHA256_*`.
 2. In `CurlImpersonateBinary`: `VERSION` and its three sums. A test checks that the two versions are equal.
+3. Compare what the old and the new binary send to a local server with the arguments of `CurlCommand`: the TLS ClientHello, the HTTP/2 settings and the fields. A release may change a profile without naming it.
 
 The image carries the licence texts of curl-impersonate and of its statically linked LGPL-3.0+/GPL-2.0+ components (libidn2) in `/usr/local/share/licenses/curl-impersonate/`. The project publishes neither the image nor the jar: each user builds them on their own machine.
 

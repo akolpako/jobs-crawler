@@ -26,24 +26,24 @@ import java.util.concurrent.TimeUnit;
  */
 public final class CurlImpersonateBinary {
 
-    public static final String VERSION = "2.3.3";
+    public static final String VERSION = "2.4.2";
 
     private static final List<Platform> PLATFORMS = List.of(
             new Platform(
                     "mac",
                     "aarch64",
                     "arm64-macos",
-                    "147eecbbb3d0973d6737a51e32dfd5ea82899607763204996b0b5442844b1df1"),
+                    "9ee558d645486781105c97195bb261540339f40b2275fdb416b29718f537f6ee"),
             new Platform(
                     "linux",
                     "amd64",
                     "x86_64-linux-musl",
-                    "a412162827b3498662b2666469095f630234c53bc4a8911bdf466cf79feb67fd"),
+                    "aee33c289653a64201fe053545ad52cd3bbd94c7a93424fc08c6db569eb79f4f"),
             new Platform(
                     "linux",
                     "aarch64",
                     "aarch64-linux-musl",
-                    "190421d953ddf2efd8d7a97078f98f5126931cca6b6b05fd0f96a374355c3790"));
+                    "34e49caa81d0c52d2460c30436d54b3030664fa197e53daf5b16e12701e12a7a"));
 
     private CurlImpersonateBinary() {}
 

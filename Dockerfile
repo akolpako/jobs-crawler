@@ -16,13 +16,13 @@ COPY src/ src/
 COPY --from=ui /ui/dist/ui/browser/ ui/dist/ui/browser/
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q package -DskipTests
 
-# curl-impersonate gives LinkedIn requests the TLS and HTTP/2 fingerprint of Chrome. The release publishes
-# no checksums: the SHA-256 here is the point of trust, raised by hand with the version (docs/development.md).
+# curl-impersonate gives LinkedIn requests the TLS and HTTP/2 fingerprint of Chrome. The release has
+# no checksum file: the SHA-256 here is the point of trust, raised by hand with the version (docs/development.md).
 FROM alpine:3 AS curl-impersonate
 ARG TARGETARCH
-ARG CURL_IMPERSONATE_VERSION=2.3.3
-ARG CURL_IMPERSONATE_SHA256_AMD64=a412162827b3498662b2666469095f630234c53bc4a8911bdf466cf79feb67fd
-ARG CURL_IMPERSONATE_SHA256_ARM64=190421d953ddf2efd8d7a97078f98f5126931cca6b6b05fd0f96a374355c3790
+ARG CURL_IMPERSONATE_VERSION=2.4.2
+ARG CURL_IMPERSONATE_SHA256_AMD64=aee33c289653a64201fe053545ad52cd3bbd94c7a93424fc08c6db569eb79f4f
+ARG CURL_IMPERSONATE_SHA256_ARM64=34e49caa81d0c52d2460c30436d54b3030664fa197e53daf5b16e12701e12a7a
 WORKDIR /curl
 RUN set -eu; \
     case "$TARGETARCH" in \

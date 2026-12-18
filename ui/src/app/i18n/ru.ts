@@ -1895,6 +1895,31 @@ export const ru: Catalog = {
         collectAgain: 'Собрать снова',
       },
       labels: { blocked: 'Заблокирован', idle: 'Не запускался', info: 'К сведению' },
+      cardCheck: {
+        title: 'Проверка карточек',
+        checked: 'Проверено',
+        filtered: 'Отсеяно',
+        deferred: 'Отложено',
+        unanswered: 'Без ответа',
+        model: 'Модель',
+        tokens: 'Токены',
+        tokensLine: (input, output) => `вход ${input}, выход ${output}`,
+        cost: 'Стоимость',
+        stopped: {
+          limit_cards: (name) => `${name}: проверка карточек дошла до лимита карточек за запуск.`,
+          limit_cost: (name) => `${name}: проверка карточек дошла до лимита денег за запуск.`,
+          limit_time: (name) => `${name}: проверка карточек дошла до лимита времени за запуск.`,
+          no_key: (name) => `${name}: проверка карточек не шла без ключа Anthropic.`,
+          model_unavailable: (name) =>
+            `${name}: проверка карточек не шла, этому ключу не открыта ни одна модель Anthropic.`,
+          price_unknown: (name) => `${name}: проверка карточек не шла, цена модели неизвестна.`,
+          provider_error: (name, error) =>
+            `${name}: проверка карточек остановилась, запрос к Anthropic не удался${error ? ` (${error})` : ''}.`,
+          malformed_reply: (name) =>
+            `${name}: проверка карточек остановилась, ответ модели не удалось прочитать.`,
+        },
+        fixes: { addKey: 'Добавить ключ', chooseModels: 'Выбрать модели' },
+      },
       newVacancies: 'Новые вакансии',
       newOf: (shown, total) => `${num(shown)} из ${num(total)}`,
       allNew: (count) => `Все ${num(count)}`,

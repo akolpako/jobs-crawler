@@ -115,6 +115,25 @@ test.describe('Collect, runs', () => {
     await expectAccessible(page, 'app-runs-page');
   });
 
+  test('a start says what its card check did and why it stopped', async ({ page }) => {
+    await page.goto('/collect/runs');
+    const pane = page.locator('app-runs-page [pane]');
+
+    await expect(pane.locator('.card-checks dd')).toHaveText([
+      'jobs.ch',
+      '22',
+      '6',
+      '3',
+      '1',
+      'claude-haiku-4-5',
+      '1k in, 100 out',
+      '$0.02',
+    ]);
+    await expect(pane.locator('app-attention li')).toContainText([
+      'jobs.ch: the card check reached its limit of time for one run.',
+    ]);
+  });
+
   test('a start of two sources has their total and shows its zeros', async ({ page }) => {
     await page.goto('/collect/runs');
 

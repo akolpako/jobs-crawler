@@ -1910,6 +1910,33 @@ export const de: Catalog = {
         collectAgain: 'Erneut sammeln',
       },
       labels: { blocked: 'Blockiert', idle: 'Nicht gelaufen', info: 'Gut zu wissen' },
+      cardCheck: {
+        title: 'Kartenprüfung',
+        checked: 'Geprüft',
+        filtered: 'Aussortiert',
+        deferred: 'Zurückgestellt',
+        unanswered: 'Ohne Antwort',
+        model: 'Modell',
+        tokens: 'Tokens',
+        tokensLine: (input, output) => `${input} Eingabe, ${output} Ausgabe`,
+        cost: 'Kosten',
+        stopped: {
+          limit_cards: (name) =>
+            `${name}: Die Kartenprüfung hat ihr Kartenlimit pro Lauf erreicht.`,
+          limit_cost: (name) => `${name}: Die Kartenprüfung hat ihr Kostenlimit pro Lauf erreicht.`,
+          limit_time: (name) => `${name}: Die Kartenprüfung hat ihr Zeitlimit pro Lauf erreicht.`,
+          no_key: (name) => `${name}: Ohne Anthropic-Schlüssel lief keine Kartenprüfung.`,
+          model_unavailable: (name) =>
+            `${name}: Die Kartenprüfung lief nicht, diesem Schlüssel steht kein Modell von Anthropic offen.`,
+          price_unknown: (name) =>
+            `${name}: Die Kartenprüfung lief nicht, der Preis des Modells ist unbekannt.`,
+          provider_error: (name, error) =>
+            `${name}: Die Kartenprüfung wurde abgebrochen, die Anfrage an Anthropic schlug fehl${error ? ` (${error})` : ''}.`,
+          malformed_reply: (name) =>
+            `${name}: Die Kartenprüfung wurde abgebrochen, die Antwort des Modells war nicht lesbar.`,
+        },
+        fixes: { addKey: 'Schlüssel hinzufügen', chooseModels: 'Modelle wählen' },
+      },
       newVacancies: 'Neue Stellen',
       newOf: (shown, total) => `${num(shown)} von ${num(total)}`,
       allNew: (n) => `Alle ${num(n)}`,

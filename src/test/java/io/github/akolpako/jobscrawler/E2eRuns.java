@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.domain.fixture.NextAttemptFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SourceRequestFixture;
+import io.github.akolpako.jobscrawler.domain.run.CardCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RequestOutcome;
 import io.github.akolpako.jobscrawler.domain.run.RunCounters;
 import io.github.akolpako.jobscrawler.domain.run.RunMark;
@@ -13,9 +14,9 @@ import java.time.Instant;
 /**
  * The collection runs of the end-to-end tests of Collect and Digest, stored on request only, so the strip and the
  * sources of the other screens stay as {@link E2eData} leaves them. Two launches on 13 Nov 2026: a scheduled one in
- * which jobs.ch ran out of its text budget and of the pages of a query while swissdevjobs ended plain, and an earlier
- * dry run of jobs.ch by hand, and before it a scheduled LinkedIn run the site stopped with its check. Only that one
- * is a problem: Collect shows it as a warning.
+ * which jobs.ch ran out of its text budget and of the pages of a query, its card check stopped at its limit of time,
+ * while swissdevjobs ended plain, and an earlier dry run of jobs.ch by hand, and before it a scheduled LinkedIn run
+ * the site stopped with its check. Only that one is a problem: Collect shows it as a warning.
  *
  * <p>{@link #seedWaiting} stores another one apart from them: a LinkedIn run that goes, refused twice on one page.
  */
@@ -55,6 +56,11 @@ final class E2eRuns {
                 .startedAt(SCHEDULED_AT)
                 .withCounters(new RunCounters(124, 31, 9, 22, 30, 41, 2, 0, 0, 0))
                 .withMarks(RunMark.LIMIT, RunMark.PAGE_CAP)
+                .withCardCheck()
+                .withCardModel("claude-haiku-4-5")
+                .withCardCounters(22, 6, 3, 1)
+                .withUsage("claude-haiku-4-5", "0.0197")
+                .withCardOutcome(CardCheckOutcome.LIMIT_TIME)
                 .succeededAt(SCHEDULED_AT.plusSeconds(312))
                 .build());
         runs.insert(RunFixture.collect()

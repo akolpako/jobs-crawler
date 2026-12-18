@@ -1,4 +1,12 @@
-import { Launch, Run, RunNextAttempt, RunPause, RunRequest, RunRequests } from '../api/run';
+import {
+  CardCheck,
+  Launch,
+  Run,
+  RunNextAttempt,
+  RunPause,
+  RunRequest,
+  RunRequests,
+} from '../api/run';
 import { Schemas } from '../api/schemas';
 import { SourceConfig } from '../api/source';
 
@@ -39,6 +47,31 @@ export function run(overrides: Partial<Run> = {}): Run {
     refusal: null,
     startedAt: at(6),
     finishedAt: at(6, 4),
+    ...overrides,
+  };
+}
+
+/** A card check that judged every card it had. */
+export function cardCheck(overrides: Partial<CardCheck> = {}): CardCheck {
+  return {
+    model: 'claude-haiku-4-5',
+    usage: [
+      {
+        model: 'claude-haiku-4-5',
+        inputTokens: 9000,
+        outputTokens: 900,
+        cacheReadTokens: 2000,
+        cacheWriteTokens: 1400,
+        webSearches: 0,
+        costUsd: 0.0151,
+      },
+    ],
+    judged: 30,
+    rejected: 12,
+    deferred: 3,
+    unanswered: 1,
+    outcome: 'done',
+    costUsd: 0.0151,
     ...overrides,
   };
 }

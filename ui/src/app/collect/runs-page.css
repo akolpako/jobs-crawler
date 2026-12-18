@@ -119,6 +119,14 @@ section h3 small {
 .note {
   margin: 10px 0 0;
 }
+.card-checks app-kv {
+  display: block;
+  margin-top: 12px;
+}
+.card-checks app-kv + app-kv {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 @media (max-width: 899px) {
   .check,
   .source-name {

@@ -15,8 +15,8 @@ class GuestCookiesTest {
     private final GuestCookies cookies = new GuestCookies();
 
     @Test
-    void header_nothingSet_isEmpty() {
-        assertThat(cookies.header()).isEmpty();
+    void pairs_nothingSet_isEmpty() {
+        assertThat(cookies.pairs()).isEmpty();
     }
 
     @Test
@@ -24,7 +24,7 @@ class GuestCookiesTest {
         cookies.take(
                 List.of("bcookie=\"v=2&abc\"; Domain=.linkedin.com; Path=/; Secure", "lidc=\"b=VB\"; Path=/"), NOW);
 
-        assertThat(cookies.header()).contains("bcookie=\"v=2&abc\"; lidc=\"b=VB\"");
+        assertThat(cookies.pairs()).containsExactly("bcookie=\"v=2&abc\"", "lidc=\"b=VB\"");
     }
 
     @Test
@@ -33,7 +33,7 @@ class GuestCookiesTest {
 
         cookies.take(List.of("lidc=new"), NOW);
 
-        assertThat(cookies.header()).contains("lidc=new; JSESSIONID=\"ajax:1\"");
+        assertThat(cookies.pairs()).containsExactly("lidc=new", "JSESSIONID=\"ajax:1\"");
     }
 
     @ParameterizedTest
@@ -48,7 +48,7 @@ class GuestCookiesTest {
 
         cookies.take(List.of(expiring), NOW);
 
-        assertThat(cookies.header()).contains("bcookie=b");
+        assertThat(cookies.pairs()).containsExactly("bcookie=b");
     }
 
     @ParameterizedTest
@@ -56,13 +56,13 @@ class GuestCookiesTest {
     void take_withoutName_isSkipped(String broken) {
         cookies.take(List.of(broken), NOW);
 
-        assertThat(cookies.header()).isEmpty();
+        assertThat(cookies.pairs()).isEmpty();
     }
 
     @Test
     void take_futureExpiry_keepsTheCookie() {
         cookies.take(List.of("bcookie=b; Expires=Fri, 01 Dec 2028 00:00:00 GMT"), NOW);
 
-        assertThat(cookies.header()).contains("bcookie=b");
+        assertThat(cookies.pairs()).containsExactly("bcookie=b");
     }
 }

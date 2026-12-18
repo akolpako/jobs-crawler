@@ -48,7 +48,7 @@ class CurlImpersonateRequestFactoryTest extends LoopbackTransportTest {
     void execute_sendsExactlyTheGivenHeadersPlusHostOverHttp11() throws IOException {
         RawLoopbackServer site = opened(RawLoopbackServer.http(OK_TEXT));
         ClientHttpRequest request = factory.createRequest(site.uri("http", "/jobs?q=java"), HttpMethod.GET);
-        request.getHeaders().add("User-Agent", "Chrome/158");
+        request.getHeaders().add("User-Agent", "Chrome/159");
         request.getHeaders().add("Accept", "*/*");
         request.getHeaders().add("Accept-Encoding", "gzip, deflate, br, zstd");
         request.getHeaders().add("Referer", "https://www.linkedin.com/jobs/search");
@@ -63,7 +63,7 @@ class CurlImpersonateRequestFactoryTest extends LoopbackTransportTest {
                 .containsExactlyInAnyOrder(
                         "GET /jobs?q=java HTTP/1.1",
                         "Host: 127.0.0.1:" + site.port(),
-                        "User-Agent: Chrome/158",
+                        "User-Agent: Chrome/159",
                         "Accept: */*",
                         "Accept-Encoding: gzip, deflate, br, zstd",
                         "Referer: https://www.linkedin.com/jobs/search",
@@ -209,7 +209,7 @@ class CurlImpersonateRequestFactoryTest extends LoopbackTransportTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"@/etc/passwd", "-K", "X-Two: headers", "X-Name;", " "})
+        @ValueSource(strings = {"@/etc/passwd", "-K", "X-Two: headers", "X-Name;", "X-One,X-Two", " "})
         void execute_nameCurlWouldReadAsFileOrOption_isRefused(String name) throws IOException {
             ClientHttpRequest request = missingBinary.createRequest(URI.create("http://127.0.0.1/"), HttpMethod.GET);
             request.getHeaders().add(name, "x");

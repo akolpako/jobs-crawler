@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Arrays;
+import java.util.HexFormat;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -91,6 +92,16 @@ class LogoImagesTest {
         assertThatThrownBy(() -> LogoImages.toPng(svg))
                 .isInstanceOf(LogoRefusedException.class)
                 .hasMessage("the file is an SVG, which is not taken: give a PNG, JPEG, GIF, WebP or ICO");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ff0a7f00", "0000000c4a584c200d0a870a00000014"})
+    void toPng_jpegXl_isRefused(String start) {
+        byte[] jpegXl = HexFormat.of().parseHex(start);
+
+        assertThatThrownBy(() -> LogoImages.toPng(jpegXl))
+                .isInstanceOf(LogoRefusedException.class)
+                .hasMessage("the file is a JPEG XL, which is not taken: give a PNG, JPEG, GIF, WebP or ICO");
     }
 
     @Test

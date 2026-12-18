@@ -35,10 +35,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.HttpRequest;
-import org.springframework.http.client.ClientHttpRequestExecution;
-import org.springframework.http.client.ClientHttpResponse;
-import org.springframework.http.client.support.HttpRequestWrapper;
 import org.springframework.web.client.RestClient;
 
 class LinkedInSourceWireTest {
@@ -49,7 +45,7 @@ class LinkedInSourceWireTest {
     private static final String POSTING_ID = "4000000101";
     private static final CurlImpersonateProperties REAL_BINARY =
             new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), "chrome152_macos", null);
-    private static final String GUEST_COOKIES = "bcookie=\"v=2&guest\"; lidc=\"b=VGST07:s=V\"";
+    private static final List<String> GUEST_COOKIES = List.of("bcookie=\"v=2&guest\"", "lidc=\"b=VGST07:s=V\"");
 
     private final SavedSite site = new SavedSite();
     private LinkedInSource source;
@@ -57,7 +53,7 @@ class LinkedInSourceWireTest {
     @BeforeEach
     void start() throws IOException {
         site.start();
-        RestClient.Builder builder = RestClient.builder().requestInterceptor(this::toSavedSite);
+        RestClient.Builder builder = RestClient.builder().requestInterceptor(new ToLoopback(site.address()));
         source = new LinkedInSource(builder, HttpClientSettings.defaults(), REAL_BINARY, CLOCK);
     }
 
@@ -137,9 +133,7 @@ class LinkedInSourceWireTest {
         run.search(JAVA_IN_SWITZERLAND, DAY, 0);
         run.search(JAVA_IN_SWITZERLAND, DAY, 1);
 
-        assertThat(site.received())
-                .extracting(request -> request.headers().get("Cookie"))
-                .containsExactly(null, GUEST_COOKIES);
+        assertThat(site.received()).extracting(Received::cookies).containsExactly(List.of(), GUEST_COOKIES);
     }
 
     @Test
@@ -150,9 +144,7 @@ class LinkedInSourceWireTest {
 
         source.session(AnswerLog.NONE).search(JAVA_IN_SWITZERLAND, DAY, 0);
 
-        assertThat(site.received())
-                .extracting(request -> request.headers().get("Cookie"))
-                .containsExactly(null, null);
+        assertThat(site.received()).extracting(Received::cookies).containsExactly(List.of(), List.of());
     }
 
     @Test
@@ -166,34 +158,13 @@ class LinkedInSourceWireTest {
                 .doesNotContain("prod-lva1");
     }
 
-    private ClientHttpResponse toSavedSite(HttpRequest request, byte[] body, ClientHttpRequestExecution execution)
-            throws IOException {
-        URI local = site.address(request.getURI());
-        return execution.execute(new LocalRequest(request, local), body);
-    }
-
-    private static final class LocalRequest extends HttpRequestWrapper {
-
-        private final URI uri;
-
-        LocalRequest(HttpRequest request, URI uri) {
-            super(request);
-            this.uri = uri;
-        }
-
-        @Override
-        public URI getURI() {
-            return uri;
-        }
-    }
-
-    private record Received(String protocol, Map<String, String> headers) {
+    private record Received(String protocol, Map<String, String> headers, List<String> cookies) {
 
         static Received of(HttpExchange exchange) {
             Headers headers = exchange.getRequestHeaders();
             Map<String, String> first = new TreeMap<>();
             headers.forEach((name, values) -> first.put(name, values.getFirst()));
-            return new Received(exchange.getProtocol(), first);
+            return new Received(exchange.getProtocol(), first, headers.getOrDefault("Cookie", List.of()));
         }
     }
 
@@ -213,10 +184,8 @@ class LinkedInSourceWireTest {
             http.stop(0);
         }
 
-        URI address(URI original) {
-            return URI.create("http://" + InetAddress.getLoopbackAddress().getHostAddress() + ":"
-                    + http.getAddress().getPort() + original.getRawPath()
-                    + (original.getRawQuery() == null ? "" : "?" + original.getRawQuery()));
+        URI address() {
+            return URI.create("http://127.0.0.1:" + http.getAddress().getPort());
         }
 
         void answersSearchPage() {

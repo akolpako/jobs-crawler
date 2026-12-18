@@ -86,7 +86,12 @@ class LinkedInSourceTest extends VacancySourceContract {
 
     @Override
     protected Map<String, String> expectedHeaders() {
-        return Map.ofEntries(ChromeHeaders.ALWAYS.toArray(Map.Entry[]::new));
+        return Map.of(
+                "User-Agent", ChromeHeaders.USER_AGENT,
+                "Accept", "text/html, */*; q=0.01",
+                "sec-ch-ua", ChromeHeaders.SEC_CH_UA,
+                "Accept-Language", "en-US,en;q=0.9,de;q=0.8",
+                "priority", "u=1, i");
     }
 
     @Override
@@ -172,24 +177,25 @@ class LinkedInSourceTest extends VacancySourceContract {
                 .extracting(headers -> List.copyOf(headers.headerNames()), InstanceOfAssertFactories.list(String.class))
                 .filteredOn(name -> !HttpHeaders.CONTENT_LENGTH.equals(name))
                 .containsExactly(
-                        "sec-ch-ua",
-                        "sec-ch-ua-mobile",
                         "sec-ch-ua-platform",
                         "User-Agent",
                         "Accept",
+                        "sec-ch-ua",
+                        "sec-ch-ua-mobile",
                         "Sec-Fetch-Site",
                         "Sec-Fetch-Mode",
                         "Sec-Fetch-Dest",
                         "Referer",
                         "Accept-Encoding",
                         "Accept-Language",
-                        "Cookie");
+                        "Cookie",
+                        "priority");
     }
 
     @Test
-    void secChUa_chrome158_namesItsGreaseBrandSecondOfThree() {
+    void secChUa_chrome159_namesItsGreaseBrandSecondOfThree() {
         assertThat(ChromeHeaders.SEC_CH_UA)
-                .isEqualTo("\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"");
+                .isEqualTo("\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"");
     }
 
     @Nested

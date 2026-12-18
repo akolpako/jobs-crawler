@@ -24,7 +24,7 @@ final class BrowserHeaders {
             Map.entry(HttpHeaders.USER_AGENT, BrowserUserAgent.VALUE),
             Map.entry(
                     HttpHeaders.ACCEPT,
-                    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,"
+                    "text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,"
                             + "*/*;q=0.8,application/signed-exchange;v=b3;q=0.7"),
             Map.entry("Sec-Fetch-Site", "none"),
             Map.entry("Sec-Fetch-Mode", "navigate"),
@@ -37,7 +37,7 @@ final class BrowserHeaders {
             Map.entry(HttpHeaders.USER_AGENT, BrowserUserAgent.VALUE),
             Map.entry("sec-ch-ua", BrowserUserAgent.SEC_CH_UA),
             Map.entry("sec-ch-ua-mobile", "?0"),
-            Map.entry(HttpHeaders.ACCEPT, "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"),
+            Map.entry(HttpHeaders.ACCEPT, "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"),
             Map.entry("Sec-Fetch-Site", "cross-site"),
             Map.entry("Sec-Fetch-Mode", "no-cors"),
             Map.entry("Sec-Fetch-Dest", "image"),

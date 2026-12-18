@@ -72,7 +72,7 @@ public interface VacancySource {
     VacancySource session(AnswerLog answers);
 
     /**
-     * Reads one page of search results, newest first.
+     * Reads one page of search results, in the order the site gives them: a caller does not rely on it.
      *
      * @param period how far back the search looks; a site that lists every open posting ignores it
      * @param page   zero-based page number

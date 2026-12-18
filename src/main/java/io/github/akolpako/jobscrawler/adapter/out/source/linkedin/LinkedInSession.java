@@ -191,6 +191,7 @@ final class LinkedInSession implements VacancySource {
         }
         return uri.queryParam("f_TPR", "r" + period.toSeconds())
                 .queryParam("f_JT", "F")
+                .queryParam("sortBy", "DD")
                 .queryParam("start", page * CARDS_PER_PAGE)
                 .build(variables);
     }

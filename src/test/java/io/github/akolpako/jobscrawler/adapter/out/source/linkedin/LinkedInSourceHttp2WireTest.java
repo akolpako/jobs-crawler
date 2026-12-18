@@ -33,9 +33,9 @@ class LinkedInSourceHttp2WireTest extends LoopbackTransportTest {
     private static final String POSTING_ID = "4000000101";
     private static final String POSTING_PATH = "/jobs-guest/jobs/api/jobPosting/4000000101";
     private static final String FIRST_PAGE_PATH = "/jobs-guest/jobs/api/seeMoreJobPostings/search"
-            + "?keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&start=0";
+            + "?keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&sortBy=DD&start=0";
     private static final String SECOND_PAGE_PATH = "/jobs-guest/jobs/api/seeMoreJobPostings/search"
-            + "?keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&start=10";
+            + "?keywords=java&location=Switzerland&f_TPR=r86400&f_JT=F&sortBy=DD&start=10";
     private static final String SEARCH_REFERER =
             "https://www.linkedin.com/jobs/search/?keywords=java&location=Switzerland";
     private static final String POSTING_REFERER = "https://www.linkedin.com/jobs/search/";

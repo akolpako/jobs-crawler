@@ -25,10 +25,14 @@ import org.jspecify.annotations.Nullable;
 record RatingInput(
         @JsonPropertyDescription("A vacancy of the batch") String vacancyId,
 
-        @JsonPropertyDescription("Numbers of the pluses the text shows") @Nullable
+        @JsonPropertyDescription("Numbers of the pluses the text shows; required for a rating, [] when it shows none. "
+                + "Only the numbers in plus and minus make the score")
+        @Nullable
         List<Integer> plus,
 
-        @JsonPropertyDescription("Numbers of the minuses the text shows") @Nullable
+        @JsonPropertyDescription("Numbers of the minuses the text shows; required for a rating, [] when it shows none. "
+                + "Only the numbers in plus and minus make the score")
+        @Nullable
         List<Integer> minus,
 
         @JsonPropertyDescription("Keys of hard rules whose unclear fits the vacancy") @Nullable
@@ -51,19 +55,19 @@ record RatingInput(
 
         @JsonPropertyDescription("One quote per minus in minus that the text shows: the minus number and one "
                 + "short sentence of the text, character for character. Left out for a minus the text shows by "
-                + "what it leaves out")
+                + "what it leaves out. A quote marks no minus: its number stands in minus too")
         @Nullable
         List<MinusQuoteInput> minusQuotes,
 
         @JsonPropertyDescription("Up to three words in language, at most 30 characters, naming what the text "
                 + "shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. "
-                + "One per number")
+                + "One per number. The words mark no plus: the number stands in plus too")
         @Nullable
         List<PlusFoundInput> plusFound,
 
         @JsonPropertyDescription("Up to three words in language, at most 30 characters, naming what the text "
                 + "shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. "
-                + "One per number")
+                + "One per number. The words mark no minus: the number stands in minus too")
         @Nullable
         List<MinusFoundInput> minusFound) {
 
@@ -79,12 +83,15 @@ record RatingInput(
         if (line == null) {
             throw new InvalidValueException(McpRefusal.SUMMARY_NEEDED.with(id));
         }
+        if (givenPlus == null || givenMinus == null) {
+            throw new InvalidValueException(McpRefusal.PLUS_AND_MINUS_NEEDED.with(id));
+        }
         List<MinusQuoteInput> givenQuotes = minusQuotes;
         return new RatingSubmission(
                 id,
                 new RatingVerdict(
-                        givenPlus == null ? List.of() : givenPlus,
-                        givenMinus == null ? List.of() : givenMinus,
+                        givenPlus,
+                        givenMinus,
                         AgentMarks.of(marks, other),
                         line,
                         givenQuotes == null

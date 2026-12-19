@@ -42,7 +42,9 @@ final class RatingPrompt {
         LocalDate today = call.today();
         return "Today is " + today
                 + ". The batch to rate. Give a rating or a rejection for every vacancy (no reject field "
-                + "in a rating), then call " + ModelEvaluation.SUBMIT_RATING + ".\n"
+                + "in a rating). In every rating put the numbers of the pluses and minuses that apply into plus and "
+                + "minus, [] when none does: only these make the score, plusFound and minusFound only add words to "
+                + "them. Then call " + ModelEvaluation.SUBMIT_RATING + ".\n"
                 + json.writeValueAsString(new BatchJson(
                         call.batch().vacancies().stream().map(VacancyJson::from).toList(),
                         call.batch().companies().stream()

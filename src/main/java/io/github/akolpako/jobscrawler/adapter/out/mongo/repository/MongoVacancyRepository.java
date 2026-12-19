@@ -59,6 +59,16 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
 
     private static final String OTHER_MARK = io.github.akolpako.jobscrawler.domain.evaluation.Criteria.OTHER;
 
+    /**
+     * A text is taken once, so a vacancy's first move to {@code fetched} says when; a later one only sends it back
+     * to the evaluation.
+     */
+    private static final String LAST_TEXT_BY_COMPANY = """
+            {$group: {_id: "$companyId", taken: {$max: {$min: {$map: {
+                input: {$filter: {input: "$history", cond: {$eq: ["$$this.to", "%s"]}}},
+                in: "$$this.at"}}}}}}}
+            """.formatted(Keys.of(VacancyStatus.FETCHED));
+
     private final MongoOperations mongo;
 
     public MongoVacancyRepository(MongoOperations mongo) {
@@ -514,6 +524,20 @@ public class MongoVacancyRepository implements VacancyRepository, VacancyTraces 
         return mongo.aggregate(aggregation, VacancyDocument.COLLECTION, Document.class).getMappedResults().stream()
                 .collect(Collectors.toMap(
                         group -> String.valueOf(group.get("_id")), group -> String.valueOf(group.get("logo"))));
+    }
+
+    @Override
+    public List<String> findCompaniesWithText(Collection<String> companyIds) {
+        if (companyIds.isEmpty()) {
+            return List.of();
+        }
+        Aggregation aggregation = Aggregation.newAggregation(
+                Aggregation.match(where("companyId").in(companyIds).and("text").ne(null)),
+                Aggregation.stage(LAST_TEXT_BY_COMPANY),
+                Aggregation.sort(Sort.by(Sort.Order.desc("taken"), Sort.Order.asc("_id"))));
+        return mongo.aggregate(aggregation, VacancyDocument.COLLECTION, Document.class).getMappedResults().stream()
+                .map(group -> String.valueOf(group.get("_id")))
+                .toList();
     }
 
     @Override

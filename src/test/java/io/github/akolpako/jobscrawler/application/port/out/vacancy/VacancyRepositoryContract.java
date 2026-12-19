@@ -974,6 +974,65 @@ public abstract class VacancyRepositoryContract {
                 .containsExactly(entry("company-1", LOGO));
     }
 
+    @Test
+    void findCompaniesWithText_companiesWithAndWithoutText_givesTheAskedOnesWithAText() {
+        storedWithText("a1", "company-1", NOW);
+        repository().insert(companyCard("a2", "company-2"));
+        storedWithText("a3", "company-3", NOW);
+
+        assertThat(repository().findCompaniesWithText(List.of("company-1", "company-2")))
+                .containsExactly("company-1");
+    }
+
+    @Test
+    void findCompaniesWithText_vacancyFilteredAfterItsText_givesItsCompany() {
+        Vacancy stored = storedWithText("a1", "company-1", NOW);
+        stored.filterOutBlocked(LATER);
+        repository().update(stored);
+
+        assertThat(repository().findCompaniesWithText(List.of("company-1"))).containsExactly("company-1");
+    }
+
+    @Test
+    void findCompaniesWithText_severalTexts_putsTheCompanyOfTheLatestTextFirst() {
+        storedWithText("a1", "company-1", NOW);
+        storedWithText("a2", "company-2", LATER);
+        storedWithText("a3", "company-1", LATER.plusSeconds(60));
+
+        assertThat(repository().findCompaniesWithText(List.of("company-1", "company-2")))
+                .containsExactly("company-1", "company-2");
+    }
+
+    @Test
+    void findCompaniesWithText_vacancyFetchedAgain_keepsTheTimeItsTextWasTaken() {
+        Vacancy sentBack = storedWithText("a1", "company-1", NOW);
+        storedWithText("a2", "company-2", LATER);
+        sentBack.filterOutBlocked(LATER.plusSeconds(60));
+        sentBack.unblock(LATER.plusSeconds(120));
+        repository().update(sentBack);
+
+        assertThat(repository().findCompaniesWithText(List.of("company-1", "company-2")))
+                .containsExactly("company-2", "company-1");
+    }
+
+    @Test
+    void findCompaniesWithText_noCompanies_givesNone() {
+        storedWithText("a1", "company-1", NOW);
+
+        assertThat(repository().findCompaniesWithText(List.of())).isEmpty();
+    }
+
+    private static Vacancy companyCard(String externalId, String companyId) {
+        return Vacancy.discover(
+                VacancyCardFixture.create().withExternalId(externalId).build(), RULES, companyId, NOW);
+    }
+
+    private Vacancy storedWithText(String externalId, String companyId, Instant takenAt) {
+        Vacancy stored = repository().insert(companyCard(externalId, companyId));
+        stored.attachText("Java.", Attrs.NONE, takenAt);
+        return repository().update(stored);
+    }
+
     private Vacancy storedOnTwoSites() {
         Vacancy stored = repository().insert(discovered("jobsch", "a1"));
         return repository()

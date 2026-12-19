@@ -169,6 +169,11 @@ public abstract class ForwardingVacancyRepository implements VacancyRepository {
     }
 
     @Override
+    public List<String> findCompaniesWithText(Collection<String> companyIds) {
+        return delegate.findCompaniesWithText(companyIds);
+    }
+
+    @Override
     public void locate(String placeKey, List<String> placeIds) {
         delegate.locate(placeKey, placeIds);
     }

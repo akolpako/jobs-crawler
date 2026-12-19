@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.domain.place.PlaceKey;
 import io.github.akolpako.jobscrawler.domain.vacancy.ClosedReason;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.SourceRef;
+import io.github.akolpako.jobscrawler.domain.vacancy.StatusChange;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancySnapshot;
 import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
@@ -477,6 +478,31 @@ public final class FakeVacancyRepository implements VacancyRepository, VacancyTr
         Map<String, String> links = new HashMap<>();
         latest.forEach((companyId, ref) -> links.put(companyId, Objects.requireNonNull(ref.logoUrl())));
         return links;
+    }
+
+    @Override
+    public synchronized List<String> findCompaniesWithText(Collection<String> companyIds) {
+        Map<String, Instant> taken = new HashMap<>();
+        vacancies.values().stream()
+                .filter(vacancy -> vacancy.companyId() != null && companyIds.contains(vacancy.companyId()))
+                .filter(vacancy -> vacancy.text() != null)
+                .forEach(vacancy -> taken.merge(
+                        Objects.requireNonNull(vacancy.companyId()),
+                        textTakenAt(vacancy),
+                        (one, other) -> other.isAfter(one) ? other : one));
+        return taken.entrySet().stream()
+                .sorted(Map.Entry.<String, Instant>comparingByValue(Comparator.reverseOrder())
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    private static Instant textTakenAt(Vacancy vacancy) {
+        return vacancy.history().stream()
+                .filter(change -> change.to() == VacancyStatus.FETCHED)
+                .map(StatusChange::at)
+                .findFirst()
+                .orElse(Instant.MIN);
     }
 
     @Override

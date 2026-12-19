@@ -40,7 +40,8 @@ public sealed interface CompanyLogo {
 
     /**
      * Whether the logo agent should look for this company's logo: it has none, the agent did not find it before, no
-     * link was refused for good, and no posting showed a link the server will try itself after a collection.
+     * link was refused for good, and no posting showed a link the server will try itself after a collection, once a
+     * text of the company is taken.
      *
      * @param postingLink the logo a site showed with a posting of the company; {@code null} when none did
      */

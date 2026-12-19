@@ -153,6 +153,12 @@ public interface VacancyRepository {
     Map<String, String> findLogoLinks(Collection<String> companyIds);
 
     /**
+     * Those of {@code companyIds} with a vacancy whose text was taken, whatever became of it since: the company a
+     * text was taken of last comes first.
+     */
+    List<String> findCompaniesWithText(Collection<String> companyIds);
+
+    /**
      * Sets {@link Vacancy#placeIds()} of every vacancy whose city has the key {@code placeKey}. Raises the version of
      * every vacancy it changes, so a whole write of an older copy cannot undo it.
      */

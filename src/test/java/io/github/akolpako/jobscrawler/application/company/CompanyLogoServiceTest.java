@@ -21,13 +21,19 @@ import io.github.akolpako.jobscrawler.domain.company.CompanyLogo;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class CompanyLogoServiceTest {
 
@@ -68,13 +74,12 @@ class CompanyLogoServiceTest {
         return company(CompanyFixture.create());
     }
 
+    private VacancyFixture cardOf(Company company, String externalId) {
+        return VacancyFixture.create().withIdAndSource(externalId).withCompany(company.id(), company.name());
+    }
+
     private void postingOf(Company company, String externalId, String logo) {
-        store(
-                vacancies,
-                VacancyFixture.create()
-                        .withIdAndSource(externalId)
-                        .withCompany(company.id(), company.name())
-                        .withLogoUrl(logo));
+        store(vacancies, cardOf(company, externalId).withLogoUrl(logo).fetched());
     }
 
     private CompanyLogo logoOf(Company company) {
@@ -190,6 +195,89 @@ class CompanyLogoServiceTest {
 
             assertThat(tried).isEqualTo(20);
             assertThat(sleeps).hasSize(19).containsOnly(Duration.ofSeconds(1));
+        }
+
+        @ParameterizedTest
+        @MethodSource("cardsWithoutText")
+        void fetchFromPostings_textNeverTaken_asksNothing(UnaryOperator<VacancyFixture> withoutText)
+                throws InterruptedException {
+            Company company = company();
+            store(vacancies, withoutText.apply(cardOf(company, "a1").withLogoUrl(POSTING_LOGO)));
+
+            service.fetchFromPostings();
+
+            assertThat(downloader.asked()).isEmpty();
+        }
+
+        static Stream<Named<UnaryOperator<VacancyFixture>>> cardsWithoutText() {
+            return Stream.of(
+                    Named.of("waiting for its text", VacancyFixture::discovered),
+                    Named.of("dropped by its title", card -> card.titleRejected("Junior")),
+                    Named.of("filtered by the card check", card -> card.filteredByCard("role", "Java", 1)),
+                    Named.of("of a blocked company", VacancyFixture::companyBlocked),
+                    Named.of("closed before its text", VacancyFixture::closedBeforeText));
+        }
+
+        @ParameterizedTest
+        @MethodSource("vacanciesThatMovedOnWithTheirText")
+        void fetchFromPostings_textTakenBefore_storesTheLogo(UnaryOperator<VacancyFixture> movedOn)
+                throws InterruptedException {
+            Company company = company();
+            store(vacancies, movedOn.apply(cardOf(company, "a1").withLogoUrl(POSTING_LOGO)));
+            downloader.withPicture(POSTING_LOGO);
+
+            service.fetchFromPostings();
+
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(POSTING_LOGO, NOW));
+        }
+
+        static Stream<Named<UnaryOperator<VacancyFixture>>> vacanciesThatMovedOnWithTheirText() {
+            return Stream.of(
+                    Named.of("filtered", card -> card.filteredBy("role", "Java", 1)),
+                    Named.of("rejected", card -> card.fetched().decided(VacancyStatus.REJECTED)),
+                    Named.of("merged", card -> card.merged("vacancy-2")));
+        }
+
+        @Test
+        void fetchFromPostings_linkOnlyOnAnotherCardOfTheCompany_storesTheLogo() throws InterruptedException {
+            Company company = company();
+            store(vacancies, cardOf(company, "a1").fetched());
+            store(vacancies, cardOf(company, "a2").withLogoUrl(POSTING_LOGO).discovered());
+            downloader.withPicture(POSTING_LOGO);
+
+            service.fetchFromPostings();
+
+            assertThat(logoOf(company)).isEqualTo(new CompanyLogo.Stored(POSTING_LOGO, NOW));
+        }
+
+        @Test
+        void fetchFromPostings_textsTakenAtDifferentTimes_asksTheLatestFirst() throws InterruptedException {
+            textTaken(company(CompanyFixture.create().withName("Alpha AG")), "a1", POSTING_LOGO, EARLIER);
+            textTaken(company(CompanyFixture.create().withName("Beta AG")), "a2", OTHER_POSTING_LOGO, NOW);
+
+            service.fetchFromPostings();
+
+            assertThat(downloader.asked()).containsExactly(OTHER_POSTING_LOGO, POSTING_LOGO);
+        }
+
+        private void textTaken(Company company, String externalId, String logo, Instant at) {
+            store(
+                    vacancies,
+                    cardOf(company, externalId)
+                            .withLogoUrl(logo)
+                            .withDiscoveredAt(at)
+                            .fetched());
+        }
+
+        @Test
+        void fetchFromPostings_overTheLimit_asksTheRestNextTime() throws InterruptedException {
+            IntStream.rangeClosed(1, 25).forEach(this::companyWithPostingLogo);
+            service.fetchFromPostings();
+
+            int tried = service.fetchFromPostings();
+
+            assertThat(tried).isEqualTo(5);
+            assertThat(downloader.asked()).hasSize(25).doesNotHaveDuplicates();
         }
 
         private void companyWithPostingLogo(int number) {
@@ -648,6 +736,13 @@ class CompanyLogoServiceTest {
         void logosToFind_postingLinkWaiting_isLeftToTheServer() {
             Company company = company();
             postingOf(company, "a1", POSTING_LOGO);
+
+            assertThat(service.logosToFind(20)).isEmpty();
+        }
+
+        @Test
+        void logosToFind_companyWaitingForItsText_isLeftToTheServer() {
+            store(vacancies, cardOf(company(), "a1").withLogoUrl(POSTING_LOGO).discovered());
 
             assertThat(service.logosToFind(20)).isEmpty();
         }

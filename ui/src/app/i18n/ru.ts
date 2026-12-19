@@ -686,6 +686,8 @@ export const ru: Catalog = {
         town_files: 'Файлы населённых пунктов',
         towns: 'Населённые пункты',
         request_budget: 'Бюджет запросов',
+        limit_resets: 'Сбросы лимитов',
+        refusal_resets: 'Сбросы пропущенных вакансий',
       },
       exported: (at) => `выгружено ${at}`,
       switchedOn: (s) => {

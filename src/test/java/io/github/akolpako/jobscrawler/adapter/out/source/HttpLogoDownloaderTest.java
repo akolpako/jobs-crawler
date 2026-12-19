@@ -49,7 +49,7 @@ class HttpLogoDownloaderTest {
                 .andExpect(header(
                         HttpHeaders.USER_AGENT,
                         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                                + "(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"))
+                                + "(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36"))
                 .andExpect(header(
                         HttpHeaders.ACCEPT,
                         "image/jxl,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"))

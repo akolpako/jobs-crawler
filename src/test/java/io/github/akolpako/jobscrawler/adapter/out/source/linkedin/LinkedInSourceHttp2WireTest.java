@@ -127,10 +127,10 @@ class LinkedInSourceHttp2WireTest extends LoopbackTransportTest {
                                 ":path: " + path,
                                 "sec-ch-ua-platform: \"macOS\"",
                                 "user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-                                        + "(KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+                                        + "(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36",
                                 "accept: text/html, */*; q=0.01",
-                                "sec-ch-ua: \"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", "
-                                        + "\"Chromium\";v=\"159\"",
+                                "sec-ch-ua: \"Chromium\";v=\"154\", \"Google Chrome\";v=\"154\", "
+                                        + "\"Not A(Brand\";v=\"99\"",
                                 "sec-ch-ua-mobile: ?0",
                                 "sec-fetch-site: same-origin",
                                 "sec-fetch-mode: cors",
@@ -166,7 +166,7 @@ class LinkedInSourceHttp2WireTest extends LoopbackTransportTest {
                 HttpClientSettings.defaults(),
                 new CurlImpersonateProperties(
                         CurlImpersonateBinary.path().toString(),
-                        "chrome152_macos",
+                        null,
                         certificate.caBundle().toString()),
                 CLOCK);
     }

@@ -44,7 +44,7 @@ class LinkedInSourceWireTest {
     private static final Duration DAY = Duration.ofDays(1);
     private static final String POSTING_ID = "4000000101";
     private static final CurlImpersonateProperties REAL_BINARY =
-            new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), "chrome152_macos", null);
+            new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), null, null);
     private static final List<String> GUEST_COOKIES = List.of("bcookie=\"v=2&guest\"", "lidc=\"b=VGST07:s=V\"");
 
     private final SavedSite site = new SavedSite();

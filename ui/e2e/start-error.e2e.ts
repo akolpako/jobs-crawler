@@ -138,7 +138,7 @@ async function expectSheetBelow(page: Page, error: Locator): Promise<void> {
     .poll(() =>
       error.evaluate(
         (element) =>
-          document.querySelector('main#main')!.getBoundingClientRect().top -
+          document.querySelector('#main')!.getBoundingClientRect().top -
           element.getBoundingClientRect().bottom,
       ),
     )
@@ -279,7 +279,7 @@ for (const width of SCROLLING_WIDTHS) {
       await answerStarts(page, '/api/runs', { status: 400, detail: LONG_REFUSAL });
       await page.goto('/collect/runs');
       await page.locator(IN_STRIP.play).waitFor();
-      await page.locator('main#main').evaluate((main) => {
+      await page.locator('#main').evaluate((main) => {
         main.style.paddingBottom = '3000px';
       });
       await page.evaluate(() => window.scrollTo(0, 400));

@@ -245,7 +245,7 @@ async function openVacancy(page: Page): Promise<void> {
 
 /** Waits for the screen's content, then gives the levels of all headings of the page. */
 async function pageHeadings(page: Page): Promise<number[]> {
-  await expect(page.locator('main :is(h2, h3)').first()).toBeAttached();
+  await expect(page.getByRole('main').locator(':is(h2, h3)').first()).toBeAttached();
   return headingLevels(page.locator('body'));
 }
 

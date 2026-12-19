@@ -21,14 +21,16 @@
         </span>
       </header>
     }
-    <!-- Onboarding is a page of its own with its own main landmark. -->
-    @if (onboarding()) {
+    <!-- One outlet for both: a second one in another branch would build the page being left anew. So the screen's
+         landmark is a role that goes on Onboarding, which has a main of its own, and not a main element. -->
+    <div
+      [class.app-main]="!onboarding()"
+      [attr.id]="onboarding() ? null : 'main'"
+      [attr.role]="onboarding() ? null : 'main'"
+      [attr.tabindex]="onboarding() ? null : -1"
+    >
       <router-outlet />
-    } @else {
-      <main id="main" class="app-main" tabindex="-1">
-        <router-outlet />
-      </main>
-    }
+    </div>
   </div>
 </div>
 @if (confirmation.question(); as question) {

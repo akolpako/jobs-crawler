@@ -79,7 +79,9 @@ public final class FakePlaceRepository implements PlaceRepository {
 
     @Override
     public synchronized Optional<Place> findSame(Place place) {
-        return places.values().stream().filter(clashesWith(place)).findFirst();
+        String code = place.code();
+        Predicate<Place> same = code != null ? other -> code.equals(other.code()) : sameNameAndKind(place);
+        return places.values().stream().filter(same).findFirst();
     }
 
     @Override
@@ -162,9 +164,12 @@ public final class FakePlaceRepository implements PlaceRepository {
 
     private static Predicate<Place> clashesWith(Place place) {
         String code = place.code();
-        return other -> code != null
-                ? code.equals(other.code())
-                : Objects.equals(other.parentId(), place.parentId())
-                        && other.nameKey().equals(place.nameKey());
+        return sameNameAndKind(place).or(other -> code != null && code.equals(other.code()));
+    }
+
+    private static Predicate<Place> sameNameAndKind(Place place) {
+        return other -> Objects.equals(other.parentId(), place.parentId())
+                && other.kind() == place.kind()
+                && other.nameKey().equals(place.nameKey());
     }
 }

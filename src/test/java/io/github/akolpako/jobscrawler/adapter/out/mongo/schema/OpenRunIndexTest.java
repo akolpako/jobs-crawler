@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
-import java.util.List;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import org.bson.Document;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.mongodb.core.MongoOperations;
 import org.springframework.data.mongodb.core.index.Index;
-import org.springframework.data.mongodb.core.index.IndexInfo;
 import org.springframework.data.mongodb.core.index.PartialIndexFilter;
 
 @MongoSliceTest
@@ -23,6 +22,9 @@ class OpenRunIndexTest {
     @Autowired
     private MongoOperations mongo;
 
+    @Autowired
+    private StoredDocuments documents;
+
     private void indexWithoutBuiltInRun() {
         mongo.indexOps(RunDocument.COLLECTION)
                 .createIndex(new Index()
@@ -33,19 +35,15 @@ class OpenRunIndexTest {
                         .named(OpenRunIndex.WITHOUT_BUILT_IN_RUN));
     }
 
-    private List<String> indexNames() {
-        return mongo.indexOps(RunDocument.COLLECTION).getIndexInfo().stream()
-                .map(IndexInfo::getName)
-                .toList();
-    }
-
     @Test
     void create_indexWithoutBuiltInRunStored_replacesIt() {
         indexWithoutBuiltInRun();
 
         openRuns.create(RunDocument.COLLECTION);
 
-        assertThat(indexNames()).contains(OpenRunIndex.NAME).doesNotContain(OpenRunIndex.WITHOUT_BUILT_IN_RUN);
+        assertThat(documents.indexNames(RunDocument.COLLECTION))
+                .contains(OpenRunIndex.NAME)
+                .doesNotContain(OpenRunIndex.WITHOUT_BUILT_IN_RUN);
     }
 
     @Test
@@ -54,6 +52,8 @@ class OpenRunIndexTest {
 
         openRuns.create(RunDocument.COLLECTION);
 
-        assertThat(indexNames()).contains(OpenRunIndex.NAME).doesNotContain(OpenRunIndex.WITHOUT_BUILT_IN_RUN);
+        assertThat(documents.indexNames(RunDocument.COLLECTION))
+                .contains(OpenRunIndex.NAME)
+                .doesNotContain(OpenRunIndex.WITHOUT_BUILT_IN_RUN);
     }
 }

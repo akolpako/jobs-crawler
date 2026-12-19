@@ -2,6 +2,7 @@ package io.github.akolpako.jobscrawler.application.place;
 
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
 import io.github.akolpako.jobscrawler.application.port.out.place.PlaceRepository;
+import io.github.akolpako.jobscrawler.application.shared.OptimisticRetry;
 import io.github.akolpako.jobscrawler.domain.place.AliasState.AliasKind;
 import io.github.akolpako.jobscrawler.domain.place.Cities;
 import io.github.akolpako.jobscrawler.domain.place.KnownRegion;
@@ -27,8 +28,10 @@ import org.jspecify.annotations.Nullable;
  * Turns paths into stored places: finds the places a path names and makes only the missing ones. A region is known
  * by its code, which must be one the server knows; a city also by any of its names the server knows ({@code Genève}
  * finds the stored {@code Geneva}). A new region or city takes its name from what the server knows; a new region
- * with a city of its name comes with that city. A new place like a stored one of its kind in its country is made,
- * marked as possibly the same; the user merges them. A new city in a region of its name takes over the region's
+ * with a city of its name comes with that city, or takes in the city of its name that stood in the country, keeping
+ * its id, spellings and vacancies. A city named like a region of its country is the region's city, made there when
+ * missing, never a second one beside the region. A new place like a stored one of its kind in its country is made,
+ * marked as possibly the same; the user merges them. A city new in a region of its name takes over the region's
  * spellings: the region and the city of its name are one place. The first new place of a country starts the
  * download of its towns.
  */
@@ -115,13 +118,22 @@ final class PlacePaths {
         };
     }
 
-    /** A new region, named as the server knows it, with the city of its name when the server knows one. */
+    /**
+     * A new region, named as the server knows it, with the city of its name: the one standing in the country, or a
+     * new one when the server knows it.
+     */
     private Place region(String code, Place country, Walk walk) {
         KnownRegion known =
                 Regions.byCode(code).orElseThrow(() -> new InvalidValueException(PlaceRefusal.NO_REGION.with(code)));
         Place region = create(
                 Place.under(country, PlaceStep.region(code, PlaceDirectory.nameOf(known)), walk.by(), clock.instant()),
                 walk);
+        PlaceTree tree = walk.tree();
+        Optional<Place> loose = tree.find(PlaceKind.CITY, null, region.name(), country)
+                .filter(city -> city.nameKey().equals(region.nameKey()));
+        if (loose.isPresent() && tree.cityNamedLike(region).isEmpty() && movedInto(loose.get(), region, walk)) {
+            return region;
+        }
         Cities.namesake(known)
                 .filter(city -> walk.tree()
                         .find(PlaceKind.CITY, null, city.name(), region)
@@ -133,23 +145,54 @@ final class PlacePaths {
 
     /**
      * A city by any of its names the server knows, stored under {@code parent} already or new under the name the
-     * server gives it; a city the server does not know keeps the name given.
+     * server gives it; a city the server does not know keeps the name given. A city of a country named like a region
+     * of it is looked for, and made, in that region.
      */
     private Place city(String name, Place parent, Walk walk) {
         PlaceTree tree = walk.tree();
         String country = Objects.requireNonNull(tree.path(parent).getLast().code(), "a country has a code");
         String region = parent.kind() == PlaceKind.REGION ? parent.code() : null;
         Optional<Town> town = PlaceKey.of(name).flatMap(key -> walk.directory().town(country, region, key));
+        List<String> names = town.map(Town::names).orElseGet(() -> List.of(name));
+        Optional<Place> namedRegion = parent.kind() == PlaceKind.COUNTRY
+                ? firstNamed(PlaceKind.REGION, names, parent, tree)
+                : Optional.empty();
+        if (namedRegion.isPresent()) {
+            Place inRegion = namedRegion.get();
+            return tree.find(PlaceKind.CITY, null, name, inRegion).orElseGet(() -> city(name, inRegion, walk));
+        }
         if (town.isEmpty()) {
             return create(Place.under(parent, PlaceStep.city(name), walk.by(), clock.instant()), walk);
         }
-        Optional<Place> stored = town.get().names().stream()
-                .flatMap(other -> tree.find(PlaceKind.CITY, null, other, parent).stream())
-                .findFirst();
+        Optional<Place> stored = firstNamed(PlaceKind.CITY, names, parent, tree);
         if (stored.isPresent()) {
             return stored.get();
         }
         return create(Place.under(parent, PlaceStep.city(town.get().name()), walk.by(), clock.instant()), walk);
+    }
+
+    private static Optional<Place> firstNamed(PlaceKind kind, List<String> names, Place parent, PlaceTree tree) {
+        return names.stream()
+                .flatMap(other -> tree.find(kind, null, other, parent).stream())
+                .findFirst();
+    }
+
+    /**
+     * Moves the city of a new region's name from the country into the region, read again so a change meanwhile is
+     * not lost.
+     *
+     * @return whether it moved; not when it was removed or moved elsewhere meanwhile
+     */
+    private boolean movedInto(Place city, Place region, Walk walk) {
+        String id = Objects.requireNonNull(city.id(), "a stored place has an id");
+        Optional<Place> moved = OptimisticRetry.call(() -> places.findById(id)
+                .filter(stored -> Objects.equals(stored.parentId(), region.parentId()))
+                .map(stored -> places.update(stored.edited(null, region))));
+        moved.ifPresent(stored -> {
+            walk.tree().add(stored);
+            takeOverRegion(stored, walk.tree());
+        });
+        return moved.isPresent();
     }
 
     private Place create(Place candidate, Walk walk) {

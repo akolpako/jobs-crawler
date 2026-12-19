@@ -23,6 +23,14 @@ public abstract class PlaceRepositoryContract {
         return repository().insert(PlaceFixture.city().unsaved().withName(name).build());
     }
 
+    private static Place cityInSwitzerland(String name) {
+        return PlaceFixture.city()
+                .unsaved()
+                .withName(name)
+                .withParentId(PlaceFixture.SWITZERLAND)
+                .build();
+    }
+
     @Test
     void insert_everyField_isFoundUnchanged() {
         Place place = PlaceFixture.city()
@@ -90,6 +98,27 @@ public abstract class PlaceRepositoryContract {
     }
 
     @Test
+    void insert_regionAndCityOfOneNameUnderOneParent_areBothStored() {
+        Place region = repository().insert(PlaceFixture.region().unsaved().build());
+
+        Place city = repository().insert(cityInSwitzerland("Zug"));
+
+        assertThat(repository().findAll()).containsExactly(region, city);
+    }
+
+    @Test
+    void insert_sameNameKeyOfARegionUnderSameParent_throwsDuplicate() {
+        repository().insert(PlaceFixture.region().unsaved().build());
+
+        assertThatThrownBy(() -> repository()
+                        .insert(PlaceFixture.region()
+                                .unsaved()
+                                .withCode("CH-ZH")
+                                .build()))
+                .isInstanceOf(DuplicatePlaceException.class);
+    }
+
+    @Test
     void update_storedVersion_raisesVersion() {
         Place stored = cityNamed("Zug");
 
@@ -113,6 +142,17 @@ public abstract class PlaceRepositoryContract {
         Place renamed = cham.edited("Zug", PlaceFixture.region().build());
 
         assertThatThrownBy(() -> repository().update(renamed)).isInstanceOf(DuplicatePlaceException.class);
+    }
+
+    @Test
+    void update_nameOfAPlaceOfAnotherKindThere_isStored() {
+        repository().insert(PlaceFixture.region().unsaved().build());
+        Place cham = repository().insert(cityInSwitzerland("Cham"));
+
+        Place renamed =
+                repository().update(cham.edited("Zug", PlaceFixture.country().build()));
+
+        assertThat(repository().findById(cham.id())).contains(renamed);
     }
 
     @Test
@@ -161,6 +201,13 @@ public abstract class PlaceRepositoryContract {
         assertThat(repository()
                         .findSame(PlaceFixture.city().unsaved().withName("ZUG").build()))
                 .contains(zug);
+    }
+
+    @Test
+    void findSame_nameTakenUnderParentByAnotherKind_findsNothing() {
+        repository().insert(PlaceFixture.region().unsaved().build());
+
+        assertThat(repository().findSame(cityInSwitzerland("Zug"))).isEmpty();
     }
 
     @Test

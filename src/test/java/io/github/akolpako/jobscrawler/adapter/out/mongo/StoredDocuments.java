@@ -5,6 +5,7 @@ import org.assertj.core.api.Assertions;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.MongoOperations;
+import org.springframework.data.mongodb.core.index.IndexInfo;
 
 /** Documents as Mongo stores them, read past the adapter's mapping. Import it into the test context. */
 public final class StoredDocuments {
@@ -32,5 +33,11 @@ public final class StoredDocuments {
         List<Document> stored = mongo.findAll(Document.class, collection);
         Assertions.assertThat(stored).as("documents in %s", collection).hasSize(1);
         return StoredDocumentAssert.assertThat(stored.getFirst()).as(collection);
+    }
+
+    public List<String> indexNames(String collection) {
+        return mongo.indexOps(collection).getIndexInfo().stream()
+                .map(IndexInfo::getName)
+                .toList();
     }
 }

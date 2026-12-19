@@ -187,7 +187,13 @@ public class PlaceService implements QueryPlacesUseCase, ManagePlacesUseCase {
         return holders.tree().cityNamedLike(place);
     }
 
-    /** @throws DuplicatePlaceException when another place has the code or the name of {@code place} where it stands */
+    /**
+     * Stricter than the store, which keeps a name unique per kind only: a place takes no name another place of any
+     * kind has where it stands, so an edit never puts a city beside a region of its name, where it would be a second
+     * city of that name next to the region's own.
+     *
+     * @throws DuplicatePlaceException when another place has the code or the name of {@code place} where it stands
+     */
     private void requireFree(Place place) {
         String code = place.code();
         boolean taken = places.findAll().stream()

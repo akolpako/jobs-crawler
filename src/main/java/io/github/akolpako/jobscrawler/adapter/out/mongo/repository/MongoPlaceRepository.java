@@ -92,7 +92,12 @@ public class MongoPlaceRepository implements PlaceRepository {
         String code = place.code();
         Query same = code != null
                 ? query(where("code").is(code))
-                : query(where("parentId").is(place.parentId()).and("nameKey").is(place.nameKey()));
+                : query(where("parentId")
+                        .is(place.parentId())
+                        .and("kind")
+                        .is(Keys.of(place.kind()))
+                        .and("nameKey")
+                        .is(place.nameKey()));
         return Optional.ofNullable(mongo.findOne(same, PlaceDocument.class)).map(PlaceDocument::toDomain);
     }
 

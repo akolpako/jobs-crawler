@@ -2657,7 +2657,7 @@ export const en = {
     },
     search: {
       title: 'What to search for in the sources?',
-      lead: 'Words to search the sources by, not a filter: two to five are enough.',
+      lead: 'Words to search the sources by, not a filter: one to five are enough.',
       role: 'Role',
       tech: 'Technologies',
       local: (list: readonly string[]) =>

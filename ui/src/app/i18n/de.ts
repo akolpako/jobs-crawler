@@ -2593,7 +2593,7 @@ export const de: Catalog = {
     },
     search: {
       title: 'Wonach in den Quellen suchen?',
-      lead: 'Wörter für die Suche in den Quellen, kein Filter: zwei bis fünf genügen.',
+      lead: 'Wörter für die Suche in den Quellen, kein Filter: ein bis fünf genügen.',
       role: 'Rolle',
       tech: 'Technologien',
       local: (list) => `Auf ${new Intl.ListFormat('de', { type: 'conjunction' }).format(list)}`,

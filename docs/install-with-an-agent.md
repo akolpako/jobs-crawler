@@ -29,7 +29,7 @@ Install jobs-crawler on this machine and set it up with me.
 3. Ask me, one topic at a time, in the language I write in. Offer the defaults and let me keep them:
    - the language of the interface: en, de or ru;
    - the countries I look for work in, from GET /api/onboarding/countries;
-   - two to five search words (the countries' answer offers some in their languages);
+   - one to five search words (the countries' answer offers some in their languages);
    - the title filter: words a job title must contain, and words that drop it;
    - hard rules: what is unacceptable to me (level, languages, country, kind of employment…),
      each as a label and a sentence "reject if…";

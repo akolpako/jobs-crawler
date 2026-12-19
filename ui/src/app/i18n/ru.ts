@@ -280,6 +280,7 @@ export const ru: Catalog = {
       cvAdvice: 'Советы по CV',
       cvAdviceWhy:
         'Отправлять текст вашего CV (без почты, телефона и ссылок) в Anthropic за рекомендациями.',
+      cvAdviceAbove: 'Рекомендации пишет сильная модель уровня выше.',
       vacancies: 'До … вакансий на шаг',
       cost: 'Стоп на … $ за запуск (0: без лимита)',
       vacanciesInvalid: 'Допустимо: целое число от 1 до 1000.',
@@ -1602,8 +1603,7 @@ export const ru: Catalog = {
         model_unavailable: 'Выбрать модели',
       },
       checked: (day) => `Проверено ${day}`,
-      byAgent: 'Агент, /jobs prepare',
-      byModel: (model, cost) => `${model} за ${cost}`,
+      byAgent: 'агент, /jobs prepare',
       more: 'Подробнее',
       priority: (level) => `Приоритет: ${level}`,
       fromCv: 'Ваше CV',

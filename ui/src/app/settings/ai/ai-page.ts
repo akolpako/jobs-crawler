@@ -27,6 +27,8 @@ import {
   estimate,
   keyModels,
   RoleView,
+  shortName,
+  stepUp,
   TIERS,
   tierView,
   TierView,
@@ -177,6 +179,29 @@ export class AiPage implements HasUnsavedChanges {
     return per100 !== null && draft.cost > 0 && (per100 * draft.vacancies) / 100 > draft.cost;
   });
   protected readonly keyModelCount = computed(() => this.listed().length);
+
+  /**
+   * The model that writes the CV advice with the unsaved choices, as the server picks it: the large one of the tier
+   * above, or the large one of Manual; `null` with the advice off or with no such model.
+   */
+  protected readonly adviceModel = computed((): string | null => {
+    const choices = this.lastChoices();
+    const draft = this.draft();
+    if (!choices || !draft.cvAdvice) return null;
+    if (draft.mode === 'auto') {
+      return this.rows().find((row) => row.tier === draft.tier)?.prepare?.name ?? null;
+    }
+    const large = draft.large.trim();
+    const offered = !this.checked() || this.listed().some((model) => model.id === large);
+    return large && offered ? shortName(choices, large) : null;
+  });
+  /** What the switch of CV advice sends, and why its model can be stronger than those of the tier. */
+  protected readonly adviceTip = computed(() => {
+    const w = this.w();
+    const draft = this.draft();
+    const above = draft.mode === 'auto' && stepUp(draft.tier) !== draft.tier;
+    return above ? `${w.cvAdviceWhy} ${w.cvAdviceAbove}` : w.cvAdviceWhy;
+  });
 
   protected money(value: number): string {
     return `$${value.toFixed(2)}`;

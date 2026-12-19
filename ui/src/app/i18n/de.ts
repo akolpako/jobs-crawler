@@ -275,6 +275,7 @@ export const de: Catalog = {
       cvAdvice: 'Lebenslauf-Tipps',
       cvAdviceWhy:
         'Den Text Ihres Lebenslaufs (ohne E-Mail, Telefon und Links) für Empfehlungen an Anthropic senden.',
+      cvAdviceAbove: 'Die Empfehlungen schreibt das starke Modell der Stufe darüber.',
       vacancies: 'Bis zu … Stellen pro Schritt',
       cost: 'Stopp bei … $ pro Lauf (0: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
@@ -1616,8 +1617,7 @@ export const de: Catalog = {
         model_unavailable: 'Modelle wählen',
       },
       checked: (day) => `Geprüft ${day}`,
-      byAgent: 'Vom Agenten, /jobs prepare',
-      byModel: (model, cost) => `Von ${model} für ${cost}`,
+      byAgent: 'vom Agenten, /jobs prepare',
       more: 'Mehr',
       priority: (level) => `Priorität: ${level}`,
       fromCv: 'Ihr Lebenslauf',

@@ -280,6 +280,7 @@ export const en = {
       cvAdvice: 'CV advice',
       cvAdviceWhy:
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
+      cvAdviceAbove: 'The recommendations are written by the strong model of the tier above.',
       vacancies: 'Up to … vacancies a step',
       cost: 'Stop at … $ a run (0: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
@@ -1651,8 +1652,7 @@ export const en = {
         model_unavailable: 'Choose models',
       } as Readonly<Record<string, string>>,
       checked: (day: string) => `Checked ${day}`,
-      byAgent: 'By the agent, /jobs prepare',
-      byModel: (model: string, cost: string) => `By ${model} for ${cost}`,
+      byAgent: 'by the agent, /jobs prepare',
       more: 'More',
       priority: (level: string) => `Priority: ${level}`,
       fromCv: 'Your CV',

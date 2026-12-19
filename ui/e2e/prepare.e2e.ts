@@ -347,7 +347,7 @@ for (const look of [
 
       expect(await scrollsSideways(screen(page).pane)).toBe(false);
       await expect(fit(page)).toHaveScreenshot(`prepare-cv-fit-${look.name}.png`, {
-        mask: await dayMasks(page, { 'app-prepare-pane app-cv-advice .foot .checked': 170 }),
+        mask: await dayMasks(page, { 'app-prepare-pane app-cv-advice .foot .checked': 100 }),
       });
       await expectAccessible(page, 'app-prepare-page');
     });

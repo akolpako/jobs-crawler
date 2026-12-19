@@ -183,10 +183,19 @@
             <input type="checkbox" role="switch" [formField]="aiForm.translate" />
             {{ w().translate }}
           </label>
-          <label class="switch" [appTip]="w().cvAdviceWhy">
-            <input type="checkbox" role="switch" [formField]="aiForm.cvAdvice" />
-            {{ w().cvAdvice }}
-          </label>
+          <div class="advice">
+            <label class="switch" [appTip]="adviceTip()">
+              <input
+                type="checkbox"
+                role="switch"
+                [formField]="aiForm.cvAdvice"
+                aria-describedby="ai-advice-model ai-advice-why"
+              />
+              {{ w().cvAdvice }}
+            </label>
+            <span class="mods" id="ai-advice-model">{{ adviceModel() }}</span>
+            <span id="ai-advice-why" hidden>{{ adviceTip() }}</span>
+          </div>
         </div>
         <div class="frow limits">
           <div class="limit">

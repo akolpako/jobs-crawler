@@ -148,12 +148,10 @@ final class BuiltInRating {
                 putBack(batch, open);
                 return stop;
             }
-            RatingReply answer = ask(model, asked, corrections, open, journal);
-            if (answer == null) {
+            RatingReply reply = ask(model, asked, corrections, open, journal);
+            if (reply == null) {
                 return Optional.empty();
             }
-            RatingReply reply =
-                    corrections.size() < BuiltInFilter.CORRECTIONS ? answer : takingTrimmed(answer, open.ids());
             List<RatingSubmission> given = ratingsOf(reply, open);
             Batch flagged = flaggedByBriefs(asked, given, briefed);
             if (flagged != null) {
@@ -328,7 +326,7 @@ final class BuiltInRating {
                             duplicatesOf(batch),
                             corrections));
             journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
-            return reply;
+            return corrections.size() < BuiltInFilter.CORRECTIONS ? reply : takingTrimmed(reply, open.ids());
         } catch (ProviderException e) {
             journal.failed(e.failure());
             if (e.failure() == ProviderFailure.CANCELLED) {

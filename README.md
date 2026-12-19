@@ -78,7 +78,7 @@ The app starts with a short onboarding. Most pages have defaults you can keep, a
 > [!IMPORTANT]
 > Every site is off until you switch it on. Some sites forbid automated access in their terms of use: read them first.
 
-1. **What you look for:** your countries, two to five search words, and the words a job title must or must not have.
+1. **What you look for:** your countries, one to five search words, and the words a job title must or must not have.
 2. **What matters to you:** hard rules that drop a vacancy, and pluses and minuses with weights that score the rest.
 3. **Where to search:** switch on the sites you want.
 4. **Who evaluates:** your agent or your API key, see [below](#choose-who-evaluates).

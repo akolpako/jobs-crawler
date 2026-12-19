@@ -153,6 +153,13 @@ describe('OnboardingPage, pages 3 to 6', () => {
       expect(next().getAttribute('aria-disabled')).toBe('true');
     });
 
+    it('lets one word pass', async () => {
+      await openSearch({ keywords: ['java'] });
+
+      expect(why()).toBe('');
+      expect(next().getAttribute('aria-disabled')).toBe(null);
+    });
+
     it('warns from eight words without blocking', async () => {
       await openSearch({ keywords: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] });
 

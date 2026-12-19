@@ -363,6 +363,75 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
             RunAssert.assertThat(run).hasRefused().hasErrors();
         }
+
+        @Test
+        void run_briefFailsAfterCorrection_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FITS)))
+                    .thenBriefFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+            assertThat(storedRating(first))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+        }
+
+        @Test
+        void run_providerFailsAfterRedFlagOfAnotherVacancy_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FITS)))
+                    .thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRatingFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(first))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+        }
+
+        @Test
+        void run_costLimitAfterRedFlagOfAnotherVacancy_storesTheUnquotedRating() {
+            settings.save(ModelSettingsFixture.create()
+                    .withBriefs(true)
+                    .withLimits(100, "0.10")
+                    .build());
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FITS)))
+                    .thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRates(call -> expensive(answering(call, ratingJson(posting, FILLER))));
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(first))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST).hasRefused();
+        }
+
+        @Test
+        void run_quotedRatingSetAsideForRedFlagOfAnotherVacancy_isStoredInsteadOfTheUnquoted() {
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(first, QUOTED), ratingJson(posting, FITS)))
+                    .thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRatingFails(ProviderFailure.KEY_REJECTED);
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(first).minusQuotes())
+                    .containsExactly(new MinusQuote(GERMAN_MINUS, "German is a plus."));
+        }
     }
 
     @Nested

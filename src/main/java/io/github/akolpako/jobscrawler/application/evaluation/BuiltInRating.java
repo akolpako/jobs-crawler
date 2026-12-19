@@ -93,11 +93,12 @@ final class BuiltInRating {
     }
 
     private Optional<StopReason> rateOrRelease(Batch batch) {
+        OpenVacancies<RatingSubmission> open = allOpen(batch);
         Optional<StopReason> stop;
         try {
-            stop = rate(batch);
+            stop = rate(batch, open);
         } catch (ProviderException e) {
-            batches.release(batch);
+            putBack(batch, open);
             translateBeforeFailing(e);
             throw e;
         }
@@ -123,10 +124,10 @@ final class BuiltInRating {
     /**
      * Asks the model, writes the briefs its ratings need, asks once more when a brief found a red flag, and stores
      * what is right in the answer, asking again for the rest. Ratings made without a red flag found since are stored
-     * only when the model gives no better ones.
+     * only when the model gives no better ones. A rating that lacks only a quote is kept once the briefs of its answer
+     * are written, so that one a new red flag speaks against is not among the kept.
      */
-    private Optional<StopReason> rate(Batch batch) {
-        OpenVacancies<RatingSubmission> open = allOpen(batch);
+    private Optional<StopReason> rate(Batch batch, OpenVacancies<RatingSubmission> open) {
         List<ModelCorrection> corrections = new ArrayList<>();
         List<RatingSubmission> beforeRedFlag = new ArrayList<>();
         Set<String> briefed = new HashSet<>();
@@ -148,7 +149,8 @@ final class BuiltInRating {
             Batch flagged = flaggedByBriefs(asked, given, briefed);
             if (flagged != null) {
                 journal.setAside(openIds -> ratedAgain(reply, openIds));
-                beforeRedFlag.addAll(0, withKept(given, open));
+                open.replaceKept(given);
+                beforeRedFlag.addAll(0, given);
                 corrections.clear();
                 asked = onlyOpen(flagged, open);
                 continue;
@@ -161,6 +163,7 @@ final class BuiltInRating {
         }
     }
 
+    /** Leaves the batch before its end: what was kept is stored, the rest waits for another batch. */
     private void putBack(Batch batch, OpenVacancies<RatingSubmission> open) {
         open.storeKept();
         batches.release(batch);
@@ -172,11 +175,6 @@ final class BuiltInRating {
                 batch,
                 RatingSubmission::vacancyId,
                 ratings -> count(batches.evaluation().submitRating(batch.id(), ratings, Actor.BUILT_IN)));
-    }
-
-    /** The ratings given last, then the ones kept for want of a quote, which are kept no more. */
-    private static List<RatingSubmission> withKept(List<RatingSubmission> given, OpenVacancies<RatingSubmission> open) {
-        return Stream.concat(given.stream(), open.takeKept().stream()).toList();
     }
 
     /** Stores what is left and gives up on the rest once nothing more is to be asked for this batch. */
@@ -202,10 +200,6 @@ final class BuiltInRating {
                 .toList());
     }
 
-    private static List<RatingSubmission> unquotedOf(RatingReply reply) {
-        return reply instanceof RatingReply.Answered answered ? answered.unquoted() : List.of();
-    }
-
     private static int returned(RatingReply reply) {
         return switch (reply) {
             case RatingReply.Malformed malformed -> 0;
@@ -226,7 +220,10 @@ final class BuiltInRating {
     private static void take(RatingReply reply, OpenVacancies<RatingSubmission> open, BatchCalls journal) {
         switch (reply) {
             case RatingReply.Malformed malformed -> open.malformed(malformed.problem());
-            case RatingReply.Answered answered -> open.take(answered.ratings(), answered.invalid());
+            case RatingReply.Answered answered -> {
+                open.keep(answered.unquoted());
+                open.take(answered.ratings(), answered.invalid());
+            }
         }
         journal.taken(openIds -> open.outcome(openIds, returned(reply)));
     }
@@ -266,11 +263,11 @@ final class BuiltInRating {
     }
 
     /**
-     * One call to the model, its usage recorded and its ratings that lack only a quote kept.
+     * One call to the model, its usage recorded.
      *
      * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
      *     when the call was given up while waiting to retry: the batch is put back. A rating kept for want of a quote
-     *     is stored before either, and before the failure is thrown
+     *     is stored before either
      */
     private @Nullable RatingReply ask(
             ModelTarget model,
@@ -290,18 +287,17 @@ final class BuiltInRating {
                             duplicatesOf(batch),
                             corrections));
             journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
-            open.keep(unquotedOf(reply));
             return reply;
         } catch (ProviderException e) {
             journal.failed(e.failure());
-            open.storeKept();
             if (e.failure() == ProviderFailure.CANCELLED) {
-                batches.release(batch);
+                putBack(batch, open);
                 return null;
             }
             if (e.failure() != ProviderFailure.TOO_LARGE || batch.vacancies().size() != 1) {
                 throw e;
             }
+            open.storeKept();
             if (!open.none()) {
                 batches.refuse(
                         batch,

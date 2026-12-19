@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -109,16 +110,17 @@ final class OpenVacancies<S> {
         kept.addAll(0, onOpen(parts));
     }
 
-    /** Stores what was kept for the vacancies still open, the latest of each; called before the batch is left. */
-    void storeKept() {
-        store(takeKept());
+    /** Keeps the parts on vacancies something is kept for in its place; the other parts are passed over. */
+    void replaceKept(List<S> parts) {
+        Set<String> ids = kept.stream().map(vacancyId).collect(Collectors.toSet());
+        keep(parts.stream().filter(part -> ids.contains(vacancyId.apply(part))).toList());
     }
 
-    /** What was kept, the latest first; nothing is kept any more. */
-    List<S> takeKept() {
+    /** Stores what was kept for the vacancies still open, the latest of each; called before the batch is left. */
+    void storeKept() {
         List<S> parts = List.copyOf(kept);
         kept.clear();
-        return parts;
+        store(parts);
     }
 
     private void storeAlone(S part) {

@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
+import io.github.akolpako.jobscrawler.application.port.out.config.SourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ModelSettingsRepository;
@@ -17,6 +18,8 @@ import io.github.akolpako.jobscrawler.application.port.out.vacancy.VacancyReposi
 import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
+import io.github.akolpako.jobscrawler.domain.config.Schedule;
+import io.github.akolpako.jobscrawler.domain.config.SourceConfig;
 import io.github.akolpako.jobscrawler.domain.fixture.ApplicationFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CompanyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
@@ -25,6 +28,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.SourceConfigFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.model.ModelSettings;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
@@ -34,6 +38,7 @@ import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.SequencedMap;
 import java.util.stream.Collectors;
@@ -88,6 +93,9 @@ class ArchiveImportIntegrationTest {
 
     @Autowired
     private RunRepository runs;
+
+    @Autowired
+    private SourceConfigRepository sources;
 
     @Autowired
     private ApplicationRepository applications;
@@ -229,6 +237,40 @@ class ArchiveImportIntegrationTest {
                 .allSatisfy((collection, count) -> assertThat(count).isZero());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"config", "full"})
+    void preview_sourceAndScheduleOnInArchiveOnly_namesThemAndWritesNothing(String scope) {
+        SourceConfig on = sources.save(SourceConfigFixture.create().build());
+        byte[] archive = export(scope);
+        SourceConfig off = sources.save(on.withEnabled(false));
+        switchScheduleOff();
+
+        MvcTestResult result = mvc.post()
+                .uri("/api/import/preview")
+                .contentType(ZIP)
+                .content(archive)
+                .exchange();
+
+        assertThat(result).bodyJson().extractingPath("$.switchedOnSources").isEqualTo(List.of("jobsch"));
+        assertThat(result).bodyJson().extractingPath("$.scheduleEnabled").isEqualTo(true);
+        assertThat(sources.findById("jobsch")).contains(off);
+        assertThat(settings.find())
+                .get()
+                .extracting(stored -> stored.schedule().enabled())
+                .isEqualTo(false);
+    }
+
+    @Test
+    void preview_fullOfOlderSchemaWithoutSettings_hasScheduleOff() throws IOException {
+        byte[] archive = ofSchema4WithoutSettings(exportFull());
+
+        assertThat(mvc.post().uri("/api/import/preview").contentType(ZIP).content(archive))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.scheduleEnabled")
+                .isEqualTo(false);
+    }
+
     @Test
     void importArchive_config_keepsVacanciesAndAddsCriteriaVersion() throws IOException {
         byte[] archive = mvc.get()
@@ -290,8 +332,30 @@ class ArchiveImportIntegrationTest {
     }
 
     private byte[] exportFull() {
-        MvcTestResult result = mvc.get().uri("/api/export?scope=full").exchange();
+        return export("full");
+    }
+
+    private byte[] export(String scope) {
+        MvcTestResult result = mvc.get().uri("/api/export?scope=" + scope).exchange();
         return result.getResponse().getContentAsByteArray();
+    }
+
+    private void switchScheduleOff() {
+        settings.save(SettingsFixture.create()
+                .withSchedule(Schedule.DEFAULT)
+                .withVersion(settings.find().orElseThrow().version())
+                .build());
+    }
+
+    private static byte[] ofSchema4WithoutSettings(byte[] archive) throws IOException {
+        SequencedMap<String, String> files = ZipFiles.unzip(archive);
+        files.remove("settings.jsonl");
+        files.put(
+                MANIFEST,
+                files.get(MANIFEST)
+                        .replace("\"schemaVersion\": 11", "\"schemaVersion\": 4")
+                        .replace("\"settings\": 1", "\"settings\": 0"));
+        return ZipFiles.zip(files);
     }
 
     private void deleteEveryDocument() {

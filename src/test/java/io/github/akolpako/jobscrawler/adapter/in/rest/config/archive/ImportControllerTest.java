@@ -39,7 +39,9 @@ class ImportControllerTest {
             8,
             "2026-11-27T10:00:00Z",
             List.of(new CollectionCount("settings", 1, 1), new CollectionCount("companies", 47, 330)),
-            12);
+            12,
+            List.of("jobsch", "linkedin"),
+            true);
 
     @Autowired
     private MockMvcTester mvc;
@@ -58,7 +60,7 @@ class ImportControllerTest {
                         {"scope": "config", "schemaVersion": 8, "exportedAt": "2026-11-27T10:00:00Z",
                          "collections": [{"collection": "settings", "archive": 1, "stored": 1},
                                          {"collection": "companies", "archive": 47, "stored": 330}],
-                         "reevaluation": 12}""");
+                         "reevaluation": 12, "switchedOnSources": ["jobsch", "linkedin"], "scheduleEnabled": true}""");
     }
 
     @Test

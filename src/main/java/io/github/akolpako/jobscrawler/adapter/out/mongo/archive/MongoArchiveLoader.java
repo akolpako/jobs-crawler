@@ -16,8 +16,10 @@ import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchivedSwitches;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveLoader;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
+import io.github.akolpako.jobscrawler.domain.config.Schedule;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -74,6 +76,18 @@ public class MongoArchiveLoader implements DatabaseArchiveLoader {
     public void check(Path archive, ArchiveManifest manifest) {
         checkCollections(archive, manifest);
         JsonlFullArchiveWriter.COLLECTIONS.forEach(collection -> read(archive, collection, manifest, batch -> {}));
+    }
+
+    @Override
+    public ArchivedSwitches switches(Path archive, ArchiveManifest manifest) {
+        List<String> enabled = documents(archive, SourceConfigDocument.COLLECTION, manifest).stream()
+                .filter(source -> Boolean.TRUE.equals(source.get("enabled")))
+                .map(source -> String.valueOf(source.get("_id")))
+                .toList();
+        boolean scheduled = documents(archive, SettingsDocument.COLLECTION, manifest).stream()
+                .filter(settings -> SettingsDocument.ID.equals(settings.get("_id")))
+                .anyMatch(MongoArchiveLoader::scheduleEnabled);
+        return new ArchivedSwitches(enabled, scheduled);
     }
 
     @Override
@@ -149,6 +163,19 @@ public class MongoArchiveLoader implements DatabaseArchiveLoader {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list " + archive, e);
         }
+    }
+
+    private static boolean scheduleEnabled(Document settings) {
+        return settings.get("schedule") instanceof Document schedule
+                ? Boolean.TRUE.equals(schedule.get("enabled"))
+                : Schedule.DEFAULT.enabled();
+    }
+
+    /** All documents of the file of {@code collection}, for the collections of a few documents. */
+    private static List<Document> documents(Path archive, String collection, ArchiveManifest manifest) {
+        List<Document> documents = new ArrayList<>();
+        read(archive, collection, manifest, batch -> documents.addAll(batch.documents));
+        return documents;
     }
 
     /** Hands the documents of the file of {@code collection} on in batches and checks their number. */

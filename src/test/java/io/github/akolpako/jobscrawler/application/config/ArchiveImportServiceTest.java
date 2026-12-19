@@ -1,10 +1,8 @@
 package io.github.akolpako.jobscrawler.application.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,18 +22,13 @@ import io.github.akolpako.jobscrawler.application.fake.FakeSchemaStore;
 import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
-import io.github.akolpako.jobscrawler.application.port.in.config.CollectionCount;
 import io.github.akolpako.jobscrawler.application.port.in.config.ImportPreview;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.ManageCriteriaUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
-import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveRefusal;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchive;
 import io.github.akolpako.jobscrawler.application.port.out.config.ConfigArchiveReader;
 import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiveLoader;
-import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
-import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
-import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.SettingsFixture;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -56,15 +49,11 @@ class ArchiveImportServiceTest {
             new ArchiveManifest(ArchiveScope.CONFIG, 8, null, counts("settings", 1L, "sources", 2L));
     private static final ConfigArchive CONFIG_ARCHIVE =
             new ConfigArchive(List.of(), SettingsFixture.create().build(), null, List.of());
-    private static final Criteria ARCHIVED_CRITERIA =
-            CriteriaFixture.create().withNotes("Be strict.").build();
-    private static final ConfigArchive CONFIG_ARCHIVE_WITH_CRITERIA = new ConfigArchive(
-            List.of(), SettingsFixture.create().withReevaluateDays(30).build(), ARCHIVED_CRITERIA, List.of());
 
     private final DatabaseArchiveLoader loader = mock(DatabaseArchiveLoader.class);
     private final ConfigArchiveReader configReader = mock(ConfigArchiveReader.class);
     private final FakeSettingsRepository settings = new FakeSettingsRepository();
-    private final ManageCriteriaUseCase criteria = mock(ManageCriteriaUseCase.class);
+    private final ArchivePreview archivePreview = mock(ArchivePreview.class);
     private final ArchiveImportService service = new ArchiveImportService(
             loader,
             configReader,
@@ -90,74 +79,16 @@ class ArchiveImportServiceTest {
                                     Clock.fixed(NOW, ZoneOffset.UTC),
                                     new FakeModelCallJournal()),
                             new CvAdviceJournal(new FakeRunRepository(), Clock.fixed(NOW, ZoneOffset.UTC)))),
-            criteria);
+            archivePreview);
 
     @Test
-    void preview_fullArchive_comparesManifestWithStoredCounts() {
-        given(loader.manifest(ARCHIVE)).willReturn(FULL);
-        given(loader.storedCounts(ArchiveScope.FULL)).willReturn(counts("vacancies", 5L, "applications", 1L));
+    void preview_archive_answersItsPreview() {
+        ImportPreview expected = new ImportPreview(ArchiveScope.CONFIG, 8, null, List.of(), 0, List.of("jobsch"), true);
+        given(archivePreview.of(ARCHIVE)).willReturn(expected);
 
-        ImportPreview preview = service.preview(ARCHIVE);
+        ImportPreview result = service.preview(ARCHIVE);
 
-        assertThat(preview)
-                .isEqualTo(new ImportPreview(
-                        ArchiveScope.FULL,
-                        8,
-                        "2026-11-27T09:00:00Z",
-                        List.of(new CollectionCount("vacancies", 2, 5), new CollectionCount("applications", 0, 1)),
-                        0));
-    }
-
-    @Test
-    void preview_fullArchive_checksEveryFile() {
-        given(loader.manifest(ARCHIVE)).willReturn(FULL);
-
-        service.preview(ARCHIVE);
-
-        verify(loader).check(ARCHIVE, FULL);
-    }
-
-    @Test
-    void preview_configArchive_readsItAsConfigArchive() {
-        given(loader.manifest(ARCHIVE)).willReturn(CONFIG);
-        given(configReader.read(ARCHIVE)).willReturn(CONFIG_ARCHIVE);
-
-        service.preview(ARCHIVE);
-
-        verify(configReader).read(ARCHIVE);
-    }
-
-    @Test
-    void preview_configArchiveWithCriteria_countsReevaluationByArchiveCriteriaAndWindow() {
-        given(loader.manifest(ARCHIVE)).willReturn(CONFIG);
-        given(configReader.read(ARCHIVE)).willReturn(CONFIG_ARCHIVE_WITH_CRITERIA);
-        given(criteria.reevaluationCount(ARCHIVED_CRITERIA, 30)).willReturn(12);
-
-        ImportPreview preview = service.preview(ARCHIVE);
-
-        assertThat(preview.reevaluation()).isEqualTo(12);
-    }
-
-    @Test
-    void preview_configArchiveWithoutCriteria_reevaluatesNothing() {
-        given(loader.manifest(ARCHIVE)).willReturn(CONFIG);
-        given(configReader.read(ARCHIVE)).willReturn(CONFIG_ARCHIVE);
-
-        ImportPreview preview = service.preview(ARCHIVE);
-
-        assertThat(preview.reevaluation()).isZero();
-    }
-
-    @Test
-    void preview_invalidConfigArchive_isRefused() {
-        given(loader.manifest(ARCHIVE)).willReturn(CONFIG);
-        willThrow(new InvalidArchiveException(ArchiveRefusal.ONE_SETTINGS.with("settings.jsonl", 0)))
-                .given(configReader)
-                .read(ARCHIVE);
-
-        assertThatThrownBy(() -> service.preview(ARCHIVE))
-                .isInstanceOf(InvalidArchiveException.class)
-                .hasMessage("settings.jsonl must hold exactly one document, found 0");
+        assertThat(result).isEqualTo(expected);
     }
 
     @Test

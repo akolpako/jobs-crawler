@@ -11,7 +11,8 @@ import java.util.stream.Collectors;
 /**
  * Whether a text the writer sends is clearly in another language than the user's. It is cautious, since a wrong
  * refusal loses a good text: a short or mixed text and one whose language cannot be told pass. What stands in quotes,
- * parentheses, links and block quotes is not counted: quotes, source titles and names keep their own language.
+ * parentheses, links and block quotes is not counted: quotes, source titles and names keep their own language. Nor
+ * are "not found" and "reviews not checked", which writers put into a brief as fixed English phrases.
  *
  * <p>Russian is told by its script. A text in Latin letters is told by its function words.
  */
@@ -40,6 +41,7 @@ public final class LanguageCheck {
     private static final Pattern NOT_COUNTED = Pattern.compile(String.join(
             "|",
             "(?m:^\\s*>.*$)",
+            "(?i:\\b(?:reviews not checked|not found)\\b)",
             "\\[[^\\]\\n]*]\\([^)\\n]*\\)",
             "https?://\\S+",
             "\\([^()\\n]*\\)",

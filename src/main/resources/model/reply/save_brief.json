@@ -3,7 +3,7 @@
   "additionalProperties": false,
   "required": ["text"],
   "properties": {
-    "text": {"type": "string", "description": "The brief in markdown, in the user's language, not that of the web pages; every fact with its source and date, 'not found' where nothing was found"},
+    "text": {"type": "string", "description": "The brief in markdown, in the user's language, not that of the web pages; every fact with its source and date, and in that language where nothing was found"},
     "findings": {
       "type": "object",
       "description": "Red flags, rating and interview style the brief found",

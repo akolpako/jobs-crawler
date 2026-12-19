@@ -26,6 +26,13 @@ class LanguageCheckTest {
             120 сотрудников, команды работают по Scrum.""";
     private static final String ENGLISH_SUMMARY =
             "Lead role with ownership of the architecture, but the office is in Zurich and there is no remote work.";
+    private static final String TERSE_GERMAN_BRIEF_WITH_FIXED_PHRASES = """
+            - Geschäft: Individualsoftware, Cloud-Beratung
+            - Größe: not found
+            - Entlassungen, Umstrukturierung: Not found
+            - Bewertung: reviews not checked
+            """;
+
     private static final String GERMAN_SUMMARY =
             "Gute Stelle mit viel Verantwortung für die Architektur, aber nur Büro in Zürich und kein Homeoffice.";
     private static final String RUSSIAN_SUMMARY =
@@ -73,6 +80,7 @@ class LanguageCheckTest {
                     Arguments.of(MainLanguage.EN, ENGLISH_SUMMARY),
                     Arguments.of(MainLanguage.DE, GERMAN_BRIEF),
                     Arguments.of(MainLanguage.DE, GERMAN_SUMMARY),
+                    Arguments.of(MainLanguage.DE, TERSE_GERMAN_BRIEF_WITH_FIXED_PHRASES),
                     Arguments.of(MainLanguage.RU, RUSSIAN_BRIEF),
                     Arguments.of(MainLanguage.RU, RUSSIAN_SUMMARY));
         }

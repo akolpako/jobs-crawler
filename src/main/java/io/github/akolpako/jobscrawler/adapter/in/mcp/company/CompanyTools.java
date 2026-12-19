@@ -61,10 +61,10 @@ public class CompanyTools {
             description = """
             Saves a brief about a company and its findings in one call, dated today. The brief is markdown: what \
             the company does, its size, layoffs, losses or restructuring of the last 12 months, the employer \
-            rating from a web search; every fact with its source and date, 'not found' where nothing was found, \
-            'reviews not checked' when the search showed no rating. Write it in the user's language (language of \
-            companies_list: en English, de German, ru Russian), not in that of the vacancy or the pages you read: \
-            retell their facts in it; a brief clearly in another language is refused. The findings redFlags, rating and \
+            rating from a web search; every fact with its source and date. Write it in the user's language (language \
+            of companies_list: en English, de German, ru Russian), not in that of the vacancy or the pages you read: \
+            retell their facts in it, and say in it where nothing was found and that reviews were not checked when \
+            the search showed no rating; a brief clearly in another language is refused. The findings redFlags, rating and \
             interviewStyle replace the stored ones when given and keep them when left out; an empty redFlags list \
             clears them. A recent red flag gives the company's vacancies a minus.""",
             annotations =

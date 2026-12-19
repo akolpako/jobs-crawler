@@ -36,7 +36,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **Your CV**
 
 - Upload one CV, a PDF or a Word file (.docx). Without any AI, the app shows how an applicant tracking system reads it and which words of a vacancy it lacks.
-- Advice from the AI on the CV is optional. With your API key, it also costs money, and the limits of an evaluation run do not cover it.
+- The AI can give advice on the CV. With an API key stored, *CV advice* is on by default: general advice starts by itself right after an upload, which sends the text of the CV to Anthropic and costs money. To prevent that, switch *CV advice* off in Settings → AI before you upload. Advice for one vacancy starts only at its button. The limits of an evaluation run do not cover either.
 
 **Your data and your key**
 

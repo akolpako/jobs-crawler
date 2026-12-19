@@ -14,4 +14,12 @@ public interface ModelCatalog {
      * @throws ProviderException when the provider refuses the key or cannot be reached
      */
     List<OfferedModel> models(ProviderKind provider, ApiKey key);
+
+    /**
+     * The same list for a caller who waits for it: the provider is asked without a retry and given up after a short
+     * time.
+     *
+     * @throws ProviderException as {@link #models} does
+     */
+    List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key);
 }

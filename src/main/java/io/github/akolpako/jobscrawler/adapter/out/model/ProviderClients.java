@@ -26,6 +26,11 @@ class ProviderClients implements ModelCatalog {
         return client(provider).models(key);
     }
 
+    @Override
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
+        return client(provider).modelsQuickly(key);
+    }
+
     ProviderClient client(ProviderKind provider) {
         ProviderClient client = clients.get(provider);
         if (client == null) {

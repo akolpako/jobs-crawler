@@ -14,7 +14,7 @@ public final class LiveAnthropic {
         return new AnthropicClient(
                 RestClient.builder(),
                 HttpClientSettings.defaults(),
-                new AnthropicProperties(null, null, null),
+                new AnthropicProperties(null, null, null, null),
                 json,
                 Clock.systemUTC());
     }

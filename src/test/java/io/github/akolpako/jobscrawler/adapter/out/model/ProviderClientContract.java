@@ -209,6 +209,29 @@ public abstract class ProviderClientContract {
     }
 
     @Test
+    void modelsQuickly_twoPages_returnsAllButRetired() {
+        List<String> expected = givenModelsOverTwoPages();
+
+        List<OfferedModel> models = client().modelsQuickly(KEY);
+
+        assertThat(models).extracting(OfferedModel::id).containsExactlyElementsOf(expected);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ProviderFailure.class,
+            names = {"KEY_REJECTED", "RATE_LIMITED", "UNAVAILABLE"})
+    void modelsQuickly_failure_isAskedOnce(ProviderFailure failure) {
+        givenFailure(failure, 1);
+
+        assertThatThrownBy(() -> client().modelsQuickly(KEY))
+                .isInstanceOfSatisfying(
+                        ProviderException.class, e -> assertThat(e.failure()).isEqualTo(failure));
+
+        assertThat(waits()).isEmpty();
+    }
+
+    @Test
     void models_keyRejected_failsWithKeyRejected() {
         givenFailure(ProviderFailure.KEY_REJECTED, 1);
 

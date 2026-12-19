@@ -10,12 +10,16 @@ import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** A provider that offers the models it was given, or fails as it was told; it records the keys it was asked with. */
+/**
+ * A provider that offers the models it was given, or fails as it was told; it records the keys it was asked with, those
+ * of a caller who waits apart.
+ */
 public final class FakeModelCatalog implements ModelCatalog {
 
     private List<OfferedModel> offered = List.of();
     private @Nullable ProviderFailure failure;
     private final List<ApiKey> asked = new ArrayList<>();
+    private final List<ApiKey> askedQuickly = new ArrayList<>();
 
     public FakeModelCatalog offers(List<OfferedModel> models) {
         this.offered = List.copyOf(models);
@@ -32,9 +36,23 @@ public final class FakeModelCatalog implements ModelCatalog {
         return List.copyOf(asked);
     }
 
+    public List<ApiKey> askedQuickly() {
+        return List.copyOf(askedQuickly);
+    }
+
     @Override
     public List<OfferedModel> models(ProviderKind provider, ApiKey key) {
         asked.add(key);
+        return answer();
+    }
+
+    @Override
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
+        askedQuickly.add(key);
+        return answer();
+    }
+
+    private List<OfferedModel> answer() {
         ProviderFailure failing = failure;
         if (failing != null) {
             throw new ProviderException(failing, "Anthropic answered with " + failing);

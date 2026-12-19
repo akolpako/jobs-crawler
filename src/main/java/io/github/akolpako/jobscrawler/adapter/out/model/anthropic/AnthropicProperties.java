@@ -12,14 +12,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param url            {@code https://api.anthropic.com} unless set
  * @param connectTimeout 10 seconds unless set
  * @param readTimeout    5 minutes unless set: an answer of the rating takes far longer than a page of a site
+ * @param quickTimeout   10 seconds unless set: how long someone at a form waits for the list of models
  */
 @ConfigurationProperties("jobs.model.anthropic")
 record AnthropicProperties(
         @Nullable URI url,
         @Nullable Duration connectTimeout,
-        @Nullable Duration readTimeout) {
+        @Nullable Duration readTimeout,
+        @Nullable Duration quickTimeout) {
 
     static final URI API = URI.create("https://api.anthropic.com");
+    static final Duration QUICK = Duration.ofSeconds(10);
 
     URI address() {
         return url == null ? API : url;
@@ -31,5 +34,9 @@ record AnthropicProperties(
 
     Duration read() {
         return readTimeout == null ? Duration.ofMinutes(5) : readTimeout;
+    }
+
+    Duration quick() {
+        return quickTimeout == null ? QUICK : quickTimeout;
     }
 }

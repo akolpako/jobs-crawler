@@ -85,11 +85,9 @@ public final class CollectJournal {
         return runs.findLatest(RunStage.COLLECT).map(Run::startedAt);
     }
 
-    /** Whether a collection that collected cards started after {@code since}. */
-    boolean collectedAfter(Instant since) {
-        return runs.findLatestCollected()
-                .filter(run -> run.startedAt().isAfter(since))
-                .isPresent();
+    /** When the latest run that collected started, if any did; see {@link RunRepository#findLatestCollected}. */
+    Optional<Instant> latestCollectionStart() {
+        return runs.findLatestCollected().map(Run::startedAt);
     }
 
     /** Stores the run of one source in a collection, see {@link Run#startCollect}. */

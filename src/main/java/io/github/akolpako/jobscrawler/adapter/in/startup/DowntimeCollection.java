@@ -15,7 +15,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
- * Starts a collection on startup when the server was down for longer than a day and missed the schedule.
+ * Starts a collection on startup when the last one that collected is more than a day old: the server missed the
+ * schedule. An installation that never collected waits for its schedule or the user.
  * Runs last among the startup tasks, after the preset is loaded. Only with the schedule switched on, both by
  * {@code jobs.schedule.enabled} and in the settings. A collection that cannot start does not stop the server.
  */

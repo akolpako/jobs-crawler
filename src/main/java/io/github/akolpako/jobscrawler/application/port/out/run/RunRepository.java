@@ -84,8 +84,9 @@ public interface RunRepository {
     List<Instant> findSearchedSince(String source, Instant after);
 
     /**
-     * The latest collect run of any source that collected: not a dry run, ended {@code ok} and sent requests (not
-     * marked {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED}).
+     * The latest collect run of any source that collected: not a dry run, ended {@code ok} and not marked
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#SKIPPED} or
+     * {@link io.github.akolpako.jobscrawler.domain.run.RunMark#BLOCKED}. A run that found nothing counts.
      */
     Optional<Run> findLatestCollected();
 

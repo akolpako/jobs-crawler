@@ -160,6 +160,71 @@ class CollectServiceScheduleTest extends CollectHarness {
             assertThat(runIds).isPresent();
         }
 
+        @ParameterizedTest
+        @ValueSource(ints = {13, 25 * 60})
+        void startAfterDowntime_onlyDryRun_startsNothing(int minutesAgo) {
+            runs.insert(RunFixture.collect()
+                    .dryRun()
+                    .startedAt(LATER.minus(Duration.ofMinutes(minutesAgo)))
+                    .succeeded()
+                    .build());
+
+            Optional<List<String>> runIds = serviceAt(LATER).startAfterDowntime();
+
+            assertThat(runIds).isEmpty();
+        }
+
+        @Test
+        void startAfterDowntime_onlyFailedAndBlockedRuns_startsNothing() {
+            runs.insert(RunFixture.collect()
+                    .startedAt(LATER.minus(Duration.ofHours(50)))
+                    .failedAt(LATER.minus(Duration.ofHours(50)), "jobs.ch answered 503")
+                    .build());
+            runs.insert(RunFixture.collect()
+                    .startedAt(LATER.minus(Duration.ofHours(25)))
+                    .withMarks(RunMark.BLOCKED)
+                    .succeeded()
+                    .build());
+
+            Optional<List<String>> runIds = serviceAt(LATER).startAfterDowntime();
+
+            assertThat(runIds).isEmpty();
+        }
+
+        @Test
+        void startAfterDowntime_dryRunTodayAfterOldCollection_collects() {
+            runs.insert(RunFixture.collect()
+                    .startedAt(LATER.minus(Duration.ofHours(25)))
+                    .succeeded()
+                    .build());
+            runs.insert(RunFixture.collect()
+                    .dryRun()
+                    .startedAt(LATER.minus(Duration.ofHours(2)))
+                    .succeeded()
+                    .build());
+
+            Optional<List<String>> runIds = serviceAt(LATER).startAfterDowntime();
+
+            assertThat(runIds).isPresent();
+        }
+
+        @Test
+        void startAfterDowntime_blockedRunTodayAfterOldCollection_collects() {
+            runs.insert(RunFixture.collect()
+                    .startedAt(LATER.minus(Duration.ofHours(25)))
+                    .succeeded()
+                    .build());
+            runs.insert(RunFixture.collect()
+                    .startedAt(LATER.minus(Duration.ofHours(2)))
+                    .withMarks(RunMark.BLOCKED)
+                    .succeeded()
+                    .build());
+
+            Optional<List<String>> runIds = serviceAt(LATER).startAfterDowntime();
+
+            assertThat(runIds).isPresent();
+        }
+
         @Test
         void startAfterDowntime_otherInstanceStartedThisMinute_startsNothing() {
             runs.insert(RunFixture.collect()

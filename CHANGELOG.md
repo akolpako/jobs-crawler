@@ -9,6 +9,7 @@ Each version says what an update asks of you under **Updating**: nothing, most o
 The first version. What the program does:
 
 - Collects vacancies from jobs.ch, LinkedIn, SwissDevJobs and Tecnoempleo. Every site is off until you switch it on in Settings → Sources, with its own keywords, locations and limits. Switzerland and Spain have a preset; several countries can be chosen in the onboarding, which asks for the settings, sources and criteria on the first start.
+- With the schedule on, a server that starts after more than a day without a collection collects at once. A new installation waits for its schedule or the button: a dry run, or a run that failed or was blocked, is no collection.
 - While a collection runs, the new vacancies of the start shown on Collect → Runs update in place: the block stays between two reads and when a read fails.
 - The clock icon of whatever is still going turns: a start and its sources on Collect → Runs, an evaluation run, the reading of your CV, the download of towns. It stands still if your system asks for reduced motion.
 - On Collect → Runs the table of a start shows 0 for every count of a finished source that is zero, and in the total, not an empty cell. A source that still goes or was skipped keeps empty cells.

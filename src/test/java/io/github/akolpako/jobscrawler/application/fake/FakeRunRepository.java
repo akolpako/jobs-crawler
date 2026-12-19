@@ -29,6 +29,7 @@ public final class FakeRunRepository implements RunRepository {
 
     private static final Set<RunMark> INCOMPLETE_SEARCH =
             Set.of(RunMark.BLOCKED, RunMark.THROTTLED, RunMark.BUDGET, RunMark.SKIPPED, RunMark.EMPTY);
+    private static final Set<RunMark> NOT_COLLECTED = Set.of(RunMark.SKIPPED, RunMark.BLOCKED);
 
     private final Map<String, Run> runs = new LinkedHashMap<>();
     private int nextId = 1;
@@ -126,7 +127,7 @@ public final class FakeRunRepository implements RunRepository {
     public synchronized Optional<Run> findLatestCollected() {
         return runs.values().stream()
                 .filter(run -> run.stage() == RunStage.COLLECT && !run.dryRun() && run.status() == RunStatus.OK)
-                .filter(run -> !run.marks().contains(RunMark.SKIPPED))
+                .filter(run -> Collections.disjoint(run.marks(), NOT_COLLECTED))
                 .reduce((first, second) -> second.startedAt().isBefore(first.startedAt()) ? first : second)
                 .map(FakeRunRepository::copy);
     }

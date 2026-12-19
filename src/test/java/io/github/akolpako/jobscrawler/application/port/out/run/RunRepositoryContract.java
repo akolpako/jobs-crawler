@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 public abstract class RunRepositoryContract {
@@ -737,7 +738,7 @@ public abstract class RunRepositoryContract {
     }
 
     @Test
-    void findLatestCollected_laterRunsFailedDryOrSkipped_returnsLatestOk() {
+    void findLatestCollected_laterRunsFailedDryBlockedOrSkipped_returnsLatestOk() {
         Run collected = repository()
                 .insert(RunFixture.collect()
                         .startedAt(STARTED_AT)
@@ -764,10 +765,32 @@ public abstract class RunRepositoryContract {
         repository().insert(skipped);
         repository()
                 .insert(RunFixture.collect()
+                        .withSource("linkedin")
+                        .startedAt(STARTED_AT.plusSeconds(200))
+                        .withMarks(RunMark.BLOCKED)
+                        .succeededAt(STARTED_AT.plusSeconds(210))
+                        .build());
+        repository()
+                .insert(RunFixture.collect()
                         .startedAt(STARTED_AT.plusSeconds(240))
                         .build());
 
         assertThat(repository().findLatestCollected()).map(Run::id).contains(collected.id());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = RunMark.class,
+            names = {"EMPTY", "THROTTLED", "BUDGET"})
+    void findLatestCollected_okRunStoppedShortOrEmpty_returnsIt(RunMark mark) {
+        Run run = repository()
+                .insert(RunFixture.collect()
+                        .startedAt(STARTED_AT)
+                        .withMarks(mark)
+                        .succeededAt(FINISHED_AT)
+                        .build());
+
+        assertThat(repository().findLatestCollected()).map(Run::id).contains(run.id());
     }
 
     @Test

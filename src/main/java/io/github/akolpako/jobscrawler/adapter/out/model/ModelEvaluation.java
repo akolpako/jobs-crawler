@@ -128,6 +128,7 @@ class ModelEvaluation implements EvaluationModel {
                     answer,
                     invalid(SUBMIT_RATING, parts),
                     read.unquoted(),
+                    read.trimmed(),
                     reply.stopReason(),
                     parts.unnamed().size());
         } catch (JacksonException e) {

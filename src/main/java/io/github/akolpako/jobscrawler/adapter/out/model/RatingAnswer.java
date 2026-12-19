@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingReply;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
@@ -15,6 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -26,8 +29,9 @@ import tools.jackson.databind.json.JsonMapper;
  * with a filler for its summary, a finding or a quote of a number they do not have, since only these numbers make the
  * score, and a summary clearly in another language than the user's. So does a minus without an entry in
  * {@code minusQuotes}, but its rating is complete without the quote and stands when the model gives no better one; an
- * entry with an empty quote says that the text shows the minus in no words. A fault of form is put right: an empty
- * finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
+ * entry with an empty quote says that the text shows the minus in no words. A rating with entries of numbers it does
+ * not mark is also given without them, to be taken when the model can be asked no more. A fault of form is put right:
+ * an empty finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
 
@@ -35,13 +39,21 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
      * @param parts    the ratings item by item; a rating not in shape fails only its own vacancy
      * @param unquoted the ratings that are among the invalid parts only for a minus without an entry in
      *                 {@code minusQuotes}
+     * @param trimmed  the ratings refused for entries of numbers they do not mark, without those entries
      */
-    record Read(AnswerParts<RatingSubmission> parts, List<RatingSubmission> unquoted) {}
+    record Read(
+            AnswerParts<RatingSubmission> parts, List<RatingSubmission> unquoted, List<RatingReply.Trimmed> trimmed) {}
 
     Read submissions(JsonMapper json, Criteria criteria, MainLanguage language) {
         List<RatingSubmission> unquoted = new ArrayList<>();
+        List<RatingReply.Trimmed> trimmed = new ArrayList<>();
         AnswerParts<RatingSubmission> parts = AnswerParts.read(ratings, AnswerParts.Subject.VACANCY, item -> {
             RatingJson rating = json.treeToValue(item, RatingJson.class);
+            List<Unmarked> unmarked = rating.unmarked();
+            if (!unmarked.isEmpty()) {
+                rating.trimmed(criteria, language, unmarked).ifPresent(trimmed::add);
+                throw refusal(unmarked);
+            }
             RatingSubmission submission = rating.toSubmission(criteria, language);
             RatingVerdict verdict = submission.verdict();
             if (verdict == null) {
@@ -58,7 +70,28 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             }
             return submission;
         });
-        return new Read(parts, List.copyOf(unquoted));
+        return new Read(parts, List.copyOf(unquoted), List.copyOf(trimmed));
+    }
+
+    /** The entries of one field whose numbers are not on their side, plus or minus. */
+    private record Unmarked(String field, List<Integer> numbers, String side) {
+
+        static Optional<Unmarked> of(String field, Stream<Integer> named, String side, List<Integer> marked) {
+            List<Integer> missing =
+                    named.filter(n -> !marked.contains(n)).sorted().toList();
+            return missing.isEmpty() ? Optional.empty() : Optional.of(new Unmarked(field, missing, side));
+        }
+    }
+
+    private static MalformedReplyException refusal(List<Unmarked> unmarked) {
+        String faults = unmarked.stream()
+                .map(entries -> entries.field() + " names the numbers " + entries.numbers() + ", which are not in "
+                        + entries.side())
+                .collect(Collectors.joining("; "));
+        return new MalformedReplyException(faults
+                + ". A number goes into plus or minus first; plusFound, minusFound and minusQuotes only add to it."
+                + " If the rule of a number applies, put the number into plus or minus; if it does not, remove the"
+                + " entry");
     }
 
     record RatingJson(
@@ -81,15 +114,6 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             }
             List<Integer> markedPlus = marked(plus, "plus");
             List<Integer> markedMinus = marked(minus, "minus");
-            List<MinusQuote> quotes = quotes();
-            List<Finding> pluses = findings(plusFound);
-            List<Finding> minuses = findings(minusFound);
-            requireNumbered(Stream.of(
-                            unnumbered("plusFound", pluses.stream().map(Finding::n), "plus", markedPlus),
-                            unnumbered("minusFound", minuses.stream().map(Finding::n), "minus", markedMinus),
-                            unnumbered("minusQuotes", quotes.stream().map(MinusQuote::n), "minus", markedMinus))
-                    .flatMap(Optional::stream)
-                    .toList());
             return new RatingSubmission(
                     id,
                     new RatingVerdict(
@@ -97,9 +121,65 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                             markedMinus,
                             AnswerWords.marks(id, marks, other, criteria),
                             summaryLine(language),
-                            quotes,
-                            pluses,
-                            minuses));
+                            quotes(),
+                            findings(plusFound),
+                            findings(minusFound)));
+        }
+
+        /**
+         * The entries of numbers this rating does not mark; empty for a rejection and for a rating without plus or
+         * minus, which has a fault of its own.
+         */
+        List<Unmarked> unmarked() {
+            RejectJson rejection = reject;
+            List<Integer> markedPlus = plus;
+            List<Integer> markedMinus = minus;
+            if (rejection != null && !rejection.isBlank() || markedPlus == null || markedMinus == null) {
+                return List.of();
+            }
+            return Stream.of(
+                            Unmarked.of(
+                                    "plusFound", findings(plusFound).stream().map(Finding::n), "plus", markedPlus),
+                            Unmarked.of(
+                                    "minusFound", findings(minusFound).stream().map(Finding::n), "minus", markedMinus),
+                            Unmarked.of("minusQuotes", quotes().stream().map(MinusQuote::n), "minus", markedMinus))
+                    .flatMap(Optional::stream)
+                    .toList();
+        }
+
+        /** This rating without the entries of unmarked numbers; empty when it has another fault too. */
+        Optional<RatingReply.Trimmed> trimmed(Criteria criteria, MainLanguage language, List<Unmarked> unmarked) {
+            List<Integer> markedPlus = orEmpty(plus);
+            List<Integer> markedMinus = orEmpty(minus);
+            RatingJson marked = new RatingJson(
+                    vacancyId,
+                    plus,
+                    minus,
+                    marks,
+                    other,
+                    summary,
+                    reject,
+                    onlyOf(minusQuotes, QuoteJson::n, markedMinus),
+                    onlyOf(plusFound, FindingJson::n, markedPlus),
+                    onlyOf(minusFound, FindingJson::n, markedMinus));
+            String dropped = unmarked.stream()
+                    .map(entries -> entries.field() + " " + entries.numbers())
+                    .collect(Collectors.joining(", "));
+            try {
+                return Optional.of(new RatingReply.Trimmed(marked.toSubmission(criteria, language), dropped));
+            } catch (MalformedReplyException e) {
+                return Optional.empty();
+            }
+        }
+
+        private static <T> List<T> onlyOf(
+                @Nullable List<T> entries, Function<T, @Nullable Integer> number, List<Integer> marked) {
+            return orEmpty(entries).stream()
+                    .filter(entry -> {
+                        Integer n = number.apply(entry);
+                        return n != null && marked.contains(n);
+                    })
+                    .toList();
         }
 
         private String summaryLine(MainLanguage language) {
@@ -124,23 +204,6 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                                 + " the numbers of the rules that apply, [] when none does; only these numbers make the score");
             }
             return numbers;
-        }
-
-        private static Optional<String> unnumbered(
-                String field, Stream<Integer> named, String side, List<Integer> marked) {
-            List<Integer> missing =
-                    named.filter(n -> !marked.contains(n)).sorted().toList();
-            return missing.isEmpty()
-                    ? Optional.empty()
-                    : Optional.of(field + " names the numbers " + missing + ", which are not in " + side);
-        }
-
-        private static void requireNumbered(List<String> faults) {
-            if (!faults.isEmpty()) {
-                throw new MalformedReplyException(String.join("; ", faults)
-                        + ". Only the numbers in plus and minus make the score: add the numbers of the rules that apply"
-                        + " to plus or minus, and leave out the entries of the others");
-            }
         }
 
         /** The numbers of minus the model decided nothing about; an empty quote is a decision. */

@@ -30,8 +30,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The step of the rating of one run: a call of the large model per batch, then the briefs its companies need, then,
@@ -40,9 +43,13 @@ import org.jspecify.annotations.Nullable;
  * the vacancies still open go back to the model with what is wrong, at most {@value BuiltInFilter#CORRECTIONS} times.
  * Then the run gives up, each with its own reason, on the vacancies still without a rating. A rating that lacks only
  * the quote of a minus goes back as well, but it is never lost: it is stored as it is once the batch ends without a
- * better one. A batch still unsettled after {@link StageBatches#BATCH_TIME} goes back to the queue.
+ * better one. A rating with a finding or a quote of a number it does not mark goes back too; when no correction is
+ * left, it is taken without those entries. A batch still unsettled after {@link StageBatches#BATCH_TIME} goes back to
+ * the queue.
  */
 final class BuiltInRating {
+
+    private static final Logger log = LoggerFactory.getLogger(BuiltInRating.class);
 
     /** How many vacancies a batch is asked for; a batch keeps a company together, so it may hold more. */
     static final int BATCH = 10;
@@ -141,10 +148,12 @@ final class BuiltInRating {
                 putBack(batch, open);
                 return stop;
             }
-            RatingReply reply = ask(model, asked, corrections, open, journal);
-            if (reply == null) {
+            RatingReply answer = ask(model, asked, corrections, open, journal);
+            if (answer == null) {
                 return Optional.empty();
             }
+            RatingReply reply =
+                    corrections.size() < BuiltInFilter.CORRECTIONS ? answer : takingTrimmed(answer, open.ids());
             List<RatingSubmission> given = ratingsOf(reply, open);
             Batch flagged = flaggedByBriefs(asked, given, briefed);
             if (flagged != null) {
@@ -161,6 +170,38 @@ final class BuiltInRating {
             }
             corrections.add(correction(asked, reply, open));
         }
+    }
+
+    /**
+     * The last answer the model is asked for: a rating of an open vacancy refused only for entries of numbers it does
+     * not mark is taken without them.
+     */
+    private static RatingReply takingTrimmed(RatingReply reply, List<String> openIds) {
+        if (!(reply instanceof RatingReply.Answered answered)) {
+            return reply;
+        }
+        List<RatingReply.Trimmed> taken = answered.trimmed().stream()
+                .filter(trimmed -> openIds.contains(trimmed.rating().vacancyId()))
+                .toList();
+        taken.forEach(trimmed -> log.warn(
+                "Vacancy {}: no correction left, the rating is taken without the entries of numbers it does not"
+                        + " mark: {}",
+                trimmed.rating().vacancyId(),
+                trimmed.dropped()));
+        Set<String> ids =
+                taken.stream().map(trimmed -> trimmed.rating().vacancyId()).collect(Collectors.toSet());
+        return new RatingReply.Answered(
+                Stream.concat(answered.ratings().stream(), taken.stream().map(RatingReply.Trimmed::rating))
+                        .toList(),
+                answered.usage(),
+                answered.answer(),
+                answered.invalid().stream()
+                        .filter(part -> !ids.contains(part.id()))
+                        .toList(),
+                answered.unquoted(),
+                List.of(),
+                answered.stopReason(),
+                answered.unnamed());
     }
 
     /** Leaves the batch before its end: what was kept is stored, the rest waits for another batch. */

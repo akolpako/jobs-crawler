@@ -54,6 +54,11 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
@@ -149,6 +154,18 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     private static final String MADE_UP = UNQUOTED + ", \"minusQuotes\": [{\"n\": 3, \"quote\": \"Not in the text\"}]";
     private static final String NO_WORDS = "\"plus\": [1, 2], \"minus\": [3], \"summary\": \"Not shown in words\","
             + " \"minusQuotes\": [{\"n\": 3, \"quote\": \"\"}]";
+    private static final String UNMARKED = FITS + ", \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]";
+    private static final String MARKED = "\"plus\": [1], \"minus\": [3], \"summary\": \"Asks for German\","
+            + " \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}],"
+            + " \"minusQuotes\": [{\"n\": 3, \"quote\": \"\"}]";
+    private static final String SEVERAL_UNMARKED = "\"plus\": [1], \"minus\": [3], \"summary\": \"Asks for German\","
+            + " \"plusFound\": [{\"n\": 2, \"words\": \"Java\"}, {\"n\": 1, \"words\": \"Staff scope\"}],"
+            + " \"minusFound\": [{\"n\": 99, \"words\": \"Agency\"}, {\"n\": 3, \"words\": \"German needed\"}],"
+            + " \"minusQuotes\": [{\"n\": 4, \"quote\": \"Agency.\"}, {\"n\": 3, \"quote\": \"German is a plus.\"}]";
+    private static final String FILLER_AND_UNMARKED =
+            FILLER + ", \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]";
+    private static final String UNKNOWN_AND_UNMARKED = "\"plus\": [1, 99], \"minus\": [], \"summary\": \"Fits\","
+            + " \"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]";
     private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
 
     private static RatingReply expensive(RatingReply reply) {
@@ -159,6 +176,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                 answered.answer(),
                 answered.invalid(),
                 answered.unquoted(),
+                answered.trimmed(),
                 answered.stopReason(),
                 answered.unnamed());
     }
@@ -431,6 +449,127 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
             assertThat(model.ratingCalls()).hasSize(3);
             assertThat(storedRating(first).minusQuotes())
                     .containsExactly(new MinusQuote(GERMAN_MINUS, "German is a plus."));
+        }
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class UnmarkedNumbers {
+
+        @Test
+        void run_findingOfUnmarkedNumber_isSentBackAndTheModelMayMarkIt() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNMARKED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, MARKED)));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem)
+                    .asString()
+                    .startsWith("Vacancy " + posting.id() + ": minusFound names the numbers [3], which are not in"
+                            + " minus.");
+            assertThat(storedRating(posting))
+                    .extracting(Rating::minus, Rating::minusFound)
+                    .containsExactly(List.of(GERMAN_MINUS), List.of(new Finding(GERMAN_MINUS, "German needed")));
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "\"plusFound\": [{\"n\": 2, \"words\": \"Java\"}]",
+                    "\"minusFound\": [{\"n\": 3, \"words\": \"German needed\"}]",
+                    "\"minusQuotes\": [{\"n\": 3, \"quote\": \"German is a plus.\"}]",
+                    "\"plusFound\": [{\"n\": 99, \"words\": \"Java\"}]",
+                    "\"minusFound\": [{\"n\": 99, \"words\": \"Agency\"}]",
+                    "\"minusQuotes\": [{\"n\": 99, \"quote\": \"German is a plus.\"}]"
+                })
+        void run_numberStaysUnmarked_storesTheRatingWithoutThatEntry(String entry) {
+            String rating = FITS + ", " + entry;
+            model.thenRates(call -> answering(call, ratingJson(posting, rating), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, rating)))
+                    .thenRates(call -> answering(call, ratingJson(posting, rating)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(posting))
+                    .extracting(
+                            Rating::summary,
+                            Rating::score,
+                            Rating::plus,
+                            Rating::minus,
+                            Rating::plusFound,
+                            Rating::minusFound,
+                            Rating::minusQuotes)
+                    .containsExactly(
+                            "Staff role that fits", PLUS_ONE, List.of(1), List.of(), List.of(), List.of(), List.of());
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_severalEntriesStayUnmarked_keepsTheOtherFindingsAndQuotesAndLogsTheNumbers(CapturedOutput output) {
+            model.thenRates(call -> answering(call, ratingJson(posting, SEVERAL_UNMARKED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, SEVERAL_UNMARKED)))
+                    .thenRates(call -> answering(call, ratingJson(posting, SEVERAL_UNMARKED)));
+
+            startedAndRun();
+
+            assertThat(storedRating(posting))
+                    .extracting(Rating::plus, Rating::minus, Rating::plusFound, Rating::minusFound, Rating::minusQuotes)
+                    .containsExactly(
+                            List.of(1),
+                            List.of(GERMAN_MINUS),
+                            List.of(new Finding(1, "Staff scope")),
+                            List.of(new Finding(GERMAN_MINUS, "German needed")),
+                            List.of(new MinusQuote(GERMAN_MINUS, "German is a plus.")));
+            assertThat(output.getOut().lines())
+                    .filteredOn(line -> line.contains("no correction left"))
+                    .singleElement()
+                    .asString()
+                    .endsWith("Vacancy " + posting.id() + ": no correction left, the rating is taken without the"
+                            + " entries of numbers it does not mark: plusFound [2], minusFound [99], minusQuotes [4]");
+        }
+
+        @Test
+        void run_anotherFaultBesideAnUnmarkedNumber_refusesThatVacancyAndRatesTheOther() {
+            model.thenRates(call ->
+                            answering(call, ratingJson(posting, FILLER_AND_UNMARKED), ratingJson(first, UNMARKED)))
+                    .thenRates(call ->
+                            answering(call, ratingJson(posting, FILLER_AND_UNMARKED), ratingJson(first, UNMARKED)))
+                    .thenRates(call ->
+                            answering(call, ratingJson(posting, FILLER_AND_UNMARKED), ratingJson(first, UNMARKED)));
+
+            startedAndRun();
+
+            assertThat(vacancies.get(posting).evaluation().findRating()).isEmpty();
+            assertThat(storedSummary(first)).isEqualTo("Staff role that fits");
+        }
+
+        @Test
+        void run_unknownNumberInPlusBesideAnUnmarkedNumber_leavesItWaiting() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNKNOWN_AND_UNMARKED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNKNOWN_AND_UNMARKED)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNKNOWN_AND_UNMARKED)));
+
+            Run run = startedAndRun();
+
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            assertThat(vacancies.get(posting).evaluation().findRating()).isEmpty();
+            assertThat(storedSummary(first)).isEqualTo("Staff role that fits");
+            RunAssert.assertThat(run).hasErrors("Vacancy " + posting.id() + ": Unknown plus numbers: [99]");
+        }
+
+        @Test
+        void run_costLimitWhileCorrectionsAreLeft_leavesItWaiting() {
+            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            model.thenRates(call -> expensive(answering(call, ratingJson(posting, UNMARKED), ratingJson(first, FITS))));
+
+            Run run = startedAndRun();
+
+            assertThat(vacancies.get(posting).evaluation().findRating()).isEmpty();
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST);
         }
     }
 

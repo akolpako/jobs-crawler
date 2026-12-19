@@ -23,6 +23,8 @@ public sealed interface RatingReply {
      * @param invalid  the ratings not in the shape asked for; the others stand
      * @param unquoted the ratings {@code invalid} names only because a minus has neither a quote nor an empty one; they
      *                 may be stored as they are when the model gives no better ones
+     * @param trimmed  the ratings {@code invalid} names for entries of numbers they do not mark, without those entries;
+     *                 one may be stored when the model can be asked no more
      * @param unnamed  how many parts of the answer named nothing they are about; they are dropped
      */
     record Answered(
@@ -31,6 +33,7 @@ public sealed interface RatingReply {
             String answer,
             List<InvalidPart> invalid,
             List<RatingSubmission> unquoted,
+            List<Trimmed> trimmed,
             @Nullable String stopReason,
             int unnamed)
             implements RatingReply {
@@ -41,17 +44,32 @@ public sealed interface RatingReply {
             Objects.requireNonNull(answer, "answer");
             invalid = List.copyOf(invalid);
             unquoted = List.copyOf(unquoted);
+            trimmed = List.copyOf(trimmed);
             if (unnamed < 0) {
                 throw new IllegalArgumentException("negative count of unnamed parts");
             }
         }
 
         public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer, List<InvalidPart> invalid) {
-            this(ratings, usage, answer, invalid, List.of(), null, 0);
+            this(ratings, usage, answer, invalid, List.of(), List.of(), null, 0);
         }
 
         public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer) {
             this(ratings, usage, answer, List.of());
+        }
+    }
+
+    /**
+     * A rating without the entries of {@code plusFound}, {@code minusFound} and {@code minusQuotes} whose number is not
+     * in its plus or minus.
+     *
+     * @param dropped the fields and numbers of those entries, no text of them
+     */
+    record Trimmed(RatingSubmission rating, String dropped) {
+
+        public Trimmed {
+            Objects.requireNonNull(rating, "rating");
+            Objects.requireNonNull(dropped, "dropped");
         }
     }
 

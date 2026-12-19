@@ -517,6 +517,7 @@ class ModelEvaluationTest {
                                       {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""")),
                             List.of(),
                             List.of(),
+                            List.of(),
                             "tool_use",
                             0));
         }
@@ -769,9 +770,9 @@ class ModelEvaluationTest {
                 assertThat(answered.invalid())
                         .containsExactly(new InvalidPart(
                                 "v1",
-                                "Vacancy v1: " + fault + ". Only the numbers in plus and minus make the score: add the"
-                                        + " numbers of the rules that apply to plus or minus, and leave out the entries"
-                                        + " of the others"));
+                                "Vacancy v1: " + fault + ". A number goes into plus or minus first; plusFound,"
+                                        + " minusFound and minusQuotes only add to it. If the rule of a number applies,"
+                                        + " put the number into plus or minus; if it does not, remove the entry"));
             });
         }
 
@@ -791,6 +792,51 @@ class ModelEvaluationTest {
                                     .asString()
                                     .startsWith("Vacancy v1: plusFound names the numbers [1, 2], which are not in plus;"
                                             + " minusQuotes names the numbers [3], which are not in minus."));
+        }
+
+        @Test
+        void rate_entriesOfNumbersNotMarked_alsoGivesTheRatingWithoutThem() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [3], "summary": "Payments in Java",
+                      "plusFound": [{"n": 1, "words": "Staff scope"}, {"n": 2, "words": "Java"}],
+                      "minusFound": [{"n": 99, "words": "Agency"}, {"n": 3, "words": "German required"}],
+                      "minusQuotes": [{"n": 3, "quote": "German is a plus."}, {"n": 4, "quote": "Agency."}]}]}""");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings()).isEmpty();
+                assertThat(answered.trimmed())
+                        .containsExactly(new RatingReply.Trimmed(
+                                new RatingSubmission(
+                                        "v1",
+                                        new RatingVerdict(
+                                                List.of(1),
+                                                List.of(3),
+                                                List.of(),
+                                                "Payments in Java",
+                                                List.of(new MinusQuote(3, "German is a plus.")),
+                                                List.of(new Finding(1, "Staff scope")),
+                                                List.of(new Finding(3, "German required")))),
+                                "plusFound [2], minusFound [99], minusQuotes [4]"));
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(
+                strings = {
+                    "\"plus\": [1], \"minus\": []",
+                    "\"plus\": [1], \"minus\": [], \"summary\": \" \"",
+                    "\"plus\": [1], \"minus\": [], \"summary\": \"placeholder\"",
+                    "\"minus\": [], \"summary\": \"Fits\"",
+                    "\"plus\": [1], \"summary\": \"Fits\""
+                })
+        void rate_anotherFaultBesideAnUnmarkedNumber_givesNoTrimmedRating(String fields) {
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", " + fields
+                    + ", \"minusFound\": [{\"n\": 3, \"words\": \"Agency\"}]}]}");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).hasSize(1);
+                assertThat(answered.trimmed()).isEmpty();
+            });
         }
 
         @Test

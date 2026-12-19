@@ -24,6 +24,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **Evaluating**
 
 - Your hard rules filter vacancies out. Pluses and minuses with weights make a score from 0 to 100 and a green, yellow or red band.
+- A slip of the built-in evaluation's model does not cost a rating: words or a quote for a plus or minus it did not mark are sent back and, if they stay, left out.
 - The AI also writes a short brief of each company from a web search, and can translate vacancies into your main language.
 - With your API key, an evaluation starts only when you press the button. You set how many vacancies each step of a run takes and how many dollars a run may spend. The money limit is a point to stop at, not a hard cap: the last call can take the cost a little over it.
 - An optional check lets the AI sort out new vacancies by their cards before their texts are downloaded. It is off by default, is switched on per site, needs your API key and has [its own limits](docs/ai.md#card-check-in-the-collect).

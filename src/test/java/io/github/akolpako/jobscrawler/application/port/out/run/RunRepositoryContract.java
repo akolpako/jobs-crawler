@@ -118,7 +118,7 @@ public abstract class RunRepositoryContract {
     @Test
     void update_finishedRun_isFoundWithAllFields() {
         Run run = repository().insert(RunFixture.collect().startedAt(STARTED_AT).build());
-        run.count(new RunCounters(40, 12, 3, 9, 7, 25, 2, 4, 0, 0));
+        run.count(new RunCounters(40, 12, 3, 9, 7, 25, 2, 4, 0, 0, null));
         run.mark(RunMark.LIMIT);
         run.fail("jobs.ch answered 503 three times", FINISHED_AT);
 
@@ -150,7 +150,7 @@ public abstract class RunRepositoryContract {
                 .insert(RunFixture.evaluation(RunStage.FILTER)
                         .startedAt(STARTED_AT)
                         .build());
-        run.submitted(3, FINISHED_AT);
+        run.submitted(3, 0, FINISHED_AT);
 
         Run saved = repository().update(run);
 
@@ -265,7 +265,7 @@ public abstract class RunRepositoryContract {
                 .insert(RunFixture.evaluation(RunStage.RATING)
                         .startedAt(STARTED_AT)
                         .build());
-        run.count(RunCounters.evaluation(12, 10));
+        run.count(RunCounters.evaluation(12, 10, 4));
 
         Run saved = repository().update(run);
 
@@ -303,7 +303,7 @@ public abstract class RunRepositoryContract {
     @Test
     void update_storedVersion_returnsNextVersion() {
         Run run = repository().insert(RunFixture.collect().startedAt(STARTED_AT).build());
-        run.count(new RunCounters(1, 1, 0, 1, 0, 1, 0, 0, 0, 0));
+        run.count(new RunCounters(1, 1, 0, 1, 0, 1, 0, 0, 0, 0, null));
 
         assertThat(repository().update(run).version()).isEqualTo(run.version() + 1);
     }
@@ -870,7 +870,7 @@ public abstract class RunRepositoryContract {
     private Run submitted(RunStage stage, Instant startedAt) {
         Run run = repository()
                 .insert(RunFixture.evaluation(stage).startedAt(startedAt).build());
-        run.submitted(1, startedAt.plusSeconds(60));
+        run.submitted(1, 0, startedAt.plusSeconds(60));
         run.succeed(startedAt.plusSeconds(120));
         return repository().update(run);
     }

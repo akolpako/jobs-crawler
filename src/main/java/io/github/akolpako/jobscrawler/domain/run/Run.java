@@ -192,7 +192,7 @@ public final class Run {
                 null,
                 null,
                 RunState.RUNNING,
-                RunCounters.ZERO,
+                RunCounters.evaluation(0, 0, 0),
                 Set.of(),
                 List.of(),
                 now,
@@ -324,10 +324,17 @@ public final class Run {
         this.counters = Objects.requireNonNull(counters, "counters");
     }
 
-    /** Adds verdicts the agent submitted to an evaluation run: counts them and remembers when. */
-    public void submitted(int vacancies, Instant now) {
+    /**
+     * Adds verdicts the agent submitted to an evaluation run: counts them and remembers when. A run that does not
+     * count the filtered out ones stays so: its earlier verdicts are not among them.
+     *
+     * @param rejected those of {@code vacancies} the verdict filtered out
+     */
+    public void submitted(int vacancies, int rejected, Instant now) {
         requireRunning();
-        counters = RunCounters.evaluation(counters.taken(), counters.submitted() + vacancies);
+        Integer before = counters.rejected();
+        counters = RunCounters.evaluation(
+                counters.taken(), counters.submitted() + vacancies, before == null ? null : before + rejected);
         lastSubmittedAt = Objects.requireNonNull(now, "now");
     }
 

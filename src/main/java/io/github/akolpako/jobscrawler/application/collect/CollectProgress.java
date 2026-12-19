@@ -222,7 +222,8 @@ final class CollectProgress {
     }
 
     private RunCounters counters() {
-        return new RunCounters(found, unseen, titleRejected, saved, fetched, requests.count(), closed, merged, 0, 0);
+        return new RunCounters(
+                found, unseen, titleRejected, saved, fetched, requests.count(), closed, merged, 0, 0, null);
     }
 
     /** Source errors carry the request in their message; anything else is a bug and keeps its class name. */

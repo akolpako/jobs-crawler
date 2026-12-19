@@ -138,6 +138,17 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                 List.of(new InvalidPart(invalid.id(), verdictMissing(invalid))));
     }
 
+    private Run step(RunStage stage) {
+        return runs.findLatest(stage).orElseThrow();
+    }
+
+    private Run step(RunStage stage, @Nullable String builtInRunId) {
+        return runs.findRecent(stage, new Paging(0, 10)).items().stream()
+                .filter(record -> Objects.equals(record.builtInRunId(), builtInRunId))
+                .findFirst()
+                .orElseThrow();
+    }
+
     @Nested
     class Filters {
 
@@ -155,11 +166,12 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
             RunAssert.assertThat(run)
                     .isOk()
                     .hasStopReason(StopReason.DONE)
-                    .hasCounters(RunCounters.evaluation(3, 3))
+                    .hasCounters(RunCounters.evaluation(3, 3, null))
                     .hasStepCounters(new BuiltInCounters(1, 1, 1, 1, 0, 0, 0, 1, 1))
                     .hasRefused();
             VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
             VacancyAssert.assertThat(vacancies.get(second)).hasStatus(VacancyStatus.FILTERED);
+            RunAssert.assertThat(step(RunStage.FILTER, run.id())).hasCounters(RunCounters.evaluation(2, 2, 1));
         }
 
         @Test
@@ -211,17 +223,6 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
     @Nested
     class Steps {
 
-        private Run step(RunStage stage) {
-            return runs.findLatest(stage).orElseThrow();
-        }
-
-        private Run step(RunStage stage, @Nullable String builtInRunId) {
-            return runs.findRecent(stage, new Paging(0, 10)).items().stream()
-                    .filter(record -> Objects.equals(record.builtInRunId(), builtInRunId))
-                    .findFirst()
-                    .orElseThrow();
-        }
-
         private FilterReply agentFiltersTwoMeanwhile(FilterCall call) {
             Batch batch =
                     agent().nextBatch(EvaluationStage.FILTER, 2, AGENT_MODEL).orElseThrow();
@@ -240,9 +241,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             Run run = startedAndRun();
 
-            RunAssert.assertThat(step(RunStage.FILTER, run.id())).hasCounters(RunCounters.evaluation(2, 2));
+            RunAssert.assertThat(step(RunStage.FILTER, run.id())).hasCounters(RunCounters.evaluation(2, 2, 0));
             RunAssert.assertThat(step(RunStage.FILTER, null))
-                    .hasCounters(RunCounters.evaluation(2, 2))
+                    .hasCounters(RunCounters.evaluation(2, 2, 0))
                     .hasModel(AGENT_MODEL);
         }
 
@@ -323,9 +324,9 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
 
             RunAssert.assertThat(step(RunStage.FILTER, null))
                     .isOk()
-                    .hasCounters(RunCounters.evaluation(2, 2))
+                    .hasCounters(RunCounters.evaluation(2, 2, 0))
                     .hasModel(AGENT_MODEL);
-            RunAssert.assertThat(step(RunStage.FILTER, run.id())).isOk().hasCounters(RunCounters.evaluation(2, 2));
+            RunAssert.assertThat(step(RunStage.FILTER, run.id())).isOk().hasCounters(RunCounters.evaluation(2, 2, 0));
             RunAssert.assertThat(run).hasStepCounters(new BuiltInCounters(2, 0, 0, 4, 0, 0, 0, 4, 2));
         }
 
@@ -878,7 +879,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isOk()
                     .hasMarks(RunMark.LIMIT)
                     .hasStopReason(StopReason.LIMIT_VACANCIES)
-                    .hasCounters(RunCounters.evaluation(4, 4));
+                    .hasCounters(RunCounters.evaluation(4, 4, null));
         }
 
         @Test
@@ -926,7 +927,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isOk()
                     .hasMarks(RunMark.STOPPED)
                     .hasStopReason(StopReason.STOPPED)
-                    .hasCounters(RunCounters.evaluation(1, 0));
+                    .hasCounters(RunCounters.evaluation(1, 0, null));
             assertThat(vacancies.get(first).lease()).isNull();
         }
 
@@ -979,7 +980,7 @@ class BuiltInEvaluationServiceFilterTest extends BuiltInHarness {
                     .isOk()
                     .hasMarks(RunMark.STOPPED)
                     .hasStopReason(StopReason.STOPPED)
-                    .hasCounters(RunCounters.evaluation(10, 10));
+                    .hasCounters(RunCounters.evaluation(10, 10, null));
         }
 
         @Test

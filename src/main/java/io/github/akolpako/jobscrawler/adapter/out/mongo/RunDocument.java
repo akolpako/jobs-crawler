@@ -565,8 +565,9 @@ public record RunDocument(
     }
 
     /**
-     * A collection run stores {@code found} to {@code merged}, an evaluation run {@code taken} and {@code submitted}
-     *; a counter not stored reads as 0, including {@code requests} of runs stored before it existed.
+     * A collection run stores {@code found} to {@code merged}, an evaluation run {@code taken}, {@code submitted} and
+     * {@code rejected}; a counter not stored reads as 0, including {@code requests} of runs stored before it existed.
+     * {@code rejected} is the exception: not stored means not counted, and stays so.
      */
     record CountersDocument(
             @Nullable Integer found,
@@ -578,7 +579,8 @@ public record RunDocument(
             @Nullable Integer closed,
             @Nullable Integer merged,
             @Nullable Integer taken,
-            @Nullable Integer submitted) {
+            @Nullable Integer submitted,
+            @Nullable Integer rejected) {
 
         static CountersDocument from(Run run) {
             RunCounters counters = run.counters();
@@ -593,10 +595,21 @@ public record RunDocument(
                         counters.closed(),
                         counters.merged(),
                         null,
+                        null,
                         null);
             }
             return new CountersDocument(
-                    null, null, null, null, null, null, null, null, counters.taken(), counters.submitted());
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    counters.taken(),
+                    counters.submitted(),
+                    counters.rejected());
         }
 
         RunCounters toDomain() {
@@ -610,7 +623,8 @@ public record RunDocument(
                     zero(closed),
                     zero(merged),
                     zero(taken),
-                    zero(submitted));
+                    zero(submitted),
+                    rejected);
         }
 
         private static int zero(@Nullable Integer counter) {

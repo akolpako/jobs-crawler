@@ -89,6 +89,13 @@ class RunTest {
     }
 
     @Test
+    void startStage_countsNoVerdictsYet() {
+        Run run = Run.startStage(RunStage.FILTER, null, STARTED_AT);
+
+        RunAssert.assertThat(run).hasCounters(RunCounters.evaluation(0, 0, 0));
+    }
+
+    @Test
     void startStage_byAgent_namesNoBuiltInRun() {
         Run run = Run.startStage(RunStage.FILTER, null, STARTED_AT);
 
@@ -458,7 +465,7 @@ class RunTest {
         Run run = RunFixture.collect().startedAt(STARTED_AT).build();
         run.succeed(FINISHED_AT);
 
-        assertThatThrownBy(() -> run.count(new RunCounters(1, 1, 0, 1, 0, 2, 0, 0, 0, 0)))
+        assertThatThrownBy(() -> run.count(new RunCounters(1, 1, 0, 1, 0, 2, 0, 0, 0, 0, null)))
                 .isInstanceOf(IllegalTransitionException.class);
     }
 

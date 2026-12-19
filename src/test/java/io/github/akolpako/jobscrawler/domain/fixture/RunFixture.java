@@ -254,13 +254,13 @@ public final class RunFixture {
 
     /** Counted as having sent {@code requests} requests and nothing else. */
     public RunFixture withRequests(int requests) {
-        this.counters = new RunCounters(0, 0, 0, 0, 0, requests, 0, 0, 0, 0);
+        this.counters = new RunCounters(0, 0, 0, 0, 0, requests, 0, 0, 0, 0, null);
         return this;
     }
 
     /** A run whose searches returned {@code found} cards with one request. */
     public RunFixture withFound(int found) {
-        this.counters = new RunCounters(found, 0, 0, 0, 0, 1, 0, 0, 0, 0);
+        this.counters = new RunCounters(found, 0, 0, 0, 0, 1, 0, 0, 0, 0, null);
         return this;
     }
 

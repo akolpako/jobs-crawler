@@ -82,7 +82,7 @@ class CollectToolsTest {
         Run running = stored(RunFixture.collect()
                 .withTrigger(RunTrigger.AGENT)
                 .startedAt(STARTED_AT)
-                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 0, 4, 0, 0))
+                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 0, 4, 0, 0, null))
                 .withMarks(RunMark.LIMIT));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(running), paging, 1));
@@ -148,7 +148,7 @@ class CollectToolsTest {
         Run step = stored(RunFixture.evaluation(RunStage.RATING)
                 .withBuiltInRunId("r7")
                 .startedAt(STARTED_AT)
-                .withCounters(RunCounters.evaluation(3, 0)));
+                .withCounters(RunCounters.evaluation(3, 0, 0)));
         Paging paging = new Paging(0, CollectTools.DEFAULT_RUNS);
         given(runs.list(paging)).willReturn(new ResultPage<>(List.of(step), paging, 1));
 

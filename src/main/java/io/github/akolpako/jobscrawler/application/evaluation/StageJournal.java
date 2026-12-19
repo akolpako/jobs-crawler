@@ -76,11 +76,11 @@ final class StageJournal {
     }
 
     /**
-     * Corrects the count of submitted verdicts of a record by {@code more}, which is negative for verdicts counted
-     * before they were stored and then not stored. A record that ended meanwhile keeps its count, and no record is
-     * opened for the correction.
+     * Corrects the count of submitted verdicts of a record by {@code more} and of those that filtered a vacancy out
+     * by {@code moreRejected}, both negative for verdicts counted before they were stored and then not stored. A
+     * record that ended meanwhile keeps its counts, and no record is opened for the correction.
      */
-    void recount(Run counted, int more, Instant now) {
+    void recount(Run counted, int more, int moreRejected, Instant now) {
         String id = idOf(counted);
         try {
             OptimisticRetry.run(() -> {
@@ -88,7 +88,7 @@ final class StageJournal {
                 if (run == null || run.status() != RunStatus.RUNNING) {
                     return;
                 }
-                run.submitted(more, now);
+                run.submitted(more, moreRejected, now);
                 runs.update(run);
             });
         } catch (ConcurrentUpdateException e) {

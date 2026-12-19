@@ -70,7 +70,7 @@ class CollectServiceLocationsTest extends CollectHarness {
                 .hasStatus(RunStatus.OK)
                 .hasErrors(REFUSAL_TEXT)
                 .hasMarks()
-                .hasCounters(new RunCounters(0, 0, 0, 0, 0, 1, 0, 0, 0, 0));
+                .hasCounters(new RunCounters(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, null));
     }
 
     @Test

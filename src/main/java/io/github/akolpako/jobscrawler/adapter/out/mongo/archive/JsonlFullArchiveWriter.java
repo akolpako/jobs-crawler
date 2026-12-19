@@ -50,6 +50,8 @@ import org.springframework.stereotype.Component;
  * running instances and the schema number is the manifest's {@code schemaVersion}, so neither goes to the archive.
  * The AI settings and the keys of the providers belong to this machine: an archive neither carries nor replaces them.
  * Nor does it carry the CV: it holds the name and contacts of the user, and the archive is downloaded and passed on.
+ * The journal of model calls stays out too: it is short-lived diagnostics that TTL indexes end, and its answers quote
+ * vacancies.
  */
 @Component
 public class JsonlFullArchiveWriter implements DatabaseArchiveWriter {

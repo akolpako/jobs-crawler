@@ -683,6 +683,8 @@ export const de: Catalog = {
         town_files: 'Ortschaftsdateien',
         towns: 'Ortschaften',
         request_budget: 'Anfragebudget',
+        limit_resets: 'Zurücksetzungen der Limits',
+        refusal_resets: 'Zurücksetzungen übersprungener Stellen',
       },
       exported: (at) => `exportiert ${at}`,
       switchedOn: (s) => {

@@ -687,6 +687,8 @@ export const en = {
         town_files: 'Town files',
         towns: 'Towns',
         request_budget: 'Request budget',
+        limit_resets: 'Limit resets',
+        refusal_resets: 'Resets of skipped vacancies',
       } as Readonly<Record<string, string>>,
       exported: (at: string) => `exported ${at}`,
       switchedOn: (s: { sites: string; count: number; schedule: boolean }) => {

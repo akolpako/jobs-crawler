@@ -25,6 +25,7 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
+import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
@@ -34,6 +35,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.Journey;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelSettingsFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
+import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.run.ModelUsage;
 import io.github.akolpako.jobscrawler.domain.run.RefusedVacancy;
@@ -139,6 +141,35 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     private static final String FILLER = "\"plus\": [1], \"minus\": [], \"summary\": \"placeholder\"";
     private static final String FITS = "\"plus\": [1], \"minus\": [], \"summary\": \"Staff role that fits\"";
 
+    private static final int GERMAN_MINUS = 3;
+    private static final String UNQUOTED = "\"plus\": [1, 2], \"minus\": [3], \"summary\": \"Asks for German\"";
+    private static final String UNQUOTED_LATER =
+            "\"plus\": [1, 2], \"minus\": [3], \"summary\": \"Still no quote\", \"minusQuotes\": []";
+    private static final String QUOTED = UNQUOTED + ", \"minusQuotes\": [{\"n\": 3, \"quote\": \"German is a plus.\"}]";
+    private static final String MADE_UP = UNQUOTED + ", \"minusQuotes\": [{\"n\": 3, \"quote\": \"Not in the text\"}]";
+    private static final String NO_WORDS = "\"plus\": [1, 2], \"minus\": [3], \"summary\": \"Not shown in words\","
+            + " \"minusQuotes\": [{\"n\": 3, \"quote\": \"\"}]";
+    private static final TokenUsage EXPENSIVE = new TokenUsage(100_000, 0, 0, 0, 0);
+
+    private static RatingReply expensive(RatingReply reply) {
+        RatingReply.Answered answered = (RatingReply.Answered) reply;
+        return new RatingReply.Answered(
+                answered.ratings(),
+                EXPENSIVE,
+                answered.answer(),
+                answered.invalid(),
+                answered.unquoted(),
+                answered.stopReason(),
+                answered.unnamed());
+    }
+
+    private static String quoteMissing(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id() + ": The field minusQuotes has no entry for the numbers [3] of minus. Give the"
+                + " rating again with one entry for every number in minus: a short quote copied character for character"
+                + " from the text, or an empty quote when the text does not show the minus in words. Never make a quote"
+                + " up and never give a loosely related sentence";
+    }
+
     private static String ratingJson(Vacancy vacancy, String fields) {
         return ratingJson(vacancy.id(), fields);
     }
@@ -162,12 +193,245 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
     }
 
     private String storedSummary(Vacancy vacancy) {
-        return vacancies
-                .get(vacancy)
-                .evaluation()
-                .findRating()
-                .map(Rating::summary)
-                .orElseThrow();
+        return storedRating(vacancy).summary();
+    }
+
+    private Rating storedRating(Vacancy vacancy) {
+        return vacancies.get(vacancy).evaluation().findRating().orElseThrow();
+    }
+
+    @Nested
+    class MinusQuotes {
+
+        @Test
+        void run_minusWithoutQuoteEntry_asksAgainForThatVacancyAloneAndStoresItsQuote() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, QUOTED)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(2);
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .singleElement()
+                    .extracting(ModelCorrection::problem, ModelCorrection::only)
+                    .containsExactly(quoteMissing(posting), "the vacancies [" + posting.id() + "]");
+            assertThat(storedRating(posting).minusQuotes())
+                    .containsExactly(new MinusQuote(GERMAN_MINUS, "German is a plus."));
+            assertThat(storedSummary(first)).isEqualTo("Staff role that fits");
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_minusWithEmptyQuote_storesItAtOnceWithoutQuote() {
+            model.thenRates(call -> answering(call, ratingJson(posting, NO_WORDS), ratingJson(first, FITS)));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Not shown in words", List.of(GERMAN_MINUS), List.of(), List.of());
+        }
+
+        @Test
+        void run_quoteNotInText_isDroppedWithoutCorrection() {
+            model.thenRates(call -> answering(call, ratingJson(posting, MADE_UP), ratingJson(first, FITS)));
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            assertThat(storedRating(posting).minusQuotes()).isEmpty();
+            assertThat(storedRating(posting).missedQuotes())
+                    .containsExactly(new MinusQuote(GERMAN_MINUS, "Not in the text"));
+        }
+
+        @Test
+        void run_minusNeverGetsAQuoteEntry_storesTheLatestRatingUnquoted() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNQUOTED)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNQUOTED_LATER)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Still no quote", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_correctionsNotUsable_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS)))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> answering(call, ratingJson(posting, FILLER)));
+
+            Run run = startedAndRun();
+
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_costLimitBeforeCorrection_storesTheUnquotedRating() {
+            settings.save(ModelSettingsFixture.create().withLimits(100, "0.01").build());
+            model.thenRates(call -> expensive(answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS))));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST).hasRefused();
+        }
+
+        @Test
+        void run_providerFailsOnCorrection_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS)))
+                    .thenRatingFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+        }
+
+        @Test
+        void run_stoppedWhileCorrectionWaitsToRetry_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS)))
+                    .thenRatingWaitsToRetry(() -> service.stop(
+                            runs.findLatest(RunStage.EVALUATE).orElseThrow().id()));
+
+            Run run = startedAndRun();
+
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).isOk().hasStopReason(StopReason.STOPPED);
+        }
+
+        @Test
+        void run_batchPastItsTimeBeforeCorrection_storesTheUnquotedRating() {
+            model.thenRates(call -> {
+                clock.advance(StageBatches.BATCH_TIME.plusMinutes(1));
+                return answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS));
+            });
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(1);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+        }
+
+        @Test
+        void run_correctionOfOneVacancyTooLarge_storesTheUnquotedRatingAndRefusesNothing() {
+            model.thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRates(call -> answering(call, ratingJson(posting, FILLER), ratingJson(first, FITS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNQUOTED)))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNQUOTED_LATER)))
+                    .thenRatingFails(ProviderFailure.TOO_LARGE);
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(4);
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Still no quote", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).isOk().hasRefused();
+        }
+
+        @Test
+        void run_briefOfUnquotedRatingFindsRedFlag_ratesAgainAndKeepsItWhenNothingBetterComes() {
+            model.thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRates(call -> answering(call, ratingJson(posting, UNQUOTED), ratingJson(first, FITS)))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"))
+                    .thenRates(call -> malformedRating("no tool call"));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls().get(1).corrections()).isEmpty();
+            assertThat(storedRating(posting))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_briefFailsAfterCorrection_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FITS)))
+                    .thenBriefFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+            assertThat(storedRating(first))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+        }
+
+        @Test
+        void run_providerFailsAfterRedFlagOfAnotherVacancy_storesTheUnquotedRating() {
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FITS)))
+                    .thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRatingFails(ProviderFailure.KEY_REJECTED);
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(first))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasStopReason(StopReason.KEY_REJECTED);
+        }
+
+        @Test
+        void run_costLimitAfterRedFlagOfAnotherVacancy_storesTheUnquotedRating() {
+            settings.save(ModelSettingsFixture.create()
+                    .withBriefs(true)
+                    .withLimits(100, "0.10")
+                    .build());
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FITS)))
+                    .thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRates(call -> expensive(answering(call, ratingJson(posting, FILLER))));
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(1);
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(first))
+                    .extracting(Rating::summary, Rating::minus, Rating::minusQuotes, Rating::missedQuotes)
+                    .containsExactly("Asks for German", List.of(GERMAN_MINUS), List.of(), List.of());
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            RunAssert.assertThat(run).hasStopReason(StopReason.LIMIT_COST).hasRefused();
+        }
+
+        @Test
+        void run_quotedRatingSetAsideForRedFlagOfAnotherVacancy_isStoredInsteadOfTheUnquoted() {
+            model.thenRates(call -> answering(call, ratingJson(first, UNQUOTED), ratingJson(posting, FILLER)))
+                    .thenRates(call -> answering(call, ratingJson(first, QUOTED), ratingJson(posting, FITS)))
+                    .thenBriefs(call -> flaggedBrief(TWO_MONTHS_AGO))
+                    .thenRatingFails(ProviderFailure.KEY_REJECTED);
+
+            startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            assertThat(storedRating(first).minusQuotes())
+                    .containsExactly(new MinusQuote(GERMAN_MINUS, "German is a plus."));
+        }
     }
 
     @Nested

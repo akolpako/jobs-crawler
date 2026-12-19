@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,6 +38,7 @@ final class OpenVacancies<S> {
     private final Map<String, CallError> reasons = new LinkedHashMap<>();
     private final List<String> accepted = new ArrayList<>();
     private final List<String> foreign = new ArrayList<>();
+    private final List<S> kept = new ArrayList<>();
     private @Nullable String wholeProblem;
     private boolean gone;
 
@@ -101,6 +103,24 @@ final class OpenVacancies<S> {
         } catch (InvalidValueException e) {
             given.forEach(this::storeAlone);
         }
+    }
+
+    /** Keeps parts that go back to the model but are good enough to store when it gives no better ones. */
+    void keep(List<S> parts) {
+        kept.addAll(0, onOpen(parts));
+    }
+
+    /** Keeps the parts on vacancies something is kept for in its place; the other parts are passed over. */
+    void replaceKept(List<S> parts) {
+        Set<String> ids = kept.stream().map(vacancyId).collect(Collectors.toSet());
+        keep(parts.stream().filter(part -> ids.contains(vacancyId.apply(part))).toList());
+    }
+
+    /** Stores what was kept for the vacancies still open, the latest of each; called before the batch is left. */
+    void storeKept() {
+        List<S> parts = List.copyOf(kept);
+        kept.clear();
+        store(parts);
     }
 
     private void storeAlone(S part) {

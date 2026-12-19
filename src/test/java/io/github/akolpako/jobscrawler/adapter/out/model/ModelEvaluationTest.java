@@ -516,6 +516,7 @@ class ModelEvaluationTest {
                                        "minusQuotes": [{"n": 3, "quote": "German is a plus."}]},
                                       {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""")),
                             List.of(),
+                            List.of(),
                             "tool_use",
                             0));
         }
@@ -568,7 +569,8 @@ class ModelEvaluationTest {
             RatingReply reply = rating("""
                     {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [3], "summary": "Payments in Java",
                       "plusFound": [{"n": 1, "words": "Staff scope"}],
-                      "minusFound": [{"n": 3, "words": "German required"}]}]}""");
+                      "minusFound": [{"n": 3, "words": "German required"}],
+                      "minusQuotes": [{"n": 3, "quote": ""}]}]}""");
 
             assertThat(reply)
                     .isInstanceOfSatisfying(
@@ -624,6 +626,70 @@ class ModelEvaluationTest {
                                         List.of(new MinusQuote(3, "German is a plus.")),
                                         List.of(new Finding(2, "Java and Spring, some Go")),
                                         List.of())));
+            });
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", " "})
+        void rate_minusWithEmptyQuote_isTakenWithoutAQuote(String quote) {
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"minus\": [3],"
+                    + " \"summary\": \"Payments in Java\", \"minusQuotes\": [{\"n\": 3, \"quote\": \"" + quote
+                    + "\"}]}]}");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.invalid()).isEmpty();
+                assertThat(answered.unquoted()).isEmpty();
+                assertThat(answered.ratings())
+                        .containsExactly(new RatingSubmission(
+                                "v1", new RatingVerdict(List.of(1), List.of(3), List.of(), "Payments in Java")));
+            });
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = ';',
+                value = {
+                    "\"plus\": [1]; [2, 3]",
+                    "\"minusQuotes\": null; [2, 3]",
+                    "\"minusQuotes\": []; [2, 3]",
+                    "\"minusQuotes\": [{\"n\": 2, \"quote\": \"\"}]; [3]",
+                    "\"minusQuotes\": [{\"n\": 2, \"quote\": \"\"}, {\"n\": 3}]; [3]"
+                })
+        void rate_minusWithoutQuoteEntry_namesItsNumberAndGivesTheRatingAsUnquoted(String quotes, String numbers) {
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v1\", \"plus\": [1], \"minus\": [3, 2],"
+                    + " \"summary\": \"Consulting\", " + quotes + "}]}");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings()).isEmpty();
+                assertThat(answered.invalid())
+                        .containsExactly(new InvalidPart(
+                                "v1",
+                                "Vacancy v1: The field minusQuotes has no entry for the numbers " + numbers
+                                        + " of minus. Give the rating again with one entry for every number in minus:"
+                                        + " a short quote copied character for character from the text, or an empty"
+                                        + " quote when the text does not show the minus in words. Never make a quote"
+                                        + " up and never give a loosely related sentence"));
+                assertThat(answered.unquoted())
+                        .containsExactly(new RatingSubmission(
+                                "v1", new RatingVerdict(List.of(1), List.of(3, 2), List.of(), "Consulting")));
+            });
+        }
+
+        @Test
+        void rate_unknownMinusWithoutQuoteEntry_isNoUnquotedRating() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [99], "summary": "Payments in Java",
+                      "minusQuotes": []}]}""");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings()).isEmpty();
+                assertThat(answered.unquoted()).isEmpty();
+                assertThat(answered.invalid())
+                        .singleElement()
+                        .extracting(InvalidPart::problem)
+                        .asString()
+                        .contains("99")
+                        .doesNotContain("minusQuotes");
             });
         }
 

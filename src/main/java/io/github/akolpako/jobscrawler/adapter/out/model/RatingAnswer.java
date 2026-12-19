@@ -8,10 +8,13 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.shared.LanguageCheck;
 import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -21,17 +24,41 @@ import tools.jackson.databind.json.JsonMapper;
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
  * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus} or
  * with a filler for its summary, a finding or a quote of a number they do not have, since only these numbers make the
- * score, and a summary clearly in another language than the user's. A fault of form is put right: an empty finding or
- * quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
+ * score, and a summary clearly in another language than the user's. So does a minus without an entry in
+ * {@code minusQuotes}, but its rating is complete without the quote and stands when the model gives no better one; an
+ * entry with an empty quote says that the text shows the minus in no words. A fault of form is put right: an empty
+ * finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
 
-    /** The ratings item by item; a rating not in shape fails only its own vacancy. */
-    AnswerParts<RatingSubmission> submissions(JsonMapper json, Criteria criteria, MainLanguage language) {
-        return AnswerParts.read(
-                ratings,
-                AnswerParts.Subject.VACANCY,
-                item -> json.treeToValue(item, RatingJson.class).toSubmission(criteria, language));
+    /**
+     * @param parts    the ratings item by item; a rating not in shape fails only its own vacancy
+     * @param unquoted the ratings that are among the invalid parts only for a minus without an entry in
+     *                 {@code minusQuotes}
+     */
+    record Read(AnswerParts<RatingSubmission> parts, List<RatingSubmission> unquoted) {}
+
+    Read submissions(JsonMapper json, Criteria criteria, MainLanguage language) {
+        List<RatingSubmission> unquoted = new ArrayList<>();
+        AnswerParts<RatingSubmission> parts = AnswerParts.read(ratings, AnswerParts.Subject.VACANCY, item -> {
+            RatingJson rating = json.treeToValue(item, RatingJson.class);
+            RatingSubmission submission = rating.toSubmission(criteria, language);
+            RatingVerdict verdict = submission.verdict();
+            if (verdict == null) {
+                return submission;
+            }
+            List<Integer> missing = rating.withoutQuoteEntry(verdict.minus());
+            if (!missing.isEmpty()) {
+                criteria.rate(verdict);
+                unquoted.add(submission);
+                throw new MalformedReplyException("The field minusQuotes has no entry for the numbers " + missing
+                        + " of minus. Give the rating again with one entry for every number in minus: a short quote"
+                        + " copied character for character from the text, or an empty quote when the text does not show"
+                        + " the minus in words. Never make a quote up and never give a loosely related sentence");
+            }
+            return submission;
+        });
+        return new Read(parts, List.copyOf(unquoted));
     }
 
     record RatingJson(
@@ -114,6 +141,21 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                         + ". Only the numbers in plus and minus make the score: add the numbers of the rules that apply"
                         + " to plus or minus, and leave out the entries of the others");
             }
+        }
+
+        /** The numbers of minus the model decided nothing about; an empty quote is a decision. */
+        private List<Integer> withoutQuoteEntry(List<Integer> markedMinus) {
+            Set<Integer> decided = new HashSet<>();
+            for (QuoteJson given : orEmpty(minusQuotes)) {
+                if (given.n() != null && given.quote() != null) {
+                    decided.add(given.n());
+                }
+            }
+            return markedMinus.stream()
+                    .filter(n -> !decided.contains(n))
+                    .distinct()
+                    .sorted()
+                    .toList();
         }
 
         private List<MinusQuote> quotes() {

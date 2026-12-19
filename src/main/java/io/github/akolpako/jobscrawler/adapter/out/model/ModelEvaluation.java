@@ -119,13 +119,15 @@ class ModelEvaluation implements EvaluationModel {
         }
         String answer = json.writeValueAsString(input);
         try {
-            AnswerParts<RatingSubmission> parts = json.treeToValue(input, RatingAnswer.class)
+            RatingAnswer.Read read = json.treeToValue(input, RatingAnswer.class)
                     .submissions(json, call.batch().criteria().criteria(), call.language());
+            AnswerParts<RatingSubmission> parts = read.parts();
             return new RatingReply.Answered(
                     parts.valid(),
                     reply.usage(),
                     answer,
                     invalid(SUBMIT_RATING, parts),
+                    read.unquoted(),
                     reply.stopReason(),
                     parts.unnamed().size());
         } catch (JacksonException e) {

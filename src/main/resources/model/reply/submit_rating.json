@@ -9,7 +9,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["vacancyId", "plus", "minus", "summary"],
+        "required": ["vacancyId", "plus", "minus", "summary", "minusQuotes"],
         "properties": {
           "vacancyId": {"type": "string", "description": "A vacancy of the batch"},
           "plus": {"type": "array", "description": "Numbers of the pluses the text shows; [] when it shows none, and with reject. Only the numbers in plus and minus make the score", "items": {"type": "integer"}},
@@ -30,14 +30,14 @@
           },
           "minusQuotes": {
             "type": "array",
-            "description": "One quote per minus in minus that the text shows; left out for a minus the text shows by what it leaves out. A quote marks no minus: its number stands in minus too",
+            "description": "One entry for every number in minus; [] when minus is empty or with reject. A minus the text shows in words gets a quote; one it shows only by what it leaves out, or one of a company's red flag, gets an empty quote. Never a made-up or loosely related sentence. A quote marks no minus: its number stands in minus too",
             "items": {
               "type": "object",
               "additionalProperties": false,
               "required": ["n", "quote"],
               "properties": {
                 "n": {"type": "integer", "description": "The number of a minus given in minus"},
-                "quote": {"type": "string", "description": "One short sentence of the text that shows the minus, copied character for character"}
+                "quote": {"type": "string", "description": "One short sentence of the text that shows the minus, copied character for character; empty when the text does not show it in words"}
               }
             }
           },

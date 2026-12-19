@@ -68,6 +68,79 @@ describe('CompanyCard', () => {
     ]);
   });
 
+  it.each([
+    ['**Payments** for __Swiss__ banks.', 'Payments for Swiss banks.'],
+    ['*Payments* for _Swiss_ banks.', 'Payments for Swiss banks.'],
+    ['***Payments*** for **Swiss *private* banks**.', 'Payments for Swiss private banks.'],
+    ['## Payments for Swiss banks.', 'Payments for Swiss banks.'],
+    ['Builds `pay-core` and `__init__` tools.', 'Builds pay-core and __init__ tools.'],
+    [
+      '[Annual report](https://example.com/report_(2026)), 2026-03.',
+      'Annual report (https://example.com/report_(2026)), 2026-03.',
+    ],
+    ['**Source: https://example.com/a_b_c?q=x*y**.', 'Source: https://example.com/a_b_c?q=x*y.'],
+    ['_https://example.org/_news_', 'https://example.org/_news'],
+  ])('shows %j without the signs of Markdown', (brief, shown) => {
+    expect(texts(render(brief), 'p')).toEqual([shown]);
+  });
+
+  it.each([
+    '5 * 3 = 15, 2 * 4 = 8',
+    'The snake_case_name and _internal tools.',
+    'Writes C# and F#, #1 in Switzerland.',
+    '#1 in Switzerland.',
+    'Rated 3.9* by staff.',
+    'Builds *.java and *.ts files.',
+    'See https://example.com/a*b*c and https://example.com/_next_/page.',
+  ])('keeps the signs of %j, which are not markup', (brief) => {
+    expect(texts(render(brief), 'p')).toEqual([brief]);
+  });
+
+  it('shows the lines that start with a star or a plus as one list with the dashed ones', () => {
+    const element = render('* **2026-01:** 25 FTE cut.\n+ 2026-06: *new* office.\n- Profitable.');
+
+    expect(element.querySelectorAll('ul')).toHaveLength(1);
+    expect(texts(element, 'li')).toEqual([
+      '2026-01: 25 FTE cut.',
+      '2026-06: new office.',
+      'Profitable.',
+    ]);
+  });
+
+  it.each([
+    [
+      '**Business.** Payments for Swiss banks. About 900 people.',
+      ['Business. Payments for Swiss banks.'],
+      ['About 900 people.'],
+    ],
+    [
+      '**Business**. Payments for Swiss banks. About 900 people.',
+      ['Business. Payments for Swiss banks.'],
+      ['About 900 people.'],
+    ],
+    [
+      '**Payments for Swiss banks.** About 900 people.',
+      ['Payments for Swiss banks.'],
+      ['About 900 people.'],
+    ],
+    [
+      '# Example Pay\n\n**Business**\nPayments for Swiss banks. About 900 people.',
+      ['Example Pay', 'Business', 'Payments for Swiss banks.'],
+      ['About 900 people.'],
+    ],
+    [
+      '## Red flags\n* 2026-01: 25 FTE cut.\n\nProfitable.',
+      ['Red flags', '2026-01: 25 FTE cut.'],
+      ['Profitable.'],
+    ],
+    ['## Example Pay', ['Example Pay'], []],
+  ])('leads the short form of %j with its first sentence', (brief, lead, rest) => {
+    const element = render(brief, true);
+
+    expect(texts(element, '.company-card > p, .company-card > ul > li')).toEqual(lead);
+    expect(texts(element, 'app-more p, app-more li')).toEqual(rest);
+  });
+
   it('needs no More for a brief of one sentence', () => {
     expect(render('Payments for Swiss banks.', true).querySelector('app-more')).toBeNull();
   });

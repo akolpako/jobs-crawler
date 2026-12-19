@@ -59,7 +59,8 @@ public class CompanyTools {
     @McpTool(
             name = "company_save_brief",
             description = """
-            Saves a brief about a company and its findings in one call, dated today. The brief is markdown: what \
+            Saves a brief about a company and its findings in one call, dated today. The brief is plain text in \
+            short paragraphs and "- " lines, with no other markup (no bold, headings or links in brackets): what \
             the company does, its size, layoffs, losses or restructuring of the last 12 months, the employer \
             rating from a web search; every fact with its source and date. Write it in the user's language (language \
             of companies_list: en English, de German, ru Russian), not in that of the vacancy or the pages you read: \
@@ -76,7 +77,11 @@ public class CompanyTools {
     CallToolResult saveBrief(
             @McpToolParam(description = "The company id") String companyId,
             @McpToolParam(description = "short (rating step) or full (preparing an application)") String kind,
-            @McpToolParam(description = "The brief in markdown, in the user's language") String text,
+            @McpToolParam(
+                            description =
+                                    "The brief as plain text in short paragraphs and \"- \" lines, with no other markup "
+                                            + "(no bold, headings or links in brackets), in the user's language")
+                    String text,
             @McpToolParam(
                             description = "Red flags, rating and interview style the brief found; omit to keep the "
                                     + "stored ones",

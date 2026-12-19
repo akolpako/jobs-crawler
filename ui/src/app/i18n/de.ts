@@ -134,7 +134,7 @@ export const de: Catalog = {
       question: {
         title: 'Eingebaute Bewertung starten?',
         text: (vacancies: number, cost: string | null) =>
-          `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}${cost ? `, für höchstens ${cost}` : ''}? Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
+          `Mit Claude (Anthropic) bewerten, Stellen pro Schritt: bis zu ${num(vacancies)}? ${cost ? `Der Lauf stoppt, sobald er ${cost} ausgegeben hat; der letzte Stapel kann etwas darüber hinausgehen. ` : ''}Die Stellentexte und Ihre Kriterien gehen an Anthropic.`,
         queues: (filter: number, rating: number) =>
           `Warten auf den Filter: ${num(filter)}, auf das Rating: ${num(rating)}.`,
         settings: {
@@ -165,7 +165,7 @@ export const de: Catalog = {
         'Der Agent erkennt jede neue Schreibweise einmal; korrigieren Sie sie hier. Der Stift einer Schreibweise setzt ihre Orte, ein Klick auf einen Ort öffnet seine Schreibweisen. Die Orte eines Landes werden geladen, sobald es zum ersten Mal auftaucht.',
       proposals:
         'Am Ende von /jobs evaluate schlägt der Agent eine Änderung vor, wenn ein Ablehnungsgrund, eine Sonstiges-Markierung oder ein Titelwort oft genug vorkommt. Annehmen speichert sie wie Ihre eigene Änderung. Ablehnen braucht einen Grund; der Agent fragt erst wieder, wenn sich die Belege verdoppelt haben.',
-      ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt an einem der beiden Limits; die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
+      ai: 'Der Server bewertet Stellen mit Ihrem Schlüssel; /jobs evaluate im Chat funktioniert wie bisher. Der Schlüssel wird sofort geprüft und nie wieder angezeigt. Ein Lauf stoppt, sobald er eines der Limits erreicht; der letzte Stapel kann etwas über das Geldlimit hinausgehen. Die Schätzungen gelten für 100 neue Stellen und folgen den Schaltern.',
     },
     title: 'Einstellungen',
     search: 'Suche',
@@ -274,7 +274,7 @@ export const de: Catalog = {
       cvAdviceWhy:
         'Den Text Ihres Lebenslaufs (ohne E-Mail, Telefon und Links) für Empfehlungen an Anthropic senden.',
       vacancies: 'Bis zu … Stellen pro Schritt',
-      cost: 'Bis zu … $ pro Lauf (0: kein Limit)',
+      cost: 'Stopp bei … $ pro Lauf (0: kein Limit)',
       vacanciesInvalid: 'Erlaubt: eine ganze Zahl von 1 bis 1000.',
       costInvalid: 'Erlaubt: von 0 bis 1000, wobei 0 kein Limit ist.',
       limitsNote:

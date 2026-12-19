@@ -165,7 +165,7 @@ describe('PipelineStore', () => {
       const done = store.act('evaluate');
 
       expect(await askedToEvaluate()).toBe(
-        'Start the built-in evaluation? Evaluate with Claude (Anthropic), vacancies a step: up to 50, for no more than $1.50? The texts of the vacancies and your criteria go to Anthropic. Waiting for the filter: 6, for the rating: 3.',
+        'Start the built-in evaluation? Evaluate with Claude (Anthropic), vacancies a step: up to 50? The run stops once it has spent $1.50; the last batch may go a little over. The texts of the vacancies and your criteria go to Anthropic. Waiting for the filter: 6, for the rating: 3.',
       );
       expect(confirmation.question()?.link).toEqual({
         before: 'Limits and models are in ',

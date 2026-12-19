@@ -258,7 +258,7 @@ test.describe('Settings, AI', () => {
         await open(page);
 
         await page.getByLabel('Up to … vacancies a step').fill('1.5');
-        await page.getByLabel('Up to … $ a run (0: no limit)').fill('-1');
+        await page.getByLabel('Stop at … $ a run (0: no limit)').fill('-1');
 
         await expect(page.locator('#ai-cost-error')).toBeVisible();
         await expect(page.locator('app-ai-page .limits')).toHaveScreenshot(

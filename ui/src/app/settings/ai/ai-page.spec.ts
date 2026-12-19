@@ -299,7 +299,7 @@ describe('AiPage', () => {
       await open();
       await pick('quality');
 
-      await type('Up to … $', '0');
+      await type('Stop at … $', '0');
 
       expect(notes()).toEqual([]);
     });
@@ -320,7 +320,7 @@ describe('AiPage', () => {
       ['Up to … vacancies a step', '0', 'Allowed: a whole number from 1 to 1000.'],
       ['Up to … vacancies a step', '1001', 'Allowed: a whole number from 1 to 1000.'],
       ['Up to … vacancies a step', '1.5', 'Allowed: a whole number from 1 to 1000.'],
-      ['Up to … $ a run (0: no limit)', '-1', 'Allowed: from 0 to 1000, where 0 is no limit.'],
+      ['Stop at … $ a run (0: no limit)', '-1', 'Allowed: from 0 to 1000, where 0 is no limit.'],
     ])('explain an invalid value of %s at the field', async (label, value, error) => {
       await open();
 
@@ -340,12 +340,12 @@ describe('AiPage', () => {
 
     it('drop the explanation once the value is valid again', async () => {
       await open();
-      await type('Up to … $ a run (0: no limit)', '-1');
+      await type('Stop at … $ a run (0: no limit)', '-1');
 
-      await type('Up to … $ a run (0: no limit)', '0');
+      await type('Stop at … $ a run (0: no limit)', '0');
 
-      expect(limit('Up to … $ a run (0: no limit)').hasAttribute('aria-invalid')).toBe(false);
-      expect(limit('Up to … $ a run (0: no limit)').hasAttribute('aria-describedby')).toBe(false);
+      expect(limit('Stop at … $ a run (0: no limit)').hasAttribute('aria-invalid')).toBe(false);
+      expect(limit('Stop at … $ a run (0: no limit)').hasAttribute('aria-describedby')).toBe(false);
       expect(element.querySelector('.limits .notice-error')).toBeNull();
     });
   });

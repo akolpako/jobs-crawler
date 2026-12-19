@@ -31,4 +31,28 @@ describe('builtInQuestion', () => {
   ])('puts every count of 1 after a colon in %s', (_language, catalog, text) => {
     expect(textAtOne(catalog)).toBe(text);
   });
+
+  it.each([
+    ['en', en, 'The run stops once it has spent $0.01; the last batch may go a little over.'],
+    [
+      'de',
+      de,
+      'Der Lauf stoppt, sobald er $0.01 ausgegeben hat; der letzte Stapel kann etwas darüber hinausgehen.',
+    ],
+    [
+      'ru',
+      ru,
+      'Запуск остановится, когда потратит $0.01; последняя пачка может немного превысить эту сумму.',
+    ],
+  ])(
+    'says when a run with a limit by money stops, and nothing of money without one, in %s',
+    (_language, catalog, sentence) => {
+      const withLimit = { ...SETTINGS, limits: { vacanciesPerStage: 1, costUsd: 0.01 } };
+
+      const asked = builtInQuestion(catalog.pipeline.builtIn.question, withLimit, ONE_EACH).text;
+
+      expect(asked).toContain(`1? ${sentence} `);
+      expect(textAtOne(catalog)).not.toContain('$');
+    },
+  );
 });

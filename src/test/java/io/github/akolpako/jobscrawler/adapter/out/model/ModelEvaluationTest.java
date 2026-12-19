@@ -735,6 +735,20 @@ class ModelEvaluationTest {
                                             new RatingSubmission("v2", new RatingRejection("level", "Junior role"))));
         }
 
+        @ParameterizedTest
+        @ValueSource(strings = {"", "placeholder", "n/a"})
+        void rate_rejectionWithFillerSummary_isTaken(String summary) {
+            RatingReply reply = rating("{\"ratings\": [{\"vacancyId\": \"v2\", \"summary\": \"" + summary
+                    + "\", \"reject\": {\"criterion\": \"level\", \"quote\": \"Junior role\"}}]}");
+
+            assertThat(reply)
+                    .isInstanceOfSatisfying(
+                            RatingReply.Answered.class,
+                            answered -> assertThat(answered.ratings())
+                                    .containsExactly(
+                                            new RatingSubmission("v2", new RatingRejection("level", "Junior role"))));
+        }
+
         @Test
         void rate_noToolCall_isMalformedWithText() {
             RatingReply reply = rating(null);

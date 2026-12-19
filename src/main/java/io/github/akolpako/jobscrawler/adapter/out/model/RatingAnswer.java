@@ -17,8 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
- * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus},
- * and a finding or a quote of a number they do not have, since only these numbers make the score. A fault of form is put
+ * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus} or
+ * with a filler for its summary, and a finding or a quote of a number they do not have, since only these numbers make the score. A fault of form is put
  * right: an empty finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
@@ -66,10 +66,19 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                             markedPlus,
                             markedMinus,
                             AnswerWords.marks(id, marks, other, criteria),
-                            ReplyFields.nonBlank(summary, "summary"),
+                            summaryLine(),
                             quotes,
                             pluses,
                             minuses));
+        }
+
+        private String summaryLine() {
+            String line = ReplyFields.nonBlank(summary, "summary");
+            if (RatingVerdict.isFillerSummary(line)) {
+                throw new MalformedReplyException("The field summary is a filler, not a summary. A rating needs one"
+                        + " line in language on what the job is and why it fits or not");
+            }
+            return line;
         }
 
         /** An array left out is not read as an empty one: the model may have named its numbers only elsewhere. */

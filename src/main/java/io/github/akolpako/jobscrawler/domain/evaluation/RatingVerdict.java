@@ -3,6 +3,9 @@ package io.github.akolpako.jobscrawler.domain.evaluation;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria.Mark;
 import io.github.akolpako.jobscrawler.domain.shared.Texts;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * What the rating agent found in a vacancy text, before the server scores it.
@@ -25,6 +28,10 @@ public record RatingVerdict(
         List<Finding> plusFound,
         List<Finding> minusFound) {
 
+    private static final Set<String> FILLERS =
+            Set.of("placeholder", "tbd", "tba", "todo", "n/a", "n.a", "na", "none", "null", "summary", "xxx");
+    private static final Pattern AROUND_WORDS = Pattern.compile("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$");
+
     public RatingVerdict {
         plus = List.copyOf(plus);
         minus = List.copyOf(minus);
@@ -33,6 +40,16 @@ public record RatingVerdict(
         minusQuotes = List.copyOf(minusQuotes);
         plusFound = List.copyOf(plusFound);
         minusFound = List.copyOf(minusFound);
+    }
+
+    /**
+     * Whether this stands where a summary belongs and says nothing: it has no letter, or all of it, whatever its case
+     * and the signs around it, is a word such as {@code placeholder} or {@code tbd}. A sentence that holds such a
+     * word is not one. For what comes in only: a stored rating is read with any summary it has.
+     */
+    public static boolean isFillerSummary(String summary) {
+        return summary.codePoints().noneMatch(Character::isLetter)
+                || FILLERS.contains(AROUND_WORDS.matcher(summary).replaceAll("").toLowerCase(Locale.ROOT));
     }
 
     /** A verdict without findings. */

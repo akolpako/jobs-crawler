@@ -22,7 +22,7 @@ class LinkedInSourceOnTheStandTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-02T08:00:00Z"), ZoneOffset.UTC);
     private static final CurlImpersonateProperties REAL_BINARY =
-            new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), "chrome152_macos", null);
+            new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), null, null);
 
     private final ProxySelector originalSelector = ProxySelector.getDefault();
 

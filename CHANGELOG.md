@@ -18,6 +18,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 
 - Switzerland with jobs.ch, SwissDevJobs and LinkedIn; Spain with Tecnoempleo and LinkedIn.
 - Each site has its own search words, locations and limits: pages per search, texts per run, the pause between requests, the time between runs and requests a day.
+- LinkedIn is asked with the TLS and HTTP/2 fingerprint of Chrome 154, and the headers name the same Chrome on macOS. The requests for employers' pages and logos name it too.
 - A collection starts at the button or on a schedule. A site that blocks a request is left alone for 6 hours, and for up to 48 when it happens again and again. If the site itself asks for a longer wait, it gets up to 7 days.
 - Titles you do not want are dropped, and the same vacancy from several sites is merged. Vacancies that wait for you are checked again and closed when the site has taken them down.
 
@@ -55,3 +56,4 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 ### Updating
 
 - A new installation has nothing to do. For every later version, take a backup first and then move to the newest tag: [Update](README.md#update) in the README.
+- If you set `jobs.linkedin.curl.target` (`JOBS_LINKEDIN_CURL_TARGET`) by hand, set it to `chrome154` or remove it, so that the profile and the headers name the same Chrome.

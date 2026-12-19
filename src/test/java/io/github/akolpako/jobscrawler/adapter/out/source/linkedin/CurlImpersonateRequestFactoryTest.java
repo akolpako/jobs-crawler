@@ -35,9 +35,9 @@ class CurlImpersonateRequestFactoryTest extends LoopbackTransportTest {
     private static final HttpClientSettings ONE_SECOND_EACH =
             HttpClientSettings.defaults().withTimeouts(Duration.ofSeconds(1), Duration.ofSeconds(1));
     private static final CurlImpersonateProperties REAL_BINARY =
-            new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), "chrome152_macos", null);
+            new CurlImpersonateProperties(CurlImpersonateBinary.path().toString(), null, null);
     private static final CurlImpersonateProperties MISSING_BINARY =
-            new CurlImpersonateProperties("/nonexistent/curl-impersonate", "chrome152_macos", null);
+            new CurlImpersonateProperties("/nonexistent/curl-impersonate", null, null);
     private static final String OK_TEXT =
             "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello";
 
@@ -48,7 +48,7 @@ class CurlImpersonateRequestFactoryTest extends LoopbackTransportTest {
     void execute_sendsExactlyTheGivenHeadersPlusHostOverHttp11() throws IOException {
         RawLoopbackServer site = opened(RawLoopbackServer.http(OK_TEXT));
         ClientHttpRequest request = factory.createRequest(site.uri("http", "/jobs?q=java"), HttpMethod.GET);
-        request.getHeaders().add("User-Agent", "Chrome/159");
+        request.getHeaders().add("User-Agent", "Chrome/154");
         request.getHeaders().add("Accept", "*/*");
         request.getHeaders().add("Accept-Encoding", "gzip, deflate, br, zstd");
         request.getHeaders().add("Referer", "https://www.linkedin.com/jobs/search");
@@ -63,7 +63,7 @@ class CurlImpersonateRequestFactoryTest extends LoopbackTransportTest {
                 .containsExactlyInAnyOrder(
                         "GET /jobs?q=java HTTP/1.1",
                         "Host: 127.0.0.1:" + site.port(),
-                        "User-Agent: Chrome/159",
+                        "User-Agent: Chrome/154",
                         "Accept: */*",
                         "Accept-Encoding: gzip, deflate, br, zstd",
                         "Referer: https://www.linkedin.com/jobs/search",

@@ -92,15 +92,15 @@ A failure goes back to the agent; if its next try still fails, the turn ends and
 
 ## curl-impersonate
 
-LinkedIn requests go through [curl-impersonate](https://github.com/lexiforest/curl-impersonate) (MIT), which gives them the TLS and HTTP/2 fingerprint of Chrome: one process per request, with the `chrome152_macos` profile (`jobs.linkedin.curl.path`, `target`, `ca-bundle`). The other sources use the JDK client. Without the binary the server still starts, and LinkedIn fails with the path in the run's errors.
+LinkedIn requests go through [curl-impersonate](https://github.com/lexiforest/curl-impersonate) (MIT), which gives them the TLS and HTTP/2 fingerprint of Chrome: one process per request, with the `chrome154` profile (`jobs.linkedin.curl.path`, `target`, `ca-bundle`). The other sources use the JDK client. Without the binary the server still starts, and LinkedIn fails with the path in the run's errors.
 
-The profile gives TLS and the HTTP/2 settings only. The headers are the server's own (`ChromeHeaders`): those of a fetch by a script of the page in Chrome 159, in its order.
+The profile gives TLS and the HTTP/2 settings only. The headers are the server's own (`ChromeHeaders`): those of a fetch by a script of the page in Chrome 154 on macOS, in its order.
 
 - `--http-header-order` names the order: without it the profile orders the headers its own way, even with its own headers off.
 - Every cookie is a `cookie` field of its own, one `-H` each, in the order the site set them; `priority` is the last field. `--split-cookies` is not used: it splits only what `-b` gives.
 - `--http2-stream-weight` gives the stream the weight of a fetch; the profile has that of a page.
 
-`LinkedInSourceHttp2WireTest` compares all this with what the real binary sends to a local HTTP/2 server. The browser version is in `BrowserUserAgent`, shared with the requests for employers' pages and logos (`BrowserHeaders`): raise it together with `sec-ch-ua`.
+`LinkedInSourceHttp2WireTest` compares all this with what the real binary sends to a local HTTP/2 server. The browser version is in `BrowserUserAgent`, shared with the requests for employers' pages and logos (`BrowserHeaders`). It is the version of the TLS profile: raise it only together with the profile, to the version of the newest profile the library has, not to the newest Chrome. `CurlImpersonatePropertiesTest` fails when the two differ.
 
 The `Dockerfile` downloads the static Linux build and checks its SHA-256. The tests take the same version through `CurlImpersonateBinary` (macOS arm64, Linux x86_64 or aarch64; any other machine fails them) into `~/.cache/jobs-crawler/curl-impersonate/<version>/`.
 
@@ -108,7 +108,8 @@ The `Dockerfile` downloads the static Linux build and checks its SHA-256. The te
 
 1. In the `Dockerfile`: `CURL_IMPERSONATE_VERSION` and both `CURL_IMPERSONATE_SHA256_*`.
 2. In `CurlImpersonateBinary`: `VERSION` and its three sums. A test checks that the two versions are equal.
-3. Compare what the old and the new binary send to a local server with the arguments of `CurlCommand`: the TLS ClientHello, the HTTP/2 settings and the fields. A release may change a profile without naming it.
+3. If the release has a newer Chrome profile: `CurlImpersonateProperties.DEFAULT_TARGET` and, only together with it, `BrowserUserAgent.VERSION` with the same number and `SEC_CH_UA` (the brand, its version and the order change too: take the value of the profile's own default headers). Then the profile and the version named above and the tests that name them.
+4. Compare what the old and the new binary and profile send to a local server with the arguments of `CurlCommand`: the TLS ClientHello, the HTTP/2 settings and the fields. A release may change a profile without naming it.
 
 The image carries the licence texts of curl-impersonate and of its statically linked LGPL-3.0+/GPL-2.0+ components (libidn2) in `/usr/local/share/licenses/curl-impersonate/`. The project publishes neither the image nor the jar: each user builds them on their own machine.
 

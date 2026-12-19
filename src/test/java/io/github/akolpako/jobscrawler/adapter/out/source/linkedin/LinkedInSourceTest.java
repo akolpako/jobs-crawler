@@ -193,9 +193,9 @@ class LinkedInSourceTest extends VacancySourceContract {
     }
 
     @Test
-    void secChUa_chrome159_namesItsGreaseBrandSecondOfThree() {
+    void secChUa_chrome154_namesItsGreaseBrandLastOfThree() {
         assertThat(ChromeHeaders.SEC_CH_UA)
-                .isEqualTo("\"Google Chrome\";v=\"159\", \"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"");
+                .isEqualTo("\"Chromium\";v=\"154\", \"Google Chrome\";v=\"154\", \"Not A(Brand\";v=\"99\"");
     }
 
     @Nested

@@ -15,7 +15,12 @@ public record CurlImpersonateProperties(
         String path, String target, @Nullable String caBundle) {
 
     static final String DEFAULT_PATH = "/usr/local/bin/curl-impersonate";
-    static final String DEFAULT_TARGET = "chrome152_macos";
+    /**
+     * The newest Chrome profile of the pinned curl-impersonate. The headers name the same version
+     * ({@code BrowserUserAgent.VERSION}): the version in the headers is raised only together with this profile, to the
+     * version of the newest profile the library has, not to the newest Chrome.
+     */
+    static final String DEFAULT_TARGET = "chrome154";
 
     /** A blank or missing value takes the default; the binder passes {@code null} for a property not set. */
     public CurlImpersonateProperties(@Nullable String path, @Nullable String target, @Nullable String caBundle) {

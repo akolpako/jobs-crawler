@@ -2132,10 +2132,10 @@ export const ru: Catalog = {
         ok: 'Успешно',
       },
       rowTitle: (at: string, who: string) => `${at}, ${who}`,
-      filtered: (done: number, taken: number) =>
-        done < taken ? `проверено: ${num(done)} из ${num(taken)}` : `проверено: ${num(done)}`,
-      rated: (done: number, taken: number) =>
-        done < taken ? `оценено: ${num(done)} из ${num(taken)}` : `оценено: ${num(done)}`,
+      evaluatedOf: (done: number, taken: number) => `оценено: ${num(done)} из ${num(taken)}`,
+      refusals: (count: number) => `Сервер не принял ${n(count, 'ответ', 'ответа', 'ответов')}`,
+      refusalsCorrected: (count: number) =>
+        `Сервер не принял ${n(count, 'ответ', 'ответа', 'ответов')}; агент ${count === 1 ? 'его' : 'их'} исправил`,
       notReturnedLine: (count: number) =>
         `Не возвращены вовремя и снова ждут оценки вакансии: ${num(count)}.`,
       by: 'Кто',
@@ -2174,10 +2174,16 @@ export const ru: Catalog = {
           ? `вместо ${name}: недоступна этому ключу`
           : 'запасная модель уровня: первая недоступна этому ключу',
       vacancies: 'Вакансии',
-      filterLine: (taken: number, passed: number, filtered: number) =>
+      takenLine: (taken: number, parts: string) =>
+        parts ? `взято: ${num(taken)}, ${parts}` : `взято: ${num(taken)}`,
+      passedParts: (passed: number, filtered: number) =>
         [
-          `взято: ${num(taken)}`,
           ...(passed > 0 ? [`прошли: ${num(passed)}`] : []),
+          ...(filtered > 0 ? [`отсеяно: ${num(filtered)}`] : []),
+        ].join(', '),
+      ratedParts: (rated: number, filtered: number) =>
+        [
+          ...(rated > 0 ? [`оценено: ${num(rated)}`] : []),
           ...(filtered > 0 ? [`отсеяно: ${num(filtered)}`] : []),
         ].join(', '),
       places: 'Места',

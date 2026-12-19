@@ -4,6 +4,7 @@ import {
   expectAccessible,
   expectKeysClearOfPane,
   expectStructure,
+  FRIDAY_13_NOV_ZURICH,
   layoutShifts,
   LONG_ROLE,
   SERVER,
@@ -164,6 +165,57 @@ test.describe('Evaluate', () => {
     await expect(rows.filter({ hasText: BY_CARD })).toHaveCount(0);
   });
 });
+
+/** Evaluate → Runs with the two runs of the agent: the filter step, with its refusals, is selected. */
+async function openAgentRuns(page: Page): Promise<void> {
+  await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
+  await page.request.post(`${SERVER}/e2e/agent-runs`);
+  await page.goto('/evaluate?view=runs');
+  await expect(screen(page).pane.locator('app-kv').first()).toContainText('37 taken');
+}
+
+for (const look of ['light', 'dark', 'phone'] as const) {
+  test.describe(`Evaluate, runs of the agent, ${look}`, () => {
+    test.use({
+      colorScheme: look === 'dark' ? 'dark' : 'light',
+      hasTouch: look === 'phone',
+      viewport: look === 'phone' ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    });
+
+    test('say what came of the vacancies and fold the refusals behind one line', async ({
+      page,
+    }) => {
+      await openAgentRuns(page);
+      const { pane } = screen(page);
+      const rows = page.locator('app-run-list .runrow');
+      const refusals = pane.locator('app-more details');
+      const line = refusals.locator('summary');
+
+      await expect(rows.locator('.sub')).toHaveText([
+        '31 passed, 6 filtered',
+        '62 rated, 10 filtered',
+      ]);
+      await expect(pane.locator('app-kv').first()).toContainText('37 taken: 31 passed, 6 filtered');
+      await expect(pane.locator('.notice-error')).toHaveCount(0);
+      await expect(line).toHaveText('The server sent back 2 answers; the agent corrected them');
+      await expect(refusals.locator('p')).toHaveCount(2);
+      await expect(refusals.locator('p').first()).toBeHidden();
+      await expect(pane).toHaveScreenshot(`agent-run-${look}.png`);
+
+      if (look === 'phone') {
+        expect(await touchHeight(line)).toBeGreaterThanOrEqual(40);
+      }
+      await line.focus();
+      await page.keyboard.press('Enter');
+      await expect(refusals.locator('p').last()).toBeVisible();
+      await expect(pane).toHaveScreenshot(`agent-run-refusals-${look}.png`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        page.viewportSize()!.width,
+      );
+      await expectAccessible(page, 'app-evaluate-page');
+    });
+  });
+}
 
 test.describe('Evaluate, structure', () => {
   test('keeps the parts of the rated rows and the pane', async ({ page }) => {

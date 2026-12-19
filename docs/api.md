@@ -72,7 +72,7 @@ A run whose searches all came back without a card while the source's last two co
 Collections also start on their own when the `JOBS_SCHEDULE_ENABLED` environment variable (`jobs.schedule.enabled`) is `true`, as `docker-compose.yml` sets it, and `settings.schedule.enabled` is on:
 
 - on the schedule's `cron`, a Spring cron expression with six fields, seconds first, in the time zone `schedule.zone` (`0 0 7 * * *` is every day at 07:00). Settings → Schedule builds it for every day, Monday to Friday or every 1–12 hours and takes any other cron as written. Every instance checks it once a minute; one of them collects, the others see its runs and start nothing;
-- on startup, when the last collection that collected started more than a day ago. A database that never collected waits for the schedule or the user.
+- on startup, when the latest run of a source that collected started more than a day ago. It collected when it was not a dry run, ended `ok` and is marked neither `skipped` nor `blocked`; a run that found nothing counts. A database without such a run waits for the schedule or the user.
 
 Without the variable the server collects only on request, so tests and `mvn spring-boot:run` never send requests to job sites on their own. Settings stored before the schedule existed read it as switched off.
 

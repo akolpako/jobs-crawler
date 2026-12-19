@@ -68,7 +68,10 @@ public class CollectService implements CollectUseCase {
     @Override
     public Optional<List<String>> startAfterDowntime() {
         Instant now = clock.instant();
-        if (journal.latestStart().isEmpty() || journal.collectedAfter(now.minus(DOWNTIME))) {
+        boolean missed = journal.latestCollectionStart()
+                .filter(started -> !started.isAfter(now.minus(DOWNTIME)))
+                .isPresent();
+        if (!missed) {
             return Optional.empty();
         }
         return startUnlessLaunchedSince(new CollectCommand(null, false, RunTrigger.STARTUP), now.minus(SIMULTANEOUS));

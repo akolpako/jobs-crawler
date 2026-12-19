@@ -138,6 +138,8 @@ Enter the key in Settings → AI and set the limits of a run. A run starts only 
 | **Prepare** (optional) | The app shows how an applicant tracking system reads your CV and which words of the vacancy it lacks. The AI can add advice. | Improve the CV, send the application yourself |
 | **Applied** | Each application has a timeline and asks for a follow-up after 14 quiet days. | Note the answers |
 
+With the schedule on (Settings → Schedule), a server that starts after more than a day without a collection collects at once. A new installation waits for its schedule or the button: a dry run, or a run that failed or was blocked, is no collection.
+
 <table>
   <tr>
     <td width="50%"><a href="docs/images/review-light.png#gh-light-mode-only"><img src="docs/images/review-light.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"></a><a href="docs/images/review-dark.png#gh-dark-mode-only"><img src="docs/images/review-dark.png" alt="Review: the green band and a vacancy with its score, its pluses and the brief of the company"></a><br><b>Review.</b> A vacancy and why it got its score.</td>

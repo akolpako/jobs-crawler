@@ -186,7 +186,7 @@ public class MongoRunRepository implements RunRepository {
                         .and("status")
                         .is(Keys.of(RunStatus.OK))
                         .and("marks")
-                        .ne(Keys.of(RunMark.SKIPPED)))
+                        .nin(Keys.of(RunMark.SKIPPED), Keys.of(RunMark.BLOCKED)))
                 .with(Sort.by(Sort.Order.desc("startedAt"), Sort.Order.desc("_id")))
                 .limit(1);
         return Optional.ofNullable(mongo.findOne(latest, RunDocument.class)).map(RunDocument::toDomain);

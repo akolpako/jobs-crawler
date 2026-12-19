@@ -33,9 +33,10 @@ public interface CollectUseCase {
     Optional<List<String>> startScheduled(Instant due);
 
     /**
-     * Starts every enabled source on startup when the server missed collections: the last collection that
-     * collected started more than a day ago. Nothing starts on a database that never collected, when a collection is
-     * running, or when one started in the last minute (another instance starting at the same time).
+     * Starts every enabled source on startup when the server missed collections: the latest run of a source that
+     * collected started more than a day ago. A dry run, a skipped run and a run that failed or was blocked did not
+     * collect. Nothing starts on a database where no run ever collected, when a collection is running, or when one
+     * started in the last minute (another instance starting at the same time).
      *
      * @return ids of the runs, as {@link #start}; empty when nothing started
      * @throws SettingsNotConfiguredException when the settings are not configured yet

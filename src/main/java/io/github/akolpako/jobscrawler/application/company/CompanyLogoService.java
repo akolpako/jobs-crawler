@@ -18,16 +18,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 /**
- * Downloads logos once per company: from the link a site showed with a posting, after a collection, and from what
- * the logo agent found, which also replaces a stored logo when the agent gives another link: at most
- * {@value #REQUESTS_PER_HINT} requests a hint, its link, the company's home page, the icon the page declares, the
- * {@code apple-touch-icon.png} and the {@code favicon.ico} of the site, in this order. A link that failed for a while only is
- * tried again at a later collection, up to three times. The picture is stored before the company says it has one, so
- * a company that says so always has it; a download is never inside a retried write, so a conflict does not repeat a
- * request.
+ * Downloads logos once per company: from the link a site showed with a posting, after a collection, once a text of
+ * a vacancy of the company was taken, and from what the logo agent found, which also replaces a stored logo when
+ * the agent gives another link: at most {@value #REQUESTS_PER_HINT} requests a hint, its link, the company's home
+ * page, the icon the page declares, the {@code apple-touch-icon.png} and the {@code favicon.ico} of the site, in
+ * this order. A link that failed for a while only is tried again at a later collection, up to three times. The
+ * picture is stored before the company says it has one, so a company that says so always has it; a download is
+ * never inside a retried write, so a conflict does not repeat a request.
  */
 public class CompanyLogoService implements CompanyLogoUseCase {
 
@@ -182,20 +184,25 @@ public class CompanyLogoService implements CompanyLogoUseCase {
     }
 
     /**
-     * Downloads the logos of companies that have none from the links their postings showed, one company after
-     * another with a pause, at most {@link #PER_COLLECTION}. A link refused before is not tried again.
+     * Downloads the logos of companies that have none and a vacancy whose text was taken, from the links their
+     * postings showed, one company after another with a pause, at most {@link #PER_COLLECTION}: the company a text
+     * was taken of last comes first. A card without a text leads to no request. A link refused before is not tried
+     * again.
      *
      * @return how many companies were tried
      * @throws InterruptedException when the thread is interrupted during a pause
      */
     public int fetchFromPostings() throws InterruptedException {
-        List<Company> companies = stores.companies().findAll();
-        Map<String, String> links = LogoLinks.ofCompaniesWithout(companies, stores.vacancies());
+        Map<String, Company> companies = stores.companies().findAll().stream()
+                .collect(Collectors.toMap(
+                        company -> Objects.requireNonNull(company.id(), "stored company has no id"),
+                        Function.identity()));
+        Map<String, String> links = LogoLinks.ofCompaniesWithout(companies.values(), stores.vacancies());
         int tried = 0;
-        for (Company company : companies) {
-            String id = Objects.requireNonNull(company.id(), "stored company has no id");
-            String link = links.get(id);
-            if (link == null || !company.logo().worthTrying(link)) {
+        for (String id : stores.vacancies().findCompaniesWithText(links.keySet())) {
+            Company company = Objects.requireNonNull(companies.get(id), "company of a link");
+            String link = Objects.requireNonNull(links.get(id), "link of a company");
+            if (!company.logo().worthTrying(link)) {
                 continue;
             }
             if (tried == PER_COLLECTION) {

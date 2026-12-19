@@ -30,7 +30,7 @@
           },
           "minusQuotes": {
             "type": "array",
-            "description": "One entry for every number in minus; [] when minus is empty or with reject. A minus the text shows in words gets a quote; one it shows only by what it leaves out, or one of a company's red flag, gets an empty quote. Never a made-up or loosely related sentence. A quote marks no minus: its number stands in minus too",
+            "description": "One entry for every number in minus and none for another number; [] when minus is empty or with reject. A minus the text shows in words gets a quote; one it shows only by what it leaves out, or one of a company's red flag, gets an empty quote. Never a made-up or loosely related sentence. Put the number into minus first",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -43,7 +43,7 @@
           },
           "plusFound": {
             "type": "array",
-            "description": "Up to three words in the user's language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number. The words mark no plus: the number stands in plus too",
+            "description": "Up to three words in the user's language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number. Put the number into plus first: a plus that does not apply gets no entry",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -56,7 +56,7 @@
           },
           "minusFound": {
             "type": "array",
-            "description": "Up to three words in the user's language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number. The words mark no minus: the number stands in minus too",
+            "description": "Up to three words in the user's language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number. Put the number into minus first: a minus that does not apply gets no entry",
             "items": {
               "type": "object",
               "additionalProperties": false,

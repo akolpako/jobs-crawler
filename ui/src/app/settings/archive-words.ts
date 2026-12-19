@@ -53,12 +53,38 @@ export function configChange(
   }
 }
 
-/** The question before the import, with the counts of the preview. */
+/**
+ * The sites the import switches on, by their names, and when they are collected then; empty when it switches on
+ * none. A site without a name keeps its id.
+ */
+export function switchedOnWords(
+  { w, formats }: ArchiveWords,
+  preview: ImportPreview,
+  sourceNames: Readonly<Record<string, string>>,
+): string {
+  const sites = preview.switchedOnSources.map((id) => sourceNames[id] ?? id);
+  if (sites.length === 0) return '';
+  return w.switchedOn({
+    sites: formats.list(sites),
+    count: sites.length,
+    schedule: preview.scheduleEnabled,
+  });
+}
+
+/** The question before the import, with the counts of the preview and the sites it switches on. */
 export function importQuestion(
   words: ArchiveWords,
   preview: ImportPreview,
   file: string,
+  sourceNames: Readonly<Record<string, string>> = {},
 ): Question {
+  const question = replacedQuestion(words, preview, file);
+  const switchedOn = switchedOnWords(words, preview, sourceNames);
+  return switchedOn ? { ...question, text: `${question.text} ${switchedOn}` } : question;
+}
+
+/** The question about what the import replaces. */
+function replacedQuestion(words: ArchiveWords, preview: ImportPreview, file: string): Question {
   const { w } = words;
   if (preview.scope === 'full') {
     const exported = preview.exportedAt ? exportedWords(words, preview) : '';

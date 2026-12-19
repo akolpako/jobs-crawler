@@ -689,6 +689,13 @@ export const en = {
         request_budget: 'Request budget',
       } as Readonly<Record<string, string>>,
       exported: (at: string) => `exported ${at}`,
+      switchedOn: (s: { sites: string; count: number; schedule: boolean }) => {
+        const one = s.count === 1;
+        const then = s.schedule
+          ? `${one ? 'It' : 'They'} will be collected on the schedule by ${one ? 'itself' : 'themselves'}.`
+          : `${one ? 'It is' : 'They are'} collected only when you start a collection.`;
+        return `The import switches on ${s.sites}. ${then}`;
+      },
       change: {
         settings: 'replaced by the file',
         sources: 'those of the file replace yours of the same name; others stay',

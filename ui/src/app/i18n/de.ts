@@ -685,6 +685,13 @@ export const de: Catalog = {
         request_budget: 'Anfragebudget',
       },
       exported: (at) => `exportiert ${at}`,
+      switchedOn: (s) => {
+        const from = s.count === 1 ? 'dieser Seite' : 'diesen Seiten';
+        const then = s.schedule
+          ? `Von ${from} wird nach Zeitplan von selbst gesammelt.`
+          : `Von ${from} wird nur gesammelt, wenn Sie eine Sammlung starten.`;
+        return `Der Import schaltet ${s.sites} ein. ${then}`;
+      },
       change: {
         settings: 'durch die Datei ersetzt',
         sources: 'die der Datei ersetzen Ihre gleichnamigen; andere bleiben',

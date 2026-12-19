@@ -8,7 +8,7 @@ import { PIPELINE } from '../pipeline/test-data';
 import { PAGE_LOAD } from '../routing/stale-build';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { expectBusy, expectIdle } from '../api/write-testing';
-import { CONFIG_PREVIEW, FULL_PREVIEW } from './archive-testing';
+import { CONFIG_PREVIEW, FULL_PREVIEW, NAMED_SOURCES } from './archive-testing';
 import { I18n } from '../i18n/i18n';
 import { ExportPage, RELOAD_MS } from './export-page';
 
@@ -158,6 +158,43 @@ describe('ExportPage', () => {
     expect(words(element.querySelector('.chosen'))).toBe('jobs-config.zip');
     expect(words(element.querySelector('app-import-preview .what'))).toBe(
       'Imports the configuration. Vacancies, runs and places stay as they are.',
+    );
+  });
+
+  const SWITCHING_ON = {
+    ...CONFIG_PREVIEW,
+    switchedOnSources: ['jobsch'],
+    scheduleEnabled: true,
+  };
+
+  it('names the sites the import switches on, in the preview and in the question', async () => {
+    await opened();
+    await previewed(CONFIG_FILE, SWITCHING_ON);
+    expect(element.querySelector('app-import-preview')).toBeNull();
+    http.expectOne('/api/sources').flush(NAMED_SOURCES);
+    await turn();
+    const ask = vi.spyOn(TestBed.inject(Confirmation), 'ask');
+
+    expect(words(element.querySelector('app-import-preview .switched-on'))).toBe(
+      'The import switches on jobs.ch. It will be collected on the schedule by itself.',
+    );
+    button('Import the configuration…').click();
+    await turn();
+    expect(ask.mock.calls[0][0].text).toMatch(
+      /The import switches on jobs\.ch\. It will be collected on the schedule by itself\.$/,
+    );
+    TestBed.inject(Confirmation).answer(false);
+  });
+
+  it('keeps the preview with the ids of the sites when their names cannot be read', async () => {
+    await opened();
+    await previewed(CONFIG_FILE, SWITCHING_ON);
+
+    flushProblem(http.expectOne('/api/sources'), 503, 'The server failed');
+    await turn();
+
+    expect(words(element.querySelector('app-import-preview .switched-on'))).toContain(
+      'The import switches on jobsch.',
     );
   });
 

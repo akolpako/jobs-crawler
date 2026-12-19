@@ -1,5 +1,11 @@
-import { CONFIG_PREVIEW, FULL_PREVIEW } from './archive-testing';
-import { collectionName, configChange, importedWords, importQuestion } from './archive-words';
+import { CONFIG_PREVIEW, FULL_PREVIEW, SITE_NAMES } from './archive-testing';
+import {
+  collectionName,
+  configChange,
+  importedWords,
+  importQuestion,
+  switchedOnWords,
+} from './archive-words';
 import { CATALOGS, formatsIn } from '../i18n/i18n-testing';
 
 const WORDS = { w: CATALOGS.en.settings.archive, formats: formatsIn('en') };
@@ -42,6 +48,92 @@ describe('archive words', () => {
       confirm: 'Import the configuration',
     });
   });
+
+  it.each([
+    [
+      'en',
+      ['jobsch'],
+      true,
+      'The import switches on jobs.ch. It will be collected on the schedule by itself.',
+    ],
+    [
+      'en',
+      ['jobsch', 'linkedin'],
+      true,
+      'The import switches on jobs.ch and LinkedIn. They will be collected on the schedule by themselves.',
+    ],
+    [
+      'en',
+      ['jobsch'],
+      false,
+      'The import switches on jobs.ch. It is collected only when you start a collection.',
+    ],
+    [
+      'en',
+      ['jobsch', 'linkedin'],
+      false,
+      'The import switches on jobs.ch and LinkedIn. They are collected only when you start a collection.',
+    ],
+    [
+      'de',
+      ['jobsch'],
+      true,
+      'Der Import schaltet jobs.ch ein. Von dieser Seite wird nach Zeitplan von selbst gesammelt.',
+    ],
+    [
+      'de',
+      ['jobsch', 'linkedin'],
+      false,
+      'Der Import schaltet jobs.ch und LinkedIn ein. Von diesen Seiten wird nur gesammelt, wenn Sie eine Sammlung starten.',
+    ],
+    [
+      'ru',
+      ['jobsch'],
+      true,
+      'Загрузка включит jobs.ch. Вакансии с него будут собираться сами по расписанию.',
+    ],
+    [
+      'ru',
+      ['jobsch', 'linkedin'],
+      false,
+      'Загрузка включит jobs.ch и LinkedIn. Вакансии с них собираются, только когда вы запускаете сбор.',
+    ],
+  ] as const)('names in %s the sites %j, on schedule %s', (language, sites, schedule, said) => {
+    const words = { w: CATALOGS[language].settings.archive, formats: formatsIn(language) };
+    const preview = {
+      ...CONFIG_PREVIEW,
+      switchedOnSources: [...sites],
+      scheduleEnabled: schedule,
+    };
+
+    expect(switchedOnWords(words, preview, SITE_NAMES)).toBe(said);
+  });
+
+  it('keeps the id of a site without a name', () => {
+    const preview = { ...CONFIG_PREVIEW, switchedOnSources: ['jobsch'] };
+
+    expect(switchedOnWords(WORDS, preview, {})).toContain('switches on jobsch.');
+  });
+
+  it('says nothing of sites when the import switches on none', () => {
+    const scheduled = { ...CONFIG_PREVIEW, scheduleEnabled: true };
+
+    expect(switchedOnWords(WORDS, scheduled, SITE_NAMES)).toBe('');
+    expect(importQuestion(WORDS, scheduled, 'jobs-config.zip', SITE_NAMES).text).toMatch(
+      /Vacancies stay\.$/,
+    );
+  });
+
+  it.each([CONFIG_PREVIEW, FULL_PREVIEW])(
+    'adds the sites to the question before a $scope import',
+    (preview) => {
+      const switching = { ...preview, switchedOnSources: ['jobsch'], scheduleEnabled: true };
+
+      expect(importQuestion(WORDS, switching, 'jobs.zip', SITE_NAMES).text).toBe(
+        `${importQuestion(WORDS, preview, 'jobs.zip').text} The import switches on jobs.ch. It will be collected on the schedule by itself.`,
+      );
+    },
+  );
 
   it('says what a configuration import wrote', () => {
     expect(

@@ -101,6 +101,7 @@ function failure(t: Catalog, error: unknown): Failure {
       @if (step() === 'preview' || step() === 'importing') {
         <app-import-preview
           [preview]="checked"
+          [sourceNames]="sourceNames()"
           [busy]="step() === 'importing'"
           [error]="importError()"
           (cancelled)="cancel()"
@@ -185,6 +186,8 @@ export class ArchiveImport {
   protected readonly file = signal<File | null>(null);
   protected readonly step = signal<Step>('none');
   protected readonly preview = signal<Preview | null>(null);
+  /** The names of the sites by id, read when the import of the preview switches some on. */
+  protected readonly sourceNames = signal<Readonly<Record<string, string>>>({});
   /** Why the file was not checked, under the file chooser. */
   protected readonly checkFailure = signal<Failure | null>(null);
   /** Why the import did not go through, on the card of the preview. */
@@ -220,7 +223,8 @@ export class ArchiveImport {
     const file = this.file();
     const preview = this.preview();
     if (!file || !preview) return;
-    if (!(await this.confirmation.ask(importQuestion(this.words(), preview, file.name)))) return;
+    const question = importQuestion(this.words(), preview, file.name, this.sourceNames());
+    if (!(await this.confirmation.ask(question))) return;
     this.importError.set(null);
     this.step.set('importing');
     try {
@@ -241,11 +245,24 @@ export class ArchiveImport {
     this.done.set(null);
     this.step.set('checking');
     try {
-      this.preview.set(await this.api.previewImport(file));
+      const preview = await this.api.previewImport(file);
+      this.sourceNames.set(await this.namesOfSwitchedOn(preview));
+      this.preview.set(preview);
       this.step.set('preview');
     } catch (error) {
       this.checkFailure.set(failure(this.t(), error));
       this.step.set('bad');
+    }
+  }
+
+  /** Without an answer the sites keep their ids, as on the other screens: the import is not held up by it. */
+  private async namesOfSwitchedOn(preview: Preview): Promise<Readonly<Record<string, string>>> {
+    if (preview.switchedOnSources.length === 0) return {};
+    try {
+      const sources = await this.api.readSources();
+      return Object.fromEntries(sources.map((s) => [s.id, s.badge?.name ?? s.id]));
+    } catch {
+      return {};
     }
   }
 }

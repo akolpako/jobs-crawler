@@ -201,15 +201,17 @@ public class EvaluationTools {
             description = """
             Submits ratings of a rating batch: the numbers of the pluses and minuses of the criteria the text \
             shows, marks for unclear points (keys of hard rules with unclear, or your own words of at most 30 \
-            characters in other when no rule fits; marks do not change the score) and a one-line summary. The \
+            characters in other when no rule fits; marks do not change the score) and a one-line summary. Every \
+            rating gives plus and minus, [] when none applies: only these numbers make the score, plusFound, \
+            minusFound and minusQuotes only add to them and are refused for a number not there. The \
             server scores the sum of the weights into a band (criteria.scoring). A company's red flag younger \
             than 12 months is a minus of the criteria when they have one: mark it yourself. For each minus the text shows, give in \
             minusQuotes one short sentence of the text that shows it, copied character for character; the UI marks \
             it in the text. A minus found by what the text leaves out (no salary given) needs no quote. A quote \
             that is not in the text is dropped and listed in quotesNotFound; the rating is stored anyway. A vacancy that plainly fails a hard rule of the criteria after all (another \
             country, a required language) is rejected instead of rated: give reject with the \
-            hard rule key and a word-for-word quote from the text, role, city or company, and no pluses, minuses \
-            or summary; it is filtered out. A rejection whose quote is not in the vacancy stores nothing of the \
+            hard rule key and a word-for-word quote from the text, role, city or company, plus and minus empty \
+            and no summary; it is filtered out. A rejection whose quote is not in the vacancy stores nothing of the \
             call. Save a needed company brief with company_save_brief before submitting. Returns the stored \
             vacancies with their scores and bands or status filtered, the minuses whose quotes were not found, \
             the skipped ids and the pending count.""",

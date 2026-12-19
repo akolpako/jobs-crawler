@@ -70,6 +70,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.JsonNode;
@@ -945,7 +946,15 @@ class EvaluationToolsTest {
                                 "batchId",
                                 "b2",
                                 "ratings",
-                                List.of(Map.of("vacancyId", "v1", "plus", List.of(1, 2), "summary", "Lead scope.")))))
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "plus",
+                                        List.of(1, 2),
+                                        "minus",
+                                        List.of(),
+                                        "summary",
+                                        "Lead scope.")))))
                 .isJson("""
                         {"accepted": [{"id": "v1", "status": "new", "group": "green", "score": 85,
                                        "filter": {"verdict": "pass", "rules": [], "unconfirmed": [], "step": "filter"},
@@ -1125,6 +1134,8 @@ class EvaluationToolsTest {
                                 "v1",
                                 "plus",
                                 List.of(1),
+                                "minus",
+                                List.of(),
                                 "summary",
                                 "Fits",
                                 "reject",
@@ -1161,6 +1172,22 @@ class EvaluationToolsTest {
                         "evaluation_submit_rating",
                         Map.of("batchId", "b2", "ratings", List.of(Map.of("vacancyId", "v1", "plus", List.of(1))))))
                 .isError("Stelle v1: eine Bewertung braucht summary");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"plus", "minus"})
+    void submitRating_ratingWithoutPlusOrMinus_answersWhatToGive(String given) {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of("vacancyId", "v1", "summary", "Fits", given, List.of(1))))))
+                .isError(
+                        "Stelle v1: eine Bewertung braucht plus und minus, die Nummern der zutreffenden Regeln, [] wenn "
+                                + "keine zutrifft");
         verify(evaluate, never()).submitRating(any(), anyList());
     }
 

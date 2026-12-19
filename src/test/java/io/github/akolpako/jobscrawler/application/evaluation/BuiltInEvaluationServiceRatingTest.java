@@ -24,6 +24,7 @@ import io.github.akolpako.jobscrawler.domain.assertion.RunAssert;
 import io.github.akolpako.jobscrawler.domain.assertion.VacancyAssert;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
+import io.github.akolpako.jobscrawler.domain.evaluation.Rating;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import io.github.akolpako.jobscrawler.domain.evaluation.Score;
@@ -123,12 +124,80 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                 call,
                 call.batch().vacancies().stream()
                         .map(vacancy -> "{\"vacancyId\": \"" + vacancy.id()
-                                + "\", \"plus\": [1], \"summary\": \"Fits\", \"reject\": " + reject + "}")
+                                + "\", \"plus\": [1], \"minus\": [], \"summary\": \"Fits\", \"reject\": " + reject
+                                + "}")
                         .collect(Collectors.joining(", ", "{\"ratings\": [", "]}")));
+    }
+
+    private static final String FOUND_WITHOUT_NUMBERS =
+            "\"summary\": \"Only the first plus applies\", \"plusFound\": [{\"n\": 1, \"words\": \"Staff scope\"}],"
+                    + " \"minusFound\": []";
+    private static final String FOUND_WITH_NUMBERS = "\"plus\": [1], \"minus\": [], " + FOUND_WITHOUT_NUMBERS;
+    private static final String NOTHING_APPLIES = "\"plus\": [], \"minus\": [], \"summary\": \"Nothing applies\"";
+
+    private static String ratingJson(Vacancy vacancy, String fields) {
+        return "{\"vacancyId\": \"" + vacancy.id() + "\", " + fields + "}";
+    }
+
+    private static RatingReply answering(RatingCall call, String... ratings) {
+        return ReadRatings.read(call, "{\"ratings\": [" + String.join(", ", ratings) + "]}");
+    }
+
+    private static String plusMissing(Vacancy vacancy) {
+        return "Vacancy " + vacancy.id() + ": The field plus is missing. Every rating gives plus and minus: the numbers"
+                + " of the rules that apply, [] when none does; only these numbers make the score";
     }
 
     @Nested
     class Rates {
+
+        @Test
+        void run_findingsWithoutNumbers_asksAgainForThatVacancyAndScoresTheCorrection() {
+            model.thenRates(call -> answering(
+                            call, ratingJson(posting, FOUND_WITHOUT_NUMBERS), ratingJson(first, NOTHING_APPLIES)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FOUND_WITH_NUMBERS)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls().get(1).corrections())
+                    .containsExactly(new ModelCorrection(
+                            model.ratingCalls().get(1).corrections().getFirst().answer(),
+                            plusMissing(posting),
+                            "the vacancies [" + posting.id() + "]"));
+            VacancyAssert.assertThat(vacancies.get(posting))
+                    .hasStatus(VacancyStatus.NEW)
+                    .evaluation()
+                    .hasScore(PLUS_ONE);
+            assertThat(vacancies.get(posting).evaluation().findRating())
+                    .get()
+                    .extracting(Rating::group, Rating::plus, Rating::plusFound)
+                    .containsExactly(PLUS_ONE.band().key(), List.of(1), List.of(new Finding(1, "Staff scope")));
+            VacancyAssert.assertThat(vacancies.get(first)).hasStatus(VacancyStatus.NEW);
+            RunAssert.assertThat(run).hasRefused().hasErrors();
+        }
+
+        @Test
+        void run_findingsWithoutNumbersEveryTime_leavesItWaitingWithoutRating() {
+            model.thenRates(call -> answering(
+                            call, ratingJson(posting, FOUND_WITHOUT_NUMBERS), ratingJson(first, NOTHING_APPLIES)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FOUND_WITHOUT_NUMBERS)))
+                    .thenRates(call -> answering(call, ratingJson(posting, FOUND_WITHOUT_NUMBERS)));
+
+            Run run = startedAndRun();
+
+            assertThat(model.ratingCalls()).hasSize(3);
+            VacancyAssert.assertThat(vacancies.get(posting)).hasStatus(VacancyStatus.PASSED);
+            assertThat(vacancies.get(posting).evaluation().findRating()).isEmpty();
+            assertThat(service.status().skipped()).isEqualTo(1);
+            RunAssert.assertThat(run)
+                    .hasRefused(new RefusedVacancy(
+                            posting.id(),
+                            RunStage.RATING,
+                            Journey.CRITERIA.version(),
+                            plusMissing(posting),
+                            posting.role(),
+                            posting.company()));
+        }
 
         @Test
         void run_passedVacancy_isNewWithScore() {
@@ -292,7 +361,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     call,
                     call.batch().vacancies().stream()
                             .map(vacancy -> "{\"vacancyId\": \"" + vacancy.id()
-                                    + "\", \"plus\": [1], \"summary\": \"Fits\", \"marks\": [\"level\"],"
+                                    + "\", \"plus\": [1], \"minus\": [], \"summary\": \"Fits\", \"marks\": [\"level\"],"
                                     + " \"plusFound\": [{\"n\": 1, \"words\": \"OT engineering, not Java\"}]}")
                             .collect(Collectors.joining(", ", "{\"ratings\": [", "]}"))));
 

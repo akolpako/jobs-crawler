@@ -9,17 +9,17 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["vacancyId", "summary"],
+        "required": ["vacancyId", "plus", "minus", "summary"],
         "properties": {
           "vacancyId": {"type": "string", "description": "A vacancy of the batch"},
-          "plus": {"type": "array", "description": "Numbers of the pluses the text shows", "items": {"type": "integer"}},
-          "minus": {"type": "array", "description": "Numbers of the minuses the text shows", "items": {"type": "integer"}},
+          "plus": {"type": "array", "description": "Numbers of the pluses the text shows; [] when it shows none, and with reject. Only the numbers in plus and minus make the score", "items": {"type": "integer"}},
+          "minus": {"type": "array", "description": "Numbers of the minuses the text shows; [] when it shows none, and with reject. Only the numbers in plus and minus make the score", "items": {"type": "integer"}},
           "marks": {"type": "array", "description": "Keys of hard rules whose unclear fits the vacancy", "items": {"type": "string"}},
           "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"},
           "summary": {"type": "string", "description": "One line: what the job is and why it fits or not; always given; with reject it is not stored"},
           "reject": {
             "type": "object",
-            "description": "Only to reject a vacancy that plainly fails a hard rule: it is then filtered out, and plus and minus are left out. To rate, leave reject out altogether; never send it with blank fields",
+            "description": "Only to reject a vacancy that plainly fails a hard rule: it is then filtered out, and plus and minus are empty arrays. To rate, leave reject out altogether; never send it with blank fields",
             "additionalProperties": false,
             "required": ["criterion", "quote"],
             "properties": {
@@ -30,7 +30,7 @@
           },
           "minusQuotes": {
             "type": "array",
-            "description": "One quote per minus in minus that the text shows; left out for a minus the text shows by what it leaves out",
+            "description": "One quote per minus in minus that the text shows; left out for a minus the text shows by what it leaves out. A quote marks no minus: its number stands in minus too",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -43,7 +43,7 @@
           },
           "plusFound": {
             "type": "array",
-            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number",
+            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number. The words mark no plus: the number stands in plus too",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -56,7 +56,7 @@
           },
           "minusFound": {
             "type": "array",
-            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number",
+            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number. The words mark no minus: the number stands in minus too",
             "items": {
               "type": "object",
               "additionalProperties": false,

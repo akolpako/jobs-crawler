@@ -9,15 +9,17 @@ import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
- * the batch id. A fault of content goes back to the model to correct; one of form is put right: a finding or a quote of
- * a number the rating does not mark, a second one for a number and an empty one are left out, for the rest see
- * {@link AnswerWords}.
+ * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus},
+ * and a finding or a quote of a number they do not have, since only these numbers make the score. A fault of form is put
+ * right: an empty finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
 
@@ -47,16 +49,54 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             if (rejection != null && !rejection.isBlank()) {
                 return new RatingSubmission(id, rejection.toDomain());
             }
+            List<Integer> markedPlus = marked(plus, "plus");
+            List<Integer> markedMinus = marked(minus, "minus");
+            List<MinusQuote> quotes = quotes();
+            List<Finding> pluses = findings(plusFound);
+            List<Finding> minuses = findings(minusFound);
+            requireNumbered(Stream.of(
+                            unnumbered("plusFound", pluses.stream().map(Finding::n), "plus", markedPlus),
+                            unnumbered("minusFound", minuses.stream().map(Finding::n), "minus", markedMinus),
+                            unnumbered("minusQuotes", quotes.stream().map(MinusQuote::n), "minus", markedMinus))
+                    .flatMap(Optional::stream)
+                    .toList());
             return new RatingSubmission(
                     id,
                     new RatingVerdict(
-                            orEmpty(plus),
-                            orEmpty(minus),
+                            markedPlus,
+                            markedMinus,
                             AnswerWords.marks(id, marks, other, criteria),
                             ReplyFields.nonBlank(summary, "summary"),
-                            quotes(),
-                            findings(plusFound, orEmpty(plus)),
-                            findings(minusFound, orEmpty(minus))));
+                            quotes,
+                            pluses,
+                            minuses));
+        }
+
+        /** An array left out is not read as an empty one: the model may have named its numbers only elsewhere. */
+        private static List<Integer> marked(@Nullable List<Integer> numbers, String field) {
+            if (numbers == null) {
+                throw new MalformedReplyException(
+                        "The field " + field + " is missing. Every rating gives plus and minus:"
+                                + " the numbers of the rules that apply, [] when none does; only these numbers make the score");
+            }
+            return numbers;
+        }
+
+        private static Optional<String> unnumbered(
+                String field, Stream<Integer> named, String side, List<Integer> marked) {
+            List<Integer> missing =
+                    named.filter(n -> !marked.contains(n)).sorted().toList();
+            return missing.isEmpty()
+                    ? Optional.empty()
+                    : Optional.of(field + " names the numbers " + missing + ", which are not in " + side);
+        }
+
+        private static void requireNumbered(List<String> faults) {
+            if (!faults.isEmpty()) {
+                throw new MalformedReplyException(String.join("; ", faults)
+                        + ". Only the numbers in plus and minus make the score: add the numbers of the rules that apply"
+                        + " to plus or minus, and leave out the entries of the others");
+            }
         }
 
         private List<MinusQuote> quotes() {
@@ -64,22 +104,19 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             for (QuoteJson given : orEmpty(minusQuotes)) {
                 Integer n = given.n();
                 String quote = given.quote();
-                if (n != null
-                        && quote != null
-                        && !quote.isBlank()
-                        && orEmpty(minus).contains(n)) {
+                if (n != null && quote != null && !quote.isBlank()) {
                     byMinus.putIfAbsent(n, new MinusQuote(n, quote));
                 }
             }
             return List.copyOf(byMinus.values());
         }
 
-        private static List<Finding> findings(@Nullable List<FindingJson> all, List<Integer> marked) {
+        private static List<Finding> findings(@Nullable List<FindingJson> all) {
             Map<Integer, Finding> byNumber = new LinkedHashMap<>();
             for (FindingJson given : orEmpty(all)) {
                 Integer n = given.n();
                 String words = AnswerWords.found(given.words());
-                if (n != null && words != null && marked.contains(n)) {
+                if (n != null && words != null) {
                     byNumber.putIfAbsent(n, new Finding(n, words));
                 }
             }

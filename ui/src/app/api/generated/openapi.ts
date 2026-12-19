@@ -2601,6 +2601,8 @@ export interface components {
             /** Format: int32 */
             readonly new: number;
             /** Format: int32 */
+            readonly rejected: number | null;
+            /** Format: int32 */
             readonly requests: number;
             /** Format: int32 */
             readonly saved: number;

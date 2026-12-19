@@ -204,7 +204,7 @@ class CollectServiceRequestsTest extends CollectHarness {
             assertThat(sleeps).last().isEqualTo(Duration.ofSeconds(120));
             RunsAssert.assertThat(storedDuringWaits)
                     .last()
-                    .hasCounters(new RunCounters(0, 0, 0, 0, 0, 2, 0, 0, 0, 0))
+                    .hasCounters(new RunCounters(0, 0, 0, 0, 0, 2, 0, 0, 0, 0, null))
                     .hasJournal(
                             request(1, NOW.plusSeconds(1))
                                     .ofSearch("java", null, 1)

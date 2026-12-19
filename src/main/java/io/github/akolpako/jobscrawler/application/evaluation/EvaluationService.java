@@ -34,6 +34,7 @@ import io.github.akolpako.jobscrawler.domain.shared.Actor;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Lease;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
+import io.github.akolpako.jobscrawler.domain.vacancy.VacancyStatus;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -125,8 +126,8 @@ public class EvaluationService implements EvaluateUseCase {
             return Optional.of(new Batch(id, stage, until, active, taken, List.of(), places));
         }
         journal.countTaken(stage, now, builtInRunId, run -> {
-            run.count(RunCounters.evaluation(
-                    run.counters().taken() + taken.size(), run.counters().submitted()));
+            RunCounters counted = run.counters();
+            run.count(RunCounters.evaluation(counted.taken() + taken.size(), counted.submitted(), counted.rejected()));
             if (named != null) {
                 run.takenBy(named);
             }
@@ -278,13 +279,13 @@ public class EvaluationService implements EvaluateUseCase {
         List<Vacancy> members = liveMembers(batchId, stage, now);
         CriteriaVersion active = criteriaOf(batchId, stage, members, now);
         requireInBatch(submissions.stream().map(verdicts.vacancyId()).toList(), idsOf(members));
-        checkAll(submissions, verdicts, active, now);
+        Set<String> filteredOut = checkAll(submissions, verdicts, active, now);
 
-        int expected = expectedToStore(submissions, verdicts, members);
-        Run counted = expected == 0
+        Tally expected = expectedToStore(submissions, verdicts, members, filteredOut);
+        Run counted = expected.submitted() == 0
                 ? null
                 : journal.countSubmitted(stage, now, by, run -> {
-                            run.submitted(expected, now);
+                            run.submitted(expected.submitted(), expected.rejected(), now);
                             return run;
                         })
                         .orElse(null);
@@ -298,7 +299,7 @@ public class EvaluationService implements EvaluateUseCase {
                 accepted.add(stored);
             }
         }
-        recount(stage, by, counted, accepted.size() - expected, now);
+        recount(stage, by, counted, Tally.of(accepted).minus(expected), now);
         int pending = vacancies.findByLeaseBatchId(batchId).size();
         journal.settle(stage, active, now);
         return new Submitted(accepted, skipped, pending);
@@ -309,29 +310,32 @@ public class EvaluationService implements EvaluateUseCase {
      * stored, while the batch's leases keep the stage's record open: storing the last one frees the last lease, and a
      * read of the pipeline right after it may end the record.
      */
-    private static <S> int expectedToStore(List<S> submissions, Verdicts<S> verdicts, List<Vacancy> members) {
+    private static <S> Tally expectedToStore(
+            List<S> submissions, Verdicts<S> verdicts, List<Vacancy> members, Set<String> filteredOut) {
         Set<String> inQueue = members.stream()
                 .filter(member -> member.status() == verdicts.stage().queue())
                 .map(EvaluationService::idOf)
                 .collect(Collectors.toSet());
-        return (int) submissions.stream()
+        List<String> ids = submissions.stream()
                 .map(verdicts.vacancyId())
                 .filter(inQueue::contains)
-                .count();
+                .toList();
+        return new Tally(
+                ids.size(), (int) ids.stream().filter(filteredOut::contains).count());
     }
 
-    private void recount(EvaluationStage stage, Actor by, @Nullable Run counted, int more, Instant now) {
-        if (more == 0) {
+    private void recount(EvaluationStage stage, Actor by, @Nullable Run counted, Tally more, Instant now) {
+        if (more.isNone()) {
             return;
         }
         if (counted == null) {
             journal.countSubmitted(stage, now, by, run -> {
-                run.submitted(more, now);
+                run.submitted(more.submitted(), more.rejected(), now);
                 return run;
             });
             return;
         }
-        journal.recount(counted, more, now);
+        journal.recount(counted, more.submitted(), more.rejected(), now);
     }
 
     private List<Vacancy> liveMembers(String batchId, EvaluationStage stage, Instant now) {
@@ -379,8 +383,13 @@ public class EvaluationService implements EvaluateUseCase {
         }
     }
 
-    /** Applies every verdict to a copy, so that an invalid one fails the call before the first one is stored. */
-    private <S> void checkAll(List<S> submissions, Verdicts<S> verdicts, CriteriaVersion active, Instant now) {
+    /**
+     * Applies every verdict to a copy, so that an invalid one fails the call before the first one is stored.
+     *
+     * @return the ids of the vacancies whose verdict filters them out
+     */
+    private <S> Set<String> checkAll(List<S> submissions, Verdicts<S> verdicts, CriteriaVersion active, Instant now) {
+        Set<String> filteredOut = new HashSet<>();
         for (S submission : submissions) {
             String id = verdicts.vacancyId().apply(submission);
             Vacancy copy = vacancies.findById(id).orElse(null);
@@ -392,7 +401,11 @@ public class EvaluationService implements EvaluateUseCase {
             } catch (InvalidValueException e) {
                 throw new InvalidValueException(EvaluationServiceRefusal.VACANCY_REFUSED.with(id, e.message()), e);
             }
+            if (copy.status() == VacancyStatus.FILTERED) {
+                filteredOut.add(id);
+            }
         }
+        return filteredOut;
     }
 
     /**
@@ -519,6 +532,24 @@ public class EvaluationService implements EvaluateUseCase {
      * @param exclude    ids of vacancies the batch passes over
      */
     private record Room(int size, int characters, Set<String> exclude) {}
+
+    /** A number of verdicts and how many of them filtered their vacancy out. */
+    private record Tally(int submitted, int rejected) {
+
+        static Tally of(List<Vacancy> stored) {
+            return new Tally(stored.size(), (int) stored.stream()
+                    .filter(vacancy -> vacancy.status() == VacancyStatus.FILTERED)
+                    .count());
+        }
+
+        Tally minus(Tally other) {
+            return new Tally(submitted - other.submitted, rejected - other.rejected);
+        }
+
+        boolean isNone() {
+            return submitted == 0 && rejected == 0;
+        }
+    }
 
     /** What one stage does with a submission: whose vacancy it is and how it changes the vacancy. */
     private record Verdicts<S>(EvaluationStage stage, Function<S, String> vacancyId, Verdict<S> verdict) {}

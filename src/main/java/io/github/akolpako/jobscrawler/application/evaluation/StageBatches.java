@@ -128,7 +128,7 @@ final class StageBatches {
     /** Adds the vacancies a submission stored to the counter of the run. */
     void submitted(int vacancies) {
         meter.change(run -> run.count(
-                RunCounters.evaluation(run.counters().taken(), run.counters().submitted() + vacancies)));
+                RunCounters.evaluation(run.counters().taken(), run.counters().submitted() + vacancies, null)));
     }
 
     EvaluateUseCase evaluation() {
@@ -142,6 +142,6 @@ final class StageBatches {
     private void took(int vacancies) {
         taken.addAndGet(vacancies);
         meter.change(run -> run.count(RunCounters.evaluation(
-                run.counters().taken() + vacancies, run.counters().submitted())));
+                run.counters().taken() + vacancies, run.counters().submitted(), null)));
     }
 }

@@ -31,6 +31,7 @@ const LAUNCHES = {
             closed: 0,
             taken: 0,
             submitted: 0,
+            rejected: null,
           },
           marks: [],
           errors: [],

@@ -68,6 +68,7 @@ function runOf(source: string, pause: Pause | null) {
       merged: 0,
       taken: 0,
       submitted: 0,
+      rejected: null,
     },
     marks: pause ? ['skipped'] : [],
     errors: pause ? [SERVER_WORDS] : [],

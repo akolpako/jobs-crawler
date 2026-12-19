@@ -16,6 +16,7 @@ import io.github.akolpako.jobscrawler.application.fake.FakeSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeSourceConfigRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeTownRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeVacancyRepository;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingRunRepository;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingVacancyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.place.PlaceStores;
@@ -34,6 +35,7 @@ import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingBatch;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingOutcome;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.CriteriaRepository;
+import io.github.akolpako.jobscrawler.application.port.out.run.RunRepository;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.Paging;
 import io.github.akolpako.jobscrawler.application.port.out.shared.StoreRefusal;
@@ -57,6 +59,7 @@ import io.github.akolpako.jobscrawler.domain.fixture.CriteriaFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.FilterResultFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.Journeys;
 import io.github.akolpako.jobscrawler.domain.fixture.PlaceAliasFixture;
+import io.github.akolpako.jobscrawler.domain.fixture.RunFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.VacancyFixture;
 import io.github.akolpako.jobscrawler.domain.place.AliasState;
 import io.github.akolpako.jobscrawler.domain.place.PlaceAlias;
@@ -90,6 +93,10 @@ class EvaluationServiceTest {
     private static final FilterVerdict PASS = new FilterVerdict(Verdict.PASS, List.of(), List.of());
     private static final int LOST_TO_ANOTHER_INSTANCE = 3;
     private static final String BUILT_IN_RUN_ID = "built-in-1";
+    private static final FilterVerdict REJECT_LANGUAGE = new FilterVerdict(
+            Verdict.REJECT, List.of(FilterResultFixture.rule("language", "German is a plus")), List.of());
+    private static final FilterVerdict REJECT_UNQUOTED = new FilterVerdict(
+            Verdict.REJECT, List.of(FilterResultFixture.rule("language", "Fluent Romansh")), List.of());
     private static final RatingVerdict LEAD_AND_JAVA = new RatingVerdict(List.of(1, 2), List.of(), List.of(), "Lead.");
 
     private final FakeVacancyRepository vacancies = new FakeVacancyRepository();
@@ -110,8 +117,12 @@ class EvaluationServiceTest {
     }
 
     private EvaluationService service(VacancyRepository stored, CriteriaRepository judgedBy) {
+        return service(stored, judgedBy, runs);
+    }
+
+    private EvaluationService service(VacancyRepository stored, CriteriaRepository judgedBy, RunRepository journal) {
         return new EvaluationService(
-                new EvaluationStores(stored, judgedBy, runs),
+                new EvaluationStores(stored, judgedBy, journal),
                 companyFacts,
                 new SpellingQueue(
                         new PlaceStores(places, stored, sources),
@@ -167,6 +178,10 @@ class EvaluationServiceTest {
 
     private static FilterSubmission pass(String vacancyId) {
         return new FilterSubmission(vacancyId, VacancyFixture.ROLE, PASS);
+    }
+
+    private static FilterSubmission reject(String vacancyId) {
+        return new FilterSubmission(vacancyId, VacancyFixture.ROLE, REJECT_LANGUAGE);
     }
 
     @Nested
@@ -858,7 +873,7 @@ class EvaluationServiceTest {
                     .hasStage(RunStage.FILTER)
                     .hasSource(null)
                     .hasStatus(RunStatus.RUNNING)
-                    .hasCounters(RunCounters.evaluation(1, 0))
+                    .hasCounters(RunCounters.evaluation(1, 0, 0))
                     .extracting(Run::startedAt)
                     .isEqualTo(NOW);
         }
@@ -871,7 +886,7 @@ class EvaluationServiceTest {
 
             batch(EvaluationStage.FILTER, 1);
 
-            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(2, 0));
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(2, 0, 0));
         }
 
         @Test
@@ -919,7 +934,7 @@ class EvaluationServiceTest {
             RunsAssert.assertThat(journal())
                     .singleElement()
                     .hasStatus(RunStatus.OK)
-                    .hasCounters(RunCounters.evaluation(1, 1))
+                    .hasCounters(RunCounters.evaluation(1, 1, 0))
                     .hasFinishedAt(NOW);
         }
 
@@ -935,7 +950,7 @@ class EvaluationServiceTest {
             RunsAssert.assertThat(journal())
                     .singleElement()
                     .hasBuiltInRunId(BUILT_IN_RUN_ID)
-                    .hasCounters(RunCounters.evaluation(1, 1))
+                    .hasCounters(RunCounters.evaluation(1, 1, 0))
                     .isOk();
         }
 
@@ -953,10 +968,10 @@ class EvaluationServiceTest {
                     .satisfiesExactlyInAnyOrder(
                             builtIn -> RunAssert.assertThat(builtIn)
                                     .hasBuiltInRunId(BUILT_IN_RUN_ID)
-                                    .hasCounters(RunCounters.evaluation(1, 0)),
+                                    .hasCounters(RunCounters.evaluation(1, 0, 0)),
                             agent -> RunAssert.assertThat(agent)
                                     .hasBuiltInRunId(null)
-                                    .hasCounters(RunCounters.evaluation(1, 1)));
+                                    .hasCounters(RunCounters.evaluation(1, 1, 0)));
         }
 
         @Test
@@ -967,7 +982,81 @@ class EvaluationServiceTest {
 
             racing.submitFilter(batch.id(), List.of(pass(id)));
 
-            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(1, 0));
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(1, 0, 0));
+        }
+
+        @Test
+        void submitFilter_passedAndRejected_countsTheRejected() {
+            String kept = fetched(LocalDate.of(2026, 11, 13));
+            String dropped = fetched(LocalDate.of(2026, 11, 12));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            service.submitFilter(batch.id(), List.of(pass(kept), reject(dropped)));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(2, 2, 1));
+        }
+
+        @Test
+        void submitFilter_rejectionWithoutQuoteInText_countsAsPassed() {
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            service.submitFilter(batch.id(), List.of(new FilterSubmission(id, VacancyFixture.ROLE, REJECT_UNQUOTED)));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(1, 1, 0));
+        }
+
+        @Test
+        void submitRating_ratedAndRejected_countsTheRejected() {
+            Company company = company(CompanyFixture.create());
+            String rated = passed(company, LocalDate.of(2026, 11, 13));
+            String rejected = passed(company, LocalDate.of(2026, 11, 12));
+            Batch batch = batch(EvaluationStage.RATING, 10);
+
+            service.submitRating(
+                    batch.id(),
+                    List.of(
+                            new RatingSubmission(rated, LEAD_AND_JAVA),
+                            new RatingSubmission(rejected, new RatingRejection("role", VacancyFixture.ROLE))));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(2, 2, 1));
+        }
+
+        @Test
+        void submitFilter_rejectedVacancyLeftQueue_isNotCountedAsRejected() {
+            String skipped = fetched(LocalDate.of(2026, 11, 13));
+            String stored = fetched(LocalDate.of(2026, 11, 12));
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            EvaluationService racing = service(new AnotherInstanceBlocksBeforeVerdict(vacancies, skipped), criteria);
+
+            racing.submitFilter(batch.id(), List.of(reject(skipped), reject(stored)));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(2, 1, 1));
+        }
+
+        @Test
+        void submitFilter_anotherSubmissionCountsFirst_keepsBothCounts() {
+            String own = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+            EvaluationService racing = service(vacancies, criteria, new AnotherSubmissionCountsFirst(runs));
+
+            racing.submitFilter(batch.id(), List.of(reject(own)));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(1, 2, 2));
+        }
+
+        @Test
+        void submitFilter_runOpenedBeforeRejectedWereCounted_leavesThemUncounted() {
+            runs.insert(RunFixture.evaluation(RunStage.FILTER)
+                    .startedAt(NOW)
+                    .withCounters(RunCounters.evaluation(2, 2, null))
+                    .build());
+            String id = fetched();
+            Batch batch = batch(EvaluationStage.FILTER, 10);
+
+            service.submitFilter(batch.id(), List.of(reject(id)));
+
+            RunsAssert.assertThat(journal()).singleElement().hasCounters(RunCounters.evaluation(3, 3, null));
         }
 
         @Test
@@ -1198,6 +1287,26 @@ class EvaluationServiceTest {
                 super.update(other);
             }
             return super.update(vacancy);
+        }
+    }
+
+    private static final class AnotherSubmissionCountsFirst extends ForwardingRunRepository {
+
+        private boolean counted;
+
+        AnotherSubmissionCountsFirst(RunRepository delegate) {
+            super(delegate);
+        }
+
+        @Override
+        public Run update(Run run) {
+            if (!counted && run.counters().submitted() > 0) {
+                counted = true;
+                Run other = super.findById(Objects.requireNonNull(run.id())).orElseThrow();
+                other.submitted(1, 1, NOW);
+                super.update(other);
+            }
+            return super.update(run);
         }
     }
 

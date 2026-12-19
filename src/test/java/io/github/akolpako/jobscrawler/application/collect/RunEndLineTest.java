@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class RunEndLineTest {
 
-    private static final RunCounters COUNTED = new RunCounters(120, 15, 7, 8, 6, 23, 1, 2, 0, 0);
+    private static final RunCounters COUNTED = new RunCounters(120, 15, 7, 8, 6, 23, 1, 2, 0, 0, null);
 
     @Test
     void of_succeededWithMarks_listsCountersAndMarks() {

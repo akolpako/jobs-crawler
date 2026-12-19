@@ -68,7 +68,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     void insert_newRun_storesKeysAsInPlan() {
         Run stored = repository.insert(RunFixture.collect()
                 .startedAt(STARTED_AT)
-                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 2, 4, 0, 0))
+                .withCounters(new RunCounters(40, 12, 3, 9, 7, 25, 2, 4, 0, 0, null))
                 .withMarks(RunMark.PAGE_CAP)
                 .build());
 
@@ -238,7 +238,7 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
 
         assertThat(repository.findById(id.toHexString()))
                 .map(Run::counters)
-                .contains(new RunCounters(40, 12, 3, 9, 7, 0, 0, 0, 0, 0));
+                .contains(new RunCounters(40, 12, 3, 9, 7, 0, 0, 0, 0, 0, null));
     }
 
     @Test
@@ -426,13 +426,35 @@ class MongoRunRepositoryTest extends RunRepositoryContract {
     void insert_evaluationRun_storesOnlyItsCounters() {
         Run stored = repository.insert(RunFixture.evaluation(RunStage.FILTER)
                 .startedAt(STARTED_AT)
-                .withCounters(RunCounters.evaluation(20, 18))
+                .withCounters(RunCounters.evaluation(20, 18, 5))
                 .build());
 
         documents
                 .assertThat(RunDocument.COLLECTION, stored.id())
                 .hasField("stage", "filter")
-                .hasField("counters", new Document("taken", 20).append("submitted", 18));
+                .hasField(
+                        "counters",
+                        new Document("taken", 20).append("submitted", 18).append("rejected", 5));
+    }
+
+    @Test
+    void findById_evaluationStoredBeforeRejectedWereCounted_readsThemAsNotCounted() {
+        ObjectId id = new ObjectId();
+        mongo.insert(
+                new Document("_id", id)
+                        .append("stage", "filter")
+                        .append("dryRun", false)
+                        .append("status", "ok")
+                        .append("counters", new Document("taken", 37).append("submitted", 37))
+                        .append("marks", List.of())
+                        .append("errors", List.of())
+                        .append("startedAt", STARTED_AT)
+                        .append("finishedAt", FINISHED_AT),
+                RunDocument.COLLECTION);
+
+        assertThat(repository.findById(id.toHexString()))
+                .map(Run::counters)
+                .contains(RunCounters.evaluation(37, 37, null));
     }
 
     @Test

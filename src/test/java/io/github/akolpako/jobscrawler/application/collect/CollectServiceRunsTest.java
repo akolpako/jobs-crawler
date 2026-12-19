@@ -124,7 +124,7 @@ class CollectServiceRunsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(3, 3, 1, 3, 1, 4, 0, 0, 0, 0));
+                    .hasCounters(new RunCounters(3, 3, 1, 3, 1, 4, 0, 0, 0, 0, null));
         }
 
         @Test
@@ -161,7 +161,7 @@ class CollectServiceRunsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(3, 0, 0, 0, 1, 3, 0, 0, 0, 0));
+                    .hasCounters(new RunCounters(3, 0, 0, 0, 1, 3, 0, 0, 0, 0, null));
             assertThat(vacancies.findByStatus(VacancyStatus.FETCHED)).hasSize(2);
         }
 
@@ -296,7 +296,7 @@ class CollectServiceRunsTest extends CollectHarness {
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
                     .hasStatus(RunStatus.OK)
-                    .hasCounters(new RunCounters(1, 1, 0, 1, 1, 4, 0, 0, 0, 0));
+                    .hasCounters(new RunCounters(1, 1, 0, 1, 1, 4, 0, 0, 0, 0, null));
         }
 
         @Test
@@ -532,7 +532,7 @@ class CollectServiceRunsTest extends CollectHarness {
 
             RunsAssert.assertThat(runsOf(runIds))
                     .singleElement()
-                    .hasCounters(new RunCounters(3, 3, 1, 0, 0, 2, 0, 0, 0, 0))
+                    .hasCounters(new RunCounters(3, 3, 1, 0, 0, 2, 0, 0, 0, 0, null))
                     .extracting(Run::dryRun)
                     .isEqualTo(true);
         }

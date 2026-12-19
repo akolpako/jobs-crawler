@@ -35,6 +35,7 @@ export function run(overrides: Partial<Run> = {}): Run {
       merged: 0,
       taken: 0,
       submitted: 0,
+      rejected: null,
     },
     marks: [],
     errors: [],

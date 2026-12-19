@@ -7023,6 +7023,11 @@ components:
         new:
           type: integer
           format: int32
+        rejected:
+          type:
+          - integer
+          - "null"
+          format: int32
         requests:
           type: integer
           format: int32
@@ -7044,6 +7049,7 @@ components:
       - found
       - merged
       - new
+      - rejected
       - requests
       - saved
       - submitted

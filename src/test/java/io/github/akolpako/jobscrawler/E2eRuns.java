@@ -38,7 +38,7 @@ final class E2eRuns {
                 .withLaunchId("e2e-throttled")
                 .withTrigger(RunTrigger.SCHEDULE)
                 .startedAt(THROTTLED_AT)
-                .withCounters(new RunCounters(25, 6, 0, 0, 0, 0, 0, 0, 0, 0))
+                .withCounters(new RunCounters(25, 6, 0, 0, 0, 0, 0, 0, 0, 0, null))
                 .withMarks(RunMark.THROTTLED)
                 .withErrors("LinkedIn search 'Java' page 0: HTTP 429")
                 .succeededAt(THROTTLED_AT.plusSeconds(40))
@@ -47,14 +47,14 @@ final class E2eRuns {
                 .withLaunchId("e2e-dry")
                 .dryRun()
                 .startedAt(DRY_RUN_AT)
-                .withCounters(new RunCounters(48, 12, 3, 0, 0, 4, 0, 0, 0, 0))
+                .withCounters(new RunCounters(48, 12, 3, 0, 0, 4, 0, 0, 0, 0, null))
                 .succeededAt(DRY_RUN_AT.plusSeconds(25))
                 .build());
         runs.insert(RunFixture.collect()
                 .withLaunchId("e2e-scheduled")
                 .withTrigger(RunTrigger.SCHEDULE)
                 .startedAt(SCHEDULED_AT)
-                .withCounters(new RunCounters(124, 31, 9, 22, 30, 41, 2, 0, 0, 0))
+                .withCounters(new RunCounters(124, 31, 9, 22, 30, 41, 2, 0, 0, 0, null))
                 .withMarks(RunMark.LIMIT, RunMark.PAGE_CAP)
                 .withCardCheck()
                 .withCardModel("claude-haiku-4-5")
@@ -68,7 +68,7 @@ final class E2eRuns {
                 .withLaunchId("e2e-scheduled")
                 .withTrigger(RunTrigger.SCHEDULE)
                 .startedAt(SCHEDULED_AT.plusSeconds(315))
-                .withCounters(new RunCounters(17, 4, 1, 3, 3, 7, 0, 0, 0, 0))
+                .withCounters(new RunCounters(17, 4, 1, 3, 3, 7, 0, 0, 0, 0, null))
                 .succeededAt(SCHEDULED_AT.plusSeconds(352))
                 .build());
     }
@@ -85,7 +85,7 @@ final class E2eRuns {
                 .withSource("linkedin")
                 .withLaunchId("e2e-waiting")
                 .startedAt(startedAt)
-                .withCounters(new RunCounters(10, 4, 1, 3, 0, 3, 0, 0, 0, 0))
+                .withCounters(new RunCounters(10, 4, 1, 3, 0, 3, 0, 0, 0, 0, null))
                 .withJournal(
                         SourceRequestFixture.create()
                                 .ofSearch("Java", "Zurich", 1)

@@ -24,7 +24,7 @@
               "properties": {
                 "criterion": {"type": "string", "description": "The key of a hard rule whose fail the card shows"},
                 "quote": {"type": "string", "description": "The words that show this rule failing, character for character, from the role, the company, the city or a fact of attrs"},
-                "found": {"type": "string", "description": "In up to three words in language, at most 30 characters, what the card shows for this rule, e.g. Frontend role; product and tech names as written"}
+                "found": {"type": "string", "description": "In up to three words in the user's language, at most 30 characters, what the card shows for this rule, e.g. Frontend role; product and tech names as written"}
               }
             }
           }

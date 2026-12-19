@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.adapter.in.mcp.company;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -137,6 +138,23 @@ class CompanyToolsTest {
         mcp.call("company_save_brief", Map.of("companyId", "company-1", "kind", "full", "text", "## Full"));
 
         verify(manage).saveBrief("company-1", new BriefUpdate(BriefUpdate.Kind.FULL, "## Full", null, null, null));
+    }
+
+    @Test
+    void saveBrief_textInAnotherLanguageThanTheUsers_isRefusedNamingIt() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "company_save_brief",
+                        Map.of(
+                                "companyId",
+                                "company-1",
+                                "kind",
+                                "short",
+                                "text",
+                                "The company builds software for logistics and is based in Bern.")))
+                .isError("Nicht gespeichert: Der Steckbrief ist nicht auf Deutsch, der Sprache des Nutzers, "
+                        + "geschrieben. Text und findings auf Deutsch schreiben, Angaben anderssprachiger Seiten "
+                        + "dabei übertragen, und company_save_brief erneut aufrufen");
+        verify(manage, never()).saveBrief(any(), any());
     }
 
     @Test

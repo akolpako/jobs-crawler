@@ -84,8 +84,8 @@ public class VacancyTools {
     @McpTool(
             name = "vacancy_save_translation",
             description = """
-            Saves the translation of a vacancy's text into targetLanguage, the language of the batch or of \
-            vacancies_search, one call per vacancy, for a vacancy that passed the hard rules (rated or waiting for \
+            Saves the translation of a vacancy's text into targetLanguage, the user's language (the language field \
+            of the batch or of vacancies_search), one call per vacancy, for a vacancy that passed the hard rules (rated or waiting for \
             the rating; not rejected by the rating). Translate the whole \
             text, do not summarise: keep every paragraph, one per line, and every list item as a line starting \
             with "- ", as in the original; translate, do not add or explain. A translation much shorter than the \
@@ -102,7 +102,9 @@ public class VacancyTools {
             @McpToolParam(description = "The vacancy id") String id,
             @McpToolParam(description = "The language of the original text, ISO 639-1: de, fr, it, en")
                     String sourceLanguage,
-            @McpToolParam(description = "The language of the translation: en, ru or de, the language of the batch")
+            @McpToolParam(
+                            description =
+                                    "The language of the translation: en, ru or de, the user's (the batch's language field)")
                     String targetLanguage,
             @McpToolParam(
                             description = "The whole text in targetLanguage; leave out when sourceLanguage equals "

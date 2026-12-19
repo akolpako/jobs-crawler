@@ -3,7 +3,7 @@
   "additionalProperties": false,
   "required": ["text"],
   "properties": {
-    "text": {"type": "string", "description": "The brief in markdown; every fact with its source and date, 'not found' where nothing was found"},
+    "text": {"type": "string", "description": "The brief in markdown, in the user's language, not that of the web pages; every fact with its source and date, 'not found' where nothing was found"},
     "findings": {
       "type": "object",
       "description": "Red flags, rating and interview style the brief found",
@@ -17,7 +17,7 @@
             "additionalProperties": false,
             "required": ["fact", "source", "date"],
             "properties": {
-              "fact": {"type": "string", "description": "What happened"},
+              "fact": {"type": "string", "description": "What happened, in the user's language"},
               "source": {"type": "string", "description": "Where it was found, usually a URL"},
               "date": {"type": "string", "description": "The month it happened, for example 2026-03"}
             }

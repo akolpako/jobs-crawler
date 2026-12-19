@@ -4,6 +4,7 @@ import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationMode
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.malformedRating;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.noBrief;
 import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.rated;
+import static io.github.akolpako.jobscrawler.application.fake.FakeEvaluationModel.refusedBrief;
 import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.store;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -157,7 +158,7 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
 
     private static String fillerSummary(Vacancy vacancy) {
         return "Vacancy " + vacancy.id() + ": The field summary is a filler, not a summary. A rating needs one line in"
-                + " language on what the job is and why it fits or not";
+                + " English on what the job is and why it fits or not";
     }
 
     private String storedSummary(Vacancy vacancy) {
@@ -632,6 +633,38 @@ class BuiltInEvaluationServiceRatingTest extends BuiltInHarness {
                     .hasStatus(RunStatus.OK)
                     .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2));
             assertThat(run.errors()).singleElement().asString().startsWith("No brief of " + COMPANY);
+        }
+
+        @Test
+        void run_briefRefused_sendsItBackAndSavesTheCorrectedOne() {
+            model.thenBriefs(call -> refusedBrief("{\"text\":\"Pakete.\"}", "The brief is not in English"));
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls())
+                    .extracting(BriefCall::corrections)
+                    .containsExactly(
+                            List.of(),
+                            List.of(new ModelCorrection("{\"text\":\"Pakete.\"}", "The brief is not in English")));
+            assertThat(storedCompany().brief().shortBrief())
+                    .isEqualTo(new Company.Brief("About " + COMPANY + ": not found", LocalDate.of(2026, 12, 5)));
+            RunAssert.assertThat(run).isOk().hasErrors();
+        }
+
+        @Test
+        void run_briefRefusedAfterEveryCorrection_storesNoneAndSaysSo() {
+            model.thenBriefs(call -> refusedBrief("{}", "first"))
+                    .thenBriefs(call -> refusedBrief("{}", "second"))
+                    .thenBriefs(call -> refusedBrief("{}", "The brief is not in English"));
+
+            Run run = startedAndRun();
+
+            assertThat(model.briefCalls()).hasSize(3);
+            assertThat(storedCompany().brief().shortBrief()).isNull();
+            RunAssert.assertThat(run)
+                    .hasStatus(RunStatus.OK)
+                    .hasStepCounters(new BuiltInCounters(2, 0, 0, 2, 0, 0, 1, 2, 2))
+                    .hasErrors("No brief of " + COMPANY + ": The brief is not in English");
         }
 
         @Test

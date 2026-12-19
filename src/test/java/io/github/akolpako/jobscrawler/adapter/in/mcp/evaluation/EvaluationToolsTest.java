@@ -1175,6 +1175,39 @@ class EvaluationToolsTest {
         verify(evaluate, never()).submitRating(any(), anyList());
     }
 
+    @Test
+    void submitRating_summaryInAnotherLanguageThanTheUsers_storesNothingAndNamesIt() {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(
+                                        Map.of(
+                                                "vacancyId",
+                                                "v1",
+                                                "plus",
+                                                List.of(1),
+                                                "minus",
+                                                List.of(),
+                                                "summary",
+                                                "Führungsrolle mit Verantwortung für die Architektur."),
+                                        Map.of(
+                                                "vacancyId",
+                                                "v2",
+                                                "plus",
+                                                List.of(1),
+                                                "minus",
+                                                List.of(),
+                                                "summary",
+                                                "Lead role with ownership of the architecture and the platform.")))))
+                .isError("Nichts wurde gespeichert: summary von v2 ist nicht auf Deutsch, der Sprache des Nutzers, "
+                        + "geschrieben. Auf Deutsch schreiben und alle Bewertungen des Aufrufs erneut einreichen; "
+                        + "Zitate bleiben, wie sie sind");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"placeholder", " N/A. ", "-"})
     void submitRating_ratingWithFillerSummary_answersError(String summary) {

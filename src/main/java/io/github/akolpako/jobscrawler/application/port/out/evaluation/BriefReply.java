@@ -19,6 +19,21 @@ public sealed interface BriefReply {
         }
     }
 
+    /**
+     * A brief the server does not take as it is, but the model can correct without searching again.
+     *
+     * @param answer  the answer as the model gave it, opaque to the application
+     * @param problem English: what is wrong and what to do about it
+     */
+    record Refused(String answer, String problem, TokenUsage usage) implements BriefReply {
+
+        public Refused {
+            Objects.requireNonNull(answer, "answer");
+            Objects.requireNonNull(problem, "problem");
+            Objects.requireNonNull(usage, "usage");
+        }
+    }
+
     /** @param problem English, why there is no brief: the model gave none, or not in the shape asked for */
     record NotWritten(String problem, TokenUsage usage) implements BriefReply {
 

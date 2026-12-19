@@ -16,7 +16,7 @@
           "minus": {"type": "array", "description": "Numbers of the minuses the text shows; [] when it shows none, and with reject. Only the numbers in plus and minus make the score", "items": {"type": "integer"}},
           "marks": {"type": "array", "description": "Keys of hard rules whose unclear fits the vacancy", "items": {"type": "string"}},
           "other": {"type": "string", "description": "Only when the text leaves something unclear that no hard rule covers: what, in your own words, at most 30 characters"},
-          "summary": {"type": "string", "description": "One line: what the job is and why it fits or not, written for this vacancy. Always given: with reject it is not stored, so give \"\" there"},
+          "summary": {"type": "string", "description": "One line in the user's language, not the vacancy's: what the job is and why it fits or not, written for this vacancy. Always given: with reject it is not stored, so give \"\" there"},
           "reject": {
             "type": "object",
             "description": "Only to reject a vacancy that plainly fails a hard rule: it is then filtered out, and plus and minus are empty arrays. To rate, leave reject out altogether; never send it with blank fields",
@@ -25,7 +25,7 @@
             "properties": {
               "criterion": {"type": "string", "description": "The key of the hard rule that fails"},
               "quote": {"type": "string", "description": "The sentence that shows it, copied character for character from the text, the role, the city or the company"},
-              "found": {"type": "string", "description": "In up to three words in language, at most 30 characters, what the vacancy shows for this rule, e.g. German required; product and tech names as written"}
+              "found": {"type": "string", "description": "In up to three words in the user's language, at most 30 characters, what the vacancy shows for this rule, e.g. German required; product and tech names as written"}
             }
           },
           "minusQuotes": {
@@ -43,7 +43,7 @@
           },
           "plusFound": {
             "type": "array",
-            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number. The words mark no plus: the number stands in plus too",
+            "description": "Up to three words in the user's language, at most 30 characters, naming what the text shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. One per number. The words mark no plus: the number stands in plus too",
             "items": {
               "type": "object",
               "additionalProperties": false,
@@ -56,7 +56,7 @@
           },
           "minusFound": {
             "type": "array",
-            "description": "Up to three words in language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number. The words mark no minus: the number stands in minus too",
+            "description": "Up to three words in the user's language, at most 30 characters, naming what the text shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. One per number. The words mark no minus: the number stands in minus too",
             "items": {
               "type": "object",
               "additionalProperties": false,

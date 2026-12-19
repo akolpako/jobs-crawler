@@ -7,6 +7,7 @@ import java.util.Locale;
 public enum McpRefusal implements MessageKey {
     LIMIT,
     NOT_FOUND_ALONE,
+    BRIEF_LANGUAGE,
     ISO_DATE,
     RED_FLAG_MONTH,
     OTHER_MARK,
@@ -16,6 +17,7 @@ public enum McpRefusal implements MessageKey {
     VERDICT_WITHOUT_VACANCY,
     SUMMARY_NEEDED,
     SUMMARY_FILLER,
+    SUMMARY_LANGUAGE,
     PLUS_AND_MINUS_NEEDED,
     REJECT_INCOMPLETE,
     RULE_CRITERION,

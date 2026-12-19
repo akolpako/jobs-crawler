@@ -1,5 +1,6 @@
 package io.github.akolpako.jobscrawler.adapter.out.model;
 
+import io.github.akolpako.jobscrawler.application.port.in.company.BriefUpdate;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.FilterSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.in.place.SpellingAnswer;
@@ -20,6 +21,8 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.Translatio
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.TranslationReply;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
+import io.github.akolpako.jobscrawler.domain.shared.LanguageCheck;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -117,7 +120,7 @@ class ModelEvaluation implements EvaluationModel {
         String answer = json.writeValueAsString(input);
         try {
             AnswerParts<RatingSubmission> parts = json.treeToValue(input, RatingAnswer.class)
-                    .submissions(json, call.batch().criteria().criteria());
+                    .submissions(json, call.batch().criteria().criteria(), call.language());
             return new RatingReply.Answered(
                     parts.valid(),
                     reply.usage(),
@@ -132,20 +135,25 @@ class ModelEvaluation implements EvaluationModel {
 
     /**
      * The model searches and ends with a call of the tool; it is asked, not made, to call it, since a model made to
-     * call a tool cannot search first.
+     * call a tool cannot search first. A correction rewrites what the model gave and searches no more.
      */
     @Override
     public BriefReply brief(BriefCall call) {
         ModelTarget target = call.target();
+        boolean searches = call.corrections().isEmpty();
         ProviderReply reply = clients.client(target.provider())
                 .send(
                         target.key(),
                         new ProviderRequest(
                                 target.model(),
                                 List.of(new SystemBlock(call.guide(), true)),
-                                List.of(new ProviderTurn(ProviderTurn.Role.USER, BriefPrompt.company(call, json))),
-                                new ReplyTool(SAVE_BRIEF, "Save the brief of the company", briefSchema, false),
-                                BRIEF_SEARCHES,
+                                turns(BriefPrompt.company(call, json), call.corrections()),
+                                new ReplyTool(
+                                        SAVE_BRIEF,
+                                        "Save the brief of the company",
+                                        briefSchema,
+                                        !searches && target.forcedToolChoice()),
+                                searches ? BRIEF_SEARCHES : null,
                                 BRIEF_MAX_TOKENS,
                                 target.cancel()));
         JsonNode input = reply.toolInput();
@@ -153,13 +161,23 @@ class ModelEvaluation implements EvaluationModel {
             return new BriefReply.NotWritten(notCalled(reply, SAVE_BRIEF), reply.usage());
         }
         try {
-            return new BriefReply.Written(
-                    json.treeToValue(input, BriefAnswer.class).toUpdate(), reply.usage());
+            BriefUpdate brief = json.treeToValue(input, BriefAnswer.class).toUpdate();
+            if (LanguageCheck.isClearlyNotIn(brief.text(), call.language())) {
+                return new BriefReply.Refused(
+                        json.writeValueAsString(input), foreignBrief(call.language()), reply.usage());
+            }
+            return new BriefReply.Written(brief, reply.usage());
         } catch (MalformedReplyException e) {
             return new BriefReply.NotWritten(String.valueOf(e.getMessage()), reply.usage());
         } catch (JacksonException e) {
             return new BriefReply.NotWritten(notInSchema(SAVE_BRIEF, e), reply.usage());
         }
+    }
+
+    private static String foreignBrief(MainLanguage language) {
+        String name = language.englishName();
+        return "The brief is not written in " + name + ", the user's language. Write its text and findings in " + name
+                + ", keeping the facts, sources and months; do not search again";
     }
 
     @Override

@@ -6,6 +6,8 @@ import io.github.akolpako.jobscrawler.domain.evaluation.Finding;
 import io.github.akolpako.jobscrawler.domain.evaluation.MinusQuote;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingRejection;
 import io.github.akolpako.jobscrawler.domain.evaluation.RatingVerdict;
+import io.github.akolpako.jobscrawler.domain.shared.LanguageCheck;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,18 +20,18 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
  * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus} or
- * with a filler for its summary, and a finding or a quote of a number they do not have, since only these numbers make
- * the score. A fault of form is put right: an empty finding or quote and a second one for a number are left out, for
- * the rest see {@link AnswerWords}.
+ * with a filler for its summary, a finding or a quote of a number they do not have, since only these numbers make the
+ * score, and a summary clearly in another language than the user's. A fault of form is put right: an empty finding or
+ * quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
 
     /** The ratings item by item; a rating not in shape fails only its own vacancy. */
-    AnswerParts<RatingSubmission> submissions(JsonMapper json, Criteria criteria) {
+    AnswerParts<RatingSubmission> submissions(JsonMapper json, Criteria criteria, MainLanguage language) {
         return AnswerParts.read(
                 ratings,
                 AnswerParts.Subject.VACANCY,
-                item -> json.treeToValue(item, RatingJson.class).toSubmission(criteria));
+                item -> json.treeToValue(item, RatingJson.class).toSubmission(criteria, language));
     }
 
     record RatingJson(
@@ -44,7 +46,7 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
             @Nullable List<FindingJson> plusFound,
             @Nullable List<FindingJson> minusFound) {
 
-        RatingSubmission toSubmission(Criteria criteria) {
+        RatingSubmission toSubmission(Criteria criteria, MainLanguage language) {
             String id = ReplyFields.required(vacancyId, "vacancyId");
             RejectJson rejection = reject;
             if (rejection != null && !rejection.isBlank()) {
@@ -67,17 +69,22 @@ record RatingAnswer(@Nullable List<JsonNode> ratings) {
                             markedPlus,
                             markedMinus,
                             AnswerWords.marks(id, marks, other, criteria),
-                            summaryLine(),
+                            summaryLine(language),
                             quotes,
                             pluses,
                             minuses));
         }
 
-        private String summaryLine() {
+        private String summaryLine(MainLanguage language) {
             String line = ReplyFields.nonBlank(summary, "summary");
+            String name = language.englishName();
             if (RatingVerdict.isFillerSummary(line)) {
                 throw new MalformedReplyException("The field summary is a filler, not a summary. A rating needs one"
-                        + " line in language on what the job is and why it fits or not");
+                        + " line in " + name + " on what the job is and why it fits or not");
+            }
+            if (LanguageCheck.isClearlyNotIn(line, language)) {
+                throw new MalformedReplyException("The summary is not written in " + name
+                        + ", the user's language: write it in " + name + "; quotes in it stay as they are");
             }
             return line;
         }

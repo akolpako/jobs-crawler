@@ -34,7 +34,8 @@ public class CompanyReadTools {
             description = """
             A company with its briefs (short from the rating step, full from preparing an application; stale when \
             older than three months), red flags, employer rating, interview style, aliases, and the user's block, \
-            watch and target; logo is stored when the server holds the company's logo. language: the user's main language, ISO 639-1; write your own texts in it, quotes stay in the language of the text.""",
+            watch and target; logo is stored when the server holds the company's logo. language: the user's language (en English, de German, ru Russian); write your own texts, the full brief too, \
+            in it, not in that of the vacancies or web pages; quotes stay in the language of the text.""",
             annotations =
                     @McpAnnotations(
                             readOnlyHint = true,

@@ -25,6 +25,14 @@ public interface DatabaseArchiveLoader {
      */
     void check(Path archive, ArchiveManifest manifest);
 
+    /**
+     * The switches of a {@code full} archive, read from its documents as they are stored: a document of an older
+     * schema is not mapped, so none that an import takes is refused here.
+     *
+     * @throws InvalidArchiveException as {@link #check} does, for the files of the sources and the settings
+     */
+    ArchivedSwitches switches(Path archive, ArchiveManifest manifest);
+
     /** Documents in the database now, by collection of the scope, in the order of the archive. */
     SequencedMap<String, Long> storedCounts(ArchiveScope scope);
 

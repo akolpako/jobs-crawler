@@ -12,6 +12,8 @@ export const FULL_PREVIEW: ImportPreview = {
     { collection: 'towns', archive: 13200, stored: 13200 },
   ],
   reevaluation: 0,
+  switchedOnSources: [],
+  scheduleEnabled: false,
 };
 
 /** A configuration with new criteria over the 7 versions stored: 86 vacancies go back to the checks. */
@@ -26,4 +28,6 @@ export const CONFIG_PREVIEW: ImportPreview = {
     { collection: 'companies', archive: 47, stored: 330 },
   ],
   reevaluation: 86,
+  switchedOnSources: [],
+  scheduleEnabled: false,
 };

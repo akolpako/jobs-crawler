@@ -5291,17 +5291,25 @@ components:
         reevaluation:
           type: integer
           format: int32
+        scheduleEnabled:
+          type: boolean
         schemaVersion:
           type: integer
           format: int32
         scope:
           $ref: "#/components/schemas/ArchiveScope"
+        switchedOnSources:
+          type: array
+          items:
+            type: string
       required:
       - collections
       - exportedAt
       - reevaluation
+      - scheduleEnabled
       - schemaVersion
       - scope
+      - switchedOnSources
     ImportResponse:
       type: object
       properties:

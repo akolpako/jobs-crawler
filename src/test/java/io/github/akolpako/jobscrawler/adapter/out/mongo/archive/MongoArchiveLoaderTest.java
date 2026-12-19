@@ -18,6 +18,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.schema.OpenRunIndex;
 import io.github.akolpako.jobscrawler.application.config.SchemaSteps;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
 import io.github.akolpako.jobscrawler.application.port.out.config.ArchiveManifest;
+import io.github.akolpako.jobscrawler.application.port.out.config.ArchivedSwitches;
 import io.github.akolpako.jobscrawler.application.port.out.config.InvalidArchiveException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -256,6 +257,40 @@ class MongoArchiveLoaderTest {
     @Test
     void storedCounts_full_countsEveryCollectionOfExport() {
         assertThat(loader.storedCounts(ArchiveScope.FULL)).containsOnlyKeys(JsonlFullArchiveWriter.COLLECTIONS);
+    }
+
+    @Test
+    void switches_sources_namesOnesThatAreOn() throws IOException {
+        writeFile(
+                "sources.jsonl",
+                "{\"_id\": \"jobsch\", \"enabled\": true}",
+                "{\"_id\": \"linkedin\", \"enabled\": false}",
+                "{\"_id\": \"tecnoempleo\", \"queries\": []}");
+
+        ArchivedSwitches switches = loader.switches(archive, manifest("sources", 3));
+
+        assertThat(switches.enabledSources()).containsExactly("jobsch");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"_id": "settings", "schedule": {"enabled": true}}  | true
+            {"_id": "settings", "schedule": {"enabled": false}} | false
+            {"_id": "settings"}                                 | false
+            """)
+    void switches_settings_answersTheirSchedule(String settings, boolean enabled) throws IOException {
+        writeFile("settings.jsonl", settings);
+
+        ArchivedSwitches switches = loader.switches(archive, manifest("settings", 1));
+
+        assertThat(switches.scheduleEnabled()).isEqualTo(enabled);
+    }
+
+    @Test
+    void switches_archiveWithoutSourcesAndSettings_hasNothingOn() {
+        ArchivedSwitches switches = loader.switches(archive, manifest("sources", 0));
+
+        assertThat(switches).isEqualTo(new ArchivedSwitches(List.of(), false));
     }
 
     private static ArchiveManifest manifest(String collection, long count) {

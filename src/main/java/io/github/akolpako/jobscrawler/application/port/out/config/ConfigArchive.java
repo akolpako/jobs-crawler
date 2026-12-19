@@ -33,4 +33,12 @@ public record ConfigArchive(
             }
         }
     }
+
+    public ArchivedSwitches switches() {
+        List<String> enabled = sources.stream()
+                .filter(SourceConfig::enabled)
+                .map(SourceConfig::id)
+                .toList();
+        return new ArchivedSwitches(enabled, settings.schedule().enabled());
+    }
 }

@@ -2003,9 +2003,11 @@ export interface components {
             readonly exportedAt: string | null;
             /** Format: int32 */
             readonly reevaluation: number;
+            readonly scheduleEnabled: boolean;
             /** Format: int32 */
             readonly schemaVersion: number;
             readonly scope: components["schemas"]["ArchiveScope"];
+            readonly switchedOnSources: readonly string[];
         };
         readonly ImportResponse: {
             /** Format: int32 */

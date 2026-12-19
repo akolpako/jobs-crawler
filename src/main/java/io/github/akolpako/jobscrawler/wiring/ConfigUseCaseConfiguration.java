@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.collect.CollectJournal;
 import io.github.akolpako.jobscrawler.application.collect.SourceAdapters;
 import io.github.akolpako.jobscrawler.application.collect.SourceUsage;
 import io.github.akolpako.jobscrawler.application.config.ArchiveImportService;
+import io.github.akolpako.jobscrawler.application.config.ArchivePreview;
 import io.github.akolpako.jobscrawler.application.config.ConfigImport;
 import io.github.akolpako.jobscrawler.application.config.ConfigStores;
 import io.github.akolpako.jobscrawler.application.config.ConfigurationService;
@@ -92,13 +93,23 @@ class ConfigUseCaseConfiguration {
     }
 
     @Bean
+    ArchivePreview archivePreview(
+            DatabaseArchiveLoader loader,
+            ConfigArchiveReader configReader,
+            ManageCriteriaUseCase criteria,
+            SourceConfigRepository sources,
+            SourceAdapters adapters) {
+        return new ArchivePreview(loader, configReader, criteria, sources, adapters);
+    }
+
+    @Bean
     ArchiveImportService archiveImportService(
             DatabaseArchiveLoader loader,
             ConfigArchiveReader configReader,
             ConfigImport configImport,
             FullImport fullImport,
-            ManageCriteriaUseCase criteria) {
-        return new ArchiveImportService(loader, configReader, configImport, fullImport, criteria);
+            ArchivePreview archivePreview) {
+        return new ArchiveImportService(loader, configReader, configImport, fullImport, archivePreview);
     }
 
     @Bean

@@ -143,7 +143,7 @@ export const en = {
       question: {
         title: 'Start the built-in evaluation?',
         text: (vacancies: number, cost: string | null) =>
-          `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}${cost ? `, for no more than ${cost}` : ''}? The texts of the vacancies and your criteria go to Anthropic.`,
+          `Evaluate with Claude (Anthropic), vacancies a step: up to ${num(vacancies)}? ${cost ? `The run stops once it has spent ${cost}; the last batch may go a little over. ` : ''}The texts of the vacancies and your criteria go to Anthropic.`,
         queues: (filter: number, rating: number) =>
           `Waiting for the filter: ${num(filter)}, for the rating: ${num(rating)}.`,
         settings: { before: 'Limits and models are in ', text: 'Settings → AI', after: '.' },
@@ -170,7 +170,7 @@ export const en = {
         'The agent recognises each new spelling once; correct it here. The pencil of a spelling sets its places, a click on a place opens its spellings. The towns of a country are downloaded when it first appears.',
       proposals:
         'At the end of /jobs evaluate the agent proposes a change when a reject reason, an Other mark or a title word comes up often enough. Accept saves it as your own edit would. Reject needs a reason; the agent asks again only when the evidence has doubled.',
-      ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops at either limit; the estimates are for 100 new vacancies and follow the switches.',
+      ai: 'The server evaluates vacancies with your key; /jobs evaluate in the chat works as before. The key is checked at once and never shown again. A run stops once it reaches either limit; the last batch may go a little over the money limit. The estimates are for 100 new vacancies and follow the switches.',
     },
     title: 'Settings',
     search: 'Search',
@@ -279,7 +279,7 @@ export const en = {
       cvAdviceWhy:
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
       vacancies: 'Up to … vacancies a step',
-      cost: 'Up to … $ a run (0: no limit)',
+      cost: 'Stop at … $ a run (0: no limit)',
       vacanciesInvalid: 'Allowed: a whole number from 1 to 1000.',
       costInvalid: 'Allowed: from 0 to 1000, where 0 is no limit.',
       limitsNote:

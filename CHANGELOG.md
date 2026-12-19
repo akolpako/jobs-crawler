@@ -39,6 +39,7 @@ The first version. What the program does:
 - A region is made even when a city of its name already stands directly in the country, as a canton and its main city often share a name: the city moves into the new region with its spellings and vacancies, and a place given as the region is that city. Such a place no longer refuses the agent's answer or stops a run of the built-in evaluation. A city given in the country with the name of one of its regions is that region's city, found there or made there, never a second one beside the region. Under **Updating**: nothing to do; the first start replaces the index of the names of places.
 - The key of the AI provider is stored in the database encrypted, so a program that reads MongoDB, or a copy of the database, does not get it. The server creates the master key itself, in a file outside the database; it does not protect from someone who reads both. If the file is lost, the server starts and asks for the key again: [docs/configuration.md](docs/configuration.md#master-key).
 - Backup and restore of the database with `scripts/backup.sh` and `scripts/restore.sh`; the export of the configuration as a preset.
+- The start of a built-in evaluation and Settings → AI no longer promise that a run costs no more than its money limit: the run stops once it has spent the limit, and the last batch may go a little over it. The field reads “Stop at … $ a run”. Under **Updating**: nothing to do.
 
 ### Updating
 

@@ -1,12 +1,15 @@
 package io.github.akolpako.jobscrawler.domain.cv;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Tells an abbreviation from a word of a heading set in capitals, which has the same shape, by where it stands: a
@@ -22,7 +25,7 @@ final class CapitalsHeadings {
     /** A single word that the text of the section follows directly, with neither colon nor line break. */
     private static final int RUN_IN_WORD = 6;
 
-    /** Words of capitals in a row that make a heading even in the middle of a sentence. */
+    /** Words of capitals joined by spaces that make a heading even in the middle of a sentence. */
     private static final int LONG_PHRASE = 3;
 
     private static final Pattern BULLET = unicode("\\s*[-–—*•·▪◦‣]\\s+");
@@ -38,20 +41,25 @@ final class CapitalsHeadings {
     /** The words of capitals that stand somewhere as no heading does, each in the form terms are compared in. */
     static Set<String> abbreviations(String text) {
         Set<String> ordinary = ordinaryWords(text);
-        Set<String> abbreviations = new HashSet<>();
-        for (String line : text.split("\\R")) {
-            boolean listItem = BULLET.matcher(line).lookingAt();
-            for (Phrase phrase : phrases(line)) {
-                Place place = listItem ? Place.IN_A_SENTENCE : Place.of(line, phrase);
-                if (place.isHeading(phrase)) {
-                    continue;
-                }
-                phrase.words().stream()
-                        .filter(word -> !place.standsByItself() || !ordinary.contains(lower(word)))
-                        .forEach(word -> abbreviations.add(CvTerms.normalize(word)));
-            }
+        return Arrays.stream(text.split("\\R"))
+                .flatMap(line -> abbreviationsOf(line, ordinary))
+                .map(CvTerms::normalize)
+                .collect(Collectors.toSet());
+    }
+
+    /** The words of a list item are the content of a section, never its heading. */
+    private static Stream<String> abbreviationsOf(String line, Set<String> ordinary) {
+        Stream<Phrase> phrases = phrases(line).stream();
+        if (BULLET.matcher(line).lookingAt()) {
+            return phrases.flatMap(phrase -> phrase.words().stream());
         }
-        return abbreviations;
+        return phrases.flatMap(phrase -> {
+            Place place = Place.of(line, phrase);
+            if (place.isHeading(phrase)) {
+                return Stream.empty();
+            }
+            return phrase.words().stream().filter(word -> !place.standsByItself() || !ordinary.contains(lower(word)));
+        });
     }
 
     /** The words the text writes in normal case somewhere. */
@@ -143,9 +151,6 @@ final class CapitalsHeadings {
      */
     private record Place(boolean alone, boolean label, boolean opens, boolean runIn) {
 
-        /** The place of a list item too, whose words are the content of a section and not its heading. */
-        static final Place IN_A_SENTENCE = new Place(false, false, false, false);
-
         static Place of(String line, Phrase phrase) {
             String before = line.substring(0, phrase.start());
             String after = line.substring(phrase.end());
@@ -170,7 +175,8 @@ final class CapitalsHeadings {
             if (words.size() == 1) {
                 return isLong && standsByItself() || runIn && letters(words.getFirst()) >= RUN_IN_WORD;
             }
-            return alone && phrase.spaced() || isLong && (alone || opens || words.size() >= LONG_PHRASE);
+            boolean longPhrase = words.size() >= LONG_PHRASE && phrase.spaced();
+            return alone && phrase.spaced() || isLong && (alone || opens || longPhrase);
         }
     }
 }

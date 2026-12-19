@@ -7,6 +7,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ShapeKeywordsTest {
@@ -140,6 +141,19 @@ class ShapeKeywordsTest {
                 })
         void besideLongerOne_isKeyword(String text) {
             assertThat(ShapeKeywords.of(text)).containsExactly("SAP", "FIORI");
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+                delimiter = '=',
+                value = {
+                    "- CISSP - CISM - CISA = CISSP CISM CISA",
+                    "- HTML CSS JAVASCRIPT = HTML CSS JAVASCRIPT",
+                    "You know CISSP - CISM - CISA. = CISSP CISM CISA",
+                    "You know KAFKA & REDIS & AWS. = KAFKA REDIS AWS"
+                })
+        void severalNamesInTextOrList_areKeywords(String text, String names) {
+            assertThat(ShapeKeywords.of(text)).containsExactly(names.split(" "));
         }
 
         @ParameterizedTest

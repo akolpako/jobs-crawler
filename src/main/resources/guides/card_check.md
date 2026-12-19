@@ -2,7 +2,7 @@
 
 A card is what a job site lists before the text of a vacancy is downloaded: `role` (the title), `company`, `city`, `postedAt` and `attrs`, the facts the site gives next to it (salary, languages, workplace, employment type), often empty. You decide for each card whether its text is worth downloading. The text is judged later against the same hard rules (`criteria.hardRules`), so a card you let through loses nothing; a card you reject is never read.
 
-`language` (`en`, `ru` or `de`) is the user's main language. Your own words in `found` are written in it; quotes stay word for word in the language of the card.
+Your own words in `found` are written in the user's language (`language`: `en` English, `de` German, `ru` Russian), not in that of the card (`attrs.language`); quotes stay word for word in the language of the card.
 
 ## Verdicts
 

@@ -22,7 +22,7 @@ record RejectInput(
         String quote,
 
         @JsonPropertyDescription(
-                "In up to three words in language, at most 30 characters, what the vacancy shows for this rule, e.g. "
+                "In up to three words in the user's language, at most 30 characters, what the vacancy shows for this rule, e.g. "
                         + "German required; product and tech names as written")
         @Nullable
         String found) {

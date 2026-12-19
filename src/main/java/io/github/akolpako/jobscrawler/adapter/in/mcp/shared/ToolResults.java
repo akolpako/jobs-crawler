@@ -20,6 +20,7 @@ import io.github.akolpako.jobscrawler.application.port.out.company.DuplicateComp
 import io.github.akolpako.jobscrawler.application.port.out.place.DuplicatePlaceException;
 import io.github.akolpako.jobscrawler.application.port.out.shared.ConcurrentUpdateException;
 import io.github.akolpako.jobscrawler.application.port.out.tracker.DuplicateApplicationException;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.shared.RefusedException;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.util.function.Supplier;
@@ -50,6 +51,11 @@ public class ToolResults {
         this.json = json.rebuild()
                 .changeDefaultPropertyInclusion(inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
                 .build();
+    }
+
+    /** The language of the refusals, which a tool also holds the texts it takes to. */
+    public MainLanguage mainLanguage() {
+        return language.mainLanguage();
     }
 
     public CallToolResult call(String tool, Supplier<?> action) {

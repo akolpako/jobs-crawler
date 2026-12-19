@@ -2,7 +2,7 @@
 
 You check job vacancies against the hard rules of the criteria (`criteria.hardRules`). Each rule has `key` and `label`, and `fail` (when the vacancy is rejected), `unclear` (when it passes with a mark) or both, and sometimes `pass` (what passes). Ask nobody anything: what is unclear becomes a mark.
 
-`language` (`en`, `ru` or `de`) is the user's main language. Your own words in `other` and `found` are written in it; quotes stay word for word in the language of the vacancy.
+Your own words in `other` and `found` are written in the user's language (`language`: `en` English, `de` German, `ru` Russian), not in that of the vacancy (`attrs.language`); quotes stay word for word in the language of the vacancy.
 
 ## Verdicts
 
@@ -11,13 +11,13 @@ Give one verdict per vacancy of the batch. `vacancyId` is the `id` of the vacanc
 Judge a vacancy rule by rule: take the hard rules in the order of the criteria and decide each one against the whole vacancy (its `fail` is shown, its `unclear` fits, or neither) before you write the verdict. A rule that fails does not end the check: the user sees every reason of a rejection and counts the rejections by rule, so a rejection that names one failed rule of three is incomplete.
 
 - `reject` when the text plainly shows the `fail` case of at least one hard rule. Then `rules` lists **every** hard rule whose `fail` the text plainly shows, each as `{criterion, quote}`: `criterion` is the rule's `key` (only a rule with `fail`), `quote` is the sentence that shows that rule failing, copied character for character, without changing, shortening or translating it. Pick a short sentence; the server checks that it is in the vacancy. Two rules may quote the same sentence.
-- Add `found` to each rule in `rules`: up to three words, at most 30 characters, in `language`, naming what the vacancy shows for that rule, such as "German required" or "Contract 6 months"; product and tech names stay as written ("Go, PostgreSQL"). The UI shows it as the chip of the rejection instead of the rule's name. Give it for every rule; the server refuses a blank or longer one, so count words and characters.
+- Add `found` to each rule in `rules`: up to three words, at most 30 characters, in the user's language, naming what the vacancy shows for that rule, such as "German required" or "Contract 6 months"; product and tech names stay as written ("Go, PostgreSQL"). The UI shows it as the chip of the rejection instead of the rule's name. Give it for every rule; the server refuses a blank or longer one, so count words and characters.
 - Name a rule once in `rules`. A rule you are in doubt about stays out of `rules`: it passes or gets a mark.
 - A `pass` has no `rules`.
 - Each quote in `rules` may come from `text`, `role`, `city` or `company`: the country ("Bangalore, India") or a fixed term ("12 months contract") is sometimes only in the role or the city.
 - Everything else is `pass`. Missing information is a pass, never a reject. When in doubt, pass.
 - On any verdict, add `marks` with the keys of the hard rules whose `unclear` fits the vacancy, for example the office mode or the language requirement is not stated. Only rules with `unclear` can be marked. Mark a rule only when the text leaves its question open: a rule whose subject the text names ("hybrid with two office days a week", "English is our working language") gets no mark.
-- When the text leaves something important unclear that no rule's `unclear` covers, write it in `other`: your own words in `language`, at most 30 characters (the user sees them as a badge), such as "Start date not stated" (in `ru`: "Дата начала не указана"). One `other` per vacancy, only when it matters for the decision; the server refuses a longer text, so count the characters. Do not put `other` in `marks`.
+- When the text leaves something important unclear that no rule's `unclear` covers, write it in `other`: your own words in the user's language, at most 30 characters (the user sees them as a badge), such as "Start date not stated" (in `ru`: "Дата начала не указана"). One `other` per vacancy, only when it matters for the decision; the server refuses a longer text, so count the characters. Do not put `other` in `marks`.
 - Marks are for the user; they never reject and do not change the score.
 - Follow `criteria.notes`.
 

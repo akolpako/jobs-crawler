@@ -12,6 +12,8 @@
 | `/jobs status [folder]` | the applications with their next step, those due a follow-up (with a draft letter) or without an answer, and a check against the application notes of a folder |
 | no command | events of an application in your words (interview, rejection, offer, withdrawn, follow-up sent) and registering one sent outside the pipeline |
 
+The texts the skill stores on the server, briefs and rating summaries among them, are in your main language, whatever language the vacancy or the web pages are in; the server refuses a brief or a summary clearly in another.
+
 Install the skill for all your projects (the project you run it in still needs the `.mcp.json`, or add the `jobs` server in your user scope):
 
 ```sh

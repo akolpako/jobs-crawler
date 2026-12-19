@@ -44,7 +44,8 @@ record RatingInput(
         String other,
 
         @JsonPropertyDescription(
-                "One line: what the job is and why it fits or not; required for a rating, " + "left out with reject")
+                "One line in the user's language (the batch's language field), not in that of the vacancy: what the job "
+                        + "is and why it fits or not; required for a rating, left out with reject")
         @Nullable
         String summary,
 
@@ -59,15 +60,17 @@ record RatingInput(
         @Nullable
         List<MinusQuoteInput> minusQuotes,
 
-        @JsonPropertyDescription("Up to three words in language, at most 30 characters, naming what the text "
-                + "shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. "
-                + "One per number. The words mark no plus: the number stands in plus too")
+        @JsonPropertyDescription(
+                "Up to three words in the user's language, at most 30 characters, naming what the text "
+                        + "shows for a plus in plus, e.g. Senior with ownership; product and tech names as written. "
+                        + "One per number. The words mark no plus: the number stands in plus too")
         @Nullable
         List<PlusFoundInput> plusFound,
 
-        @JsonPropertyDescription("Up to three words in language, at most 30 characters, naming what the text "
-                + "shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. "
-                + "One per number. The words mark no minus: the number stands in minus too")
+        @JsonPropertyDescription(
+                "Up to three words in the user's language, at most 30 characters, naming what the text "
+                        + "shows for a minus in minus, e.g. Client site in Bern; product and tech names as written. "
+                        + "One per number. The words mark no minus: the number stands in minus too")
         @Nullable
         List<MinusFoundInput> minusFound) {
 

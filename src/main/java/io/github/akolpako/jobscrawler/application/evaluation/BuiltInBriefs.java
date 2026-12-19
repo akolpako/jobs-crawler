@@ -7,6 +7,7 @@ import io.github.akolpako.jobscrawler.application.port.in.evaluation.GuidePart;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.RatingSubmission;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefCall;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.BriefReply;
+import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelCorrection;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.ModelTarget;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
@@ -18,6 +19,7 @@ import io.github.akolpako.jobscrawler.domain.run.BuiltInCounters;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +31,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * The short briefs of the companies of a rating batch, one call with a web search each, saved as the agent saves
  * them. A company needs one when it has no fresh short brief and the rating put one of its vacancies above the red
- * band. The call carries only what is known of the company. Without a web search a needed brief is skipped and
- * counted; when the provider refuses the request of a brief, briefs are off for the rest of the run.
+ * band. The call carries only what is known of the company. A brief the server does not take goes back to the model
+ * to correct, without a search. Without a web search a needed brief is skipped and counted; when the provider refuses
+ * the request of a brief, briefs are off for the rest of the run.
  */
 final class BuiltInBriefs {
 
@@ -95,40 +98,57 @@ final class BuiltInBriefs {
         if (model == null || refused) {
             return Optional.empty();
         }
-        BriefReply reply;
+        List<ModelCorrection> corrections = new ArrayList<>();
+        BriefReply reply = ask(model, company, city, corrections);
+        while (reply instanceof BriefReply.Refused rejected
+                && corrections.size() < BuiltInFilter.CORRECTIONS
+                && meter.beforeCall().isEmpty()) {
+            corrections.add(new ModelCorrection(rejected.answer(), rejected.problem()));
+            reply = ask(model, company, city, corrections);
+        }
+        return switch (reply) {
+            case null -> Optional.empty();
+            case BriefReply.Written written -> save(company, written);
+            case BriefReply.Refused rejected -> none(company, rejected.problem());
+            case BriefReply.NotWritten notWritten -> none(company, notWritten.problem());
+        };
+    }
+
+    /** One call; {@code null} when the provider refused its request, which turns briefs off. */
+    private @Nullable BriefReply ask(
+            ModelTarget model, Company company, @Nullable String city, List<ModelCorrection> corrections) {
         try {
-            reply = steps.model()
+            BriefReply reply = steps.model()
                     .brief(new BriefCall(
                             model,
                             steps.guides().part(GuidePart.BRIEF),
                             steps.language(),
                             company.name(),
                             company.aliases(),
-                            city));
+                            city,
+                            corrections));
+            meter.used(model, reply.usage());
+            return reply;
         } catch (ProviderException e) {
             if (e.failure() != ProviderFailure.REJECTED_REQUEST) {
                 throw e;
             }
             refused = true;
             meter.change(run -> run.addError("Briefs are off for the rest of the run: " + e.getMessage()));
-            return Optional.empty();
+            return null;
         }
-        meter.used(model, reply.usage());
-        return switch (reply) {
-            case BriefReply.Written written -> save(company, written);
-            case BriefReply.NotWritten notWritten -> {
-                meter.change(run -> run.addError("No brief of " + company.name() + ": " + notWritten.problem()));
-                yield Optional.empty();
-            }
-        };
+    }
+
+    private Optional<Company> none(Company company, String problem) {
+        meter.change(run -> run.addError("No brief of " + company.name() + ": " + problem));
+        return Optional.empty();
     }
 
     private Optional<Company> save(Company company, BriefReply.Written written) {
         try {
             return Optional.of(steps.companies().saveBrief(idOf(company), written.brief()));
         } catch (InvalidValueException | UnknownCompanyException e) {
-            meter.change(run -> run.addError("No brief of " + company.name() + ": " + e.getMessage()));
-            return Optional.empty();
+            return none(company, String.valueOf(e.getMessage()));
         }
     }
 

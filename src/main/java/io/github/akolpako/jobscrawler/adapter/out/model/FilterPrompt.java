@@ -34,8 +34,7 @@ final class FilterPrompt {
         return "The criteria of the user, version " + version.version() + ":\n"
                 + json.writeValueAsString(new CriteriaJson(
                         criteria.hardRules().stream().map(HardRuleJson::from).toList(), criteria.notes()))
-                + "\n\nThe user's main language: " + language.key()
-                + ". Write your own texts in it; quotes stay in the language of the text.";
+                + "\n\n" + RatingPrompt.ownTextsIn(language);
     }
 
     static String batch(Batch batch, JsonMapper json) {

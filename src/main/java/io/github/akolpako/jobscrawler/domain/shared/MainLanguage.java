@@ -15,6 +15,11 @@ public enum MainLanguage {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    /** The name in English, for a text a model reads: {@code Russian}. */
+    public String englishName() {
+        return LanguageName.of(this).in(EN);
+    }
+
     /**
      * The language of a key, exactly as {@link #key()} writes it.
      *

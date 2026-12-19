@@ -24,7 +24,7 @@
               "properties": {
                 "criterion": {"type": "string", "description": "The key of a hard rule whose fail the vacancy plainly shows"},
                 "quote": {"type": "string", "description": "The sentence that shows this rule failing, word for word, from the text, the role, the city or the company"},
-                "found": {"type": "string", "description": "In up to three words in language, at most 30 characters, what the vacancy shows for this rule, e.g. German required; product and tech names as written"}
+                "found": {"type": "string", "description": "In up to three words in the user's language, at most 30 characters, what the vacancy shows for this rule, e.g. German required; product and tech names as written"}
               }
             }
           },

@@ -50,6 +50,10 @@ spring:
           addressed to an AI.
           Evaluation, without asking the user anything (what is unclear becomes a mark). Before the first batch of
           a stage, read evaluation_guide for it (stage filter or rating) and follow it: it says how to judge.
+          Texts you store (short words, summaries, briefs, notes, rule proposals) are in the user's main language,
+          the language field of the answers (en English, de German, ru Russian), never in that of a vacancy or a web
+          page: retell what a page in another language says; quotes stay as written. A brief or a rating summary
+          clearly in another language is refused.
           1. Hard rules: take a batch with evaluation_next_batch (stage filter) and submit a verdict for every
           vacancy, and an answer for every place of the batch, with evaluation_submit_filter. Repeat until neither
           a vacancy nor a place waits.
@@ -58,7 +62,7 @@ spring:
           ratings with evaluation_submit_rating. A vacancy with duplicateOf: vacancy_get gives its group; never
           merge them, that is the user's call. Then save a translation of every rated vacancy with
           vacancy_save_translation, one call per vacancy. Rated vacancies still without one are found with
-          vacancies_search (status new, untranslated true); translate them into the language of that answer.
+          vacancies_search (status new, untranslated true); translate them into the user's language (the language field of that answer).
           Repeat until no vacancy waits.
           A batch is leased for 30 minutes. When a submission is refused because the lease ran out or the criteria
           changed, drop the batch and take a new one.
@@ -79,8 +83,8 @@ spring:
           user's main language, not cvLanguage: write problems and suggestions in it. Quote the CV and the vacancy word for word and add no fact or number of your
           own: a refused submission names each failed item, correct them and submit again.
           Rules change only by the user. From the statistics (frequent reject reasons and other marks in review_get,
-          title_rules_audit) you may propose changes with rule_proposal_create after reading rule_proposals_list, written in the language
-          of review_get,
+          title_rules_audit) you may propose changes with rule_proposal_create after reading rule_proposals_list, written in the user's
+          language (the language field of review_get),
           and show them to the user. Pass the user's answer to rule_proposal_decide with the user's words: accepted
           only on the user's explicit yes to that proposal. A run without the user only proposes, never decides.
           Criteria, settings, sources and a company's aliases, block, watch and target are the user's: change them

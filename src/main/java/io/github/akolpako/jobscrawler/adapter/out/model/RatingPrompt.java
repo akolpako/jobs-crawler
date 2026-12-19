@@ -4,6 +4,7 @@ import io.github.akolpako.jobscrawler.application.port.out.evaluation.RatingCall
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.evaluation.Band;
 import io.github.akolpako.jobscrawler.domain.evaluation.Criteria;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.github.akolpako.jobscrawler.domain.vacancy.Attrs;
 import io.github.akolpako.jobscrawler.domain.vacancy.DuplicateLink;
 import io.github.akolpako.jobscrawler.domain.vacancy.Vacancy;
@@ -34,8 +35,14 @@ final class RatingPrompt {
                         criteria.hardRules().stream().map(HardRuleJson::from).toList(),
                         ScoringJson.from(criteria),
                         criteria.notes()))
-                + "\n\nThe user's main language: " + call.language().key()
-                + ". Write your own texts in it; quotes stay in the language of the text.";
+                + "\n\n" + ownTextsIn(call.language());
+    }
+
+    /** The last words of the criteria of an evaluation call: which language the model writes in. */
+    static String ownTextsIn(MainLanguage language) {
+        return "The user's language: " + language.englishName() + " (" + language.key()
+                + "). Write your own texts in it, not in the language of a vacancy (attrs.language) or of a web page; "
+                + "quotes stay in the language of the text.";
     }
 
     static String batch(RatingCall call, JsonMapper json) {

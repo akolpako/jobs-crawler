@@ -122,8 +122,9 @@ class ModelEvaluationTest {
             assertThat(request.system().getFirst().text()).isEqualTo(GUIDE);
             assertThat(request.system().get(1).text())
                     .contains("\"key\":\"level\"")
-                    .endsWith("The user's main language: de. Write your own texts in it; quotes stay in the "
-                            + "language of the text.");
+                    .endsWith("The user's language: German (de). Write your own texts in it, not in the language "
+                            + "of a vacancy (attrs.language) or of a web page; quotes stay in the language of the "
+                            + "text.");
         }
 
         @Test
@@ -420,7 +421,8 @@ class ModelEvaluationTest {
             MainLanguage.DE,
             "Example Post AG",
             List.of("Example"),
-            "Bern");
+            "Bern",
+            List.of());
 
     private RatingReply rating(@Nullable String toolInput) {
         client.answers(toolInput == null ? null : JSON.readTree(toolInput));
@@ -639,6 +641,24 @@ class ModelEvaluationTest {
             });
         }
 
+        @Test
+        void rate_summaryInAnotherLanguageThanTheUsers_keepsOthersAndSendsItBack() {
+            RatingReply reply = rating("""
+                    {"ratings": [{"vacancyId": "v1", "plus": [1], "minus": [],
+                        "summary": "Gute Stelle mit Verantwortung für die Architektur und das Team."},
+                      {"vacancyId": "v2", "reject": {"criterion": "level", "quote": "Junior role"}}]}""");
+
+            assertThat(reply).isInstanceOfSatisfying(RatingReply.Answered.class, answered -> {
+                assertThat(answered.ratings())
+                        .containsExactly(new RatingSubmission("v2", new RatingRejection("level", "Junior role")));
+                assertThat(answered.invalid())
+                        .containsExactly(new InvalidPart(
+                                "v1",
+                                "Vacancy v1: The summary is not written in English, the user's language: write it in "
+                                        + "English; quotes in it stay as they are"));
+            });
+        }
+
         @ParameterizedTest
         @CsvSource(
                 delimiter = ';',
@@ -841,6 +861,41 @@ class ModelEvaluationTest {
             assertThat(reply)
                     .isEqualTo(
                             new BriefReply.NotWritten("The month of a red flag is not like 2026-03: October", USAGE));
+        }
+
+        @Test
+        void brief_textInAnotherLanguageThanTheUsers_isRefusedWithTheAnswer() {
+            BriefReply reply = brief("""
+                    {"text": "Example Post AG delivers parcels and runs the logistics for shops."}""");
+
+            assertThat(reply)
+                    .isEqualTo(new BriefReply.Refused(
+                            "{\"text\":\"Example Post AG delivers parcels and runs the logistics for shops.\"}",
+                            "The brief is not written in German, the user's language. Write its text and findings in "
+                                    + "German, keeping the facts, sources and months; do not search again",
+                            USAGE));
+        }
+
+        @ParameterizedTest
+        @ValueSource(booleans = {true, false})
+        void brief_correction_asksAgainWithTheRefusedAnswerAndNoWebSearch(boolean forced) {
+            evaluation.brief(new BriefCall(
+                    new ModelTarget(ProviderKind.ANTHROPIC, KEY, ModelTableFixture.SONNET, forced),
+                    "Write a brief.",
+                    MainLanguage.DE,
+                    "Example Post AG",
+                    List.of(),
+                    null,
+                    List.of(new ModelCorrection("{\"text\":\"Parcels.\"}", "not in German"))));
+
+            ProviderRequest request = client.request();
+            assertThat(request.webSearches()).isNull();
+            assertThat(request.tool().forced()).isEqualTo(forced);
+            assertThat(request.turns())
+                    .extracting(ProviderTurn::role)
+                    .containsExactly(ProviderTurn.Role.USER, ProviderTurn.Role.ASSISTANT, ProviderTurn.Role.USER);
+            assertThat(request.turns().get(1).text()).isEqualTo("{\"text\":\"Parcels.\"}");
+            assertThat(request.turns().get(2).text()).contains("not in German");
         }
 
         @Test

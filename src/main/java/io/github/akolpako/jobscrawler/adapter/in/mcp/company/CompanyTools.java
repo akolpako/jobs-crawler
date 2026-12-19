@@ -13,6 +13,9 @@ import io.github.akolpako.jobscrawler.application.port.in.company.UnknownCompany
 import io.github.akolpako.jobscrawler.application.port.in.shared.PipelineCalendar;
 import io.github.akolpako.jobscrawler.domain.company.Company;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
+import io.github.akolpako.jobscrawler.domain.shared.LanguageCheck;
+import io.github.akolpako.jobscrawler.domain.shared.LanguageName;
+import io.github.akolpako.jobscrawler.domain.shared.MainLanguage;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -58,8 +61,10 @@ public class CompanyTools {
             description = """
             Saves a brief about a company and its findings in one call, dated today. The brief is markdown: what \
             the company does, its size, layoffs, losses or restructuring of the last 12 months, the employer \
-            rating from a web search; every fact with its source and date, 'not found' where nothing was found, \
-            'reviews not checked' when the search showed no rating. The findings redFlags, rating and \
+            rating from a web search; every fact with its source and date. Write it in the user's language (language \
+            of companies_list: en English, de German, ru Russian), not in that of the vacancy or the pages you read: \
+            retell their facts in it, and say in it where nothing was found and that reviews were not checked when \
+            the search showed no rating; a brief clearly in another language is refused. The findings redFlags, rating and \
             interviewStyle replace the stored ones when given and keep them when left out; an empty redFlags list \
             clears them. A recent red flag gives the company's vacancies a minus.""",
             annotations =
@@ -71,16 +76,25 @@ public class CompanyTools {
     CallToolResult saveBrief(
             @McpToolParam(description = "The company id") String companyId,
             @McpToolParam(description = "short (rating step) or full (preparing an application)") String kind,
-            @McpToolParam(description = "The brief in markdown") String text,
+            @McpToolParam(description = "The brief in markdown, in the user's language") String text,
             @McpToolParam(
                             description = "Red flags, rating and interview style the brief found; omit to keep the "
                                     + "stored ones",
                             required = false)
                     @Nullable
                     BriefFindingsInput findings) {
-        return results.call(
-                "company_save_brief",
-                () -> view(manage.saveBrief(companyId, update(kind, text, findings)), LogoAnswer.NONE));
+        return results.call("company_save_brief", () -> {
+            BriefUpdate brief = update(kind, text, findings);
+            requireUsersLanguage(brief.text());
+            return view(manage.saveBrief(companyId, brief), LogoAnswer.NONE);
+        });
+    }
+
+    private void requireUsersLanguage(String brief) {
+        MainLanguage main = results.mainLanguage();
+        if (LanguageCheck.isClearlyNotIn(brief, main)) {
+            throw new InvalidValueException(McpRefusal.BRIEF_LANGUAGE.with(LanguageName.of(main)));
+        }
     }
 
     @McpTool(

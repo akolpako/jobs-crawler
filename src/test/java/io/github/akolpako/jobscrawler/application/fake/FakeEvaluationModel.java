@@ -267,6 +267,11 @@ public final class FakeEvaluationModel implements EvaluationModel {
         return new BriefReply.NotWritten(problem, USAGE);
     }
 
+    /** A brief the server does not take, as {@code answer} gave it. */
+    public static BriefReply refusedBrief(String answer, String problem) {
+        return new BriefReply.Refused(answer, problem, USAGE);
+    }
+
     /** Answers the next call so. */
     public FakeEvaluationModel then(Function<FilterCall, FilterReply> reply) {
         script.add(reply);

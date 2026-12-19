@@ -9,8 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Stores places and the spellings of the sites. The code of a place is unique, and so is its name key under its
- * parent; a spelling is stored under its key. Every write raises the version; a write of an older version is
+ * Stores places and the spellings of the sites. The code of a place is unique, and so is its name key among the
+ * places of its kind under its parent: a region and a city of one name may stand in one country. A spelling is stored
+ * under its key. Every write raises the version; a write of an older version is
  * refused.
  */
 public interface PlaceRepository {
@@ -20,7 +21,8 @@ public interface PlaceRepository {
      *
      * @return the stored place with its id and first version
      * @throws IllegalArgumentException when the place already has an id
-     * @throws DuplicatePlaceException  when a place with its code, or its name key under its parent, is stored
+     * @throws DuplicatePlaceException  when a place with its code, or of its kind with its name key under its parent, is
+     *                                  stored
      */
     Place insert(Place place);
 
@@ -30,7 +32,8 @@ public interface PlaceRepository {
      * @return the place as stored, with its new version
      * @throws IllegalArgumentException  when the place has no id or no version
      * @throws ConcurrentUpdateException when the stored place has another version or is gone
-     * @throws DuplicatePlaceException   when another place has its new code, or its name key under its new parent
+     * @throws DuplicatePlaceException   when another place has its new code, or another of its kind its name key under its
+     *                                   new parent
      */
     Place update(Place place);
 
@@ -46,7 +49,7 @@ public interface PlaceRepository {
 
     /**
      * The stored place {@code place} would clash with: the one with its code, or for a place without a code the
-     * one with its name key under its parent.
+     * one of its kind with its name key under its parent.
      */
     Optional<Place> findSame(Place place);
 

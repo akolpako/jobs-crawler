@@ -797,6 +797,118 @@ class PlaceServiceTest {
     }
 
     @Nested
+    class CityAndRegionOfOneName {
+
+        private static final PlaceStep ZURICH_REGION = PlaceStep.region("CH-ZH", "Zürich");
+
+        private Place region(String code) {
+            return places.findAll().stream()
+                    .filter(place -> code.equals(place.code()))
+                    .findFirst()
+                    .orElseThrow();
+        }
+
+        private Place zurichRegionIn(Place country) {
+            return stored(PlaceFixture.region()
+                    .withParentId(country.id())
+                    .withName("Zürich")
+                    .withCode("CH-ZH"));
+        }
+
+        @Test
+        void newRegionOverACityOfItsName_takesTheCityIn() {
+            Place zurich = cityIn(switzerland(), "Zürich");
+            spelling(PlaceAliasFixture.create().withRaw("Kanton Zürich"));
+
+            PlaceAlias marked = resolve("kanton zurich", List.of(SWITZERLAND, ZURICH_REGION));
+
+            assertThat(marked.state().placeIds()).containsExactly(zurich.id());
+            assertThat(places.get(zurich.id()).parentId())
+                    .isEqualTo(region("CH-ZH").id());
+            assertThat(places.findAll()).extracting(Place::name).containsExactly("Switzerland", "Zürich", "Zürich");
+        }
+
+        @Test
+        void newRegionOverACityOfItsName_leavesTheSpellingsAndVacanciesOfTheCity() {
+            Place zurich = cityIn(switzerland(), "Zürich");
+            spelling(PlaceAliasFixture.create().withRaw("Zurich").resolved(zurich.id()));
+            Vacancy vacancy = vacancyIn("v1", "Zurich", zurich.id());
+            spelling(PlaceAliasFixture.create().withRaw("Kanton Zürich"));
+
+            resolve("kanton zurich", List.of(SWITZERLAND, ZURICH_REGION));
+
+            assertThat(places.getAlias("zurich").state().placeIds()).containsExactly(zurich.id());
+            VacancyAssert.assertThat(vacancies.get(vacancy)).hasPlaces(zurich.id());
+        }
+
+        @Test
+        void pathThroughANewRegionOverACityOfItsName_makesTheRestInTheRegion() {
+            cityIn(switzerland(), "Zürich");
+            spelling(PlaceAliasFixture.create().withRaw("Winterthur"));
+
+            resolve("winterthur", List.of(SWITZERLAND, ZURICH_REGION, PlaceStep.city("Winterthur")));
+
+            String region = region("CH-ZH").id();
+            assertThat(places.findAll())
+                    .filteredOn(Place::kind, PlaceKind.CITY)
+                    .extracting(Place::name, Place::parentId)
+                    .containsExactly(tuple("Winterthur", region), tuple("Zürich", region));
+        }
+
+        @Test
+        void cityNamedLikeARegionHoldingItsCity_givesThatCity() {
+            Place country = switzerland();
+            Place zurich = cityIn(zurichRegionIn(country), "Zürich");
+            spelling(PlaceAliasFixture.create().withRaw("Zurich"));
+
+            PlaceAlias marked = resolve("zurich", List.of(SWITZERLAND, PlaceStep.city("Zürich")));
+
+            assertThat(marked.state().placeIds()).containsExactly(zurich.id());
+            assertThat(places.findAll()).hasSize(3);
+        }
+
+        @Test
+        void cityNamedLikeARegionWithoutItsCity_isMadeInTheRegionAndTakesOverItsSpellings() {
+            Place region = zugRegionIn(switzerland());
+            spelling(PlaceAliasFixture.create().withRaw("Kanton Zug").resolved(region.id()));
+            spelling(PlaceAliasFixture.create().withRaw("Zug"));
+
+            PlaceAlias marked = resolve("zug", List.of(SWITZERLAND, PlaceStep.city("Zug")));
+
+            Place zug = city("Zug");
+            assertThat(zug.parentId()).isEqualTo(region.id());
+            assertThat(marked.state().placeIds()).containsExactly(zug.id());
+            assertThat(places.getAlias("kanton zug").state().placeIds()).containsExactly(zug.id());
+        }
+
+        @Test
+        void cityRenamedLikeARegionBesideIt_isRefused() {
+            Place country = switzerland();
+            zugRegionIn(country);
+            Place cham = cityIn(country, "Cham");
+
+            assertThatThrownBy(() -> service.edit(cham.id(), new PlaceEdit("Zug", null, false), 0L))
+                    .isInstanceOf(DuplicatePlaceException.class);
+        }
+
+        @Test
+        void cityMovedBesideARegionOfItsName_isRefused() {
+            Place country = switzerland();
+            Place region = zugRegionIn(country);
+            Place zug = cityIn(region, "Zug");
+            Place other = stored(PlaceFixture.region()
+                    .withParentId(country.id())
+                    .withName("Luzern")
+                    .withCode("CH-LU"));
+            Place lost = cityIn(other, "Zug");
+
+            assertThatThrownBy(() -> service.edit(lost.id(), new PlaceEdit(null, country.id(), false), 0L))
+                    .isInstanceOf(DuplicatePlaceException.class);
+            assertThat(places.get(zug.id()).parentId()).isEqualTo(region.id());
+        }
+    }
+
+    @Nested
     class Delete {
 
         @Test

@@ -37,7 +37,11 @@ public class MongoIndexes implements SmartInitializingSingleton {
     static final String VACANCY_DUPLICATE_INDEX = "duplicateOf_vacancyId";
     public static final String RUN_SOURCE_INDEX = "source_startedAt";
     public static final String COMPANY_NAME_KEY_INDEX = "nameKey";
-    static final String PLACE_NAME_INDEX = "parentId_nameKey";
+    /** One place of a kind per name key under a parent: a region and the city of its name may stand side by side. */
+    static final String PLACE_NAME_INDEX = "parentId_kind_nameKey";
+    /** The index {@link #PLACE_NAME_INDEX} replaces: it refused a region where a city of its name stood. */
+    static final String PLACE_NAME_ACROSS_KINDS_INDEX = "parentId_nameKey";
+
     static final String PLACE_CODE_INDEX = "code";
     /** The towns of a country by the beginning of a key of their names. */
     static final String TOWN_KEYS_INDEX = "country_keys";
@@ -110,9 +114,11 @@ public class MongoIndexes implements SmartInitializingSingleton {
         indexOps.apply(PlaceDocument.COLLECTION)
                 .createIndex(new Index()
                         .on("parentId", Direction.ASC)
+                        .on("kind", Direction.ASC)
                         .on("nameKey", Direction.ASC)
                         .unique()
                         .named(PLACE_NAME_INDEX));
+        dropIfPresent(indexOps.apply(PlaceDocument.COLLECTION), PLACE_NAME_ACROSS_KINDS_INDEX);
         indexOps.apply(PlaceDocument.COLLECTION)
                 .createIndex(new Index("code", Direction.ASC)
                         .unique()
@@ -158,6 +164,13 @@ public class MongoIndexes implements SmartInitializingSingleton {
                 .createIndex(new Index("expireAt", Direction.ASC)
                         .expire(Duration.ZERO)
                         .named(BUDGET_EXPIRY_INDEX));
+    }
+
+    /** Drops an index a newer one replaced, once that one stands, so the data is never without a unique index. */
+    private static void dropIfPresent(IndexOperations indexes, String name) {
+        if (indexes.getIndexInfo().stream().anyMatch(index -> name.equals(index.getName()))) {
+            indexes.dropIndex(name);
+        }
     }
 
     /** The journal of model calls is left out of an archive, so an import never stages it. */

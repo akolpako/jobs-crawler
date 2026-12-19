@@ -8,6 +8,7 @@ import io.github.akolpako.jobscrawler.adapter.out.mongo.CompanyDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.MongoSliceTest;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.RunDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.SourceConfigDocument;
+import io.github.akolpako.jobscrawler.adapter.out.mongo.StoredDocuments;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.TownDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.TownFileDocument;
 import io.github.akolpako.jobscrawler.adapter.out.mongo.repository.MongoCompanyLogoStore;
@@ -32,7 +33,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoOperations;
-import org.springframework.data.mongodb.core.index.IndexInfo;
 
 @MongoSliceTest
 class MongoArchiveLoaderTest {
@@ -46,6 +46,9 @@ class MongoArchiveLoaderTest {
 
     @Autowired
     private MongoOperations mongo;
+
+    @Autowired
+    private StoredDocuments documents;
 
     @TempDir
     private Path archive;
@@ -214,9 +217,10 @@ class MongoArchiveLoaderTest {
 
         loader.replace();
 
-        assertThat(indexNames(CompanyDocument.COLLECTION)).contains(MongoIndexes.COMPANY_NAME_KEY_INDEX);
-        assertThat(indexNames(RunDocument.COLLECTION)).contains(OpenRunIndex.NAME, MongoIndexes.RUN_SOURCE_INDEX);
-        assertThat(indexNames(MongoRequestBudget.COLLECTION)).contains(MongoIndexes.BUDGET_EXPIRY_INDEX);
+        assertThat(documents.indexNames(CompanyDocument.COLLECTION)).contains(MongoIndexes.COMPANY_NAME_KEY_INDEX);
+        assertThat(documents.indexNames(RunDocument.COLLECTION))
+                .contains(OpenRunIndex.NAME, MongoIndexes.RUN_SOURCE_INDEX);
+        assertThat(documents.indexNames(MongoRequestBudget.COLLECTION)).contains(MongoIndexes.BUDGET_EXPIRY_INDEX);
     }
 
     @Test
@@ -235,8 +239,8 @@ class MongoArchiveLoaderTest {
 
         loader.createIndexes();
 
-        assertThat(indexNames(CompanyDocument.COLLECTION)).contains(MongoIndexes.COMPANY_NAME_KEY_INDEX);
-        assertThat(indexNames(RunDocument.COLLECTION)).contains(OpenRunIndex.NAME);
+        assertThat(documents.indexNames(CompanyDocument.COLLECTION)).contains(MongoIndexes.COMPANY_NAME_KEY_INDEX);
+        assertThat(documents.indexNames(RunDocument.COLLECTION)).contains(OpenRunIndex.NAME);
     }
 
     @Test
@@ -252,12 +256,6 @@ class MongoArchiveLoaderTest {
     @Test
     void storedCounts_full_countsEveryCollectionOfExport() {
         assertThat(loader.storedCounts(ArchiveScope.FULL)).containsOnlyKeys(JsonlFullArchiveWriter.COLLECTIONS);
-    }
-
-    private List<String> indexNames(String collection) {
-        return mongo.indexOps(collection).getIndexInfo().stream()
-                .map(IndexInfo::getName)
-                .toList();
     }
 
     private static ArchiveManifest manifest(String collection, long count) {

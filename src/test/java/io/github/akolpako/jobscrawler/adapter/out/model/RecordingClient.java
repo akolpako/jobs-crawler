@@ -44,6 +44,11 @@ final class RecordingClient implements ProviderClient {
     }
 
     @Override
+    public List<OfferedModel> modelsQuickly(ApiKey key) {
+        return List.of();
+    }
+
+    @Override
     public ProviderReply send(ApiKey key, ProviderRequest request) {
         requests.add(request);
         JsonNode given = input;

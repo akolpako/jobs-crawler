@@ -25,6 +25,10 @@ function result(page: Page) {
   return page.locator('app-ai-key-card .result');
 }
 
+function keyMessage(page: Page) {
+  return page.locator('app-ai-key-card .message');
+}
+
 function foot(page: Page) {
   return page.locator('app-ai-page .foot');
 }
@@ -88,16 +92,41 @@ test.describe('Settings, AI', () => {
     await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toHaveCount(0);
   });
 
-  test('says when the provider refuses the key or cannot be reached', async ({ page }) => {
+  test('does not store a key the provider refuses', async ({ page }) => {
     await open(page);
 
     await saveKey(page, 'sk-ant-e2e-invented-rejected');
-    await expect(result(page)).toHaveText('Anthropic did not accept the key. Replace it.');
+
+    await expect(keyMessage(page)).toHaveText(
+      'Anthropic did not accept the key: check it or create a new one',
+    );
+    await page.reload();
+    await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toBeVisible();
+    await expect(page.locator('app-ai-key-card')).not.toContainText('Set ·');
     await expect(tier(page, /^Balanced/)).toHaveAttribute('aria-description', /expected$/);
+  });
+
+  test('keeps the earlier key when its replacement is refused', async ({ page }) => {
+    await open(page);
+    await saveKey(page, KEY);
+    await expect(result(page)).toContainText('Accepted · models: 4');
 
     await page.getByRole('button', { name: 'Replace' }).click();
-    await page.getByLabel('New API key').fill('sk-ant-e2e-invented-offline');
+    await page.getByLabel('New API key').fill('sk-ant-e2e-invented-rejected');
     await page.getByRole('button', { name: 'Save key' }).click();
+
+    await expect(keyMessage(page)).toHaveText(
+      'Anthropic did not accept the key: check it or create a new one',
+    );
+    await page.reload();
+    await expect(page.locator('app-ai-key-card')).toContainText('Set · …Xq7d');
+  });
+
+  test('stores a key it cannot ask the provider about and says so', async ({ page }) => {
+    await open(page);
+
+    await saveKey(page, 'sk-ant-e2e-invented-offline');
+
     await expect(result(page)).toHaveText('Anthropic could not be reached. Try again later.');
     await expect(page.getByText('Models not confirmed yet.')).toBeVisible();
     await expectAccessible(page, 'app-ai-page');

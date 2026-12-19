@@ -92,6 +92,11 @@ public final class E2eModelClient implements ModelCatalog, EvaluationModel, CvAd
     private static final OfferedModel NEW_SONNET = offered("claude-sonnet-5-7", "Claude Sonnet 5.7", "sonnet");
 
     @Override
+    public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
+        return models(provider, key);
+    }
+
+    @Override
     public List<OfferedModel> models(ProviderKind provider, ApiKey key) {
         String value = key.value();
         if (value.endsWith("rejected")) {

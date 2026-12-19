@@ -7,10 +7,13 @@ import io.github.akolpako.jobscrawler.application.fake.FakeModelCatalog;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelSettingsRepository;
 import io.github.akolpako.jobscrawler.application.fake.FakeModelTables;
+import io.github.akolpako.jobscrawler.application.fake.ForwardingModelCatalog;
 import io.github.akolpako.jobscrawler.application.fake.ForwardingModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.in.model.KeySummary;
 import io.github.akolpako.jobscrawler.application.port.in.model.ProviderUnreachableException;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelCatalog;
+import io.github.akolpako.jobscrawler.application.port.out.model.ModelKeyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelKeyFixture;
 import io.github.akolpako.jobscrawler.domain.fixture.ModelTableFixture;
@@ -19,6 +22,7 @@ import io.github.akolpako.jobscrawler.domain.model.ApiKey;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheck;
 import io.github.akolpako.jobscrawler.domain.model.KeyCheckOutcome;
 import io.github.akolpako.jobscrawler.domain.model.ModelKey;
+import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.PreferenceTables;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
@@ -35,6 +39,7 @@ class ModelKeyServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-05T10:00:00Z");
     private static final ApiKey NEW_KEY = new ApiKey("sk-test-1111111111111111WxYz");
+    private static final ApiKey LATER_KEY = new ApiKey("sk-test-2222222222222222QrSt");
 
     private static final Instant EARLIER = Instant.parse("2026-12-04T10:00:00Z");
     private static final OfferedModelFixture SONNET =
@@ -42,40 +47,11 @@ class ModelKeyServiceTest {
 
     private final FakeModelKeyRepository keys = new FakeModelKeyRepository();
     private final FakeModelCatalog catalog = new FakeModelCatalog();
-    private final ModelKeyService service = new ModelKeyService(
-            keys,
-            new ModelSettingsService(
-                    new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-            catalog,
-            new UnknownModelsLine(new FakeModelTables(ModelTableFixture.create().build())),
-            new MutableClock(NOW));
+    private final ModelKeyService service = serviceOf(keys, catalog);
 
     @Test
     void key_none_isEmpty() {
         assertThat(service.key()).isEmpty();
-    }
-
-    @Test
-    void saveKey_none_summarisesItWithoutKey() {
-        KeySummary saved = service.saveKey(NEW_KEY);
-
-        assertThat(saved).isEqualTo(new KeySummary(ProviderKind.ANTHROPIC, "WxYz", NOW, null));
-    }
-
-    @Test
-    void saveKey_overCheckedKey_replacesItAndDropsCheck() {
-        keys.save(ModelKeyFixture.create()
-                .withCheck(Instant.parse("2026-12-04T10:00:00Z"), KeyCheckOutcome.ACCEPTED)
-                .build());
-
-        service.saveKey(NEW_KEY);
-
-        assertThat(keys.find(ProviderKind.ANTHROPIC))
-                .contains(ModelKeyFixture.create()
-                        .withKey(NEW_KEY.value())
-                        .withSavedAt(NOW)
-                        .withVersion(1L)
-                        .build());
     }
 
     @Test
@@ -85,6 +61,144 @@ class ModelKeyServiceTest {
         service.deleteKey();
 
         assertThat(service.key()).isEmpty();
+    }
+
+    @Nested
+    class SaveKey {
+
+        @Test
+        void accepted_storesKeyWithOutcomeAndModelsInOneWrite() {
+            catalog.offers(List.of(OfferedModelFixture.create().build(), SONNET.build()));
+
+            service.saveKey(NEW_KEY);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC))
+                    .contains(ModelKeyFixture.create()
+                            .withKey(NEW_KEY.value())
+                            .withSavedAt(NOW)
+                            .withCheck(NOW, KeyCheckOutcome.ACCEPTED)
+                            .withOffered(NOW, OfferedModelFixture.create(), SONNET)
+                            .withVersion(0L)
+                            .build());
+        }
+
+        @Test
+        void accepted_summarisesItWithoutKey() {
+            KeySummary saved = service.saveKey(NEW_KEY);
+
+            assertThat(saved)
+                    .isEqualTo(new KeySummary(
+                            ProviderKind.ANTHROPIC, "WxYz", NOW, new KeyCheck(NOW, KeyCheckOutcome.ACCEPTED)));
+        }
+
+        @Test
+        void accepted_asksQuicklyWithNewKey() {
+            service.saveKey(NEW_KEY);
+
+            assertThat(catalog.askedQuickly()).containsExactly(NEW_KEY);
+            assertThat(catalog.asked()).isEmpty();
+        }
+
+        @Test
+        void rejectedWithoutEarlierKey_isRefusedAndStoresNothing() {
+            catalog.failsWith(ProviderFailure.KEY_REJECTED);
+
+            assertThatThrownBy(() -> service.saveKey(NEW_KEY))
+                    .isInstanceOf(InvalidValueException.class)
+                    .hasMessage("Anthropic did not accept the key: check it or create a new one");
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC)).isEmpty();
+        }
+
+        @Test
+        void rejectedOverEarlierKey_leavesItWithItsCheckAndModels() {
+            keys.save(acceptedEarlier());
+            catalog.failsWith(ProviderFailure.KEY_REJECTED);
+
+            assertThatThrownBy(() -> service.saveKey(NEW_KEY)).isInstanceOf(InvalidValueException.class);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC))
+                    .contains(ModelKeyFixture.create()
+                            .withCheck(EARLIER, KeyCheckOutcome.ACCEPTED)
+                            .withOffered(EARLIER, SONNET)
+                            .withVersion(0L)
+                            .build());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = ProviderFailure.class, names = "KEY_REJECTED", mode = EnumSource.Mode.EXCLUDE)
+        void unreachableWithoutEarlierKey_storesKeyUnchecked(ProviderFailure failure) {
+            catalog.failsWith(failure);
+
+            service.saveKey(NEW_KEY);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC))
+                    .contains(ModelKeyFixture.create()
+                            .withKey(NEW_KEY.value())
+                            .withSavedAt(NOW)
+                            .withCheck(NOW, KeyCheckOutcome.UNREACHABLE)
+                            .withVersion(0L)
+                            .build());
+        }
+
+        @Test
+        void unreachableOverEarlierKey_replacesItWithoutItsModels() {
+            keys.save(acceptedEarlier());
+            catalog.failsWith(ProviderFailure.UNAVAILABLE);
+
+            service.saveKey(NEW_KEY);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC))
+                    .contains(ModelKeyFixture.create()
+                            .withKey(NEW_KEY.value())
+                            .withSavedAt(NOW)
+                            .withCheck(NOW, KeyCheckOutcome.UNREACHABLE)
+                            .withVersion(1L)
+                            .build());
+        }
+
+        @Test
+        void keyDeletedWhileAsking_storesNewKey() {
+            keys.save(acceptedEarlier());
+            ModelKeyService racing = serviceOf(keys, new KeyDeletedWhileAsked(catalog, keys));
+
+            racing.saveKey(NEW_KEY);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC)).map(ModelKey::key).contains(NEW_KEY);
+        }
+
+        @Test
+        void anotherKeySavedWhileAsking_isReplacedByLaterWrite() {
+            ModelKeyService racing = serviceOf(keys, new KeySavedWhileAsked(catalog, keys));
+
+            racing.saveKey(NEW_KEY);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC))
+                    .contains(ModelKeyFixture.create()
+                            .withKey(NEW_KEY.value())
+                            .withSavedAt(NOW)
+                            .withCheck(NOW, KeyCheckOutcome.ACCEPTED)
+                            .withOffered(NOW)
+                            .withVersion(1L)
+                            .build());
+        }
+
+        @Test
+        void anotherWriteBetweenReadAndSave_isRetried() {
+            keys.save(ModelKeyFixture.create().build());
+            ModelKeyService racing = serviceOf(new KeyReplacedAfterFirstRead(keys), catalog);
+
+            racing.saveKey(LATER_KEY);
+
+            assertThat(keys.find(ProviderKind.ANTHROPIC))
+                    .contains(ModelKeyFixture.create()
+                            .withKey(LATER_KEY.value())
+                            .withSavedAt(NOW)
+                            .withCheck(NOW, KeyCheckOutcome.ACCEPTED)
+                            .withOffered(NOW)
+                            .withVersion(2L)
+                            .build());
+        }
     }
 
     @Nested
@@ -144,7 +258,7 @@ class ModelKeyServiceTest {
 
             assertThatThrownBy(service::checkKey)
                     .isInstanceOf(InvalidValueException.class)
-                    .hasMessage("Anthropic did not accept the key: replace it");
+                    .hasMessage("Anthropic did not accept the key: check it or create a new one");
         }
 
         @ParameterizedTest
@@ -177,24 +291,61 @@ class ModelKeyServiceTest {
         @Test
         void keyReplacedWhileAsking_leavesNewKeyUnchecked() {
             keys.save(ModelKeyFixture.create().build());
-            ModelKeyService racing = new ModelKeyService(
-                    new KeyReplacedAfterFirstRead(keys),
-                    new ModelSettingsService(
-                            new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
-                    catalog,
-                    new UnknownModelsLine(new FakeModelTables()),
-                    new MutableClock(NOW));
+            ModelKeyService racing = serviceOf(new KeyReplacedAfterFirstRead(keys), catalog);
 
             racing.checkKey();
 
             assertThat(keys.find(ProviderKind.ANTHROPIC).orElseThrow().check()).isNull();
         }
+    }
 
-        private ModelKey acceptedEarlier() {
-            return ModelKeyFixture.create()
-                    .withCheck(EARLIER, KeyCheckOutcome.ACCEPTED)
-                    .withOffered(EARLIER, SONNET)
-                    .build();
+    private static ModelKeyService serviceOf(ModelKeyRepository keys, ModelCatalog catalog) {
+        return new ModelKeyService(
+                keys,
+                new ModelSettingsService(
+                        new FakeModelSettingsRepository(), new PreferenceTables(Set.of(ProviderKind.ANTHROPIC))),
+                catalog,
+                new UnknownModelsLine(
+                        new FakeModelTables(ModelTableFixture.create().build())),
+                new MutableClock(NOW));
+    }
+
+    private static ModelKey acceptedEarlier() {
+        return ModelKeyFixture.create()
+                .withCheck(EARLIER, KeyCheckOutcome.ACCEPTED)
+                .withOffered(EARLIER, SONNET)
+                .build();
+    }
+
+    private static final class KeyDeletedWhileAsked extends ForwardingModelCatalog {
+
+        private final ModelKeyRepository keys;
+
+        KeyDeletedWhileAsked(ModelCatalog catalog, ModelKeyRepository keys) {
+            super(catalog);
+            this.keys = keys;
+        }
+
+        @Override
+        public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
+            keys.delete(provider);
+            return super.modelsQuickly(provider, key);
+        }
+    }
+
+    private static final class KeySavedWhileAsked extends ForwardingModelCatalog {
+
+        private final ModelKeyRepository keys;
+
+        KeySavedWhileAsked(ModelCatalog catalog, ModelKeyRepository keys) {
+            super(catalog);
+            this.keys = keys;
+        }
+
+        @Override
+        public List<OfferedModel> modelsQuickly(ProviderKind provider, ApiKey key) {
+            keys.save(ModelKey.replacing(provider, LATER_KEY, NOW, null));
+            return super.modelsQuickly(provider, key);
         }
     }
 

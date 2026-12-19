@@ -18,11 +18,19 @@ import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.ProviderKind;
 import io.github.akolpako.jobscrawler.domain.shared.InvalidValueException;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-/** Keeps the key of the provider the AI settings name. The last key saved wins. */
+/**
+ * Keeps the key of the provider the AI settings name. A new key is written once, after the provider answered about it
+ * and together with that answer; no write waits on the provider, and of two writes the later one wins.
+ */
 public class ModelKeyService implements ManageModelKeyUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ModelKeyService.class);
 
     private final ModelKeyRepository keys;
     private final ConfigureModelUseCase settings;
@@ -56,11 +64,34 @@ public class ModelKeyService implements ManageModelKeyUseCase {
     @Override
     public KeySummary saveKey(ApiKey key) {
         ProviderKind provider = provider();
+        Answer answer = askAboutNewKey(provider, key);
+        Instant now = clock.instant();
+        KeyCheck check = new KeyCheck(now, answer.outcome());
         return KeySummary.of(OptimisticRetry.call(() -> keys.save(ModelKey.replacing(
-                provider,
-                key,
-                clock.instant(),
-                keys.find(provider).map(ModelKey::version).orElse(null)))));
+                        provider,
+                        key,
+                        now,
+                        keys.find(provider).map(ModelKey::version).orElse(null))
+                .checked(check, answer.models()))));
+    }
+
+    // Someone waits at the form, so the provider is asked quickly; only its refusal keeps the key out of the store.
+    private Answer askAboutNewKey(ProviderKind provider, ApiKey key) {
+        try {
+            List<OfferedModel> models = catalog.modelsQuickly(provider, key);
+            unknownModels.log(provider, models);
+            return new Answer(KeyCheckOutcome.ACCEPTED, models);
+        } catch (ProviderException e) {
+            if (e.failure() == ProviderFailure.KEY_REJECTED) {
+                throw rejected(provider, e);
+            }
+            log.warn("The new key is stored unchecked: {}", e.getMessage());
+            return new Answer(KeyCheckOutcome.UNREACHABLE, List.of());
+        }
+    }
+
+    private static InvalidValueException rejected(ProviderKind provider, ProviderException cause) {
+        return new InvalidValueException(ModelRefusal.KEY_REJECTED.with(provider.display()), cause);
     }
 
     @Override
@@ -75,7 +106,7 @@ public class ModelKeyService implements ManageModelKeyUseCase {
                             () -> new InvalidValueException(ModelRefusal.KEY_MISSING.with(provider.display())));
         } catch (ProviderException e) {
             if (e.failure() == ProviderFailure.KEY_REJECTED) {
-                throw new InvalidValueException(ModelRefusal.KEY_REJECTED.with(provider.display()), e);
+                throw rejected(provider, e);
             }
             throw new ProviderUnreachableException(provider, e);
         }
@@ -122,4 +153,6 @@ public class ModelKeyService implements ManageModelKeyUseCase {
     public void deleteKey() {
         keys.delete(provider());
     }
+
+    private record Answer(KeyCheckOutcome outcome, List<OfferedModel> models) {}
 }

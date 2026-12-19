@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The key of the provider of the AI settings. No answer carries the key; saving it does not call the provider. */
+/**
+ * The key of the provider of the AI settings. No answer carries the key; saving it asks the provider about it first,
+ * and a key it refuses is not stored.
+ */
 @RestController
 @RequestMapping("/api/model/key")
 class ModelKeyController {

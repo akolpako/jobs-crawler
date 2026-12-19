@@ -16,6 +16,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderClient;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderClientContract;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderReply;
@@ -23,6 +25,7 @@ import io.github.akolpako.jobscrawler.adapter.out.model.ProviderRequest;
 import io.github.akolpako.jobscrawler.adapter.out.model.ProviderTurn;
 import io.github.akolpako.jobscrawler.adapter.out.model.ReplyTool;
 import io.github.akolpako.jobscrawler.adapter.out.model.SystemBlock;
+import io.github.akolpako.jobscrawler.application.fake.MutableClock;
 import io.github.akolpako.jobscrawler.application.port.out.model.CallCancel;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderException;
 import io.github.akolpako.jobscrawler.application.port.out.model.ProviderFailure;
@@ -31,7 +34,10 @@ import io.github.akolpako.jobscrawler.domain.fixture.OfferedModelFixture;
 import io.github.akolpako.jobscrawler.domain.model.OfferedModel;
 import io.github.akolpako.jobscrawler.domain.model.TokenUsage;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,14 +45,17 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ClassPathResource;
@@ -204,6 +213,108 @@ class AnthropicClientTest extends ProviderClientContract {
                 .andRespond(json("models-page-2.json"));
 
         assertThat(client.models(KEY)).hasSize(1);
+    }
+
+    @Nested
+    class Quickly {
+
+        @Test
+        void modelsQuickly_noAnswer_failsUnavailableAfterOneAttempt() {
+            server.expect(once(), anything()).andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+            assertThatThrownBy(() -> client.modelsQuickly(KEY))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        @Test
+        void modelsQuickly_firstPageTookTimeout_asksNoMorePages() {
+            MutableClock clock = new MutableClock(CLOCK.instant());
+            AnthropicClient slowly =
+                    new AnthropicClient(builder, JSON, waits::add, AnthropicHttp.MAX_RETRY_AFTER, clock);
+            server.expect(once(), requestTo(API + "/v1/models?limit=1000"))
+                    .andRespond(after(clock, AnthropicProperties.QUICK, json("models-page-1.json")));
+
+            assertThatThrownBy(() -> slowly.modelsQuickly(KEY))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        private ResponseCreator after(MutableClock clock, Duration taken, ResponseCreator answer) {
+            return request -> {
+                clock.advance(taken);
+                return answer.createResponse(request);
+            };
+        }
+    }
+
+    @Nested
+    @Timeout(20)
+    class SilentProvider {
+
+        private final CountDownLatch over = new CountDownLatch(1);
+        private HttpServer silent;
+
+        @BeforeEach
+        void listen() throws IOException {
+            silent = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+            silent.start();
+        }
+
+        @AfterEach
+        void stop() {
+            over.countDown();
+            silent.stop(0);
+        }
+
+        @Test
+        void modelsQuickly_noHeaders_failsUnavailable() {
+            silent.createContext("/", this::hang);
+
+            assertThatThrownBy(() -> impatient().modelsQuickly(KEY))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        @Test
+        void modelsQuickly_bodyStalls_failsUnavailable() {
+            silent.createContext("/", this::sendHeadersAndHang);
+
+            assertThatThrownBy(() -> impatient().modelsQuickly(KEY))
+                    .isInstanceOfSatisfying(
+                            ProviderException.class,
+                            e -> assertThat(e.failure()).isEqualTo(ProviderFailure.UNAVAILABLE));
+        }
+
+        private AnthropicClient impatient() {
+            URI address = URI.create("http://127.0.0.1:" + silent.getAddress().getPort());
+            return new AnthropicClient(
+                    RestClient.builder(),
+                    HttpClientSettings.defaults(),
+                    new AnthropicProperties(address, null, null, Duration.ofMillis(300)),
+                    JSON,
+                    CLOCK);
+        }
+
+        private void sendHeadersAndHang(HttpExchange exchange) throws IOException {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().write('{');
+            exchange.getResponseBody().flush();
+            hang(exchange);
+        }
+
+        private void hang(HttpExchange exchange) {
+            try {
+                over.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        }
     }
 
     @Nested

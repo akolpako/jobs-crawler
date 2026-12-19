@@ -94,6 +94,18 @@ class ModelKeyControllerTest {
     }
 
     @Test
+    void put_keyRejectedByProvider_returnsBadRequestWithoutKey() {
+        given(keys.saveKey(new ApiKey(ModelKeyFixture.KEY)))
+                .willThrow(new InvalidValueException(ModelRefusal.KEY_REJECTED.with(ProviderKind.ANTHROPIC.display())));
+
+        MvcTestResult result = put("{\"key\": \"" + ModelKeyFixture.KEY + "\"}");
+
+        ProblemAssert.assertThat(result)
+                .isProblem(HttpStatus.BAD_REQUEST, "Anthropic did not accept the key: check it or create a new one");
+        assertThat(result).bodyText().doesNotContain(SECRET_PART);
+    }
+
+    @Test
     void put_noKey_returnsBadRequest() {
         ProblemAssert.assertThat(put("{}")).isProblem(HttpStatus.BAD_REQUEST, "key is required");
     }
@@ -136,7 +148,7 @@ class ModelKeyControllerTest {
                 .willThrow(new InvalidValueException(ModelRefusal.KEY_REJECTED.with(ProviderKind.ANTHROPIC.display())));
 
         ProblemAssert.assertThat(mvc.post().uri("/api/model/key/check"))
-                .isProblem(HttpStatus.BAD_REQUEST, "Anthropic did not accept the key: replace it");
+                .isProblem(HttpStatus.BAD_REQUEST, "Anthropic did not accept the key: check it or create a new one");
     }
 
     @Test

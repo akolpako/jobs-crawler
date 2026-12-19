@@ -15,6 +15,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -60,6 +61,20 @@ final class AnthropicHttp {
         return call(key, HttpMethod.GET, path, null, CallCancel.NEVER);
     }
 
+    /** One attempt, for a caller who waits: no answer and a refusal both end it. */
+    JsonNode getOnce(ApiKey key, String path) {
+        Answer answer;
+        try {
+            answer = exchange(key, HttpMethod.GET, path, null);
+        } catch (ResourceAccessException | UncheckedIOException e) {
+            throw unanswered(path, e);
+        }
+        if (answer.status() / 100 != 2) {
+            throw failure(answer, path);
+        }
+        return parse(answer, path);
+    }
+
     JsonNode post(ApiKey key, String path, JsonNode body, CallCancel cancel) {
         return call(key, HttpMethod.POST, path, json.writeValueAsString(body), cancel);
     }
@@ -72,12 +87,10 @@ final class AnthropicHttp {
             try {
                 answer = exchange(key, method, path, body);
             } catch (ResourceAccessException e) {
-                String cause = e.getMostSpecificCause().getClass().getSimpleName();
                 if (unanswered++ == NETWORK_RETRIES) {
-                    throw new ProviderException(
-                            ProviderFailure.UNAVAILABLE, "Anthropic gave no answer to " + path + ": " + cause, e);
+                    throw unanswered(path, e);
                 }
-                log.warn("Anthropic gave no answer to {} ({}), trying again", path, cause);
+                log.warn("Anthropic gave no answer to {} ({}), trying again", path, causeOf(e));
                 continue;
             }
             if (answer.status() / 100 == 2) {
@@ -113,6 +126,15 @@ final class AnthropicHttp {
                 throw new UncheckedIOException(e);
             }
         });
+    }
+
+    private static ProviderException unanswered(String path, RuntimeException e) {
+        return new ProviderException(
+                ProviderFailure.UNAVAILABLE, "Anthropic gave no answer to " + path + ": " + causeOf(e), e);
+    }
+
+    private static String causeOf(RuntimeException e) {
+        return NestedExceptionUtils.getMostSpecificCause(e).getClass().getSimpleName();
     }
 
     private JsonNode parse(Answer answer, String path) {

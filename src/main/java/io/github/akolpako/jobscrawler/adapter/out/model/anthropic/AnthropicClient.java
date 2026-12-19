@@ -22,6 +22,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -51,7 +52,10 @@ public class AnthropicClient implements ProviderClient {
     private static final int PAGE = 1000;
 
     private final AnthropicHttp http;
+    private final AnthropicHttp quick;
+    private final Duration quickTimeout;
     private final JsonMapper json;
+    private final Clock clock;
 
     @Autowired
     public AnthropicClient(
@@ -60,15 +64,13 @@ public class AnthropicClient implements ProviderClient {
             AnthropicProperties properties,
             JsonMapper json,
             Clock clock) {
-        this(
-                builder.clone()
-                        .requestFactory(ClientHttpRequestFactoryBuilder.jdk()
-                                .build(settings.withTimeouts(properties.connect(), properties.read())))
-                        .baseUrl(properties.address().toString()),
-                json,
-                Thread::sleep,
-                POLL,
-                clock);
+        this.http = new AnthropicHttp(
+                restClient(builder, settings, properties, properties.read()), json, Thread::sleep, POLL, clock);
+        this.quick = new AnthropicHttp(
+                restClient(builder, settings, properties, properties.quick()), json, Thread::sleep, POLL, clock);
+        this.quickTimeout = properties.quick();
+        this.json = json;
+        this.clock = clock;
     }
 
     /**
@@ -77,7 +79,19 @@ public class AnthropicClient implements ProviderClient {
      */
     AnthropicClient(RestClient.Builder builder, JsonMapper json, Sleeper sleeper, Duration poll, Clock clock) {
         this.http = new AnthropicHttp(builder.build(), json, sleeper, poll, clock);
+        this.quick = http;
+        this.quickTimeout = AnthropicProperties.QUICK;
         this.json = json;
+        this.clock = clock;
+    }
+
+    private static RestClient restClient(
+            RestClient.Builder builder, HttpClientSettings settings, AnthropicProperties properties, Duration read) {
+        return builder.clone()
+                .requestFactory(
+                        ClientHttpRequestFactoryBuilder.jdk().build(settings.withTimeouts(properties.connect(), read)))
+                .baseUrl(properties.address().toString())
+                .build();
     }
 
     @Override
@@ -92,12 +106,29 @@ public class AnthropicClient implements ProviderClient {
 
     @Override
     public List<OfferedModel> models(ApiKey key) {
+        return allPages(path -> http.get(key, path));
+    }
+
+    // Every page has the timeout to itself, and none is asked once the whole list has taken that long.
+    @Override
+    public List<OfferedModel> modelsQuickly(ApiKey key) {
+        Instant deadline = clock.instant().plus(quickTimeout);
+        return allPages(path -> {
+            if (!clock.instant().isBefore(deadline)) {
+                throw new ProviderException(
+                        ProviderFailure.UNAVAILABLE, "Anthropic took too long to give the list of models");
+            }
+            return quick.getOnce(key, path);
+        });
+    }
+
+    private static List<OfferedModel> allPages(Function<String, JsonNode> ask) {
         List<OfferedModel> models = new ArrayList<>();
         String after = null;
         while (true) {
             String path = "/v1/models?limit=" + PAGE
                     + (after == null ? "" : "&after_id=" + URLEncoder.encode(after, StandardCharsets.UTF_8));
-            JsonNode page = http.get(key, path);
+            JsonNode page = ask.apply(path);
             for (JsonNode model : page.path("data")) {
                 OfferedModel offered = model(model);
                 if (offered != null) {

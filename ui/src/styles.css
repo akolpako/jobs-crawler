@@ -505,7 +505,6 @@
   }
 
   /* The routed screen follows its outlet; the outlet itself takes no grid cell. */
-  .work > router-outlet,
   .app-main > router-outlet,
   .screen > router-outlet {
     display: none;

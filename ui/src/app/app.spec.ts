@@ -1,8 +1,9 @@
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Route, Router } from '@angular/router';
+import { provideRouter, ResolveEnd, Route, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { filter, firstValueFrom } from 'rxjs';
 import { App } from './app';
 import { appWhenConfigured, onboardingWhenNeeded } from './onboarding/onboarding-gate';
 import { I18n } from './i18n/i18n';
@@ -54,8 +55,8 @@ describe('App', () => {
     skip.click();
 
     expect(skip.textContent?.trim()).toBe('Skip to content');
-    expect(document.activeElement).toBe(element.querySelector('main'));
-    expect(element.querySelector('main ng-component')).not.toBeNull();
+    expect(document.activeElement).toBe(element.querySelector('[role=main]'));
+    expect(element.querySelector('[role=main] ng-component')).not.toBeNull();
     element.remove();
   });
 
@@ -157,6 +158,50 @@ describe('App', () => {
     expect(element.querySelector('app-pipeline')).toBeNull();
     expect(element.querySelector('.app')?.classList).toContain('bare');
     expect(element.querySelector('router-outlet')).not.toBeNull();
+  });
+
+  it('builds Onboarding once, also while the next screen loads', async () => {
+    let built = 0;
+    @Component({ selector: 'app-counted-onboarding', template: '' })
+    class CountedOnboarding {
+      constructor() {
+        built++;
+      }
+    }
+    let loaded!: () => void;
+    const chunk = new Promise<typeof Blank>((resolve) => (loaded = () => resolve(Blank)));
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClientTesting(),
+        provideRouter([
+          { path: 'onboarding', component: CountedOnboarding },
+          { path: 'digest', loadComponent: () => chunk },
+        ]),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(App);
+    const element: HTMLElement = fixture.nativeElement;
+    await router.navigateByUrl('/onboarding');
+    TestBed.tick();
+    flushLogos();
+
+    const resolved = firstValueFrom(router.events.pipe(filter((e) => e instanceof ResolveEnd)));
+    const opened = router.navigateByUrl('/digest');
+    await resolved;
+    TestBed.tick();
+    const railAroundOnboarding = element.querySelector('app-rail');
+    loaded();
+    await opened;
+    TestBed.tick();
+    http.match('/api/pipeline').forEach((request) => request.flush(PIPELINE));
+    await fixture.whenStable();
+
+    expect(built).toBe(1);
+    expect(railAroundOnboarding).toBeNull();
+    expect(element.querySelector('app-rail')).not.toBeNull();
+    expect(element.querySelector('[role=main] ng-component')).not.toBeNull();
   });
 
   it('shows the strip with the open stage on a stage screen', async () => {

@@ -58,10 +58,16 @@ async function walkTo(page: Page, to: number): Promise<void> {
 }
 
 /** Pages `from` to `to` - 1 as they stand, the evaluation by the agent; page `to` open. */
-async function walkFrom(page: Page, from: number, to: number): Promise<void> {
+async function walkFrom(
+  page: Page,
+  from: number,
+  to: number,
+  words = { next: 'Next', agent: 'Agent' },
+): Promise<void> {
   for (let at = from; at < to; at++) {
-    if (at === 8) await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
-    await page.getByRole('button', { name: 'Next' }).click();
+    if (at === 8)
+      await page.locator('app-evaluate-step .mode label', { hasText: words.agent }).click();
+    await page.getByRole('button', { name: words.next }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   }
 }
@@ -72,6 +78,30 @@ async function exportedConfiguration(request: APIRequestContext) {
   expect(answer.status()).toBe(200);
   return { name: 'jobs-config.zip', mimeType: 'application/zip', buffer: await answer.body() };
 }
+
+/** The words of the other two languages that the way through Onboarding and into the app reads. */
+const OTHER_LANGUAGES = [
+  {
+    language: 'ru',
+    radio: /Русский/,
+    next: 'Дальше',
+    agent: 'Агент',
+    open: 'Открыть приложение',
+    digest: 'Сводка',
+    companies: 'Компании',
+    skip: 'К содержимому',
+  },
+  {
+    language: 'de',
+    radio: /Deutsch/,
+    next: 'Weiter',
+    agent: 'Agent',
+    open: 'App öffnen',
+    digest: 'Übersicht',
+    companies: 'Firmen',
+    skip: 'Zum Inhalt springen',
+  },
+];
 
 test.describe('Onboarding', () => {
   test('a database with settings opens the app, not Onboarding', async ({ page }) => {
@@ -168,10 +198,64 @@ test.describe('Onboarding', () => {
     await page.keyboard.press('Enter');
 
     await expect(page).toHaveURL(/\/digest$/);
+    await expect(page.locator('app-digest-page')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     expect((await request.get(`${SERVER}/api/settings`)).status()).toBe(200);
     expect(
       await page.evaluate(() => localStorage.getItem('jobs-crawler.onboarding.v2')),
     ).toBeNull();
+  });
+
+  for (const words of OTHER_LANGUAGES) {
+    test(`opens the app in ${words.language} at once, without a reload`, async ({
+      page,
+      request,
+    }) => {
+      await emptyDatabase(request);
+      await open(page);
+      await page.evaluate(() => document.body.setAttribute('data-first-load', ''));
+      await page.locator('app-language-step .lang', { hasText: words.radio }).click();
+      await expect(page.locator('html')).toHaveAttribute('lang', words.language);
+      await walkFrom(page, 1, 10, words);
+
+      await page.getByRole('button', { name: words.open }).click();
+
+      await expect(page.getByRole('heading', { level: 1, name: words.digest })).toBeVisible();
+      await expect(page).toHaveTitle(`${words.digest} · jobs-crawler`);
+      await expect(page.locator('html')).toHaveAttribute('lang', words.language);
+      await expect(page.locator('.skip-link')).toHaveText(words.skip);
+      await page.locator('app-rail').getByRole('link', { name: words.companies }).click();
+      await expect(page).toHaveTitle(`${words.companies} · jobs-crawler`);
+      await expect(page.locator('html')).toHaveAttribute('lang', words.language);
+      await expect(page.locator('body')).toHaveAttribute('data-first-load');
+    });
+  }
+
+  test('an imported configuration opens Digest in the language of the archive', async ({
+    page,
+    request,
+  }) => {
+    const settings = await request.get(`${SERVER}/api/settings`).then((r) => r.json());
+    const saved = await request.put(`${SERVER}/api/settings`, {
+      data: { ...settings, language: 'ru' },
+    });
+    expect(saved.status()).toBe(200);
+    const archive = await exportedConfiguration(request);
+    await emptyDatabase(request);
+    await open(page);
+
+    await page.locator('#import input[type=file]').setInputFiles(archive);
+    await page
+      .locator('app-import-preview')
+      .getByRole('button', { name: 'Import the configuration…' })
+      .click();
+    await page
+      .getByRole('alertdialog', { name: 'Import the configuration?' })
+      .getByRole('button', { name: 'Import the configuration' })
+      .click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Сводка' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ru');
   });
 
   test('only Spain: page 7 shows no Swiss site, and the write sends Spain alone', async ({

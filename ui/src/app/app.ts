@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { ResolveEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, ResolveEnd, Router, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { CompanyLogos } from './api/company-logos';
@@ -87,13 +87,19 @@ export class App {
     this.menu().some((item) => item.id === this.screen()) ? this.screen() : null,
   );
   /**
-   * Onboarding is a screen of its own: no rail, no strip. Known before the route is activated, so the shell is gone
-   * when its page comes.
+   * Onboarding is a screen of its own: no rail, no strip. The shell goes before its route is activated, so it is gone
+   * when its page comes, and comes back only once the next screen is in place, not around Onboarding while that screen
+   * loads.
    */
   protected readonly onboarding = toSignal(
     this.router.events.pipe(
-      filter((event) => event instanceof ResolveEnd),
-      map((event) => event.urlAfterRedirects.startsWith('/onboarding')),
+      filter((event) => event instanceof ResolveEnd || event instanceof NavigationEnd),
+      map((event) => ({
+        onboarding: event.urlAfterRedirects.startsWith('/onboarding'),
+        arrived: event instanceof NavigationEnd,
+      })),
+      filter(({ onboarding, arrived }) => onboarding || arrived),
+      map(({ onboarding }) => onboarding),
     ),
     { initialValue: false },
   );

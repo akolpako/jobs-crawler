@@ -688,6 +688,13 @@ export const ru: Catalog = {
         request_budget: 'Бюджет запросов',
       },
       exported: (at) => `выгружено ${at}`,
+      switchedOn: (s) => {
+        const from = s.count === 1 ? 'него' : 'них';
+        const then = s.schedule
+          ? `Вакансии с ${from} будут собираться сами по расписанию.`
+          : `Вакансии с ${from} собираются, только когда вы запускаете сбор.`;
+        return `Загрузка включит ${s.sites}. ${then}`;
+      },
       change: {
         settings: 'заменяются файлом',
         sources: 'источники файла заменяют ваши с тем же именем; остальные остаются',

@@ -9,6 +9,7 @@ import {
   configChange,
   exportedWords,
   scopeName,
+  switchedOnWords,
 } from '../archive-words';
 
 interface Line {
@@ -20,7 +21,8 @@ interface Line {
 
 /**
  * What an archive holds against what is stored, before the import: the kind of archive and when it was exported,
- * what the import does, a line a collection, and the way on. A configuration says what happens to each part.
+ * what the import does, the sites it switches on, a line a collection, and the way on. A configuration says what
+ * happens to each part.
  */
 @Component({
   selector: 'app-import-preview',
@@ -36,6 +38,9 @@ interface Line {
         <p class="what">
           <b>{{ w().imports }}</b> {{ w().importsText }}
         </p>
+      }
+      @if (switchedOn(); as sites) {
+        <p class="notice-warn switched-on">{{ sites }}</p>
       }
       <app-data-table [caption]="w().holds" [columns]="columns()" [rows]="rows()">
         <ng-template appCell="name" let-line
@@ -76,6 +81,9 @@ interface Line {
     }
     .what b {
       font-weight: 500;
+    }
+    .switched-on {
+      line-height: 1.5;
     }
     .inline-change {
       display: none;
@@ -119,6 +127,8 @@ export class ImportPreview {
     formats: this.i18n.formats(),
   }));
   readonly preview = input.required<Preview>();
+  /** The names of the sites by id, for those the import switches on. */
+  readonly sourceNames = input<Readonly<Record<string, string>>>({});
   /** While the import runs: nothing on the card can be pressed. */
   readonly busy = input(false);
   /** Why the last import did not go through; `null` for none. */
@@ -135,6 +145,9 @@ export class ImportPreview {
     ]
       .filter(Boolean)
       .join(' · '),
+  );
+  protected readonly switchedOn = computed(() =>
+    switchedOnWords(this.words(), this.preview(), this.sourceNames()),
   );
   protected readonly columns = computed<readonly Column[]>(() => {
     const c = this.w().columns;

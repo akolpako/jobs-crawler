@@ -31,3 +31,12 @@ export const CONFIG_PREVIEW: ImportPreview = {
   switchedOnSources: [],
   scheduleEnabled: false,
 };
+
+/** The part of `GET /api/sources` that gives the sites their names. */
+export const NAMED_SOURCES = [
+  { id: 'jobsch', badge: { name: 'jobs.ch', letter: 'J', color: '#1f4fd1' } },
+  { id: 'linkedin', badge: { name: 'LinkedIn', letter: 'in', color: '#0a66c2' } },
+];
+
+/** The names of `NAMED_SOURCES` by id. */
+export const SITE_NAMES = { jobsch: 'jobs.ch', linkedin: 'LinkedIn' };

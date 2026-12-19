@@ -40,6 +40,31 @@ async function criteriaVersion(request: APIRequestContext): Promise<number> {
   return (await (await request.get(`${SERVER}/api/criteria`)).json()).version;
 }
 
+async function source(request: APIRequestContext, id: string) {
+  const sources = await (await request.get(`${SERVER}/api/sources`)).json();
+  return sources.find((each: { id: string }) => each.id === id);
+}
+
+async function setEnabled(request: APIRequestContext, id: string, enabled: boolean) {
+  const { keywords, locations, limits, cardCheck, version } = await source(request, id);
+  const saved = await request.put(`${SERVER}/api/sources/${id}`, {
+    data: { enabled, keywords, locations, limits, cardCheck, version },
+  });
+  expect(saved.ok()).toBe(true);
+}
+
+/** A configuration with jobs.ch on in the file and off here again, so importing it switches the site on. */
+async function configurationSwitchingOnJobsCh(page: Page, request: APIRequestContext) {
+  await setEnabled(request, 'jobsch', true);
+  await open(page);
+  const file = await download(page, 'Configuration', 'jobs-config.zip');
+  await setEnabled(request, 'jobsch', false);
+  return file;
+}
+
+const SWITCHES_ON_JOBS_CH =
+  'The import switches on jobs.ch. It will be collected on the schedule by itself.';
+
 test.describe('Settings, export and import', () => {
   test('imports the configuration it exported after the question', async ({ page, request }) => {
     await open(page);
@@ -50,6 +75,7 @@ test.describe('Settings, export and import', () => {
     await expect(preview.getByRole('row', { name: /Criteria versions/ })).toContainText(
       'saved as version 2; nothing is evaluated again',
     );
+    await expect(preview.locator('.switched-on')).toHaveCount(0);
     await expectAccessible(page, 'app-export-page');
     await preview.getByRole('button', { name: 'Import the configuration…' }).click();
 
@@ -61,6 +87,20 @@ test.describe('Settings, export and import', () => {
       'Imported the configuration: the settings and',
     );
     expect(await criteriaVersion(request)).toBe(2);
+  });
+
+  test('names the site an import switches on before it does', async ({ page, request }) => {
+    await choose(page, await configurationSwitchingOnJobsCh(page, request));
+
+    const preview = page.locator('app-import-preview');
+    await expect(preview.locator('.switched-on')).toHaveText(SWITCHES_ON_JOBS_CH);
+    await preview.getByRole('button', { name: 'Import the configuration…' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Import the configuration?' });
+    await expect(question).toContainText(SWITCHES_ON_JOBS_CH);
+    await question.getByRole('button', { name: 'Import the configuration' }).click();
+
+    await expect(page.locator('app-export-page .notice-ok')).toBeVisible();
+    expect((await source(request, 'jobsch')).enabled).toBe(true);
   });
 
   test('replaces the database with the one it exported and loads the app anew', async ({
@@ -119,11 +159,10 @@ for (const [look, options] of Object.entries(LOOKS)) {
   test.describe(`export, ${look}`, () => {
     test.use(options);
 
-    test('looks as agreed with the preview of a configuration', async ({ page }) => {
+    test('looks as agreed with the preview of a configuration', async ({ page, request }) => {
       await page.clock.setFixedTime(FRIDAY_13_NOV_ZURICH);
-      await open(page);
-      await choose(page, await download(page, 'Configuration', 'jobs-config.zip'));
-      await expect(page.locator('app-import-preview')).toBeVisible();
+      await choose(page, await configurationSwitchingOnJobsCh(page, request));
+      await expect(page.locator('app-import-preview .switched-on')).toBeVisible();
 
       await expect(page).toHaveScreenshot(`export-${look}.png`, {
         fullPage: look === 'phone',

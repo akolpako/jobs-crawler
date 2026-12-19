@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ImportPreview as Preview } from '../../api/archive';
 import { expectBusy } from '../../api/write-testing';
-import { CONFIG_PREVIEW, FULL_PREVIEW } from '../archive-testing';
+import { CONFIG_PREVIEW, FULL_PREVIEW, SITE_NAMES } from '../archive-testing';
 import { ImportPreview } from './import-preview';
 
 describe('ImportPreview', () => {
@@ -70,6 +70,27 @@ describe('ImportPreview', () => {
       'saved as version 8; 86 evaluated vacancies are evaluated again',
     ]);
     expect(words(element.querySelector('th.wide'))).toBe('What happens');
+  });
+
+  it.each([CONFIG_PREVIEW, FULL_PREVIEW])(
+    'names above the table the sites a $scope import switches on',
+    (preview) => {
+      render({ ...preview, switchedOnSources: ['jobsch', 'linkedin'], scheduleEnabled: true });
+      fixture.componentRef.setInput('sourceNames', SITE_NAMES);
+      fixture.detectChanges();
+
+      const notice = element.querySelector('.what + .switched-on');
+      expect(words(notice)).toBe(
+        'The import switches on jobs.ch and LinkedIn. They will be collected on the schedule by themselves.',
+      );
+      expect(notice?.classList).toContain('notice-warn');
+    },
+  );
+
+  it('has no notice of sites when the import switches on none', () => {
+    render({ ...CONFIG_PREVIEW, scheduleEnabled: true });
+
+    expect(element.querySelector('.switched-on')).toBeNull();
   });
 
   it('presses nothing while the import runs', () => {

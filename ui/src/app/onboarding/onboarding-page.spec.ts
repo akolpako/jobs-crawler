@@ -11,7 +11,7 @@ import { flushProblem } from '../api/problem-testing';
 import { Settings } from '../api/settings';
 import { I18n } from '../i18n/i18n';
 import { PAGE_LOAD } from '../routing/stale-build';
-import { CONFIG_PREVIEW, FULL_PREVIEW } from '../settings/archive-testing';
+import { CONFIG_PREVIEW, FULL_PREVIEW, NAMED_SOURCES } from '../settings/archive-testing';
 import { RELOAD_MS } from '../settings/archive-import/archive-import';
 import { Confirmation } from '../shared/confirm/confirmation';
 import { Spider } from '../shared/spider/spider';
@@ -206,6 +206,21 @@ describe('OnboardingPage', () => {
       await open(0);
 
       expect(element.querySelector('.warn')).toBeNull();
+    });
+
+    it('names the sites an import into an empty installation switches on', async () => {
+      await open();
+      await choose(ARCHIVE);
+      http
+        .expectOne('/api/import/preview')
+        .flush({ ...CONFIG_PREVIEW, switchedOnSources: ['jobsch', 'linkedin'] });
+      await turn();
+      http.expectOne('/api/sources').flush(NAMED_SOURCES);
+      await turn();
+
+      expect(words(element.querySelector('app-import-preview .switched-on'))).toBe(
+        'The import switches on jobs.ch and LinkedIn. They are collected only when you start a collection.',
+      );
     });
 
     it('says that the vacancies already stored stay', async () => {

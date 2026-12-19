@@ -1176,6 +1176,29 @@ class EvaluationToolsTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"placeholder", " N/A. ", "-"})
+    void submitRating_ratingWithFillerSummary_answersError(String summary) {
+        ToolCallAssert.assertThat(mcp.call(
+                        "evaluation_submit_rating",
+                        Map.of(
+                                "batchId",
+                                "b2",
+                                "ratings",
+                                List.of(Map.of(
+                                        "vacancyId",
+                                        "v1",
+                                        "plus",
+                                        List.of(1),
+                                        "minus",
+                                        List.of(),
+                                        "summary",
+                                        summary)))))
+                .isError("Stelle v1: summary ist nur ein Platzhalter; eine Bewertung braucht eine Zeile dazu, was der "
+                        + "Job ist und warum er passt oder nicht");
+        verify(evaluate, never()).submitRating(any(), anyList());
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"plus", "minus"})
     void submitRating_ratingWithoutPlusOrMinus_answersWhatToGive(String given) {
         ToolCallAssert.assertThat(mcp.call(

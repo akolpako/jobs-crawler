@@ -83,6 +83,9 @@ record RatingInput(
         if (line == null) {
             throw new InvalidValueException(McpRefusal.SUMMARY_NEEDED.with(id));
         }
+        if (RatingVerdict.isFillerSummary(line)) {
+            throw new InvalidValueException(McpRefusal.SUMMARY_FILLER.with(id));
+        }
         if (givenPlus == null || givenMinus == null) {
             throw new InvalidValueException(McpRefusal.PLUS_AND_MINUS_NEEDED.with(id));
         }

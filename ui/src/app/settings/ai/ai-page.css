@@ -233,12 +233,19 @@ fieldset {
   justify-content: space-between;
   font-size: var(--t-body);
 }
-.key-line .set {
+.key-line .set,
+.key-line .refused {
   color: var(--plus);
   font-weight: 500;
 }
+.key-line .refused {
+  color: var(--red);
+}
 .key-line code {
   font: var(--t-meta) var(--font-num);
+}
+.key-answer > p {
+  margin: 8px 0 0;
 }
 .sec-body > .check {
   margin-top: 12px;

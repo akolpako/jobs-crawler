@@ -63,41 +63,14 @@ describe('AiKeyCard', () => {
     expect(button('Cancel')).toBeUndefined();
   });
 
-  it('saves the key and checks it at once', async () => {
-    await open(NO_KEY);
-
-    await typeKey();
-    const put = http.expectOne({ method: 'PUT', url: '/api/model/key' });
-    expect(put.request.body).toEqual({ key: TYPED });
-    put.flush(KEY);
-    const check = await vi.waitFor(() =>
-      http.expectOne({ method: 'POST', url: '/api/model/key/check' }),
-    );
-    await fixture.whenStable();
-    expect(text('.result')).toBe('Checking…');
-    check.flush(ACCEPTED_KEY);
-    await checkAnswered();
-
-    expect(text('.key-line')).toContain('Set · …Xq7d · saved 5 Dec 2026');
-    expect(text('.result')).toMatch(/^Accepted · models: 3 · checked 5 Dec 2026, \d\d:20$/);
-    expect(emitted).toEqual([KEY, ACCEPTED_KEY]);
-  });
-
-  it('says the server refused a key of the wrong form', async () => {
-    await open(NO_KEY);
-
-    await typeKey();
-    flushProblem(
-      http.expectOne({ method: 'PUT', url: '/api/model/key' }),
-      400,
-      'This is not an API key.',
-    );
-    await vi.waitFor(() => expect(text('.notice-error')).toBe('This is not an API key.'));
-  });
-
   it.each([
-    [400, 'rejected', 'Anthropic did not accept the key. Replace it.', 'bad'],
-    [503, 'unreachable', 'Anthropic could not be reached. Try again later.', 'warn'],
+    [400, 'rejected', 'Replace it with a key that Anthropic accepts.', 'bad'],
+    [
+      503,
+      'unreachable',
+      'The key is saved but not checked: Anthropic could not be reached. “Check key” checks it.',
+      'warn',
+    ],
   ] as const)(
     'reads the stored outcome after a check answered %i',
     async (status, outcome, said, kind) => {
@@ -145,15 +118,49 @@ describe('AiKeyCard', () => {
 
   describe('Save key', () => {
     const PUT = { method: 'PUT', url: '/api/model/key' };
+    const REFUSED = 'Anthropic did not accept the key: check it or create a new one';
+
+    function field(): HTMLInputElement {
+      return element.querySelector<HTMLInputElement>('input[type=password]')!;
+    }
+
+    async function openInPage(key: ModelKey): Promise<void> {
+      await open(key);
+      document.body.appendChild(element);
+    }
+
+    async function replaceWithTyped(): Promise<void> {
+      button('Replace').click();
+      await fixture.whenStable();
+      await typeKey();
+    }
+
+    async function refuse(): Promise<void> {
+      flushProblem(http.expectOne(PUT), 400, REFUSED);
+      await vi.waitFor(() => expect(text('#ai-key-error')).toBe(REFUSED));
+    }
 
     afterEach(() => element.remove());
 
-    it('sends one request for a press and Enter in the field, and keeps the key typed after a refusal', async () => {
-      await open(NO_KEY);
-      document.body.appendChild(element);
-      const field = element.querySelector<HTMLInputElement>('input[type=password]')!;
-      field.value = TYPED;
-      field.dispatchEvent(new Event('input'));
+    it('asks for no second check and gives the focus to Check key', async () => {
+      await openInPage(NO_KEY);
+      await typeKey();
+      field().focus();
+
+      const put = http.expectOne(PUT);
+      expect(put.request.body).toEqual({ key: TYPED });
+      put.flush(ACCEPTED_KEY);
+      await vi.waitFor(() => expect(document.activeElement).toBe(button('Check key')));
+
+      expect(text('.key-line')).toContain('Set · …Xq7d · saved 5 Dec 2026');
+      expect(text('.result')).toMatch(/^Accepted · models: 3 · checked 5 Dec 2026, \d\d:20$/);
+      expect(emitted).toEqual([ACCEPTED_KEY]);
+    });
+
+    it('says that the key is being checked, is sent once and keeps the focus', async () => {
+      await openInPage(NO_KEY);
+      field().value = TYPED;
+      field().dispatchEvent(new Event('input'));
       await fixture.whenStable();
       button('Save key').focus();
 
@@ -164,11 +171,101 @@ describe('AiKeyCard', () => {
 
       expectBusy(button('Save key'));
       expect(document.activeElement).toBe(button('Save key'));
-      expect(field.disabled).toBe(true);
-      flushProblem(put, 400, 'This is not an API key.');
-      await vi.waitFor(() => expectIdle(button('Save key')));
-      expect(element.querySelector<HTMLInputElement>('input[type=password]')!.value).toBe(TYPED);
+      expect(field().readOnly).toBe(true);
+      expect(field().disabled).toBe(false);
+      expect(text('.key-answer[aria-live=polite]')).toBe('Checking…');
+      put.flush(ACCEPTED_KEY);
+      await checkAnswered();
     });
+
+    it('says a refusal at the field and keeps what was typed, without a key', async () => {
+      await openInPage(NO_KEY);
+      await typeKey();
+
+      await refuse();
+
+      expect(element.querySelector('.key-answer[aria-live=polite] #ai-key-error')).not.toBeNull();
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+      expect(field().getAttribute('aria-describedby')).toBe('ai-key-error ai-key-hint');
+      expect(field().value).toBe(TYPED);
+      expect(field().readOnly).toBe(false);
+      expect(element.querySelector('.key-line')).toBeNull();
+      expect(emitted).toEqual([]);
+    });
+
+    it('takes the refusal back once the key typed changes', async () => {
+      await openInPage(NO_KEY);
+      await typeKey();
+      await refuse();
+
+      field().value = `${TYPED}9`;
+      field().dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+
+      expect(element.querySelector('#ai-key-error')).toBeNull();
+      expect(field().getAttribute('aria-invalid')).toBeNull();
+      expect(field().getAttribute('aria-describedby')).toBe('ai-key-hint');
+    });
+
+    it('returns to the earlier key with Cancel after its replacement is refused', async () => {
+      await openInPage(ACCEPTED_KEY);
+      await replaceWithTyped();
+      await refuse();
+
+      button('Cancel').click();
+      await vi.waitFor(() => expect(document.activeElement).toBe(button('Replace')));
+
+      expect(text('.key-line')).toContain('Set · …Xq7d');
+      expect(text('.result')).toMatch(/^Accepted/);
+      expect(emitted).toEqual([]);
+      button('Replace').click();
+      await vi.waitFor(() => expect(document.activeElement).toBe(field()));
+      expect(field().value).toBe('');
+      expect(element.querySelector('#ai-key-error')).toBeNull();
+    });
+
+    it('says a failure of the server apart from the field', async () => {
+      await openInPage(NO_KEY);
+      await typeKey();
+
+      flushProblem(http.expectOne(PUT), 503, 'Boom.');
+      await vi.waitFor(() => expect(element.querySelector('.notice-error')).not.toBeNull());
+
+      expect(element.querySelector('#ai-key-error')).toBeNull();
+      expect(field().getAttribute('aria-invalid')).toBeNull();
+      expect(field().value).toBe(TYPED);
+    });
+
+    it('says that a key the provider could not be asked about is saved but not checked', async () => {
+      await openInPage(NO_KEY);
+      await typeKey();
+      field().focus();
+
+      http.expectOne(PUT).flush({ ...ACCEPTED_KEY, checkOutcome: 'unreachable' });
+      await vi.waitFor(() => expect(document.activeElement).toBe(button('Check key')));
+
+      expect(text('.result')).toBe(
+        'The key is saved but not checked: Anthropic could not be reached. “Check key” checks it.',
+      );
+      expect(element.querySelector('.result')!.classList).toContain('warn');
+      expect(button('Check key').getAttribute('aria-describedby')).toBe('ai-key-result');
+    });
+  });
+
+  it('does not call a key the provider refused set, and keeps it', async () => {
+    await open({ ...ACCEPTED_KEY, checkOutcome: 'rejected' });
+
+    expect(text('.key-line .refused')).toBe('Not accepted');
+    expect(text('.key-line')).toContain('Not accepted · …Xq7d · saved 5 Dec 2026');
+    expect(element.querySelector('.key-line .set')).toBeNull();
+    expect(text('.result')).toBe('Replace it with a key that Anthropic accepts.');
+  });
+
+  it('calls a key that was never checked set, and claims no check', async () => {
+    await open(KEY);
+
+    expect(text('.key-line .set')).toBe('Set');
+    expect(text('.result')).toBe('');
   });
 
   it('keeps the key in use while a new one is typed, until Cancel', async () => {

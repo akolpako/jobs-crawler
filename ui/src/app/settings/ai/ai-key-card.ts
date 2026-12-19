@@ -1,18 +1,30 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { JobsApi } from '../../api/jobs-api';
 import { ModelKey } from '../../api/model';
 import { problemMessage } from '../../api/problem';
 import { I18n } from '../../i18n/i18n';
 import { Confirm } from '../../shared/confirm/confirm';
 import { Question } from '../../shared/confirm/question';
+import { focusWhenRendered } from '../../shared/focus';
 import { WriteControl } from '../../shared/writes';
 
 /**
  * The key of the provider, saved apart from the form of the models. Without a key it is a password field; once saved
- * it is one line with Replace, Delete and Check key, and the whole key is never shown again. Saving checks the key at
- * once. A refused or unreachable check is stored by the server too, so the card reads the key again and shows the
- * outcome from it.
+ * it is one line with Replace, Delete and Check key, and the whole key is never shown again. The server asks the
+ * provider before it stores a key: a refused one stays in the form with the refusal at the field, one the provider
+ * could not be asked about is stored as not checked. Check key asks again about the stored key; the server stores a
+ * refusal or an unreachable provider then too, so the card reads the key again and shows the outcome from it.
  */
 @Component({
   selector: 'app-ai-key-card',
@@ -33,10 +45,11 @@ import { WriteControl } from '../../shared/writes';
                 type="password"
                 autocomplete="off"
                 spellcheck="false"
-                aria-describedby="ai-key-hint"
-                [disabled]="busy()"
+                [attr.aria-invalid]="refusal() ? 'true' : null"
+                [attr.aria-describedby]="refusal() ? 'ai-key-error ai-key-hint' : 'ai-key-hint'"
+                [readOnly]="busy()"
                 [value]="typed()"
-                (input)="typed.set(field.value)"
+                (input)="type(field.value)"
               />
             </label>
             <button
@@ -53,6 +66,13 @@ import { WriteControl } from '../../shared/writes';
               </button>
             }
           </form>
+          <div class="key-answer" aria-live="polite">
+            @if (saving()) {
+              <p class="result">{{ w().checking }}</p>
+            } @else if (refusal(); as text) {
+              <p class="notice-error" id="ai-key-error">{{ text }}</p>
+            }
+          </div>
           <p class="note" id="ai-key-hint">{{ w().hint }}</p>
           @if (key().set) {
             <p class="note">{{ w().stays }}</p>
@@ -60,13 +80,24 @@ import { WriteControl } from '../../shared/writes';
         } @else {
           <div class="key-line">
             <span>
-              <b class="set">{{ w().set }}</b> · <code>…{{ key().hint }}</code>
+              @if (key().checkOutcome === 'rejected') {
+                <b class="refused">{{ w().notAccepted }}</b>
+              } @else {
+                <b class="set">{{ w().set }}</b>
+              }
+              · <code>…{{ key().hint }}</code>
               @if (key().savedAt; as savedAt) {
                 · {{ w().saved(formats().date(savedAt)) }}
               }
             </span>
             <span class="acts">
-              <button type="button" class="btn" [appWrite]="busy()" (click)="replace()">
+              <button
+                #replaceButton
+                type="button"
+                class="btn"
+                [appWrite]="busy()"
+                (click)="replace()"
+              >
                 {{ w().replace }}
               </button>
               <button type="button" class="btn danger" [appWrite]="busy()" (click)="askDelete()">
@@ -75,10 +106,17 @@ import { WriteControl } from '../../shared/writes';
             </span>
           </div>
           <div class="check">
-            <button type="button" class="btn" [appWrite]="busy()" (click)="check()">
+            <button
+              #checkButton
+              type="button"
+              class="btn"
+              aria-describedby="ai-key-result"
+              [appWrite]="busy()"
+              (click)="check()"
+            >
               {{ w().check }}
             </button>
-            <span class="result" [class]="outcome()?.kind ?? ''" role="status">{{
+            <span class="result" id="ai-key-result" [class]="outcome()?.kind ?? ''" role="status">{{
               outcome()?.text ?? ''
             }}</span>
           </div>
@@ -102,6 +140,11 @@ export class AiKeyCard {
   protected readonly t = this.i18n.t;
   protected readonly formats = this.i18n.formats;
   protected readonly w = computed(() => this.t().settings.ai.key);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly field = viewChild<ElementRef<HTMLInputElement>>('field');
+  private readonly checkButton = viewChild<ElementRef<HTMLButtonElement>>('checkButton');
+  private readonly replaceButton = viewChild<ElementRef<HTMLButtonElement>>('replaceButton');
 
   readonly key = input.required<ModelKey>();
   /** How many models the provider gave the key at its last check. */
@@ -115,6 +158,8 @@ export class AiKeyCard {
   protected readonly saving = signal(false);
   protected readonly busy = computed(() => this.checking() || this.saving());
   protected readonly message = signal<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  /** The server's words of a key it did not take, said at the field until the key typed changes. */
+  protected readonly refusal = signal<string | null>(null);
   protected readonly question = signal<Question | null>(null);
 
   protected readonly outcome = computed<{ kind: string; text: string } | null>(() => {
@@ -135,15 +180,23 @@ export class AiKeyCard {
     }
   });
 
+  protected type(value: string): void {
+    this.typed.set(value);
+    this.refusal.set(null);
+  }
+
   protected replace(): void {
     this.message.set(null);
-    this.typed.set('');
+    this.type('');
     this.replacing.set(true);
+    this.focus(this.field);
   }
 
   protected cancel(): void {
-    this.typed.set('');
+    this.type('');
+    this.message.set(null);
     this.replacing.set(false);
+    this.focus(this.replaceButton);
   }
 
   protected async saveKey(event: Event): Promise<void> {
@@ -151,18 +204,39 @@ export class AiKeyCard {
     const value = this.typed().trim();
     if (!value || this.busy()) return;
     this.message.set(null);
+    this.refusal.set(null);
     this.saving.set(true);
     try {
-      this.changed.emit(await this.api.saveModelKey(value));
+      const saved = await this.api.saveModelKey(value);
+      const held = this.holdsFocus();
+      this.changed.emit(saved);
       this.typed.set('');
       this.replacing.set(false);
+      if (held) this.focus(this.checkButton);
     } catch (error) {
-      this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
-      return;
+      this.sayUnsaved(error);
     } finally {
       this.saving.set(false);
     }
-    await this.check();
+  }
+
+  /** A 400 is about the key typed and is said at its field; anything else is a failure of the save. */
+  private sayUnsaved(error: unknown): void {
+    const text = problemMessage(error, this.t().problem);
+    if (error instanceof HttpErrorResponse && error.status === 400) {
+      this.refusal.set(text);
+      return;
+    }
+    this.message.set({ kind: 'error', text });
+  }
+
+  private holdsFocus(): boolean {
+    return this.host.contains(this.host.ownerDocument.activeElement);
+  }
+
+  /** What had the focus is gone with the form or the line of the key: the next control takes it. */
+  private focus(control: () => ElementRef<HTMLElement> | undefined): void {
+    focusWhenRendered(this.injector, () => control()?.nativeElement ?? null);
   }
 
   protected async check(): Promise<void> {
@@ -206,8 +280,11 @@ export class AiKeyCard {
     this.message.set(null);
     this.saving.set(true);
     try {
-      this.changed.emit(await this.api.deleteModelKey());
+      const deleted = await this.api.deleteModelKey();
+      const held = this.holdsFocus();
+      this.changed.emit(deleted);
       this.message.set({ kind: 'ok', text: this.w().deleted });
+      if (held) this.focus(this.field);
     } catch (error) {
       this.message.set({ kind: 'error', text: problemMessage(error, this.t().problem) });
     } finally {

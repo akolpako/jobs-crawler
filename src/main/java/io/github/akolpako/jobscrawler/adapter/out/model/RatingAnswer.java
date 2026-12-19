@@ -18,8 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The input of the tool {@code submit_rating}, in the shape of the input of {@code evaluation_submit_rating} without
  * the batch id. A fault of content goes back to the model to correct: a rating without {@code plus} or {@code minus} or
- * with a filler for its summary, and a finding or a quote of a number they do not have, since only these numbers make the score. A fault of form is put
- * right: an empty finding or quote and a second one for a number are left out, for the rest see {@link AnswerWords}.
+ * with a filler for its summary, and a finding or a quote of a number they do not have, since only these numbers make
+ * the score. A fault of form is put right: an empty finding or quote and a second one for a number are left out, for
+ * the rest see {@link AnswerWords}.
  */
 record RatingAnswer(@Nullable List<JsonNode> ratings) {
 

@@ -18,7 +18,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 
 - Switzerland with jobs.ch, SwissDevJobs and LinkedIn; Spain with Tecnoempleo and LinkedIn.
 - Each site has its own search words, locations and limits: pages per search, texts per run, the pause between requests, the time between runs and requests a day.
-- A collection starts at the button or on a schedule. A site that blocks a request is left alone for 6 hours, and for up to 48 when it happens again and again.
+- A collection starts at the button or on a schedule. A site that blocks a request is left alone for 6 hours, and for up to 48 when it happens again and again. If the site itself asks for a longer wait, it gets up to 7 days.
 - Titles you do not want are dropped, and the same vacancy from several sites is merged. Vacancies that wait for you are checked again and closed when the site has taken them down.
 
 **Evaluating**

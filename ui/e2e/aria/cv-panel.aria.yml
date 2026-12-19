@@ -17,5 +17,5 @@
     - listitem:
       - paragraph: Headline Name your role and your main skill in the first line (e2e)
       - group: More
-  - text: /Checked \d+ Dec/
+  - text: /Checked \d+ Dec · Opus 5\.5 · \$\d+\.\d+/
   - button "Check again"

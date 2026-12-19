@@ -389,6 +389,141 @@ describe('AiPage', () => {
     });
   });
 
+  describe('the model of CV advice', () => {
+    const WHY = 'The recommendations are written by the strong model of the tier above.';
+    const MANUAL: ModelSettings = {
+      ...SETTINGS,
+      mode: 'manual',
+      tier: null,
+      smallModel: HAIKU,
+      largeModel: SONNET,
+    };
+
+    function named(): string {
+      return text(element.querySelector('#ai-advice-model'));
+    }
+
+    function tip(): string | null {
+      return checkbox('CV advice').closest('label')!.getAttribute('aria-description');
+    }
+
+    function described(): string {
+      return checkbox('CV advice')
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => text(element.querySelector(`#${id}`)))
+        .join(' ');
+    }
+
+    async function choose(field: string, value: string): Promise<void> {
+      const control = element.querySelector<HTMLInputElement>(field)!;
+      control.value = value;
+      control.dispatchEvent(new Event('input'));
+      control.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+    }
+
+    it.each([
+      ['economy', 'Sonnet 5.5'],
+      ['balanced', 'Opus 5.5'],
+      ['quality', 'Opus 5.5'],
+    ])('is the strong model of the tier above the unsaved %s', async (value, name) => {
+      await open();
+
+      await pick(value);
+
+      expect(named()).toBe(name);
+    });
+
+    it.each(['economy', 'balanced'])('is explained in the tooltip under %s', async (value) => {
+      await open();
+
+      await pick(value);
+
+      expect(tip()).toContain('to Anthropic for recommendations.');
+      expect(tip()).toContain(WHY);
+    });
+
+    it.each(['quality', 'manual'])('needs no explanation under %s', async (value) => {
+      await open();
+
+      await pick(value);
+
+      expect(tip()).toContain('to Anthropic for recommendations.');
+      expect(tip()).not.toContain(WHY);
+    });
+
+    it('describes the switch, which keeps its name, with the model and why', async () => {
+      await open();
+
+      expect(text(checkbox('CV advice').closest('label'))).toBe('CV advice');
+      expect(described()).toContain('Opus 5.5');
+      expect(described()).toContain(WHY);
+    });
+
+    it('is the stand-in when the key may not use the first model of the tier above', async () => {
+      await open(
+        checked(
+          [HAIKU, SONNET],
+          [
+            tier('economy', HAIKU, HAIKU),
+            tier('balanced', HAIKU, SONNET),
+            tier('quality', SONNET, SONNET, { large: OPUS }),
+          ],
+        ),
+      );
+
+      expect(named()).toBe('Sonnet 5.5');
+    });
+
+    it('is not named when the tier above has no model', async () => {
+      await open(
+        checked(
+          [HAIKU],
+          [
+            tier('economy', HAIKU, HAIKU),
+            tier('balanced', null, null),
+            tier('quality', null, null),
+          ],
+        ),
+      );
+      await pick('economy');
+
+      expect(named()).toBe('');
+    });
+
+    it('is the strong model chosen under Manual, before Save', async () => {
+      await open(CHECKED, ACCEPTED_KEY, MANUAL);
+      expect(named()).toBe('Sonnet 5.5');
+
+      await choose('#ai-large', OPUS);
+
+      expect(named()).toBe('Opus 5.5');
+    });
+
+    it('is not named under Manual while no strong model is chosen', async () => {
+      await open(EXPECTED, KEY, MANUAL);
+
+      await choose('#ai-large', '');
+
+      expect(named()).toBe('');
+    });
+
+    it('is not named under Manual when the key may not use the saved model', async () => {
+      await open(CHECKED, ACCEPTED_KEY, { ...MANUAL, largeModel: 'claude-opus-4' });
+
+      expect(named()).toBe('');
+    });
+
+    it('is not named with the switch off', async () => {
+      await open();
+
+      await toggle('CV advice');
+
+      expect(named()).toBe('');
+    });
+  });
+
   describe('Manual', () => {
     it('starts from the models of the tier chosen before', async () => {
       await open();
@@ -515,7 +650,7 @@ describe('AiPage', () => {
       await open(CHECKED, ACCEPTED_KEY, { ...SETTINGS, cvAdvice: false });
 
       expect(checkbox('CV advice').checked).toBe(false);
-      expect(checkbox('CV advice').parentElement!.getAttribute('aria-description')).toBe(
+      expect(checkbox('CV advice').parentElement!.getAttribute('aria-description')).toContain(
         'Send the text of your CV (without e-mail, phone and links) to Anthropic for recommendations.',
       );
     });

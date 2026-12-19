@@ -38,6 +38,10 @@ describe('CvAdvicePart', () => {
     return tipOf(element.querySelector(`${selector} .st`)!) ?? '';
   }
 
+  function finished(): string {
+    return text(element.querySelector('.foot > span'));
+  }
+
   function button(): HTMLButtonElement | null {
     return element.querySelector('.foot button');
   }
@@ -73,21 +77,24 @@ describe('CvAdvicePart', () => {
     );
   });
 
-  it('dates the done recommendations, signs them in the bubble and asks again', () => {
+  it('dates the done recommendations with their model and cost and asks again', () => {
     render(REVIEWED);
 
-    const checked = element.querySelector<HTMLElement>('.foot .checked')!;
-    expect(text(checked)).toBe('Checked 6 Dec');
-    expect(checked.tabIndex).toBe(0);
-    expect(tipOf(checked)).toBe('By Sonnet 5.5 for $0.04');
+    expect(finished()).toBe('Checked 6 Dec · Sonnet 5.5 · $0.04');
     expect(text(button())).toBe('Check again');
     expect(button()!.classList).not.toContain('primary');
   });
 
-  it('signs the recommendations of the agent', () => {
+  it('dates the recommendations of the agent without a model or a price', () => {
     render({ ...REVIEWED, by: 'agent', model: 'claude-opus-5-5', costUsd: null });
 
-    expect(tipOf(element.querySelector('.foot .checked')!)).toBe('By the agent, /jobs prepare');
+    expect(finished()).toBe('Checked 6 Dec · by the agent, /jobs prepare');
+  });
+
+  it('leaves out a cost the server cannot price', () => {
+    render({ ...REVIEWED, model: 'claude-opus-5-5', costUsd: null });
+
+    expect(finished()).toBe('Checked 6 Dec · Opus 5.5');
   });
 
   it('says Claude reads the CV while it runs, the time in the bubble, and offers no button', () => {
@@ -165,7 +172,7 @@ describe('CvAdvicePart', () => {
   it('keeps the done recommendations dated once the key is gone, without a button', () => {
     render(REVIEWED, KEY_MISSING);
 
-    expect(text(element.querySelector('.foot .checked'))).toBe('Checked 6 Dec');
+    expect(finished()).toBe('Checked 6 Dec · Sonnet 5.5 · $0.04');
     expect(button()).toBeNull();
     expect(element.querySelector('app-attention')).toBeNull();
   });

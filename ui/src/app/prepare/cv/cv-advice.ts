@@ -40,8 +40,9 @@ interface Retry {
 /**
  * The recommendations of the model in one of the states of their call, each one phrase: what stops it (no key, CV
  * advice off) as a row with the button to Settings → AI, not asked yet as the button alone, running as a line, failed
- * as a row with the fix, and done as the recommendations (projected) with the day they were checked and Check again.
- * Done ones stay when a blocker comes later, without the button. The price and who wrote them are in the bubbles.
+ * as a row with the fix, and done as the recommendations (projected) with the day they were checked, the model and what
+ * it cost, or the agent that wrote them, and Check again. Done ones stay when a blocker comes later, without the button.
+ * The price of the next call is in the bubble of its button.
  */
 @Component({
   selector: 'app-cv-advice',
@@ -52,7 +53,10 @@ interface Retry {
     @if (c.state === 'done') {
       <ng-content />
       <div class="foot">
-        <span class="checked" [appTip]="signature()" tipReach>{{ checked() }}</span>
+        <span
+          ><span class="checked">{{ checked() }}</span
+          >{{ signature() }}</span
+        >
         @if (advice().blockedBy === null) {
           <button
             type="button"
@@ -124,10 +128,6 @@ interface Retry {
       color: var(--faint);
       font-size: var(--t-meta);
     }
-    .checked {
-      border-radius: var(--r-s);
-      cursor: default;
-    }
     app-attention,
     app-load-problem {
       display: block;
@@ -193,12 +193,20 @@ export class CvAdvicePart {
     return this.t().cv.advice.checked(at ? shortDay(this.i18n.formats(), at) : '');
   });
 
-  /** `By Sonnet 5.5 for $0.04` or `By the agent, /jobs prepare`. */
+  /**
+   * What follows the day: ` · Sonnet 5.5 · $0.04`, without a cost the server cannot price, or
+   * ` · by the agent, /jobs prepare`.
+   */
   protected readonly signature = computed(() => {
-    const w = this.t().cv.advice;
     const call = this.call();
-    if (call.by === 'agent') return w.byAgent;
-    return w.byModel(call.model ? modelName(call.model) : '', usd(call.costUsd));
+    const parts =
+      call.by === 'agent'
+        ? [this.t().cv.advice.byAgent]
+        : [call.model ? modelName(call.model) : '', call.costUsd === null ? '' : usd(call.costUsd)];
+    return parts
+      .filter(Boolean)
+      .map((part) => ` · ${part}`)
+      .join('');
   });
 
   private readonly reason = computed(() => this.call().reason ?? '');

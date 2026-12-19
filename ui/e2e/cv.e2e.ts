@@ -152,7 +152,7 @@ for (const look of [
         fullPage: true,
         mask: await dayMasks(page, {
           'app-cv-panel .file div span': 260,
-          'app-cv-advice .foot .checked': 170,
+          'app-cv-advice .foot .checked': 100,
         }),
       });
       await expectStructure(panel(page), 'cv-panel.aria.yml');

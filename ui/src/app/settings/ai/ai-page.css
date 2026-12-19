@@ -172,6 +172,12 @@ fieldset {
   gap: 8px;
   justify-items: start;
 }
+.advice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
 .savebar {
   margin: 24px -28px 0;
 }

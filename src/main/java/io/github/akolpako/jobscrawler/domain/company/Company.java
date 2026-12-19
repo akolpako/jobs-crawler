@@ -333,7 +333,8 @@ public record Company(
     }
 
     /**
-     * A brief in markdown; every fact carries its source and date.
+     * A brief in plain text: short paragraphs and "- " lines, with no other markup (no bold, headings or links in
+     * brackets); every fact carries its source and date.
      *
      * @param checkedAt when the facts were gathered
      */

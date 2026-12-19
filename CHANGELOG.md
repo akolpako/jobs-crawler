@@ -33,6 +33,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 
 - Review shows each vacancy with the reasons for its score. You shortlist it, or reject it with a reason.
 - Applied keeps a timeline of each application and reminds you to follow up after 14 quiet days. The app never applies or writes to anyone for you.
+- A company brief is plain text, paragraphs and lists: Markdown signs in it, also in a brief stored before, are not shown.
 
 **Your CV**
 

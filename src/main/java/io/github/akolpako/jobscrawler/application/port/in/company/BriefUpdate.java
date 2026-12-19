@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A brief the agent wrote and what it found.
  *
- * @param text           markdown; every fact with its source and date
+ * @param text           plain text in short paragraphs and "- " lines, with no other markup (no bold, headings
+ *                       or links in brackets); every fact with its source and date
  * @param redFlags       {@code null} to keep the stored red flags; otherwise they replace them, empty clears them
  * @param rating         {@code null} to keep the stored employer rating
  * @param interviewStyle {@code null} to keep the stored interview style

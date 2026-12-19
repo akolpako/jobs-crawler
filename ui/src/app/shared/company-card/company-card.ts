@@ -1,16 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { booleanAttribute, Component, computed, inject, input } from '@angular/core';
-import { LineBlock, lineBlocks } from '../text-lines';
 import { More } from '../more/more';
 import { Catalog } from '../../i18n/en';
 import { I18n } from '../../i18n/i18n';
+import { briefBlocks, splitLead } from './brief-text';
 
 /** How a company interviews, as the API keys it. */
 export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
 
 /**
  * The brief of the company the agent wrote, as paragraphs and lists the way a vacancy text is split; empty until one
- * exists. `short` shows its first sentence and the known facts, the rest behind one disclosure.
+ * exists. Markdown signs are not shown. `short` shows its first sentence and the known facts, the rest behind one
+ * disclosure.
  */
 @Component({
   selector: 'app-company-card',
@@ -19,11 +20,11 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
     <ng-template #text let-blocks>
       @for (block of blocks; track $index) {
         @if (block.kind === 'p') {
-          <p>{{ block.line }}</p>
+          <p>{{ block.line.text }}</p>
         } @else {
           <ul>
             @for (item of block.items; track $index) {
-              <li>{{ item }}</li>
+              <li>{{ item.text }}</li>
             }
           </ul>
         }
@@ -101,7 +102,7 @@ export type InterviewStyle = keyof Catalog['shared']['interviewStyles'];
 })
 export class CompanyCard {
   protected readonly t = inject(I18n).t;
-  /** `null` until the agent wrote a brief; lines that start with `- ` are a list. */
+  /** `null` until the agent wrote a brief; lines that start with `- `, `* ` or `+ ` are a list. */
   readonly brief = input.required<string | null>();
   /** Headcount; `null` when unknown. */
   readonly size = input<string | null>(null);
@@ -111,7 +112,7 @@ export class CompanyCard {
   readonly interviewStyle = input<InterviewStyle | null>(null);
   readonly short = input(false, { transform: booleanAttribute });
 
-  protected readonly blocks = computed(() => lineBlocks(this.brief() ?? '', (line) => line));
+  protected readonly blocks = computed(() => briefBlocks(this.brief() ?? ''));
   /** What shows at once and what waits behind the disclosure. */
   protected readonly shown = computed(() =>
     this.short() ? splitLead(this.blocks()) : { lead: this.blocks(), rest: [] },
@@ -128,16 +129,4 @@ export class CompanyCard {
     const style = this.interviewStyle();
     return style === null ? null : this.t().shared.interviewStyles[style];
   }
-}
-
-/** The first sentence of a brief, and the rest of it: the rest of that paragraph, then the other blocks. */
-function splitLead(blocks: readonly LineBlock<string>[]): {
-  lead: LineBlock<string>[];
-  rest: LineBlock<string>[];
-} {
-  const [first, ...others] = blocks;
-  if (first?.kind !== 'p') return { lead: first ? [first] : [], rest: others };
-  const [sentence, ...more] = first.line.split(/(?<=[.!?])\s+/);
-  const tail: LineBlock<string>[] = more.length > 0 ? [{ kind: 'p', line: more.join(' ') }] : [];
-  return { lead: [{ kind: 'p', line: sentence }], rest: [...tail, ...others] };
 }

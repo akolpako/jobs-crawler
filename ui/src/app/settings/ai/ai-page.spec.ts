@@ -651,18 +651,12 @@ describe('AiPage', () => {
     await fixture.whenStable();
 
     element.querySelector('.key-form')!.dispatchEvent(new Event('submit'));
-    http.expectOne({ method: 'PUT', url: '/api/model/key' }).flush(KEY);
-    await vi.waitFor(() =>
-      http.expectOne({ method: 'POST', url: '/api/model/key/check' }).flush(ACCEPTED_KEY),
-    );
-    const reads = await vi.waitFor(() => {
+    http.expectOne({ method: 'PUT', url: '/api/model/key' }).flush(ACCEPTED_KEY);
+    const read = await vi.waitFor(() => {
       TestBed.tick();
-      const open = http.match((request) => request.url === '/api/model/choices');
-      expect(open).toHaveLength(2);
-      return open;
+      return http.expectOne((request) => request.url === '/api/model/choices');
     });
-    expect(reads[0].cancelled).toBe(true);
-    reads[1].flush(CHECKED);
+    read.flush(CHECKED);
     pipelineReads().forEach((read) => read.flush(PIPELINE));
     await fixture.whenStable();
 
@@ -677,11 +671,11 @@ describe('AiPage', () => {
     await fixture.whenStable();
 
     element.querySelector('.key-form')!.dispatchEvent(new Event('submit'));
-    http.expectOne({ method: 'PUT', url: '/api/model/key' }).flush(KEY);
-    await vi.waitFor(() => http.expectOne({ method: 'POST', url: '/api/model/key/check' }));
-    TestBed.tick();
-
-    expect(pipelineReads().filter((read) => !read.cancelled)).toHaveLength(1);
+    http.expectOne({ method: 'PUT', url: '/api/model/key' }).flush(ACCEPTED_KEY);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(pipelineReads()).toHaveLength(1);
+    });
     http.match(() => true);
   });
 

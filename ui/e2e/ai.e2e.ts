@@ -6,6 +6,8 @@ import { dayMasks, expect, expectAccessible, SERVER, test, withoutBubble } from 
  * provider answers its check, and nothing leaves the machine.
  */
 const KEY = 'sk-ant-e2e-invented-0000-Xq7d';
+const REFUSED_KEY = 'sk-ant-e2e-invented-rejected';
+const REFUSAL = 'Anthropic did not accept the key: check it or create a new one';
 
 async function open(page: Page): Promise<void> {
   await page.goto('/settings/ai');
@@ -25,8 +27,8 @@ function result(page: Page) {
   return page.locator('app-ai-key-card .result');
 }
 
-function keyMessage(page: Page) {
-  return page.locator('app-ai-key-card .message');
+function keyError(page: Page) {
+  return page.locator('#ai-key-error');
 }
 
 function foot(page: Page) {
@@ -70,7 +72,7 @@ test.describe('Settings, AI', () => {
     await expectAccessible(page, 'app-ai-page');
   });
 
-  test('a saved key is checked at once and gives the tiers their models', async ({ page }) => {
+  test('a saved key is checked and gives the tiers their models', async ({ page }) => {
     await open(page);
 
     await saveKey(page, KEY);
@@ -94,14 +96,19 @@ test.describe('Settings, AI', () => {
 
   test('does not store a key the provider refuses', async ({ page }) => {
     await open(page);
+    const field = page.getByRole('textbox', { name: 'API key', exact: true });
 
-    await saveKey(page, 'sk-ant-e2e-invented-rejected');
+    await field.fill(REFUSED_KEY);
+    await field.press('Enter');
 
-    await expect(keyMessage(page)).toHaveText(
-      'Anthropic did not accept the key: check it or create a new one',
-    );
+    await expect(keyError(page)).toHaveText(REFUSAL);
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(REFUSED_KEY);
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAccessibleDescription(new RegExp(`^${REFUSAL}`));
+    await expectAccessible(page, 'app-ai-page');
     await page.reload();
-    await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toBeVisible();
+    await expect(field).toBeVisible();
     await expect(page.locator('app-ai-key-card')).not.toContainText('Set ·');
     await expect(tier(page, /^Balanced/)).toHaveAttribute('aria-description', /expected$/);
   });
@@ -112,12 +119,15 @@ test.describe('Settings, AI', () => {
     await expect(result(page)).toContainText('Accepted · models: 4');
 
     await page.getByRole('button', { name: 'Replace' }).click();
-    await page.getByLabel('New API key').fill('sk-ant-e2e-invented-rejected');
+    await page.getByLabel('New API key').fill(REFUSED_KEY);
     await page.getByRole('button', { name: 'Save key' }).click();
+    await expect(keyError(page)).toHaveText(REFUSAL);
+    await expect(page.getByLabel('New API key')).toHaveValue(REFUSED_KEY);
+    await page.getByRole('button', { name: 'Cancel' }).click();
 
-    await expect(keyMessage(page)).toHaveText(
-      'Anthropic did not accept the key: check it or create a new one',
-    );
+    await expect(page.getByRole('button', { name: 'Replace' })).toBeFocused();
+    await expect(page.locator('app-ai-key-card')).toContainText('Set · …Xq7d');
+    await expect(result(page)).toContainText('Accepted · models: 4');
     await page.reload();
     await expect(page.locator('app-ai-key-card')).toContainText('Set · …Xq7d');
   });
@@ -127,7 +137,10 @@ test.describe('Settings, AI', () => {
 
     await saveKey(page, 'sk-ant-e2e-invented-offline');
 
-    await expect(result(page)).toHaveText('Anthropic could not be reached. Try again later.');
+    await expect(result(page)).toHaveText(
+      'The key is saved but not checked: Anthropic could not be reached. “Check key” checks it.',
+    );
+    await expect(page.getByRole('button', { name: 'Check key' })).toBeFocused();
     await expect(page.getByText('Models not confirmed yet.')).toBeVisible();
     await expectAccessible(page, 'app-ai-page');
   });
@@ -213,7 +226,7 @@ test.describe('Settings, AI', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
 
     await expect(page.getByText('The key is deleted.')).toBeVisible();
-    await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'API key', exact: true })).toBeFocused();
   });
 
   test('says the settings could not be read and offers Retry', async ({ page }) => {

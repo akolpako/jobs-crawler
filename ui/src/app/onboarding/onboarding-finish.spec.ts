@@ -359,9 +359,8 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       await turn();
       const saved = http.expectOne({ method: 'PUT', url: '/api/model/key' });
       expect(saved.request.body).toEqual({ key: 'sk-ant-example-0000000000000000' });
-      saved.flush({ ...ACCEPTED_KEY, checkOutcome: null });
+      saved.flush(ACCEPTED_KEY);
       await turn();
-      http.expectOne('/api/model/key/check').flush(ACCEPTED_KEY);
       await click(element.querySelector<HTMLInputElement>('input[name=ob-tier][value=quality]')!);
 
       expect(localStorage.getItem(DRAFT_KEY)).not.toContain('sk-ant');

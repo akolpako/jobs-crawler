@@ -216,6 +216,7 @@ export const en = {
         save: 'Save key',
         cancel: 'Cancel',
         set: 'Set',
+        notAccepted: 'Not accepted',
         saved: (day: string) => `saved ${day}`,
         replace: 'Replace',
         delete: 'Delete',
@@ -223,8 +224,9 @@ export const en = {
         checking: 'Checking…',
         accepted: (models: number, at: string) =>
           `Accepted · models: ${num(models)} · checked ${at}`,
-        rejected: 'Anthropic did not accept the key. Replace it.',
-        unreachable: 'Anthropic could not be reached. Try again later.',
+        rejected: 'Replace it with a key that Anthropic accepts.',
+        unreachable:
+          'The key is saved but not checked: Anthropic could not be reached. “Check key” checks it.',
         deleteTitle: 'Delete the API key?',
         deleteText:
           'The built-in evaluation stops working until a new key is saved. The chat is not affected. To make the key useless, revoke it in the Anthropic console.',

@@ -211,6 +211,7 @@ export const de: Catalog = {
         save: 'Schlüssel speichern',
         cancel: 'Abbrechen',
         set: 'Gesetzt',
+        notAccepted: 'Nicht angenommen',
         saved: (day: string) => `gespeichert ${day}`,
         replace: 'Ersetzen',
         delete: 'Löschen',
@@ -218,8 +219,9 @@ export const de: Catalog = {
         checking: 'Prüfe…',
         accepted: (models: number, at: string) =>
           `Angenommen · Modelle: ${num(models)} · geprüft ${at}`,
-        rejected: 'Anthropic hat den Schlüssel nicht angenommen. Ersetzen Sie ihn.',
-        unreachable: 'Anthropic war nicht erreichbar. Versuchen Sie es später.',
+        rejected: 'Ersetzen Sie ihn durch einen Schlüssel, den Anthropic annimmt.',
+        unreachable:
+          'Der Schlüssel ist gespeichert, aber nicht geprüft: Anthropic war nicht erreichbar. „Schlüssel prüfen“ prüft ihn.',
         deleteTitle: 'API-Schlüssel löschen?',
         deleteText:
           'Die eingebaute Bewertung funktioniert erst wieder mit einem neuen Schlüssel. Der Chat ist nicht betroffen. Damit der Schlüssel nutzlos wird, widerrufen Sie ihn in der Anthropic-Konsole.',

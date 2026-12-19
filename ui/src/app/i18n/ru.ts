@@ -216,6 +216,7 @@ export const ru: Catalog = {
         save: 'Сохранить ключ',
         cancel: 'Отмена',
         set: 'Задан',
+        notAccepted: 'Не принят',
         saved: (day: string) => `сохранён ${day}`,
         replace: 'Заменить',
         delete: 'Удалить',
@@ -223,8 +224,9 @@ export const ru: Catalog = {
         checking: 'Проверяю…',
         accepted: (models: number, at: string) =>
           `Принят · моделей: ${num(models)} · проверен ${at}`,
-        rejected: 'Anthropic не принял ключ. Замените его.',
-        unreachable: 'Anthropic недоступен. Попробуйте позже.',
+        rejected: 'Замените его ключом, который Anthropic примет.',
+        unreachable:
+          'Ключ сохранён, но не проверен: Anthropic недоступен. Проверить его можно кнопкой «Проверить ключ».',
         deleteTitle: 'Удалить API-ключ?',
         deleteText:
           'Встроенная оценка перестанет работать, пока не сохранён новый ключ. Чат это не затронет. Чтобы ключ стал бесполезен, отзовите его в консоли Anthropic.',

@@ -4,6 +4,7 @@ import static io.github.akolpako.jobscrawler.application.fake.StoredVacancies.st
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.akolpako.jobscrawler.EmbeddedMongoConfiguration;
+import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.out.company.CompanyRepository;
 import io.github.akolpako.jobscrawler.application.port.out.config.SettingsRepository;
@@ -101,6 +102,9 @@ class ArchiveImportIntegrationTest {
     private ApplicationRepository applications;
 
     @Autowired
+    private ConfigureUseCase configure;
+
+    @Autowired
     private ModelSettingsRepository modelSettings;
 
     @Autowired
@@ -123,6 +127,7 @@ class ArchiveImportIntegrationTest {
 
     @Test
     void importArchive_fullIntoCleanDatabase_storesAsManyDocumentsAsManifestCounts() throws IOException {
+        configure.addMissingSources();
         byte[] archive = exportFull();
         deleteEveryDocument();
 
@@ -171,6 +176,27 @@ class ArchiveImportIntegrationTest {
         assertThat(runs.findById(running.id()))
                 .get(RunAssert.RUN)
                 .hasFailedWith("The server stopped while the run was in progress");
+    }
+
+    @Test
+    void importArchive_fullWithoutOneSource_showsItSwitchedOffAtOnce() {
+        sources.save(SourceConfigFixture.create().withId("jobsch").build());
+        configure.addMissingSources();
+        sources.delete(sources.findById("tecnoempleo").orElseThrow());
+        byte[] archive = exportFull();
+
+        assertThat(mvc.post().uri("/api/import").contentType(ZIP).content(archive))
+                .hasStatusOk();
+
+        MvcTestResult listed = mvc.get().uri("/api/sources").exchange();
+        assertThat(listed)
+                .bodyJson()
+                .extractingPath("$[?(@.id == 'tecnoempleo')].enabled")
+                .isEqualTo(List.of(false));
+        assertThat(listed)
+                .bodyJson()
+                .extractingPath("$[?(@.id == 'jobsch')].enabled")
+                .isEqualTo(List.of(true));
     }
 
     @Test

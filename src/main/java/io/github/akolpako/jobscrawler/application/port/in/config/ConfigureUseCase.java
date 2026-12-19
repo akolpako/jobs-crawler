@@ -56,7 +56,8 @@ public interface ConfigureUseCase {
 
     /**
      * Stores the default config of every adapter that has none, switched off; called on startup after
-     * the preset, which may give its own. A config another instance stored first is left as it is.
+     * the preset, which may give its own, and after a full import. A config another instance stored first is left as
+     * it is.
      *
      * @return the ids of the sources added, ordered
      */

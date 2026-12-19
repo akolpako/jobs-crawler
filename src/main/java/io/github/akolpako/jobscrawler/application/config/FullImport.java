@@ -3,6 +3,7 @@ package io.github.akolpako.jobscrawler.application.config;
 import io.github.akolpako.jobscrawler.application.port.in.collect.CollectionInProgressException;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveImport;
 import io.github.akolpako.jobscrawler.application.port.in.config.ArchiveScope;
+import io.github.akolpako.jobscrawler.application.port.in.config.ConfigureUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.config.MigrateSchemaUseCase;
 import io.github.akolpako.jobscrawler.application.port.in.evaluation.EvaluationRunningException;
 import io.github.akolpako.jobscrawler.application.port.out.collect.CollectLock;
@@ -11,6 +12,7 @@ import io.github.akolpako.jobscrawler.application.port.out.config.DatabaseArchiv
 import io.github.akolpako.jobscrawler.application.port.out.config.SchemaStore;
 import io.github.akolpako.jobscrawler.application.port.out.evaluation.EvaluateLock;
 import java.nio.file.Path;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,8 +21,9 @@ import org.slf4j.LoggerFactory;
  * held, so that neither writes in between, and then does what a start does: the schema steps from the archive's
  * schema on, the collect runs, the runs of the built-in evaluation and the calls for CV advice the archive holds
  * {@code running} failed, the
- * indexes. The schema number goes down to the archive's before the
- * collections are replaced: an import cut short leaves a number from which the next start runs the steps again.
+ * indexes, and the default config, switched off, of every source adapter the archive holds no config of. The schema
+ * number goes down to the archive's before the collections are replaced: an import cut short leaves a number from which
+ * the next start runs the steps again.
  */
 public class FullImport {
 
@@ -29,13 +32,19 @@ public class FullImport {
     private final DatabaseArchiveLoader loader;
     private final SchemaStore schema;
     private final MigrateSchemaUseCase migrate;
+    private final ConfigureUseCase configure;
     private final ImportLocks locks;
 
     public FullImport(
-            DatabaseArchiveLoader loader, SchemaStore schema, MigrateSchemaUseCase migrate, ImportLocks locks) {
+            DatabaseArchiveLoader loader,
+            SchemaStore schema,
+            MigrateSchemaUseCase migrate,
+            ConfigureUseCase configure,
+            ImportLocks locks) {
         this.loader = loader;
         this.schema = schema;
         this.migrate = migrate;
+        this.configure = configure;
         this.locks = locks;
     }
 
@@ -69,6 +78,7 @@ public class FullImport {
                     + locks.evaluateJournal().closeInterrupted()
                     + locks.cvAdviceJournal().closeAllInterrupted();
             loader.createIndexes();
+            addMissingSources();
             log.info(
                     "Imported a full archive of schema {}, now at schema {}: {}; {} interrupted run(s) failed",
                     manifest.schemaVersion(),
@@ -79,6 +89,13 @@ public class FullImport {
         } finally {
             loader.discard();
             held.release();
+        }
+    }
+
+    private void addMissingSources() {
+        List<String> added = configure.addMissingSources();
+        if (!added.isEmpty()) {
+            log.info("Added switched off sources for the adapters without a config: {}", added);
         }
     }
 }

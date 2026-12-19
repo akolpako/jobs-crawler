@@ -1125,6 +1125,7 @@ describe('EvaluatePage', () => {
       '9 taken: 8 passed, 1 filtered',
     ],
     ['filter', 'running', 9, 0, 0, '9 taken', '9 taken'],
+    ['filter', 'ok', 0, 0, 0, '0 taken', '0 taken'],
     ['filter', 'ok', 37, 37, null, '37 evaluated', '37 evaluated'],
     ['rating', 'ok', 9, 6, null, '6 of 9 evaluated', '6 of 9 evaluated'],
   ] as const)(
@@ -1150,14 +1151,17 @@ describe('EvaluatePage', () => {
   });
 
   it.each([
-    ['running', 4, 'The server sent back 2 answers'],
-    ['ok', 3, 'The server sent back 2 answers'],
+    ['running', 4, 4],
+    ['ok', 4, 3],
+    ['ok', 0, 0],
   ] as const)(
-    'does not say the agent corrected its answers: the run is %s, %i of 4 came back',
-    async (status, submitted, line) => {
-      await openAgentRun({ status, counters: counted(4, submitted, 0), errors: REFUSALS });
+    'does not say the agent corrected its answers: the run is %s, %i taken, %i back',
+    async (status, taken, submitted) => {
+      await openAgentRun({ status, counters: counted(taken, submitted, 0), errors: REFUSALS });
 
-      expect(element.querySelector('[pane] app-more summary')?.textContent?.trim()).toBe(line);
+      expect(element.querySelector('[pane] app-more summary')?.textContent?.trim()).toBe(
+        'The server sent back 2 answers',
+      );
     },
   );
 

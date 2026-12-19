@@ -67,11 +67,17 @@ function agentDid(t: Catalog, run: Run): string {
   return submitted < taken ? w.evaluatedOf(submitted, taken) : w.evaluatedCount(submitted);
 }
 
+/** A record the server opens for a refused answer alone takes nothing, so nothing of it came back. */
+function allCameBack(run: Run): boolean {
+  const { submitted, taken } = run.counters;
+  return taken > 0 && submitted >= taken;
+}
+
 /** The line of a row: the number taken is left out once the run is over and all of it came back. */
 function agentSummary(t: Catalog, run: Run): string {
-  const { submitted, taken, rejected } = run.counters;
-  const allBack = run.status !== 'running' && submitted >= taken;
-  return allBack && rejected !== null ? splitWords(t, run, rejected) : agentDid(t, run);
+  const { rejected } = run.counters;
+  const over = run.status !== 'running' && allCameBack(run);
+  return over && rejected !== null ? splitWords(t, run, rejected) : agentDid(t, run);
 }
 
 function runRow(t: Catalog, f: Formats, run: Run): RunRow {
@@ -399,7 +405,7 @@ export class EvaluationRunsView {
   protected refusalsLine(run: Run): string {
     const w = this.t().evaluate.runs;
     const count = run.errors.length;
-    const corrected = run.status === 'ok' && run.counters.submitted >= run.counters.taken;
+    const corrected = run.status === 'ok' && allCameBack(run);
     return corrected ? w.refusalsCorrected(count) : w.refusals(count);
   }
 

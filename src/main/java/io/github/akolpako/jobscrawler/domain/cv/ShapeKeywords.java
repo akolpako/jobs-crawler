@@ -13,13 +13,13 @@ import java.util.regex.Pattern;
  * The technical names of a vacancy told by their shape, without a model: a word of capitals ({@code AWS}), a capital
  * inside a word ({@code PostgreSQL}), a digit or {@code . + #} inside a word ({@code Node.js}, {@code C#},
  * {@code K8s}). Company forms, places, abbreviations of prose and language levels have the same shape and are left
- * out by a stop list.
+ * out by a stop list; words of a heading set in capitals are told by {@link CapitalsHeadings}.
  */
 final class ShapeKeywords {
 
     static final int MAX = 40;
 
-    private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}.+#]*");
+    static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}.+#]*");
 
     static final Set<String> STOP = Set.of(
             "ag", "gmbh", "sa", "sarl", "sàrl", "kg", "se", "inc", "ltd", "llc", "plc", "ch", "eu", "us", "usa", "uk",
@@ -30,22 +30,23 @@ final class ShapeKeywords {
     private ShapeKeywords() {}
 
     static List<String> of(String text) {
+        Set<String> abbreviations = CapitalsHeadings.abbreviations(text);
         Map<String, String> terms = new LinkedHashMap<>();
         Matcher tokens = TOKEN.matcher(text);
         while (tokens.find() && terms.size() < MAX) {
             String token = trimTrailingDots(tokens.group());
-            if (isTechnical(token) && !STOP.contains(token.toLowerCase(Locale.ROOT))) {
-                terms.putIfAbsent(CvTerms.normalize(token), token);
+            String key = CvTerms.normalize(token);
+            boolean technical = hasOtherShape(token) || allCapitals(token) && abbreviations.contains(key);
+            if (technical && !STOP.contains(token.toLowerCase(Locale.ROOT))) {
+                terms.putIfAbsent(key, token);
             }
         }
         return new ArrayList<>(terms.values());
     }
 
-    static boolean isTechnical(String token) {
-        if (token.chars().noneMatch(Character::isLetter)) {
-            return false;
-        }
-        return allCapitals(token) || capitalInside(token) || markInside(token);
+    /** A shape no heading gives a word. */
+    private static boolean hasOtherShape(String token) {
+        return token.chars().anyMatch(Character::isLetter) && (capitalInside(token) || markInside(token));
     }
 
     private static boolean allCapitals(String token) {
@@ -72,7 +73,7 @@ final class ShapeKeywords {
         return false;
     }
 
-    private static String trimTrailingDots(String token) {
+    static String trimTrailingDots(String token) {
         int end = token.length();
         while (end > 1 && token.charAt(end - 1) == '.') {
             end--;

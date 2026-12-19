@@ -215,9 +215,10 @@ public class EvaluationTools {
             rating gives plus and minus, [] when none applies: only these numbers make the score, plusFound, \
             minusFound and minusQuotes only add to them and are refused for a number not there. The \
             server scores the sum of the weights into a band (criteria.scoring). A company's red flag younger \
-            than 12 months is a minus of the criteria when they have one: mark it yourself. For each minus the text shows, give in \
-            minusQuotes one short sentence of the text that shows it, copied character for character; the UI marks \
-            it in the text. A minus found by what the text leaves out (no salary given) needs no quote. A quote \
+            than 12 months is a minus of the criteria when they have one: mark it yourself. Give in minusQuotes one entry for \
+            every number in minus: one short sentence of the text that shows it, copied character for character; the UI \
+            marks it in the text. A minus the text does not show in words (no salary given, a company's red flag) gets \
+            an empty quote, never a made-up or loosely related sentence. A quote \
             that is not in the text is dropped and listed in quotesNotFound; the rating is stored anyway. A vacancy that plainly fails a hard rule of the criteria after all (another \
             country, a required language) is rejected instead of rated: give reject with the \
             hard rule key and a word-for-word quote from the text, role, city or company, plus and minus empty \

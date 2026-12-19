@@ -20,14 +20,17 @@ public sealed interface RatingReply {
     String stopReason();
 
     /**
-     * @param invalid the ratings not in the shape asked for; the others stand
-     * @param unnamed how many parts of the answer named nothing they are about; they are dropped
+     * @param invalid  the ratings not in the shape asked for; the others stand
+     * @param unquoted the ratings {@code invalid} names only because a minus has neither a quote nor an empty one; they
+     *                 may be stored as they are when the model gives no better ones
+     * @param unnamed  how many parts of the answer named nothing they are about; they are dropped
      */
     record Answered(
             List<RatingSubmission> ratings,
             TokenUsage usage,
             String answer,
             List<InvalidPart> invalid,
+            List<RatingSubmission> unquoted,
             @Nullable String stopReason,
             int unnamed)
             implements RatingReply {
@@ -37,13 +40,14 @@ public sealed interface RatingReply {
             Objects.requireNonNull(usage, "usage");
             Objects.requireNonNull(answer, "answer");
             invalid = List.copyOf(invalid);
+            unquoted = List.copyOf(unquoted);
             if (unnamed < 0) {
                 throw new IllegalArgumentException("negative count of unnamed parts");
             }
         }
 
         public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer, List<InvalidPart> invalid) {
-            this(ratings, usage, answer, invalid, null, 0);
+            this(ratings, usage, answer, invalid, List.of(), null, 0);
         }
 
         public Answered(List<RatingSubmission> ratings, TokenUsage usage, String answer) {

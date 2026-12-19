@@ -67,7 +67,7 @@ class ReplySchemaTest {
     }
 
     @Test
-    void submitRating_ratingItem_requiresSummaryPlusAndMinus() {
+    void submitRating_ratingItem_requiresSummaryPlusMinusAndQuotes() {
         assertThat(Schemas.read("submit_rating")
                         .path("properties")
                         .path("ratings")
@@ -75,6 +75,6 @@ class ReplySchemaTest {
                         .path("required")
                         .valueStream()
                         .map(JsonNode::asString))
-                .contains("vacancyId", "plus", "minus", "summary");
+                .contains("vacancyId", "plus", "minus", "summary", "minusQuotes");
     }
 }

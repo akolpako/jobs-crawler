@@ -37,6 +37,7 @@ final class OpenVacancies<S> {
     private final Map<String, CallError> reasons = new LinkedHashMap<>();
     private final List<String> accepted = new ArrayList<>();
     private final List<String> foreign = new ArrayList<>();
+    private final List<S> kept = new ArrayList<>();
     private @Nullable String wholeProblem;
     private boolean gone;
 
@@ -101,6 +102,23 @@ final class OpenVacancies<S> {
         } catch (InvalidValueException e) {
             given.forEach(this::storeAlone);
         }
+    }
+
+    /** Keeps parts that go back to the model but are good enough to store when it gives no better ones. */
+    void keep(List<S> parts) {
+        kept.addAll(0, onOpen(parts));
+    }
+
+    /** Stores what was kept for the vacancies still open, the latest of each; called before the batch is left. */
+    void storeKept() {
+        store(takeKept());
+    }
+
+    /** What was kept, the latest first; nothing is kept any more. */
+    List<S> takeKept() {
+        List<S> parts = List.copyOf(kept);
+        kept.clear();
+        return parts;
     }
 
     private void storeAlone(S part) {

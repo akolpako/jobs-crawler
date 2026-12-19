@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
  * @param other   the agent's words for an unclear point no hard rule fits
  * @param summary one line: what the job is and why it fits or not; {@code null} with {@code reject}
  * @param reject  the hard rule the vacancy fails after all; {@code null} for a rating
- * @param minusQuotes the sentences of the text that show the minuses; {@code null} when none is quoted
+ * @param minusQuotes the sentences of the text that show the minuses, an empty one for a minus the text does not show
+ *                    in words; {@code null} when none is quoted
  * @param plusFound   what the text shows for the pluses; {@code null} when none is given
  * @param minusFound  what the text shows for the minuses; {@code null} when none is given
  */
@@ -54,9 +55,10 @@ record RatingInput(
         @Nullable
         RejectInput reject,
 
-        @JsonPropertyDescription("One quote per minus in minus that the text shows: the minus number and one "
-                + "short sentence of the text, character for character. Left out for a minus the text shows by "
-                + "what it leaves out. A quote marks no minus: its number stands in minus too")
+        @JsonPropertyDescription("One entry for every number in minus: the number and one short sentence of the "
+                + "text that shows the minus, character for character. The quote is empty for a minus the text shows "
+                + "only by what it leaves out and for one of a company's red flag; never a made-up or loosely "
+                + "related sentence. A quote marks no minus: its number stands in minus too")
         @Nullable
         List<MinusQuoteInput> minusQuotes,
 
@@ -103,6 +105,7 @@ record RatingInput(
                         givenQuotes == null
                                 ? List.of()
                                 : givenQuotes.stream()
+                                        .filter(given -> !given.isEmpty())
                                         .map(MinusQuoteInput::toDomain)
                                         .toList(),
                         findings(plusFound, PlusFoundInput::toDomain),

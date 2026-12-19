@@ -73,7 +73,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @McpSliceTest
 class EvaluationToolsTest {
@@ -1019,6 +1021,30 @@ class EvaluationToolsTest {
                                         List.of(
                                                 new MinusQuote(2, "We are a consulting firm."),
                                                 new MinusQuote(3, "Not in text"))))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "",
+                ", \"minusQuotes\": []",
+                ", \"minusQuotes\": [{\"n\": 2, \"quote\": \"\"}, {\"n\": 3, \"quote\": \" \"}]"
+            })
+    void submitRating_minusesWithoutQuotes_areSubmittedWithNoQuote(String quotes) {
+        given(evaluate.submitRating(eq("b2"), anyList())).willReturn(new Submitted(List.of(), List.of(), 0));
+
+        mcp.call(
+                "evaluation_submit_rating",
+                JsonMapper.shared().readValue("""
+                        {"batchId": "b2", "ratings": [{"vacancyId": "v1", "plus": [1], "minus": [2, 3],
+                          "summary": "Consultancy."%s}]}""".formatted(quotes), new TypeReference<Map<String, Object>>() {}));
+
+        verify(evaluate)
+                .submitRating(
+                        "b2",
+                        List.of(new RatingSubmission(
+                                "v1",
+                                new RatingVerdict(List.of(1), List.of(2, 3), List.of(), "Consultancy.", List.of()))));
     }
 
     @Test

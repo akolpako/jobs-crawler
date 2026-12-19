@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,8 +38,9 @@ import org.jspecify.annotations.Nullable;
  * when a brief found a recent red flag, the vacancies rated once more with it, the answer submitted as the agent's
  * would be, and then the translations of the vacancies it rated. Every rating the server takes is stored at once; only
  * the vacancies still open go back to the model with what is wrong, at most {@value BuiltInFilter#CORRECTIONS} times.
- * Then the run gives up, each with its own reason, on the vacancies still without a rating. A batch still unsettled after {@link StageBatches#BATCH_TIME}
- * goes back to the queue.
+ * Then the run gives up, each with its own reason, on the vacancies still without a rating. A rating that lacks only
+ * the quote of a minus goes back as well, but it is never lost: it is stored as it is once the batch ends without a
+ * better one. A batch still unsettled after {@link StageBatches#BATCH_TIME} goes back to the queue.
  */
 final class BuiltInRating {
 
@@ -124,11 +126,7 @@ final class BuiltInRating {
      * only when the model gives no better ones.
      */
     private Optional<StopReason> rate(Batch batch) {
-        OpenVacancies<RatingSubmission> open = new OpenVacancies<>(
-                batches,
-                batch,
-                RatingSubmission::vacancyId,
-                ratings -> count(batches.evaluation().submitRating(batch.id(), ratings, Actor.BUILT_IN)));
+        OpenVacancies<RatingSubmission> open = allOpen(batch);
         List<ModelCorrection> corrections = new ArrayList<>();
         List<RatingSubmission> beforeRedFlag = new ArrayList<>();
         Set<String> briefed = new HashSet<>();
@@ -139,10 +137,10 @@ final class BuiltInRating {
         while (true) {
             Optional<StopReason> stop = meter.beforeCall();
             if (stop.isPresent() || batches.overdue(deadline)) {
-                batches.release(batch);
+                putBack(batch, open);
                 return stop;
             }
-            RatingReply reply = ask(model, asked, corrections, open.ids(), journal);
+            RatingReply reply = ask(model, asked, corrections, open, journal);
             if (reply == null) {
                 return Optional.empty();
             }
@@ -150,7 +148,7 @@ final class BuiltInRating {
             Batch flagged = flaggedByBriefs(asked, given, briefed);
             if (flagged != null) {
                 journal.setAside(openIds -> ratedAgain(reply, openIds));
-                beforeRedFlag.addAll(0, given);
+                beforeRedFlag.addAll(0, withKept(given, open));
                 corrections.clear();
                 asked = onlyOpen(flagged, open);
                 continue;
@@ -163,6 +161,24 @@ final class BuiltInRating {
         }
     }
 
+    private void putBack(Batch batch, OpenVacancies<RatingSubmission> open) {
+        open.storeKept();
+        batches.release(batch);
+    }
+
+    private OpenVacancies<RatingSubmission> allOpen(Batch batch) {
+        return new OpenVacancies<>(
+                batches,
+                batch,
+                RatingSubmission::vacancyId,
+                ratings -> count(batches.evaluation().submitRating(batch.id(), ratings, Actor.BUILT_IN)));
+    }
+
+    /** The ratings given last, then the ones kept for want of a quote, which are kept no more. */
+    private static List<RatingSubmission> withKept(List<RatingSubmission> given, OpenVacancies<RatingSubmission> open) {
+        return Stream.concat(given.stream(), open.takeKept().stream()).toList();
+    }
+
     /** Stores what is left and gives up on the rest once nothing more is to be asked for this batch. */
     private static boolean finished(
             OpenVacancies<RatingSubmission> open,
@@ -171,13 +187,23 @@ final class BuiltInRating {
         if (!open.gone() && !open.none() && corrections.size() < BuiltInFilter.CORRECTIONS) {
             return false;
         }
+        open.storeKept();
         open.store(beforeRedFlag);
         open.giveUp();
         return true;
     }
 
+    /** The ratings of the answer on open vacancies, those that lack only a quote included. */
     private static List<RatingSubmission> ratingsOf(RatingReply reply, OpenVacancies<RatingSubmission> open) {
-        return reply instanceof RatingReply.Answered answered ? open.onOpen(answered.ratings()) : List.of();
+        if (!(reply instanceof RatingReply.Answered answered)) {
+            return List.of();
+        }
+        return open.onOpen(Stream.concat(answered.ratings().stream(), answered.unquoted().stream())
+                .toList());
+    }
+
+    private static List<RatingSubmission> unquotedOf(RatingReply reply) {
+        return reply instanceof RatingReply.Answered answered ? answered.unquoted() : List.of();
     }
 
     private static int returned(RatingReply reply) {
@@ -240,14 +266,19 @@ final class BuiltInRating {
     }
 
     /**
-     * One call to the model, its usage recorded.
+     * One call to the model, its usage recorded and its ratings that lack only a quote kept.
      *
      * @return {@code null} when the batch alone was too large for the provider: the run gave up on its vacancy; or
-     *     when the call was given up while waiting to retry: the batch is put back
+     *     when the call was given up while waiting to retry: the batch is put back. A rating kept for want of a quote
+     *     is stored before either, and before the failure is thrown
      */
     private @Nullable RatingReply ask(
-            ModelTarget model, Batch batch, List<ModelCorrection> corrections, List<String> open, BatchCalls journal) {
-        journal.asking(corrections, open);
+            ModelTarget model,
+            Batch batch,
+            List<ModelCorrection> corrections,
+            OpenVacancies<RatingSubmission> open,
+            BatchCalls journal) {
+        journal.asking(corrections, open.ids());
         try {
             RatingReply reply = steps.model()
                     .rate(new RatingCall(
@@ -259,9 +290,11 @@ final class BuiltInRating {
                             duplicatesOf(batch),
                             corrections));
             journal.replied(reply.usage(), reply.stopReason(), reply.answer(), meter.used(target, reply.usage()));
+            open.keep(unquotedOf(reply));
             return reply;
         } catch (ProviderException e) {
             journal.failed(e.failure());
+            open.storeKept();
             if (e.failure() == ProviderFailure.CANCELLED) {
                 batches.release(batch);
                 return null;
@@ -269,10 +302,12 @@ final class BuiltInRating {
             if (e.failure() != ProviderFailure.TOO_LARGE || batch.vacancies().size() != 1) {
                 throw e;
             }
-            batches.refuse(
-                    batch,
-                    StageBatches.idOf(batch.vacancies().getFirst()),
-                    "The provider refused the request as too large");
+            if (!open.none()) {
+                batches.refuse(
+                        batch,
+                        StageBatches.idOf(batch.vacancies().getFirst()),
+                        "The provider refused the request as too large");
+            }
             return null;
         }
     }

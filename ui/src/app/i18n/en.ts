@@ -1856,8 +1856,9 @@ export const en = {
     },
     side: {
       unit: 'requests',
-      usage: (used: number, limit: number) =>
-        `${num(used)} of ${num(limit)} requests today; the count starts again at midnight`,
+      /** `running`: the source is being collected, so `used` holds requests reserved and not sent yet. */
+      usage: (used: number, limit: number, running: boolean) =>
+        `${num(used)} of ${num(limit)} requests today${running ? ', including a few held for the running collection' : ''}; the count starts again at midnight`,
     },
     blocked: (n: number) => `blocked ${num(n)}× in a row`,
     /** Why a source was not started and from when it can be. */

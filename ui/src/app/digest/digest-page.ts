@@ -1,6 +1,7 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, untracked } from '@angular/core';
 import { OnboardingNotice } from '../onboarding/onboarding-notice';
 import { JobsApi } from '../api/jobs-api';
+import { lastAnswer } from '../api/last-answer';
 import { problemMessage } from '../api/problem';
 import { SourceToday, sourcesToday } from '../collect/source-today';
 import { PipelineStore } from '../pipeline/pipeline-store';
@@ -8,6 +9,7 @@ import { Bar, BarList } from '../shared/bar-list/bar-list';
 import { CellTemplate, Column, DataTable, TableRow } from '../shared/data-table/data-table';
 import { Pipeline } from '../shell/pipeline/pipeline';
 import { Sheet } from '../shared/sheet/sheet';
+import { shownOnce } from '../shared/shown-once';
 import { StatusIcon } from '../shared/status-icon/status-icon';
 import { Usage } from '../shared/usage/usage';
 import { LoadProblem } from '../shared/load-problem/load-problem';
@@ -66,6 +68,9 @@ export class DigestPage {
   protected readonly month = this.api.stats(() => this.statsPeriod(29));
   private readonly sources = this.api.sources();
   private readonly launches = this.api.launches(() => 0);
+  /** The table keeps its numbers while they are read again, and when that read fails. */
+  private readonly sourcesRead = lastAnswer(this.sources);
+  private readonly launchesRead = lastAnswer(this.launches);
 
   /** When the last collection started; nothing before the first one. */
   protected readonly subtitle = computed(() => {
@@ -77,7 +82,7 @@ export class DigestPage {
    * The reads that set the heights of the blocks have answered, or failed: until then the page shows only its title,
    * so nothing on it moves when they come.
    */
-  protected readonly ready = computed(
+  protected readonly ready = shownOnce(
     () =>
       !this.pipeline.loading() &&
       [this.settings, this.month, this.sources, this.launches].every(answered),
@@ -87,7 +92,7 @@ export class DigestPage {
   protected readonly shown = computed(() => ({
     pipeline: this.pipeline.value() !== null,
     reasons: this.month.hasValue(),
-    sources: this.sources.hasValue() && this.launches.hasValue(),
+    sources: this.sourcesRead() !== undefined && this.launchesRead() !== undefined,
   }));
 
   protected readonly funnel = computed(() => this.pipeline.value()?.funnel ?? []);
@@ -117,11 +122,28 @@ export class DigestPage {
   protected readonly sourceRows = computed<TableRow<SourceToday>[]>(() =>
     sourcesToday(
       { t: this.t(), f: this.i18n.formats() },
-      this.sources.value(),
-      this.launches.hasValue() ? this.launches.value().items : [],
-      this.now,
+      this.sourcesRead() ?? [],
+      this.launchesRead()?.items ?? [],
+      new Date(),
     ).map((data) => ({ key: data.id, data })),
   );
+
+  constructor() {
+    // The sources are read again once a collection has ended, seen as running or only by its new start.
+    let last: string | undefined;
+    effect(() => {
+      const collect = this.pipeline.value()?.collect;
+      if (!collect) return;
+      const now = collect.running ? 'running' : String(collect.lastRunAt);
+      untracked(() => {
+        if (last !== undefined && now !== last && !collect.running) {
+          this.sources.reload();
+          this.launches.reload();
+        }
+        last = now;
+      });
+    });
+  }
 
   private statsPeriod(daysBefore: number): { from: string; to: string } | undefined {
     const zone = this.zone();

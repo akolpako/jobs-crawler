@@ -617,6 +617,18 @@ class MongoVacancyFinderTest {
     }
 
     @Test
+    void search_evaluatedWithinTheMillisecondOfSince_returnsIt() {
+        storedAsIs(VacancyFixture.create()
+                .withRole("Right after")
+                .rated(Band.GREEN, 1)
+                .withEvaluatedAt(VacancyFixture.EVALUATED_AT.plusNanos(700_000)));
+
+        List<String> roles = roles(new VacancySearch(Set.of(), null, null, VacancyFixture.EVALUATED_AT));
+
+        assertThat(roles).containsExactly("Right after");
+    }
+
+    @Test
     void search_evaluatedSinceLater_returnsNothing() {
         Vacancy discovered = stored("a1", "Java Engineer");
         repository.update(VacancyFixture.create()

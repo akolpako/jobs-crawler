@@ -60,7 +60,7 @@ Evaluation of what is in the database. Never call `collect_run` here.
 
 ### 1. Hard rules and places
 
-1. Note the moment the step starts (UTC, ISO 8601). `vacancies_search` with `filter: {status: ["fetched"]}`: `total` is the queue of vacancies, `placesWaiting` the queue of spellings of places (those a batch holds count too).
+1. `vacancies_search` with `filter: {status: ["fetched"]}`: `total` is the queue of vacancies, `placesWaiting` the queue of spellings of places (those a batch holds count too). `now` of this first answer, the server's time, is the start of the step, `<start>` below. Never take the start from your own clock or from a run; the later searches of the step do not move it.
 2. While either queue is not empty: start `jobs-filter` subagents in one message, one per 30 items of the larger queue, at most 3. Prompt: "Run step 2a until the filter queue is empty or your batch limit is reached." The lease keeps two from getting the same item.
 3. Search again. Neither queue shrank in a round: stop the step and report the problem.
 4. Count from the server, never from the subagents' blocks:
@@ -74,7 +74,7 @@ Evaluation of what is in the database. Never call `collect_run` here.
 
 ### 2. Rating
 
-Note the moment the step starts (UTC, ISO 8601). The same rounds as in step 1 with `filter: {status: ["passed"]}` and `jobs-rating` subagents, one per 20 vacancies, at most 3. Prompt: "Run step 2b until the rating queue is empty or your batch limit is reached." The subagent also translates what it rated.
+The same rounds as in step 1 with `filter: {status: ["passed"]}` and `jobs-rating` subagents, one per 20 vacancies, at most 3. Prompt: "Run step 2b until the rating queue is empty or your batch limit is reached." The subagent also translates what it rated. As in step 1.1, `<start of this step>` below is `now` of the first search of this step: never from your own clock, from a run or from step 1.
 
 Then count from the server, never from the subagents' blocks, each number a `total` of `vacancies_search` with `evaluatedSince: <start of this step>` in its `filter`:
 

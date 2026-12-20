@@ -13,6 +13,7 @@ import io.github.akolpako.jobscrawler.adapter.in.mcp.place.PlaceTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.proposal.RuleProposalTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.review.ReviewTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.tracker.ApplicationTools;
+import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.SearchAnswers;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyReadTools;
 import io.github.akolpako.jobscrawler.adapter.in.mcp.vacancy.VacancyTools;
 import io.github.akolpako.jobscrawler.application.evaluation.EvaluationGuides;
@@ -47,7 +48,9 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import org.springframework.ai.mcp.server.common.autoconfigure.McpServerJsonMapperAutoConfiguration;
 import org.springframework.ai.mcp.server.common.autoconfigure.McpServerStatelessAutoConfiguration;
 import org.springframework.ai.mcp.server.common.autoconfigure.StatelessToolCallbackConverterAutoConfiguration;
@@ -78,6 +81,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
             EvaluationGuideTools.class,
             VacancyTools.class,
             VacancyReadTools.class,
+            SearchAnswers.class,
             DuplicateTools.class,
             ReviewTools.class,
             CompanyTools.class,
@@ -135,6 +139,11 @@ public @interface McpSliceTest {
         @Bean
         PipelineCalendar calendar() {
             return new FixedCalendar(NOW, FixedCalendar.ZURICH);
+        }
+
+        @Bean
+        Clock clock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
         }
 
         @Bean

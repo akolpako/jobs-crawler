@@ -57,6 +57,37 @@ describe('The draft of Onboarding', () => {
     expect(localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 
+  it.each([
+    ['no choice', null],
+    ['an unknown one', 'cloud'],
+  ])('reads the agent from a draft whose mode is %s', (_, mode) => {
+    localStorage.setItem(
+      DRAFT_KEY,
+      JSON.stringify({
+        version: 2,
+        page: 8,
+        reached: 8,
+        language: 'en',
+        countries: ['CH'],
+        answers: {
+          keywords: [],
+          ownKeywords: [],
+          passOff: [],
+          passPicked: [],
+          ownPass: [],
+          fail: [],
+          ownFail: [],
+          rules: null,
+          points: null,
+          notes: null,
+          mode,
+        },
+      }),
+    );
+
+    expect(readDraft(localStorage)?.answers?.mode).toBe('agent');
+  });
+
   it('counts the farthest page seen from the page open at least', () => {
     localStorage.setItem(
       DRAFT_KEY,

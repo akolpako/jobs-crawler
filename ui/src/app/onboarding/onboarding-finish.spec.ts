@@ -134,7 +134,6 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
 
   const text = (part: Element | null | undefined) =>
     part?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-  const why = () => element.querySelector('.foot .primary')!.getAttribute('aria-description') ?? '';
   const skipNote = () =>
     element.querySelector('.foot .link')?.getAttribute('aria-description') ?? '';
   const primary = () => element.querySelector<HTMLButtonElement>('.foot .primary')!;
@@ -298,17 +297,20 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
   });
 
   describe('page 8', () => {
-    it('asks for a mode before Next', async () => {
+    it('opens with the agent chosen', async () => {
       await openOn(8);
 
-      expect(why()).toBe('Choose who will evaluate.');
-      expect(primary().getAttribute('aria-disabled')).toBe('true');
+      expect(
+        element.querySelector<HTMLInputElement>('input[name=ob-mode][value=agent]')!.checked,
+      ).toBe(true);
+      expect(element.querySelector('.con')).not.toBeNull();
+      expect(element.querySelector('a[target=_blank]')).not.toBeNull();
+      expect(primary().getAttribute('aria-disabled')).toBe(null);
+      http.expectNone((request) => request.url.startsWith('/api/model/'));
     });
 
     it('shows the console with both commands and the link to the skill for the agent', async () => {
       await openOn(8);
-
-      await click(element.querySelector<HTMLInputElement>('input[name=ob-mode][value=agent]')!);
 
       expect(text(element.querySelector('.con'))).toBe(
         '› /jobs evaluate evaluation_next_batch · 12 vacancies evaluation_submit_rating · green 3 Done: 3 in Review › /jobs prepare cv_fit_get · Senior Java Engineer Done: the CV checked against the vacancy',
@@ -316,8 +318,18 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       expect(element.querySelector<HTMLAnchorElement>('a[target=_blank]')!.href).toBe(
         'https://github.com/akolpako/jobs-crawler#the-jobs-skill',
       );
-      expect(primary().getAttribute('aria-disabled')).toBe(null);
-      expect(answers().mode).toBe('agent');
+    });
+
+    it('writes the built-in evaluation to the draft once chosen', async () => {
+      await openOn(8);
+
+      await click(element.querySelector<HTMLInputElement>('input[name=ob-mode][value=builtin]')!);
+      http.expectOne('/api/model/key').flush(NO_KEY);
+      http.expectOne('/api/model/settings').flush(SETTINGS);
+      http.expectOne('/api/model/choices').flush(EXPECTED);
+      await turn();
+
+      expect(answers().mode).toBe('builtin');
     });
 
     it('says Copied once the clipboard took the connection', async () => {
@@ -473,9 +485,12 @@ describe('OnboardingPage, pages 7 to 10 and the write', () => {
       ]);
     });
 
-    it('reads no key with the agent', async () => {
-      await onSummary({ mode: 'agent' });
+    it('shows the agent of an untouched page 8 and reads no key', async () => {
+      await onSummary();
 
+      expect([...element.querySelectorAll('.sum li')].map(text)).toContain(
+        'Evaluated by: agentChange',
+      );
       http.expectNone('/api/model/key');
       expect(problems()).toEqual([
         'A collection will find nothing: no source is on. · Switch on sources',

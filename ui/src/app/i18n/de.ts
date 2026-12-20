@@ -2837,7 +2837,6 @@ export const de: Catalog = {
       agentWhat: 'Claude Code mit dem Skill /jobs bewertet auf Ihren Befehl.',
       builtinWhat:
         'Der Server bewertet selbst, wenn Sie die Starttaste bei „Bewerten“ drücken, mit Ihrem Anthropic-API-Schlüssel.',
-      need: 'Wählen Sie, wer bewertet.',
       inClaude: 'So sieht es in Claude Code aus',
       inApp: 'So sieht es in der App aus',
       console: [

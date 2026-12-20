@@ -51,7 +51,7 @@ export interface AnswersSnapshot {
   /** The sources switched on by page 7, by id. */
   readonly sites: readonly string[];
   readonly schedule: boolean;
-  readonly mode: EvaluationMode | null;
+  readonly mode: EvaluationMode;
   /** `null` while the tier of the server stays. */
   readonly tier: Tier | null;
   readonly cv: CvChoice;
@@ -72,7 +72,7 @@ const FIRST: AnswersSnapshot = {
   notes: null,
   sites: [],
   schedule: false,
-  mode: null,
+  mode: 'agent',
   tier: null,
   cv: 'file',
   cvAdvice: null,
@@ -127,7 +127,7 @@ export class OnboardingAnswers {
   private readonly storedNotes = signal<string | null>(null);
   readonly sites = signal<readonly string[]>([]);
   readonly schedule = signal(false);
-  readonly mode = signal<EvaluationMode | null>(null);
+  readonly mode = signal<EvaluationMode>(FIRST.mode);
   readonly tier = signal<Tier | null>(null);
   readonly cv = signal<CvChoice>('file');
   readonly cvAdvice = signal<boolean | null>(null);
@@ -321,8 +321,6 @@ export class OnboardingAnswers {
         return this.rulesBlocker();
       case 6:
         return this.pointsBlocker();
-      case 8:
-        return this.mode() ? '' : w.evaluate.need;
       case 9:
         return typed ?? '';
       default:
@@ -376,7 +374,6 @@ export function parseAnswers(value: unknown): AnswersSnapshot | null {
   return { ...FIRST, ...(value as AnswersSnapshot), ...later(s) };
 }
 
-const MODES: readonly unknown[] = ['agent', 'builtin'];
 const TIERS: readonly unknown[] = ['economy', 'balanced', 'quality'];
 
 /** The answers of pages 7 to 9, which a draft of pages 3 to 6 does not have yet: the first ones in their place. */
@@ -384,7 +381,7 @@ function later(s: Record<string, unknown>): Partial<AnswersSnapshot> {
   return {
     sites: strings(s['sites']) ? s['sites'] : FIRST.sites,
     schedule: s['schedule'] === true,
-    mode: MODES.includes(s['mode']) ? (s['mode'] as EvaluationMode) : null,
+    mode: s['mode'] === 'builtin' ? 'builtin' : 'agent',
     tier: TIERS.includes(s['tier']) ? (s['tier'] as Tier) : null,
     cv: s['cv'] === 'none' ? 'none' : 'file',
     cvAdvice: typeof s['cvAdvice'] === 'boolean' ? s['cvAdvice'] : null,

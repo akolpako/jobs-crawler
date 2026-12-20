@@ -61,25 +61,22 @@ async function nextByKeyboard(page: Page, to: number): Promise<void> {
   );
 }
 
-/** Pages 1 to `to` - 1 as proposed, the evaluation by the agent; page `to` open. */
+/** Pages 1 to `to` - 1 as proposed; page `to` open. */
 async function walkTo(page: Page, to: number): Promise<void> {
   for (let at = 1; at < to; at++) {
-    if (at === 8) await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   }
 }
 
-/** Pages `from` to `to` - 1 as they stand, the evaluation by the agent; page `to` open. */
+/** Pages `from` to `to` - 1 as they stand; page `to` open. */
 async function walkFrom(
   page: Page,
   from: number,
   to: number,
-  words = { next: 'Next', agent: 'Agent' },
+  words = { next: 'Next' },
 ): Promise<void> {
   for (let at = from; at < to; at++) {
-    if (at === 8)
-      await page.locator('app-evaluate-step .mode label', { hasText: words.agent }).click();
     await page.getByRole('button', { name: words.next }).click();
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   }
@@ -98,7 +95,6 @@ const OTHER_LANGUAGES = [
     language: 'ru',
     radio: /Русский/,
     next: 'Дальше',
-    agent: 'Агент',
     open: 'Открыть приложение',
     digest: 'Сводка',
     companies: 'Компании',
@@ -108,7 +104,6 @@ const OTHER_LANGUAGES = [
     language: 'de',
     radio: /Deutsch/,
     next: 'Weiter',
-    agent: 'Agent',
     open: 'App öffnen',
     digest: 'Übersicht',
     companies: 'Firmen',
@@ -208,8 +203,6 @@ test.describe('Onboarding', () => {
 
     for (let at = 1; at <= 9; at++) {
       if (at === 8) {
-        await page.getByRole('radio', { name: 'Agent' }).focus();
-        await page.keyboard.press('Space');
         await expect(page.getByRole('link', { name: 'Install the skill' })).toHaveAttribute(
           'href',
           'https://github.com/akolpako/jobs-crawler#the-jobs-skill',
@@ -363,7 +356,6 @@ test.describe('Onboarding', () => {
     expect((await terms.boundingBox())!.height).toBeGreaterThanOrEqual(32);
 
     await page.getByRole('button', { name: 'Next' }).click();
-    await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
     await expect(page.locator('app-evaluate-step .con')).toHaveCSS(
       'font-family',
       '"Atkinson Hyperlegible Mono", Menlo, Consolas, ui-monospace, monospace',
@@ -381,9 +373,12 @@ test.describe('Onboarding', () => {
     await emptyDatabase(request);
     await open(page);
     await walkTo(page, 8);
-    await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
     const agentConsole = page.locator('app-agent-console');
     await expect(agentConsole.locator('p.wait')).not.toHaveCount(0);
+    // The page still slides in: its boxes are read once it has come to rest.
+    await page
+      .locator('app-onboarding-page .page')
+      .evaluate((slid) => Promise.all(slid.getAnimations().map((a) => a.finished)));
     await page.evaluate(() => {
       const boxes = new Map<Element, string>();
       const inside = document.querySelector('app-agent-console')!;
@@ -450,8 +445,6 @@ for (const [look, options] of Object.entries(LOOKS)) {
       await walkTo(page, 7);
       await expect(page.locator('app-sites-step .src').first()).toBeVisible();
       for (const at of [7, 8, 9, 10]) {
-        if (at === 8)
-          await page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }).click();
         await expectAccessible(page, 'app-onboarding-page');
         await expect(page).toHaveScreenshot(`onboarding-${at}-${look}.png`, { fullPage: true });
         if (at < 10) await page.getByRole('button', { name: 'Next' }).click();

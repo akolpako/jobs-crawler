@@ -2898,7 +2898,6 @@ export const en = {
       agentWhat: 'Claude Code with the /jobs skill evaluates at your command.',
       builtinWhat:
         'The server evaluates by itself when you press the play button of Evaluate, with your Anthropic API key.',
-      need: 'Choose who will evaluate.',
       inClaude: 'This is how it looks in Claude Code',
       inApp: 'This is how it looks in the app',
       console: [

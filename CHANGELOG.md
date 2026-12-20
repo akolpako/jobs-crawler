@@ -58,6 +58,7 @@ The first version. jobs-crawler collects vacancies from job sites, has an AI eva
 **The interface, the API and MCP**
 
 - The app opens with a short onboarding. It speaks English, German and Russian, has a light and a dark theme, and fits a phone.
+- On its page about who evaluates, the agent is chosen first, so "Next" does not wait for a choice.
 - An agent works through the [MCP tools](docs/mcp.md); for Claude Code there is [the /jobs skill](docs/skill.md), whose report takes its numbers from the server and lists the first 10 of a long red band. Programs can use the [REST API](docs/api.md).
 
 ### Updating

@@ -212,9 +212,8 @@ async function onboarding(film, page, request) {
   await next(7, 1500);
   await film.click(page.getByRole('switch', { name: 'Collect from jobs.ch' }), 500);
   await film.click(page.getByRole('switch', { name: 'Collect from Tecnoempleo' }), 1300);
-  await next(8, 900);
-  await film.click(page.locator('app-evaluate-step .mode label', { hasText: 'Agent' }), 0);
-  await film.watch(3200);
+  await next(8, 0);
+  await film.watch(4100);
   await film.hold(1200);
   await next(9, 900);
   await film.click(page.getByRole('radio', { name: /No CV/ }), 900);

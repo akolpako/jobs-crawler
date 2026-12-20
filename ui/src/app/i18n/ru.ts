@@ -2805,7 +2805,6 @@ export const ru: Catalog = {
       agentWhat: 'Claude Code со скилом /jobs оценивает по вашей команде.',
       builtinWhat:
         'Сервер оценивает сам, когда вы нажимаете кнопку запуска на этапе «Оценка», на вашем ключе API Anthropic.',
-      need: 'Выберите, кто будет оценивать.',
       inClaude: 'Так это выглядит в Claude Code',
       inApp: 'Так это выглядит в приложении',
       console: [

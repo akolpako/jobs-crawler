@@ -27,6 +27,14 @@ public final class FakeRequestBudget implements RequestBudget {
     }
 
     @Override
+    public void giveBack(String source, LocalDate day, int unused) {
+        if (unused < 1) {
+            throw new IllegalArgumentException("unused must be positive");
+        }
+        reserved.computeIfPresent(source + ":" + day, (key, count) -> Math.max(0, count - unused));
+    }
+
+    @Override
     public int reserved(String source, LocalDate day) {
         return reserved.getOrDefault(source + ":" + day, 0);
     }

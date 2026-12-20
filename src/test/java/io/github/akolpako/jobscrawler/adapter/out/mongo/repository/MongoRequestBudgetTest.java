@@ -49,6 +49,28 @@ class MongoRequestBudgetTest extends RequestBudgetContract {
         assertThat(granted).isEqualTo(400);
     }
 
+    @Test
+    void reserveAndGiveBack_inParallel_keepReservedWithinLimit() throws Exception {
+        List<Callable<Integer>> runs = IntStream.range(0, 80)
+                .mapToObj(i -> reservingTenAndReturningFour())
+                .toList();
+
+        int kept = sumOnEightThreads(runs);
+
+        assertThat(budget.reserved("jobsch", DAY)).isEqualTo(kept).isBetween(1, 400);
+    }
+
+    private Callable<Integer> reservingTenAndReturningFour() {
+        return () -> {
+            int granted = budget.reserve("jobsch", DAY, 10, 400);
+            int unused = Math.min(4, granted);
+            if (unused > 0) {
+                budget.giveBack("jobsch", DAY, unused);
+            }
+            return granted - unused;
+        };
+    }
+
     private static int sumOnEightThreads(List<Callable<Integer>> reservations) throws InterruptedException {
         try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
             List<Future<Integer>> results = pool.invokeAll(reservations);
@@ -71,6 +93,14 @@ class MongoRequestBudgetTest extends RequestBudgetContract {
     @Test
     void clear_nothingReserved_storesNoDocument() {
         budget.clear("jobsch", DAY);
+
+        assertThat(mongo.getCollection(MongoRequestBudget.COLLECTION).countDocuments())
+                .isZero();
+    }
+
+    @Test
+    void giveBack_nothingReserved_storesNoDocument() {
+        budget.giveBack("jobsch", DAY, 10);
 
         assertThat(mongo.getCollection(MongoRequestBudget.COLLECTION).countDocuments())
                 .isZero();

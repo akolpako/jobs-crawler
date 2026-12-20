@@ -1,6 +1,7 @@
 package io.github.akolpako.jobscrawler.application.port.out.collect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -58,6 +59,59 @@ public abstract class RequestBudgetContract {
         budget().reserve("jobsch", DAY, 400, 400);
 
         assertThat(budget().reserve("linkedin", DAY, 10, 400)).isEqualTo(10);
+    }
+
+    @Test
+    void giveBack_partOfReserved_lowersIt() {
+        budget().reserve("jobsch", DAY, 10, 400);
+
+        budget().giveBack("jobsch", DAY, 4);
+
+        assertThat(budget().reserved("jobsch", DAY)).isEqualTo(6);
+    }
+
+    @Test
+    void reserve_afterGiveBack_grantsItAgain() {
+        budget().reserve("jobsch", DAY, 400, 400);
+        budget().giveBack("jobsch", DAY, 4);
+
+        assertThat(budget().reserve("jobsch", DAY, 10, 400)).isEqualTo(4);
+    }
+
+    @Test
+    void giveBack_moreThanReserved_leavesZero() {
+        budget().reserve("jobsch", DAY, 3, 400);
+
+        budget().giveBack("jobsch", DAY, 10);
+
+        assertThat(budget().reserved("jobsch", DAY)).isZero();
+    }
+
+    @Test
+    void giveBack_nothingReserved_isZero() {
+        budget().giveBack("jobsch", DAY, 10);
+
+        assertThat(budget().reserved("jobsch", DAY)).isZero();
+    }
+
+    @Test
+    void giveBack_reservedDay_leavesOtherDaysAndSources() {
+        budget().reserve("jobsch", DAY, 10, 400);
+        budget().reserve("jobsch", DAY.plusDays(1), 20, 400);
+        budget().reserve("linkedin", DAY, 30, 400);
+
+        budget().giveBack("jobsch", DAY, 5);
+
+        assertThat(List.of(
+                        budget().reserved("jobsch", DAY),
+                        budget().reserved("jobsch", DAY.plusDays(1)),
+                        budget().reserved("linkedin", DAY)))
+                .containsExactly(5, 20, 30);
+    }
+
+    @Test
+    void giveBack_nothingUnused_isRefused() {
+        assertThatThrownBy(() -> budget().giveBack("jobsch", DAY, 0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

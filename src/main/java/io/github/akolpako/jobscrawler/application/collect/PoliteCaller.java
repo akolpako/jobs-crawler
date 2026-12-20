@@ -13,7 +13,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Sends the requests of one run to one source, one after another. Every attempt, retries included, first
- * takes a request from the source's daily budget, then waits until the pause with random jitter has passed since the
+ * needs a request from the source's daily budget, then waits until the pause with random jitter has passed since the
  * run's last request; the first request of the run waits the whole pause. When the source fails or times out, the request is
  * retried twice, with a growing delay on top of the pause. When the site shows its check instead of the answer, the
  * request is repeated after each of the {@link #THROTTLE_DELAYS}, in place of the pause; a check on the last repeat too
@@ -103,6 +103,11 @@ final class PoliteCaller {
                 throttle.requestEnded();
             }
         }
+    }
+
+    /** Gives the daily budget back what the run reserved and did not send; called when the run ends. */
+    void giveBackUnsent() {
+        throttle.giveBack();
     }
 
     /**

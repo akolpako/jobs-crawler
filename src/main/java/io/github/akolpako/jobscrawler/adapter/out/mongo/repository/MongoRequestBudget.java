@@ -16,7 +16,8 @@ import org.springframework.stereotype.Repository;
 /**
  * One document per source and day in {@code request_budget}:
  * {@code {_id: "jobsch:2026-11-14", source, day, reserved, expireAt}}. A reservation is one atomic
- * {@code findAndModify} with an update pipeline, so parallel reservations never go over the limit together. A TTL
+ * {@code findAndModify} with an update pipeline, so parallel reservations never go over the limit together; a return
+ * is one {@code updateOne} with a pipeline, without upsert. A TTL
  * index on {@code expireAt} removes a document three days after its day began in UTC, which is after the day
  * ends in any zone.
  */
@@ -44,6 +45,19 @@ public class MongoRequestBudget implements RequestBudget {
             before = reserveAndGetPrevious(source, day, wanted, limit);
         }
         return reservedAfter(before, wanted, limit) - before;
+    }
+
+    @Override
+    public void giveBack(String source, LocalDate day, int unused) {
+        if (unused < 1) {
+            throw new IllegalArgumentException("unused must be positive");
+        }
+        Document lowered = new Document("$max", List.of(0, new Document("$subtract", List.of("$reserved", unused))));
+        mongo.execute(
+                COLLECTION,
+                collection -> collection.updateOne(
+                        new Document("_id", source + ":" + day),
+                        List.of(new Document("$set", new Document("reserved", lowered)))));
     }
 
     @Override
